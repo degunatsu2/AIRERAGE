@@ -219,6 +219,20 @@ namespace Airerage.Editor.Stages
             }
         }
 
+        // 観客（Kenney の Mini Characters）: 立った背の高さ（m。頭の大きい人形なので、座ると 1m ほど）・並ぶ間隔・座席に座る所
+        // （段の床からの高さと、段の手前の端からの奥行き）・立って応援する人の姿勢の数（FanPoses の 2 つめから）。
+        private const float FanHeight = 1.3f;
+        private const float FanSpacing = 0.92f;
+        private const float SeatLift = 0.12f;
+        private const float SeatForward = 0.5f;
+        private const int StandingPoses = 2;
+
+        // 焼き込む姿勢: 座る（sit）、うなずく（emote-yes）、跳ぶ（jump。腕が上がった所）。
+        private static readonly CrowdBaker.Pose[] FanPoses =
+        {
+            new CrowdBaker.Pose("sit", 0.5f), new CrowdBaker.Pose("emote-yes", 0.35f), new CrowdBaker.Pose("jump", 0.45f),
+        };
+
         /// <summary>
         /// 奥のスタンド: 段々の観客席（14 段。区画ごとに座席の色を変え、区画の間に階段の通路）、前の壁の広告の板、座っている観客
         /// （体と頭の箱。色はまちまちで、4 割ほど空席）、上の屋根と鉄骨と屋根の下の照明、両端の照明塔（光る灯りの格子）。
@@ -226,8 +240,7 @@ namespace Airerage.Editor.Stages
         /// </summary>
         private static void Grandstand(StageDecor decor)
         {
-            const int Concrete = 0, SeatBlue = 1, SeatSky = 2, SeatWhite = 3, SeatRed = 4, Skin = 5, SkinDark = 6, Steel = 7, AdA = 8, AdB = 9;
-            const int ShirtFirst = 10, Shirts = 7, RoofLamp = 17;
+            const int Concrete = 0, SeatBlue = 1, SeatSky = 2, SeatWhite = 3, SeatRed = 4, Steel = 5, AdA = 6, AdB = 7, RoofLamp = 8;
             Material[] materials =
             {
                 decor.Lit("StandConcrete", new Color(0.62f, 0.62f, 0.64f)),
@@ -235,21 +248,15 @@ namespace Airerage.Editor.Stages
                 decor.Lit("SeatSky", new Color(0.3f, 0.56f, 0.86f)),
                 decor.Lit("SeatWhite", new Color(0.88f, 0.9f, 0.92f)),
                 decor.Lit("SeatRed", new Color(0.78f, 0.16f, 0.16f)),
-                decor.Lit("FanSkin", new Color(0.86f, 0.67f, 0.53f)),
-                decor.Lit("FanSkinDark", new Color(0.55f, 0.38f, 0.27f)),
                 decor.Lit("StandSteel", new Color(0.36f, 0.38f, 0.42f)),
                 decor.Unlit("AdBoardA", new Color(0.1f, 0.75f, 0.45f)),
                 decor.Unlit("AdBoardB", new Color(1f, 0.62f, 0.12f)),
-                decor.Lit("ShirtRed", new Color(0.82f, 0.18f, 0.18f)),
-                decor.Lit("ShirtBlue", new Color(0.18f, 0.36f, 0.8f)),
-                decor.Lit("ShirtWhite", new Color(0.92f, 0.92f, 0.9f)),
-                decor.Lit("ShirtYellow", new Color(0.95f, 0.8f, 0.2f)),
-                decor.Lit("ShirtBlack", new Color(0.12f, 0.12f, 0.14f)),
-                decor.Lit("ShirtGreen", new Color(0.2f, 0.6f, 0.3f)),
-                decor.Lit("ShirtGray", new Color(0.5f, 0.5f, 0.52f)),
                 decor.Unlit("RoofLamp", new Color(1.6f, 1.55f, 1.35f)),
             };
             var batch = new TerrainSculpt.BoxBatch(materials.Length);
+            var fans = new System.Collections.Generic.List<Vector4>();
+            var fanMesh = new System.Collections.Generic.List<int>();
+            var fanCheer = new System.Collections.Generic.List<float>();
             const int Tiers = 14;
             const float Front = 31f, Depth = 1.5f, Rise = 0.95f, Bottom = 1.2f, HalfWidth = 92f;
             const float Section = 12f, Aisle = 1.4f;
@@ -275,21 +282,30 @@ namespace Airerage.Editor.Stages
                     // 座面と背もたれ（区画の長さの帯）。
                     batch.Add(new Vector3((left + right) * 0.5f, top + 0.22f, z + 0.55f), new Vector3(right - left, 0.12f, 0.5f), seat);
                     batch.Add(new Vector3((left + right) * 0.5f, top + 0.45f, z + 0.85f), new Vector3(right - left, 0.5f, 0.1f), seat);
-                    // 観客（6 割ほど埋まる。体と頭）。
-                    for (float x = left + 0.35f; x < right - 0.2f; x += 0.68f)
+                    // 観客（7 割ほど埋まる。Kenney の Mini Characters を座った姿勢で。1 割ほどは立って跳ねて応援する。2026-11-30 の要望）。
+                    for (float x = left + 0.45f; x < right - 0.3f; x += FanSpacing)
                     {
-                        if (decor.Random.NextDouble() > 0.6)
+                        if (decor.Random.NextDouble() > 0.7)
                         {
                             continue;
                         }
-                        int shirt = ShirtFirst + decor.Random.Next(Shirts);
-                        float lean = decor.Range(-0.06f, 0.06f);
-                        float height = decor.Range(0.5f, 0.62f);
-                        var body = new Vector3(x + lean, top + 0.28f + height * 0.5f, z + 0.62f);
-                        batch.Add(body, new Vector3(0.42f, height, 0.3f), shirt);
-                        bool standing = decor.Random.NextDouble() < 0.08;
-                        batch.Add(body + new Vector3(0f, height * 0.5f + 0.13f + (standing ? 0.3f : 0f), 0f), new Vector3(0.21f, 0.24f, 0.22f),
-                            decor.Random.NextDouble() < 0.3 ? SkinDark : Skin);
+                        int person = decor.Random.Next(CrowdBaker.People.Length);
+                        bool cheering = decor.Random.NextDouble() < 0.1;
+                        float yaw = 180f + decor.Range(-14f, 14f);
+                        float lean = decor.Range(-0.08f, 0.08f);
+                        if (cheering)
+                        {
+                            // 立って応援する人（座席の前の床に立つ）。
+                            fans.Add(new Vector4(x + lean, top, z + 0.3f, yaw));
+                            fanMesh.Add(CrowdBaker.People.Length * (1 + decor.Random.Next(StandingPoses)) + person);
+                            fanCheer.Add(decor.Range(0.15f, 0.32f));
+                        }
+                        else
+                        {
+                            fans.Add(new Vector4(x + lean, top + SeatLift, z + SeatForward, yaw));
+                            fanMesh.Add(person);
+                            fanCheer.Add(0f);
+                        }
                     }
                 }
                 // 通路の階段（区画の間の、段の半分の高さの小さな段）。
@@ -314,6 +330,13 @@ namespace Airerage.Editor.Stages
                 batch.Add(new Vector3(x, roofY - 0.25f, back - 17.4f), new Vector3(2.2f, 0.25f, 0.6f), RoofLamp, 0f, true);
             }
             batch.Place(decor, "Stadium", "Grandstand", materials);
+
+            // 観客（Kenney の Mini Characters。座った姿勢と、立って応援する 2 つの姿勢を焼き込み、インスタンシングで描く）。
+            Mesh[] fanMeshes = CrowdBaker.Bake("Stadium/Fans", FanPoses, out float standingHeight);
+            var crowd = new GameObject("Crowd");
+            crowd.transform.SetParent(decor.Root, false);
+            crowd.AddComponent<CrowdView>().Configure(fanMeshes, CrowdBaker.Material(decor.Folder), fans.ToArray(), fanMesh.ToArray(), fanCheer.ToArray(),
+                FanHeight / Mathf.Max(0.01f, standingHeight));
 
             // 両端の照明塔（スタンドの外。格子の灯りが光る）。
             Material tower = decor.Lit("TowerSteel", new Color(0.4f, 0.42f, 0.46f));

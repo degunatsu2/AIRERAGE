@@ -6,6 +6,9 @@
 // - 夜: 下からの街の明かり（_GlowColor）を底の方に。
 // - 遠くは霧に溶ける（Unity の霧）。カメラのすぐ近くは透かす（雲の中に入ったときに板が見えないように）。
 // 深度は書かない（透明。網の三角形は奥から手前の順に並べてあるので、手前のこぶが奥のこぶの上に重なる）。
+// 2026-11-30 の要望（厚みはそのままで、前の平らな雲のような煙の見た目に。輪郭がはっきりしすぎ）: 縁をもこもこの雑音で大きく崩して
+// 透かし、さらに法線の向きへ少しふくらませた薄い殻（_HaloWidth）を先に描く。殻は雑音で切れ切れの、外ほど薄いもやで、かたまりの輪郭を
+// 煙のようにぼかす（URP は SRPDefaultUnlit の pass を UniversalForward の前に描く）。
 Shader "Airerage/CloudPuff"
 {
     Properties
@@ -21,11 +24,163 @@ Shader "Airerage/CloudPuff"
         _Lining ("Silver lining", Range(0, 2)) = 0.6
         _Drift ("Detail drift (xyz per second)", Vector) = (0.4, 0, 0.15, 0)
         _NearFade ("Fade near the camera (m)", Float) = 12
+        _Erode ("Edge erosion by noise", Range(0, 1)) = 0.45
+        _HaloWidth ("Halo shell width (m)", Float) = 2.5
+        _HaloOpacity ("Halo opacity", Range(0, 1)) = 0.45
     }
 
     SubShader
     {
         Tags { "RenderType" = "Transparent" "Queue" = "Transparent-20" "RenderPipeline" = "UniversalPipeline" "IgnoreProjector" = "True" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _TopColor;
+            half4 _ShadeColor;
+            half4 _GlowColor;
+            half _Opacity;
+            half _Softness;
+            half _Wrap;
+            float _DetailScale;
+            half _DetailStrength;
+            half _Lining;
+            float4 _Drift;
+            float _NearFade;
+            half _Erode;
+            float _HaloWidth;
+            half _HaloOpacity;
+        CBUFFER_END
+
+        struct Attributes
+        {
+            float4 positionOS : POSITION;
+            float3 normalOS : NORMAL;
+            half4 color : COLOR;
+            UNITY_VERTEX_INPUT_INSTANCE_ID
+        };
+
+        struct Varyings
+        {
+            float4 positionCS : SV_POSITION;
+            float3 positionWS : TEXCOORD0;
+            float3 normalWS : TEXCOORD1;
+            half4 color : TEXCOORD2;
+            float fogFactor : TEXCOORD3;
+            UNITY_VERTEX_INPUT_INSTANCE_ID
+        };
+
+        float Hash3(float3 p)
+        {
+            p = frac(p * 0.3183099 + 0.1);
+            p *= 17.0;
+            return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        float Noise3(float3 x)
+        {
+            float3 i = floor(x);
+            float3 f = frac(x);
+            f = f * f * (3.0 - 2.0 * f);
+            return lerp(lerp(lerp(Hash3(i + float3(0, 0, 0)), Hash3(i + float3(1, 0, 0)), f.x),
+                             lerp(Hash3(i + float3(0, 1, 0)), Hash3(i + float3(1, 1, 0)), f.x), f.y),
+                        lerp(lerp(Hash3(i + float3(0, 0, 1)), Hash3(i + float3(1, 0, 1)), f.x),
+                             lerp(Hash3(i + float3(0, 1, 1)), Hash3(i + float3(1, 1, 1)), f.x), f.y), f.z);
+        }
+
+        // もこもこ（盛り上がった丸い粒が重なった模様）: 絶対値の雑音を 3 段重ねる。
+        float Billow(float3 p)
+        {
+            float sum = 0.0;
+            float amplitude = 0.55;
+            for (int i = 0; i < 3; i++)
+            {
+                sum += (1.0 - abs(Noise3(p) * 2.0 - 1.0)) * amplitude;
+                p = p * 2.07 + 13.1;
+                amplitude *= 0.5;
+            }
+            return sum / 0.9625;
+        }
+
+        Varyings VertCommon(Attributes input, float inflate)
+        {
+            Varyings output = (Varyings)0;
+            UNITY_SETUP_INSTANCE_ID(input);
+            UNITY_TRANSFER_INSTANCE_ID(input, output);
+            float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+            float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+            // 殻は法線の向きへふくらませる（遠いほど少し広く。画面での幅をそろえる）。
+            float distance = length(_WorldSpaceCameraPos - positionWS);
+            positionWS += normalWS * inflate * (1.0 + distance * 0.004);
+            output.positionCS = TransformWorldToHClip(positionWS);
+            output.positionWS = positionWS;
+            output.normalWS = normalWS;
+            output.color = input.color;
+            output.fogFactor = ComputeFogFactor(output.positionCS.z);
+            return output;
+        }
+
+        // 雲の色（光・影・くぼみ・もこもこ・シルバーライニング・夜の下からの明かり）。
+        half3 CloudColor(float3 n, float3 v, half4 vertexColor, float detail)
+        {
+            Light light = GetMainLight();
+            float3 l = light.direction;
+            float wrap = saturate((dot(n, l) + _Wrap) / (1.0 + _Wrap));
+            float height = vertexColor.r;
+            float open = vertexColor.g;
+            float lit = wrap * lerp(0.55, 1.0, height) * lerp(0.55, 1.0, open);
+            lit *= lerp(1.0 - _DetailStrength, 1.0, detail);
+            lit = saturate(lit + saturate(n.y) * 0.25 * height);
+            half3 color = lerp(_ShadeColor.rgb, _TopColor.rgb, lit);
+            float facing = saturate(dot(n, v));
+            float behind = pow(saturate(dot(-v, l)), 3.0);
+            color += _TopColor.rgb * _Lining * behind * pow(1.0 - facing, 2.0);
+            color += _GlowColor.rgb * (1.0 - height) * (0.6 + 0.4 * saturate(-n.y));
+            return color;
+        }
+        ENDHLSL
+
+        // 煙の殻（かたまりの輪郭のまわりの、切れ切れで外ほど薄いもや）。かたまりの本体より先に描く。
+        Pass
+        {
+            Name "CloudHalo"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+
+            Varyings Vert(Attributes input)
+            {
+                return VertCommon(input, _HaloWidth);
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                float3 n = normalize(input.normalWS);
+                float3 toCamera = _WorldSpaceCameraPos - input.positionWS;
+                float distance = length(toCamera);
+                float3 v = toCamera / max(distance, 0.001);
+                float detail = Billow(input.positionWS * _DetailScale * 0.8 + _Drift.xyz * _Time.y * 1.3 + 7.7);
+                float facing = saturate(dot(n, v));
+                // 外ほど薄く、雑音で切れ切れに（煙のちぎれ）。
+                float wisp = smoothstep(0.35, 0.85, detail);
+                float alpha = _HaloOpacity * smoothstep(0.0, 0.75, facing) * wisp;
+                alpha *= saturate((distance - _NearFade * 0.4) / max(_NearFade, 0.001));
+                half3 color = CloudColor(n, v, input.color, detail);
+                color = MixFog(color, input.fogFactor);
+                return half4(color, alpha);
+            }
+            ENDHLSL
+        }
 
         Pass
         {
@@ -40,85 +195,10 @@ Shader "Airerage/CloudPuff"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-            CBUFFER_START(UnityPerMaterial)
-                half4 _TopColor;
-                half4 _ShadeColor;
-                half4 _GlowColor;
-                half _Opacity;
-                half _Softness;
-                half _Wrap;
-                float _DetailScale;
-                half _DetailStrength;
-                half _Lining;
-                float4 _Drift;
-                float _NearFade;
-            CBUFFER_END
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
-                half4 color : COLOR;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float3 positionWS : TEXCOORD0;
-                float3 normalWS : TEXCOORD1;
-                half4 color : TEXCOORD2;
-                float fogFactor : TEXCOORD3;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            float Hash3(float3 p)
-            {
-                p = frac(p * 0.3183099 + 0.1);
-                p *= 17.0;
-                return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
-            }
-
-            float Noise3(float3 x)
-            {
-                float3 i = floor(x);
-                float3 f = frac(x);
-                f = f * f * (3.0 - 2.0 * f);
-                return lerp(lerp(lerp(Hash3(i + float3(0, 0, 0)), Hash3(i + float3(1, 0, 0)), f.x),
-                                 lerp(Hash3(i + float3(0, 1, 0)), Hash3(i + float3(1, 1, 0)), f.x), f.y),
-                            lerp(lerp(Hash3(i + float3(0, 0, 1)), Hash3(i + float3(1, 0, 1)), f.x),
-                                 lerp(Hash3(i + float3(0, 1, 1)), Hash3(i + float3(1, 1, 1)), f.x), f.y), f.z);
-            }
-
-            // もこもこ（盛り上がった丸い粒が重なった模様）: 絶対値の雑音を 3 段重ねる。
-            float Billow(float3 p)
-            {
-                float sum = 0.0;
-                float amplitude = 0.55;
-                for (int i = 0; i < 3; i++)
-                {
-                    sum += (1.0 - abs(Noise3(p) * 2.0 - 1.0)) * amplitude;
-                    p = p * 2.07 + 13.1;
-                    amplitude *= 0.5;
-                }
-                return sum / 0.9625;
-            }
 
             Varyings Vert(Attributes input)
             {
-                Varyings output = (Varyings)0;
-                UNITY_SETUP_INSTANCE_ID(input);
-                UNITY_TRANSFER_INSTANCE_ID(input, output);
-                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionCS = position.positionCS;
-                output.positionWS = position.positionWS;
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.color = input.color;
-                output.fogFactor = ComputeFogFactor(position.positionCS.z);
-                return output;
+                return VertCommon(input, 0.0);
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -128,33 +208,13 @@ Shader "Airerage/CloudPuff"
                 float3 toCamera = _WorldSpaceCameraPos - input.positionWS;
                 float distance = length(toCamera);
                 float3 v = toCamera / max(distance, 0.001);
-                Light light = GetMainLight();
-                float3 l = light.direction;
-
                 float detail = Billow(input.positionWS * _DetailScale + _Drift.xyz * _Time.y);
-                // 包み込む明るさ（光の側ほど明るく、影の側も散った光でほんのり）。
-                float wrap = saturate((dot(n, l) + _Wrap) / (1.0 + _Wrap));
-                float height = input.color.r;
-                float open = input.color.g;
-                float lit = wrap * lerp(0.55, 1.0, height) * lerp(0.55, 1.0, open);
-                lit *= lerp(1.0 - _DetailStrength, 1.0, detail);
-                // 上を向いた面は空の光で明るく（雲の上の面は白く、底は影の色）。
-                lit = saturate(lit + saturate(n.y) * 0.25 * height);
-                half3 color = lerp(_ShadeColor.rgb, _TopColor.rgb, lit);
-
-                // シルバーライニング: 光の向こう側から見たとき、縁が明るく光る。
+                half3 color = CloudColor(n, v, input.color, detail);
+                // 柔らかい縁: 横を向いた所ほど透かし、もこもこの雑音で縁を大きく崩す（煙のような輪郭）。
                 float facing = saturate(dot(n, v));
-                float behind = pow(saturate(dot(-v, l)), 3.0);
-                color += _TopColor.rgb * _Lining * behind * pow(1.0 - facing, 2.0);
-
-                // 夜: 下からの街の明かり（底の方と下を向いた面）。
-                color += _GlowColor.rgb * (1.0 - height) * (0.6 + 0.4 * saturate(-n.y));
-
-                // 柔らかい縁（横を向いた所ほど透かし、もこもこで縁を少し崩す）。
-                float edge = smoothstep(0.0, _Softness, facing - (0.5 - detail) * 0.18);
+                float edge = smoothstep(0.0, _Softness, facing - (0.5 - detail) * _Erode);
                 float near = saturate((distance - _NearFade * 0.4) / max(_NearFade, 0.001));
                 half alpha = _Opacity * edge * near;
-
                 color = MixFog(color, input.fogFactor);
                 return half4(color, alpha);
             }

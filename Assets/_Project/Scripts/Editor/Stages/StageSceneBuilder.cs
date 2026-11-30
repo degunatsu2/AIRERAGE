@@ -53,6 +53,28 @@ namespace Airerage.Editor.Stages
             }
         }
 
+        /// <summary>
+        /// 環境変数 AIRERAGE_BUILD_STAGES（ステージの Id を , で区切る）のステージだけを作り直す（見た目を確かめるときの近道。メニューと
+        /// ステージの一覧は作り直さないので、ステージを足したり名前を変えたりしたときは FlowSceneBuilder.Build を使う）。
+        /// </summary>
+        public static void BuildNamed()
+        {
+            string names = System.Environment.GetEnvironmentVariable("AIRERAGE_BUILD_STAGES");
+            if (string.IsNullOrEmpty(names))
+            {
+                throw new InvalidOperationException("AIRERAGE_BUILD_STAGES に作り直すステージの Id を書く（, 区切り）");
+            }
+            foreach (string id in names.Split(','))
+            {
+                StageLayout layout = System.Array.Find(Layouts, l => l.Id == id.Trim());
+                if (layout == null)
+                {
+                    throw new InvalidOperationException($"ステージがない: {id}");
+                }
+                Build(layout);
+            }
+        }
+
         public static void Build(StageLayout layout)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);

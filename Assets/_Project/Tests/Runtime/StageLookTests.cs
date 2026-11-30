@@ -673,12 +673,58 @@ namespace Airerage.Runtime.Tests
             Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
             Transform stand = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Grandstand");
             Mesh mesh = stand.GetComponent<MeshFilter>().sharedMesh;
-            Assert.That(mesh.vertexCount, Is.GreaterThan(30000), "観客と座席が少ない");
+            Assert.That(mesh.vertexCount, Is.GreaterThan(5000), "座席が少ない");
             Assert.That(AssetDatabase.GetAssetPath(mesh), Does.StartWith("Assets/_Project/Meshes/Stages/"), "網がアセットとして保存されていない");
             Assert.That(stand.GetComponent<Renderer>().sharedMaterials.Length, Is.EqualTo(mesh.subMeshCount));
             Assert.That(stand.GetComponent<Renderer>().bounds.min.z, Is.GreaterThan(25f), "遊ぶ面に近すぎる");
             Assert.That(decor.GetComponentsInChildren<Transform>(true).Count(t => t.name == "LightTowerLamp"), Is.EqualTo(30), "照明塔の灯り");
             Assert.That(decor.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Fan" || t.name == "BackStand"), Is.False, "前の箱のスタンドが残っている");
+        }
+
+        [Test]
+        public void Wharf_GantryCrane_HasAModeledFrameBehindThePlayPlane()
+        {
+            // 2026-11-30 の要望: 手前の大きなコンテナ用のクレーンを精巧に。遊ぶ面の脚と梁（地形）の奥に、奥の脚・桁・A 形の柱・
+            // 機械室・トロリーと運転室・吊り具を 1 つの網で。遊ぶ面に出ない。梁の穴（x -3〜3）の奥は空ける。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_Wharf.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform crane = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "GantryCrane");
+            Mesh mesh = crane.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.vertexCount, Is.GreaterThan(8000), "クレーンの部品が少ない");
+            Assert.That(AssetDatabase.GetAssetPath(mesh), Does.StartWith("Assets/_Project/Meshes/Stages/Wharf/"));
+            Renderer renderer = crane.GetComponent<Renderer>();
+            Assert.That(renderer.sharedMaterials.Length, Is.EqualTo(mesh.subMeshCount));
+            Assert.That(renderer.bounds.min.z, Is.GreaterThan(2f), "遊ぶ面に出ている");
+            Assert.That(renderer.bounds.max.y, Is.GreaterThan(38f), "A 形の柱がない");
+            Assert.That(crane.GetComponentsInChildren<Collider>(true), Is.Empty, "クレーンの飾りに当たりがある");
+            Transform lights = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "CraneLights");
+            Assert.That(lights.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Beacon"), Is.EqualTo(3), "航空障害灯");
+            Assert.That(lights.GetComponentsInChildren<Renderer>(true).All(r => r.bounds.min.z > 0.5f), Is.True, "灯りが遊ぶ面に出ている");
+        }
+
+        [Test]
+        public void Stadium_Crowd_IsKenneyMiniCharacters_DrawnWithInstancing()
+        {
+            // 2026-11-30 の要望: 観客を Kenney の Mini Characters で。座った姿勢と立って応援する姿勢を焼き込んだ網を、1 人ずつの物体に
+            // せずインスタンシングで描く（CrowdView）。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_Stadium.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            CrowdView crowd = decor.GetComponentsInChildren<CrowdView>(true).Single();
+            Assert.That(crowd.Count, Is.GreaterThan(1000), "観客が少ない");
+            Assert.That(crowd.MeshCount, Is.EqualTo(13 * 3), "13 人 × 3 つの姿勢");
+            Assert.That(crowd.Material.shader.name, Is.EqualTo("Airerage/PropLit"));
+            Assert.That(crowd.Material.enableInstancing, Is.True, "インスタンシングが無効");
+            Assert.That(crowd.Material.GetTexture("_BaseMap"), Is.Not.Null, "色の絵がない");
+            for (int i = 0; i < crowd.MeshCount; i++)
+            {
+                Mesh mesh = crowd.MeshAt(i);
+                Assert.That(mesh, Is.Not.Null);
+                Assert.That(AssetDatabase.GetAssetPath(mesh), Does.StartWith("Assets/_Project/Meshes/Stages/Stadium/Fans/"), "網がアセットとして保存されていない");
+                Assert.That(mesh.vertexCount, Is.GreaterThan(200), $"{mesh.name} の形が少ない");
+                Assert.That(mesh.bounds.min.y, Is.EqualTo(0f).Within(0.01f), $"{mesh.name} の足もとが原点にない");
+                Assert.That(mesh.uv.Length, Is.EqualTo(mesh.vertexCount), $"{mesh.name} に色の絵の座標がない");
+            }
+            Assert.That(decor.GetComponentsInChildren<Collider>(true).Any(c => c.transform.IsChildOf(crowd.transform)), Is.False, "観客に当たりがある");
         }
 
         [TestCase("Stage_Stadium", "Prop_flagRed", "Prop_tentLong", "Prop_barrierRed")]

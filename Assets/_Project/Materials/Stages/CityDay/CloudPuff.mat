@@ -27,10 +27,13 @@ Material:
     m_Floats:
     - _DetailScale: 0.12
     - _DetailStrength: 0.35
+    - _Erode: 0.55
+    - _HaloOpacity: 0.5
+    - _HaloWidth: 4
     - _Lining: 0.6
     - _NearFade: 12
-    - _Opacity: 0.97
-    - _Softness: 0.35
+    - _Opacity: 0.95
+    - _Softness: 0.65
     - _Wrap: 0.55
     m_Colors:
     - _Drift: {r: 0.4, g: 0, b: 0.15, a: 0}

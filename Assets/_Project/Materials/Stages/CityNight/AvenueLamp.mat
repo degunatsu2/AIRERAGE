@@ -35,7 +35,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _HeadColor: {r: 4, g: 3.7, b: 3.2, a: 1}
-    - _LampColor: {r: 4, g: 3.8, b: 3.44, a: 1}
+    - _LampColor: {r: 1.2, g: 1.116, b: 0.96000004, a: 1}
     - _TailColor: {r: 3, g: 0.15, b: 0.08, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

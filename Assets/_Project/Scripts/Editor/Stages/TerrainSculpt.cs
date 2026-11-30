@@ -109,8 +109,39 @@ namespace Airerage.Editor.Stages
             /// </summary>
             public void Add(Vector3 center, Vector3 size, int material, float yaw = 0f, bool underside = false)
             {
-                Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+                Add(center, size, material, Quaternion.Euler(0f, yaw, 0f), underside, false);
+            }
+
+            /// <summary>
+            /// 2 点 a・b を結ぶ細い角材（斜めの筋交い・引張棒など。幅 width は横、depth は奥行きの太さ）。6 面すべてを作る
+            /// （どの向きでも見える面が欠けないように）。
+            /// </summary>
+            public void Strut(Vector3 a, Vector3 b, float width, float depth, int material)
+            {
+                Vector3 along = b - a;
+                float length = along.magnitude;
+                if (length < 1e-4f)
+                {
+                    return;
+                }
+                Vector3 up = along / length;
+                // 奥行きの軸はなるべく画面の奥（z）へ（棒の正面がカメラを向く）。z に沿う棒なら x を使う。
+                Vector3 forward = Vector3.forward - Vector3.Dot(Vector3.forward, up) * up;
+                if (forward.sqrMagnitude < 1e-4f)
+                {
+                    forward = Vector3.right - Vector3.Dot(Vector3.right, up) * up;
+                }
+                Add((a + b) * 0.5f, new Vector3(width, length, depth), material, Quaternion.LookRotation(forward.normalized, up), true, true);
+            }
+
+            /// <summary>回した箱（rotation）。underside で下の面、back で奥の面も作る。</summary>
+            public void Add(Vector3 center, Vector3 size, int material, Quaternion rotation, bool underside, bool back)
+            {
                 Vector3 h = size * 0.5f;
+                if (back)
+                {
+                    Face(center, rotation, new Vector3(0f, 0f, h.z), new Vector3(h.x, 0f, 0f), new Vector3(0f, h.y, 0f), Vector3.forward, material);
+                }
                 // 上・前・左・右の 4 面。
                 Face(center, rotation, new Vector3(0f, h.y, 0f), new Vector3(h.x, 0f, 0f), new Vector3(0f, 0f, h.z), Vector3.up, material);
                 Face(center, rotation, new Vector3(0f, 0f, -h.z), new Vector3(h.x, 0f, 0f), new Vector3(0f, h.y, 0f), Vector3.back, material);
@@ -384,7 +415,7 @@ namespace Airerage.Editor.Stages
             mesh.RecalculateBounds();
         }
 
-        private static Mesh LoadOrCreateMesh(string stage, string name)
+        internal static Mesh LoadOrCreateMesh(string stage, string name)
         {
             string folder = $"{MeshRoot}/{stage}";
             string path = $"{folder}/{name}.asset";

@@ -370,7 +370,9 @@ namespace Airerage.Editor.Stages
                 decor.Lit("HollowWall", night ? new Color(0.08f, 0.08f, 0.12f) : new Color(0.32f, 0.33f, 0.36f)));
             for (float x = -6f; x <= 6f; x += 4f)
             {
-                decor.Box("HollowLight", new Vector3(x, -4.15f, 0f), new Vector3(2f, 0.15f, 1.2f), decor.Unlit("HollowLamp", new Color(1f, 0.92f, 0.7f)));
+                // 夜は弱い灯り（2026-11-30 の要望: 夜の電灯が目立ちすぎる。かすかに照らすくらいに）。
+                decor.Box("HollowLight", new Vector3(x, -4.15f, 0f), new Vector3(2f, 0.15f, 1.2f),
+                    decor.Unlit("HollowLamp", night ? new Color(0.42f, 0.36f, 0.25f) : new Color(1f, 0.92f, 0.7f)));
             }
             // 地上（遊ぶ屋上の約 110m 下。間は雲海）: ビルの足もとの道路と、その先へまっすぐ延びる大通り（霧で薄れて、遠くの西新宿の
             // 高層ビルの足もとへ続く）。大通りは西新宿の道路の地面（CityStreetsFront から奥。StageDressing）の手前まで。

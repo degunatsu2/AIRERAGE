@@ -74,8 +74,13 @@ namespace Airerage.Editor.Stages
                 m.SetColor("_TopColor", night ? new Color(0.6f, 0.54f, 0.78f) : new Color(1f, 0.99f, 0.97f));
                 m.SetColor("_ShadeColor", night ? new Color(0.09f, 0.07f, 0.17f) : new Color(0.58f, 0.66f, 0.79f));
                 m.SetColor("_GlowColor", night ? new Color(0.42f, 0.11f, 0.33f) : Color.black);
-                m.SetFloat("_Opacity", 0.97f);
-                m.SetFloat("_Softness", 0.35f);
+                // 2026-11-30 の要望（厚みはそのままで、輪郭を前の平らな雲のような煙の見た目に）: 縁を雑音で大きく崩して透かし（_Erode）、
+                // ふくらませた薄い殻の切れ切れのもや（_HaloWidth・_HaloOpacity）で輪郭をぼかす。
+                m.SetFloat("_Opacity", 0.95f);
+                m.SetFloat("_Softness", 0.65f);
+                m.SetFloat("_Erode", 0.55f);
+                m.SetFloat("_HaloWidth", 4f);
+                m.SetFloat("_HaloOpacity", 0.5f);
                 // 夜は陰を少し強く（月明かりは弱いので、包み込みを小さく・もこもこを濃く）。
                 m.SetFloat("_Wrap", night ? 0.3f : 0.55f);
                 m.SetFloat("_DetailScale", 0.12f);

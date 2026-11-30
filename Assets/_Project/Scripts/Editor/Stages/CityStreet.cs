@@ -184,7 +184,8 @@ namespace Airerage.Editor.Stages
                 m.SetFloat("_Fade", 1f);
                 m.SetFloat("_StepRate", 0f);
                 m.SetFloat("_Lights", night ? 1f : 0f);
-                m.SetColor("_LampColor", HdrColor(new Color(1f, 0.95f, 0.86f), 4f));
+                // 夜の灯具はかすかに灯る程度（2026-11-30 の要望: 夜の電灯の明かりが目立ちすぎる。前は 4 倍の明るさ）。
+                m.SetColor("_LampColor", HdrColor(new Color(1f, 0.93f, 0.8f), 1.2f));
             }, decor.Folder);
             Material pool = night ? SandboxWireSceneBuilder.LoadOrCreateShaderMaterial("AvenueLampPool", "Airerage/GlowStar", m =>
             {
@@ -193,8 +194,9 @@ namespace Airerage.Editor.Stages
                 m.SetFloat("_Sharp", 1.5f);
                 m.SetFloat("_Halo", 0.9f);
                 m.SetFloat("_Core", 0.1f);
-                m.SetFloat("_Intensity", 0.6f);
-                m.SetColor("_Color", new Color(1f, 0.9f, 0.74f, 0.36f));
+                // 路面の光だまりも、かすかに照らすくらいに（前は 0.6・不透明さ 0.36）。
+                m.SetFloat("_Intensity", 0.2f);
+                m.SetColor("_Color", new Color(1f, 0.88f, 0.7f, 0.16f));
             }, decor.Folder) : null;
             Mesh lamp = LampPost();
             float plantX = (RoadEdge + CurbWidth + PlantingOuter) * 0.5f;

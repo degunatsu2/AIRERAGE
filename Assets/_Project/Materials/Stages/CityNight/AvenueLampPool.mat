@@ -28,10 +28,10 @@ Material:
     - _Core: 0.1
     - _Halo: 0.9
     - _Inner: 0.5
-    - _Intensity: 0.6
+    - _Intensity: 0.2
     - _Points: 0
     - _Sharp: 1.5
     m_Colors:
-    - _Color: {r: 1, g: 0.9, b: 0.74, a: 0.36}
+    - _Color: {r: 1, g: 0.88, b: 0.7, a: 0.16}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

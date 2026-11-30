@@ -137,17 +137,24 @@ Shader "Airerage/PropLit"
                 float2 p = float2(along, positionWS.y - origin.y) / _WindowCell.xy + 0.5;
                 float2 cell = floor(p);
                 float2 f = frac(p);
-                float h = WindowHash(cell + face * 17.31 + building * 91.7);
-                float lit = h < 0.66 ? lerp(0.55, 1.15, WindowHash(cell.yx * 1.31 + building * 13.1)) : 0.012;
+                // 窓ごとの点き方は、格子の場所・面・ビル・板の高さ（1 段ずつの窓の帯の板は高さが違う）で決める（2026-11-30 の要望:
+                // 足場のビルの窓の帯が階ごとに同じ並びで整いすぎ）。消えている・薄暗い・明るいの 3 通り、明るさもばらつく。
+                float row = floor(origin.y * 1.7 + 0.5);
+                float2 key = cell + face * 17.31 + building * 91.7 + float2(row * 7.13, row * 3.71);
+                float h = WindowHash(key);
+                float shade = WindowHash(key.yx * 1.31 + 5.7);
+                float lit = h < 0.34 ? 0.012 : h < 0.52 ? lerp(0.18, 0.4, shade) : lerp(0.6, 1.2, shade);
                 float2 w = fwidth(p);
                 float2 inside = smoothstep(_WindowCell.zw - w, _WindowCell.zw + w, f) * smoothstep(_WindowCell.zw - w, _WindowCell.zw + w, 1.0 - f);
                 float frame = inside.x * inside.y;
                 // 遠くで窓が画面の数ピクセルより小さくなったら、平均の明るさに寄せる。
                 float far = saturate(max(w.x, w.y) * 2.0 - 0.5);
-                float average = 0.66 * 0.85 * (1.0 - 2.0 * _WindowCell.z) * (1.0 - 2.0 * _WindowCell.w);
+                float average = 0.49 * (1.0 - 2.0 * _WindowCell.z) * (1.0 - 2.0 * _WindowCell.w);
                 float value = lerp(lit * frame, average, far);
                 half3 neon = NeonPalette(building);
-                half3 color = WindowHash(cell * 1.7 + building * 5.3 + face) < 0.22 ? half3(1.0, 0.84, 0.6) : neon;
+                // 色はビルのネオンの色が多めで、ところどころ暖かい白・白っぽい青、少しだけほかのネオンの色。
+                float pick = WindowHash(key * 1.7 + 2.3);
+                half3 color = pick < 0.2 ? half3(1.0, 0.84, 0.6) : pick < 0.3 ? half3(0.78, 0.9, 1.0) : pick < 0.38 ? NeonPalette(frac(building + 0.37)) : neon;
                 return color * value * mask * _WindowBoost;
             }
 
