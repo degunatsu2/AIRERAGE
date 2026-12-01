@@ -370,8 +370,11 @@ namespace Airerage.Runtime.Tests
             Open(stage);
             // 左右の撃破の線は、いちばん外の地形から 10m 以上、コインから 6m 以上離す（ユーザーの要望、2026-10-19）。
             // 陸上競技場のトラックは、撃破の線の外まで地続き（下へ落ちず、左右へ押し出して撃破する。ユーザーの案、2026-10-26）。
+            // 路地裏の通りと下水道も、撃破の線の外まで地続き（放流で流されると撃破される。2026-12-01 の要望）。
+            string[] alleyRuns = { "StreetWest", "StreetEast", "SewerWalkWest", "SewerWalkEast" };
             var boxes = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
-                .Where(b => !(stage == "Stage_Stadium" && b.name == "Track")).ToArray();
+                .Where(b => !(stage == "Stage_Stadium" && b.name == "Track"))
+                .Where(b => !(stage == "Stage_Alley" && alleyRuns.Contains(b.name))).ToArray();
             float left = boxes.Min(b => b.bounds.min.x);
             float right = boxes.Max(b => b.bounds.max.x);
             Assert.That(left - _bounds.MinX, Is.GreaterThanOrEqualTo(10f), "左の撃破の線が地形に近い");
@@ -844,6 +847,56 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void Alley_GroundRunsPastTheSides_AndTheFloodCarriesYouOut()
+        {
+            Open("Stage_Alley");
+            // 通りと下水道の床は、左右の撃破の線の外まで地続き（2026-12-01 の要望）。下水道の天井（通りの下の面）にワイヤーがつながる。
+            foreach (float y in new[] { 2f, -8f })
+            {
+                Assert.That(_terrain.Raycast(new NVector3(_bounds.MinX - 2f, y, 0f), -NVector3.UnitY, 5f, out _), Is.True, $"左の撃破の線の外に床がない（y {y}）");
+                Assert.That(_terrain.Raycast(new NVector3(_bounds.MaxX + 2f, y, 0f), -NVector3.UnitY, 5f, out _), Is.True, $"右の撃破の線の外に床がない（y {y}）");
+            }
+            Assert.That(_terrain.Boxes.Where(b => b.Max.Y > -0.1f && b.Min.Y < -2f && b.Max.Y < 0.5f).All(b => b.Attachable), Is.True, "下水道の天井にワイヤーがつながらない");
+            // 下水道の中段の足場はない（天井と床と水路だけ）。
+            Assert.That(_terrain.Boxes.Count(b => b.Min.Y > -9.5f && b.Max.Y < -3f), Is.EqualTo(0), "下水道の中段に足場がある");
+            // 放流: 周期で満ちる水と、同じ周期の右向きの流れ。満ちている間、下水道の床に立っている人は水の中になり、右の撃破の線の外まで流される。
+            StageZone flood = _zones.Single(z => z.Kind == StageZoneKind.Water && z.Timing.Period > 0);
+            Assert.That(_zones.Any(z => z.Kind == StageZoneKind.Gust && z.Timing.Equals(flood.Timing) && z.Direction.X > 0.9f), Is.True, "放流の流れがない");
+            Assert.That(flood.Timing.WarningTicks, Is.GreaterThanOrEqualTo(5 * 60), "放流の予告が吹雪より短い");
+            flood.Cycle(0, 0, out _, out _, out int start);
+            SimWorld world = World(new NVector3(20f, -10f + CharacterHalf.Y + 0.01f, 0f));
+            int knockouts = 0;
+            for (int t = 0; t < start + flood.Timing.ActiveTicks + 30; t++)
+            {
+                world.Step(new[] { default(PlayerInput) });
+                knockouts = world.GetState(0).Combat.Falls;
+                if (knockouts > 0)
+                {
+                    break;
+                }
+            }
+            Assert.That(knockouts, Is.EqualTo(1), "放流で右の撃破の線の外まで流されない");
+        }
+
+        [Test]
+        public void Alley_HoldingTheManholeLadder_KeepsYouSafeFromTheFlood()
+        {
+            Open("Stage_Alley");
+            StageZone flood = _zones.Single(z => z.Kind == StageZoneKind.Water && z.Timing.Period > 0);
+            StageZone ladder = _zones.First(z => z.Kind == StageZoneKind.Ladder && z.MinY < -9f && z.MinX > 0f);
+            flood.Cycle(0, 0, out _, out _, out int start);
+            float x = (ladder.MinX + ladder.MaxX) * 0.5f;
+            SimWorld world = World(new NVector3(x, -10f + CharacterHalf.Y + 0.01f, 0f));
+            // 放流の前に梯子を少し上ってつかまり、放流の間は何もしない。
+            Step(world, start - 20, default);
+            Step(world, 8, PlayerInput.FromAxes(0f, 1f, InputButtons.None));
+            Step(world, flood.Timing.ActiveTicks + 30, default);
+            CharacterState state = world.GetState(0);
+            Assert.That(state.Combat.Falls, Is.EqualTo(0), "梯子につかまっていても流される");
+            Assert.That(state.Position.X, Is.EqualTo(x).Within(0.6f), "梯子から離れて流された");
+        }
+
+        [Test]
         public void Stadium_IsForSwingingBetweenAnchors_AndPitchesBaseballs()
         {
             Open("Stage_Stadium");
@@ -1006,7 +1059,8 @@ namespace Airerage.Runtime.Tests
             Assert.That(fryer.Muzzle.X, Is.LessThan(-58f), "フライヤーの出口が左の冷蔵庫の上（ステージの左の端）にない");
             Assert.That(fryer.CourseCount, Is.EqualTo(5), "跳ね方が 5 つない");
             Assert.That(fryer.Period, Is.EqualTo(10 * SimTime.TicksPerSecond), "間隔が 10 秒でない");
-            StageZone sink = _zones.Single(z => z.Kind == StageZoneKind.Water);
+            // シンク（水のうちいちばん低い所。排水溝の管の中の水もある）。
+            StageZone sink = _zones.Where(z => z.Kind == StageZoneKind.Water).OrderBy(z => z.MinY).First();
             var ends = new HashSet<string>();
             for (int course = 0; course < fryer.CourseCount; course++)
             {

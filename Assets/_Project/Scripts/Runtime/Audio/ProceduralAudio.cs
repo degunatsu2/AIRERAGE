@@ -266,6 +266,11 @@ namespace Airerage.Runtime.Audio
         /// 2026-11-30 の要望で作った新しいステージ）。
         /// </summary>
         BambooClack,
+
+        /// <summary>
+        /// 下水道の放流（路地裏。2026-12-01 の要望）: 一気に流れ込む水のごう音（低いうなりと、濁流が壁と梯子に当たって砕ける音）。
+        /// </summary>
+        FloodRoar,
     }
 
     /// <summary>
@@ -987,6 +992,18 @@ namespace Airerage.Runtime.Audio
                     b = new float[Samples(0.16f, r)];
                     AddTone(b, r, 0f, 0.12f, 2600f, 900f, Wave.Saw, 0.12f, 0.002f, 0.08f);
                     AddTone(b, r, 0f, 0.1f, 1300f, 500f, Wave.Triangle, 0.16f, 0.002f, 0.06f);
+                    break;
+                case SoundId.FloodRoar:
+                    // 流れ込む瞬間のどっという音、4 秒続く濁流のごう音（低めの帯のノイズ）、低いうなり、ときどき砕ける白波の音。
+                    b = new float[Samples(4.6f, r)];
+                    AddNoise(b, r, rng, 0f, 0.5f, 0.9f, 0.01f, 0.35f, 2200f, 900f, 120f);
+                    AddNoise(b, r, rng, 0.05f, 4.4f, 0.75f, 0.25f, 1.1f, 1100f, 1500f, 70f);
+                    AddTone(b, r, 0f, 4.4f, 52f, 44f, Wave.Sine, 0.32f, 0.2f, 1.2f);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        AddNoise(b, r, rng, 0.4f + i * 0.55f, 0.25f, 0.22f, 0.02f, 0.18f, 4800f, 2600f, 900f);
+                    }
+                    ApplyTremolo(b, r, 7f, 0.18f);
                     break;
                 case SoundId.BambooClack:
                     // 竹が石を打つ: ごく短い乾いた打音（高いノイズ）と、中が空の竹の響き（約 820 Hz と、少しずれた倍音）。0.22 秒後に

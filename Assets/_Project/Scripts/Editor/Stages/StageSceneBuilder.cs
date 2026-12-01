@@ -601,6 +601,7 @@ namespace Airerage.Editor.Stages
                 view.Configure(lineMaterial, color);
                 view.ConfigureWarningSound(zone.WarningSound);
                 view.ConfigureLook(zone.Look);
+                view.ConfigureAlarm(zone.AlarmText);
                 if (zone.Kind == StageZoneKind.Water)
                 {
                     // 水はシェーダーで描く（水面の線は出さない）。
@@ -622,7 +623,10 @@ namespace Airerage.Editor.Stages
                 {
                     // 効き始めるまでは出さない（StageZoneView が効いている間だけ出す）。
                     view.ConfigureActiveVisual(active);
-                    active.SetActive(!periodic);
+                    if (active != null)
+                    {
+                        active.SetActive(!periodic);
+                    }
                 }
             }
         }
@@ -679,6 +683,9 @@ namespace Airerage.Editor.Stages
                     return CreateDustDevil(parent, zone, decor);
                 case StageZoneKind.Updraft:
                     return decor.Quad("Column", parent, new Vector3(0f, 0f, 1f), size, decor.Transparent(kind, WithAlpha(color, 0.12f)));
+                case StageZoneKind.Gust when zone.Look == StageZoneView.ZoneLook.Flood:
+                    // 放流の水の中の流れ: 見た目は放流の水（FloodSurgeView）が描く。予告の斜線・矢印・帯は StageZoneView。
+                    return null;
                 case StageZoneKind.Gust when zone.Look == StageZoneView.ZoneLook.Steam:
                     // 周期のある湯気（やかん）と、いつも噴く噴気（噴気孔。とても強い風。2026-11-20 の要望）。
                     return zone.PeriodSeconds > 0f ? CreateKettleSteam(parent, root, zone, decor) : CreateFumarole(parent, zone, decor);
@@ -730,19 +737,29 @@ namespace Airerage.Editor.Stages
                     // 幅 1 の柱の板（StageZoneView が周期ごとの柱の位置と幅に合わせる）。
                     return decor.Quad("Column", parent, new Vector3(0f, 0f, -0.5f), new Vector2(1f, size.y), decor.Transparent(kind, WithAlpha(color, 0.78f)));
                 }
+                case StageZoneKind.Water when zone.Look == StageZoneView.ZoneLook.Flood:
+                    return CreateFloodSurge(parent, root, zone, decor);
+                case StageZoneKind.Water when zone.Look == StageZoneView.ZoneLook.PipeFlow:
+                    // 管の中の水: 見た目はステージの飾り（キッチンの DrainWater）。
+                    return null;
                 case StageZoneKind.Water:
                 {
                     // 水の手前の面（キャラクターと地形の前。水の中のキャラクターとコインが透けて見える。撃破の線より下まで。底のある水槽は
                     // 範囲の底まで）と、手前の水面。どちらも水のシェーダー（揺れる水面と泡・深さの色・光の網と筋・空を映す水面。2026-11-18 の要望）。
+                    // 奥行きを決めた水（ZoneSpec.Spanning）は、手前の面をその手前の端に、水面を手前から奥の端まで張る。
                     float depth = zone.Contained ? size.y : size.y + 30f;
                     float surfaceY = zone.Center.y + size.y * 0.5f;
+                    bool spanned = zone.FrontZ < zone.BackZ;
+                    float frontZ = spanned ? zone.FrontZ - 0.05f : -2.4f;
+                    float surfaceNear = spanned ? zone.FrontZ : -10f;
+                    float surfaceFar = spanned ? zone.BackZ : -2f;
                     Color shallow = Color.Lerp(color, new Color(0.2f, 0.68f, 0.75f), 0.5f);
                     Color deep = new Color(0.02f, 0.1f, 0.24f);
                     // 水面の線の揺れの分だけ上まで（シェーダーが水面より上を描かない）。
-                    GameObject front = decor.Quad("Front", parent, new Vector3(0f, size.y * 0.5f - depth * 0.5f + 0.3f, -2.4f), new Vector2(size.x, depth + 0.6f),
+                    GameObject front = decor.Quad("Front", parent, new Vector3(0f, size.y * 0.5f - depth * 0.5f + 0.3f, frontZ), new Vector2(size.x, depth + 0.6f),
                         decor.Water($"Water{zone.Name}", shallow, deep, true, surfaceY, false));
-                    GameObject surface = decor.Quad("Surface", parent, new Vector3(0f, size.y * 0.5f, -6f), new Vector2(size.x, 8f),
-                        decor.Water($"Water{zone.Name}Surface", shallow, deep, false, surfaceY, false));
+                    GameObject surface = decor.Quad("Surface", parent, new Vector3(0f, size.y * 0.5f, (surfaceNear + surfaceFar) * 0.5f),
+                        new Vector2(size.x, surfaceFar - surfaceNear), decor.Water($"Water{zone.Name}Surface", shallow, deep, false, surfaceY, false));
                     surface.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                     return front;
                 }

@@ -129,6 +129,19 @@ namespace Airerage.Runtime.Presentation
 
             /// <summary>危険を落ちてくるいがぐりにする（秋の森の栗の木。枝のいがぐりが揺れて落ちる。つららと同じ動き。2026-11-30）。</summary>
             Chestnut = 22,
+
+            /// <summary>
+            /// 下水道の放流（路地裏。2026-12-01 の要望）: 周期のある水を、流れ込んで満ちる濁流にする（水位が上がり、泡と白波としぶきと
+            /// 流れていくごみ。FloodSurgeView）。同じ周期の風（水の中の流れ）は筋を出さず、予告の斜線・向きの矢印・画面の上の帯
+            /// （ConfigureAlarm）とサイレンだけを出す。
+            /// </summary>
+            Flood = 23,
+
+            /// <summary>
+            /// 管の中を満たして流れる水（キッチンの排水溝。2026-12-01 の要望: 水中判定に）。水の見た目（断面・流れの筋・泡）はステージの
+            /// 飾りが描くので、水面の線と泡の線は出さない。
+            /// </summary>
+            PipeFlow = 24,
         }
 
         private const int RingSegments = 40;
@@ -178,8 +191,12 @@ namespace Airerage.Runtime.Presentation
         private int _lastTick = int.MinValue;
         private float _lastTickChangedAt;
         private int _warnedCycle = int.MinValue;
+        private int _roaredCycle = int.MinValue;
         private int _soundedCycle = int.MinValue;
-        private int _blizzardCountdown;
+        // 画面の上の予告の帯の残り秒（吹雪と、帯の文 _alarmText を決めたギミック。0 なら出さない）。
+        private int _alarmCountdown;
+        [Tooltip("予告の間に画面の上に出す帯の文（{0} は残りの秒数。空なら出さない。吹雪は空でも出す）")]
+        [SerializeField] private string _alarmText;
         private GUIStyle _bannerStyle;
         private WarningOverlay _overlay;
         private readonly List<Rect> _warningAreas = new List<Rect>();
@@ -249,6 +266,20 @@ namespace Airerage.Runtime.Presentation
         {
             _warningSound = sound;
         }
+
+        /// <summary>
+        /// 予告の間に、吹雪と同じ画面の上の帯とサイレンを出す（text の {0} は残りの秒数。シーンのビルダー用。下水道の放流。
+        /// 2026-12-01 の要望: 放流の警告をブリザードと同じ種類に）。
+        /// </summary>
+        public void ConfigureAlarm(string text)
+        {
+            _alarmText = text;
+        }
+
+        /// <summary>予告の帯の文（テスト用）。</summary>
+        public string AlarmText => _zone != null && _zone.Kind == StageZoneKind.Blizzard && string.IsNullOrEmpty(_alarmText) ? BlizzardAlarm : _alarmText;
+
+        private const string BlizzardAlarm = "BLIZZARD IN {0} — TAKE COVER!";
 
         /// <summary>見た目の種類を決める（シーンのビルダー用）。</summary>
         public void ConfigureLook(ZoneLook look)
@@ -448,13 +479,15 @@ namespace Airerage.Runtime.Presentation
                     _warningArrows.Add(arrow);
                 }
             }
-            if (_core.Period > 0 && _lineMaterial != null)
+            if (_core.Period > 0 && _lineMaterial != null && !(_zone.Kind == StageZoneKind.Water && _look == ZoneLook.Flood))
             {
-                // 予告の表示（黄色の斜線と警告の記号。吹雪はキャラクターの前に、ほかはギミックの見た目の前に出す）。
+                // 予告の表示（黄色の斜線と警告の記号。吹雪と放流の流れはキャラクターの前に、ほかはギミックの見た目の前に出す。放流の水は
+                // 流れの風が予告する）。
                 var overlay = new GameObject("Warning");
                 overlay.transform.SetParent(transform, false);
                 _overlay = overlay.AddComponent<WarningOverlay>();
-                _overlay.Initialize(_lineMaterial, _zone.Kind == StageZoneKind.Blizzard ? -2.6f : -0.7f);
+                bool front = _zone.Kind == StageZoneKind.Blizzard || _look == ZoneLook.Flood;
+                _overlay.Initialize(_lineMaterial, front ? -2.6f : -0.7f);
             }
         }
 
@@ -584,7 +617,7 @@ namespace Airerage.Runtime.Presentation
                     RenderBlizzard(center, half, time, tick);
                     break;
                 case StageZoneKind.Water:
-                    RenderWater(center, half);
+                    RenderWater(center, half, tick);
                     break;
                 case StageZoneKind.Grab:
                     // 悪魔の手の見た目は _moving の子（DemonHandView が指を動かす）。端で待つ間だけ、次に向かう方へ矢印。
@@ -629,8 +662,35 @@ namespace Airerage.Runtime.Presentation
         }
 
         // 水面の波（ゆっくり揺れる線）と、水の中を上がっていく泡（シミュレーションの水面は動かない。見た目だけ）。
-        private void RenderWater(Vector3 center, Vector2 half)
+        private void RenderWater(Vector3 center, Vector2 half, int tick)
         {
+            if (_look == ZoneLook.PipeFlow)
+            {
+                _ring.enabled = false;
+                foreach (LineRenderer line in _marks)
+                {
+                    SetColor(line, 0f);
+                }
+                return;
+            }
+            if (_core.Period > 0)
+            {
+                // 周期で満ちる水（下水道の放流）: 水面の線と泡は出さない（FloodSurgeView が満ちる水を描く。予告は同じ周期の流れの風）。
+                // 満ち始めにごう音を鳴らす（周期ごとに 1 回）。
+                float level = PeriodicStrength(tick, out _, out int cycle);
+                SetActiveVisual(level >= 1f);
+                if (level >= 1f && cycle != _roaredCycle)
+                {
+                    _roaredCycle = cycle;
+                    PlayInMatch(SoundId.FloodRoar, 0.85f);
+                }
+                _ring.enabled = false;
+                foreach (LineRenderer line in _marks)
+                {
+                    SetColor(line, 0f);
+                }
+                return;
+            }
             float top = center.y + half.y;
             if (_shaderWater)
             {
@@ -723,13 +783,33 @@ namespace Airerage.Runtime.Presentation
         // 向きへ流れる筋。周期のある風は、吹いている間だけ流れ、吹き始める前は吹く向きの黄色の矢印で知らせる。
         private void RenderGust(Vector3 center, Vector2 half, float time, int tick)
         {
-            float strength = PeriodicStrength(tick, out bool warning, out _);
+            float strength = PeriodicStrength(tick, out bool warning, out int cycle);
             SetActiveVisual(strength >= 1f);
             if (warning)
             {
                 WarnWholeZone(center, half);
+                if (_look == ZoneLook.Flood)
+                {
+                    // 放流の流れは横に長い（ステージの外まで）ので、警告の記号を 20m ごとに並べる。
+                    _warningIcons.Clear();
+                    for (float x = center.x - half.x + 10f; x < center.x + half.x; x += 20f)
+                    {
+                        _warningIcons.Add(new Vector2(x, center.y));
+                    }
+                }
             }
             ShowWarning(warning);
+            UpdateAlarm(tick, warning, cycle);
+            if (_look == ZoneLook.Flood)
+            {
+                // 放流の流れ: 筋は出さず（濁流は水の FloodSurgeView が描く）、予告の向きの矢印だけ。
+                RenderGustWarningArrows(center, half, time, warning);
+                foreach (LineRenderer line in _marks)
+                {
+                    SetColor(line, 0f);
+                }
+                return;
+            }
             if (IsSteadyDraft)
             {
                 RenderDraft(center, half, time);
@@ -1020,19 +1100,9 @@ namespace Airerage.Runtime.Presentation
             float strength = PeriodicStrength(tick, out bool warning, out int cycle);
             bool active = strength >= 1f;
             SetActiveVisual(active);
-            _blizzardCountdown = 0;
+            UpdateAlarm(tick, warning, cycle);
             if (warning)
             {
-                _core.Cycle(tick, CurrentSeed(), out _, out _, out int next);
-                _blizzardCountdown = Mathf.Max(1, Mathf.CeilToInt((next - tick) / (float)SimTime.TicksPerSecond));
-                if (cycle != _warnedCycle)
-                {
-                    _warnedCycle = cycle;
-                    if (_warningSound)
-                    {
-                        PlayInMatch(SoundId.BlizzardWarning, 0.8f);
-                    }
-                }
                 ComputeExposedAreas();
                 _warningAreas.Clear();
                 _warningAreas.AddRange(_exposedAreas);
@@ -1047,6 +1117,29 @@ namespace Airerage.Runtime.Presentation
                 SetColor(line, 0f);
             }
         }
+
+        // 画面の上の予告の帯の残り秒と、予告の始まりのサイレン（吹雪と、帯の文を決めたギミック。周期ごとに 1 回）。
+        private void UpdateAlarm(int tick, bool warning, int cycle)
+        {
+            _alarmCountdown = 0;
+            if (!warning || string.IsNullOrEmpty(AlarmText))
+            {
+                return;
+            }
+            _core.Cycle(tick, CurrentSeed(), out _, out _, out int next);
+            _alarmCountdown = Mathf.Max(1, Mathf.CeilToInt((next - tick) / (float)SimTime.TicksPerSecond));
+            if (cycle != _warnedCycle)
+            {
+                _warnedCycle = cycle;
+                if (_warningSound)
+                {
+                    PlayInMatch(SoundId.BlizzardWarning, 0.8f);
+                }
+            }
+        }
+
+        /// <summary>画面の上の予告の帯に出している残り秒（出していなければ 0。テスト用）。</summary>
+        public int AlarmCountdown => _alarmCountdown;
 
         /// <summary>吹雪の範囲を区切る升目の大きさ（m）と、警告の記号を置く間隔（m）。</summary>
         private const float ExposureCell = 1f;
@@ -1113,10 +1206,10 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
-        // 吹雪の予告の文字（画面の上）。表示する試合が進んでいる間だけ。
+        // 吹雪・放流の予告の文字（画面の上）。表示する試合が進んでいる間だけ。
         private void OnGUI()
         {
-            if (_zone == null || _zone.Kind != StageZoneKind.Blizzard || _blizzardCountdown <= 0 || !MatchRunning())
+            if (_zone == null || _alarmCountdown <= 0 || string.IsNullOrEmpty(AlarmText) || !MatchRunning())
             {
                 return;
             }
@@ -1129,7 +1222,7 @@ namespace Airerage.Runtime.Presentation
                     fontStyle = FontStyle.Bold,
                 });
             }
-            string text = $"BLIZZARD IN {_blizzardCountdown} — TAKE COVER!";
+            string text = string.Format(AlarmText, _alarmCountdown);
             var rect = new Rect(0f, Screen.height * 0.2f, Screen.width, Screen.height * 0.08f);
             Color color = GUI.color;
             // 帯と、文字の左右に警告の記号（予告の表示と同じ黄色。ユーザーの要望、2026-10-20）。

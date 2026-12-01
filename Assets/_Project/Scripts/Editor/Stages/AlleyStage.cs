@@ -9,7 +9,7 @@ namespace Airerage.Editor.Stages
     /// 路地裏と下水道（BACK ALLEY。2026-11-30 のユーザーの案）。上は夜の昭和の路地（飲み屋の灯、電柱と絡まる電線、室外機、自販機）、
     /// 下は路地の下の下水道（真ん中に水路、天井の配管、奥に地下神殿のような柱の並ぶ調圧水槽）。マンホールに掛かった梯子で行き来する
     /// （梯子に重なって上下を押すと高速で上り下りできる。StageZoneKind.Ladder）。
-    /// 追加のギミック（docs/16 6.10）: 下水道を時々流れる放流（周期のある強い横の水の流れ。サイレンで予告）、放流のときに通りの
+    /// 追加のギミック（docs/16 6.10・6.11）: 下水道を時々満たす放流（周期で満ちる濁流と水の中の流れ。吹雪と同じ予告）、放流のときに通りの
     /// マンホールの蓋が空気に押されて噴き上がる（周期のある発射台。豪雨で下水管の空気が押されて蓋が飛ぶ現象が手本）、室外機の温風（いつも
     /// 吹く弱い横の風）、飲み屋の看板（跳ね返す物）、建物の非常はしご（梯子）、水路（水）。
     /// </summary>
@@ -20,12 +20,18 @@ namespace Airerage.Editor.Stages
         private const float SewerFloor = -10f;
         private const float WaterSurface = -11.5f;
         private const float KnockoutBottom = -18f;
-        // マンホールの穴の真ん中（x）と穴の幅。
-        private static readonly float[] Manholes = { -30f, 0f, 30f };
+        // マンホールの穴の真ん中（x）と穴の幅（真ん中の昇降口は、下の点検通路と一緒になくした。2026-12-01 の要望）。
+        private static readonly float[] Manholes = { -30f, 30f };
         private const float HoleWidth = 1.6f;
-        // 放流: 24 秒ごとに 3 秒（始まりは試合の 14 秒目。3 秒前からサイレン）。蓋が噴くのは放流の真ん中。
-        private const float FloodPeriod = 24f;
+        // 通りと下水道は、左右の撃破の線（±60）の外まで地続き（2026-12-01 の要望。放流でステージの外まで流されると撃破される）。
+        private const float GroundReach = 80f;
+        // 放流: 30 秒ごとに 4 秒（始まりは試合の 20 秒目）。5 秒前から吹雪と同じ予告（画面の上の帯・斜線・サイレン）。満ちる水の水面。
+        private const float FloodPeriod = 30f;
+        private const float FloodActive = 4f;
         private const float FloodPhase = 10f;
+        private const float FloodWarning = 5f;
+        private const float FloodTop = -6.5f;
+        private const float FloodSpeed = 18f;
 
         public static StageLayout Create()
         {
@@ -55,14 +61,20 @@ namespace Airerage.Editor.Stages
 
             var zones = new System.Collections.Generic.List<ZoneSpec>
             {
-                // 水路（下水道の真ん中）: 5 秒浮いていられる。底は撃破の線。
+                // 水路（下水道の真ん中）: 5 秒浮いていられる。底は撃破の線。手前は通路と一緒に手前へ、奥は奥の壁まで（AlleyDecor）。
                 new ZoneSpec("Channel", StageZoneKind.Water, new Vector2(0f, (KnockoutBottom + WaterSurface) * 0.5f),
-                    new Vector2(28f, WaterSurface - KnockoutBottom), Vector2.zero, 5f, 24f),
-                // 放流（調圧水槽から下水道へ。24 秒ごとに 3 秒、左から右へ強い水の流れ。3 秒前から予告とサイレン）。水路の水面より上の、
-                // 下水道の中だけ（水路で浮いている人は流されない）。
-                new ZoneSpec("FloodSurge", StageZoneKind.Gust, new Vector2(0f, (SewerFloor + StreetBottom - 0.1f) * 0.5f),
-                    new Vector2(96f, StreetBottom - 0.1f - SewerFloor), Vector2.right, 70f, 16f)
-                    .Every(FloodPeriod, 3f, FloodPhase, 0f, 3f).Styled(StageZoneView.ZoneLook.Flow).Tinted(new Color(0.55f, 0.78f, 0.72f)),
+                    new Vector2(28f, WaterSurface - KnockoutBottom), Vector2.zero, 5f, 24f).Spanning(ChannelFront, BackWall),
+                // 放流（2026-12-01 の要望で作り直した）: 30 秒ごとに 4 秒、左のステージの外から濁流が一気に流れ込み、下水道が水位 3.5m まで
+                // 満ちる（水の中。泳げて、溺れるまで数える）。流れ（下の風。水の中では泳ぐ人を 18 m/s で運ぶ）で右のステージの外まで
+                // 流されると撃破される。梯子につかまるか、天井にワイヤーをつなぐか、マンホールから通りへ逃げる。5 秒前から吹雪と同じ予告。
+                new ZoneSpec("FloodWater", StageZoneKind.Water, new Vector2(0f, (KnockoutBottom + FloodTop) * 0.5f),
+                    new Vector2(GroundReach * 2f + 40f, FloodTop - KnockoutBottom), Vector2.zero, 5f, 24f)
+                    .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood).Spanning(ChannelFront, BackWall)
+                    .FloodsFrom(SewerFloor, new Vector2(-14f, 14f), FloodSpeed).Tinted(new Color(0.36f, 0.32f, 0.22f)),
+                new ZoneSpec("FloodSurge", StageZoneKind.Gust, new Vector2(0f, (KnockoutBottom + StreetBottom - 0.1f) * 0.5f),
+                    new Vector2(GroundReach * 2f + 40f, StreetBottom - 0.1f - KnockoutBottom), Vector2.right, 70f, FloodSpeed)
+                    .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood)
+                    .Alarm("FLOOD IN {0} — GET OUT OF THE SEWER!").Tinted(new Color(0.55f, 0.78f, 0.72f)),
                 // 放流のとき、通りのマンホールの蓋が空気と水に押されて噴き上がる（放流の始まりから 1.5 秒後に 0.5 秒）。
                 ZoneSpec.OnFloor("ManholeBlowout", StageZoneKind.Launcher, 5.2f, 6.8f, StreetTop, Vector2.up, 24f)
                     .Every(FloodPeriod, 0.5f, FloodPhase - 1.5f, 0f, 1.5f).Styled(StageZoneView.ZoneLook.Steam),
@@ -78,11 +90,10 @@ namespace Airerage.Editor.Stages
                 Ladder("FireLadderWest", -37.4f, StreetTop, 11f),
                 Ladder("FireLadderEast", 37.4f, StreetTop, 15f),
             };
-            // マンホールの梯子（下水道の床か水路の上の通路から、通りの 1m 上まで）。
+            // マンホールの梯子（下水道の床から、通りの 1m 上まで）。
             foreach (float x in Manholes)
             {
-                float bottom = Mathf.Abs(x) < 1f ? CatwalkTop : SewerFloor;
-                zones.Add(Ladder(x < 0f ? "ManholeLadderWest" : x > 0f ? "ManholeLadderEast" : "ManholeLadderCenter", x, bottom, StreetTop + 1f));
+                zones.Add(Ladder(x < 0f ? "ManholeLadderWest" : "ManholeLadderEast", x, SewerFloor, StreetTop + 1f));
             }
 
             return new StageLayout
@@ -94,22 +105,14 @@ namespace Airerage.Editor.Stages
                 Color = new Color(0.95f, 0.35f, 0.6f),
                 Terrain = new[]
                 {
-                    // 通り（マンホールの穴のところで分ける）。
-                    new TerrainBox("StreetWest", -50f, StreetBottom, -30f - HoleWidth * 0.5f, StreetTop),
-                    new TerrainBox("StreetMidWest", -30f + HoleWidth * 0.5f, StreetBottom, -HoleWidth * 0.5f, StreetTop),
-                    new TerrainBox("StreetMidEast", HoleWidth * 0.5f, StreetBottom, 30f - HoleWidth * 0.5f, StreetTop),
-                    new TerrainBox("StreetEast", 30f + HoleWidth * 0.5f, StreetBottom, 50f, StreetTop),
-                    // 下水道: 両側の通路と、端の壁（放流は右の壁に打ち寄せる）。
-                    new TerrainBox("SewerWalkWest", -50f, KnockoutBottom, -14f, SewerFloor),
-                    new TerrainBox("SewerWalkEast", 14f, KnockoutBottom, 50f, SewerFloor),
-                    new TerrainBox("SewerEndWest", -50f, SewerFloor, -48.5f, StreetBottom),
-                    new TerrainBox("SewerEndEast", 48.5f, SewerFloor, 50f, StreetBottom),
-                    // 水路の上の点検通路（真ん中のマンホールの梯子が下りてくる）と、天井の配管、壁の点検台。
-                    new TerrainBox("SewerCatwalk", -9f, CatwalkTop - 0.4f, 9f, CatwalkTop, attachable: true),
-                    new TerrainBox("SewerPipeWest", -44f, StreetBottom - 1f, -18f, StreetBottom - 0.4f, attachable: true),
-                    new TerrainBox("SewerPipeEast", 18f, StreetBottom - 1f, 44f, StreetBottom - 0.4f, attachable: true),
-                    new TerrainBox("SewerLedgeWest", -40f, -6f, -34f, -5.6f, attachable: true),
-                    new TerrainBox("SewerLedgeEast", 34f, -6f, 40f, -5.6f, attachable: true),
+                    // 通り（マンホールの穴のところで分ける。左右の撃破の線の外まで地続き）。下の面は下水道の天井で、ワイヤーがつながる
+                    // （2026-12-01 の要望）。
+                    new TerrainBox("StreetWest", -GroundReach, StreetBottom, -30f - HoleWidth * 0.5f, StreetTop, attachable: true),
+                    new TerrainBox("StreetMid", -30f + HoleWidth * 0.5f, StreetBottom, 30f - HoleWidth * 0.5f, StreetTop, attachable: true),
+                    new TerrainBox("StreetEast", 30f + HoleWidth * 0.5f, StreetBottom, GroundReach, StreetTop, attachable: true),
+                    // 下水道: 両側の通路（左右の撃破の線の外まで続くトンネル。端の壁・天井の配管・中段の足場はなくした）。
+                    new TerrainBox("SewerWalkWest", -GroundReach, KnockoutBottom, -14f, SewerFloor),
+                    new TerrainBox("SewerWalkEast", 14f, KnockoutBottom, GroundReach, SewerFloor),
                     // 路地: 左の 2 階建ての飲み屋（屋上に給水塔）、右のアパート（屋上にアンテナ）。
                     new TerrainBox("BarWest", -50f, StreetTop, -38f, 10f),
                     new TerrainBox("WaterTank", -49f, 10f, -46f, 13f, attachable: true),
@@ -132,8 +135,7 @@ namespace Airerage.Editor.Stages
                 Anchors = new[]
                 {
                     new Vector2(-12f, 13.6f), new Vector2(12f, 13.6f), new Vector2(0f, 27.2f), new Vector2(-45f, 15.5f), new Vector2(45.2f, 21f),
-                    new Vector2(-24f, 22f), new Vector2(24f, 22f), new Vector2(-6f, -4.2f), new Vector2(6f, -4.2f), new Vector2(-30f, 16f),
-                    new Vector2(30f, 18f),
+                    new Vector2(-24f, 22f), new Vector2(24f, 22f), new Vector2(-30f, 16f), new Vector2(30f, 18f),
                 },
                 BoundsMin = new Vector2(-60f, KnockoutBottom),
                 BoundsMax = new Vector2(60f, 46f),
@@ -155,7 +157,7 @@ namespace Airerage.Editor.Stages
                     // 高い所と左右の端。
                     (new Vector2(-24f, 24f), 20), (new Vector2(24f, 24f), 20), (new Vector2(-36f, 30f), 20), (new Vector2(36f, 30f), 20),
                     (new Vector2(-18f, 9f), 20), (new Vector2(18f, 10f), 20), (new Vector2(-53f, 6f), 20), (new Vector2(53f, 8f), 20),
-                    // 下水道（隠れ家。通路の端・点検台・配管の下・水路）。
+                    // 下水道（隠れ家。通路・天井の近く・水路の上）。
                     (new Vector2(-44f, -8.5f), 20), (new Vector2(44f, -8.5f), 20), (new Vector2(-44f, -4f), 3), (new Vector2(44f, -4f), 3),
                     (new Vector2(-37f, -4.3f), 3), (new Vector2(37f, -4.3f), 3), (new Vector2(-31f, -5f), 3), (new Vector2(31f, -5f), 3),
                     (new Vector2(-28f, -8.5f), 1), (new Vector2(-20f, -8.5f), 1), (new Vector2(20f, -8.5f), 1), (new Vector2(28f, -8.5f), 1),
@@ -171,7 +173,7 @@ namespace Airerage.Editor.Stages
                 Banks = new[]
                 {
                     new Vector2(-8f, 1.4f), new Vector2(9f, 1.4f), new Vector2(-44.5f, 11.8f), new Vector2(44f, 15.8f), new Vector2(-40f, -8.5f),
-                    new Vector2(40f, -8.5f), new Vector2(0f, 27.2f), new Vector2(0f, CatwalkTop + 1.2f),
+                    new Vector2(40f, -8.5f), new Vector2(0f, 27.2f), new Vector2(0f, -5.6f),
                 },
                 Spawns = new[]
                 {
@@ -181,15 +183,31 @@ namespace Airerage.Editor.Stages
                     new Vector3(-44f, 11f, 0f), new Vector3(43f, 15f, 0f), new Vector3(-26f, SewerFloor + 1f, 0f), new Vector3(26f, SewerFloor + 1f, 0f),
                 },
                 Decorate = AlleyDecor.Decorate,
-                Look = StageLook.FromTheme("Alley", theme, StageMood.Night),
+                Look = AlleyLook(theme),
             };
         }
 
-        // 水路の上の点検通路の上面。
-        internal const float CatwalkTop = -6.8f;
+        // 水路と放流の水の手前と奥（手前へ続く通路の手前の端と、下水道の奥の壁）。
+        internal const float ChannelFront = -9f;
+        internal const float BackWall = 2.4f;
 
         /// <summary>渡り廊下から鎖で吊ったスナックの看板（跳ね返す物）の真ん中の x。</summary>
         internal const float SnackSignX = -3f;
+
+        // 夜の路地の見た目。路地の向こうに、実在の西新宿の高層ビル群（PLATEAU。夜は窓の明かり。新宿の思い出横丁から見上げるように）を
+        // 置いて、街の密度を上げる（2026-12-01 の要望）。地面は通りと同じ高さ。霧の濃い夜でも見えるよう、霧は弱めにかける。
+        private static StageLook AlleyLook(StageTheme theme)
+        {
+            StageLook look = StageLook.FromTheme("Alley", theme, StageMood.Night);
+            look.Skyline = true;
+            look.PlateauGround = -6f;
+            look.PlateauStreets = false;
+            look.PlateauDistricts = false;
+            look.CityFogAmount = 0.45f;
+            // 通りより下は地面で埋めるので、光の格子は地面の奥深く（手前の何もない所に格子の床が見えないように。2026-12-01 の要望）。
+            look.GridDepth = 60f;
+            return look;
+        }
 
         // 梯子（x の所に幅 1.2m、bottom から top まで。上り下りの速さ 14 m/s）。
         private static ZoneSpec Ladder(string name, float x, float bottom, float top)
@@ -204,5 +222,8 @@ namespace Airerage.Editor.Stages
         internal static float Floor => SewerFloor;
         internal static float Surface => WaterSurface;
         internal static float Bottom => KnockoutBottom;
+        internal static float Reach => GroundReach;
+        internal static float FloodLevel => FloodTop;
+        internal static float FloodFlow => FloodSpeed;
     }
 }

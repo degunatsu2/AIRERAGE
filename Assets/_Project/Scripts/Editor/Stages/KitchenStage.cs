@@ -163,12 +163,20 @@ namespace Airerage.Editor.Stages
                     // シンク（水）。
                     new ZoneSpec("Sink", StageZoneKind.Water, new Vector2(38f, -3f), new Vector2(8f, 6f), Vector2.zero, 5f, 20f),
                     // 排水溝の水流（ユーザーの要望、2026-10-26）: 貯水槽の右の口から調理台の下を右へ、右の端で上へ、上で左へ流して棚の上に出す。
+                    // 管の中は水で満ちている（2026-12-01 の要望: 水中判定に。泳げて、溺れるまで数える。水の中の流れで運ばれる）。見た目は
+                    // 管の中を流れる水（DrainWater。風の筋は出さない）。
                     new ZoneSpec("DrainIn", StageZoneKind.Gust, new Vector2(45.3f, -0.7f), new Vector2(8.2f, 3.4f), Vector2.right, 90f, 14f)
-                        .Styled(StageZoneView.ZoneLook.Flow).Tinted(drainFlow),
+                        .Styled(StageZoneView.ZoneLook.Flood).Tinted(drainFlow),
                     new ZoneSpec("DrainUp", StageZoneKind.Gust, new Vector2(47.9f, 6.9f), new Vector2(3f, 18.6f), Vector2.up, 100f, 20f)
-                        .Styled(StageZoneView.ZoneLook.Flow).Tinted(drainFlow),
+                        .Styled(StageZoneView.ZoneLook.Flood).Tinted(drainFlow),
                     new ZoneSpec("DrainOut", StageZoneKind.Gust, new Vector2(46.2f, 16.1f), new Vector2(6.4f, 3f), Vector2.left, 90f, 14f)
-                        .Styled(StageZoneView.ZoneLook.Flow).Tinted(drainFlow),
+                        .Styled(StageZoneView.ZoneLook.Flood).Tinted(drainFlow),
+                    new ZoneSpec("DrainInWater", StageZoneKind.Water, new Vector2(45.3f, -0.7f), new Vector2(8.2f, 3.4f), Vector2.zero, 5f, 20f)
+                        .Styled(StageZoneView.ZoneLook.PipeFlow),
+                    new ZoneSpec("DrainUpWater", StageZoneKind.Water, new Vector2(47.9f, 6.9f), new Vector2(3f, 18.6f), Vector2.zero, 5f, 20f)
+                        .Styled(StageZoneView.ZoneLook.PipeFlow),
+                    new ZoneSpec("DrainOutWater", StageZoneKind.Water, new Vector2(46.2f, 16.1f), new Vector2(6.4f, 3f), Vector2.zero, 5f, 20f)
+                        .Styled(StageZoneView.ZoneLook.PipeFlow),
                     // バター（氷。滑る）。
                     ZoneSpec.OnFloor("Butter", StageZoneKind.Ice, -31f, -27f, 2f, Vector2.zero, 0.06f),
                     // カップケーキのベルトコンベア（シンクとは逆、真ん中へ運ぶ）。
@@ -776,24 +784,77 @@ namespace Airerage.Editor.Stages
             ProceduralMesh.Place("Spout", kettle, spout, Vector3.zero, Quaternion.Euler(0f, KettleSpoutYaw, 0f), Vector3.one, enamel);
         }
 
-        // 排水溝の管の中を流れる水（2026-11-20 の要望: 洗面台の右の水流も水に合わせて精巧に）: 管の 3 つの区間（右へ・上へ・左へ）に、
-        // 流れの向きへ流れる水の筋の板を入れる。
+        // 排水溝の管の中を流れる水（2026-11-20 の要望: 洗面台の右の水流も水に合わせて精巧に。2026-12-01 の要望: 下水道の放流と同じように
+        // 精巧に作り直し、水中判定に）。管の 3 つの区間（右へ・上へ・左へ）は水で満ちていて（判定は Core の水と、水の中の流れ）、
+        // 手前の面は水の断面（Airerage/Water。上の端に揺れる水面と泡の線）、その手前に速く流れる筋を 2 枚（速さと細かさの違う筋で
+        // 渦を巻いて見せる）、流れに乗って運ばれる泡の粒、曲がり角で渦巻いて砕ける白い泡、出口から棚の上へあふれる水としぶき。
         private static void DrainWater(StageDecor decor)
         {
-            Material flow = StageSceneBuilder.StreamMaterial("DrainStream", new Color(0.45f, 0.75f, 1f, 0.6f), new Color(0.15f, 0.42f, 0.8f, 0.8f),
-                new Color(0.95f, 0.98f, 1f, 0.9f), 3.2f, new Vector2(6f, 2.2f), 0.45f, 0f, decor.Folder);
-            // 区間: 中心・長さ（流れの向き）・幅・回転（板の上が流れの向きを向く）。
-            (Vector3 Center, float Length, float Width, float Roll)[] parts =
+            Material fast = StageSceneBuilder.StreamMaterial("DrainStream", new Color(0.45f, 0.75f, 1f, 0.32f), new Color(0.15f, 0.42f, 0.8f, 0.55f),
+                new Color(0.95f, 0.98f, 1f, 0.9f), 3.2f, new Vector2(6f, 2.2f), 0.55f, 0f, decor.Folder);
+            Material slow = StageSceneBuilder.StreamMaterial("DrainStreamSlow", new Color(0.4f, 0.7f, 0.95f, 0.18f), new Color(0.2f, 0.5f, 0.85f, 0.3f),
+                new Color(1f, 1f, 1f, 0.75f), 1.6f, new Vector2(11f, 4f), 0.35f, 0f, decor.Folder);
+            // 区間: 範囲（ワールド）・流れの向き・速さ（m/s）。
+            (Rect Area, Vector2 Flow, float Speed)[] parts =
             {
-                (new Vector3(45.8f, -0.65f, 1.3f), 7f, 3f, -90f),
-                (new Vector3(47.9f, 7.65f, 1.3f), 19.6f, 2.6f, 0f),
-                (new Vector3(46.2f, 16.1f, 1.3f), 6.4f, 2.6f, 90f),
+                (Rect.MinMaxRect(42f, -2.4f, 49.4f, 1f), Vector2.right, 14f),
+                (Rect.MinMaxRect(46.4f, -2.4f, 49.4f, 16.2f), Vector2.up, 20f),
+                (Rect.MinMaxRect(43f, 14.6f, 49.4f, 17.6f), Vector2.left, 14f),
             };
+            const float front = -2.03f;
+            var fx = new GameObject("DrainFx").transform;
+            fx.SetParent(decor.Root, false);
+            int index = 0;
             foreach (var part in parts)
             {
-                GameObject water = decor.Quad("DrainWater", part.Center, new Vector2(part.Width, part.Length), flow);
-                water.transform.rotation = Quaternion.Euler(0f, 0f, part.Roll);
+                Rect a = part.Area;
+                string name = $"Drain{index++}";
+                // 水の断面（管の中は満ちているので、水面は区間の上の端）。
+                Material body = decor.Water($"{name}Water", new Color(0.32f, 0.66f, 0.92f), new Color(0.06f, 0.2f, 0.42f), true, a.yMax + 0.05f, false);
+                body.SetFloat("_DepthRange", Mathf.Max(2f, a.height));
+                body.SetFloat("_Opacity", 0.5f);
+                body.SetFloat("_DeepOpacity", 0.72f);
+                body.SetFloat("_WaveHeight", 0.06f);
+                body.SetFloat("_Caustics", 0.9f);
+                decor.Quad($"{name}Body", new Vector3(a.center.x, a.center.y, front), new Vector2(a.width, a.height + 0.1f), body);
+                // 流れの筋 2 枚（板の上〈v〉が流れの向き）。
+                float roll = Vector2.SignedAngle(Vector2.up, part.Flow);
+                bool vertical = Mathf.Abs(part.Flow.y) > 0.5f;
+                Vector2 size = vertical ? new Vector2(a.width, a.height) : new Vector2(a.height, a.width);
+                GameObject streak = decor.Quad($"{name}Streak", new Vector3(a.center.x, a.center.y, front - 0.03f), size, fast);
+                streak.transform.rotation = Quaternion.Euler(0f, 0f, roll);
+                GameObject swirl = decor.Quad($"{name}Swirl", new Vector3(a.center.x, a.center.y, front - 0.05f), size, slow);
+                swirl.transform.rotation = Quaternion.Euler(0f, 0f, roll);
+                // 流れに乗る泡の粒（区間いっぱいから出て、流れの向きへ運ばれる）。
+                new ParticleFx
+                {
+                    Name = $"{name}Bubbles", Rate = 30f + a.width * a.height * 1.2f, LifetimeMin = 0.4f, LifetimeMax = 0.9f, SpeedMin = 0f, SpeedMax = 0.4f,
+                    SizeMin = 0.06f, SizeMax = 0.18f, ConeAngle = 0f, BoxSize = new Vector3(a.width * 0.9f, a.height * 0.9f, 0.4f),
+                    WorldVelocity = new Vector3(part.Flow.x, part.Flow.y, 0f) * part.Speed, VelocityJitter = 0.3f, Turbulence = 1.2f, Softness = 0.25f,
+                    MaxParticles = 220,
+                    Colors = ParticleFx.Ramp(new[] { (new Color(0.92f, 0.97f, 1f), 0f), (Color.white, 1f) }, new[] { (0f, 0f), (0.8f, 0.15f), (0.6f, 0.8f), (0f, 1f) }),
+                }.Build(fx, new Vector3(a.center.x, a.center.y, front - 0.1f), Quaternion.identity, decor.Folder);
             }
+            // 曲がり角（右下と右上）で渦巻いて砕ける白い泡。
+            foreach (Vector3 corner in new[] { new Vector3(47.9f, -0.7f, front - 0.12f), new Vector3(47.9f, 16.1f, front - 0.12f) })
+            {
+                new ParticleFx
+                {
+                    Name = "DrainChurn", Rate = 40f, LifetimeMin = 0.5f, LifetimeMax = 0.9f, SpeedMin = 0.5f, SpeedMax = 2f, SizeMin = 0.3f, SizeMax = 0.7f,
+                    GrowFrom = 0.6f, GrowTo = 1.4f, ConeAngle = 180f, ConeRadius = 1f, Orbit = 3f, EdgeNoise = 0.6f, Softness = 0.6f, Turbulence = 1f,
+                    MaxParticles = 80,
+                    Colors = ParticleFx.Ramp(new[] { (Color.white, 0f), (new Color(0.85f, 0.93f, 1f), 1f) }, new[] { (0f, 0f), (0.8f, 0.15f), (0f, 1f) }),
+                }.Build(fx, corner, Quaternion.identity, decor.Folder);
+            }
+            // 出口（左の口）から棚の上へあふれる水（薄い水の板が左へ流れて縁から落ちる）としぶき。
+            GameObject spill = decor.Quad("DrainSpill", new Vector3(41.2f, 14.62f, -0.6f), new Vector2(2.6f, 3.6f), fast);
+            spill.transform.rotation = Quaternion.Euler(90f, 0f, 90f);
+            new ParticleFx
+            {
+                Name = "DrainSpray", Rate = 60f, LifetimeMin = 0.4f, LifetimeMax = 0.8f, SpeedMin = 2f, SpeedMax = 5f, SizeMin = 0.06f, SizeMax = 0.16f,
+                Gravity = 1.2f, ConeAngle = 35f, ConeRadius = 0.8f, Stretch = 0.1f, Softness = 0.3f, MaxParticles = 120,
+                Colors = ParticleFx.Ramp(new[] { (new Color(0.9f, 0.96f, 1f), 0f), (Color.white, 1f) }, new[] { (0.9f, 0f), (0.5f, 0.6f), (0f, 1f) }),
+            }.Build(fx, new Vector3(43f, 15.2f, -0.6f), Quaternion.Euler(0f, -90f, 0f) * Quaternion.Euler(-30f, 0f, 0f), decor.Folder);
         }
     }
 }

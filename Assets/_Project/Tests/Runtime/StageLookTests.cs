@@ -983,7 +983,9 @@ namespace Airerage.Runtime.Tests
             // 2026-11-18 の要望: 水の表現をリアルに（揺れる水面と泡・深さの色・光の網と筋・空を映す水面・しぶき）。
             Scene scene = Open($"Assets/_Project/Scenes/Stages/{stage}.unity");
             SceneManager.SetActiveScene(scene);
-            StageZoneView[] water = InScene<StageZoneView>(scene).Where(v => v.GetComponent<StageZoneAuthoring>().Kind == StageZoneKind.Water).ToArray();
+            // 管の中の水（キッチンの排水溝）は、ステージの飾りが水の断面を描く。
+            StageZoneView[] water = InScene<StageZoneView>(scene)
+                .Where(v => v.GetComponent<StageZoneAuthoring>().Kind == StageZoneKind.Water && v.Look != StageZoneView.ZoneLook.PipeFlow).ToArray();
             Assert.That(water.Length, Is.GreaterThan(0));
             foreach (StageZoneView view in water)
             {

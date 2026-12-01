@@ -28,11 +28,10 @@ namespace Airerage.Editor.Stages
         {
             Vector2 size = zone.Size;
             float half = Mathf.Min(0.42f, size.x * 0.5f - 0.05f);
-            // からくり屋敷の隠し梯子は木（節のある木の段と、黒い鉄の留め具）。ほかは鉄（継ぎ目の錆）。
+            // 手すりと足掛けは白く光らせる（2026-12-01 の要望: 梯子が背景に溶けて、使える物に見えない。どのステージの梯子も同じ合図に
+            // する）。継ぎ目と留め具は、からくり屋敷の隠し梯子は黒い鉄、ほかは錆。
             bool wooden = StageIdOf(decor) == "Yashiki";
-            Material steel = wooden ? decor.Lit("LadderWood", new Color(0.46f, 0.32f, 0.2f)) : decor.Lit("LadderSteel", new Color(0.55f, 0.56f, 0.58f));
-            steel.SetFloat("_Metallic", wooden ? 0f : 0.75f);
-            steel.SetFloat("_Smoothness", wooden ? 0.25f : 0.5f);
+            Material steel = decor.Unlit("LadderGlow", wooden ? new Color(1.35f, 1.25f, 1.05f) : new Color(1.35f, 1.38f, 1.42f));
             Material rust = wooden ? decor.Lit("LadderIron", new Color(0.12f, 0.11f, 0.1f)) : decor.Lit("LadderRust", new Color(0.42f, 0.26f, 0.16f));
             var batch = new TerrainSculpt.BoxBatch(2);
             foreach (float side in new[] { -half, half })
@@ -53,7 +52,7 @@ namespace Airerage.Editor.Stages
             {
                 foreach (float side in new[] { -half, half })
                 {
-                    batch.Add(new Vector3(side, y, 0.25f), new Vector3(0.06f, 0.06f, 0.5f), 0, 0f, true);
+                    batch.Add(new Vector3(side, y, 0.25f), new Vector3(0.06f, 0.06f, 0.5f), 1, 0f, true);
                 }
             }
             GameObject ladder = batch.Place(decor, StageIdOf(decor), "Ladder_" + zone.Name, new[] { steel, rust });
@@ -228,6 +227,143 @@ namespace Airerage.Editor.Stages
                     .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
             return splash.gameObject;
+        }
+
+        /// <summary>
+        /// 下水道の放流（周期のある水 + ZoneLook.Flood。2026-12-01 の要望）: 満ちる濁流の見た目。水の手前の面（床から水面まで。水路の上は
+        /// 水路の水面まで下へ）、水面（手前の通路の端から奥の壁の向こうまで）、流れの筋（手前の面と水面に重ねて右へ流す）、水面の泡と
+        /// 白波・しぶき・霧の粒、流れていくごみ。水位と粒の出し入れは FloodSurgeView が時間割に合わせる。
+        /// </summary>
+        private static GameObject CreateFloodSurge(Transform parent, Transform root, ZoneSpec zone, StageDecor decor)
+        {
+            float top = zone.Center.y + zone.Size.y * 0.5f;
+            float floor = zone.FloodFloorY;
+            float width = zone.Size.x;
+            float front = zone.FrontZ < zone.BackZ ? zone.FrontZ - 0.08f : -2.4f;
+            float back = zone.FrontZ < zone.BackZ ? zone.BackZ + 3f : 2f;
+            var rig = new GameObject("Flood").transform;
+            rig.SetParent(parent, false);
+            // 泥で濁った水（浅い所は黄土色がかった灰緑、深い所は暗い茶）。光の網と差し込む光は弱く、波を高く。
+            Color shallow = new Color(0.42f, 0.4f, 0.3f);
+            Color deep = new Color(0.1f, 0.09f, 0.06f);
+            Material body = decor.Water($"Water{zone.Name}", shallow, deep, true, top, false);
+            body.SetFloat("_DepthRange", 4f);
+            body.SetFloat("_Opacity", 0.78f);
+            body.SetFloat("_DeepOpacity", 0.95f);
+            body.SetFloat("_Caustics", 0.15f);
+            body.SetFloat("_Shafts", 0.05f);
+            body.SetFloat("_WaveHeight", 0.32f);
+            body.SetFloat("_FoamWidth", 0.3f);
+            body.SetColor("_FoamColor", new Color(0.92f, 0.9f, 0.82f));
+            Material surfaceMaterial = decor.Water($"Water{zone.Name}Surface", shallow, deep, false, top, false);
+            surfaceMaterial.SetFloat("_RippleScale", 0.8f);
+            surfaceMaterial.SetFloat("_Glint", 0.3f);
+            surfaceMaterial.SetColor("_SkyColor", new Color(0.3f, 0.28f, 0.22f));
+            surfaceMaterial.SetColor("_HorizonColor", new Color(0.5f, 0.46f, 0.36f));
+            Vector3 center = root.position;
+            // 手前の面: 床から水面まで（ローカルの y は範囲の真ん中から）。水路の上だけ、範囲の底まで。
+            float bottomLocal = floor - 0.25f - center.y;
+            float topLocal = top + 0.6f - center.y;
+            GameObject frontFace = decor.Quad("FloodFront", rig, new Vector3(0f, (bottomLocal + topLocal) * 0.5f, front), new Vector2(width, topLocal - bottomLocal), body);
+            if (zone.FloodDeepX.y > zone.FloodDeepX.x)
+            {
+                float deepBottom = zone.Center.y - zone.Size.y * 0.5f - center.y;
+                GameObject channel = decor.Quad("FloodFrontDeep", frontFace.transform, Vector3.zero, Vector2.one, body);
+                channel.transform.SetParent(rig, false);
+                float deepWidth = zone.FloodDeepX.y - zone.FloodDeepX.x;
+                channel.transform.localPosition = new Vector3((zone.FloodDeepX.x + zone.FloodDeepX.y) * 0.5f - center.x, (deepBottom + bottomLocal + 0.1f) * 0.5f, front - 0.01f);
+                channel.transform.localScale = new Vector3(deepWidth, bottomLocal + 0.1f - deepBottom, 1f);
+                channel.transform.SetParent(frontFace.transform, true);
+            }
+            GameObject surface = decor.Quad("FloodSurface", rig, new Vector3(0f, top - center.y, (front + back) * 0.5f), new Vector2(width, back - front), surfaceMaterial);
+            surface.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // 流れの筋（右へ速く流れる白い泡の筋。板の上〈v〉が流れの向き。手前の面の前と、水面の上）。
+            float flow = zone.FloodFlowSpeed > 0f ? zone.FloodFlowSpeed : 16f;
+            Material streakMaterial = StreamMaterial($"FloodStreak{zone.Name}", new Color(0.5f, 0.47f, 0.36f, 0.22f), new Color(0.3f, 0.27f, 0.2f, 0.5f),
+                new Color(0.95f, 0.93f, 0.86f, 0.85f), flow / width, new Vector2(7f, width / 5f), 0.55f, 0f, decor.Folder);
+            GameObject frontStreak = decor.Quad("FloodStreakFront", rig, new Vector3(0f, floor - center.y + 0.5f, front - 0.06f), new Vector2(1f, width), streakMaterial);
+            frontStreak.transform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+            GameObject surfaceStreak = decor.Quad("FloodStreakSurface", surface.transform, Vector3.zero, Vector2.one, streakMaterial);
+            surfaceStreak.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+            surfaceStreak.transform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+            surfaceStreak.transform.localScale = new Vector3(1f, 1f, 1f);
+            // 水面の泡と白波（手前の縁に沿って右へ流れる）、跳ねるしぶき、ごう音とともに立つ霧。
+            var foam = new List<ParticleSystem>();
+            float visible = Mathf.Min(width, 150f);
+            foam.Add(new ParticleFx
+            {
+                Name = "FloodFoam", Rate = 220f, LifetimeMin = 1.2f, LifetimeMax = 2.2f, SpeedMin = 0f, SpeedMax = 0.4f, SizeMin = 0.35f, SizeMax = 0.9f,
+                GrowFrom = 0.6f, GrowTo = 1.4f, ConeAngle = 0f, BoxSize = new Vector3(visible, 0.2f, back - front), WorldVelocity = new Vector3(flow, 0f, 0f),
+                VelocityJitter = 0.25f, EdgeNoise = 0.6f, Softness = 0.6f, Turbulence = 0.8f, MaxParticles = 700,
+                Colors = ParticleFx.Ramp(new[] { (new Color(0.95f, 0.94f, 0.88f), 0f), (new Color(0.78f, 0.74f, 0.62f), 1f) }, new[] { (0f, 0f), (0.85f, 0.1f), (0.6f, 0.7f), (0f, 1f) }),
+            }.Build(rig, new Vector3(0f, top - center.y, (front + back) * 0.5f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder));
+            foam.Add(new ParticleFx
+            {
+                Name = "FloodSpray", Rate = 90f, LifetimeMin = 0.5f, LifetimeMax = 0.9f, SpeedMin = 3f, SpeedMax = 6.5f, SizeMin = 0.08f, SizeMax = 0.2f,
+                Gravity = 1.4f, ConeAngle = 35f, BoxSize = new Vector3(visible, 0.1f, 2f), WorldVelocity = new Vector3(flow * 0.8f, 0f, 0f), Stretch = 0.12f,
+                Softness = 0.3f, MaxParticles = 300,
+                Colors = ParticleFx.Ramp(new[] { (new Color(0.92f, 0.92f, 0.86f), 0f), (new Color(0.75f, 0.72f, 0.62f), 1f) }, new[] { (0.9f, 0f), (0.6f, 0.6f), (0f, 1f) }),
+            }.Build(rig, new Vector3(0f, top - center.y, front + 1.2f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder));
+            foam.Add(new ParticleFx
+            {
+                Name = "FloodMist", Rate = 14f, LifetimeMin = 1.8f, LifetimeMax = 3f, SpeedMin = 0.3f, SpeedMax = 1f, SizeMin = 3f, SizeMax = 5.5f, GrowFrom = 0.7f,
+                GrowTo = 1.6f, ConeAngle = 40f, BoxSize = new Vector3(visible, 0.5f, 3f), WorldVelocity = new Vector3(flow * 0.5f, 0.4f, 0f), EdgeNoise = 0.7f,
+                Softness = 1f, Turbulence = 0.4f, MaxParticles = 80,
+                Colors = ParticleFx.Ramp(new[] { (new Color(0.8f, 0.82f, 0.8f), 0f), (new Color(0.6f, 0.62f, 0.62f), 1f) }, new[] { (0f, 0f), (0.18f, 0.3f), (0f, 1f) }),
+            }.Build(rig, new Vector3(0f, top - center.y + 0.6f, front + 2f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder));
+            // 流れていくごみ（空き缶・ペットボトル・段ボール・板切れ・ポリ袋・発泡スチロール・カラーコーン。手前の面と遊ぶ面の間）。
+            Material can = decor.Lit("FloodCan", new Color(0.75f, 0.15f, 0.12f));
+            can.SetFloat("_Metallic", 0.7f);
+            Material bottle = decor.Transparent("FloodBottle", new Color(0.75f, 0.9f, 0.95f, 0.55f));
+            Material cardboard = decor.Lit("FloodCardboard", new Color(0.55f, 0.4f, 0.24f));
+            Material plank = decor.Lit("FloodPlank", new Color(0.42f, 0.3f, 0.18f));
+            Material bag = decor.Lit("FloodBag", new Color(0.86f, 0.86f, 0.82f));
+            Material foamBlock = decor.Lit("FloodStyrofoam", new Color(0.92f, 0.92f, 0.9f));
+            Material cone = decor.Lit("FloodCone", new Color(0.95f, 0.38f, 0.08f));
+            var debris = new List<Transform>();
+            var random = new System.Random(zone.Name.Length * 977);
+            float Range(float a, float b) => a + (float)random.NextDouble() * (b - a);
+            for (int i = 0; i < 14; i++)
+            {
+                var piece = new GameObject($"Debris{i + 1}").transform;
+                piece.SetParent(rig, false);
+                piece.position = new Vector3(Range(-80f, 80f), top, Range(front + 0.6f, Mathf.Min(-2.6f, back)));
+                switch (i % 7)
+                {
+                    case 0:
+                        decor.Cylinder("Can", piece, Vector3.zero, new Vector3(0.14f, 0.12f, 0.14f), can).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                        break;
+                    case 1:
+                        decor.Cylinder("Bottle", piece, Vector3.zero, new Vector3(0.18f, 0.28f, 0.18f), bottle).transform.localRotation = Quaternion.Euler(0f, 30f, 90f);
+                        break;
+                    case 2:
+                        decor.Box("Cardboard", piece, Vector3.zero, new Vector3(0.9f, 0.6f, 0.7f), cardboard).transform.localRotation = Quaternion.Euler(10f, 25f, 15f);
+                        break;
+                    case 3:
+                        decor.Box("Plank", piece, Vector3.zero, new Vector3(2.2f, 0.12f, 0.3f), plank).transform.localRotation = Quaternion.Euler(0f, 15f, 8f);
+                        break;
+                    case 4:
+                        decor.Sphere("Bag", piece, Vector3.zero, new Vector3(0.7f, 0.35f, 0.5f), bag);
+                        break;
+                    case 5:
+                        decor.Box("Styrofoam", piece, Vector3.zero, new Vector3(0.8f, 0.25f, 0.5f), foamBlock).transform.localRotation = Quaternion.Euler(0f, 40f, 0f);
+                        break;
+                    default:
+                        decor.Cylinder("Cone", piece, Vector3.zero, new Vector3(0.36f, 0.35f, 0.36f), cone).transform.localRotation = Quaternion.Euler(0f, 0f, 75f);
+                        break;
+                }
+                foreach (Renderer renderer in piece.GetComponentsInChildren<Renderer>())
+                {
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                debris.Add(piece);
+            }
+            var view = root.GetComponent<StageZoneView>();
+            rig.gameObject.AddComponent<FloodSurgeView>().Configure(view, floor, top, flow, new Vector2(-80f, 80f), frontFace.GetComponent<Renderer>(),
+                surface.transform, new[] { frontStreak.transform }, foam.ToArray(), debris.ToArray());
+            // 作ったときは引いている（試合では時間割に合わせて満ちる）。
+            rig.GetComponent<FloodSurgeView>().Show(0f, 0f);
+            return rig.gameObject;
         }
     }
 }

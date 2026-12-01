@@ -97,6 +97,16 @@ namespace Airerage.Editor
                     throw new InvalidOperationException($"ステージのシーンがない: {name}");
                 }
                 EditorSceneManager.OpenScene(AssetDatabase.GUIDToAssetPath(found[0]), OpenSceneMode.Single);
+                // AIRERAGE_LOOK_FLOOD（0〜1）があれば、満ちる水（下水道の放流）をその水位で撮る。
+                string flood = Environment.GetEnvironmentVariable("AIRERAGE_LOOK_FLOOD");
+                if (!string.IsNullOrEmpty(flood))
+                {
+                    float level = float.Parse(flood, System.Globalization.CultureInfo.InvariantCulture);
+                    foreach (FloodSurgeView surge in Object.FindObjectsByType<FloodSurgeView>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    {
+                        surge.Show(level, 0f);
+                    }
+                }
                 var go = new GameObject("SnapshotCamera");
                 Camera camera = go.AddComponent<Camera>();
                 camera.clearFlags = CameraClearFlags.Skybox;

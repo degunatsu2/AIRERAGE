@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using Airerage.Core.Common;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
@@ -213,7 +214,10 @@ namespace Airerage.PlayMode.Tests
             {
                 Time.timeScale = 1f;
             }
-            yield return WaitFor(() => view.ShowsActive && view.ActiveElapsedTicks >= 0 && view.ActiveElapsedTicks < 40, 5f, "レーザーの網が効き始めない");
+            // 効き始めの 40 ティックのうちに見る。重いフレーム（前のテストで読んだステージの片付けなど）でその間を飛び越えたときは、
+            // 次の周期まで待つ（周期より長く待つ）。
+            yield return WaitFor(() => view.ShowsActive && view.ActiveElapsedTicks >= 0 && view.ActiveElapsedTicks < 40,
+                5f + zone.Period / (float)SimTime.TicksPerSecond, "レーザーの網が効き始めない");
             yield return null;
             LineRenderer[] beams = view.GetComponentsInChildren<LineRenderer>().Where(l => l.name.StartsWith("Beam") && l.enabled).ToArray();
             Assert.That(beams.Length, Is.EqualTo(3), "効いている間の光線が 3 本ない");

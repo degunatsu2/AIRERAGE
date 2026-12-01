@@ -175,6 +175,48 @@ namespace Airerage.Editor.Stages
             return this;
         }
 
+        /// <summary>
+        /// 水の手前の面と水面の奥行き（ワールドの z。手前の面を Front に置き、水面を Front から Back まで張る。0 と 0 なら、ふつうの
+        /// 手前 −2.4 の面と、手前へ 8m の水面。路地裏の下水道の水路: 手前へ続く通路と一緒に手前へ、奥の壁まで。2026-12-01 の要望）。
+        /// </summary>
+        public float FrontZ;
+        public float BackZ;
+
+        /// <summary>予告の間に、吹雪と同じ画面の上の帯とサイレンを出す（{0} は残りの秒数。空なら出さない）。</summary>
+        public string AlarmText;
+
+        /// <summary>
+        /// 満ちる水（ZoneLook.Flood）の見た目: 水が満ちる前の床の高さ、満ちた水が床より下まで見える横の範囲（水路の上。なければ 0 と 0）、
+        /// 流れの速さ（m/s。右が正。泡とごみを流す）。
+        /// </summary>
+        public float FloodFloorY;
+        public Vector2 FloodDeepX;
+        public float FloodFlowSpeed;
+
+        /// <summary>満ちる水（ZoneLook.Flood）の見た目を決める（床の高さ・床より下まで見える横の範囲・流れの速さ）。</summary>
+        public ZoneSpec FloodsFrom(float floorY, Vector2 deepX, float flowSpeed)
+        {
+            FloodFloorY = floorY;
+            FloodDeepX = deepX;
+            FloodFlowSpeed = flowSpeed;
+            return this;
+        }
+
+        /// <summary>水の手前の面と水面の奥行きを決める（Front は手前の面、Back は水面の奥の端）。</summary>
+        public ZoneSpec Spanning(float front, float back)
+        {
+            FrontZ = front;
+            BackZ = back;
+            return this;
+        }
+
+        /// <summary>予告の間に、吹雪と同じ画面の上の帯とサイレンを出す（{0} は残りの秒数）。</summary>
+        public ZoneSpec Alarm(string text)
+        {
+            AlarmText = text;
+            return this;
+        }
+
         /// <summary>水の手前の面を範囲の底で止める（底のある水槽）。</summary>
         public ZoneSpec Bottomed()
         {
