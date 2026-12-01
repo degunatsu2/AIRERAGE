@@ -192,6 +192,8 @@ namespace Airerage.Core.Simulation
                 LimitSlowFall(ref state, airJumpsBefore, config);
                 StageZones.ApplyFriction(ref state, velocityBefore, halfExtents2, _zones, tick);
                 StageZones.ApplyWaterForces(ref state, velocityBefore.Y, movement.Gravity, _zones, tick);
+                // 梯子: 重なって上下を入れている間は、重力の代わりに上り下りする（2026-11-30 の要望）。
+                StageZones.Climb(ref state, frame, halfExtents2, _zones, tick);
             }
             if (frozen)
             {

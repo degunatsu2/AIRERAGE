@@ -89,6 +89,15 @@ namespace Airerage.Core.Simulation
         /// 悪魔の手と同じ「握られる」仕組み（CombatState.CaptureTicks・CaptureZone。StageZones.HoldCapture）。
         /// </summary>
         CoilGun = 14,
+
+        /// <summary>
+        /// 梯子（路地裏と下水道のマンホール、からくり屋敷の隠し梯子。ユーザーの要望、2026-11-30: 梯子に重なって上下を押すと高速で
+        /// 上り下りできる）。重なって上か下を入れている間（移動の縦が StageZones.LadderInputThreshold より大きい）は、重力の代わりに
+        /// その向きへ Power（m/s）で上り下りし、横は梯子の真ん中へ寄る（寄る速さは Limit m/s まで。0 なら StageZones.LadderSnapSpeed）。
+        /// 入れていなければふつうに動く（つかまったままにはならない）。上り下りしている間は空中ジャンプが戻る。攻撃・ガードの最中、
+        /// ワイヤーをつないでいる間、壁に張り付いている間、跳んだティックは上り下りしない。StageZones.Climb。
+        /// </summary>
+        Ladder = 15,
     }
 
     /// <summary>ギミックの周期（ティック）。Period が 0 ならいつも効く。</summary>
@@ -462,7 +471,7 @@ namespace Airerage.Core.Simulation
         private static bool UsesDirection(StageZoneKind kind)
         {
             return kind != StageZoneKind.Bumper && kind != StageZoneKind.Ice && kind != StageZoneKind.LowGravity && kind != StageZoneKind.Warp
-                && kind != StageZoneKind.Water && kind != StageZoneKind.Grab;
+                && kind != StageZoneKind.Water && kind != StageZoneKind.Grab && kind != StageZoneKind.Ladder;
             // コイルガンは向き（撃ち出す向きの初め）を使う。
         }
 

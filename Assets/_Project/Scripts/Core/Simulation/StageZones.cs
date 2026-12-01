@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Airerage.Core.Combat;
 using Airerage.Core.Common;
+using Airerage.Core.Input;
 using Airerage.Core.Match;
 using Airerage.Core.Physics;
 using Airerage.Core.Skills;
@@ -416,6 +417,9 @@ namespace Airerage.Core.Simulation
                             return;
                         }
                         break;
+                    case StageZoneKind.Ladder:
+                        // 移動の前に効かせる（Climb）。
+                        break;
                     case StageZoneKind.CoilGun:
                         // コイルガンが使用中（だれかが中にいる・撃ち出した直後）なら入らない（同じティックに先に入った人も数える）。
                         if (CanBeHitByStage(state) && !state.Combat.IsUntouchable && zone.Overlaps(state.Position, halfExtents)
@@ -432,6 +436,47 @@ namespace Airerage.Core.Simulation
                         throw new InvalidOperationException($"知らないギミックの種類です: {zone.Kind}");
                 }
             }
+        }
+
+        /// <summary>梯子を上り下りし始める、移動の縦の入力の大きさ（−1〜1 のうち、これより大きく倒したら）【仮】。</summary>
+        public const float LadderInputThreshold = 0.5f;
+
+        /// <summary>梯子の真ん中へ寄る速さの上限（m/s。ギミックの Limit が 0 のとき）【仮】。</summary>
+        public const float LadderSnapSpeed = 8f;
+
+        /// <summary>梯子の真ん中へ寄る速さ（真ん中からのずれ 1m あたりの m/s）【仮】。</summary>
+        public const float LadderSnapRate = 12f;
+
+        /// <summary>
+        /// 梯子（StageZoneKind.Ladder）: 重なって上か下を入れている間、その向きへ梯子の Power の速さで上り下りし、横は梯子の真ん中へ
+        /// 寄る。上り下りしたら true。CharacterSimulator が、ふつうに動く速さを決めた後（移動の前）に呼ぶ。
+        /// </summary>
+        public static bool Climb(ref CharacterState state, InputFrame frame, Vector2 halfExtents, IReadOnlyList<StageZone> zones, int tick)
+        {
+            if (zones == null || MathF.Abs(frame.Move.Y) < LadderInputThreshold || !state.Action.IsFree || frame.WasPressed(InputButtons.Jump))
+            {
+                return false;
+            }
+            for (int i = 0; i < zones.Count; i++)
+            {
+                if (zones[i].Kind != StageZoneKind.Ladder)
+                {
+                    continue;
+                }
+                StageZone zone = zones[i].At(tick);
+                if (!zone.Overlaps(state.Position, halfExtents))
+                {
+                    continue;
+                }
+                float limit = zone.Limit > 0f ? zone.Limit : LadderSnapSpeed;
+                float centerX = (zone.MinX + zone.MaxX) * 0.5f;
+                float toCenter = Math.Max(-limit, Math.Min(limit, (centerX - state.Position.X) * LadderSnapRate));
+                state.Velocity = new Vector3(toCenter, MathF.Sign(frame.Move.Y) * zone.Power, 0f);
+                state.AirJumpsUsed = 0;
+                state.JumpSquatTicksLeft = 0;
+                return true;
+            }
+            return false;
         }
 
         // 悪魔の手に握られる: 動けなくなり（ワイヤー・攻撃・ため・凍り・感電は終わる）、手と一緒に動き始める。
