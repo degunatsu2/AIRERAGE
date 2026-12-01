@@ -291,7 +291,7 @@ namespace Airerage.Runtime.Tests
             return new[]
             {
                 "Stage_Athletic", "Stage_CityDay", "Stage_CityNight", "Stage_Volcano", "Stage_SnowSea", "Stage_SpaceStation", "Stage_Lab",
-                "Stage_Kitchen", "Stage_Manor", "Stage_Stadium", "Stage_Wharf",
+                "Stage_Kitchen", "Stage_Manor", "Stage_Stadium", "Stage_Wharf", "Stage_Alley", "Stage_Forest", "Stage_Aquarium", "Stage_Yashiki",
             };
         }
 
@@ -305,8 +305,15 @@ namespace Airerage.Runtime.Tests
             Assert.That(sky.shader.name, Is.EqualTo("Airerage/GradientSky"));
             // 月と惑星は空に描く（飾りの平たい球を重ねると 2 つ見える）。
             Assert.That(InScene<Renderer>(scene).Any(r => r.name == "Moon" || r.name == "Planet"), Is.False, "飾りの月か惑星が空の物と重なる");
-            bool night = stage == "Stage_CityNight" || stage == "Stage_Manor";
+            bool night = stage == "Stage_CityNight" || stage == "Stage_Manor" || stage == "Stage_Alley";
             bool space = stage == "Stage_SpaceStation";
+            if (stage == "Stage_Aquarium")
+            {
+                // 窓のない屋内（空は見えない）。雲も月もない。
+                Assert.That(sky.GetFloat("_Planet"), Is.EqualTo(0f));
+                Assert.That(sky.GetColor("_MoonColor").maxColorComponent, Is.EqualTo(0f));
+                return;
+            }
             if (space)
             {
                 Assert.That(sky.GetFloat("_Planet"), Is.EqualTo(1f), "宇宙に地球がない");
@@ -857,7 +864,7 @@ namespace Airerage.Runtime.Tests
             Scene scene = Open($"Assets/_Project/Scenes/Stages/{stage}.unity");
             SceneManager.SetActiveScene(scene);
             Assert.That(InScene<Renderer>(scene).Any(r => r.name == "FarGround"), Is.False, "奥の地面の板が残っている");
-            bool indoor = stage == "Stage_Kitchen" || stage == "Stage_Lab";
+            bool indoor = stage == "Stage_Kitchen" || stage == "Stage_Lab" || stage == "Stage_Aquarium";
             if (indoor || !RenderSettings.fog)
             {
                 return;

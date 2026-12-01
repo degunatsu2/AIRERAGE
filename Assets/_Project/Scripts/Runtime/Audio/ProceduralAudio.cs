@@ -260,6 +260,12 @@ namespace Airerage.Runtime.Audio
         /// コインの音の代わり。2026-11-26 の要望）。
         /// </summary>
         WispChime,
+
+        /// <summary>
+        /// からくり屋敷のししおどしが石を打った（竹の「カコーン」: 乾いた打音と、中が空の竹の響き、庭に返る小さなこだま。
+        /// 2026-11-30 の要望で作った新しいステージ）。
+        /// </summary>
+        BambooClack,
     }
 
     /// <summary>
@@ -981,6 +987,20 @@ namespace Airerage.Runtime.Audio
                     b = new float[Samples(0.16f, r)];
                     AddTone(b, r, 0f, 0.12f, 2600f, 900f, Wave.Saw, 0.12f, 0.002f, 0.08f);
                     AddTone(b, r, 0f, 0.1f, 1300f, 500f, Wave.Triangle, 0.16f, 0.002f, 0.06f);
+                    break;
+                case SoundId.BambooClack:
+                    // 竹が石を打つ: ごく短い乾いた打音（高いノイズ）と、中が空の竹の響き（約 820 Hz と、少しずれた倍音）。0.22 秒後に
+                    // 小さなこだま（庭の塀に返る）。
+                    b = new float[Samples(0.9f, r)];
+                    for (int echo = 0; echo < 2; echo++)
+                    {
+                        float at = echo * 0.22f;
+                        float level = echo == 0 ? 1f : 0.28f;
+                        AddNoise(b, r, rng, at, 0.03f, 0.5f * level, 0.0005f, 0.012f, 7000f, 3000f, 1800f);
+                        AddTone(b, r, at, 0.45f, 840f, 800f, Wave.Sine, 0.34f * level, 0.001f, 0.16f);
+                        AddTone(b, r, at, 0.3f, 1720f, 1660f, Wave.Sine, 0.12f * level, 0.001f, 0.08f);
+                        AddTone(b, r, at, 0.2f, 2950f, 2900f, Wave.Triangle, 0.04f * level, 0.0005f, 0.04f);
+                    }
                     break;
                 case SoundId.WispChime:
                     // 澄んだ鈴: E6・G#6・B6・E7 を上へ（正弦波に、鈴の響きの 2.76 倍の倍音と、3Hz ずらした音を重ねて揺らぎ）。

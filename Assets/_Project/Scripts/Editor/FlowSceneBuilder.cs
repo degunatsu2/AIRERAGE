@@ -743,6 +743,10 @@ namespace Airerage.Editor
                 case "Manor": return "吸血鬼の館";
                 case "Stadium": return "嵐の陸上競技場";
                 case "Wharf": return "凍てつく埠頭";
+                case "Alley": return "路地裏と下水道";
+                case "Forest": return "秋の森";
+                case "Aquarium": return "夜の水族館";
+                case "Yashiki": return "からくり屋敷";
                 default: return string.Empty;
             }
         }

@@ -33,6 +33,8 @@ namespace Airerage.Runtime.Tests
         {
             "Stage_Athletic", "Stage_CityDay", "Stage_CityNight", "Stage_Volcano", "Stage_SnowSea", "Stage_SpaceStation",
             "Stage_Lab", "Stage_Kitchen", "Stage_Manor", "Stage_Stadium", "Stage_Wharf",
+            // 2026-11-30 に加えたステージ（ユーザーの案）。
+            "Stage_Alley", "Stage_Forest", "Stage_Aquarium", "Stage_Yashiki",
         };
 
         // コインの総量（出現地点の価値の合計）の下限。2026-10-21 に総量を 2 倍にした（ユーザーの要望。その前の総量の 2 倍）。
@@ -42,6 +44,7 @@ namespace Airerage.Runtime.Tests
             { "Stage_SpaceStation", 278 },
             // 2026-10-26 に加えたステージ（ユーザーの案）。ほかのステージと同じくらい。
             { "Stage_Lab", 340 }, { "Stage_Kitchen", 340 }, { "Stage_Manor", 340 }, { "Stage_Stadium", 340 }, { "Stage_Wharf", 340 },
+            { "Stage_Alley", 340 }, { "Stage_Forest", 340 }, { "Stage_Aquarium", 340 }, { "Stage_Yashiki", 340 },
         };
 
         // ステージ固有のギミック（どのステージにもあるジャンプ台・上昇気流・加速リング以外）。
@@ -62,6 +65,11 @@ namespace Airerage.Runtime.Tests
             { "Stage_Stadium", new[] { StageZoneKind.SpeedLane, StageZoneKind.Launcher } },
             // 2026-11-21: 埠頭の荷役の網（バンパー）は、ワイヤーで下がる動く足場（StagePlatformKind.Hoist）に。
             { "Stage_Wharf", new[] { StageZoneKind.Water, StageZoneKind.SpeedLane } },
+            // 2026-11-30 の要望で作った 4 つのステージ（docs/16 6.10）。
+            { "Stage_Alley", new[] { StageZoneKind.Ladder, StageZoneKind.Water, StageZoneKind.Gust, StageZoneKind.Launcher, StageZoneKind.Bumper } },
+            { "Stage_Forest", new[] { StageZoneKind.Water, StageZoneKind.Gust, StageZoneKind.Hazard } },
+            { "Stage_Aquarium", new[] { StageZoneKind.Water, StageZoneKind.Bumper, StageZoneKind.Launcher, StageZoneKind.Ice, StageZoneKind.Gust } },
+            { "Stage_Yashiki", new[] { StageZoneKind.Ladder, StageZoneKind.Warp, StageZoneKind.Launcher, StageZoneKind.Water } },
         };
 
         // ユーザーの要望で消したギミック（2026-10-26）。残っていたら失敗する。

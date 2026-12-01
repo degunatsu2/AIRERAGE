@@ -18,7 +18,7 @@ namespace Airerage.Editor.Stages
     /// 地形、ギミック（StageZoneAuthoring と見た目）、撃破の範囲、コインの出現地点、拠点の候補、出現位置、光と空。カメラは置かない
     /// （試合の仕組み・メニューのシーンにある）。材質はステージごとのフォルダに、ビルドのたびにここの色で作り直す。
     /// </summary>
-    internal static class StageSceneBuilder
+    internal static partial class StageSceneBuilder
     {
         public const string SceneFolder = "Assets/_Project/Scenes/Stages";
         private const string MaterialRoot = "Assets/_Project/Materials/Stages";
@@ -37,6 +37,11 @@ namespace Airerage.Editor.Stages
             ManorStage.Create(),
             StadiumStage.Create(),
             WharfStage.Create(),
+            // ユーザーの案（2026-11-30）。
+            AlleyStage.Create(),
+            ForestStage.Create(),
+            AquariumStage.Create(),
+            YashikiStage.Create(),
         };
 
         public static string ScenePathOf(StageLayout layout)
@@ -635,6 +640,14 @@ namespace Airerage.Editor.Stages
                 case StageZoneKind.SpeedLane:
                     return decor.Box("Lane", parent, new Vector3(0f, -size.y * 0.5f + 0.05f, 0f), new Vector3(size.x, 0.1f, 2.4f),
                         decor.Lit(kind, Color.Lerp(color, Color.black, 0.75f)));
+                case StageZoneKind.Ladder:
+                    return CreateLadder(parent, zone, decor);
+                case StageZoneKind.Warp when zone.Look == StageZoneView.ZoneLook.Revolving:
+                    return CreateRevolvingPanel(parent, zone, decor);
+                case StageZoneKind.Bumper when zone.Look == StageZoneView.ZoneLook.Jellyfish:
+                    return CreateJellyfish(parent, zone, color, decor);
+                case StageZoneKind.Launcher when zone.Look == StageZoneView.ZoneLook.ShishiOdoshi:
+                    return CreateShishiOdoshi(parent, root, zone, decor);
                 case StageZoneKind.Launcher when zone.Look == StageZoneView.ZoneLook.Toaster:
                     return CreateToaster(parent, root, zone, decor);
                 case StageZoneKind.Launcher when zone.Look == StageZoneView.ZoneLook.Catapult:
@@ -698,7 +711,7 @@ namespace Airerage.Editor.Stages
                     {
                         return CreateLightning(parent, root, zone, decor);
                     }
-                    if (zone.Look == StageZoneView.ZoneLook.Icicle)
+                    if (zone.Look == StageZoneView.ZoneLook.Icicle || zone.Look == StageZoneView.ZoneLook.Chestnut)
                     {
                         return CreateIcicles(parent, root, zone, decor);
                     }
@@ -719,9 +732,9 @@ namespace Airerage.Editor.Stages
                 }
                 case StageZoneKind.Water:
                 {
-                    // 水の手前の面（キャラクターと地形の前。水の中のキャラクターとコインが透けて見える。撃破の線より下まで）と、手前の水面。
-                    // どちらも水のシェーダー（揺れる水面と泡・深さの色・光の網と筋・空を映す水面。2026-11-18 の要望）。
-                    float depth = size.y + 30f;
+                    // 水の手前の面（キャラクターと地形の前。水の中のキャラクターとコインが透けて見える。撃破の線より下まで。底のある水槽は
+                    // 範囲の底まで）と、手前の水面。どちらも水のシェーダー（揺れる水面と泡・深さの色・光の網と筋・空を映す水面。2026-11-18 の要望）。
+                    float depth = zone.Contained ? size.y : size.y + 30f;
                     float surfaceY = zone.Center.y + size.y * 0.5f;
                     Color shallow = Color.Lerp(color, new Color(0.2f, 0.68f, 0.75f), 0.5f);
                     Color deep = new Color(0.02f, 0.1f, 0.24f);
@@ -1239,18 +1252,23 @@ namespace Airerage.Editor.Stages
         {
             Vector2 size = zone.Size;
             float length = zone.FallLength > 0f ? zone.FallLength : 1.5f;
-            var visual = new GameObject("IcicleColumn");
+            // いがぐり（ZoneLook.Chestnut。秋の森。2026-11-30）: 同じ落ち方で、枝のいがぐりが落ちて地面で割れ、栗と葉が散る。
+            bool chestnut = zone.Look == StageZoneView.ZoneLook.Chestnut;
+            var visual = new GameObject(chestnut ? "ChestnutColumn" : "IcicleColumn");
             visual.transform.SetParent(parent, false);
-            Material ice = decor.Lit("Icicle", new Color(0.8f, 0.92f, 1f));
-            ice.SetFloat("_Smoothness", 0.92f);
-            // 根元が太く先が細い、表面が波打つつらら（根元が y 0、先が y 1。下へ向けて置く）。
-            var profile = new Vector2[11];
+            Material ice = chestnut ? decor.Lit("ChestnutBur", new Color(0.55f, 0.6f, 0.22f)) : decor.Lit("Icicle", new Color(0.8f, 0.92f, 1f));
+            ice.SetFloat("_Smoothness", chestnut ? 0.2f : 0.92f);
+            // 根元が太く先が細い、表面が波打つつらら（根元が y 0、先が y 1。下へ向けて置く）。いがぐりは、とげの立った丸い殻
+            // （回転体の半径をとげの数だけ波打たせる。根元が軸、殻は長さ 1 の中に収める）。
+            var profile = new Vector2[chestnut ? 17 : 11];
             for (int i = 0; i < profile.Length; i++)
             {
                 float u = i / (float)(profile.Length - 1);
-                profile[i] = new Vector2(0.17f * Mathf.Pow(1f - u, 1.15f) * (1f + 0.12f * Mathf.Sin(u * Mathf.PI * 6f)), u);
+                profile[i] = chestnut
+                    ? new Vector2(0.45f * Mathf.Sin(u * Mathf.PI) * (1f + 0.35f * Mathf.Abs(Mathf.Sin(u * Mathf.PI * 7f))), u)
+                    : new Vector2(0.17f * Mathf.Pow(1f - u, 1.15f) * (1f + 0.12f * Mathf.Sin(u * Mathf.PI * 6f)), u);
             }
-            Mesh mesh = ProceduralMesh.Lathe("Gimmicks", "Icicle", profile, 14);
+            Mesh mesh = ProceduralMesh.Lathe("Gimmicks", chestnut ? "ChestnutBur" : "Icicle", profile, chestnut ? 9 : 14);
             Transform Icicle(string name, Vector3 at, Vector3 scale)
             {
                 var holder = new GameObject(name).transform;
@@ -1265,17 +1283,22 @@ namespace Airerage.Editor.Stages
             for (float x = -size.x * 0.5f + 0.5f; x < size.x * 0.5f - 0.4f; x += decor.Range(0.75f, 1.05f))
             {
                 float thick = decor.Range(0.85f, 1.2f);
-                hanging.Add(Icicle("Icicle", new Vector3(x, size.y * 0.5f, decor.Range(0.15f, 0.55f)), new Vector3(thick, length * decor.Range(0.8f, 1f), thick)));
+                hanging.Add(chestnut
+                    ? Icicle("Chestnut", new Vector3(x, size.y * 0.5f - decor.Range(0f, 0.4f), decor.Range(0.15f, 0.55f)), Vector3.one * length * decor.Range(0.75f, 0.95f))
+                    : Icicle("Icicle", new Vector3(x, size.y * 0.5f, decor.Range(0.15f, 0.55f)), new Vector3(thick, length * decor.Range(0.8f, 1f), thick)));
             }
-            Transform falling = Icicle("FallingIcicle", new Vector3(0f, size.y * 0.5f, 0.3f), new Vector3(1f, length, 1f));
+            Transform falling = Icicle(chestnut ? "FallingChestnut" : "FallingIcicle", new Vector3(0f, size.y * 0.5f, 0.3f),
+                chestnut ? Vector3.one * length : new Vector3(1f, length, 1f));
             falling.gameObject.SetActive(false);
 
             var fx = new GameObject("IcicleFx").transform;
             fx.SetParent(root, false);
             Quaternion down = Quaternion.Euler(90f, 0f, 0f);
             Quaternion up = Quaternion.Euler(-90f, 0f, 0f);
-            Gradient iceColors = ParticleFx.Ramp(new[] { (new Color(0.9f, 0.97f, 1f), 0f), (new Color(0.75f, 0.88f, 1f), 1f) },
-                new[] { (0.95f, 0f), (0.85f, 0.7f), (0f, 1f) });
+            // いがぐりは、枝から落ちる葉と、割れた殻・つやのある栗の色。
+            Gradient iceColors = chestnut
+                ? ParticleFx.Ramp(new[] { (new Color(0.62f, 0.42f, 0.18f), 0f), (new Color(0.85f, 0.45f, 0.12f), 1f) }, new[] { (0.95f, 0f), (0.85f, 0.7f), (0f, 1f) })
+                : ParticleFx.Ramp(new[] { (new Color(0.9f, 0.97f, 1f), 0f), (new Color(0.75f, 0.88f, 1f), 1f) }, new[] { (0.95f, 0f), (0.85f, 0.7f), (0f, 1f) });
             // 予告: ひびが入って氷のかけらとしずくが落ちる。
             ParticleSystem crumbs = new ParticleFx
             {
@@ -1298,7 +1321,9 @@ namespace Airerage.Editor.Stages
             {
                 Name = "Powder", LifetimeMin = 0.8f, LifetimeMax = 1.4f, SpeedMin = 0.5f, SpeedMax = 1.5f, SizeMin = 0.5f, SizeMax = 1f, GrowFrom = 0.6f,
                 GrowTo = 2.4f, ConeAngle = 80f, ConeRadius = 0.4f, EdgeNoise = 0.55f, Softness = 0.9f, Turbulence = 0.4f, MaxParticles = 30,
-                Colors = ParticleFx.Ramp(new[] { (Color.white, 0f), (new Color(0.88f, 0.94f, 1f), 1f) }, new[] { (0.6f, 0f), (0.35f, 0.4f), (0f, 1f) }),
+                Colors = chestnut
+                    ? ParticleFx.Ramp(new[] { (new Color(0.7f, 0.6f, 0.45f), 0f), (new Color(0.55f, 0.47f, 0.36f), 1f) }, new[] { (0.45f, 0f), (0.25f, 0.4f), (0f, 1f) })
+                    : ParticleFx.Ramp(new[] { (Color.white, 0f), (new Color(0.88f, 0.94f, 1f), 1f) }, new[] { (0.6f, 0f), (0.35f, 0.4f), (0f, 1f) }),
             }.Build(fx, new Vector3(0f, -size.y * 0.5f + 0.2f, 0.2f), up, decor.Folder);
             var rig = fx.gameObject.AddComponent<HazardEffectRig>();
             rig.Configure(root.GetComponent<StageZoneView>(), fx, new[] { crumbs, drips }, new[] { 14f, 6f }, new[] { crumbs }, new[] { 25 },

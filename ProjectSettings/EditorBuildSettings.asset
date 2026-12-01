@@ -45,6 +45,18 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Stages/Stage_Wharf.unity
     guid: 140aae3d63bc0c7ad88717c48d8003b2
   - enabled: 1
+    path: Assets/_Project/Scenes/Stages/Stage_Alley.unity
+    guid: 831df0947a8501f768c4e42f520db948
+  - enabled: 1
+    path: Assets/_Project/Scenes/Stages/Stage_Forest.unity
+    guid: 1953bd19e7f1b7dd7a6df2eda2e290c3
+  - enabled: 1
+    path: Assets/_Project/Scenes/Stages/Stage_Aquarium.unity
+    guid: 88fabc5e3fd81b9b2b595caf606e315e
+  - enabled: 1
+    path: Assets/_Project/Scenes/Stages/Stage_Yashiki.unity
+    guid: 8412afb4fd8119766a082f4ba1c25b9e
+  - enabled: 1
     path: Assets/_Project/Scenes/Modes/Match_Training.unity
     guid: 6e06c256619b418bfb4d041913d107e9
   - enabled: 1

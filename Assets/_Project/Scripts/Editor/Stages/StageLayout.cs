@@ -112,6 +112,11 @@ namespace Airerage.Editor.Stages
         /// <summary>ワープゲートの出口に小さな渦を置くか。</summary>
         public bool ExitMouth;
 
+        /// <summary>
+        /// 水に底があるか（水族館の大水槽。手前の水の面を範囲の底で止める。なければ撃破の線より下まで描く）。
+        /// </summary>
+        public bool Contained;
+
         /// <summary>線と台の色（なければステージの種類ごとの色）。</summary>
         public Color? Color;
 
@@ -167,6 +172,13 @@ namespace Airerage.Editor.Stages
             Look = StageZoneView.ZoneLook.Wormhole;
             Round = true;
             ExitMouth = exitMouth;
+            return this;
+        }
+
+        /// <summary>水の手前の面を範囲の底で止める（底のある水槽）。</summary>
+        public ZoneSpec Bottomed()
+        {
+            Contained = true;
             return this;
         }
 

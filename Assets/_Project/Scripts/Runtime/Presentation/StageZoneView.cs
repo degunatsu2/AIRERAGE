@@ -111,6 +111,24 @@ namespace Airerage.Runtime.Presentation
             /// CoilAcceleratorView。2026-11-21 の方針）。
             /// </summary>
             Coil = 18,
+
+            /// <summary>
+            /// ワープゲートをどんでん返し（からくり屋敷の回る壁の板。触れると板が回って壁の向こうへ移る。線の輪と渦は出さない。
+            /// 2026-11-30 の要望で作った新しいステージ）。
+            /// </summary>
+            Revolving = 19,
+
+            /// <summary>跳ね返す物をクラゲにする（水族館。ゆっくり浮き沈みする光るクラゲ。枠は出さない。2026-11-30）。</summary>
+            Jellyfish = 20,
+
+            /// <summary>
+            /// 周期のある発射台をししおどしにする（からくり屋敷の庭。水がたまって竹が傾き、水を吐いて跳ね戻る瞬間に、竹の口の上の人を
+            /// 打ち上げて「カコーン」と鳴る。枠と印は出さない。ShishiOdoshiView。2026-11-30）。
+            /// </summary>
+            ShishiOdoshi = 21,
+
+            /// <summary>危険を落ちてくるいがぐりにする（秋の森の栗の木。枝のいがぐりが揺れて落ちる。つららと同じ動き。2026-11-30）。</summary>
+            Chestnut = 22,
         }
 
         private const int RingSegments = 40;
@@ -313,7 +331,9 @@ namespace Airerage.Runtime.Presentation
                     break;
                 case StageZoneKind.BoostRing when _look == ZoneLook.Coil:
                 case StageZoneKind.Warp when _look == ZoneLook.Wormhole:
-                    // 見た目の物体（CoilAcceleratorView・WormholeView）で見せる。線は作らない。
+                case StageZoneKind.Warp when _look == ZoneLook.Revolving:
+                case StageZoneKind.Bumper when _look == ZoneLook.Jellyfish:
+                    // 見た目の物体（CoilAcceleratorView・WormholeView・どんでん返しの板・クラゲ）で見せる。線は作らない。
                     break;
                 case StageZoneKind.LowGravity when _look == ZoneLook.Microgravity:
                     // 枠は出さず、漂う塵だけ（漂う物は MicrogravityView）。
@@ -530,7 +550,10 @@ namespace Airerage.Runtime.Presentation
                     RenderLauncher(center, half, time, tick);
                     break;
                 case StageZoneKind.Bumper:
-                    RenderBumper(center, half, time);
+                    if (_look != ZoneLook.Jellyfish)
+                    {
+                        RenderBumper(center, half, time);
+                    }
                     break;
                 case StageZoneKind.Gust:
                     RenderGust(center, half, time, tick);
@@ -549,7 +572,7 @@ namespace Airerage.Runtime.Presentation
                     }
                     break;
                 case StageZoneKind.Warp:
-                    if (_look != ZoneLook.Wormhole)
+                    if (_look != ZoneLook.Wormhole && _look != ZoneLook.Revolving)
                     {
                         RenderWarp(center, half, time);
                     }
@@ -658,7 +681,12 @@ namespace Airerage.Runtime.Presentation
             {
                 _soundedCycle = cycle;
                 // トースターはパンが跳ね上がる音（ばねのジャンプ台の音）。投石機は音を出さない（3.6 秒ごとに鳴ってうるさい。2026-11-26 の要望）。
-                if (_look != ZoneLook.Catapult)
+                if (_look == ZoneLook.ShishiOdoshi)
+                {
+                    // ししおどしは竹が石を打つ「カコーン」。
+                    PlayInMatch(SoundId.BambooClack, 0.8f);
+                }
+                else if (_look != ZoneLook.Catapult)
                 {
                     PlayInMatch(_look == ZoneLook.Toaster ? SoundId.JumpPad : SoundId.Geyser, 0.7f);
                 }
@@ -669,7 +697,7 @@ namespace Airerage.Runtime.Presentation
             }
             ShowWarning(warning);
             // 蒸気の噴出（ZoneLook.Steam）は湯気の粒だけで見せる（枠と流れる印は出さない。予告の斜線と記号はそのまま。2026-11-20 の方針）。
-            float shown = _look == ZoneLook.Steam || _look == ZoneLook.Toaster || _look == ZoneLook.Catapult ? 0f : 1f;
+            float shown = _look == ZoneLook.Steam || _look == ZoneLook.Toaster || _look == ZoneLook.Catapult || _look == ZoneLook.ShishiOdoshi ? 0f : 1f;
             float frameAlpha = (_core.Period <= 0 ? 1f : 0.25f + 0.75f * strength) * shown;
             Box(_ring, center, half, 1f + 0.05f * Mathf.Sin(time * Mathf.PI * 4f), frameAlpha);
             Vector2 side = new Vector2(_direction.y, -_direction.x);
@@ -941,7 +969,7 @@ namespace Airerage.Runtime.Presentation
             ShowWarning(warning);
             Box(_ring, column, columnHalf, 1f, warning ? 0f : 0.9f);
             if (_look == ZoneLook.Flame || _look == ZoneLook.Lava || _look == ZoneLook.Lightning || _look == ZoneLook.Icicle
-                || _look == ZoneLook.Plasma || _look == ZoneLook.MagmaRock || _look == ZoneLook.Laser)
+                || _look == ZoneLook.Chestnut || _look == ZoneLook.Plasma || _look == ZoneLook.MagmaRock || _look == ZoneLook.Laser)
             {
                 // 炎・溶岩・雷・つらら・プラズマ球・転がる噴石は見た目の物体（_activeVisual・LightningStrikeView・IcicleFallView・
                 // PlasmaGlobeView・RollingBombView・LaserGridView）で見せる。線の枠と流れる印は出さない（予告の斜線と記号だけ）。

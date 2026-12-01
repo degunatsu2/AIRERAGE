@@ -529,6 +529,46 @@ namespace Airerage.Editor.Stages
                     // 奥の山が霧に溶けきらないように。
                     FogEnd = 380f;
                     break;
+                // 2026-11-30 の要望で作った 4 つのステージ。
+                case "Alley":
+                    // 夜の路地: 街明かりに底を照らされた低い雲、薄い月、少ない星、地平線の街の光。
+                    Stars = 0.35f;
+                    NightMoon(new Color(1.2f, 1.15f, 1.05f), new Vector3(-0.5f, 0.42f, 1f), 1.8f);
+                    CloudCover = 0.6f;
+                    CloudLit = new Color(0.28f, 0.22f, 0.34f);
+                    CloudShade = new Color(0.06f, 0.05f, 0.09f);
+                    CloudUnder = new Color(0.36f, 0.16f, 0.22f);
+                    CloudTop = 0.35f;
+                    HorizonGlow = new Color(0.2f, 0.08f, 0.12f);
+                    HorizonGlowHeight = 0.14f;
+                    break;
+                case "Forest":
+                    // 夕方の金色の空: 低い太陽、夕日に染まる雲と筋雲。
+                    SkyZenith = new Color(0.3f, 0.42f, 0.66f);
+                    SkySky = new Color(0.66f, 0.6f, 0.66f);
+                    SkyHorizon = new Color(1f, 0.72f, 0.45f);
+                    SunColor = new Color(1.4f, 0.95f, 0.55f);
+                    SunDirection = new Vector3(0.65f, 0.16f, 1f);
+                    DayClouds(0.5f, 0.38f, new Color(0.62f, 0.42f, 0.42f), 0.55f);
+                    CloudLit = new Color(1f, 0.78f, 0.55f);
+                    CirrusColor = new Color(1f, 0.75f, 0.55f);
+                    FogEnd = 320f;
+                    break;
+                case "Aquarium":
+                    // 窓のない屋内（空は見えない）。
+                    break;
+                case "Yashiki":
+                    // 夕焼け: 地平線の近くの太陽、茜色から紫への空、染まった雲。
+                    SkyZenith = new Color(0.22f, 0.2f, 0.42f);
+                    SkySky = new Color(0.62f, 0.4f, 0.55f);
+                    SkyHorizon = new Color(1f, 0.55f, 0.38f);
+                    SunColor = new Color(1.5f, 0.7f, 0.4f);
+                    SunDirection = new Vector3(-0.7f, 0.08f, 1f);
+                    DayClouds(0.55f, 0.32f, new Color(0.45f, 0.28f, 0.4f), 0.6f);
+                    CloudLit = new Color(1f, 0.62f, 0.45f);
+                    CirrusColor = new Color(1f, 0.6f, 0.5f);
+                    FogEnd = 320f;
+                    break;
             }
             if (SunColor.maxColorComponent <= 0f && MoonColor.maxColorComponent > 0f)
             {
