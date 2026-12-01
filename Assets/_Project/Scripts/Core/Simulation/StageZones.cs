@@ -189,23 +189,17 @@ namespace Airerage.Core.Simulation
         /// </summary>
         /// <param name="velocityBeforeY">速度を決める前の上下の速さ（このティックにかかった重力を、かかった分だけ打ち消す。落ちる速さの上限で
         /// 重力がかからなかったときは打ち消さない）。</param>
-        public static void ApplyWaterForces(ref CharacterState state, float velocityBeforeY, float gravity, IReadOnlyList<StageZone> zones, int tick)
+        /// <param name="halfExtents">当たりの箱の半分の大きさ（水の中の流れの範囲に入っているか）。</param>
+        /// <param name="seed">試合の種（周期のある水と流れ）。</param>
+        public static void ApplyWaterForces(ref CharacterState state, float velocityBeforeY, float gravity, Vector2 halfExtents, IReadOnlyList<StageZone> zones,
+            int tick, int seed = 0)
         {
             if (zones == null || state.Combat.DrownTicks > 0)
             {
                 return;
             }
-            for (int i = 0; i < zones.Count; i++)
+            if (FindWater(state.Position, zones, tick, seed, out StageZone zone))
             {
-                if (zones[i].Kind != StageZoneKind.Water)
-                {
-                    continue;
-                }
-                StageZone zone = zones[i].At(tick);
-                if (!InWater(zone, state.Position))
-                {
-                    continue;
-                }
                 float dt = SimTime.DeltaTime;
                 float pulled = velocityBeforeY - state.Velocity.Y;
                 if (pulled > 0f)
@@ -228,25 +222,20 @@ namespace Airerage.Core.Simulation
                 {
                     state.Velocity.Y = 0f;
                 }
-                float capped = Math.Clamp(state.Velocity.X, -WaterSwimSpeed, WaterSwimSpeed);
+                // 横は泳ぐ速さまで（水が流れていれば、流れの速さを中心に。下水道の放流で流される。2026-12-01 の要望）。
+                float flow = WaterFlow(state.Position, halfExtents, zones, tick, seed);
+                float capped = Math.Clamp(state.Velocity.X, flow - WaterSwimSpeed, flow + WaterSwimSpeed);
                 state.Velocity.X = SimMath.MoveTowards(state.Velocity.X, capped, WaterDrag * dt);
-                return;
             }
         }
 
         /// <summary>
-        /// 水の状態（移動の後）: 水に入ったら溺れるまでの残りを数え始め（陸に着くかワイヤーをつなぐと戻る）、水の中にいる間だけ減らし、
-        /// 0 になったら溺れる。水面に浮いている間はジャンプできるようにし、壁には張り付かない。溺れている間は数えるだけ。
+        /// position が入っている、効いている水のうち、水面がいちばん高い水（下水道の放流は、水路の水の上まで満ちる。2026-12-01）。
         /// </summary>
-        private static void UpdateWater(ref CharacterState state, Vector3 startPosition, CharacterConfig config, IReadOnlyList<StageZone> zones,
-            int tick)
+        public static bool FindWater(Vector3 position, IReadOnlyList<StageZone> zones, int tick, int seed, out StageZone water)
         {
-            if (state.Combat.DrownTicks > 0)
-            {
-                state.Combat.DrownTicks++;
-                return;
-            }
-            bool attached = state.Wire.Phase == WirePhase.Attached;
+            water = default;
+            bool found = false;
             for (int i = 0; i < zones.Count; i++)
             {
                 if (zones[i].Kind != StageZoneKind.Water)
@@ -254,10 +243,54 @@ namespace Airerage.Core.Simulation
                     continue;
                 }
                 StageZone zone = zones[i].At(tick);
-                if (!InWater(zone, state.Position))
+                if (!InWater(zone, position) || !zone.IsActive(tick, seed) || (found && zone.MaxY <= water.MaxY))
                 {
                     continue;
                 }
+                water = zone;
+                found = true;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// 水の中の流れの横の速さ（m/s）: 効いている横向きの風（Gust）の範囲に入っていれば、その向き × 速さの上限（Limit）。水の中の風は
+        /// 水の流れとして扱い、泳ぐ人を流れの速さで運ぶ（水の外では今までどおり風として押す）。いくつも重なれば足す。
+        /// </summary>
+        public static float WaterFlow(Vector3 position, Vector2 halfExtents, IReadOnlyList<StageZone> zones, int tick, int seed = 0)
+        {
+            float flow = 0f;
+            for (int i = 0; i < zones.Count; i++)
+            {
+                if (zones[i].Kind != StageZoneKind.Gust)
+                {
+                    continue;
+                }
+                StageZone zone = zones[i].At(tick);
+                if (MathF.Abs(zone.Direction.X) < 0.5f || !zone.IsActive(tick, seed) || !zone.Overlaps(position, halfExtents))
+                {
+                    continue;
+                }
+                flow += zone.Direction.X * zone.Limit;
+            }
+            return flow;
+        }
+
+        /// <summary>
+        /// 水の状態（移動の後）: 水に入ったら溺れるまでの残りを数え始め（陸に着くかワイヤーをつなぐと戻る）、水の中にいる間だけ減らし、
+        /// 0 になったら溺れる。水面に浮いている間はジャンプできるようにし、壁には張り付かない。溺れている間は数えるだけ。
+        /// </summary>
+        private static void UpdateWater(ref CharacterState state, Vector3 startPosition, CharacterConfig config, IReadOnlyList<StageZone> zones,
+            int tick, int seed)
+        {
+            if (state.Combat.DrownTicks > 0)
+            {
+                state.Combat.DrownTicks++;
+                return;
+            }
+            bool attached = state.Wire.Phase == WirePhase.Attached;
+            if (FindWater(state.Position, zones, tick, seed, out StageZone zone))
+            {
                 if (startPosition.Y >= zone.MaxY)
                 {
                     state.Combat.SplashCount++;
@@ -320,7 +353,7 @@ namespace Airerage.Core.Simulation
                 return;
             }
             var halfExtents = new Vector2(config.Movement.HalfExtents.X, config.Movement.HalfExtents.Y);
-            UpdateWater(ref state, startPosition, config, zones, tick);
+            UpdateWater(ref state, startPosition, config, zones, tick, seed);
             for (int i = 0; i < zones.Count; i++)
             {
                 if (zones[i].SparesTeam(state.Combat.Team))
@@ -448,13 +481,20 @@ namespace Airerage.Core.Simulation
         public const float LadderSnapRate = 12f;
 
         /// <summary>
-        /// 梯子（StageZoneKind.Ladder）: 重なって上か下を入れている間、その向きへ梯子の Power の速さで上り下りし、横は梯子の真ん中へ
-        /// 寄る。上り下りしたら true。CharacterSimulator が、ふつうに動く速さを決めた後（移動の前）に呼ぶ。
+        /// 梯子（StageZoneKind.Ladder）: 重なって上か下を入れるとつかまり（CharacterState.OnLadder）、上下を入れている間はその向きへ
+        /// 梯子の Power の速さで上り下りし、入れていなければその場にとどまる（2026-12-01 の要望: 梯子にしっかりつかまっているように）。
+        /// 横は梯子の真ん中へ寄る。ほかの操作（何かのボタンを押す・攻撃やガードなどの最中・横へ倒す）をするか、梯子から外れるか、
+        /// 床に立って上下を入れていなければ離す。つかまっていたら true。CharacterSimulator が、ふつうに動く速さを決めた後（移動の前）に
+        /// 呼ぶ（ワイヤーをつないでいる間・壁に張り付いている間は呼ばれないので、そのときは OnLadder を下ろしておく）。
         /// </summary>
         public static bool Climb(ref CharacterState state, InputFrame frame, Vector2 halfExtents, IReadOnlyList<StageZone> zones, int tick)
         {
-            if (zones == null || MathF.Abs(frame.Move.Y) < LadderInputThreshold || !state.Action.IsFree || frame.WasPressed(InputButtons.Jump))
+            bool vertical = MathF.Abs(frame.Move.Y) >= LadderInputThreshold;
+            bool sideways = MathF.Abs(frame.Move.X) >= LadderInputThreshold && MathF.Abs(frame.Move.X) > MathF.Abs(frame.Move.Y);
+            bool otherAction = frame.Pressed != InputButtons.None || !state.Action.IsFree || sideways || (state.Grounded && !vertical);
+            if (zones == null || otherAction || (!state.OnLadder && !vertical))
             {
+                state.OnLadder = false;
                 return false;
             }
             for (int i = 0; i < zones.Count; i++)
@@ -471,11 +511,14 @@ namespace Airerage.Core.Simulation
                 float limit = zone.Limit > 0f ? zone.Limit : LadderSnapSpeed;
                 float centerX = (zone.MinX + zone.MaxX) * 0.5f;
                 float toCenter = Math.Max(-limit, Math.Min(limit, (centerX - state.Position.X) * LadderSnapRate));
-                state.Velocity = new Vector3(toCenter, MathF.Sign(frame.Move.Y) * zone.Power, 0f);
+                float climb = vertical ? MathF.Sign(frame.Move.Y) * zone.Power : 0f;
+                state.Velocity = new Vector3(toCenter, climb, 0f);
+                state.OnLadder = true;
                 state.AirJumpsUsed = 0;
                 state.JumpSquatTicksLeft = 0;
                 return true;
             }
+            state.OnLadder = false;
             return false;
         }
 

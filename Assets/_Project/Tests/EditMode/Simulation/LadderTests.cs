@@ -9,7 +9,7 @@ namespace Airerage.Core.Tests.Simulation
 {
     /// <summary>
     /// 梯子（StageZoneKind.Ladder。ユーザーの要望、2026-11-30: 路地裏と下水道のマンホールの梯子。梯子に重なって上下を押すと高速で
-    /// 上り下りできる）。
+    /// 上り下りできる。2026-12-01: ほかの操作をしない限り、その場につかまったまま止まる）。
     /// </summary>
     public class LadderTests
     {
@@ -117,6 +117,72 @@ namespace Airerage.Core.Tests.Simulation
             Place(world, new Vector3(10f, SewerFloor + Movement.HalfHeight, 0f));
             Step(world, 10, PlayerInput.FromAxes(0f, 1f, InputButtons.None));
             Assert.That(world.GetState(0).Position.Y, Is.EqualTo(SewerFloor + Movement.HalfHeight).Within(0.05f), "梯子のない所で上る");
+        }
+
+        // 梯子の途中で上を少し押してつかまる。
+        private static void GrabMidway(SimWorld world)
+        {
+            Place(world, new Vector3(0f, SewerFloor + Movement.HalfHeight + 5f, 0f));
+            Step(world, 3, PlayerInput.FromAxes(0f, 1f, InputButtons.None));
+            Assert.That(world.GetState(0).OnLadder, Is.True, "梯子につかまらない");
+        }
+
+        [Test]
+        public void AfterGrabbing_LettingGoOfTheStick_HoldsYouInPlace()
+        {
+            SimWorld world = World();
+            GrabMidway(world);
+            float y = world.GetState(0).Position.Y;
+            Step(world, 120);
+            CharacterState state = world.GetState(0);
+            Assert.That(state.OnLadder, Is.True, "何もしていないのに梯子から離れる");
+            Assert.That(state.Position.Y, Is.EqualTo(y).Within(0.001f), "つかまったまま止まらない");
+            Assert.That(state.Velocity.Y, Is.EqualTo(0f), "止まっている間に落ちる");
+        }
+
+        [Test]
+        public void Jumping_LetsGoOfTheLadder()
+        {
+            SimWorld world = World();
+            GrabMidway(world);
+            Step(world, 1, PlayerInput.FromAxes(0f, 0f, InputButtons.Jump));
+            Step(world, 40);
+            CharacterState state = world.GetState(0);
+            Assert.That(state.OnLadder, Is.False, "跳んでも梯子から離れない");
+            Assert.That(state.Velocity.Y, Is.LessThan(0f), "離れた後に落ちない");
+        }
+
+        [Test]
+        public void PushingSideways_LetsGoOfTheLadder()
+        {
+            SimWorld world = World();
+            GrabMidway(world);
+            Step(world, 2, PlayerInput.FromAxes(1f, 0f, InputButtons.None));
+            Assert.That(world.GetState(0).OnLadder, Is.False, "横へ倒しても梯子から離れない");
+            // つかまる前に上っていた勢いが残るので、少し待ってから見る。
+            Step(world, 40);
+            Assert.That(world.GetState(0).Velocity.Y, Is.LessThan(0f), "離れた後に落ちない");
+        }
+
+        [Test]
+        public void Attacking_LetsGoOfTheLadder()
+        {
+            SimWorld world = World();
+            GrabMidway(world);
+            Step(world, 1, PlayerInput.FromAxes(0f, 0f, InputButtons.Attack));
+            Assert.That(world.GetState(0).OnLadder, Is.False, "攻撃しても梯子から離れない");
+        }
+
+        [Test]
+        public void StandingOnTheFloorWithoutUpOrDown_IsNotHoldingTheLadder()
+        {
+            SimWorld world = World();
+            Step(world, 5);
+            Step(world, 2, PlayerInput.FromAxes(0f, -1f, InputButtons.None));
+            Step(world, 2);
+            CharacterState state = world.GetState(0);
+            Assert.That(state.Grounded, Is.True);
+            Assert.That(state.OnLadder, Is.False, "床に立って何もしていないのに梯子につかまっている");
         }
     }
 }

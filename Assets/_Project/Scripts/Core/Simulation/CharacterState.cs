@@ -56,6 +56,12 @@ namespace Airerage.Core.Simulation
         /// <summary>地面に立ってからのティック数（空中では 0。着地の直後の勢いの扱いに使う。MovementTuning.LandingGraceTicks）。</summary>
         public int GroundedTicks;
 
+        /// <summary>
+        /// 梯子につかまっているか（StageZones.Climb。上か下を入れるとつかまり、ほかの操作をするか梯子から外れるまで、入力がなければ
+        /// その場にとどまる。2026-12-01 の要望）。
+        /// </summary>
+        public bool OnLadder;
+
         /// <summary>コイン（所持と確定。docs/12 T4-3）。増減は CoinLedger だけが行う。</summary>
         public CoinPurse Coins;
 
@@ -91,6 +97,7 @@ namespace Airerage.Core.Simulation
                 && WallJumpCount == other.WallJumpCount
                 && JumpSquatTicksLeft == other.JumpSquatTicksLeft
                 && GroundedTicks == other.GroundedTicks
+                && OnLadder == other.OnLadder
                 && Coins.Equals(other.Coins)
                 && Items.Equals(other.Items);
         }
@@ -121,6 +128,7 @@ namespace Airerage.Core.Simulation
             hash.Add(WallJumpCount);
             hash.Add(JumpSquatTicksLeft);
             hash.Add(GroundedTicks);
+            hash.Add(OnLadder);
             hash.Add(Coins);
             hash.Add(Items);
             return hash.ToHashCode();

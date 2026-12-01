@@ -160,5 +160,67 @@ namespace Airerage.Core.Tests.Simulation
             Assert.That(world.GetState(0).Grounded, Is.True);
             Assert.That(world.GetState(0).Combat.WaterTicksLeft, Is.EqualTo(0), "陸に上がっても残りが戻らない");
         }
+
+        // 下水道の放流（2026-12-01 の要望）: 周期で満ちる水（床 y 0 から 3m）と、同じ周期の右向きの流れ（16 m/s）。
+        private const int FloodPeriod = 600;
+        private const int FloodActive = 180;
+        private const float FloodSpeed = 16f;
+
+        private static SimWorld FloodWorld()
+        {
+            BoxTerrain terrain = new BoxTerrain().AddBox(-200f, -10f, 200f, 0f);
+            var flood = new StageZone(StageZoneKind.Water, -200f, -1f, 200f, 3f, Vector2.Zero, 5f, PlungeSpeed, FloodPeriod, FloodActive, 0, Vector2.Zero);
+            var current = new StageZone(StageZoneKind.Gust, -200f, -1f, 200f, 6f, Vector2.UnitX, 30f, FloodSpeed, FloodPeriod, FloodActive, 0, Vector2.Zero);
+            var world = new SimWorld(terrain, new StageBounds(-150f, -20f, 150f, 40f), new[] { flood, current });
+            world.AddCharacter(new CharacterConfig(), new Vector3(0f, Movement.HalfHeight, 0f), 1);
+            return world;
+        }
+
+        [Test]
+        public void PeriodicWater_OnlyCountsAsWaterWhileItIsActive()
+        {
+            SimWorld world = FloodWorld();
+            // 周期の 0〜3 秒は満ちている。その後は水がない。
+            Step(world, 10);
+            Assert.That(world.GetState(0).Combat.WaterTicksLeft, Is.GreaterThan(0), "満ちている間に水の中にならない");
+            Step(world, FloodActive + 30);
+            CharacterState state = world.GetState(0);
+            Assert.That(state.Grounded, Is.True, "水が引いた後に床に立たない");
+            Assert.That(state.Combat.WaterTicksLeft, Is.EqualTo(0), "水が引いても水の中のまま");
+        }
+
+        [Test]
+        public void ACurrentInTheWater_CarriesSwimmersAtItsSpeed()
+        {
+            SimWorld world = FloodWorld();
+            Step(world, 90);
+            CharacterState state = world.GetState(0);
+            Assert.That(state.Combat.WaterTicksLeft, Is.GreaterThan(0), "放流の水の中にいない");
+            Assert.That(state.Velocity.X, Is.GreaterThan(FloodSpeed - 1f), "放流の流れの速さで流されない");
+            Assert.That(state.Position.X, Is.GreaterThan(15f), "流されていない");
+        }
+
+        [Test]
+        public void SwimmingAgainstTheCurrent_OnlySlowsYouDown()
+        {
+            SimWorld world = FloodWorld();
+            Step(world, 90, PlayerInput.FromAxes(-1f, 0f, InputButtons.None));
+            float speed = world.GetState(0).Velocity.X;
+            Assert.That(speed, Is.GreaterThan(FloodSpeed - StageZones.WaterSwimSpeed - 1f), "流れに逆らって泳ぐと速く戻れる");
+            Assert.That(speed, Is.LessThan(FloodSpeed), "流れに逆らっても遅くならない");
+        }
+
+        [Test]
+        public void WhereTwoWatersOverlap_YouFloatUpToTheHigherSurface()
+        {
+            // 低い水（水面 y -6）と、その上まで満ちた高い水（水面 y 3）。高い水の水面に浮く。
+            BoxTerrain terrain = new BoxTerrain().AddBox(-200f, -30f, -10f, 0f);
+            var channel = new StageZone(StageZoneKind.Water, -10f, -20f, 10f, -6f, Vector2.Zero, 5f, PlungeSpeed);
+            var flood = new StageZone(StageZoneKind.Water, -200f, -20f, 200f, 3f, Vector2.Zero, 5f, PlungeSpeed);
+            var world = new SimWorld(terrain, new StageBounds(-150f, -40f, 150f, 40f), new[] { channel, flood });
+            world.AddCharacter(new CharacterConfig(), new Vector3(0f, -12f, 0f), 1);
+            Step(world, 240);
+            Assert.That(world.GetState(0).Position.Y, Is.EqualTo(3f - StageZones.WaterFloatDepth).Within(0.2f), "高い水の水面まで浮かない");
+        }
     }
 }

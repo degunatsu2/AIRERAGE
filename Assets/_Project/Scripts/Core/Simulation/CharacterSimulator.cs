@@ -173,6 +173,11 @@ namespace Airerage.Core.Simulation
                 // 張り付いていた長さは残す（着地か壁ジャンプで 0 に戻る。離れて張り付き直しても 4 秒を超えない）。
                 state.WallSide = 0;
             }
+            if (attached || state.WallSide != 0)
+            {
+                // ワイヤーをつないだ・壁に張り付いた: 梯子は離す（Climb は呼ばれない）。
+                state.OnLadder = false;
+            }
             if (attached)
             {
                 state.Velocity = _wire.ComputeAttachedVelocity(ref state, frame, config.Wire, movement.Gravity);
@@ -191,8 +196,8 @@ namespace Airerage.Core.Simulation
                 ActionController.ApplyMotion(ref state, config);
                 LimitSlowFall(ref state, airJumpsBefore, config);
                 StageZones.ApplyFriction(ref state, velocityBefore, halfExtents2, _zones, tick);
-                StageZones.ApplyWaterForces(ref state, velocityBefore.Y, movement.Gravity, _zones, tick);
-                // 梯子: 重なって上下を入れている間は、重力の代わりに上り下りする（2026-11-30 の要望）。
+                StageZones.ApplyWaterForces(ref state, velocityBefore.Y, movement.Gravity, halfExtents2, _zones, tick, seed);
+                // 梯子: 上下を入れるとつかまり、重力の代わりに上り下りする。入れていなければその場にとどまる（2026-11-30・12-01 の要望）。
                 StageZones.Climb(ref state, frame, halfExtents2, _zones, tick);
             }
             if (frozen)
@@ -250,7 +255,11 @@ namespace Airerage.Core.Simulation
             }
             ActionController.AfterMove(ref state, wasGrounded, velocityBeforeMove, config);
             Bounce(ref state, velocityBeforeMove, config.Combat);
-            WallCling.TryStart(ref state, velocityBeforeMove, movement, _motor, halfExtents);
+            if (!state.OnLadder)
+            {
+                // 梯子につかまっている間は、横の壁に触れても張り付かない（非常はしごは建物の壁のすぐ横）。
+                WallCling.TryStart(ref state, velocityBeforeMove, movement, _motor, halfExtents);
+            }
             StageZones.Apply(ref state, startPosition, config, _zones, tick, seed, _collision, _coilUsers, _coilClones);
 
             // ゲームプレイは XY 平面（docs/01_game_design.md 4章）。

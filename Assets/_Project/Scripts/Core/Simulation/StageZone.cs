@@ -444,8 +444,9 @@ namespace Airerage.Core.Simulation
 
         private static StageZoneTiming ValidateTiming(StageZoneKind kind, StageZoneTiming timing)
         {
+            // 水は周期で満ちることがある（路地裏の下水道の放流。2026-12-01 の要望）。
             bool periodic = kind == StageZoneKind.Gust || kind == StageZoneKind.Launcher || kind == StageZoneKind.Hazard
-                || kind == StageZoneKind.Blizzard;
+                || kind == StageZoneKind.Blizzard || kind == StageZoneKind.Water;
             if (!periodic)
             {
                 return default;

@@ -19,7 +19,7 @@ namespace Airerage.Core.Simulation
     public static class StateCodec
     {
         /// <summary>バイト列の形式の版。</summary>
-        public const int FormatVersion = 37;
+        public const int FormatVersion = 38;
 
         /// <summary>FNV-1a 64bit の初期値。</summary>
         public const ulong FnvOffsetBasis = 14695981039346656037UL;
@@ -446,6 +446,7 @@ namespace Airerage.Core.Simulation
             writer.Write(state.WallJumpCount);
             writer.Write(state.JumpSquatTicksLeft);
             writer.Write(state.GroundedTicks);
+            writer.Write(state.OnLadder);
             writer.Write(state.Coins.Held);
             writer.Write(state.Coins.Banked);
             Write(writer, state.Items);
@@ -717,6 +718,7 @@ namespace Airerage.Core.Simulation
             state.WallJumpCount = reader.ReadInt32();
             state.JumpSquatTicksLeft = reader.ReadInt32();
             state.GroundedTicks = reader.ReadInt32();
+            state.OnLadder = reader.ReadBoolean();
             state.Coins = new CoinPurse { Held = reader.ReadInt32(), Banked = reader.ReadInt32() };
             state.Items = ReadItemBag(reader);
             return state;
