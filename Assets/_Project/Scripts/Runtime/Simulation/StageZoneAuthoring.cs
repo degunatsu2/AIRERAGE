@@ -50,6 +50,8 @@ namespace Airerage.Runtime.Simulation
         [SerializeField] private bool _electric;
         [Tooltip("範囲が丸いか（箱に内接する円・楕円の中だけが当たる。ワープゲートのワームホールの口）")]
         [SerializeField] private bool _round;
+        [Tooltip("風が激流か（中ではワイヤーの接続と梯子のつかまりが 0.5 秒しかもたない。下水道の放流）")]
+        [SerializeField] private bool _torrent;
 
         public StageZoneKind Kind => _kind;
 
@@ -102,6 +104,12 @@ namespace Airerage.Runtime.Simulation
             _round = round;
         }
 
+        /// <summary>風を激流にする（シーンのビルダー用。風だけ）。</summary>
+        public void ConfigureTorrent(bool torrent)
+        {
+            _torrent = torrent;
+        }
+
         /// <summary>ワープゲートの出口を決める（シーンのビルダー用）。</summary>
         public void ConfigureTarget(Vector2 target)
         {
@@ -135,6 +143,7 @@ namespace Airerage.Runtime.Simulation
             _fallLength = zone.FallLength;
             _electric = zone.Electric;
             _round = zone.Round;
+            _torrent = zone.Torrent;
         }
 
         /// <summary>Core のギミックにする。値が不正なら ArgumentException。</summary>
@@ -147,7 +156,7 @@ namespace Airerage.Runtime.Simulation
                 SimTime.SecondsToTicks(_phaseSeconds), SimTime.SecondsToTicks(_jitterSeconds), SimTime.SecondsToTicks(_warningSeconds));
             return new StageZone(_kind, center.x - half.x, center.y - half.y, center.x + half.x, center.y + half.y, direction, _power, _limit,
                 timing, new System.Numerics.Vector2(_target.x, _target.y), _width, new System.Numerics.Vector2(_travel.x, _travel.y),
-                SimTime.SecondsToTicks(_travelSeconds), SimTime.SecondsToTicks(_dwellSeconds), _capHeight, _fallLength, _electric, _round);
+                SimTime.SecondsToTicks(_travelSeconds), SimTime.SecondsToTicks(_dwellSeconds), _capHeight, _fallLength, _electric, _round, _torrent);
         }
 
         /// <summary>

@@ -146,9 +146,10 @@ namespace Airerage.Editor.Stages
         }
 
         /// <summary>
-        /// 管（path の点を通る、太さ radius〈点ごとに radii で変えられる〉の筒）。sides は周りの分割の数。両端に蓋をする。
+        /// 管（path の点を通る、太さ radius〈点ごとに radii で変えられる〉の筒）。sides は周りの分割の数。両端に蓋をする（caps が false なら
+        /// しない。中を水が通るガラスの管の口など）。
         /// </summary>
-        public static Mesh Tube(string stage, string name, Vector3[] path, float[] radii, int sides)
+        public static Mesh Tube(string stage, string name, Vector3[] path, float[] radii, int sides, bool caps = true)
         {
             var vertices = new List<Vector3>();
             var normals = new List<Vector3>();
@@ -195,7 +196,7 @@ namespace Airerage.Editor.Stages
                 }
             }
             // 両端の蓋（端の輪の真ん中）。
-            for (int end = 0; end < 2; end++)
+            for (int end = 0; end < (caps ? 2 : 0); end++)
             {
                 int ring = end == 0 ? 0 : (path.Length - 1) * (sides + 1);
                 Vector3 axis = end == 0 ? (path[0] - path[1]).normalized : (path[path.Length - 1] - path[path.Length - 2]).normalized;
@@ -247,6 +248,101 @@ namespace Airerage.Editor.Stages
             var triangles = new List<int> { 0, 3, 2, 0, 2, 1 };
             Mesh mesh = Save(stage, name, vertices, normals, uvs, triangles);
             mesh.SetColors(new List<Color> { Color.white, Color.white, Color.white, Color.white });
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        /// <summary>
+        /// 道に沿った帯（XY の面。表は -Z、カメラ向き）。path の点（z は 0 にする）を真ん中に、点ごとの幅 widths の帯を張る。u は幅の向き
+        /// （0〜1）、v は道のりの割合（0〜1。Airerage/Stream の流れの向き）。曲がった管の中を流れる水と、管からあふれる水の板に使う
+        /// （キッチンの排水溝。2026-12-01 の 2 回目の要望）。
+        /// </summary>
+        public static Mesh Ribbon(string stage, string name, Vector3[] path, float[] widths)
+        {
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            float total = 0f;
+            var lengths = new float[path.Length];
+            for (int i = 1; i < path.Length; i++)
+            {
+                total += Vector3.Distance(path[i - 1], path[i]);
+                lengths[i] = total;
+            }
+            for (int i = 0; i < path.Length; i++)
+            {
+                Vector3 forward = i == 0 ? path[1] - path[0] : i == path.Length - 1 ? path[i] - path[i - 1] : path[i + 1] - path[i - 1];
+                Vector3 side = new Vector3(-forward.y, forward.x, 0f).normalized * (widths[Mathf.Min(i, widths.Length - 1)] * 0.5f);
+                vertices.Add(path[i] - side);
+                vertices.Add(path[i] + side);
+                normals.Add(Vector3.back);
+                normals.Add(Vector3.back);
+                float v = total > 0f ? lengths[i] / total : 0f;
+                uvs.Add(new Vector2(0f, v));
+                uvs.Add(new Vector2(1f, v));
+                if (i > 0)
+                {
+                    int a = (i - 1) * 2;
+                    int b = i * 2;
+                    triangles.Add(a);
+                    triangles.Add(a + 1);
+                    triangles.Add(b + 1);
+                    triangles.Add(a);
+                    triangles.Add(b + 1);
+                    triangles.Add(b);
+                }
+            }
+            Mesh mesh = Save(stage, name, vertices, normals, uvs, triangles);
+            var colors = new List<Color>();
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                colors.Add(Color.white);
+            }
+            mesh.SetColors(colors);
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        /// <summary>
+        /// 光の帯の集まり（XY の面。表は -Z、カメラ向き）。帯ごとに from から to へ、幅 width の板を張り、v を幅の向き（0〜1）、u を長さの
+        /// 向きにし、頂点の色を Color（濃さは a）にする。Airerage/GlowLine（幅の真ん中ほど明るく、縁へやわらかく消える）で、物の形に沿った
+        /// ぼかした光の縁取りを描く（梯子の淡い白い光・下水道の回転灯の光。2026-12-01 の 2 回目の要望）。
+        /// </summary>
+        public static Mesh GlowStrips(string stage, string name, IList<(Vector3 From, Vector3 To, float Width, Color Color)> strips)
+        {
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var colors = new List<Color>();
+            var triangles = new List<int>();
+            foreach (var strip in strips)
+            {
+                Vector3 along = strip.To - strip.From;
+                Vector3 side = new Vector3(-along.y, along.x, 0f).normalized * (strip.Width * 0.5f);
+                int start = vertices.Count;
+                vertices.Add(strip.From - side);
+                vertices.Add(strip.To - side);
+                vertices.Add(strip.To + side);
+                vertices.Add(strip.From + side);
+                uvs.Add(new Vector2(0f, 0f));
+                uvs.Add(new Vector2(1f, 0f));
+                uvs.Add(new Vector2(1f, 1f));
+                uvs.Add(new Vector2(0f, 1f));
+                for (int i = 0; i < 4; i++)
+                {
+                    normals.Add(Vector3.back);
+                    colors.Add(strip.Color);
+                }
+                triangles.Add(start);
+                triangles.Add(start + 3);
+                triangles.Add(start + 2);
+                triangles.Add(start);
+                triangles.Add(start + 2);
+                triangles.Add(start + 1);
+            }
+            Mesh mesh = Save(stage, name, vertices, normals, uvs, triangles);
+            mesh.SetColors(colors);
             EditorUtility.SetDirty(mesh);
             return mesh;
         }

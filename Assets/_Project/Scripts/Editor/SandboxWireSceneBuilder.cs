@@ -472,6 +472,8 @@ namespace Airerage.Editor
             // 水の中で溺れるまでの残り（水色。ユーザーの要望、2026-10-26）。飛び込んだ瞬間の水しぶき（水色のギザギザした星のような
             // 火花）は消した（2026-11-18 の要望）。
             SetReference(view, "_waterGauge", CreateRingGauge(name + "WaterGauge", parent, "WATER", 1.6f, new Color(0.3f, 0.65f, 1f, 0.85f)));
+            // 激流（下水道の放流）の中で梯子につかまっていられる残り（ワイヤーの接続のゲージと同じ小さな輪。2026-12-01 の要望）。
+            SetReference(view, "_ladderGauge", CreateRingGauge(name + "LadderGauge", parent, string.Empty, 0.55f));
             // 悪魔の手に握られた見た目（黒い指と紫の渦。ユーザーの要望、2026-10-26）。
             var capture = new GameObject(name + "CaptureEffect");
             capture.transform.SetParent(parent, false);

@@ -106,6 +106,11 @@ namespace Airerage.Editor
                     {
                         surge.Show(level, 0f);
                     }
+                    // 回転灯も点ける（光の帯が見える向きに少し回す）。
+                    foreach (FloodBeaconView beacon in Object.FindObjectsByType<FloodBeaconView>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    {
+                        beacon.Show(level > 0f, 0.05f);
+                    }
                 }
                 var go = new GameObject("SnapshotCamera");
                 Camera camera = go.AddComponent<Camera>();

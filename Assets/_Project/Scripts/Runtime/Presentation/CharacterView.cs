@@ -99,6 +99,8 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private RingGaugeView _wallClingGauge;
         [Tooltip("水の中で溺れるまでの残り（水色。あれば。ユーザーの要望、2026-10-26）")]
         [SerializeField] private RingGaugeView _waterGauge;
+        [Tooltip("激流（下水道の放流）の中で梯子につかまっていられる残り（ワイヤーの接続のゲージと同じ小さな輪を、梯子をつかむ手の所に。あれば。2026-12-01 の要望）")]
+        [SerializeField] private RingGaugeView _ladderGauge;
         [Tooltip("押し続けている間は続く技（JUGGERNAUT の地上技）を、続けられる限界までの残り（あれば。ユーザーの要望、2026-10-29）")]
         [SerializeField] private RingGaugeView _sustainGauge;
         [Tooltip("ウインドクローク（STORM RUNNER の Q）の残り（黄緑。あれば）")]
@@ -203,6 +205,7 @@ namespace Airerage.Runtime.Presentation
         public RingGaugeView RespawnGauge => _respawnGauge;
         public RingGaugeView WallClingGauge => _wallClingGauge;
         public RingGaugeView WaterGauge => _waterGauge;
+        public RingGaugeView LadderGauge => _ladderGauge;
         public RingGaugeView SustainGauge => _sustainGauge;
         public RingGaugeView CloakGauge => _cloakGauge;
         public RingGaugeView SkyGauge => _skyGauge;
@@ -266,6 +269,7 @@ namespace Airerage.Runtime.Presentation
             RenderAway(current, skills);
             RenderWallCling(current, movement);
             RenderWater(current);
+            RenderLadderHold(current);
             RenderHitbox(current, combat);
             RenderSpin(current, combat);
             RenderSustain(current, combat);
@@ -352,6 +356,25 @@ namespace Airerage.Runtime.Presentation
             else if (_waterGauge.IsShowing)
             {
                 _waterGauge.Hide();
+            }
+        }
+
+        // 激流（下水道の放流）の中で梯子につかまっている間: こらえていられる残り（StageZone.TorrentHoldTicks まで）。ワイヤーの接続の
+        // ゲージ（WireView）と同じ小さな輪を、梯子をつかむ手の所（頭の少し上）に出す（2026-12-01 の要望）。
+        private void RenderLadderHold(in CharacterState state)
+        {
+            if (_ladderGauge == null)
+            {
+                return;
+            }
+            if (state.OnLadder && state.TorrentHoldTicks > 0 && !state.Combat.IsWaitingToRespawn)
+            {
+                Vector3 hands = transform.position + Vector3.up * (transform.localScale.y * 0.5f + 0.25f);
+                _ladderGauge.Show(hands, Mathf.Max(0f, 1f - state.TorrentHoldTicks / (float)StageZone.TorrentHoldTicks));
+            }
+            else if (_ladderGauge.IsShowing)
+            {
+                _ladderGauge.Hide();
             }
         }
 
@@ -759,6 +782,10 @@ namespace Airerage.Runtime.Presentation
             if (_chargeEffect != null && _chargeEffect.IsShowing)
             {
                 _chargeEffect.Hide();
+            }
+            if (_ladderGauge != null && _ladderGauge.IsShowing)
+            {
+                _ladderGauge.Hide();
             }
             if (_hitboxLine != null)
             {

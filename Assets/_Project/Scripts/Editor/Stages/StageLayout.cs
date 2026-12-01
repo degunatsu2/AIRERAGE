@@ -109,6 +109,9 @@ namespace Airerage.Editor.Stages
         /// <summary>範囲が丸いか（箱に内接する円。ワープゲートのワームホールの口）。</summary>
         public bool Round;
 
+        /// <summary>風が激流か（中ではワイヤーと梯子でこらえられるのが 0.5 秒まで。下水道の放流）。</summary>
+        public bool Torrent;
+
         /// <summary>ワープゲートの出口に小さな渦を置くか。</summary>
         public bool ExitMouth;
 
@@ -268,6 +271,13 @@ namespace Airerage.Editor.Stages
         public ZoneSpec Electrified()
         {
             Electric = true;
+            return this;
+        }
+
+        /// <summary>風を激流にする（中ではワイヤーの接続と梯子のつかまりが 0.5 秒しかもたず、流される。2026-12-01 の要望）。</summary>
+        public ZoneSpec Torrential()
+        {
+            Torrent = true;
             return this;
         }
 

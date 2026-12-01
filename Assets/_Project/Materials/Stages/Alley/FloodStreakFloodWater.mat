@@ -28,7 +28,7 @@ Material:
     - _Emission: 0
     - _Foam: 0.55
     - _Seed: 29
-    - _Speed: 0.09
+    - _Speed: 0.15
     m_Colors:
     - _Color: {r: 0.5, g: 0.47, b: 0.36, a: 0.22}
     - _EdgeColor: {r: 0.3, g: 0.27, b: 0.2, a: 0.5}

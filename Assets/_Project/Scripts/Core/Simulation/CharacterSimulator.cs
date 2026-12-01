@@ -164,6 +164,8 @@ namespace Airerage.Core.Simulation
             }
 
             _wire.UpdatePhase(ref state, frame, config.Wire);
+            // 激流（下水道の放流）の中では、ワイヤーと梯子でこらえられるのは 0.5 秒まで（2026-12-01 の要望）。
+            StageZones.HoldAgainstTorrent(ref state, halfExtents2, _zones, tick, seed, config.Wire);
 
             bool wasGrounded = state.Grounded;
             int airJumpsBefore = state.AirJumpsUsed;

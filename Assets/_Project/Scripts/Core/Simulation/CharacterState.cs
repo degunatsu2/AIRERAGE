@@ -62,6 +62,12 @@ namespace Airerage.Core.Simulation
         /// </summary>
         public bool OnLadder;
 
+        /// <summary>
+        /// 激流（StageZone.Torrent。下水道の放流）の中で、ワイヤーの接続か梯子のつかまりでこらえたティック数（StageZone.TorrentHoldTicks
+        /// まで。届いたら外れて流され、激流から出るまでつかまれない。激流の外では 0。2026-12-01 の要望）。
+        /// </summary>
+        public int TorrentHoldTicks;
+
         /// <summary>コイン（所持と確定。docs/12 T4-3）。増減は CoinLedger だけが行う。</summary>
         public CoinPurse Coins;
 
@@ -98,6 +104,7 @@ namespace Airerage.Core.Simulation
                 && JumpSquatTicksLeft == other.JumpSquatTicksLeft
                 && GroundedTicks == other.GroundedTicks
                 && OnLadder == other.OnLadder
+                && TorrentHoldTicks == other.TorrentHoldTicks
                 && Coins.Equals(other.Coins)
                 && Items.Equals(other.Items);
         }
@@ -129,6 +136,7 @@ namespace Airerage.Core.Simulation
             hash.Add(JumpSquatTicksLeft);
             hash.Add(GroundedTicks);
             hash.Add(OnLadder);
+            hash.Add(TorrentHoldTicks);
             hash.Add(Coins);
             hash.Add(Items);
             return hash.ToHashCode();

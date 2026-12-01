@@ -595,6 +595,7 @@ namespace Airerage.Editor.Stages
                 authoring.ConfigureTarget(zone.Target);
                 authoring.ConfigureElectric(zone.Electric);
                 authoring.ConfigureRound(zone.Round);
+                authoring.ConfigureTorrent(zone.Torrent);
                 authoring.ConfigureShape(zone.Width, zone.Travel, zone.TravelSeconds, zone.DwellSeconds, zone.CapHeight, zone.FallLength);
                 Color color = zone.Color ?? (theme.ZoneColors.TryGetValue(zone.Kind, out Color themed) ? themed : DefaultColor(zone.Kind));
                 var view = go.AddComponent<StageZoneView>();

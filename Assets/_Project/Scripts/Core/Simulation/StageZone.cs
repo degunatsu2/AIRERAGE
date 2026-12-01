@@ -225,6 +225,16 @@ namespace Airerage.Core.Simulation
         /// </summary>
         public readonly bool Round;
 
+        /// <summary>
+        /// 風が激流か（路地裏の下水道の放流。2026-12-01 の要望）。効いている間、この範囲の中では、ワイヤーの接続と梯子のつかまりが
+        /// 合わせて TorrentHoldTicks までしかもたず、過ぎると外れて流される（CharacterState.TorrentHoldTicks。範囲から出ると数え直す）。
+        /// 風のほかの種類では false。
+        /// </summary>
+        public readonly bool Torrent;
+
+        /// <summary>激流の中でワイヤーの接続・梯子のつかまりがもつ長さ（ティック。0.5 秒。2026-12-01 の要望）。</summary>
+        public const int TorrentHoldTicks = 30;
+
         public int Period => Timing.Period;
         public int ActiveTicks => Timing.ActiveTicks;
         public int PhaseTicks => Timing.PhaseTicks;
@@ -255,9 +265,10 @@ namespace Airerage.Core.Simulation
         /// <param name="fallLength">危険の柱が落ちてくる物のとき、その長さ（m。0 ならふつうの柱）。</param>
         /// <param name="electric">危険が電気を帯びているか（中のアンカーポイントにつないだワイヤーが電気を帯びる）。</param>
         /// <param name="round">範囲が丸いか（箱に内接する円・楕円。ワープゲートだけ）。</param>
+        /// <param name="torrent">風が激流か（中ではワイヤーと梯子が TorrentHoldTicks しかもたない。風だけ）。</param>
         public StageZone(StageZoneKind kind, float minX, float minY, float maxX, float maxY, Vector2 direction, float power, float limit,
             StageZoneTiming timing, Vector2 target, float width = 0f, Vector2 travel = default, int travelPeriod = 0, int travelDwell = 0,
-            float capHeight = 0f, float fallLength = 0f, bool electric = false, bool round = false)
+            float capHeight = 0f, float fallLength = 0f, bool electric = false, bool round = false, bool torrent = false)
         {
             if (!(minX < maxX) || !(minY < maxY))
             {
@@ -372,6 +383,7 @@ namespace Airerage.Core.Simulation
             Electric = electric;
             OwnerTeam = 0;
             Round = round && kind == StageZoneKind.Warp;
+            Torrent = torrent && kind == StageZoneKind.Gust;
         }
 
         // 検査を済ませた値から、範囲だけを動かしたものを作る（At）。
@@ -396,6 +408,7 @@ namespace Airerage.Core.Simulation
             Electric = source.Electric;
             OwnerTeam = source.OwnerTeam;
             Round = source.Round;
+            Torrent = source.Torrent;
         }
 
         // 検査を済ませた値から、置いた人のチームだけを変えたものを作る（WithOwnerTeam）。
@@ -420,6 +433,7 @@ namespace Airerage.Core.Simulation
             Electric = source.Electric;
             OwnerTeam = ownerTeam;
             Round = source.Round;
+            Torrent = source.Torrent;
         }
 
         /// <summary>置いた人のチーム team（0〜4）を持たせたもの。</summary>
@@ -875,7 +889,11 @@ namespace Airerage.Core.Simulation
             {
                 c = Electric.CompareTo(other.Electric);
             }
-            return c != 0 ? c : Round.CompareTo(other.Round);
+            if (c == 0)
+            {
+                c = Round.CompareTo(other.Round);
+            }
+            return c != 0 ? c : Torrent.CompareTo(other.Torrent);
         }
 
         public bool Equals(StageZone other)
@@ -885,7 +903,7 @@ namespace Airerage.Core.Simulation
                 && Timing.Equals(other.Timing) && Target.Equals(other.Target) && Width.Equals(other.Width) && Travel.Equals(other.Travel)
                 && TravelPeriod == other.TravelPeriod && TravelDwell == other.TravelDwell && CapHeight.Equals(other.CapHeight)
                 && FallLength.Equals(other.FallLength) && Electric == other.Electric
-                && OwnerTeam == other.OwnerTeam && Round == other.Round;
+                && OwnerTeam == other.OwnerTeam && Round == other.Round && Torrent == other.Torrent;
         }
 
         public override bool Equals(object obj)
@@ -896,12 +914,12 @@ namespace Airerage.Core.Simulation
         public override int GetHashCode()
         {
             return HashCode.Combine(HashCode.Combine(Kind, MinX, MinY, MaxX, MaxY, Direction, Power, Limit), Timing, Target, Width, Travel, TravelPeriod,
-                HashCode.Combine(TravelDwell, CapHeight, FallLength, Electric, OwnerTeam, Round));
+                HashCode.Combine(TravelDwell, CapHeight, FallLength, Electric, OwnerTeam, Round, Torrent));
         }
 
         public override string ToString()
         {
-            return $"{Kind}{(Round ? " (round)" : "")} x {MinX}〜{MaxX}, y {MinY}〜{MaxY}, dir {Direction}, power {Power}";
+            return $"{Kind}{(Round ? " (round)" : "")}{(Torrent ? " (torrent)" : "")} x {MinX}〜{MaxX}, y {MinY}〜{MaxY}, dir {Direction}, power {Power}";
         }
     }
 

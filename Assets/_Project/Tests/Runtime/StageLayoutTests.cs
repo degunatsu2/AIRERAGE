@@ -879,21 +879,66 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
-        public void Alley_HoldingTheManholeLadder_KeepsYouSafeFromTheFlood()
+        public void Alley_HoldingTheManholeLadder_InTheFlood_OnlyLastsHalfASecond()
         {
             Open("Stage_Alley");
+            // 放流は 40 秒ごとに 8 秒、水位 5m、流れ 30 m/s（2026-12-01 の 2 回目の要望）。流れは激流で、梯子につかまっていても 0.5 秒で流される。
+            StageZone flood = _zones.Single(z => z.Kind == StageZoneKind.Water && z.Timing.Period > 0);
+            StageZone surge = _zones.Single(z => z.Kind == StageZoneKind.Gust && z.Timing.Equals(flood.Timing));
+            Assert.That(flood.Timing.Period, Is.EqualTo(40 * SimTime.TicksPerSecond));
+            Assert.That(flood.Timing.ActiveTicks, Is.EqualTo(8 * SimTime.TicksPerSecond));
+            Assert.That(surge.Torrent, Is.True, "放流の流れが激流でない");
+            Assert.That(surge.Limit, Is.EqualTo(30f).Within(1e-3f), "放流の流れが 30 m/s でない");
+            float floor = -10f;
+            Assert.That(flood.MaxY - floor, Is.EqualTo(5f).Within(1e-3f), "放流の水位が 5m でない");
+            StageZone ladder = _zones.First(z => z.Kind == StageZoneKind.Ladder && z.MinY < -9f && z.MinX > 0f);
+            flood.Cycle(0, 0, out _, out _, out int start);
+            float x = (ladder.MinX + ladder.MaxX) * 0.5f;
+            SimWorld world = World(new NVector3(x, floor + CharacterHalf.Y + 0.01f, 0f));
+            // 放流の前に梯子を少し上ってつかまり、放流の間は何もしない。
+            Step(world, start - 20, default);
+            Step(world, 8, PlayerInput.FromAxes(0f, 1f, InputButtons.None));
+            Assert.That(world.GetState(0).OnLadder, Is.True, "放流の前に梯子につかまれない");
+            // 放流が始まるまで 12 ティック。始まってから 0.5 秒の少し前までは梯子につかまっている。
+            Step(world, 12 + StageZone.TorrentHoldTicks - 3, default);
+            Assert.That(world.GetState(0).OnLadder, Is.True, "激流の中で 0.5 秒もたずに梯子から離れた");
+            Assert.That(world.GetState(0).TorrentHoldTicks, Is.GreaterThan(0), "激流の中でこらえた長さを数えていない");
+            Step(world, 6, default);
+            Assert.That(world.GetState(0).OnLadder, Is.False, "激流の中で 0.5 秒たっても梯子から離れない");
+            // 離れたら、右の撃破の線の外まで流される（撃破された後は出現位置〈下水道の床〉に戻るので、最初の撃破まで）。
+            int falls = 0;
+            for (int t = 0; t < flood.Timing.ActiveTicks && falls == 0; t++)
+            {
+                Step(world, 1, default);
+                falls = world.GetState(0).Combat.Falls;
+            }
+            Assert.That(falls, Is.EqualTo(1), "梯子から離れた後、右の撃破の線の外まで流されない");
+        }
+
+        [Test]
+        public void Alley_ClimbingTheManholeLadder_RightAway_EscapesTheFlood()
+        {
+            Open("Stage_Alley");
+            // 放流が来たらすぐ梯子を上れば、0.5 秒のうちに激流から抜けて通りへ逃げられる。
             StageZone flood = _zones.Single(z => z.Kind == StageZoneKind.Water && z.Timing.Period > 0);
             StageZone ladder = _zones.First(z => z.Kind == StageZoneKind.Ladder && z.MinY < -9f && z.MinX > 0f);
             flood.Cycle(0, 0, out _, out _, out int start);
             float x = (ladder.MinX + ladder.MaxX) * 0.5f;
             SimWorld world = World(new NVector3(x, -10f + CharacterHalf.Y + 0.01f, 0f));
-            // 放流の前に梯子を少し上ってつかまり、放流の間は何もしない。
-            Step(world, start - 20, default);
-            Step(world, 8, PlayerInput.FromAxes(0f, 1f, InputButtons.None));
-            Step(world, flood.Timing.ActiveTicks + 30, default);
+            StageZone surge = _zones.Single(z => z.Kind == StageZoneKind.Gust && z.Torrent);
+            Step(world, start, default);
+            // 0.5 秒のうちに激流の上の端より上へ上り、つかまったまま。
+            Step(world, StageZone.TorrentHoldTicks + 2, PlayerInput.FromAxes(0f, 1f, InputButtons.None));
+            CharacterState climbing = world.GetState(0);
+            Assert.That(climbing.OnLadder, Is.True, "すぐ梯子を上っても、激流で梯子から離れた");
+            Assert.That(climbing.Position.Y - CharacterHalf.Y, Is.GreaterThan(surge.MaxY), "0.5 秒のうちに激流から抜けられない");
+            // 上りきってマンホールから出たら、横へ動いて通りに降りる（穴の真上に落ちると下水道へ戻る）。
+            Step(world, 30, PlayerInput.FromAxes(0f, 1f, InputButtons.None));
+            Step(world, 60, PlayerInput.FromAxes(1f, 0f, InputButtons.None));
+            Step(world, flood.Timing.ActiveTicks, default);
             CharacterState state = world.GetState(0);
-            Assert.That(state.Combat.Falls, Is.EqualTo(0), "梯子につかまっていても流される");
-            Assert.That(state.Position.X, Is.EqualTo(x).Within(0.6f), "梯子から離れて流された");
+            Assert.That(state.Combat.Falls, Is.EqualTo(0), "すぐ梯子を上っても流された");
+            Assert.That(state.Position.Y, Is.GreaterThan(-1f), "梯子を上って通りへ出られない");
         }
 
         [Test]

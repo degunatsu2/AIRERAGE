@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Presentation;
 using UnityEngine;
+using UnityEngine.Rendering;
 using TerrainBox = Airerage.Editor.SandboxWireSceneBuilder.TerrainBox;
 
 namespace Airerage.Editor.Stages
@@ -21,6 +23,13 @@ namespace Airerage.Editor.Stages
         // （2026-11-20 の指摘: 湯気が地面から生えている）。
         private static readonly Vector3 KettleBottom = new Vector3(33f, 2f, 1.2f);
         private const float KettleSpoutYaw = 75f;
+
+        // 排水溝の横の管の上下と真ん中、管の中の水面（シンクの水面と同じ y 0。上は空気。2026-12-01 の 2 回目の要望: 洗面台の水たまりと
+        // 整合させる。管の天井は水面に浮いた人の頭より上）。
+        private const float DrainTop = 1f;
+        private const float DrainBottom = -2.4f;
+        private const float DrainMid = (DrainTop + DrainBottom) * 0.5f;
+        private const float DrainWaterTop = 0f;
         private static readonly Vector3 KettleSpoutEnd = new Vector3(0f, 1.75f, -1.95f);
 
         // トースター（左の調理台の上。2026-11-20 の方針: 判定を見た目に合わせる。前は通り抜けられる飾りの箱だったので、乗れる地形にした）:
@@ -122,14 +131,15 @@ namespace Airerage.Editor.Stages
                     // トースター（乗れる。見た目は自前の模型。Toaster）。
                     new TerrainBox("Toaster", ToasterMinX, 2f, ToasterMaxX, ToasterTop),
                     new TerrainBox("CabinetWest", -47f, -30f, -27f, 1f, attachable: true),
-                    // 右の調理台（真ん中にシンク。シンクの右の排水溝は、調理台の下を通って右の端で上へ曲がり、棚の上に出る）。
+                    // 右の調理台（真ん中にシンク。シンクの右の排水溝は、調理台の下を通って右の端で上へ曲がり、棚の上に出る）。排水溝の横の管の
+                    // 水はシンクの水面（y 0）まで（2026-12-01 の 2 回目の要望: 洗面台の水たまりと管の水の高さをそろえる。上は空気）。
                     new TerrainBox("CounterTopEastA", 26f, 1f, 34f, 2f),
                     new TerrainBox("CabinetEastA", 27f, -30f, 34f, 1f, attachable: true),
                     new TerrainBox("SinkBottom", 34f, -30f, 42f, -6f),
-                    new TerrainBox("CounterTopEastB", 42f, 1f, 46.4f, 2f),
-                    new TerrainBox("CabinetEastB", 42f, -30f, 49.8f, -2.4f, attachable: true),
+                    new TerrainBox("CounterTopEastB", 42f, DrainTop, 46.4f, 2f),
+                    new TerrainBox("CabinetEastB", 42f, -30f, 49.8f, DrainBottom, attachable: true),
                     new TerrainBox("DrainInnerWall", 46f, 2f, 46.4f, 14f),
-                    new TerrainBox("DrainOuterWall", 49.4f, -2.4f, 49.8f, 18.2f),
+                    new TerrainBox("DrainOuterWall", 49.4f, DrainBottom, 49.8f, 18.2f),
                     new TerrainBox("DrainCap", 43f, 17.6f, 49.8f, 18.2f),
                     // 真ん中のコンロ（鉄。オーブンの火柱の下）。
                     new TerrainBox("Stove", -9f, -30f, 9f, 0f, attachable: true),
@@ -163,17 +173,18 @@ namespace Airerage.Editor.Stages
                     // シンク（水）。
                     new ZoneSpec("Sink", StageZoneKind.Water, new Vector2(38f, -3f), new Vector2(8f, 6f), Vector2.zero, 5f, 20f),
                     // 排水溝の水流（ユーザーの要望、2026-10-26）: 貯水槽の右の口から調理台の下を右へ、右の端で上へ、上で左へ流して棚の上に出す。
-                    // 管の中は水で満ちている（2026-12-01 の要望: 水中判定に。泳げて、溺れるまで数える。水の中の流れで運ばれる）。見た目は
-                    // 管の中を流れる水（DrainWater。風の筋は出さない）。
-                    new ZoneSpec("DrainIn", StageZoneKind.Gust, new Vector2(45.3f, -0.7f), new Vector2(8.2f, 3.4f), Vector2.right, 90f, 14f)
+                    // 管の中は水（2026-12-01 の要望: 水中判定に。泳げて、溺れるまで数える。水の中の流れで運ばれる）。横の管の水はシンクの水面
+                    // まで（上は空気）、縦と上の管はポンプで押し上げられて満ちている（2026-12-01 の 2 回目の要望）。見た目は管の中を流れる水
+                    // （DrainWater。風の筋は出さない）。
+                    new ZoneSpec("DrainIn", StageZoneKind.Gust, new Vector2(45.3f, DrainMid), new Vector2(8.2f, DrainTop - DrainBottom), Vector2.right, 90f, 14f)
                         .Styled(StageZoneView.ZoneLook.Flood).Tinted(drainFlow),
-                    new ZoneSpec("DrainUp", StageZoneKind.Gust, new Vector2(47.9f, 6.9f), new Vector2(3f, 18.6f), Vector2.up, 100f, 20f)
+                    new ZoneSpec("DrainUp", StageZoneKind.Gust, new Vector2(47.9f, (DrainBottom + 16.2f) * 0.5f), new Vector2(3f, 16.2f - DrainBottom), Vector2.up, 100f, 20f)
                         .Styled(StageZoneView.ZoneLook.Flood).Tinted(drainFlow),
                     new ZoneSpec("DrainOut", StageZoneKind.Gust, new Vector2(46.2f, 16.1f), new Vector2(6.4f, 3f), Vector2.left, 90f, 14f)
                         .Styled(StageZoneView.ZoneLook.Flood).Tinted(drainFlow),
-                    new ZoneSpec("DrainInWater", StageZoneKind.Water, new Vector2(45.3f, -0.7f), new Vector2(8.2f, 3.4f), Vector2.zero, 5f, 20f)
+                    new ZoneSpec("DrainInWater", StageZoneKind.Water, new Vector2(45.3f, (DrainBottom + DrainWaterTop) * 0.5f), new Vector2(8.2f, DrainWaterTop - DrainBottom), Vector2.zero, 5f, 20f)
                         .Styled(StageZoneView.ZoneLook.PipeFlow),
-                    new ZoneSpec("DrainUpWater", StageZoneKind.Water, new Vector2(47.9f, 6.9f), new Vector2(3f, 18.6f), Vector2.zero, 5f, 20f)
+                    new ZoneSpec("DrainUpWater", StageZoneKind.Water, new Vector2(47.9f, (DrainBottom + 16.2f) * 0.5f), new Vector2(3f, 16.2f - DrainBottom), Vector2.zero, 5f, 20f)
                         .Styled(StageZoneView.ZoneLook.PipeFlow),
                     new ZoneSpec("DrainOutWater", StageZoneKind.Water, new Vector2(46.2f, 16.1f), new Vector2(6.4f, 3f), Vector2.zero, 5f, 20f)
                         .Styled(StageZoneView.ZoneLook.PipeFlow),
@@ -226,7 +237,7 @@ namespace Airerage.Editor.Stages
                     // シンクの中（潜る）と、その上。
                     (new Vector2(38f, -4.5f), 20), (new Vector2(38f, 3.5f), 1), (new Vector2(36f, 1f), 1), (new Vector2(40f, 1f), 1),
                     // 排水溝の中（上へ流される途中の 20 枚と、調理台の下の 3 枚）。
-                    (new Vector2(47.9f, 10f), 20), (new Vector2(44.5f, -0.8f), 3),
+                    (new Vector2(47.9f, 10f), 20), (new Vector2(44.5f, -1f), 3),
                     // コンロの上（オーブンの火柱が噴く所）。
                     (new Vector2(-6f, 2f), 1), (new Vector2(0f, 2f), 3), (new Vector2(6f, 2f), 1), (new Vector2(-4f, 7f), 1), (new Vector2(4f, 7f), 1),
                     (new Vector2(0f, 11f), 20), (new Vector2(-8f, 13f), 1), (new Vector2(8f, 13f), 1),
@@ -508,24 +519,19 @@ namespace Airerage.Editor.Stages
             Oven(decor);
             // 調理台の奥行き（大理石と木）。
             decor.Box("CounterBackWest", new Vector3(-37f, -6f, 4.5f), new Vector3(22f, 16f, 5f), wood);
-            decor.Box("CounterBackEast", new Vector3(37f, -6f, 4.5f), new Vector3(22f, 16f, 5f), wood);
+            // 右の調理台の奥は、排水溝の縦の管とポンプの後ろ（x 46.2 から右）を空ける（2026-12-01 の 2 回目の要望: ポンプの置き場）。
+            decor.Box("CounterBackEast", new Vector3(36.1f, -6f, 4.5f), new Vector3(20.2f, 16f, 5f), wood);
             decor.Box("MarbleBackWest", new Vector3(-37f, 1.5f, 4.5f), new Vector3(22f, 1f, 5f), marble);
-            decor.Box("MarbleBackEast", new Vector3(37f, 1.5f, 4.5f), new Vector3(22f, 1f, 5f), marble);
+            decor.Box("MarbleBackEast", new Vector3(36.1f, 1.5f, 4.5f), new Vector3(20.2f, 1f, 5f), marble);
             // シンク（ステンレスの槽。水は槽の中だけ）と蛇口（台に立ち、下へ水が流れる）。2026-11-20 の要望: 水が手前に浮いて見える、
             // 蛇口が浮いている。
             Sink(decor, steel);
             // やかん（前の赤い球。湯気の出る所）とトースター。
             Kettle(decor, KettleBottom);
             Toaster(decor);
-            // 排水溝の管（奥の側の半透明の管と、口の格子）と、中を流れる水（2026-11-20 の要望: 水流も水に合わせて精巧に）。
-            Material pipeGlass = decor.Transparent("DrainPipe", new Color(0.6f, 0.85f, 1f, 0.16f));
-            decor.Box("DrainPipeLow", new Vector3(45.8f, -0.65f, 1.4f), new Vector3(7f, 3.3f, 1.2f), pipeGlass);
-            decor.Box("DrainPipeUp", new Vector3(47.9f, 7.65f, 1.4f), new Vector3(2.9f, 19.9f, 1.2f), pipeGlass);
-            DrainWater(decor);
-            for (int i = 0; i < 4; i++)
-            {
-                decor.Box("DrainGrate", new Vector3(42.15f, -2f + i * 0.8f, -1.6f), new Vector3(0.12f, 0.12f, 0.6f), steel);
-            }
+            // 排水溝（2026-12-01 の 2 回目の要望: ハリボテに見える → 洗面台の水たまりと整合する精巧な見た目に）: 丸いガラスの管と継ぎ手、
+            // 角のポンプ、管に沿って流れる水、出口から棚の上の排水口へ流れる水。
+            DrainWater(decor, steel);
             // 窓（引き違いの窓。窓枠・障子・ガラス・クレセントの鍵・窓台）と床（遠く下）。
             foreach (Vector2 center in WindowCenters)
             {
@@ -784,77 +790,237 @@ namespace Airerage.Editor.Stages
             ProceduralMesh.Place("Spout", kettle, spout, Vector3.zero, Quaternion.Euler(0f, KettleSpoutYaw, 0f), Vector3.one, enamel);
         }
 
-        // 排水溝の管の中を流れる水（2026-11-20 の要望: 洗面台の右の水流も水に合わせて精巧に。2026-12-01 の要望: 下水道の放流と同じように
-        // 精巧に作り直し、水中判定に）。管の 3 つの区間（右へ・上へ・左へ）は水で満ちていて（判定は Core の水と、水の中の流れ）、
-        // 手前の面は水の断面（Airerage/Water。上の端に揺れる水面と泡の線）、その手前に速く流れる筋を 2 枚（速さと細かさの違う筋で
-        // 渦を巻いて見せる）、流れに乗って運ばれる泡の粒、曲がり角で渦巻いて砕ける白い泡、出口から棚の上へあふれる水としぶき。
-        private static void DrainWater(StageDecor decor)
+        // 排水溝（2026-11-20・12-01 の要望。12-01 の 2 回目: ハリボテに見える → 洗面台の水たまりと整合する精巧な見た目に）。シンクの水は
+        // 右の壁の下の口（水面より下だけ開いた y −3〜0）から横の管へ流れ込み、右の端の角のポンプで縦の管を押し上げられ、上の管を左へ流れて
+        // 出口から棚の上へあふれ、棚の左の排水口へ吸い込まれる（シンクへ戻る、ひと回りの流れ）。管は丸いガラス（中心は判定の真ん中、半径は
+        // 判定の半分の高さ）で、角は曲がった管（曲がりの半径 1.5m）、継ぎ目にクロームの継ぎ手。中の水は管の形に沿った帯（横の管だけ水面が
+        // シンクの水面と同じ高さ。縦と上の管は満ちている）と、管に沿って曲がりながら流れる筋 2 枚（Airerage/Stream）、流れに乗る泡の粒、
+        // 曲がり角で砕ける泡。判定（水と水の中の流れ）は前と同じ管の範囲。
+        private static void DrainWater(StageDecor decor, Material steel)
         {
-            Material fast = StageSceneBuilder.StreamMaterial("DrainStream", new Color(0.45f, 0.75f, 1f, 0.32f), new Color(0.15f, 0.42f, 0.8f, 0.55f),
-                new Color(0.95f, 0.98f, 1f, 0.9f), 3.2f, new Vector2(6f, 2.2f), 0.55f, 0f, decor.Folder);
-            Material slow = StageSceneBuilder.StreamMaterial("DrainStreamSlow", new Color(0.4f, 0.7f, 0.95f, 0.18f), new Color(0.2f, 0.5f, 0.85f, 0.3f),
-                new Color(1f, 1f, 1f, 0.75f), 1.6f, new Vector2(11f, 4f), 0.35f, 0f, decor.Folder);
-            // 区間: 範囲（ワールド）・流れの向き・速さ（m/s）。
+            const float Radius = 1.5f;
+            const float Glass = 1.45f;
+            // 横の管は太い（天井 y 1・底 y −2.4。上は空気）。右下の曲がりで縦の管の太さへ細くなる。
+            float wide = (DrainTop - DrainBottom) * 0.5f - 0.05f;
+            const float intake = 42f;
+            const float outlet = 43f;
+            float pipeY = DrainMid;
+            var bend1 = new Vector2(46.4f, pipeY + Radius);
+            var bend2 = new Vector2(46.4f, 14.6f);
+            float topY = bend2.y + Radius;
+            // 管の真ん中の道（シンクの口 → 横 → 右下の曲がり → 縦 → 右上の曲がり → 上を左へ → 出口）。
+            var path = new List<Vector3> { new Vector3(intake - 0.4f, pipeY, 0f), new Vector3(bend1.x, pipeY, 0f) };
+            for (int i = 1; i <= 10; i++)
+            {
+                float a = Mathf.Lerp(-90f, 0f, i / 10f) * Mathf.Deg2Rad;
+                path.Add(new Vector3(bend1.x + Mathf.Cos(a) * Radius, bend1.y + Mathf.Sin(a) * Radius, 0f));
+            }
+            for (int i = 1; i <= 10; i++)
+            {
+                float a = Mathf.Lerp(0f, 90f, i / 10f) * Mathf.Deg2Rad;
+                path.Add(new Vector3(bend2.x + Mathf.Cos(a) * Radius, bend2.y + Mathf.Sin(a) * Radius, 0f));
+            }
+            path.Add(new Vector3(outlet, topY, 0f));
+            int count = path.Count;
+            // 道の点ごとの管の半径（横の管 → 曲がりの入口の継ぎ手で細くなる〈径違いの継ぎ手〉→ 曲がり・縦と上の管）。曲がりの中で管の半径が
+            // 曲がりの半径を超えると、内側で管が折り返して重なるので、曲がりの中は細い方の半径にする。
+            var radii = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                radii[i] = i <= 1 ? wide : Glass;
+            }
+            float length = 0f;
+            for (int i = 1; i < count; i++)
+            {
+                length += Vector3.Distance(path[i - 1], path[i]);
+            }
+            var root = new GameObject("Drain").transform;
+            root.SetParent(decor.Root, false);
+
+            // ガラスの管（両面。口は開けたまま）と、上の側の照り返しの細い帯 2 本。
+            Material glass = decor.Transparent("DrainPipe", new Color(0.72f, 0.9f, 1f, 0.1f));
+            var glassPath = new List<Vector3>(path);
+            glassPath[0] = new Vector3(intake, pipeY, 0f);
+            Mesh tube = ProceduralMesh.Tube("Kitchen", "DrainGlass", glassPath.ToArray(), radii, 28, false);
+            ProceduralMesh.Place("DrainGlass", root, tube, Vector3.zero, Quaternion.identity, Vector3.one, glass).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            Material glint = decor.Transparent("DrainGlint", new Color(1f, 1f, 1f, 0.3f));
+            foreach ((float share, float width) in new[] { (0.65f, 0.14f), (0.43f, 0.06f) })
+            {
+                var shine = new List<Vector3>();
+                for (int i = 0; i < glassPath.Count; i++)
+                {
+                    float offset = radii[i] * share;
+                    Vector3 forward = i == 0 ? glassPath[1] - glassPath[0] : i == glassPath.Count - 1 ? glassPath[i] - glassPath[i - 1] : glassPath[i + 1] - glassPath[i - 1];
+                    Vector3 side = new Vector3(-forward.y, forward.x, 0f).normalized;
+                    // 照り返しは管の左上の側（光の来る側）。
+                    if (side.y < -0.01f || (Mathf.Abs(side.y) <= 0.01f && side.x > 0f))
+                    {
+                        side = -side;
+                    }
+                    shine.Add(glassPath[i] + side * offset - new Vector3(0f, 0f, Mathf.Sqrt(radii[i] * radii[i] - offset * offset) + 0.01f));
+                }
+                Mesh strip = ProceduralMesh.Ribbon("Kitchen", $"DrainGlint{Mathf.RoundToInt(share * 100f)}", shine.ToArray(), new[] { width });
+                ProceduralMesh.Place("DrainGlint", root, strip, Vector3.zero, Quaternion.identity, Vector3.one, glint).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            // 中の水: 区間ごとの水の帯（横の管: 水面はシンクと同じ y 0 で、上は空気。曲がりから先はポンプで押し上げられて満ちていて、水面の
+            // 線は出さない）。道の点: 0〜1 が横の管、1〜21 が右下の曲がり・縦の管・右上の曲がり、21〜22 が上の管。
+            (int From, int To, float Surface)[] sections = { (0, 1, DrainWaterTop), (1, count - 2, topY + 1f), (count - 2, count - 1, topY + 1f) };
+            for (int k = 0; k < sections.Length; k++)
+            {
+                var part = path.GetRange(sections[k].From, sections[k].To - sections[k].From + 1).ToArray();
+                var bodyWidths = new float[part.Length];
+                for (int i = 0; i < part.Length; i++)
+                {
+                    part[i].z = -radii[sections[k].From + i] + 0.12f;
+                    // 曲がりの内側で帯が折り返さないように、満ちた区間の幅は曲がりの半径の 2 倍まで。
+                    bodyWidths[i] = radii[sections[k].From + i] * 2f - 0.1f;
+                    if (k > 0)
+                    {
+                        bodyWidths[i] = Mathf.Min(bodyWidths[i], (Radius - 0.2f) * 2f);
+                    }
+                }
+                Material body = decor.Water($"Drain{k}Water", new Color(0.36f, 0.68f, 0.94f), new Color(0.07f, 0.22f, 0.45f), true, sections[k].Surface, false);
+                body.SetFloat("_DepthRange", 6f);
+                body.SetFloat("_Opacity", 0.46f);
+                body.SetFloat("_DeepOpacity", 0.7f);
+                body.SetFloat("_WaveHeight", k == 0 ? 0.04f : 0f);
+                body.SetFloat("_Caustics", 0.9f);
+                Mesh ribbon = ProceduralMesh.Ribbon("Kitchen", $"DrainBody{k}", part, bodyWidths);
+                ProceduralMesh.Place($"DrainBody{k}", root, ribbon, Vector3.zero, Quaternion.identity, Vector3.one, body).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            // 管に沿って曲がりながら流れる筋 2 枚（速い細かい筋と、遅い太い渦）。
+            Material fast = StageSceneBuilder.StreamMaterial("DrainStream", new Color(0.45f, 0.75f, 1f, 0.22f), new Color(0.15f, 0.42f, 0.8f, 0.45f),
+                new Color(0.95f, 0.98f, 1f, 0.9f), 9f / length, new Vector2(6f, length / 2.2f), 0.5f, 0f, decor.Folder);
+            Material slow = StageSceneBuilder.StreamMaterial("DrainStreamSlow", new Color(0.4f, 0.7f, 0.95f, 0.12f), new Color(0.2f, 0.5f, 0.85f, 0.25f),
+                new Color(1f, 1f, 1f, 0.7f), 4.5f / length, new Vector2(11f, length / 4f), 0.32f, 0f, decor.Folder);
+            // 横の管の筋は水の中だけ（水面より下）に寄せる。
+            foreach ((string name, Material material, float z) in new[] { ("DrainStreak", fast, 0.06f), ("DrainSwirl", slow, 0.09f) })
+            {
+                var lane = path.ToArray();
+                var laneWidths = new float[lane.Length];
+                for (int i = 0; i < lane.Length; i++)
+                {
+                    lane[i].z = -radii[i] + z;
+                    laneWidths[i] = Mathf.Min(radii[i] * 2f - 0.3f, (Radius - 0.3f) * 2f);
+                    if (i <= 1)
+                    {
+                        lane[i].y = (DrainBottom + DrainWaterTop) * 0.5f;
+                        laneWidths[i] = DrainWaterTop - DrainBottom - 0.3f;
+                    }
+                }
+                Mesh ribbon = ProceduralMesh.Ribbon("Kitchen", name, lane, laneWidths);
+                ProceduralMesh.Place(name, root, ribbon, Vector3.zero, Quaternion.identity, Vector3.one, material).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            // 継ぎ手（クロームの輪。シンクの口・曲がりの両端・出口）。
+            Material chrome = decor.Lit("FaucetChrome", new Color(0.86f, 0.88f, 0.92f));
+            Mesh ring = ProceduralMesh.Lathe("Kitchen", "DrainCoupling", new[]
+            {
+                new Vector2(Glass, -0.1f), new Vector2(Radius + 0.14f, -0.1f), new Vector2(Radius + 0.14f, 0.1f), new Vector2(Glass, 0.1f),
+            }, 32, false);
+            (Vector3 At, bool Horizontal, float Scale)[] joints =
+            {
+                (new Vector3(intake + 0.1f, pipeY, 0f), true, wide / Glass), (new Vector3(bend1.x, pipeY, 0f), true, wide / Glass),
+                (new Vector3(bend1.x + Radius, bend1.y, 0f), false, 1f), (new Vector3(bend2.x + Radius, bend2.y, 0f), false, 1f),
+                (new Vector3(bend2.x, topY, 0f), true, 1f), (new Vector3(outlet + 0.1f, topY, 0f), true, 1f),
+            };
+            foreach (var joint in joints)
+            {
+                ProceduralMesh.Place("DrainCoupling", root, ring, joint.At, joint.Horizontal ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.identity,
+                    Vector3.one * joint.Scale, chrome);
+            }
+
+            // 角のポンプ（縦の管の下の曲がりの奥。青く塗った渦巻きの胴と、奥のモーターの冷却のひれ、台、緑の運転の灯）。
+            Material paint = decor.Lit("DrainPumpPaint", new Color(0.16f, 0.34f, 0.56f));
+            paint.SetFloat("_Smoothness", 0.55f);
+            Material motor = decor.Lit("DrainPumpMotor", new Color(0.22f, 0.24f, 0.27f));
+            motor.SetFloat("_Metallic", 0.5f);
+            Material lamp = decor.Unlit("DrainPumpLamp", new Color(0.3f, 1.8f, 0.6f));
+            var pump = new GameObject("DrainPump").transform;
+            pump.SetParent(root, false);
+            pump.localPosition = new Vector3(47.9f, pipeY + 0.2f, 2.3f);
+            decor.Cylinder("Volute", pump, new Vector3(0f, 0f, -0.2f), new Vector3(2.4f, 0.32f, 2.4f), paint).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            decor.Cylinder("Motor", pump, new Vector3(0f, 0f, 0.9f), new Vector3(1.5f, 0.75f, 1.5f), motor).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            for (int i = 0; i < 8; i++)
+            {
+                GameObject fin = decor.Box("Fin", pump, new Vector3(0f, 0f, 0.9f), new Vector3(0.06f, 1.75f, 1.3f), motor);
+                fin.transform.localRotation = Quaternion.Euler(0f, 0f, i * 22.5f);
+            }
+            decor.Box("Base", pump, new Vector3(0f, DrainBottom - pump.localPosition.y + 0.12f, 0.5f), new Vector3(2.6f, 0.24f, 2.4f), motor);
+            // ポンプの置き場の床（戸棚の上の面の奥の続き）。
+            decor.Box("PumpPlinth", root, new Vector3(48f, DrainBottom - 0.1f, 4.5f), new Vector3(3.6f, 0.2f, 5f), decor.Lit("DrainPlinth", new Color(0.42f, 0.4f, 0.38f)));
+            decor.Box("Lamp", pump, new Vector3(0.95f, 0.85f, 0.1f), new Vector3(0.14f, 0.14f, 0.06f), lamp);
+            decor.Box("Box", pump, new Vector3(0.95f, 0.85f, 0.3f), new Vector3(0.4f, 0.34f, 0.32f), paint);
+
+            // 流れに乗る泡の粒（区間ごと。管の中から出て流れの向きへ運ばれる）と、曲がり角で砕ける白い泡。
             (Rect Area, Vector2 Flow, float Speed)[] parts =
             {
-                (Rect.MinMaxRect(42f, -2.4f, 49.4f, 1f), Vector2.right, 14f),
-                (Rect.MinMaxRect(46.4f, -2.4f, 49.4f, 16.2f), Vector2.up, 20f),
-                (Rect.MinMaxRect(43f, 14.6f, 49.4f, 17.6f), Vector2.left, 14f),
+                (Rect.MinMaxRect(intake, DrainBottom + 0.2f, bend1.x, DrainWaterTop - 0.2f), Vector2.right, 14f),
+                (Rect.MinMaxRect(bend1.x + 0.2f, bend1.y, bend1.x + Radius * 2f - 0.2f, bend2.y), Vector2.up, 20f),
+                (Rect.MinMaxRect(outlet, bend2.y + 0.2f, bend2.x, topY + Radius - 0.2f), Vector2.left, 14f),
             };
-            const float front = -2.03f;
-            var fx = new GameObject("DrainFx").transform;
-            fx.SetParent(decor.Root, false);
+            float front = -Glass + 0.02f;
             int index = 0;
             foreach (var part in parts)
             {
                 Rect a = part.Area;
-                string name = $"Drain{index++}";
-                // 水の断面（管の中は満ちているので、水面は区間の上の端）。
-                Material body = decor.Water($"{name}Water", new Color(0.32f, 0.66f, 0.92f), new Color(0.06f, 0.2f, 0.42f), true, a.yMax + 0.05f, false);
-                body.SetFloat("_DepthRange", Mathf.Max(2f, a.height));
-                body.SetFloat("_Opacity", 0.5f);
-                body.SetFloat("_DeepOpacity", 0.72f);
-                body.SetFloat("_WaveHeight", 0.06f);
-                body.SetFloat("_Caustics", 0.9f);
-                decor.Quad($"{name}Body", new Vector3(a.center.x, a.center.y, front), new Vector2(a.width, a.height + 0.1f), body);
-                // 流れの筋 2 枚（板の上〈v〉が流れの向き）。
-                float roll = Vector2.SignedAngle(Vector2.up, part.Flow);
-                bool vertical = Mathf.Abs(part.Flow.y) > 0.5f;
-                Vector2 size = vertical ? new Vector2(a.width, a.height) : new Vector2(a.height, a.width);
-                GameObject streak = decor.Quad($"{name}Streak", new Vector3(a.center.x, a.center.y, front - 0.03f), size, fast);
-                streak.transform.rotation = Quaternion.Euler(0f, 0f, roll);
-                GameObject swirl = decor.Quad($"{name}Swirl", new Vector3(a.center.x, a.center.y, front - 0.05f), size, slow);
-                swirl.transform.rotation = Quaternion.Euler(0f, 0f, roll);
-                // 流れに乗る泡の粒（区間いっぱいから出て、流れの向きへ運ばれる）。
                 new ParticleFx
                 {
-                    Name = $"{name}Bubbles", Rate = 30f + a.width * a.height * 1.2f, LifetimeMin = 0.4f, LifetimeMax = 0.9f, SpeedMin = 0f, SpeedMax = 0.4f,
-                    SizeMin = 0.06f, SizeMax = 0.18f, ConeAngle = 0f, BoxSize = new Vector3(a.width * 0.9f, a.height * 0.9f, 0.4f),
+                    Name = $"Drain{index++}Bubbles", Rate = 30f + a.width * a.height * 1.2f, LifetimeMin = 0.4f, LifetimeMax = 0.9f, SpeedMin = 0f, SpeedMax = 0.4f,
+                    SizeMin = 0.06f, SizeMax = 0.18f, ConeAngle = 0f, BoxSize = new Vector3(a.width * 0.85f, a.height * 0.85f, 0.4f),
                     WorldVelocity = new Vector3(part.Flow.x, part.Flow.y, 0f) * part.Speed, VelocityJitter = 0.3f, Turbulence = 1.2f, Softness = 0.25f,
                     MaxParticles = 220,
                     Colors = ParticleFx.Ramp(new[] { (new Color(0.92f, 0.97f, 1f), 0f), (Color.white, 1f) }, new[] { (0f, 0f), (0.8f, 0.15f), (0.6f, 0.8f), (0f, 1f) }),
-                }.Build(fx, new Vector3(a.center.x, a.center.y, front - 0.1f), Quaternion.identity, decor.Folder);
+                }.Build(root, new Vector3(a.center.x, a.center.y, front), Quaternion.identity, decor.Folder);
             }
-            // 曲がり角（右下と右上）で渦巻いて砕ける白い泡。
-            foreach (Vector3 corner in new[] { new Vector3(47.9f, -0.7f, front - 0.12f), new Vector3(47.9f, 16.1f, front - 0.12f) })
+            foreach (Vector3 corner in new[] { new Vector3(bend1.x + 0.9f, DrainWaterTop - 0.3f, front - 0.02f), new Vector3(bend2.x + 0.9f, bend2.y + 0.9f, front - 0.02f) })
             {
                 new ParticleFx
                 {
                     Name = "DrainChurn", Rate = 40f, LifetimeMin = 0.5f, LifetimeMax = 0.9f, SpeedMin = 0.5f, SpeedMax = 2f, SizeMin = 0.3f, SizeMax = 0.7f,
-                    GrowFrom = 0.6f, GrowTo = 1.4f, ConeAngle = 180f, ConeRadius = 1f, Orbit = 3f, EdgeNoise = 0.6f, Softness = 0.6f, Turbulence = 1f,
+                    GrowFrom = 0.6f, GrowTo = 1.4f, ConeAngle = 180f, ConeRadius = 0.8f, Orbit = 3f, EdgeNoise = 0.6f, Softness = 0.6f, Turbulence = 1f,
                     MaxParticles = 80,
                     Colors = ParticleFx.Ramp(new[] { (Color.white, 0f), (new Color(0.85f, 0.93f, 1f), 1f) }, new[] { (0f, 0f), (0.8f, 0.15f), (0f, 1f) }),
-                }.Build(fx, corner, Quaternion.identity, decor.Folder);
+                }.Build(root, corner, Quaternion.identity, decor.Folder);
             }
-            // 出口（左の口）から棚の上へあふれる水（薄い水の板が左へ流れて縁から落ちる）としぶき。
-            GameObject spill = decor.Quad("DrainSpill", new Vector3(41.2f, 14.62f, -0.6f), new Vector2(2.6f, 3.6f), fast);
-            spill.transform.rotation = Quaternion.Euler(90f, 0f, 90f);
+
+            // 出口から棚の上へあふれる水: 管の口から下へ回り込んで棚の上に薄く広がり、左へ流れて棚の左の排水口（クロームの格子）へ吸い込まれる。
+            const float shelfTop = 14.6f;
+            const float shelfDrain = 38.6f;
+            var spill = new List<Vector3> { new Vector3(outlet + 0.3f, topY, -0.2f), new Vector3(outlet - 0.3f, topY - 0.15f, -0.2f) };
+            for (int i = 1; i <= 6; i++)
+            {
+                float a = Mathf.Lerp(0f, 90f, i / 6f) * Mathf.Deg2Rad;
+                spill.Add(new Vector3(outlet - 0.3f - Mathf.Sin(a) * 0.9f, shelfTop + 0.12f + Mathf.Cos(a) * (topY - 0.15f - shelfTop - 0.12f), -0.2f));
+            }
+            spill.Add(new Vector3(shelfDrain + 0.4f, shelfTop + 0.1f, -0.2f));
+            float[] widths = { 2.4f, 2.2f, 1.6f, 1.1f, 0.7f, 0.45f, 0.32f, 0.26f, 0.2f };
+            Material sheet = StageSceneBuilder.StreamMaterial("DrainSpillSheet", new Color(0.55f, 0.8f, 1f, 0.42f), new Color(0.25f, 0.55f, 0.9f, 0.6f),
+                new Color(1f, 1f, 1f, 0.9f), 1.4f, new Vector2(4f, 3f), 0.55f, 0f, decor.Folder);
+            Mesh spillMesh = ProceduralMesh.Ribbon("Kitchen", "DrainSpill", spill.ToArray(), widths);
+            ProceduralMesh.Place("DrainSpill", root, spillMesh, Vector3.zero, Quaternion.identity, Vector3.one, sheet).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            // 棚の上に広がる水の膜（奥行きいっぱい）と、排水口の格子。
+            GameObject film = decor.Quad("DrainSpillFilm", root, new Vector3((outlet + shelfDrain) * 0.5f, shelfTop + 0.02f, 0f), new Vector2(3.6f, outlet - shelfDrain), sheet);
+            film.transform.localRotation = Quaternion.Euler(90f, -90f, 0f);
+            film.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            decor.Box("ShelfDrainGrate", root, new Vector3(shelfDrain - 0.2f, shelfTop + 0.015f, 0f), new Vector3(0.8f, 0.03f, 1.6f), steel);
+            for (int i = 0; i < 5; i++)
+            {
+                decor.Box("ShelfDrainSlot", root, new Vector3(shelfDrain - 0.2f, shelfTop + 0.035f, -0.6f + i * 0.3f), new Vector3(0.62f, 0.02f, 0.06f), decor.Unlit("ShelfDrainHole", new Color(0.02f, 0.03f, 0.05f)));
+            }
             new ParticleFx
             {
                 Name = "DrainSpray", Rate = 60f, LifetimeMin = 0.4f, LifetimeMax = 0.8f, SpeedMin = 2f, SpeedMax = 5f, SizeMin = 0.06f, SizeMax = 0.16f,
                 Gravity = 1.2f, ConeAngle = 35f, ConeRadius = 0.8f, Stretch = 0.1f, Softness = 0.3f, MaxParticles = 120,
                 Colors = ParticleFx.Ramp(new[] { (new Color(0.9f, 0.96f, 1f), 0f), (Color.white, 1f) }, new[] { (0.9f, 0f), (0.5f, 0.6f), (0f, 1f) }),
-            }.Build(fx, new Vector3(43f, 15.2f, -0.6f), Quaternion.Euler(0f, -90f, 0f) * Quaternion.Euler(-30f, 0f, 0f), decor.Folder);
+            }.Build(root, new Vector3(outlet, shelfTop + 0.6f, -0.6f), Quaternion.Euler(0f, -90f, 0f) * Quaternion.Euler(-30f, 0f, 0f), decor.Folder);
+            new ParticleFx
+            {
+                Name = "ShelfDrainSwirl", Rate = 24f, LifetimeMin = 0.4f, LifetimeMax = 0.8f, SpeedMin = 0.2f, SpeedMax = 0.8f, SizeMin = 0.12f, SizeMax = 0.3f,
+                ConeAngle = 180f, ConeRadius = 0.4f, Orbit = 4f, Softness = 0.5f, MaxParticles = 40,
+                Colors = ParticleFx.Ramp(new[] { (Color.white, 0f), (new Color(0.85f, 0.93f, 1f), 1f) }, new[] { (0f, 0f), (0.7f, 0.2f), (0f, 1f) }),
+            }.Build(root, new Vector3(shelfDrain, shelfTop + 0.08f, -0.3f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder);
         }
     }
 }

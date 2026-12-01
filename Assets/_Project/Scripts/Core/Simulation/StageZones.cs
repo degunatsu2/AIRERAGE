@@ -492,7 +492,9 @@ namespace Airerage.Core.Simulation
             bool vertical = MathF.Abs(frame.Move.Y) >= LadderInputThreshold;
             bool sideways = MathF.Abs(frame.Move.X) >= LadderInputThreshold && MathF.Abs(frame.Move.X) > MathF.Abs(frame.Move.Y);
             bool otherAction = frame.Pressed != InputButtons.None || !state.Action.IsFree || sideways || (state.Grounded && !vertical);
-            if (zones == null || otherAction || (!state.OnLadder && !vertical))
+            // 激流の中でこらえきれなくなったら、激流から出るまでつかまれない（HoldAgainstTorrent）。
+            bool sweptAway = state.TorrentHoldTicks >= StageZone.TorrentHoldTicks;
+            if (zones == null || otherAction || sweptAway || (!state.OnLadder && !vertical))
             {
                 state.OnLadder = false;
                 return false;
@@ -520,6 +522,61 @@ namespace Airerage.Core.Simulation
             }
             state.OnLadder = false;
             return false;
+        }
+
+        /// <summary>激流（StageZone.Torrent の風）の効いている範囲に、体が入っているか。</summary>
+        public static bool InTorrent(Vector3 position, Vector2 halfExtents, IReadOnlyList<StageZone> zones, int tick, int seed = 0)
+        {
+            if (zones == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < zones.Count; i++)
+            {
+                if (!zones[i].Torrent)
+                {
+                    continue;
+                }
+                StageZone zone = zones[i].At(tick);
+                if (zone.IsActive(tick, seed) && zone.Overlaps(position, halfExtents))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 激流（下水道の放流。2026-12-01 の要望）でこらえる: 効いている激流の中で、ワイヤーをつないでいるか梯子につかまっている間、
+        /// CharacterState.TorrentHoldTicks を数え、StageZone.TorrentHoldTicks（0.5 秒）に届いたらワイヤーを外し（WireReleaseReason.Torrent）、
+        /// 梯子を離して流される。届いた後は激流から出るまで梯子につかまれず（Climb）、つないだワイヤーもすぐ外れる。激流の外では 0 に戻す
+        /// （出てからつかまり直せば、またこらえられる）。CharacterSimulator が、ワイヤーのフェーズを進めた後・速さを決める前に呼ぶ。
+        /// </summary>
+        public static void HoldAgainstTorrent(ref CharacterState state, Vector2 halfExtents, IReadOnlyList<StageZone> zones, int tick, int seed,
+            WireTuning wire)
+        {
+            if (!InTorrent(state.Position, halfExtents, zones, tick, seed))
+            {
+                state.TorrentHoldTicks = 0;
+                return;
+            }
+            if (state.Wire.Phase != WirePhase.Attached && !state.OnLadder)
+            {
+                return;
+            }
+            if (state.TorrentHoldTicks < StageZone.TorrentHoldTicks)
+            {
+                state.TorrentHoldTicks++;
+            }
+            if (state.TorrentHoldTicks < StageZone.TorrentHoldTicks)
+            {
+                return;
+            }
+            if (state.Wire.Phase == WirePhase.Attached)
+            {
+                WireController.Release(ref state, WireReleaseReason.Torrent, wire);
+            }
+            state.OnLadder = false;
         }
 
         // 悪魔の手に握られる: 動けなくなり（ワイヤー・攻撃・ため・凍り・感電は終わる）、手と一緒に動き始める。

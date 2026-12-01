@@ -178,7 +178,13 @@ namespace Airerage.Runtime.Presentation
             {
                 if (wire.Phase == WirePhase.Attached && tuning.MaxAttachTicks > 0)
                 {
-                    _attachGauge.Show(to, 1f - (wire.PhaseTicks + alpha) / tuning.MaxAttachTicks);
+                    float left = 1f - (wire.PhaseTicks + alpha) / tuning.MaxAttachTicks;
+                    if (current.TorrentHoldTicks > 0)
+                    {
+                        // 激流（下水道の放流）の中では、こらえていられる残り（0.5 秒）の方が短ければそちら（2026-12-01 の要望）。
+                        left = Mathf.Min(left, 1f - (current.TorrentHoldTicks + alpha) / StageZone.TorrentHoldTicks);
+                    }
+                    _attachGauge.Show(to, Mathf.Max(0f, left));
                 }
                 else if (_attachGauge.IsShowing)
                 {

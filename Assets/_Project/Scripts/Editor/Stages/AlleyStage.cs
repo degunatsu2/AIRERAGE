@@ -25,13 +25,17 @@ namespace Airerage.Editor.Stages
         private const float HoleWidth = 1.6f;
         // 通りと下水道は、左右の撃破の線（±60）の外まで地続き（2026-12-01 の要望。放流でステージの外まで流されると撃破される）。
         private const float GroundReach = 80f;
-        // 放流: 30 秒ごとに 4 秒（始まりは試合の 20 秒目）。5 秒前から吹雪と同じ予告（画面の上の帯・斜線・サイレン）。満ちる水の水面。
-        private const float FloodPeriod = 30f;
-        private const float FloodActive = 4f;
+        // 放流: 40 秒ごとに 8 秒（始まりは試合の 30 秒目）、水位 5m、流れ 30 m/s（2026-12-01 の 2 回目の要望）。5 秒前から吹雪と同じ予告
+        // （画面の上の帯・斜線・サイレン）。満ちる水の水面は下水道の床の 5m 上。
+        private const float FloodPeriod = 40f;
+        private const float FloodActive = 8f;
         private const float FloodPhase = 10f;
         private const float FloodWarning = 5f;
-        private const float FloodTop = -6.5f;
-        private const float FloodSpeed = 18f;
+        private const float FloodTop = SewerFloor + 5f;
+        private const float FloodSpeed = 30f;
+        // 激流（ワイヤーと梯子でこらえられるのが 0.5 秒まで）の上の端: 水面の 1m 上まで（水面に浮いている人の体が入る）。梯子をすぐ上れば
+        // 0.5 秒のうちに抜けられる。
+        private const float TorrentTop = FloodTop + 1f;
 
         public static StageLayout Create()
         {
@@ -64,16 +68,17 @@ namespace Airerage.Editor.Stages
                 // 水路（下水道の真ん中）: 5 秒浮いていられる。底は撃破の線。手前は通路と一緒に手前へ、奥は奥の壁まで（AlleyDecor）。
                 new ZoneSpec("Channel", StageZoneKind.Water, new Vector2(0f, (KnockoutBottom + WaterSurface) * 0.5f),
                     new Vector2(28f, WaterSurface - KnockoutBottom), Vector2.zero, 5f, 24f).Spanning(ChannelFront, BackWall),
-                // 放流（2026-12-01 の要望で作り直した）: 30 秒ごとに 4 秒、左のステージの外から濁流が一気に流れ込み、下水道が水位 3.5m まで
-                // 満ちる（水の中。泳げて、溺れるまで数える）。流れ（下の風。水の中では泳ぐ人を 18 m/s で運ぶ）で右のステージの外まで
-                // 流されると撃破される。梯子につかまるか、天井にワイヤーをつなぐか、マンホールから通りへ逃げる。5 秒前から吹雪と同じ予告。
+                // 放流（2026-12-01 の要望で作り直した）: 40 秒ごとに 8 秒、左のステージの外から濁流が一気に流れ込み、下水道が水位 5m まで
+                // 満ちる（水の中。泳げて、溺れるまで数える）。流れ（下の風。水の中では泳ぐ人を 30 m/s で運ぶ）で右のステージの外まで
+                // 流されると撃破される。流れは激流で、梯子につかまってもワイヤーをつないでも 0.5 秒しかこらえられない（StageZone.Torrent）。
+                // マンホールの梯子をすぐ上って水から出るか、放流の前に通りへ逃げる。5 秒前から吹雪と同じ予告。
                 new ZoneSpec("FloodWater", StageZoneKind.Water, new Vector2(0f, (KnockoutBottom + FloodTop) * 0.5f),
                     new Vector2(GroundReach * 2f + 40f, FloodTop - KnockoutBottom), Vector2.zero, 5f, 24f)
                     .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood).Spanning(ChannelFront, BackWall)
-                    .FloodsFrom(SewerFloor, new Vector2(-14f, 14f), FloodSpeed).Tinted(new Color(0.36f, 0.32f, 0.22f)),
-                new ZoneSpec("FloodSurge", StageZoneKind.Gust, new Vector2(0f, (KnockoutBottom + StreetBottom - 0.1f) * 0.5f),
-                    new Vector2(GroundReach * 2f + 40f, StreetBottom - 0.1f - KnockoutBottom), Vector2.right, 70f, FloodSpeed)
-                    .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood)
+                    .FloodsFrom(SewerFloor, new Vector2(-GroundReach - 20f, GroundReach + 20f), FloodSpeed).Tinted(new Color(0.36f, 0.32f, 0.22f)),
+                new ZoneSpec("FloodSurge", StageZoneKind.Gust, new Vector2(0f, (KnockoutBottom + TorrentTop) * 0.5f),
+                    new Vector2(GroundReach * 2f + 40f, TorrentTop - KnockoutBottom), Vector2.right, 90f, FloodSpeed)
+                    .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood).Torrential()
                     .Alarm("FLOOD IN {0} — GET OUT OF THE SEWER!").Tinted(new Color(0.55f, 0.78f, 0.72f)),
                 // 放流のとき、通りのマンホールの蓋が空気と水に押されて噴き上がる（放流の始まりから 1.5 秒後に 0.5 秒）。
                 ZoneSpec.OnFloor("ManholeBlowout", StageZoneKind.Launcher, 5.2f, 6.8f, StreetTop, Vector2.up, 24f)
@@ -141,29 +146,38 @@ namespace Airerage.Editor.Stages
                 BoundsMax = new Vector2(60f, 46f),
                 Theme = theme,
                 Zones = zones.ToArray(),
+                // コイン（2026-12-01 の 2 回目の要望: 路地裏はローリスク・ローリターン〈1 枚と 3 枚。赤い 20 枚はいちばん上の 1 つだけ〉、
+                // 下水道はハイリスク・ハイリターン〈放流に流されると撃破される代わりに、赤い 20 枚を多く〉。路地裏 82 枚・下水道 272 枚）。
                 Coins = new (Vector2, int)[]
                 {
-                    // 通り。
+                    // 路地裏: 通り。
                     (new Vector2(-34f, 1.5f), 1), (new Vector2(-26f, 1.5f), 1), (new Vector2(-14f, 1.5f), 1), (new Vector2(-3f, 1.5f), 1),
                     (new Vector2(3f, 1.5f), 1), (new Vector2(14f, 1.5f), 1), (new Vector2(26f, 1.5f), 1), (new Vector2(34f, 1.5f), 1),
                     // 自販機・売店・庇・バルコニーの上。
                     (new Vector2(-20f, 4f), 3), (new Vector2(20f, 5f), 3), (new Vector2(-35f, 8f), 1), (new Vector2(35.5f, 10f), 1),
                     // 屋上（飲み屋と給水塔、アパート）。
                     (new Vector2(-42f, 11.5f), 3), (new Vector2(-47.5f, 14.5f), 1), (new Vector2(42f, 15.5f), 3),
-                    // 電柱・渡り廊下・加速リング・看板。
+                    // 電柱・渡り廊下・加速リング・看板（いちばん上だけ赤い 20 枚）。
                     (new Vector2(-12f, 15f), 1), (new Vector2(12f, 15f), 1), (new Vector2(-5f, 16.5f), 1), (new Vector2(5f, 16.5f), 1),
                     (new Vector2(0f, 17.2f), 3), (new Vector2(-4f, 20f), 1), (new Vector2(4f, 20f), 1), (new Vector2(-3f, 27.4f), 3),
                     (new Vector2(3f, 27.4f), 3), (new Vector2(0f, 33f), 20),
                     // 高い所と左右の端。
-                    (new Vector2(-24f, 24f), 20), (new Vector2(24f, 24f), 20), (new Vector2(-36f, 30f), 20), (new Vector2(36f, 30f), 20),
-                    (new Vector2(-18f, 9f), 20), (new Vector2(18f, 10f), 20), (new Vector2(-53f, 6f), 20), (new Vector2(53f, 8f), 20),
-                    // 下水道（隠れ家。通路・天井の近く・水路の上）。
-                    (new Vector2(-44f, -8.5f), 20), (new Vector2(44f, -8.5f), 20), (new Vector2(-44f, -4f), 3), (new Vector2(44f, -4f), 3),
-                    (new Vector2(-37f, -4.3f), 3), (new Vector2(37f, -4.3f), 3), (new Vector2(-31f, -5f), 3), (new Vector2(31f, -5f), 3),
-                    (new Vector2(-28f, -8.5f), 1), (new Vector2(-20f, -8.5f), 1), (new Vector2(20f, -8.5f), 1), (new Vector2(28f, -8.5f), 1),
-                    (new Vector2(0f, -9.3f), 20), (new Vector2(-6f, -9.6f), 1), (new Vector2(6f, -9.6f), 1),
-                    // 水路の中（潜る）。
-                    (new Vector2(-10f, -13.5f), 20), (new Vector2(10f, -13.5f), 20),
+                    (new Vector2(-24f, 24f), 3), (new Vector2(24f, 24f), 3), (new Vector2(-36f, 30f), 3), (new Vector2(36f, 30f), 3),
+                    (new Vector2(-18f, 9f), 3), (new Vector2(18f, 10f), 3), (new Vector2(-53f, 6f), 3), (new Vector2(53f, 8f), 3),
+                    // 下水道: 通路の高さ。
+                    (new Vector2(-52f, -8.5f), 3), (new Vector2(-46f, -8.5f), 20), (new Vector2(-34f, -8.5f), 3), (new Vector2(-24f, -8.5f), 3),
+                    (new Vector2(-18f, -8.5f), 20), (new Vector2(18f, -8.5f), 20), (new Vector2(24f, -8.5f), 3), (new Vector2(34f, -8.5f), 3),
+                    (new Vector2(46f, -8.5f), 20), (new Vector2(52f, -8.5f), 3),
+                    // 跳んだ高さ。
+                    (new Vector2(-50f, -5.5f), 3), (new Vector2(-43f, -5.5f), 3), (new Vector2(-36f, -5.5f), 20), (new Vector2(-26f, -5.5f), 3),
+                    (new Vector2(-20f, -5.5f), 3), (new Vector2(20f, -5.5f), 3), (new Vector2(26f, -5.5f), 3), (new Vector2(36f, -5.5f), 20),
+                    (new Vector2(43f, -5.5f), 3), (new Vector2(50f, -5.5f), 3),
+                    // 天井の近く。
+                    (new Vector2(-47f, -3.8f), 3), (new Vector2(-41f, -3.8f), 3), (new Vector2(-33f, -3.8f), 3), (new Vector2(-27f, -3.8f), 3),
+                    (new Vector2(27f, -3.8f), 3), (new Vector2(33f, -3.8f), 3), (new Vector2(41f, -3.8f), 3), (new Vector2(47f, -3.8f), 3),
+                    // 水路の上と、水路の中（潜る。いちばん深い 20 枚は撃破の線の近く）。
+                    (new Vector2(0f, -9.3f), 20), (new Vector2(-6f, -9.6f), 3), (new Vector2(6f, -9.6f), 3),
+                    (new Vector2(-10f, -13.5f), 20), (new Vector2(10f, -13.5f), 20), (new Vector2(0f, -15.5f), 20),
                 },
                 Jackpots = new[]
                 {

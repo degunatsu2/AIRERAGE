@@ -28,10 +28,12 @@ namespace Airerage.Editor.Stages
         {
             Vector2 size = zone.Size;
             float half = Mathf.Min(0.42f, size.x * 0.5f - 0.05f);
-            // 手すりと足掛けは白く光らせる（2026-12-01 の要望: 梯子が背景に溶けて、使える物に見えない。どのステージの梯子も同じ合図に
-            // する）。継ぎ目と留め具は、からくり屋敷の隠し梯子は黒い鉄、ほかは錆。
+            // 素材は元の鉄（からくり屋敷の隠し梯子は木）のまま、縁をぼかした淡い白い光で覆う（2026-12-01 の 2 回目の要望: 前回の白く光る
+            // 素材をやめた。梯子が背景に溶けず、使える物に見えるように）。継ぎ目と留め具は、からくり屋敷は黒い鉄、ほかは錆。
             bool wooden = StageIdOf(decor) == "Yashiki";
-            Material steel = decor.Unlit("LadderGlow", wooden ? new Color(1.35f, 1.25f, 1.05f) : new Color(1.35f, 1.38f, 1.42f));
+            Material steel = wooden ? decor.Lit("LadderWood", new Color(0.46f, 0.32f, 0.2f)) : decor.Lit("LadderSteel", new Color(0.55f, 0.56f, 0.58f));
+            steel.SetFloat("_Metallic", wooden ? 0f : 0.75f);
+            steel.SetFloat("_Smoothness", wooden ? 0.25f : 0.5f);
             Material rust = wooden ? decor.Lit("LadderIron", new Color(0.12f, 0.11f, 0.1f)) : decor.Lit("LadderRust", new Color(0.42f, 0.26f, 0.16f));
             var batch = new TerrainSculpt.BoxBatch(2);
             foreach (float side in new[] { -half, half })
@@ -59,6 +61,31 @@ namespace Airerage.Editor.Stages
             ladder.transform.SetParent(parent, false);
             ladder.transform.localPosition = new Vector3(0f, 0f, 0.55f);
             ladder.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            // 淡い白い光: 手すりと足掛けに沿った、縁のぼけた光の帯（Airerage/GlowLine。幅の真ん中ほど明るく縁へ消える）と、梯子の全体を
+            // 包むさらに淡い光。梯子の少し手前に重ねる（光なので影は落とさない）。材質は前回の白く光る素材の名前を使い回す。
+            var strips = new List<(Vector3, Vector3, float, Color)>();
+            float bottom = -size.y * 0.5f;
+            float top = size.y * 0.5f;
+            strips.Add((new Vector3(0f, bottom, 0f), new Vector3(0f, top, 0f), half * 2f + 1.1f, new Color(1f, 1f, 1f, 0.05f)));
+            foreach (float side in new[] { -half, half })
+            {
+                strips.Add((new Vector3(side, bottom, 0f), new Vector3(side, top, 0f), 0.36f, new Color(1f, 1f, 1f, 0.08f)));
+            }
+            for (float y = bottom + 0.3f; y < top - 0.15f; y += 0.3f)
+            {
+                strips.Add((new Vector3(-half - 0.04f, y, 0f), new Vector3(half + 0.04f, y, 0f), 0.18f, new Color(1f, 1f, 1f, 0.06f)));
+            }
+            Material haloMaterial = SandboxWireSceneBuilder.LoadOrCreateShaderMaterial("LadderGlowGlow", "Airerage/GlowLine", m =>
+            {
+                m.SetFloat("_Intensity", 0.8f);
+                m.SetFloat("_Core", 0.25f);
+            }, decor.Folder);
+            Mesh haloMesh = ProceduralMesh.GlowStrips(StageIdOf(decor), "LadderHalo_" + zone.Name, strips);
+            GameObject halo = ProceduralMesh.Place("LadderHalo", ladder.transform, haloMesh, new Vector3(0f, 0f, -0.12f), Quaternion.identity, Vector3.one,
+                haloMaterial);
+            MeshRenderer haloRenderer = halo.GetComponent<MeshRenderer>();
+            haloRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            haloRenderer.receiveShadows = false;
             return ladder;
         }
 
@@ -255,11 +282,14 @@ namespace Airerage.Editor.Stages
             body.SetFloat("_WaveHeight", 0.32f);
             body.SetFloat("_FoamWidth", 0.3f);
             body.SetColor("_FoamColor", new Color(0.92f, 0.9f, 0.82f));
+            // 放流の水は、ほかの水（水路の水面など）より後に描く（透明な物の並べ替えで、水路の水面が濁流の手前に透けて見えないように）。
+            body.renderQueue = (int)RenderQueue.Transparent + 10;
             Material surfaceMaterial = decor.Water($"Water{zone.Name}Surface", shallow, deep, false, top, false);
             surfaceMaterial.SetFloat("_RippleScale", 0.8f);
             surfaceMaterial.SetFloat("_Glint", 0.3f);
             surfaceMaterial.SetColor("_SkyColor", new Color(0.3f, 0.28f, 0.22f));
             surfaceMaterial.SetColor("_HorizonColor", new Color(0.5f, 0.46f, 0.36f));
+            surfaceMaterial.renderQueue = (int)RenderQueue.Transparent + 10;
             Vector3 center = root.position;
             // 手前の面: 床から水面まで（ローカルの y は範囲の真ん中から）。水路の上だけ、範囲の底まで。
             float bottomLocal = floor - 0.25f - center.y;
@@ -267,7 +297,8 @@ namespace Airerage.Editor.Stages
             GameObject frontFace = decor.Quad("FloodFront", rig, new Vector3(0f, (bottomLocal + topLocal) * 0.5f, front), new Vector2(width, topLocal - bottomLocal), body);
             if (zone.FloodDeepX.y > zone.FloodDeepX.x)
             {
-                float deepBottom = zone.Center.y - zone.Size.y * 0.5f - center.y;
+                // 深い所（水路の上）は、水路の水の手前の面と同じく、範囲の底のさらに 30m 下まで（水路の水と放流の水の境目を見せない）。
+                float deepBottom = zone.Center.y - zone.Size.y * 0.5f - 30f - center.y;
                 GameObject channel = decor.Quad("FloodFrontDeep", frontFace.transform, Vector3.zero, Vector2.one, body);
                 channel.transform.SetParent(rig, false);
                 float deepWidth = zone.FloodDeepX.y - zone.FloodDeepX.x;
