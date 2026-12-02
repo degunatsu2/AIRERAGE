@@ -24,19 +24,19 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _RockNormal:
-        m_Texture: {fileID: 2800000, guid: ef541ec8955bb791ea3e7601c76cd1fa, type: 3}
+        m_Texture: {fileID: 2800000, guid: 307e64d9d8d051632be9f9eb01503419, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _RockTex:
-        m_Texture: {fileID: 2800000, guid: a72111b35d6493f58908515acb200df3, type: 3}
+        m_Texture: {fileID: 2800000, guid: d392e6b972931322aa7c9364e0f0b877, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TopNormal:
-        m_Texture: {fileID: 2800000, guid: ef541ec8955bb791ea3e7601c76cd1fa, type: 3}
+        m_Texture: {fileID: 2800000, guid: 5e19a9b0538e5d80198b54725d15f000, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TopTex:
-        m_Texture: {fileID: 2800000, guid: a72111b35d6493f58908515acb200df3, type: 3}
+        m_Texture: {fileID: 2800000, guid: 0f47c28179c8827409e6bc47ce0ea607, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -47,18 +47,19 @@ Material:
     - _GlowHeight: -100
     - _NoiseScale: 0.2
     - _NormalStrength: 0.6
-    - _RockTexGain: 8.9
+    - _PhotoColor: 0
+    - _RockTexGain: 6.2
     - _Strata: 0
     - _TexScale: 0.2
     - _TexStrength: 0.65
     - _TopAmount: 1
     - _TopHeight: -1000
     - _TopSlope: 0.6
-    - _TopTexGain: 8.9
+    - _TopTexGain: 7.8
     m_Colors:
     - _GlowColor: {r: 0, g: 0, b: 0, a: 1}
     - _RockColor: {r: 0.4, g: 0.28, b: 0.17, a: 1}
     - _RockDark: {r: 0.24000001, g: 0.16800001, b: 0.102000006, a: 0.6}
-    - _TopColor: {r: 0.72, g: 0.42, b: 0.18, a: 1}
+    - _TopColor: {r: 0.62, g: 0.38, b: 0.18, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

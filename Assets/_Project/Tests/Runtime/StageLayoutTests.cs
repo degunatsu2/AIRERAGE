@@ -373,13 +373,10 @@ namespace Airerage.Runtime.Tests
             // 左右の撃破の線は、いちばん外の地形から 10m 以上、コインから 6m 以上離す（ユーザーの要望、2026-10-19）。
             // 陸上競技場のトラックは、撃破の線の外まで地続き（下へ落ちず、左右へ押し出して撃破する。ユーザーの案、2026-10-26）。
             // 路地裏の通りと下水道も、撃破の線の外まで地続き（放流で流されると撃破される。2026-12-01 の要望）。
-            // 秋の森の地面も、撃破の線の外まで地続き（底が見えないように。2026-12-02 の要望）。
             string[] alleyRuns = { "StreetWest", "StreetEast", "SewerWalkWest", "SewerWalkEast" };
-            string[] forestRuns = { "GroundWest", "GroundEast" };
             var boxes = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
                 .Where(b => !(stage == "Stage_Stadium" && b.name == "Track"))
-                .Where(b => !(stage == "Stage_Alley" && alleyRuns.Contains(b.name)))
-                .Where(b => !(stage == "Stage_Forest" && forestRuns.Contains(b.name))).ToArray();
+                .Where(b => !(stage == "Stage_Alley" && alleyRuns.Contains(b.name))).ToArray();
             float left = boxes.Min(b => b.bounds.min.x);
             float right = boxes.Max(b => b.bounds.max.x);
             Assert.That(left - _bounds.MinX, Is.GreaterThanOrEqualTo(10f), "左の撃破の線が地形に近い");
@@ -581,7 +578,7 @@ namespace Airerage.Runtime.Tests
             }
             if (stage == "Stage_Forest")
             {
-                // 秋の森は、川のほかのギミックを消し、巨大な木とゲートウェイと森の動物にした（2026-12-02 の要望。Forest_* のテスト）。
+                // 秋の森は、川のほかのギミックを消し、巨大な木とロープウェイと森の動物にした（2026-12-02 の要望。Forest_* のテスト）。
                 Assert.That(Object.FindObjectsByType<Airerage.Runtime.Presentation.StageZoneView>(FindObjectsSortMode.None).Length, Is.EqualTo(_zones.Count),
                     "見た目のないギミックがある");
                 return;
@@ -954,7 +951,7 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
-        public void Forest_HasTheAnimals_AndTheGatewayCanBeWalkedUpToTheTree()
+        public void Forest_HasTheAnimals_TwoOppositeRopeways_ASolidCrown_AndCliffs()
         {
             Open("Stage_Forest");
             // 森の動物（カワウソ・鹿・鳥）が 1 匹ずつ、同じ予定で出る。
@@ -963,20 +960,38 @@ namespace Airerage.Runtime.Tests
                 Assert.That(_traps.Count(t => t.Kind == kind), Is.EqualTo(1), $"{kind} がいない");
             }
             Assert.That(_traps.Where(t => t.IsAnimal).Select(t => t.Schedule.Slot).Distinct().Count(), Is.EqualTo(3), "動物の出番の番号が重なる");
-            // ゲートウェイは段で、右の地面から歩いて巨大な木の上の床まで上れる。
-            Assert.That(Object.FindObjectsByType<StairStep>(FindObjectsSortMode.None).Length, Is.GreaterThanOrEqualTo(80), "ゲートウェイの段がない");
-            SimWorld world = World(new NVector3(34f, CharacterHalf.Y + 0.01f, 0f));
+            // ロープウェイ（2026-12-02 の 2 回目の要望: 吊り橋の代わり）: アンカーのある搬器が 2 基。木の上の右と右の地面の上を往復し、
+            // 上りと下りが逆（片方が上の端にいるとき、もう片方は下の端）。
+            StagePlatform[] ropeways = _platforms.Where(p => p.HasAnchor).ToArray();
+            Assert.That(ropeways.Length, Is.EqualTo(2), "ロープウェイの搬器が 2 基ない");
+            Assert.That(ropeways[1].Period, Is.EqualTo(ropeways[0].Period));
+            int period = ropeways[0].Period;
+            int top = 0;
             float highest = float.MinValue;
-            for (int t = 0; t < 60 * 7; t++)
+            for (int tick = 0; tick < period; tick++)
             {
-                Step(world, 1, PlayerInput.FromAxes(-1f, 0f, InputButtons.None));
-                CharacterState state = world.GetState(0);
-                if (state.Position.X < -20f)
+                Assert.That(ropeways[0].TryGetCenter(tick, 0, out System.Numerics.Vector2 a), Is.True);
+                if (a.Y > highest)
                 {
-                    highest = System.MathF.Max(highest, state.Position.Y - CharacterHalf.Y);
+                    highest = a.Y;
+                    top = tick;
                 }
             }
-            Assert.That(highest, Is.GreaterThan(20.9f), "ゲートウェイを歩いて木の上の床まで上れない");
+            ropeways[0].TryGetCenter(top, 0, out System.Numerics.Vector2 upper);
+            ropeways[1].TryGetCenter(top, 0, out System.Numerics.Vector2 lower);
+            Assert.That(upper.X, Is.LessThan(-15f), "上の端が巨大な木の右にない");
+            Assert.That(upper.Y, Is.GreaterThan(23f), "上の端が木の上の床より上にない");
+            Assert.That(lower.X, Is.GreaterThan(30f), "片方が上の端にいるとき、もう片方が下の端にいない（上りと下りが逆でない）");
+            Assert.That(lower.Y, Is.LessThan(10f), "下の端が右の地面に近くない");
+            // 樹冠は通れない（当たりがある）。
+            Assert.That(_terrain.IsOverlapping(new NVector3(-35f, 33f, 0f), CharacterHalf), Is.True, "樹冠の真ん中を通れる");
+            Assert.That(_terrain.IsOverlapping(new NVector3(-47f, 33f, 0f), CharacterHalf), Is.True, "樹冠の左を通れる");
+            Assert.That(_terrain.IsOverlapping(new NVector3(-19f, 33f, 0f), CharacterHalf), Is.True, "樹冠の右を通れる");
+            // 地面は左右ともステージの中の崖で終わり、下へ深く続く（下を通れない。2026-12-02 の 2 回目の要望）。
+            Assert.That(_terrain.IsOverlapping(new NVector3(-30f, -9f, 0f), CharacterHalf), Is.True, "左の地面の下を通れる");
+            Assert.That(_terrain.IsOverlapping(new NVector3(30f, -9f, 0f), CharacterHalf), Is.True, "右の地面の下を通れる");
+            Assert.That(_terrain.IsOverlapping(new NVector3(-55f, -3f, 0f), CharacterHalf), Is.False, "左の崖の外に地面がある");
+            Assert.That(_terrain.IsOverlapping(new NVector3(55f, -3f, 0f), CharacterHalf), Is.False, "右の崖の外に地面がある");
         }
 
         [Test]

@@ -271,6 +271,12 @@ namespace Airerage.Runtime.Audio
         /// 下水道の放流（路地裏。2026-12-01 の要望）: 一気に流れ込む水のごう音（低いうなりと、濁流が壁と梯子に当たって砕ける音）。
         /// </summary>
         FloodRoar,
+
+        /// <summary>
+        /// 秋の森の動物が出てきた（2026-12-02 の 2 回目の要望: 特殊な通知音）。木の拍子木のような 2 つの乾いた打音、森の鳥のさえずり
+        /// （速く上がる短い 3 声）、明るい五音の笛の動機（レ・ミ・ラ）。ほかの告知音（拠点の呼び鈴・ホットエリア）と聞き分けられるように。
+        /// </summary>
+        AnimalNotice,
     }
 
     /// <summary>
@@ -1004,6 +1010,32 @@ namespace Airerage.Runtime.Audio
                         AddNoise(b, r, rng, 0.4f + i * 0.55f, 0.25f, 0.22f, 0.02f, 0.18f, 4800f, 2600f, 900f);
                     }
                     ApplyTremolo(b, r, 7f, 0.18f);
+                    break;
+                case SoundId.AnimalNotice:
+                    b = new float[Samples(1.25f, r)];
+                    // 木の打音 2 つ（乾いた高いノイズと、木の胴の短い響き）。
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float at = k * 0.13f;
+                        AddNoise(b, r, rng, at, 0.025f, 0.42f, 0.0005f, 0.01f, 6500f, 2500f, 1500f);
+                        AddTone(b, r, at, 0.12f, k == 0 ? 980f : 1180f, k == 0 ? 940f : 1130f, Wave.Triangle, 0.3f, 0.001f, 0.05f);
+                    }
+                    // 笛の動機（三角波に少し正弦波を重ねて柔らかく）。
+                    int[] motif = { 86, 88, 93 };
+                    for (int k = 0; k < motif.Length; k++)
+                    {
+                        float at = 0.3f + k * 0.13f;
+                        float f = NoteFrequency(motif[k]);
+                        float length = k == motif.Length - 1 ? 0.5f : 0.14f;
+                        AddTone(b, r, at, length, f, f, Wave.Triangle, 0.2f, 0.01f, k == motif.Length - 1 ? 0.3f : 0.06f);
+                        AddTone(b, r, at, length, f * 2f, f * 2f, Wave.Sine, 0.05f, 0.01f, 0.05f);
+                    }
+                    // 鳥のさえずり（短く速く上がる 3 声）。
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float at = 0.78f + k * 0.075f;
+                        AddTone(b, r, at, 0.05f, 2700f + k * 180f, 3900f + k * 220f, Wave.Sine, 0.13f, 0.003f, 0.025f);
+                    }
                     break;
                 case SoundId.BambooClack:
                     // 竹が石を打つ: ごく短い乾いた打音（高いノイズ）と、中が空の竹の響き（約 820 Hz と、少しずれた倍音）。0.22 秒後に

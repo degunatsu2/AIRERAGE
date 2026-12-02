@@ -61,6 +61,15 @@ namespace Airerage.Editor.Stages
         /// <summary>色の明るさの倍率（粒の色は 1 までなので、光らせる粒はここで明るくする。仕上げのにじみが出る）。</summary>
         public float Intensity = 1f;
 
+        /// <summary>粒の材質を差し替える（秋の森の舞い散る葉: 葉の絵の Airerage/Foliage。null なら Airerage/SoftParticle）。</summary>
+        public Material CustomMaterial;
+
+        /// <summary>差し替えた材質の絵を SheetTiles × SheetTiles に分けて、粒ごとにどれか 1 つを使う（0 なら分けない）。</summary>
+        public int SheetTiles;
+
+        /// <summary>寿命の間の大きさの変わり方（null なら GrowFrom → GrowTo）。</summary>
+        public AnimationCurve SizeCurve;
+
         /// <summary>粒の色の変化を作る（色と、その時の透明度。どちらも生まれた時 0 → 消える時 1 の位置）。</summary>
         public static Gradient Ramp((Color Color, float At)[] colors, (float Alpha, float At)[] alphas)
         {
@@ -168,7 +177,13 @@ namespace Airerage.Editor.Stages
                 color.enabled = true;
                 color.color = Colors;
             }
-            if (!Mathf.Approximately(GrowFrom, 1f) || !Mathf.Approximately(GrowTo, 1f))
+            if (SizeCurve != null)
+            {
+                ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
+                size.enabled = true;
+                size.size = new ParticleSystem.MinMaxCurve(1f, SizeCurve);
+            }
+            else if (!Mathf.Approximately(GrowFrom, 1f) || !Mathf.Approximately(GrowTo, 1f))
             {
                 ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
                 size.enabled = true;
@@ -190,7 +205,18 @@ namespace Airerage.Editor.Stages
                 rotation.z = new ParticleSystem.MinMaxCurve(-Spin * Mathf.Deg2Rad, Spin * Mathf.Deg2Rad);
             }
             var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = Material(folder);
+            renderer.sharedMaterial = CustomMaterial != null ? CustomMaterial : Material(folder);
+            if (SheetTiles > 1)
+            {
+                ParticleSystem.TextureSheetAnimationModule sheet = system.textureSheetAnimation;
+                sheet.enabled = true;
+                sheet.numTilesX = SheetTiles;
+                sheet.numTilesY = SheetTiles;
+                sheet.animation = ParticleSystemAnimationType.WholeSheet;
+                // 絵は動かさず、粒ごとに 1 つを選ぶ。
+                sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+                sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, SheetTiles * SheetTiles - 0.01f);
+            }
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             if (Stretch > 0f)

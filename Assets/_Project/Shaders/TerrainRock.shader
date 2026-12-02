@@ -5,7 +5,8 @@
 //   光（溶岩）: _GlowHeight より低い所ほど _GlowColor で光り、割れ目の筋（_Cracks）も光る。
 //   写真の絵（2026-11-19 の要望: 地面の写真の絵。Poly Haven の CC0 の絵）: 岩と上の色の部分に、世界の位置から三方向に投影した
 //   絵（_RockTex・_TopTex と法線の絵）を重ねる。色は台本の色のまま、絵は明暗と凹凸の細かさだけを足す（_TexGain は絵の平均の
-//   明るさの逆数。_TexStrength 0 なら絵を使わない）。
+//   明るさの逆数。_TexStrength 0 なら絵を使わない）。_PhotoColor を 1 にすると、絵の色合いも使う（秋の森の樹皮と落ち葉。
+//   2026-12-02。台本の色は全体の色味になる）。
 // 光は主の光と環境光。影を受ける（影は落とさない。遠くの物なので）。霧に溶ける。
 Shader "Airerage/TerrainRock"
 {
@@ -33,6 +34,7 @@ Shader "Airerage/TerrainRock"
         _TexScale ("Photo repeats per meter", Float) = 0.25
         _TexStrength ("Photo strength", Range(0, 1)) = 0
         _NormalStrength ("Photo normal strength", Range(0, 1)) = 0
+        _PhotoColor ("Use the photo's own colors", Range(0, 1)) = 0
     }
 
     SubShader
@@ -60,6 +62,7 @@ Shader "Airerage/TerrainRock"
             half _TopTexGain;
             float _TexScale;
             half _TexStrength;
+            half _PhotoColor;
             half _NormalStrength;
         CBUFFER_END
         ENDHLSL
@@ -201,9 +204,11 @@ Shader "Airerage/TerrainRock"
                 {
                     half3 rockPhoto = TriColor(TEXTURE2D_ARGS(_RockTex, sampler_RockTex), uvw, w) * _RockTexGain;
                     half3 topPhoto = TriColor(TEXTURE2D_ARGS(_TopTex, sampler_TopTex), uvw, w) * _TopTexGain;
-                    // 絵の色合いは捨て、明るさの変化だけを掛ける（台本の色を保つ）。
-                    rock *= lerp(1.0, dot(rockPhoto, half3(0.3, 0.5, 0.2)), _TexStrength);
-                    topColor *= lerp(1.0, dot(topPhoto, half3(0.3, 0.5, 0.2)), _TexStrength);
+                    // ふだんは絵の色合いは捨て、明るさの変化だけを掛ける（台本の色を保つ）。_PhotoColor で絵の色合いも使う。
+                    half3 rockShade = lerp(dot(rockPhoto, half3(0.3, 0.5, 0.2)).xxx, rockPhoto, _PhotoColor);
+                    half3 topShade = lerp(dot(topPhoto, half3(0.3, 0.5, 0.2)).xxx, topPhoto, _PhotoColor);
+                    rock *= lerp(1.0, rockShade, _TexStrength);
+                    topColor *= lerp(1.0, topShade, _TexStrength);
                 }
                 if (_NormalStrength > 0.0)
                 {

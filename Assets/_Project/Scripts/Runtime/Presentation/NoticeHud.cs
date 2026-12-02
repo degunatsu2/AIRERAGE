@@ -83,6 +83,8 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private float _bandSeconds = 2.6f;
         [SerializeField] private Color _bankColor = new Color(0.31f, 0.84f, 1f);
         [SerializeField] private Color _hotColor = new Color(1f, 0.55f, 0.15f);
+        [Tooltip("森の動物の札の色（秋の森。2026-12-02）")]
+        [SerializeField] private Color _animalColor = new Color(0.98f, 0.62f, 0.2f);
 
         // 出した順（新しい札が後ろ）。
         private readonly List<Chip> _chips = new List<Chip>();
@@ -92,6 +94,7 @@ namespace Airerage.Runtime.Presentation
         private readonly List<float> _presences = new List<float>();
         private readonly Dictionary<int, Texture2D[]> _shapes = new Dictionary<int, Texture2D[]>();
         private ISimulationFeed _feed;
+        private GameAudio _audio;
         private MatchRules _rules;
         private int _lastTick = -1;
         private GUIStyle _title;
@@ -202,6 +205,24 @@ namespace Airerage.Runtime.Presentation
         /// <summary>抜けた人の札を出した回数（テスト用）。</summary>
         public int LeftChipsShown { get; private set; }
 
+        /// <summary>森の動物の札を出した回数（出てきた回数。テスト用）。</summary>
+        public int AnimalNotices { get; private set; }
+
+        /// <summary>今出ている札の見出しと秒数（テスト用。例: OTTER 10）。</summary>
+        public IEnumerable<string> ChipTexts
+        {
+            get
+            {
+                foreach (Chip chip in _chips)
+                {
+                    if (chip.Active)
+                    {
+                        yield return chip.Seconds >= 0 ? $"{chip.Title} {chip.Seconds}" : chip.Title;
+                    }
+                }
+            }
+        }
+
         private void Awake()
         {
             _feed = _source as ISimulationFeed;
@@ -251,6 +272,7 @@ namespace Airerage.Runtime.Presentation
                     UpdateBankChip(rules, tick);
                     UpdateJackpotChip(rules, tick);
                     UpdateHotAreaChip(rules, tick);
+                    UpdateAnimalChips(rules, tick);
                 }
                 WatchCharacters();
                 _lastTick = tick;
@@ -348,6 +370,56 @@ namespace Airerage.Runtime.Presentation
             }
             Chip chip = Show("hot", "HOT AREA", false, _hotColor);
             chip.Seconds = Seconds(ticksUntil);
+        }
+
+        // 秋の森の動物（2026-12-02 の 2 回目の要望）: 出ている間「名前 残りの秒数」の札（例: OTTER 10）。出てきた瞬間に専用の告知音。
+        private void UpdateAnimalChips(MatchRules rules, int tick)
+        {
+            IReadOnlyList<StageTrap> traps = _feed.Traps;
+            if (traps == null)
+            {
+                return;
+            }
+            for (int i = 0; i < traps.Count; i++)
+            {
+                StageTrap trap = traps[i];
+                if (!trap.IsAnimal || !trap.TryGetAnimalEvent(tick, rules.Seed, out int age, out _))
+                {
+                    continue;
+                }
+                string key = "animal" + i;
+                bool shown = false;
+                foreach (Chip c in _chips)
+                {
+                    shown |= c.Key == key && c.Active;
+                }
+                Chip chip = Show(key, AnimalName(trap.Kind), false, _animalColor);
+                chip.Seconds = Seconds(trap.EventTicks - age);
+                if (!shown)
+                {
+                    AnimalNotices++;
+                    if (_audio == null)
+                    {
+                        _audio = FindFirstObjectByType<GameAudio>();
+                    }
+                    if (_audio != null)
+                    {
+                        _audio.Play(SoundId.AnimalNotice, 0.9f);
+                    }
+                }
+            }
+        }
+
+        /// <summary>動物の札の名前（英字。札はどの言語でも英字の見出し）。</summary>
+        public static string AnimalName(StageTrapKind kind)
+        {
+            switch (kind)
+            {
+                case StageTrapKind.Otter: return "OTTER";
+                case StageTrapKind.Deer: return "DEER";
+                case StageTrapKind.Bird: return "HERON";
+                default: return kind.ToString().ToUpperInvariant();
+            }
         }
 
         // 前のフレームの様子を、今の様子で取り直す（試合が変わった・人数が変わったとき。前からの撃破や抜けた人は出さない）。

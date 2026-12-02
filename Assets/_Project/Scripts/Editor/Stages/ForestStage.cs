@@ -10,9 +10,10 @@ namespace Airerage.Editor.Stages
     /// - 川のほかのギミックと、地面のほかの足場はすべて消した。
     /// - 左に中をくりぬいた巨大な木のアスレチック（下の両端・中ほどの左・上の右に穴。中ほどと上は枝がバルコニーのような足場。中には
     ///   登るための節〈こぶ〉の足場）。木の皮にはワイヤーがつながる。
-    /// - 木の上の右のバルコニーから、ステージの右の地面へ斜めに下りるゲートウェイ（吊り橋の渡り板。当たりは歩いて上り下りできる段
-    ///   〈StairStep〉。コインはゲートウェイの道筋に沿って）。
-    /// - 地面はステージの外まで、下も深くまで続く（底が見えない）。
+    /// - 木の上の右のバルコニーとステージの右を斜めに結ぶロープウェイ（2026-12-02 の 2 回目の要望で吊り橋から変えた）: 2 本の綱を、
+    ///   アンカーの付いた搬器が上り下りする（埠頭の動くボラードと同じ動く足場のアンカー。2 基は上りと下りが逆の周期）。コインは綱の下に沿って。
+    /// - 樹冠は幹に釣り合う大きさで、当たりがある（通れない。ワイヤーがつながる）。
+    /// - 地面は左右ともステージの中の崖で終わり、下へ深く続く（下を通れない。2026-12-02 の 2 回目の要望）。
     /// - 森の動物（不定期に 1 匹ずつ。StageTrapKind.Otter・Deer・Bird）: 川から跳び出して川の中の石で木の実を投げるカワウソ、奥の森から
     ///   出てきて跳ね回る鹿（当たると吹き飛ぶ）、ステージの外から外へ横切るアオサギ（足から下げたアクセサリがアンカー）。
     /// </summary>
@@ -20,7 +21,9 @@ namespace Airerage.Editor.Stages
     {
         private const float WaterSurface = -2.5f;
         private const float KnockoutBottom = -10f;
-        private const float GroundReach = 80f;
+        // 地面の外の端（崖）と、下の深さ。
+        private const float GroundEdge = 50f;
+        private const float GroundDepth = -60f;
 
         // 巨大な木（外の幅 x −44〜−26、壁の厚さ 2.4m。下の両端の穴は高さ 4.2m、中ほどの左の穴は y 12〜16.2、上の右の穴は y 21〜25.2）。
         internal const float TreeLeft = -44f;
@@ -34,15 +37,27 @@ namespace Airerage.Editor.Stages
         internal const float TopFloor = 21f;
         internal const float TopHoleTop = 25.2f;
 
-        // ゲートウェイ（木の上の右のバルコニーの端 x −19.5・高さ 21 から、右の地面 x 30 まで。段の高さ 0.25m）。
-        internal const float GatewayFromX = -19.5f;
-        internal const float GatewayToX = 30f;
-        internal const float StepRise = 0.25f;
-        internal const int GatewaySteps = 83;
-        internal static float StepRun => (GatewayToX - GatewayFromX) / (GatewaySteps + 1);
+        // 右のバルコニーの右の端。
+        internal const float BalconyEnd = -19.5f;
 
-        /// <summary>ゲートウェイの x の所の床の高さ（段の上の面のならした高さ）。</summary>
-        internal static float GatewayDeck(float x) => TopFloor - (x - GatewayFromX) / StepRun * StepRise;
+        // 樹冠（幹の上の、広がった葉の塊。当たりの箱は 2 段: 下の段 x −50〜−16・y 30〜36.5、上の段 x −42〜−24・y 36.5〜38.5。上の撃破の線
+        // 〈y 46〉に近づきすぎないよう、上に立って 2 段跳びしても頭が出ない高さに抑えた）。
+        internal const float CrownLeft = -50f;
+        internal const float CrownRight = -16f;
+        internal const float CrownBottom = 30f;
+        internal const float CrownMid = 36.5f;
+        internal const float CrownTopLeft = -42f;
+        internal const float CrownTopRight = -24f;
+        internal const float CrownTop = 38.5f;
+
+        // ロープウェイ（上の端の搬器のアンカー → 下の端。A の綱は B の綱の 2.5m 上。上り下りは 20 秒で 1 往復、両端で 2 秒止まる）。
+        internal static readonly Vector2 RopewayTopA = new Vector2(-17f, 26.5f);
+        internal static readonly Vector2 RopewayBottomA = new Vector2(38f, 9.5f);
+        internal static readonly Vector2 RopewayDrop = new Vector2(0f, -2.5f);
+        internal const float RopewayPeriod = 20f;
+
+        /// <summary>ロープウェイの A の綱の x の所のアンカーの高さ。</summary>
+        internal static float RopewayA(float x) => Mathf.Lerp(RopewayTopA.y, RopewayBottomA.y, (x - RopewayTopA.x) / (RopewayBottomA.x - RopewayTopA.x));
 
         // 川の中の石（カワウソが座る）。
         private const float RockTop = -1.8f;
@@ -75,9 +90,9 @@ namespace Airerage.Editor.Stages
 
             var terrain = new System.Collections.Generic.List<TerrainBox>
             {
-                // 地面（川の両岸。ステージの外まで、下も深く続く）。
-                new TerrainBox("GroundWest", -GroundReach, -40f, -10f, 0f),
-                new TerrainBox("GroundEast", 10f, -40f, GroundReach, 0f),
+                // 地面（川の両岸。左右はステージの中の崖で終わり、下へ深く続く。下を通れない）。
+                new TerrainBox("GroundWest", -GroundEdge, GroundDepth, -10f, 0f),
+                new TerrainBox("GroundEast", 10f, GroundDepth, GroundEdge, 0f),
                 // 川の中の石（カワウソが座る）。
                 new TerrainBox("OtterRock", -1.6f, -3.4f, 1.6f, RockTop),
                 // 巨大な木: 左右の壁（穴のところで分ける）と、てっぺんのふた。木の皮にワイヤーがつながる。
@@ -94,22 +109,18 @@ namespace Airerage.Editor.Stages
                 new TerrainBox("TopFloor", -36f, TopFloor - 0.7f, TreeRight - Wall, TopFloor, attachable: true),
                 // 枝のバルコニー（中ほどの左、上の右）。右のバルコニーはゲートウェイの段とつながる（段として歩いて上がれる）。
                 new TerrainBox("BranchWest", -49.8f, MidFloor - 0.6f, TreeLeft, MidFloor, attachable: true),
-                new TerrainBox("BranchEast", TreeRight, TopFloor - 0.6f, GatewayFromX, TopFloor, attachable: true, step: true),
+                new TerrainBox("BranchEast", TreeRight, TopFloor - 0.6f, BalconyEnd, TopFloor, attachable: true),
+                // 樹冠（葉と枝の塊。当たりがあり、ワイヤーがつながる）。
+                new TerrainBox("CrownLower", CrownLeft, CrownBottom, CrownRight, CrownMid, attachable: true),
+                new TerrainBox("CrownUpper", CrownTopLeft, CrownMid, CrownTopRight, CrownTop, attachable: true),
             };
-            // ゲートウェイの段（83 段。上の面は 20.75 から 0.25 まで 0.25m ずつ下がる）。
-            for (int i = 0; i < GatewaySteps; i++)
-            {
-                float top = TopFloor - (i + 1) * StepRise;
-                float x0 = GatewayFromX + i * StepRun;
-                terrain.Add(new TerrainBox($"Gateway{i:00}", x0, top - 0.35f, x0 + StepRun, top, step: true));
-            }
 
             return new StageLayout
             {
                 Id = "Forest",
                 DisplayName = "AUTUMN WOODS",
-                Description = "Climb the great hollow tree, cross the gateway over the river, and watch out for the forest animals.",
-                DescriptionJa = "くりぬかれた巨大な木を登り、川の上のゲートウェイを渡れ。森の動物たちに気をつけて。",
+                Description = "Climb the great hollow tree, ride the ropeway over the river, and watch out for the forest animals.",
+                DescriptionJa = "くりぬかれた巨大な木を登り、川の上のロープウェイに乗れ。森の動物たちに気をつけて。",
                 Color = new Color(0.95f, 0.5f, 0.18f),
                 Terrain = terrain.ToArray(),
                 Anchors = new[]
@@ -127,15 +138,16 @@ namespace Airerage.Editor.Stages
                         Vector2.zero, 5f, 24f),
                 },
                 Traps = Animals(),
+                Platforms = new[] { Ropeway("RopewayA", Vector2.zero, 0f), Ropeway("RopewayB", RopewayDrop, RopewayPeriod * 0.5f) },
                 Coins = Coins(),
                 Jackpots = new[]
                 {
-                    new Vector2(0f, 6f), new Vector2(24f, 14f), new Vector2(-12f, 28f), new Vector2(-35f, 39f), new Vector2(46f, 24f), new Vector2(-52f, 30f),
+                    new Vector2(0f, 6f), new Vector2(24f, 14f), new Vector2(-12f, 28f), new Vector2(-33f, 43f), new Vector2(46f, 24f), new Vector2(-54f, 26f),
                 },
                 Banks = new[]
                 {
                     new Vector2(-38f, 1.4f), new Vector2(-46.5f, MidFloor + 1.4f), new Vector2(-31.5f, TopFloor + 1.4f), new Vector2(-15f, 1.4f),
-                    new Vector2(0f, RockTop + 1.4f), new Vector2(14f, 1.4f), new Vector2(38f, 1.4f), new Vector2(-38f, CapTop + 1.6f),
+                    new Vector2(0f, RockTop + 1.4f), new Vector2(14f, 1.4f), new Vector2(38f, 1.4f), new Vector2(-37f, CrownTop + 1.4f),
                 },
                 Spawns = new[]
                 {
@@ -148,14 +160,14 @@ namespace Airerage.Editor.Stages
             };
         }
 
-        // コイン（合計 345 枚。ゲートウェイの道筋に 3 枚を 8 つ、木の中と枝、川の中、高い所に赤い 20 枚）。
+        // コイン（ロープウェイの綱の下に沿って 3 枚を 8 つ、木の中と枝と樹冠の上、川の中、高い所に赤い 20 枚）。
         private static (Vector2, int)[] Coins()
         {
             var coins = new System.Collections.Generic.List<(Vector2, int)>();
-            // ゲートウェイの道筋（床の 1.6m 上）。
-            foreach (float x in new[] { -15f, -9f, -3f, 3f, 9f, 15f, 21f, 27f })
+            // ロープウェイの道筋（A の綱のアンカーの 4.5m 下。搬器にぶら下がって通る所）。
+            foreach (float x in new[] { -12f, -5f, 2f, 9f, 16f, 23f, 30f, 36f })
             {
-                coins.Add((new Vector2(x, GatewayDeck(x) + 1.6f), 3));
+                coins.Add((new Vector2(x, RopewayA(x) - 4.5f), 3));
             }
             coins.AddRange(new (Vector2, int)[]
             {
@@ -163,7 +175,8 @@ namespace Airerage.Editor.Stages
                 (new Vector2(-35f, 1.5f), 3), (new Vector2(-30f, 5.6f), 3), (new Vector2(-40f, 9.6f), 3), (new Vector2(-37f, MidFloor + 1.5f), 3),
                 (new Vector2(-40f, 18f), 3), (new Vector2(-35f, TopFloor + 1.6f), 3), (new Vector2(-22.5f, TopFloor + 1.6f), 3),
                 (new Vector2(-49f, MidFloor + 1.6f), 20), (new Vector2(-38f, 26f), 20),
-                (new Vector2(-35f, CapTop + 1.6f), 20), (new Vector2(-42f, CapTop + 1.4f), 3), (new Vector2(-28f, CapTop + 1.4f), 3),
+                // 樹冠の上（上の段の上と、下の段の両肩）。
+                (new Vector2(-31f, CrownTop + 1.4f), 20), (new Vector2(-46f, CrownMid + 1.4f), 3), (new Vector2(-20f, CrownMid + 1.4f), 3),
                 // 地面。
                 (new Vector2(-53f, 1.5f), 3), (new Vector2(-17f, 1.5f), 3), (new Vector2(-12f, 1.5f), 1), (new Vector2(11f, 1.5f), 1),
                 (new Vector2(34f, 1.5f), 3), (new Vector2(42f, 1.5f), 3), (new Vector2(50f, 1.5f), 3), (new Vector2(-54f, 8f), 3),
@@ -171,7 +184,7 @@ namespace Airerage.Editor.Stages
                 (new Vector2(0f, 2.6f), 3), (new Vector2(-6f, -5.5f), 20), (new Vector2(6f, -5.5f), 20),
                 // 高い所。
                 (new Vector2(0f, 24f), 20), (new Vector2(-52f, 22f), 20), (new Vector2(52f, 22f), 20), (new Vector2(36f, 30f), 20),
-                (new Vector2(-46f, 40f), 20), (new Vector2(20f, 38f), 20), (new Vector2(-20f, 40f), 20),
+                (new Vector2(-46f, 41f), 20), (new Vector2(20f, 38f), 20), (new Vector2(-10f, 40f), 20),
                 (new Vector2(-12f, 32f), 3), (new Vector2(14f, 30f), 3), (new Vector2(30f, 12f), 3), (new Vector2(44f, 12f), 3),
                 (new Vector2(8f, 20f), 3), (new Vector2(-6f, 28f), 3), (new Vector2(24f, 24f), 3), (new Vector2(40f, 22f), 3),
                 (new Vector2(-48f, 28f), 3), (new Vector2(30f, 34f), 3),
@@ -196,19 +209,30 @@ namespace Airerage.Editor.Stages
             // 鹿: 右の地面（ゲートウェイの下りきった先）と、左の地面（巨大な木の下の穴をくぐる。木の中の節に当たらない低い跳ね）。
             var deer = TrapSpec.Deer("Deer", new[]
             {
-                new DonutCourseSpec("RightLoop", 1.8f, D(54f), D(49.5f), D(45f), D(40.5f), D(36f), D(36f), D(36f), D(40.5f), D(45f), D(49.5f), D(54f), D(54f)),
-                new DonutCourseSpec("RightOut", 1.6f, D(36f), D(40.5f), D(45f), D(49.5f), D(54f), D(54f), D(49.5f), D(45f), D(40.5f), D(36f), D(36f)),
-                new DonutCourseSpec("ThroughTree", 1.1f, D(-13f), D(-17.5f), D(-22f), D(-26.5f), D(-31f), D(-35.5f), D(-40f), D(-44.5f), D(-49f), D(-53.5f),
-                    D(-53.5f), D(-49f)),
-                new DonutCourseSpec("TreeBack", 1.1f, D(-53.5f), D(-49f), D(-44.5f), D(-40f), D(-35.5f), D(-31f), D(-26.5f), D(-22f), D(-17.5f), D(-13f),
+                new DonutCourseSpec("RightLoop", 1.8f, D(46f), D(41.5f), D(37f), D(32.5f), D(28f), D(28f), D(28f), D(32.5f), D(37f), D(41.5f), D(46f), D(46f)),
+                new DonutCourseSpec("RightOut", 1.6f, D(14f), D(18.5f), D(23f), D(27.5f), D(32f), D(36.5f), D(41f), D(45.5f), D(45.5f), D(41f), D(36.5f)),
+                new DonutCourseSpec("ThroughTree", 1.1f, D(-13f), D(-17.5f), D(-22f), D(-26.5f), D(-31f), D(-35.5f), D(-40f), D(-44.5f), D(-48f),
+                    D(-48f), D(-44.5f)),
+                new DonutCourseSpec("TreeBack", 1.1f, D(-48f), D(-44.5f), D(-40f), D(-35.5f), D(-31f), D(-26.5f), D(-22f), D(-17.5f), D(-13f),
                     D(-13f)),
             }, 1.5f, 1.5f, new Vector2(2f, 1.8f), 6, 18f).Scheduled(Period, Jitter, Phase, 1, 3);
-            // アオサギ: 3 つの高さのどれか。巨大な木の上は越えて飛ぶ。
-            var bird = TrapSpec.Bird("Heron", new[] { 24f, 28f, 32f }, 76f, 10f, 1f, new Vector2(TreeLeft - 1f, TreeRight + 1f), 41f)
+            // アオサギ: 3 つの高さのどれか。巨大な木の樹冠の上は越えて飛ぶ（アクセサリが樹冠の上の段より 0.7m 上）。
+            var bird = TrapSpec.Bird("Heron", new[] { 24f, 28f, 32f }, 76f, 10f, 1f, new Vector2(CrownLeft, CrownRight), CrownTop + 2f)
                 .Scheduled(Period, Jitter, Phase, 2, 3);
             return new[] { otter, deer, bird };
         }
 
         private static Vector2 D(float x) => new Vector2(x, DeerY);
+
+        // ロープウェイの搬器（上の端から下の端へ 8 秒で下り、2 秒止まり、8 秒で上り、2 秒止まる。drop は綱のずれ、phase は周期のずれ秒）。
+        // 搬器の真ん中がアンカー（埠頭の動くボラードと同じ。ワイヤーがつながり、一緒に運ばれる）。見た目は ForestDecor.RopewayCarrier。
+        private static PlatformSpec Ropeway(string name, Vector2 drop, float phase)
+        {
+            Vector2 span = RopewayBottomA - RopewayTopA;
+            return new PlatformSpec(name, RopewayTopA + drop, new Vector2(0.9f, 0.9f), true)
+                .Path(RopewayPeriod, (0f, Vector2.zero), (2f, Vector2.zero), (10f, span), (12f, span), (RopewayPeriod, Vector2.zero))
+                .Eased().Phase(phase).Anchor()
+                .Looks(ForestDecor.RopewayCarrier);
+        }
     }
 }

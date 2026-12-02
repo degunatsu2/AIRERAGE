@@ -61,6 +61,54 @@ namespace Airerage.PlayMode.Tests
         }
 
         [UnityTest]
+        public IEnumerator Notices_ForestAnimal_ShowsItsNameAndTheSecondsLeft()
+        {
+            // 秋の森の動物（2026-12-02 の 2 回目の要望）: 出ている間「名前 残りの秒数」の札（例: OTTER 10）。出てきたときに 1 回だけ告知する。
+            // アオサギが 30 ティック目から出てくる（900 ティックごと。動物は 1 匹だけ）。
+            var rules = new MatchRules { CountdownTicks = 0, DurationTicks = 3600 };
+            var terrain = new BoxTerrain().AddBox(-30f, -1f, 30f, 0f);
+            StageTrap heron = StageTrap.Bird(new[] { 8f }, 76f, 11f, 0.9f, new AnimalSchedule(900, 0, 870, 0, 1));
+            var world = new SimWorld(terrain, null, null, rules, new CoinSpawnPoint[0], new BankSpot[0], null, new[] { heron });
+            world.AddCharacter(new CharacterConfig(), new System.Numerics.Vector3(-5f, GroundY, 0f));
+
+            var root = new GameObject("NoticeHudAnimalTest");
+            root.SetActive(false);
+            var feed = root.AddComponent<TestFeed>();
+            feed.World = world;
+            var notices = root.AddComponent<NoticeHud>();
+            typeof(NoticeHud).GetField("_source", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(notices, feed);
+            root.SetActive(true);
+            try
+            {
+                int last = int.MaxValue;
+                while (world.Tick < 200)
+                {
+                    yield return null;
+                    string chip = notices.ChipTexts.FirstOrDefault(t => t.StartsWith("HERON"));
+                    if (world.Tick < 25)
+                    {
+                        Assert.That(chip, Is.Null, $"ティック {world.Tick}: 出てくる前に札がある");
+                        continue;
+                    }
+                    if (world.Tick < 40)
+                    {
+                        continue;
+                    }
+                    Assert.That(chip, Is.Not.Null, $"ティック {world.Tick}: 動物の札がない");
+                    int seconds = int.Parse(chip.Substring("HERON ".Length));
+                    Assert.That(seconds, Is.LessThanOrEqualTo(last), "残りの秒数が増えた");
+                    Assert.That(seconds, Is.InRange(1, (heron.EventTicks + 59) / 60), "残りの秒数が出番の長さを超える");
+                    last = seconds;
+                }
+                Assert.That(notices.AnimalNotices, Is.EqualTo(1), "出てきたときの告知が 1 回でない");
+            }
+            finally
+            {
+                Object.Destroy(root);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Notices_ChipsAndBands_FollowTheMatchTimeline()
         {
             // 15 秒の試合。拠点は 2 秒ごとに移り 1 秒前に予告、ホットエリアは 3 秒ごとに 1 秒前から予告、100 枚のコインは 2.5 秒後に予告して

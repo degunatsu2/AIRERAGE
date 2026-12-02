@@ -230,6 +230,18 @@ namespace Airerage.Editor.Stages
             public const string Soil = "forest_ground_04";
             public const string Concrete = "concrete_floor_02";
 
+            /// <summary>ケヤキの樹皮（秋の森の巨大な木。2026-12-02）。</summary>
+            public const string ZelkovaBark = "japanese_zelkova_bark";
+
+            /// <summary>トウカエデの樹皮（秋の森の木の幹。2026-12-02）。</summary>
+            public const string MapleBark = "trident_maple_bark";
+
+            /// <summary>落ち葉の積もった森の地面（秋の森。2026-12-02）。</summary>
+            public const string LeafLitter = "leaves_forest_ground";
+
+            /// <summary>風雨にさらされた板（秋の森の木の中の床とロープウェイの駅。2026-12-02）。</summary>
+            public const string WeatheredPlanks = "weathered_planks";
+
             public static float Gain(string id)
             {
                 switch (id)
@@ -239,6 +251,10 @@ namespace Airerage.Editor.Stages
                     case Grass: return 4.19f;
                     case Soil: return 8.9f;
                     case Concrete: return 5.9f;
+                    case ZelkovaBark: return 3.9f;
+                    case MapleBark: return 14f;
+                    case LeafLitter: return 7.8f;
+                    case WeatheredPlanks: return 16.1f;
                     default: throw new ArgumentException($"地面の写真の絵の明るさが分からない: {id}");
                 }
             }

@@ -15,6 +15,10 @@ Poly Haven の API（api.polyhaven.com・dl.polyhaven.org）で取得した。
 | `concrete_floor_02/` | 埠頭の岸壁の奥行き |
 | `clean_asphalt/` | ビル街の手前の大通りの車道（2026-11-25。`Editor/Stages/CityStreet`） |
 | `concrete_pavers/` | ビル街の手前の大通りの歩道（インターロッキングブロック。2026-11-25） |
+| `japanese_zelkova_bark/` | 秋の森の巨大な木の幹・枝・根（ケヤキの樹皮。2026-12-02） |
+| `trident_maple_bark/` | 秋の森の奥の木の幹、切り株、倒木（トウカエデの樹皮。2026-12-02） |
+| `leaves_forest_ground/` | 秋の森の地面の上の面（落ち葉の積もった森の地面。2026-12-02） |
+| `weathered_planks/` | 秋の森の木の中の板の床、ロープウェイの駅の板（2026-12-02） |
 
 貼り方は `Editor/Stages/TerrainSculpt`（`ApplyPhotos`・`GroundMaterial`）とシェーダー `Airerage/TerrainRock`（世界の位置から三方向に
 投影し、色は台本のまま絵の明暗と凹凸だけを足す）。
