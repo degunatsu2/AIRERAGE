@@ -31,8 +31,9 @@ namespace Airerage.Editor.Stages
             new Color(1f, 0.82f, 0.7f), new Color(1f, 0.7f, 0.55f), new Color(1f, 0.9f, 0.62f), new Color(0.95f, 0.76f, 0.62f),
         };
 
-        // 地形の箱の見た目を外す（自前の模型で見せる。StageDressing はブロックを作らない）。
-        private static void Hide(string name)
+        // 地形の箱の見た目を外す（自前の模型で見せる。StageDressing はブロックを作らない）。模型の印として、名前 + "Model" の空の物体を置く
+        // （路地裏の電柱やキッチンのトースターと同じ決まり）。
+        private static void Hide(StageDecor decor, string name)
         {
             Transform box = GameObject.Find("Terrain").transform.Find(name);
             if (box == null)
@@ -41,6 +42,8 @@ namespace Airerage.Editor.Stages
             }
             Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
             Object.DestroyImmediate(box.GetComponent<MeshFilter>());
+            var model = new GameObject(name + "Model").transform;
+            model.SetParent(decor.Root, false);
         }
 
         private static void NoShadow(GameObject go)
@@ -72,7 +75,7 @@ namespace Airerage.Editor.Stages
             foreach (string name in new[] { "TrunkWestLow", "TrunkWestHigh", "TrunkEastLow", "TrunkEastHigh", "TreeCap", "KnotEast", "KnotWest", "MidFloor",
                 "KnotWestHigh", "TopFloor", "BranchWest", "BranchEast" })
             {
-                Hide(name);
+                Hide(decor, name);
             }
             // 奥の洞（うろの奥の壁。遊ぶ面より奥の、半分に切った太い幹の内側）。
             NoShadow(decor.Cylinder("HollowBack", root, new Vector3(center, ForestStage.TreeTop * 0.5f, 5.2f), new Vector3(right - left + 1f, ForestStage.TreeTop * 0.5f + 1f, 8f), hollow));
@@ -99,8 +102,9 @@ namespace Airerage.Editor.Stages
                     NoShadow(decor.Box("BarkRidge", root, new Vector3(w.X + dx, (w.Bottom + w.Top) * 0.5f + decor.Range(-0.3f, 0.3f), -2.15f),
                         new Vector3(decor.Range(0.07f, 0.14f), h * decor.Range(0.75f, 0.95f), 0.06f), ridge));
                 }
-                NoShadow(decor.Box("HoleLip", root, new Vector3(w.X, w.Bottom + 0.08f, -1.5f), new Vector3(wall + 0.4f, 0.16f, 1.6f), heart));
-                NoShadow(decor.Box("HoleLip", root, new Vector3(w.X, w.Top - 0.08f, -1.5f), new Vector3(wall + 0.4f, 0.16f, 1.6f), heart));
+                // 穴の縁（地形の面と重ならないように、壁の端から少し内側に。2026-12-02 の検査）。
+                NoShadow(decor.Box("HoleLip", root, new Vector3(w.X, w.Bottom + 0.11f, -1.5f), new Vector3(wall + 0.4f, 0.16f, 1.6f), heart));
+                NoShadow(decor.Box("HoleLip", root, new Vector3(w.X, w.Top - 0.11f, -1.5f), new Vector3(wall + 0.4f, 0.16f, 1.6f), heart));
                 // 苔（壁の下の方と、こぶの上）。
                 NoShadow(decor.Sphere("Moss", root, new Vector3(w.X + decor.Range(-0.6f, 0.6f), w.Bottom + decor.Range(0.6f, 2f), -2.05f), new Vector3(1.3f, 0.7f, 0.3f), moss));
                 NoShadow(decor.Sphere("Burl", root, new Vector3(w.X + decor.Range(-0.4f, 0.4f), Mathf.Lerp(w.Bottom, w.Top, decor.Range(0.4f, 0.8f)), -2.1f), new Vector3(0.9f, 1.1f, 0.5f), ridge));
@@ -159,18 +163,21 @@ namespace Airerage.Editor.Stages
             }
         }
 
-        // 板の床（x0〜x1、上の面 y、厚さ thickness。板を並べ、手前の縁に濃い板）。
+        // 板の床（x0〜x1、上の面 y、厚さ thickness。板を並べ、手前の縁に濃い板）。地形の面と同じ所に面を作らない（ちらつく）ように、板の上の
+        // 面を 2cm 上げ、縁の板を少し短くする。
         private static void Planks(StageDecor decor, Transform root, float x0, float x1, float y, float thickness, Material plank, Material edge)
         {
             float length = x1 - x0;
             int count = Mathf.Max(1, Mathf.RoundToInt(length / 0.55f));
+            float top = y + 0.02f;
+            float depth = thickness - 0.07f;
             for (int i = 0; i < count; i++)
             {
                 float w = length / count;
                 float x = x0 + w * (i + 0.5f);
-                decor.Box("Plank", root, new Vector3(x, y - thickness * 0.5f, 0f), new Vector3(w - 0.04f, thickness, 3.6f), i % 3 == 1 ? edge : plank);
+                decor.Box("Plank", root, new Vector3(x, top - depth * 0.5f, 0f), new Vector3(w - 0.04f, depth, 3.6f), i % 3 == 1 ? edge : plank);
             }
-            NoShadow(decor.Box("PlankEdge", root, new Vector3((x0 + x1) * 0.5f, y - thickness * 0.5f, -1.85f), new Vector3(length, thickness + 0.04f, 0.12f), edge));
+            NoShadow(decor.Box("PlankEdge", root, new Vector3((x0 + x1) * 0.5f, top - depth * 0.5f, -1.85f), new Vector3(length - 0.08f, depth + 0.03f, 0.12f), edge));
         }
 
         // ゲートウェイ（木の上の右のバルコニーから右の地面へ下りる吊り橋。当たりは段〈StairStep〉で、見た目は段に沿って斜めに渡した板と、
@@ -185,7 +192,7 @@ namespace Airerage.Editor.Stages
             root.SetParent(decor.Root, false);
             for (int i = 0; i < ForestStage.GatewaySteps; i++)
             {
-                Hide($"Gateway{i:00}");
+                Hide(decor, $"Gateway{i:00}");
             }
             float from = ForestStage.GatewayFromX;
             float to = ForestStage.GatewayToX;
@@ -473,7 +480,7 @@ namespace Airerage.Editor.Stages
         // 川の中の石（カワウソが座る。水面から頭を出した、丸く削れた岩と、上の苔）。上の面は地形の石の上の面（y −1.8）に合わせる。
         private static void OtterRock(StageDecor decor)
         {
-            Hide("OtterRock");
+            Hide(decor, "OtterRock");
             Material stone = decor.Lit("RiverStone", new Color(0.46f, 0.43f, 0.38f));
             Material stoneDark = decor.Lit("RiverStoneWet", new Color(0.3f, 0.28f, 0.25f));
             Material moss = decor.Lit("GiantMoss", new Color(0.34f, 0.42f, 0.17f));
