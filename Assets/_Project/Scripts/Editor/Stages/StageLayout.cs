@@ -195,13 +195,18 @@ namespace Airerage.Editor.Stages
         public float FloodFloorY;
         public Vector2 FloodDeepX;
         public float FloodFlowSpeed;
+        public float FloodCeilingY = float.PositiveInfinity;
 
-        /// <summary>満ちる水（ZoneLook.Flood）の見た目を決める（床の高さ・床より下まで見える横の範囲・流れの速さ）。</summary>
-        public ZoneSpec FloodsFrom(float floorY, Vector2 deepX, float flowSpeed)
+        /// <summary>
+        /// 満ちる水（ZoneLook.Flood）の見た目を決める（床の高さ・床より下まで見える横の範囲・流れの速さ・天井の高さ）。水面の上の霧と
+        /// しぶきは天井より下に収める（路地裏の下水道: 天井は通りの下の面。水位を上げたら霧が通りまで届いた。2026-12-02 の指摘）。
+        /// </summary>
+        public ZoneSpec FloodsFrom(float floorY, Vector2 deepX, float flowSpeed, float ceilingY = float.PositiveInfinity)
         {
             FloodFloorY = floorY;
             FloodDeepX = deepX;
             FloodFlowSpeed = flowSpeed;
+            FloodCeilingY = ceilingY;
             return this;
         }
 

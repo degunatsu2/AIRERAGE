@@ -105,6 +105,14 @@ namespace Airerage.Editor
                     foreach (FloodSurgeView surge in Object.FindObjectsByType<FloodSurgeView>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                     {
                         surge.Show(level, 0f);
+                        // 泡・しぶき・霧の粒も 3 秒ぶん進めて写す（霧が天井より上へ出ないかを見る。2026-12-02）。
+                        foreach (ParticleSystem particles in surge.GetComponentsInChildren<ParticleSystem>(true))
+                        {
+                            if (level > 0.6f)
+                            {
+                                particles.Simulate(3f, true, true);
+                            }
+                        }
                     }
                     // 回転灯も点ける（光の帯が見える向きに少し回す）。
                     foreach (FloodBeaconView beacon in Object.FindObjectsByType<FloodBeaconView>(FindObjectsInactive.Include, FindObjectsSortMode.None))

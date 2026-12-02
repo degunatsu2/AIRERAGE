@@ -52,6 +52,12 @@ namespace Airerage.Editor.Stages
         public float VelocityJitter = 0.2f;
         /// <summary>地形（シーンの箱の当たり）にぶつかったら消える（吹雪の雪は足場の陰に届かない。判定の「陰に隠れると凍らない」と合う）。</summary>
         public bool Collide;
+
+        /// <summary>
+        /// 天井の面（下向きの面。この面に触れた粒は消える）。地形のない手前でも、この高さより上へ出したくない粒に使う（路地裏の下水道の
+        /// 放流の泡・しぶき・霧を、通りの下の面より下に収める。2026-12-02 の指摘）。Collide とは一緒に使わない。
+        /// </summary>
+        public Transform CeilingPlane;
         /// <summary>色の明るさの倍率（粒の色は 1 までなので、光らせる粒はここで明るくする。仕上げのにじみが出る）。</summary>
         public float Intensity = 1f;
 
@@ -144,6 +150,17 @@ namespace Airerage.Editor.Stages
                 collision.quality = ParticleSystemCollisionQuality.Low;
                 collision.radiusScale = 0.5f;
                 collision.enableDynamicColliders = false;
+            }
+            else if (CeilingPlane != null)
+            {
+                ParticleSystem.CollisionModule collision = system.collision;
+                collision.enabled = true;
+                collision.type = ParticleSystemCollisionType.Planes;
+                collision.SetPlane(0, CeilingPlane);
+                collision.lifetimeLoss = 1f;
+                collision.bounce = 0f;
+                // 粒の縁が触れたら消す（粒の大きさの分も天井より下に収める）。
+                collision.radiusScale = 1f;
             }
             if (Colors != null)
             {

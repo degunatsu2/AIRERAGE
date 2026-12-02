@@ -62,18 +62,19 @@ namespace Airerage.Editor.Stages
             ladder.transform.localPosition = new Vector3(0f, 0f, 0.55f);
             ladder.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             // 淡い白い光: 手すりと足掛けに沿った、縁のぼけた光の帯（Airerage/GlowLine。幅の真ん中ほど明るく縁へ消える）と、梯子の全体を
-            // 包むさらに淡い光。梯子の少し手前に重ねる（光なので影は落とさない）。材質は前回の白く光る素材の名前を使い回す。
+            // 包むさらに淡い光。梯子の少し手前に重ねる（光なので影は落とさない）。材質は前回の白く光る素材の名前を使い回す。ぼかしは控えめに
+            // （帯を細くして、ぼける幅を狭める。2026-12-02 の要望）。
             var strips = new List<(Vector3, Vector3, float, Color)>();
             float bottom = -size.y * 0.5f;
             float top = size.y * 0.5f;
-            strips.Add((new Vector3(0f, bottom, 0f), new Vector3(0f, top, 0f), half * 2f + 1.1f, new Color(1f, 1f, 1f, 0.05f)));
+            strips.Add((new Vector3(0f, bottom, 0f), new Vector3(0f, top, 0f), half * 2f + 0.6f, new Color(1f, 1f, 1f, 0.045f)));
             foreach (float side in new[] { -half, half })
             {
-                strips.Add((new Vector3(side, bottom, 0f), new Vector3(side, top, 0f), 0.36f, new Color(1f, 1f, 1f, 0.08f)));
+                strips.Add((new Vector3(side, bottom, 0f), new Vector3(side, top, 0f), 0.24f, new Color(1f, 1f, 1f, 0.1f)));
             }
             for (float y = bottom + 0.3f; y < top - 0.15f; y += 0.3f)
             {
-                strips.Add((new Vector3(-half - 0.04f, y, 0f), new Vector3(half + 0.04f, y, 0f), 0.18f, new Color(1f, 1f, 1f, 0.06f)));
+                strips.Add((new Vector3(-half - 0.04f, y, 0f), new Vector3(half + 0.03f, y, 0f), 0.12f, new Color(1f, 1f, 1f, 0.075f)));
             }
             Material haloMaterial = SandboxWireSceneBuilder.LoadOrCreateShaderMaterial("LadderGlowGlow", "Airerage/GlowLine", m =>
             {
@@ -318,28 +319,42 @@ namespace Airerage.Editor.Stages
             surfaceStreak.transform.localPosition = new Vector3(0f, 0f, -0.01f);
             surfaceStreak.transform.localRotation = Quaternion.Euler(0f, 0f, -90f);
             surfaceStreak.transform.localScale = new Vector3(1f, 1f, 1f);
-            // 水面の泡と白波（手前の縁に沿って右へ流れる）、跳ねるしぶき、ごう音とともに立つ霧。
+            // 水面の泡と白波（手前の縁に沿って右へ流れる）、跳ねるしぶき、ごう音とともに立つ霧。どれも水位の高さから出る（FloodSurgeView が
+            // 動かす）ので、霧の大きさとしぶきの高さは、水面から天井までの空き（headroom）の中に収める（2026-12-02 の指摘: 霧が通りまで届いた）。
+            float headroom = float.IsInfinity(zone.FloodCeilingY) ? 6f : Mathf.Max(0.6f, zone.FloodCeilingY - top);
+            float mistSize = Mathf.Min(5.5f, headroom * 0.85f);
+            float sprayGravity = 1.4f;
+            float spraySpeed = Mathf.Min(6.5f, Mathf.Sqrt(2f * 9.81f * sprayGravity * headroom * 0.6f));
+            // 乱れで持ち上がった粒も、天井の面（下向き）に触れたら消す（手前の地形のない所でも通りの高さへ出ない）。
+            Transform ceiling = null;
+            if (!float.IsInfinity(zone.FloodCeilingY))
+            {
+                ceiling = new GameObject("FloodCeiling").transform;
+                ceiling.SetParent(rig, false);
+                ceiling.position = new Vector3(center.x, zone.FloodCeilingY - 0.1f, 0f);
+                ceiling.rotation = Quaternion.Euler(180f, 0f, 0f);
+            }
             var foam = new List<ParticleSystem>();
             float visible = Mathf.Min(width, 150f);
             foam.Add(new ParticleFx
             {
                 Name = "FloodFoam", Rate = 220f, LifetimeMin = 1.2f, LifetimeMax = 2.2f, SpeedMin = 0f, SpeedMax = 0.4f, SizeMin = 0.35f, SizeMax = 0.9f,
                 GrowFrom = 0.6f, GrowTo = 1.4f, ConeAngle = 0f, BoxSize = new Vector3(visible, 0.2f, back - front), WorldVelocity = new Vector3(flow, 0f, 0f),
-                VelocityJitter = 0.25f, EdgeNoise = 0.6f, Softness = 0.6f, Turbulence = 0.8f, MaxParticles = 700,
+                VelocityJitter = 0.25f, EdgeNoise = 0.6f, Softness = 0.6f, Turbulence = 0.4f, MaxParticles = 700, CeilingPlane = ceiling,
                 Colors = ParticleFx.Ramp(new[] { (new Color(0.95f, 0.94f, 0.88f), 0f), (new Color(0.78f, 0.74f, 0.62f), 1f) }, new[] { (0f, 0f), (0.85f, 0.1f), (0.6f, 0.7f), (0f, 1f) }),
             }.Build(rig, new Vector3(0f, top - center.y, (front + back) * 0.5f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder));
             foam.Add(new ParticleFx
             {
-                Name = "FloodSpray", Rate = 90f, LifetimeMin = 0.5f, LifetimeMax = 0.9f, SpeedMin = 3f, SpeedMax = 6.5f, SizeMin = 0.08f, SizeMax = 0.2f,
-                Gravity = 1.4f, ConeAngle = 35f, BoxSize = new Vector3(visible, 0.1f, 2f), WorldVelocity = new Vector3(flow * 0.8f, 0f, 0f), Stretch = 0.12f,
-                Softness = 0.3f, MaxParticles = 300,
+                Name = "FloodSpray", Rate = 90f, LifetimeMin = 0.5f, LifetimeMax = 0.9f, SpeedMin = spraySpeed * 0.45f, SpeedMax = spraySpeed, SizeMin = 0.08f,
+                SizeMax = 0.2f, Gravity = sprayGravity, ConeAngle = 35f, BoxSize = new Vector3(visible, 0.1f, 2f), WorldVelocity = new Vector3(flow * 0.8f, 0f, 0f), Stretch = 0.12f,
+                Softness = 0.3f, MaxParticles = 300, CeilingPlane = ceiling,
                 Colors = ParticleFx.Ramp(new[] { (new Color(0.92f, 0.92f, 0.86f), 0f), (new Color(0.75f, 0.72f, 0.62f), 1f) }, new[] { (0.9f, 0f), (0.6f, 0.6f), (0f, 1f) }),
             }.Build(rig, new Vector3(0f, top - center.y, front + 1.2f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder));
             foam.Add(new ParticleFx
             {
-                Name = "FloodMist", Rate = 14f, LifetimeMin = 1.8f, LifetimeMax = 3f, SpeedMin = 0.3f, SpeedMax = 1f, SizeMin = 3f, SizeMax = 5.5f, GrowFrom = 0.7f,
-                GrowTo = 1.6f, ConeAngle = 40f, BoxSize = new Vector3(visible, 0.5f, 3f), WorldVelocity = new Vector3(flow * 0.5f, 0.4f, 0f), EdgeNoise = 0.7f,
-                Softness = 1f, Turbulence = 0.4f, MaxParticles = 80,
+                Name = "FloodMist", Rate = 14f * 5.5f / mistSize, LifetimeMin = 1.8f, LifetimeMax = 3f, SpeedMin = 0.05f, SpeedMax = 0.15f,
+                SizeMin = mistSize * 0.6f, SizeMax = mistSize, GrowFrom = 0.8f, GrowTo = 1.1f, ConeAngle = 40f, BoxSize = new Vector3(visible, 0.3f, 3f),
+                WorldVelocity = new Vector3(flow * 0.5f, 0f, 0f), EdgeNoise = 0.7f, Softness = 1f, Turbulence = 0.2f, MaxParticles = 160, CeilingPlane = ceiling,
                 Colors = ParticleFx.Ramp(new[] { (new Color(0.8f, 0.82f, 0.8f), 0f), (new Color(0.6f, 0.62f, 0.62f), 1f) }, new[] { (0f, 0f), (0.18f, 0.3f), (0f, 1f) }),
             }.Build(rig, new Vector3(0f, top - center.y + 0.6f, front + 2f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder));
             // 流れていくごみ（空き缶・ペットボトル・段ボール・板切れ・ポリ袋・発泡スチロール・カラーコーン。手前の面と遊ぶ面の間）。

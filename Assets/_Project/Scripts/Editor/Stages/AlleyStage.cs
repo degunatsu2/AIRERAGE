@@ -75,7 +75,7 @@ namespace Airerage.Editor.Stages
                 new ZoneSpec("FloodWater", StageZoneKind.Water, new Vector2(0f, (KnockoutBottom + FloodTop) * 0.5f),
                     new Vector2(GroundReach * 2f + 40f, FloodTop - KnockoutBottom), Vector2.zero, 5f, 24f)
                     .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood).Spanning(ChannelFront, BackWall)
-                    .FloodsFrom(SewerFloor, new Vector2(-GroundReach - 20f, GroundReach + 20f), FloodSpeed).Tinted(new Color(0.36f, 0.32f, 0.22f)),
+                    .FloodsFrom(SewerFloor, new Vector2(-GroundReach - 20f, GroundReach + 20f), FloodSpeed, StreetBottom).Tinted(new Color(0.36f, 0.32f, 0.22f)),
                 new ZoneSpec("FloodSurge", StageZoneKind.Gust, new Vector2(0f, (KnockoutBottom + TorrentTop) * 0.5f),
                     new Vector2(GroundReach * 2f + 40f, TorrentTop - KnockoutBottom), Vector2.right, 90f, FloodSpeed)
                     .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood).Torrential()
@@ -146,31 +146,31 @@ namespace Airerage.Editor.Stages
                 BoundsMax = new Vector2(60f, 46f),
                 Theme = theme,
                 Zones = zones.ToArray(),
-                // コイン（2026-12-01 の 2 回目の要望: 路地裏はローリスク・ローリターン〈1 枚と 3 枚。赤い 20 枚はいちばん上の 1 つだけ〉、
-                // 下水道はハイリスク・ハイリターン〈放流に流されると撃破される代わりに、赤い 20 枚を多く〉。路地裏 82 枚・下水道 272 枚）。
+                // コイン（2026-12-01 の 2 回目の要望: 路地裏はローリスク・ローリターン、下水道はハイリスク・ハイリターン。2026-12-02 の要望で
+                // 路地裏 4 : 下水道 6 に。路地裏 142 枚〈赤い 20 枚は高い所の 3 つ〉・下水道 204 枚〈赤い 20 枚は 6 つ〉）。
                 Coins = new (Vector2, int)[]
                 {
                     // 路地裏: 通り。
-                    (new Vector2(-34f, 1.5f), 1), (new Vector2(-26f, 1.5f), 1), (new Vector2(-14f, 1.5f), 1), (new Vector2(-3f, 1.5f), 1),
-                    (new Vector2(3f, 1.5f), 1), (new Vector2(14f, 1.5f), 1), (new Vector2(26f, 1.5f), 1), (new Vector2(34f, 1.5f), 1),
+                    (new Vector2(-34f, 1.5f), 3), (new Vector2(-26f, 1.5f), 3), (new Vector2(-14f, 1.5f), 3), (new Vector2(-3f, 1.5f), 3),
+                    (new Vector2(3f, 1.5f), 3), (new Vector2(14f, 1.5f), 3), (new Vector2(26f, 1.5f), 3), (new Vector2(34f, 1.5f), 3),
                     // 自販機・売店・庇・バルコニーの上。
-                    (new Vector2(-20f, 4f), 3), (new Vector2(20f, 5f), 3), (new Vector2(-35f, 8f), 1), (new Vector2(35.5f, 10f), 1),
+                    (new Vector2(-20f, 4f), 3), (new Vector2(20f, 5f), 3), (new Vector2(-35f, 8f), 3), (new Vector2(35.5f, 10f), 3),
                     // 屋上（飲み屋と給水塔、アパート）。
-                    (new Vector2(-42f, 11.5f), 3), (new Vector2(-47.5f, 14.5f), 1), (new Vector2(42f, 15.5f), 3),
-                    // 電柱・渡り廊下・加速リング・看板（いちばん上だけ赤い 20 枚）。
-                    (new Vector2(-12f, 15f), 1), (new Vector2(12f, 15f), 1), (new Vector2(-5f, 16.5f), 1), (new Vector2(5f, 16.5f), 1),
+                    (new Vector2(-42f, 11.5f), 3), (new Vector2(-47.5f, 14.5f), 3), (new Vector2(42f, 15.5f), 3),
+                    // 電柱・渡り廊下・加速リング・看板（いちばん上は赤い 20 枚）。
+                    (new Vector2(-12f, 15f), 3), (new Vector2(12f, 15f), 3), (new Vector2(-5f, 16.5f), 1), (new Vector2(5f, 16.5f), 1),
                     (new Vector2(0f, 17.2f), 3), (new Vector2(-4f, 20f), 1), (new Vector2(4f, 20f), 1), (new Vector2(-3f, 27.4f), 3),
                     (new Vector2(3f, 27.4f), 3), (new Vector2(0f, 33f), 20),
-                    // 高い所と左右の端。
-                    (new Vector2(-24f, 24f), 3), (new Vector2(24f, 24f), 3), (new Vector2(-36f, 30f), 3), (new Vector2(36f, 30f), 3),
+                    // 高い所と左右の端（いちばん高い左右の 2 つは赤い 20 枚）。
+                    (new Vector2(-24f, 24f), 3), (new Vector2(24f, 24f), 3), (new Vector2(-36f, 30f), 20), (new Vector2(36f, 30f), 20),
                     (new Vector2(-18f, 9f), 3), (new Vector2(18f, 10f), 3), (new Vector2(-53f, 6f), 3), (new Vector2(53f, 8f), 3),
                     // 下水道: 通路の高さ。
-                    (new Vector2(-52f, -8.5f), 3), (new Vector2(-46f, -8.5f), 20), (new Vector2(-34f, -8.5f), 3), (new Vector2(-24f, -8.5f), 3),
+                    (new Vector2(-52f, -8.5f), 3), (new Vector2(-46f, -8.5f), 3), (new Vector2(-34f, -8.5f), 3), (new Vector2(-24f, -8.5f), 3),
                     (new Vector2(-18f, -8.5f), 20), (new Vector2(18f, -8.5f), 20), (new Vector2(24f, -8.5f), 3), (new Vector2(34f, -8.5f), 3),
-                    (new Vector2(46f, -8.5f), 20), (new Vector2(52f, -8.5f), 3),
+                    (new Vector2(46f, -8.5f), 3), (new Vector2(52f, -8.5f), 3),
                     // 跳んだ高さ。
-                    (new Vector2(-50f, -5.5f), 3), (new Vector2(-43f, -5.5f), 3), (new Vector2(-36f, -5.5f), 20), (new Vector2(-26f, -5.5f), 3),
-                    (new Vector2(-20f, -5.5f), 3), (new Vector2(20f, -5.5f), 3), (new Vector2(26f, -5.5f), 3), (new Vector2(36f, -5.5f), 20),
+                    (new Vector2(-50f, -5.5f), 3), (new Vector2(-43f, -5.5f), 3), (new Vector2(-36f, -5.5f), 3), (new Vector2(-26f, -5.5f), 3),
+                    (new Vector2(-20f, -5.5f), 3), (new Vector2(20f, -5.5f), 3), (new Vector2(26f, -5.5f), 3), (new Vector2(36f, -5.5f), 3),
                     (new Vector2(43f, -5.5f), 3), (new Vector2(50f, -5.5f), 3),
                     // 天井の近く。
                     (new Vector2(-47f, -3.8f), 3), (new Vector2(-41f, -3.8f), 3), (new Vector2(-33f, -3.8f), 3), (new Vector2(-27f, -3.8f), 3),
