@@ -4,7 +4,7 @@ using Airerage.Core.Common;
 
 namespace Airerage.Core.Simulation
 {
-    // 水族館の仕掛け（2026-12-03 の要望）: 氷の上を歩くペンギンと、アシカが跳ね飛ばしてくるビーチボール。どちらも道のりはティック数と
+    // 水族館の仕掛け（2026-12-02 の要望）: 氷の上を歩くペンギンと、アシカが跳ね飛ばしてくるビーチボール。どちらも道のりはティック数と
     // 試合の種だけで決まる（状態を持たない。巻き戻しても同じ動き）。当たりは StageTraps（StepPenguin・StepBeachBall）。
     public sealed partial class StageTrap
     {
@@ -22,15 +22,15 @@ namespace Airerage.Core.Simulation
 
         /// <summary>ビーチボールの山なりの高さ（m。アシカの鼻と着地点の高いほうより上）と、跳ねた後の速さ（m/s。上・手前）と重力（m/s²）。</summary>
         public const float BeachBallApex = 6.5f;
-        public const float BeachBallBounceUp = 8.5f;
-        public const float BeachBallBounceToward = 9f;
-        public const float BeachBallGravity = 16f;
+        public const float BeachBallBounceUp = 10f;
+        public const float BeachBallBounceToward = 14f;
+        public const float BeachBallGravity = 14f;
 
         /// <summary>ビーチボールが遊ぶ面の近くにある（当たる）と見なす奥行きの幅（m）。</summary>
         public const float BeachBallPlaneDepth = 1.1f;
 
         /// <summary>
-        /// 歩くペンギン（水族館の氷の上。ユーザーの要望、2026-12-03）。CycleTicks ごとの区切りに、行き先（WalkTarget。範囲 BeamMin.X〜BeamMax.X の
+        /// 歩くペンギン（水族館の氷の上。ユーザーの要望、2026-12-02）。CycleTicks ごとの区切りに、行き先（WalkTarget。範囲 BeamMin.X〜BeamMax.X の
         /// 中を、隣の区切りと近い所になるなめらかな雑音で選ぶ）へ、少し立ち止まってから歩く（立ち止まる長さも種で選ぶ）。遠くて区切りの中で
         /// 歩ききれないときは、腹ばいで滑る（トボガン。実際のペンギンが氷の上で速く移動するやり方）。触れた人は弾き返される。
         /// home は最初にいる所（Muzzle。仕掛けを見分ける）、groundY は足元の高さ、halfSize は体の半分の大きさ、walkSpeed は歩く速さ（m/s）。
@@ -135,7 +135,7 @@ namespace Airerage.Core.Simulation
         }
 
         /// <summary>
-        /// アシカのビーチボール（水族館の屋外のペンギンの岩場。ユーザーの要望、2026-12-03）。周期 Period ごとの出番に、0〜Jitter の遅れ（種で
+        /// アシカのビーチボール（水族館の屋外のペンギンの岩場。ユーザーの要望、2026-12-02）。周期 Period ごとの出番に、0〜Jitter の遅れ（種で
         /// 決まる）で始まる。初めの WarnTicks は予告（着地点〈範囲 BeamMin.X〜BeamMax.X の中から種で選ぶ。高さ BeamMin.Y の地面〉に警告の
         /// 印）で、アシカは鼻の上でボールを弾ませる。続く FlightTicks で、奥のアシカの鼻（Muzzle。奥行き Depth）から着地点へ山なりに飛び、
         /// 地面で跳ねて手前（カメラの側）へ BounceTicks 飛んで消える。遊ぶ面の近くにある間（着地の前後）だけ、触れた人を弾き返す。

@@ -714,7 +714,7 @@ namespace Airerage.Editor.Stages
                     }
                     if (Mathf.Abs(x) > 47f && Mathf.Abs(x) < 63f && row.Z < GroundBack + 10f)
                     {
-                        // 崖のすぐ外の急な斜面には立てない（地面の網が粗く、根元が浮いて見えた。2026-12-03 の指摘）。
+                        // 崖のすぐ外の急な斜面には立てない（地面の網が粗く、根元が浮いて見えた。2026-12-02 の指摘）。
                         continue;
                     }
                     float z = row.Z + decor.Range(-3f, 3f);
@@ -940,10 +940,13 @@ namespace Airerage.Editor.Stages
         // 奥へ続く川面と、川の両岸の苔むした岩。
         private static void River(StageDecor decor)
         {
-            // 川の水は川床（崖の下の深さ）まで満たす（前は水面の厚さ 2m だけで、水中の奥に向こうの景色が見えた。2026-12-03 の指摘）。
-            // 手前の面は水の断面（深いほど暗い）。
-            Material water = decor.Water("ForestRiver", new Color(0.3f, 0.5f, 0.42f), new Color(0.06f, 0.16f, 0.14f), true, -2.5f, true);
-            decor.Box("RiverSurface", new Vector3(0f, (CliffBottom - 2.5f) * 0.5f, 48f), new Vector3(22f, -2.5f - CliffBottom, 92f), water);
+            // 川の水は川床（崖の下の深さ）まで満たす（前は水面の厚さ 2m だけで、水中の奥に向こうの景色が見えた。2026-12-02 の指摘）。
+            // 水の体は断面の材質（深いほど暗い）で、その上の面は水面の材質の板（断面の材質を上の面に使うと、水面の泡の線が白い帯に見える）。
+            Material body = decor.Water("ForestRiverBody", new Color(0.3f, 0.5f, 0.42f), new Color(0.06f, 0.16f, 0.14f), true, -2.5f, true);
+            decor.Box("RiverBody", new Vector3(0f, (CliffBottom - 2.6f) * 0.5f, 48f), new Vector3(22f, -2.6f - CliffBottom, 92f), body);
+            Material water = decor.Water("ForestRiver", new Color(0.3f, 0.5f, 0.42f), new Color(0.06f, 0.16f, 0.14f), false, -2.5f, true);
+            GameObject surface = decor.Quad("RiverSurface", new Vector3(0f, -2.5f, 48f), new Vector2(22f, 92f), water);
+            surface.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             var rocks = new ForestMeshes(1);
             int seed = 600;
             foreach (float side in new[] { -1f, 1f })

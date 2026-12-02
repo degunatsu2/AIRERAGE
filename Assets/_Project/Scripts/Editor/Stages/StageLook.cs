@@ -555,7 +555,23 @@ namespace Airerage.Editor.Stages
                     FogEnd = 320f;
                     break;
                 case "Aquarium":
-                    // 窓のない屋内（空は見えない）。
+                    // 閉館後の夕暮れ（ブルーアワー。2026-12-02 の要望で右を屋外の海獣エリアにした）: 日が沈んだ直後の群青の空、地平線に残る
+                    // 夕焼けの橙、下から夕日に照らされた雲、出始めの星。月はない。
+                    SkyZenith = new Color(0.04f, 0.07f, 0.18f);
+                    SkySky = new Color(0.12f, 0.2f, 0.4f);
+                    SkyHorizon = new Color(0.42f, 0.34f, 0.44f);
+                    SkyBelow = new Color(0.1f, 0.12f, 0.2f);
+                    Stars = 0.4f;
+                    CloudCover = 0.42f;
+                    CloudTop = 0.3f;
+                    CloudLit = new Color(0.5f, 0.42f, 0.55f);
+                    CloudShade = new Color(0.1f, 0.12f, 0.22f);
+                    CloudUnder = new Color(0.85f, 0.42f, 0.28f);
+                    CloudSoftness = 0.12f;
+                    Cirrus = 0.3f;
+                    CirrusColor = new Color(0.95f, 0.55f, 0.45f);
+                    HorizonGlow = new Color(0.45f, 0.2f, 0.1f);
+                    HorizonGlowHeight = 0.1f;
                     break;
                 case "Yashiki":
                     // 夕焼け: 地平線の近くの太陽、茜色から紫への空、染まった雲。

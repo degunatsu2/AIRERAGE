@@ -566,6 +566,15 @@ namespace Airerage.Editor.Stages
         public Vector2 ClearRangeX;
         public float ClearY;
 
+        // 水族館のペンギン（体は BodySize、速さは Speed、行き先を選び直す区切りは PeriodSeconds）とビーチボール（2026-12-02）。
+        public Vector2 RangeX;
+        public float Depth;
+        public float GroundY;
+        public float JitterSeconds;
+        public float WarnSeconds;
+        public float FlightSeconds;
+        public float BounceSeconds;
+
         private TrapSpec(string name, StageTrapKind kind, Vector2 center)
         {
             Name = name;
@@ -680,6 +689,42 @@ namespace Airerage.Editor.Stages
                 Radius = anchorRadius,
                 ClearRangeX = clearRangeX,
                 ClearY = clearY,
+            };
+        }
+
+        /// <summary>
+        /// 歩くペンギン（x rangeX の中の氷〈足元の高さ groundY〉を、cycle 秒ごとに行き先を選び直して秒速 walkSpeed で歩く。最初は home にいる）。
+        /// </summary>
+        public static TrapSpec Penguin(string name, float home, float groundY, Vector2 rangeX, Vector2 bodySize, float walkSpeed, float cycle)
+        {
+            return new TrapSpec(name, StageTrapKind.Penguin, new Vector2(home, groundY))
+            {
+                RangeX = rangeX,
+                BodySize = bodySize,
+                Speed = walkSpeed,
+                PeriodSeconds = cycle,
+            };
+        }
+
+        /// <summary>
+        /// アシカのビーチボール（奥行き depth のアシカの鼻 nose から、period 秒ごと〈遅れ 0〜jitter 秒〉に、x rangeX の中の高さ groundY の地面へ
+        /// ボールを跳ね飛ばす。予告 warn 秒・飛ぶ flight 秒・跳ねて手前へ消える bounce 秒）。物体はアシカの鼻に置く。
+        /// </summary>
+        public static TrapSpec BeachBall(string name, Vector2 nose, float depth, Vector2 rangeX, float groundY, float radius, float period, float jitter,
+            float phase, float warn, float flight, float bounce)
+        {
+            return new TrapSpec(name, StageTrapKind.BeachBall, nose)
+            {
+                Depth = depth,
+                RangeX = rangeX,
+                GroundY = groundY,
+                Radius = radius,
+                PeriodSeconds = period,
+                JitterSeconds = jitter,
+                PhaseSeconds = phase,
+                WarnSeconds = warn,
+                FlightSeconds = flight,
+                BounceSeconds = bounce,
             };
         }
 

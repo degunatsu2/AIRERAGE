@@ -8,7 +8,7 @@
 
 使い方: python3 -I tools/assets/leaf_atlas.py [--scans 実写の葉のフォルダ] 房の絵.png [1枚ずつの葉の絵.png]
 --scans を渡すと、手で描いた葉の代わりに実写の落ち葉（OpenGameArt「50 dry leaf textures」。CC0。*_DIFF.png）を色で 4 つの組
-（赤・橙・黄・緑）に分けて房に並べる（2026-12-03 のユーザーの調達。葉の形と模様が本物になる）。
+（赤・橙・黄・緑）に分けて房に並べる（2026-12-02 のユーザーの調達。葉の形と模様が本物になる）。
 （numpy を使う。読み込みは ImageMagick の convert。PNG は自前で書く: ImageMagick は透明な所の色を黒にしてしまい、遠くで縮小された
 葉が黒ずむ。）
 """

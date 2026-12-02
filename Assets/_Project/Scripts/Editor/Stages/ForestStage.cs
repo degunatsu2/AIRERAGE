@@ -126,18 +126,20 @@ namespace Airerage.Editor.Stages
                 Anchors = new[]
                 {
                     new Vector2(-52f, 20f), new Vector2(-14f, 30f), new Vector2(0f, 26f), new Vector2(14f, 26f), new Vector2(28f, 24f),
-                    // 川の右の地面の 8m 上（ロープウェイの降り口の近くにあると、搬器のアンカーを狙うときにエイムアシストで吸われた。
-                    // 2026-12-03 の指摘で x 36 から移した）。
-                    new Vector2(44f, 22f), new Vector2(-2f, 9f), new Vector2(14f, 8f),
+                    new Vector2(44f, 22f), new Vector2(-2f, 9f),
+                    // 川の右の地面の 8m 上（ロープウェイの降り口の近くの (36, 10) にあると、搬器のアンカーを狙うときにエイムアシストで
+                    // 吸われた。2026-12-02 の指摘で移した）。
+                    new Vector2(14f, 8f),
                 },
                 BoundsMin = new Vector2(-60f, KnockoutBottom),
                 BoundsMax = new Vector2(60f, 46f),
                 Theme = theme,
                 Zones = new[]
                 {
-                    // 川: 5 秒浮いていられる。底は撃破の線。
+                    // 川: 5 秒浮いていられる。底は撃破の線。水面は地形の手前の端（z −2）から奥の端（z 2）まで（その奥は ForestDecor の
+                    // 川の水面。手前へ水面を張り出すと、岸の崖の手前に薄い板が飛び出して見えた。2026-12-02）。
                     new ZoneSpec("River", StageZoneKind.Water, new Vector2(0f, (KnockoutBottom + WaterSurface) * 0.5f), new Vector2(20f, WaterSurface - KnockoutBottom),
-                        Vector2.zero, 5f, 24f),
+                        Vector2.zero, 5f, 24f).Spanning(-2f, 2f),
                 },
                 Traps = Animals(),
                 Platforms = new[] { Ropeway("RopewayA", Vector2.zero, 0f), Ropeway("RopewayB", RopewayDrop, RopewayPeriod * 0.5f) },

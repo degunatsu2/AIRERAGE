@@ -8,4 +8,4 @@
 どちらも `tools/assets/leaf_atlas.py --scans <フォルダ> AutumnLeafAtlas.png AutumnLeafSingles.png` が作る。葉は実写の落ち葉の絵
 （OpenGameArt「50 dry leaf textures」、https://opengameart.org/content/50-dry-leaf-textures 。ライセンスは CC0 1.0
 〈https://creativecommons.org/publicdomain/zero/1.0/ 。商用も改変も自由で、出典の表示もいらない〉）。元の zip は
-`ThirdParty/Inbox/50_dry_leaf_textures.zip`（2026-12-03 にユーザーが調達）。取り出したフォルダ `50_dry_leaf_textures/` を `--scans` に渡す。
+`ThirdParty/Inbox/50_dry_leaf_textures.zip`（2026-12-02 にユーザーが調達）。取り出したフォルダ `50_dry_leaf_textures/` を `--scans` に渡す。

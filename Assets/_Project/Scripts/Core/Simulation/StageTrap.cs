@@ -63,13 +63,13 @@ namespace Airerage.Core.Simulation
         Bird = 6,
 
         /// <summary>
-        /// 歩くペンギン（水族館の屋外の氷の上。2026-12-03 の要望）。区切りごとに少し立ち止まってから近くの行き先へ歩き（遠ければ腹ばいで
+        /// 歩くペンギン（水族館の屋外の氷の上。2026-12-02 の要望）。区切りごとに少し立ち止まってから近くの行き先へ歩き（遠ければ腹ばいで
         /// 滑る）、触れた人を弾き返す（StageTraps.PenguinBumpPower）。GetPenguin。StageTrap.Aquarium.cs。
         /// </summary>
         Penguin = 7,
 
         /// <summary>
-        /// アシカのビーチボール（水族館。2026-12-03 の要望）。不定期な出番に、予告の後、奥のアシカの鼻から氷の上の着地点へ山なりに飛び、
+        /// アシカのビーチボール（水族館。2026-12-02 の要望）。不定期な出番に、予告の後、奥のアシカの鼻から氷の上の着地点へ山なりに飛び、
         /// 跳ねて手前へ消える。遊ぶ面の近くにある間だけ触れた人を弾き返す（StageTraps.BeachBallBumpPower）。TryGetBeachBall。
         /// </summary>
         BeachBall = 8,

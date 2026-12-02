@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// 森の動物（カワウソ・鹿・鳥。秋の森。2026-12-02 の要望）の表示の共通部分。動物の位置と出番は Core の仕掛け（StageTrap。ティック数と
+    /// 動物（森のカワウソ・鹿・鳥。2026-12-02 の要望。水族館のペンギンとアシカ。2026-12-02 の要望）の表示の共通部分。動物の位置と出番は Core の仕掛け（StageTrap。ティック数と
     /// 試合の種だけで決まる）から求め、ここではそれを見せる。試合中はワールドの仕掛け（地形で道のりを求めた物）を、試合でないとき
     /// （メニューの背景・撮影）は自分の仕掛けをシーンの地形で用意して使う。当たりは Core（StageTraps）。
     /// </summary>
@@ -53,17 +53,28 @@ namespace Airerage.Runtime.Presentation
             {
                 return false;
             }
-            int want = PreviewAge(_own);
-            for (int tick = 0; tick < _own.Period * 8; tick++)
+            int found = PreviewTick(_own);
+            if (found < 0)
             {
-                if (_own.TryGetAnimalEvent(tick, 0, out int age, out _) && age == want)
+                return false;
+            }
+            ForcedTick = found;
+            Render();
+            return true;
+        }
+
+        /// <summary>撮影で見せるティック（試合の種 0。見つからなければ負）。森の動物は出番の中の PreviewAge のティック。</summary>
+        protected virtual int PreviewTick(StageTrap trap)
+        {
+            int want = PreviewAge(trap);
+            for (int tick = 0; tick < trap.Period * 8; tick++)
+            {
+                if (trap.TryGetAnimalEvent(tick, 0, out int age, out _) && age == want)
                 {
-                    ForcedTick = tick;
-                    Render();
-                    return true;
+                    return tick;
                 }
             }
-            return false;
+            return -1;
         }
 
         private void Initialize()
@@ -81,7 +92,7 @@ namespace Airerage.Runtime.Presentation
             }
             catch (System.ArgumentException e)
             {
-                Debug.LogError($"{name}: 森の動物の値が不正です（{e.Message}）", this);
+                Debug.LogError($"{name}: 動物の値が不正です（{e.Message}）", this);
                 _own = null;
             }
         }

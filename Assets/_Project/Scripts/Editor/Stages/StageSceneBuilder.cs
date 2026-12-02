@@ -282,6 +282,21 @@ namespace Airerage.Editor.Stages
                     CreateWispRingTrap(go.transform, spec, decor);
                     continue;
                 }
+                if (spec.Kind == StageTrapKind.Penguin)
+                {
+                    // 水族館のペンギン（2026-12-02）。見た目と動きは PenguinView（StageTrapView は使わない）。
+                    authoring.ConfigurePenguin(spec.RangeX, spec.BodySize, spec.Speed, spec.PeriodSeconds);
+                    AquariumAnimals.CreatePenguin(go.transform, authoring, spec, decor);
+                    continue;
+                }
+                if (spec.Kind == StageTrapKind.BeachBall)
+                {
+                    // 水族館のアシカのビーチボール（2026-12-02）。見た目と動きは SeaLionView。
+                    authoring.ConfigureBeachBall(spec.Depth, spec.RangeX, spec.GroundY, spec.Radius, spec.PeriodSeconds, spec.JitterSeconds, spec.PhaseSeconds,
+                        spec.WarnSeconds, spec.FlightSeconds, spec.BounceSeconds);
+                    AquariumAnimals.CreateSeaLion(go.transform, authoring, spec, decor, lineMaterial);
+                    continue;
+                }
                 var view = go.AddComponent<StageTrapView>();
                 if (spec.Kind == StageTrapKind.Tripwire)
                 {

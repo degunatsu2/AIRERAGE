@@ -69,7 +69,8 @@ namespace Airerage.Runtime.Tests
             { "Stage_Alley", new[] { StageZoneKind.Ladder, StageZoneKind.Water, StageZoneKind.Gust, StageZoneKind.Launcher, StageZoneKind.Bumper } },
             // 2026-12-02 の要望で、秋の森は川のほかのギミックを消した（森の動物は仕掛け StageTrap）。
             { "Stage_Forest", new[] { StageZoneKind.Water } },
-            { "Stage_Aquarium", new[] { StageZoneKind.Water, StageZoneKind.Bumper, StageZoneKind.Launcher, StageZoneKind.Ice, StageZoneKind.Gust } },
+            // 2026-12-02 の要望で、水族館の噴き出す装置（発射台）を消し、歩くペンギンとアシカのビーチボールを仕掛け（StageTrap）にした。
+            { "Stage_Aquarium", new[] { StageZoneKind.Water, StageZoneKind.Bumper, StageZoneKind.Ice, StageZoneKind.Gust } },
             { "Stage_Yashiki", new[] { StageZoneKind.Ladder, StageZoneKind.Warp, StageZoneKind.Launcher, StageZoneKind.Water } },
         };
 
@@ -82,6 +83,7 @@ namespace Airerage.Runtime.Tests
             { "Stage_Manor", new[] { StageZoneKind.Warp, StageZoneKind.Water, StageZoneKind.LowGravity, StageZoneKind.Bumper, StageZoneKind.Gust } },
             { "Stage_Stadium", new[] { StageZoneKind.Gust, StageZoneKind.Bumper } },
             { "Stage_Wharf", new[] { StageZoneKind.Gust, StageZoneKind.Bumper } },
+            { "Stage_Aquarium", new[] { StageZoneKind.Launcher } },
         };
 
         private static readonly NVector3 CharacterHalf = new NVector3(0.4f, 0.9f, 0.4f);
@@ -992,6 +994,43 @@ namespace Airerage.Runtime.Tests
             Assert.That(_terrain.IsOverlapping(new NVector3(30f, -9f, 0f), CharacterHalf), Is.True, "右の地面の下を通れる");
             Assert.That(_terrain.IsOverlapping(new NVector3(-55f, -3f, 0f), CharacterHalf), Is.False, "左の崖の外に地面がある");
             Assert.That(_terrain.IsOverlapping(new NVector3(55f, -3f, 0f), CharacterHalf), Is.False, "右の崖の外に地面がある");
+        }
+
+        [Test]
+        public void Aquarium_HasTheTunnel_TheJellyfishTankOnTheLeft_ThePenguins_AndTheSeaLion()
+        {
+            // 2026-12-02 の要望: 縦に長い仕切りの足場と噴き出す装置を消し、クラゲの水槽を左へ、中央を左右へ通り抜ける水中トンネルに。
+            // 右は屋外の氷で、歩くペンギン 2 羽と、奥のアシカのビーチボール。天井は見えるのに当たりがない違和感をなくす（撃破の線より上へ）。
+            Open("Stage_Aquarium");
+            Assert.That(_traps.Count(t => t.Kind == StageTrapKind.Penguin), Is.EqualTo(2), "歩くペンギンが 2 羽いない");
+            Assert.That(_traps.Count(t => t.Kind == StageTrapKind.BeachBall), Is.EqualTo(1), "アシカのビーチボールがない");
+            foreach (StageTrap penguin in _traps.Where(t => t.Kind == StageTrapKind.Penguin))
+            {
+                penguin.GetPenguin(0, 0, out System.Numerics.Vector2 at, out _, out _, out _, out _);
+                Assert.That(_zones.Any(z => z.Kind == StageZoneKind.Ice && z.MinX <= at.X && at.X <= z.MaxX), Is.True, $"{penguin} が氷の上にいない");
+            }
+            // 水中トンネルは床の高さで左右へ通り抜けられ、上の大水槽は入れない。
+            for (float x = -17f; x <= 17f; x += 1f)
+            {
+                Assert.That(_terrain.IsOverlapping(new NVector3(x, 1.2f, 0f), CharacterHalf), Is.False, $"水中トンネルの x {x} を通れない");
+            }
+            Assert.That(_terrain.IsOverlapping(new NVector3(0f, 15f, 0f), CharacterHalf), Is.True, "トンネルの上の大水槽に入れる");
+            // クラゲの水槽は左（泳げる水）。
+            StageZone tank = _zones.Single(z => z.Kind == StageZoneKind.Water);
+            Assert.That(tank.MaxX, Is.LessThan(-20f), "クラゲの水槽が左にない");
+            // 床は左の端から右の端まで歩ける（クラゲの水槽は泳いで渡る）、縦に長い仕切りはない。
+            for (float x = -48f; x <= 46f; x += 2f)
+            {
+                if (x > tank.MinX - 0.5f && x < tank.MaxX + 0.5f)
+                {
+                    continue;
+                }
+                Assert.That(_terrain.IsOverlapping(new NVector3(x, 1.2f, 0f), CharacterHalf), Is.False, $"床の x {x} に仕切りがある");
+            }
+            // 天井（見た目）は撃破の線より上。
+            Transform decor = _scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Renderer roof = decor.GetComponentsInChildren<Renderer>().Single(r => r.name == "HallRoof");
+            Assert.That(roof.bounds.min.y, Is.GreaterThan(_bounds.MaxY), "天井が撃破の線より下にある（当たりのない天井に見える）");
         }
 
         [Test]

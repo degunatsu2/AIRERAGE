@@ -90,6 +90,16 @@ namespace Airerage.Runtime.Simulation
         [SerializeField] private float _halfSpan = 76f;
         [SerializeField] private Vector2 _clearRangeX;
         [SerializeField] private float _clearY;
+        [Tooltip("ペンギン・ビーチボール: 歩く・着地する x の範囲。ペンギンはこの物体の位置が最初にいる所（y は足元）、体の大きさは _bodySize、"
+            + "歩く速さは _speed、行き先を選び直す区切りは _periodSeconds")]
+        [SerializeField] private Vector2 _rangeX = new Vector2(-5f, 5f);
+        [Tooltip("ビーチボール: この物体の位置がアシカの鼻。奥行き（m）、着地する地面の高さ、出番の遅れの最大、予告・飛ぶ・跳ねて消えるまで（秒）")]
+        [SerializeField] private float _depth = 9f;
+        [SerializeField] private float _groundY;
+        [SerializeField] private float _jitterSeconds = 6f;
+        [SerializeField] private float _warnSeconds = 1.5f;
+        [SerializeField] private float _flightSeconds = 1.2f;
+        [SerializeField] private float _bounceSeconds = 1.2f;
 
         public StageTrapKind Kind => _kind;
         public Vector2 BeamSize => _beamSize;
@@ -214,6 +224,33 @@ namespace Airerage.Runtime.Simulation
             _clearY = clearY;
         }
 
+        /// <summary>歩くペンギン（この物体の位置が最初にいる所で、y は足元の高さ）。</summary>
+        public void ConfigurePenguin(Vector2 rangeX, Vector2 bodySize, float walkSpeed, float cycleSeconds)
+        {
+            _kind = StageTrapKind.Penguin;
+            _rangeX = rangeX;
+            _bodySize = bodySize;
+            _speed = walkSpeed;
+            _periodSeconds = cycleSeconds;
+        }
+
+        /// <summary>アシカのビーチボール（この物体の位置がアシカの鼻。depth は奥行き）。</summary>
+        public void ConfigureBeachBall(float depth, Vector2 rangeX, float groundY, float radius, float periodSeconds, float jitterSeconds, float phaseSeconds,
+            float warnSeconds, float flightSeconds, float bounceSeconds)
+        {
+            _kind = StageTrapKind.BeachBall;
+            _depth = depth;
+            _rangeX = rangeX;
+            _groundY = groundY;
+            _radius = radius;
+            _periodSeconds = periodSeconds;
+            _jitterSeconds = jitterSeconds;
+            _phaseSeconds = phaseSeconds;
+            _warnSeconds = warnSeconds;
+            _flightSeconds = flightSeconds;
+            _bounceSeconds = bounceSeconds;
+        }
+
         private AnimalSchedule ScheduleOf()
         {
             return new AnimalSchedule(Ticks(_animalPeriodSeconds), Ticks(_animalJitterSeconds), Ticks(_animalPhaseSeconds), _animalSlot, _animalCount);
@@ -281,6 +318,16 @@ namespace Airerage.Runtime.Simulation
             {
                 return StageTrap.Bird(_altitudes, _halfSpan, _speed, _radius, ScheduleOf(), _clearRangeX.x, _clearRangeX.y,
                     _clearY > 0f ? _clearY : float.NaN);
+            }
+            if (_kind == StageTrapKind.Penguin)
+            {
+                return StageTrap.Penguin(p.x, _rangeX.x, _rangeX.y, p.y, new NVector2(_bodySize.x * 0.5f, _bodySize.y * 0.5f), _speed,
+                    Ticks(_periodSeconds));
+            }
+            if (_kind == StageTrapKind.BeachBall)
+            {
+                return StageTrap.BeachBall(center, _depth, _rangeX.x, _rangeX.y, _groundY, _radius, Ticks(_periodSeconds), Ticks(_jitterSeconds),
+                    Ticks(_phaseSeconds), Ticks(_warnSeconds), Ticks(_flightSeconds), Ticks(_bounceSeconds));
             }
             if (_kind == StageTrapKind.WispRing)
             {

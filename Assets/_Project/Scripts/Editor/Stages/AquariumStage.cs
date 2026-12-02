@@ -9,19 +9,42 @@ using TerrainBox = Airerage.Editor.SandboxWireSceneBuilder.TerrainBox;
 namespace Airerage.Editor.Stages
 {
     /// <summary>
-    /// 水族館（AQUARIUM。2026-11-30 のユーザーの案）。夜の閉館後の水族館の大水槽ホール。真ん中に上が開いた大水槽（泳げる。水）があり、その
-    /// 下をアクリルのトンネル（シャークトンネル）が通る。水槽の中をサメと魚の群れが回り、クラゲが浮き沈みする。
-    /// ギミック（docs/16 6.10）: クラゲ（水槽の中をゆっくり浮き沈みする跳ね返す物。水面に浮いている人を弾き出す）、回遊水槽の水流（水面の
-    /// 近くをいつも横へ流れる弱い流れ）、噴水ショー（ホールの床から周期的に噴き上がる水の柱。発射台）、ペンギンの岩場（滑る氷）、
-    /// 水槽の縁の飼育員の通路、上の吊り下げたクジラの骨格、ジャンプ台、加速リング。
+    /// 水族館（AQUARIUM。2026-11-30 のユーザーの案。2026-12-02 の要望で作り直した。docs/16 6.17）。閉館後の夕暮れの水族館。
+    /// - 左: クラゲの展示室。床に掘り込んだ細長いクラゲの水槽（泳げる。上は開いていて、横の仕切りはない）と、奥の壁の丸いクライゼル水槽。
+    /// - 中央: 巨大な水中トンネル（左右へ通り抜ける。上は大水槽〈入れない〉で、水槽の上は給餌のデッキ）。奥にジンベエザメとマンタの大水槽。
+    /// - 右: 建物の外の海獣エリア（陸に上がれる水の生き物の飼育場）。氷の上を歩くキングペンギン 2 羽（触れると弾かれる）と、奥のプールの
+    ///   岩の上のアシカ（不定期に予告して、ペンギンの氷へビーチボールを跳ね飛ばす）。奥にショーのスタンドと夕暮れの空。
+    /// 縦に長い仕切りの足場・噴き出す装置はなくした。天井は撃破の線より上（届かない）。
     /// </summary>
     internal static class AquariumStage
     {
         private const float Floor = 0f;
-        private const float TunnelRoof = 4.5f;
-        private const float TankBottom = 5f;
-        private const float WaterSurface = 14f;
-        private const float TankRim = 15f;
+        // クラゲの水槽（床に掘り込んだ堀）。
+        private const float PitLeft = -44f;
+        private const float PitRight = -28f;
+        private const float PitBottom = -8f;
+        private const float PitSurface = -0.6f;
+        // 水槽の手前のアクリル（床の箱の手前の面より少し前）と奥の壁。
+        private const float PitFrontZ = -2.08f;
+        private const float PitBackZ = 2.45f;
+        // 水中トンネルと大水槽。
+        private const float TankLeft = -18f;
+        private const float TankRight = 18f;
+        private const float TunnelTop = 9f;
+        private const float TankTop = 20f;
+        private const float TubeHalfWidth = 4.5f;
+        private const float TubeWall = 4.5f;
+        private const float TankFrontZ = -6f;
+        private const float TankBackZ = 46f;
+        // 建物の右の端（ここから右は屋外）と、展示室の奥の壁、屋根（撃破の線より上）。
+        private const float BuildingEdge = 22f;
+        private const float GalleryBackZ = 16f;
+        private const float RoofY = 52f;
+        // 屋外のプールの水面と、アシカの岩。
+        private const float PoolSurface = -0.45f;
+        private const float SeaLionX = 38f;
+        private const float SeaLionZ = 10f;
+        private const float SeaLionRockTop = 2.8f;
 
         public static StageLayout Create()
         {
@@ -30,23 +53,22 @@ namespace Airerage.Editor.Stages
                 Terrain = new Color(0.22f, 0.3f, 0.4f),
                 Attachable = new Color(0.26f, 0.36f, 0.5f),
                 Anchor = new Color(1f, 0.82f, 0.3f),
-                SkyTint = new Color(0.1f, 0.26f, 0.45f),
+                SkyTint = new Color(0.12f, 0.2f, 0.42f),
                 Ground = new Color(0.04f, 0.08f, 0.14f),
                 Exposure = 0.5f,
                 AtmosphereThickness = 0.6f,
-                Light = new Color(0.55f, 0.8f, 1f),
+                Light = new Color(0.62f, 0.78f, 1f),
                 LightIntensity = 0.85f,
-                LightEuler = new Vector3(70f, 10f, 0f),
-                AmbientSky = new Color(0.2f, 0.4f, 0.58f),
-                AmbientEquator = new Color(0.13f, 0.28f, 0.42f),
-                AmbientGround = new Color(0.06f, 0.12f, 0.19f),
-                FogColor = new Color(0.03f, 0.12f, 0.2f),
-                FogStart = 40f,
-                FogEnd = 140f,
+                LightEuler = new Vector3(58f, -20f, 0f),
+                AmbientSky = new Color(0.24f, 0.36f, 0.58f),
+                AmbientEquator = new Color(0.16f, 0.26f, 0.42f),
+                AmbientGround = new Color(0.06f, 0.11f, 0.18f),
+                FogColor = new Color(0.08f, 0.12f, 0.24f),
+                FogStart = 60f,
+                FogEnd = 190f,
             };
             theme.ZoneColors[StageZoneKind.Water] = new Color(0.1f, 0.42f, 0.6f);
             theme.ZoneColors[StageZoneKind.Bumper] = new Color(0.65f, 0.8f, 1f);
-            theme.ZoneColors[StageZoneKind.Launcher] = new Color(0.55f, 0.85f, 1f);
             theme.ZoneColors[StageZoneKind.Ice] = new Color(0.8f, 0.95f, 1f);
             theme.ZoneColors[StageZoneKind.Gust] = new Color(0.5f, 0.85f, 1f);
 
@@ -54,97 +76,105 @@ namespace Airerage.Editor.Stages
             {
                 Id = "Aquarium",
                 DisplayName = "AQUARIUM",
-                Description = "A great tank over a shark tunnel. Swim with the current, get bounced out by jellyfish, ride the fountain show.",
-                DescriptionJa = "シャークトンネルの上の大水槽。水流に乗って泳ぎ、クラゲに弾かれ、噴水ショーで舞い上がれ。",
+                Description = "Run the giant underwater tunnel, dive into the jellyfish tank, and dodge the sea lion's beach ball among the penguins outside.",
+                DescriptionJa = "巨大な水中トンネルを駆け抜け、クラゲの水槽に潜り、外ではペンギンの間でアシカのビーチボールをかわせ。",
                 Color = new Color(0.3f, 0.75f, 1f),
                 Terrain = new[]
                 {
-                    // ホールの床（トンネルも同じ床）と、両端の壁。
-                    new TerrainBox("HallFloor", -50f, -14f, 50f, Floor),
-                    new TerrainBox("HallWallWest", -50f, Floor, -48.5f, 34f),
-                    new TerrainBox("HallWallEast", 48.5f, Floor, 50f, 34f),
-                    // 大水槽: アクリルのトンネルの屋根（水槽の底）と、左右のアクリルの壁（縁は飼育員の通路）。
-                    new TerrainBox("TunnelRoof", -12f, TunnelRoof, 12f, TankBottom),
-                    new TerrainBox("TankWallWest", -13f, TunnelRoof, -12f, TankRim),
-                    new TerrainBox("TankWallEast", 12f, TunnelRoof, 13f, TankRim),
-                    // 左右の 2 階の回廊と、水槽の上の給餌の橋、ペンギンの岩場。
-                    new TerrainBox("GalleryWest", -40f, 9f, -24f, 9.5f, attachable: true),
-                    new TerrainBox("GalleryEast", 24f, 9f, 40f, 9.5f, attachable: true),
-                    new TerrainBox("FeedingBridge", -6f, 20f, 6f, 20.4f, attachable: true),
-                    new TerrainBox("PenguinRock", 28f, Floor, 44f, 3f),
-                    new TerrainBox("PenguinRockTop", 34f, 3f, 40f, 5f),
-                    // ホールの柱（天井の梁を支える。ワイヤーがつながる）。
-                    new TerrainBox("PillarWest", -22f, Floor, -21f, 26f, attachable: true),
-                    new TerrainBox("PillarEast", 21f, Floor, 22f, 26f, attachable: true),
+                    // 床（左の端・クラゲの水槽の底・トンネルから屋外の氷まで）。クラゲの水槽は床に掘り込んだ堀（横の仕切りはない）。
+                    new TerrainBox("HallFloorWest", -50f, -14f, PitLeft, Floor),
+                    new TerrainBox("JellyPitBottom", PitLeft, -14f, PitRight, PitBottom),
+                    new TerrainBox("HallFloor", PitRight, -14f, 50f, Floor),
+                    // 水中トンネルの上の大水槽（入れない。見た目は TunnelTankModel）と、その上の給餌のデッキ。
+                    new TerrainBox("TunnelTank", TankLeft, TunnelTop, TankRight, TankTop),
+                    new TerrainBox("FeedingDeck", TankLeft - 1.5f, TankTop, TankRight + 1.5f, TankTop + 0.6f, attachable: true),
+                    // クラゲの水槽の上の見学の橋、左上のロフト、屋外の観覧デッキ、右の端の岩場。
+                    new TerrainBox("JellyBridge", -42f, 9f, -30f, 9.5f, attachable: true),
+                    new TerrainBox("WestLoft", -47f, 21f, -37f, 21.5f, attachable: true),
+                    new TerrainBox("ShowDeck", 27f, 12f, 37f, 12.5f, attachable: true),
+                    new TerrainBox("EastRock", 47f, Floor, 50f, 3f),
                 },
                 Anchors = new[]
                 {
-                    new Vector2(-30f, 22f), new Vector2(30f, 22f), new Vector2(0f, 30f), new Vector2(-14f, 26f), new Vector2(14f, 26f),
-                    new Vector2(-42f, 18f), new Vector2(42f, 18f), new Vector2(0f, 2.6f),
+                    new Vector2(-30f, 17f), new Vector2(-26f, 28f), new Vector2(-12f, 29f), new Vector2(12f, 29f), new Vector2(0f, 37f),
+                    new Vector2(0f, 6.8f), new Vector2(26f, 26f), new Vector2(42f, 20f), new Vector2(-46f, 32f),
                 },
-                BoundsMin = new Vector2(-60f, -6f),
+                BoundsMin = new Vector2(-60f, -14f),
                 BoundsMax = new Vector2(60f, 46f),
                 Theme = theme,
                 Zones = new[]
                 {
-                    // 大水槽（泳げる。5 秒浮いていられる。底はトンネルの屋根）。
-                    new ZoneSpec("GreatTank", StageZoneKind.Water, new Vector2(0f, (TankBottom + WaterSurface) * 0.5f), new Vector2(24f, WaterSurface - TankBottom),
-                        Vector2.zero, 5f, 24f).Bottomed(),
-                    // 回遊水槽の水流（水面の近くをいつも右へ）。
-                    new ZoneSpec("TankCurrent", StageZoneKind.Gust, new Vector2(0f, WaterSurface - 1.2f), new Vector2(24f, 2.6f), Vector2.right, 18f, 4f)
-                        .Styled(StageZoneView.ZoneLook.Flow),
+                    // クラゲの水槽（泳げる。5 秒浮いていられる。底がある）。
+                    new ZoneSpec("JellyTank", StageZoneKind.Water, new Vector2((PitLeft + PitRight) * 0.5f, (PitBottom + PitSurface) * 0.5f),
+                        new Vector2(PitRight - PitLeft, PitSurface - PitBottom), Vector2.zero, 5f, 24f).Bottomed().Spanning(PitFrontZ, PitBackZ),
+                    // クライゼル水槽の水流（クラゲを浮かせておく流れ。水面の近くをいつも右へ）。
+                    new ZoneSpec("JellyCurrent", StageZoneKind.Gust, new Vector2((PitLeft + PitRight) * 0.5f, PitSurface - 1.4f), new Vector2(PitRight - PitLeft, 2.4f),
+                        Vector2.right, 14f, 4f).Styled(StageZoneView.ZoneLook.Flow),
                     // クラゲ（水槽の中をゆっくり浮き沈みする。水面に浮いている人を弾き出す）。
-                    new ZoneSpec("JellyfishWest", StageZoneKind.Bumper, new Vector2(-6f, 8f), new Vector2(2.2f, 2.2f), Vector2.zero, 15f)
-                        .Moving(new Vector2(0f, 5.6f), 9f, 1f).Styled(StageZoneView.ZoneLook.Jellyfish).Tinted(new Color(0.65f, 0.8f, 1f)),
-                    new ZoneSpec("JellyfishEast", StageZoneKind.Bumper, new Vector2(6f, 9.5f), new Vector2(2.2f, 2.2f), Vector2.zero, 15f)
-                        .Moving(new Vector2(0f, 4.2f), 7f, 0.8f).Styled(StageZoneView.ZoneLook.Jellyfish).Tinted(new Color(1f, 0.65f, 0.9f)),
-                    // 噴水ショー（ホールの床から 10 秒ごとに 1.2 秒噴き上がる水の柱。左右で交互）。
-                    ZoneSpec.OnFloor("FountainWest", StageZoneKind.Launcher, -18f, -16f, Floor, Vector2.up, 26f, 0.6f).Every(10f, 1.2f, 0f, 0f, 1.5f),
-                    ZoneSpec.OnFloor("FountainEast", StageZoneKind.Launcher, 16f, 18f, Floor, Vector2.up, 26f, 0.6f).Every(10f, 1.2f, 5f, 0f, 1.5f),
-                    // ペンギンの岩場の氷。
-                    ZoneSpec.OnFloor("PenguinIce", StageZoneKind.Ice, 28f, 34f, 3f, Vector2.zero, 0.06f),
-                    ZoneSpec.OnFloor("PenguinIceTop", StageZoneKind.Ice, 34f, 40f, 5f, Vector2.zero, 0.06f),
-                    // ジャンプ台と加速リング。
-                    ZoneSpec.OnFloor("HallPad", StageZoneKind.JumpPad, -44f, -42f, Floor, Vector2.up, 24f, 0.4f),
-                    new ZoneSpec("HallRing", StageZoneKind.BoostRing, new Vector2(0f, 26f), new Vector2(2.4f, 3f), Vector2.right, 18f),
+                    new ZoneSpec("JellyfishWest", StageZoneKind.Bumper, new Vector2(-39.5f, -5.6f), new Vector2(2.2f, 2.2f), Vector2.zero, 15f)
+                        .Moving(new Vector2(0f, 4.4f), 9f, 1f).Styled(StageZoneView.ZoneLook.Jellyfish).Tinted(new Color(0.65f, 0.8f, 1f)),
+                    new ZoneSpec("JellyfishEast", StageZoneKind.Bumper, new Vector2(-32.5f, -5f), new Vector2(2.2f, 2.2f), Vector2.zero, 15f)
+                        .Moving(new Vector2(0f, 3.8f), 7f, 0.8f).Styled(StageZoneView.ZoneLook.Jellyfish).Tinted(new Color(1f, 0.65f, 0.9f)),
+                    // 屋外のペンギンの氷。
+                    ZoneSpec.OnFloor("PenguinIce", StageZoneKind.Ice, 24f, 47f, Floor, Vector2.zero, 0.06f),
+                    // ジャンプ台（クラゲの水槽の右）と加速リング（給餌のデッキの上）。
+                    ZoneSpec.OnFloor("HallPad", StageZoneKind.JumpPad, -26f, -24f, Floor, Vector2.up, 24f, 0.4f),
+                    new ZoneSpec("HallRing", StageZoneKind.BoostRing, new Vector2(0f, 30f), new Vector2(2.4f, 3f), Vector2.right, 18f),
+                },
+                Traps = new[]
+                {
+                    // 氷の上を歩くキングペンギン 2 羽（立ち止まったり歩いたり、ときどき腹ばいで滑る。触れると弾かれる）。
+                    TrapSpec.Penguin("PenguinWest", 31f, Floor, new Vector2(26.5f, 46f), new Vector2(0.66f, 1.1f), 0.9f, 4f),
+                    TrapSpec.Penguin("PenguinEast", 41f, Floor, new Vector2(26.5f, 46f), new Vector2(0.66f, 1.1f), 0.9f, 4f),
+                    // 奥のプールの岩の上のアシカ（13 秒に 0〜6 秒の遅れで、1.6 秒の予告の後、氷のどこかへビーチボールを跳ね飛ばす）。
+                    TrapSpec.BeachBall("SeaLionBall", new Vector2(SeaLionX, SeaLionRockTop + AquariumAnimals.NoseHeight), SeaLionZ, new Vector2(27.5f, 45.5f), Floor, 0.6f,
+                        13f, 6f, 3f, 1.6f, 1.2f, 1.3f),
                 },
                 Coins = new (Vector2, int)[]
                 {
-                    // ホールの床とトンネルの中。
-                    (new Vector2(-46f, 1.5f), 1), (new Vector2(-38f, 1.5f), 1), (new Vector2(-28f, 1.5f), 1), (new Vector2(-18f, 1.5f), 1),
-                    (new Vector2(-8f, 1.5f), 1), (new Vector2(0f, 1.5f), 3), (new Vector2(8f, 1.5f), 1), (new Vector2(20f, 1.5f), 1),
-                    (new Vector2(-4f, 3.4f), 1), (new Vector2(4f, 3.4f), 1), (new Vector2(46f, 1.5f), 1),
-                    // 回廊・柱・給餌の橋。
-                    (new Vector2(-36f, 11f), 1), (new Vector2(-28f, 11f), 3), (new Vector2(28f, 11f), 3), (new Vector2(36f, 11f), 1),
-                    (new Vector2(-21.5f, 28f), 3), (new Vector2(21.5f, 28f), 3), (new Vector2(-3f, 22f), 1), (new Vector2(3f, 22f), 1),
-                    // 水槽の縁と水面（泳いで取る）。
-                    (new Vector2(-15f, 16f), 1), (new Vector2(12.5f, 16.5f), 1), (new Vector2(-8f, 15f), 1), (new Vector2(0f, 15.2f), 3),
-                    (new Vector2(8f, 15f), 1),
-                    // 水槽の中（潜る）。
-                    (new Vector2(-9f, 7f), 20), (new Vector2(9f, 7f), 20), (new Vector2(0f, 9f), 20),
-                    // ペンギンの岩場。
-                    (new Vector2(31f, 4.5f), 1), (new Vector2(37f, 6.5f), 3), (new Vector2(42.5f, 4.5f), 1),
-                    // 高い所と左右の端。
-                    (new Vector2(-30f, 30f), 20), (new Vector2(30f, 30f), 20), (new Vector2(0f, 38f), 20), (new Vector2(-12f, 34f), 3),
-                    (new Vector2(12f, 34f), 3), (new Vector2(-44f, 24f), 20), (new Vector2(44f, 24f), 20), (new Vector2(-46f, 20f), 20),
-                    (new Vector2(46f, 20f), 20), (new Vector2(-40f, 32f), 20), (new Vector2(40f, 32f), 20), (new Vector2(0f, 24f), 3), (new Vector2(-32f, 16f), 20), (new Vector2(32f, 16f), 20), (new Vector2(-6f, 30f), 3),
-                    (new Vector2(6f, 30f), 3), (new Vector2(-16f, 12f), 3), (new Vector2(16f, 12f), 3),
+                    // クラゲの水槽の中（潜る）。
+                    (new Vector2(-41.5f, -6.5f), 20), (new Vector2(-30.5f, -6.5f), 20), (new Vector2(-38f, -2.5f), 1), (new Vector2(-34f, -2.5f), 1),
+                    // 床と水中トンネルの中。
+                    (new Vector2(-48.6f, 3.2f), 3), (new Vector2(-25f, 1.5f), 1), (new Vector2(-21.5f, 1.5f), 1), (new Vector2(-14f, 1.5f), 1),
+                    (new Vector2(-7f, 1.5f), 1), (new Vector2(-3.6f, 1.5f), 3), (new Vector2(3.6f, 1.5f), 3), (new Vector2(7f, 1.5f), 1),
+                    (new Vector2(14f, 1.5f), 1), (new Vector2(-10.5f, 5.5f), 3), (new Vector2(10.5f, 5.5f), 3), (new Vector2(19.5f, 1.5f), 1),
+                    // 屋外の氷。
+                    (new Vector2(25.5f, 1.5f), 1), (new Vector2(29.5f, 1.5f), 1), (new Vector2(34f, 1.5f), 1), (new Vector2(37.4f, 2.6f), 3),
+                    (new Vector2(44f, 1.5f), 1), (new Vector2(48.5f, 5.2f), 3), (new Vector2(44f, 8f), 3),
+                    // 見学の橋と左の端。
+                    (new Vector2(-40.5f, 10.9f), 1), (new Vector2(-31.5f, 10.9f), 1), (new Vector2(-45.5f, 14f), 3), (new Vector2(-26.5f, 14f), 3),
+                    (new Vector2(-52f, 15f), 3),
+                    // ロフト。
+                    (new Vector2(-45.5f, 22.9f), 1), (new Vector2(-38.5f, 22.9f), 1), (new Vector2(-50f, 27f), 20), (new Vector2(-24f, 24f), 3),
+                    // 給餌のデッキ。
+                    (new Vector2(-15f, 22f), 1), (new Vector2(-8f, 22f), 1), (new Vector2(8f, 22f), 1), (new Vector2(15f, 22f), 1),
+                    (new Vector2(-4f, 24.6f), 3), (new Vector2(4f, 24.6f), 3),
+                    // 大水槽の左右。
+                    (new Vector2(-21.5f, 14f), 3), (new Vector2(21.5f, 14f), 3), (new Vector2(-22f, 6f), 1), (new Vector2(22f, 6f), 1),
+                    // 高い所。
+                    (new Vector2(-30f, 35f), 20), (new Vector2(30f, 34f), 20), (new Vector2(-12f, 34f), 3), (new Vector2(12f, 34f), 3),
+                    (new Vector2(-20f, 41f), 20), (new Vector2(20f, 41f), 20), (new Vector2(0f, 32.2f), 3), (new Vector2(0f, 43.5f), 20),
+                    (new Vector2(-50f, 38f), 20), (new Vector2(44f, 34f), 20), (new Vector2(-36f, 30f), 3), (new Vector2(36f, 40f), 3),
+                    (new Vector2(24f, 28f), 3), (new Vector2(10f, 38f), 3), (new Vector2(-8f, 38f), 3),
+                    // 屋外の高い所。
+                    (new Vector2(28.5f, 14f), 1), (new Vector2(35.5f, 14f), 1), (new Vector2(44f, 24f), 20), (new Vector2(50f, 15f), 20),
+                    (new Vector2(40f, 18f), 3), (new Vector2(26f, 20f), 3),
                 },
                 Jackpots = new[]
                 {
-                    new Vector2(-32f, 22f), new Vector2(32f, 22f), new Vector2(0f, 34f), new Vector2(-34f, 4.5f), new Vector2(0f, 2.4f),
-                    new Vector2(18f, 18f),
+                    new Vector2(-36f, -5f), new Vector2(0f, 4.5f), new Vector2(-28f, 30f), new Vector2(32f, 27f), new Vector2(0f, 39f),
+                    new Vector2(38f, 7f),
                 },
                 Banks = new[]
                 {
-                    new Vector2(-40f, 1.4f), new Vector2(24f, 1.4f), new Vector2(-32f, 10.9f), new Vector2(32f, 10.9f), new Vector2(0f, 21.8f),
-                    new Vector2(-12.5f, 16.4f), new Vector2(37f, 9f), new Vector2(-12f, 1.4f),
+                    new Vector2(-47f, 1.4f), new Vector2(-36f, 10.9f), new Vector2(0f, 1.4f), new Vector2(0f, 21.9f), new Vector2(-42f, 22.9f),
+                    new Vector2(32f, 13.9f), new Vector2(40f, 1.4f),
                 },
                 Spawns = new[]
                 {
-                    new Vector3(-26f, Floor + 1f, 0f), new Vector3(26f, Floor + 1f, 0f), new Vector3(-14.5f, Floor + 1f, 0f), new Vector3(10f, Floor + 1f, 0f),
+                    new Vector3(-22f, Floor + 1f, 0f), new Vector3(22f, Floor + 1f, 0f), new Vector3(-9f, Floor + 1f, 0f), new Vector3(9f, Floor + 1f, 0f),
                     // 5〜8 人目（チーム対戦。docs/19 T9-4。散らして置く D-84）。
-                    new Vector3(-36f, 10.5f, 0f), new Vector3(28.5f, 10.5f, 0f), new Vector3(-46f, Floor + 1f, 0f), new Vector3(46f, Floor + 1f, 0f),
+                    new Vector3(-47f, Floor + 1f, 0f), new Vector3(48.5f, 4f, 0f), new Vector3(-36f, 10.5f, 0f), new Vector3(0f, TankTop + 1.6f, 0f),
                 },
                 Decorate = Decorate,
                 Look = StageLook.FromTheme("Aquarium", theme, StageMood.Indoor),
@@ -153,152 +183,442 @@ namespace Airerage.Editor.Stages
 
         private static void Decorate(StageDecor decor)
         {
-            Acrylic(decor);
-            Hall(decor);
-            Panorama(decor);
+            Building(decor);
+            JellyGallery(decor);
+            JellyPit(decor);
+            TunnelTank(decor);
             TankLife(decor);
-            Penguins(decor);
+            FeedingDeckRails(decor);
             Whale(decor);
+            Outdoor(decor);
+            PenguinShore(decor);
+            Stadium(decor);
         }
 
-        // 水槽の壁とトンネルの屋根はアクリル（透明）。地形の見た目を外して、自前の透明な板で見せる（名前 + "Model"）。
-        private static void Acrylic(StageDecor decor)
-        {
-            Material acrylic = decor.Transparent("Acrylic", new Color(0.7f, 0.9f, 1f, 0.16f));
-            Material frame = decor.Lit("AcrylicFrame", new Color(0.12f, 0.16f, 0.2f));
-            frame.SetFloat("_Metallic", 0.6f);
-            Transform terrain = GameObject.Find("Terrain").transform;
-            foreach (string name in new[] { "TunnelRoof", "TankWallWest", "TankWallEast" })
-            {
-                Transform box = terrain.Find(name);
-                var collider = box.GetComponent<BoxCollider>();
-                var bounds = new Bounds(box.TransformPoint(collider.center), Vector3.Scale(box.lossyScale, collider.size));
-                Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
-                Object.DestroyImmediate(box.GetComponent<MeshFilter>());
-                var model = new GameObject(name + "Model").transform;
-                model.SetParent(decor.Root, false);
-                decor.Box("Pane", model, bounds.center, bounds.size, acrylic).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                // 縁の金属の枠（上と下）。
-                decor.Box("FrameTop", model, new Vector3(bounds.center.x, bounds.max.y - 0.06f, bounds.min.z - 0.03f), new Vector3(bounds.size.x, 0.12f, 0.06f), frame);
-                decor.Box("FrameBottom", model, new Vector3(bounds.center.x, bounds.min.y + 0.06f, bounds.min.z - 0.03f), new Vector3(bounds.size.x, 0.12f, 0.06f), frame);
-            }
-            // トンネルのアーチ（奥へ続くアクリルの筒。手前と奥の縁の金属のリブ）。
-            Mesh arch = ProceduralMesh.Lathe("Aquarium", "TunnelArch", new[] { new Vector2(4.6f, -0.05f), new Vector2(4.6f, 0.05f) }, 24, false);
-            for (float z = 2.2f; z < 30f; z += 3f)
-            {
-                ProceduralMesh.Place("TunnelRib", decor.Root, arch, new Vector3(0f, 0f, z), Quaternion.Euler(90f, 0f, 0f), new Vector3(1f, 1f, 1f), frame)
-                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            }
-        }
+        // ---- 建物 ----
 
-        // ホール: 床の反射、天井の梁、ベンチ、案内の灯り（奥の壁は一面のパノラマの水槽。Panorama）。
-        private static void Hall(StageDecor decor)
+        // 館の床・奥の壁・屋根（撃破の線より上。2026-12-02: 天井があるのに当たりがなかったので、届かない高さへ）・建物の右の端の柱と軒。
+        private static void Building(StageDecor decor)
         {
             Material wall = decor.Lit("HallWall", new Color(0.05f, 0.09f, 0.14f));
             Material floor = decor.Lit("HallFloorTile", new Color(0.06f, 0.08f, 0.12f));
             floor.SetFloat("_Smoothness", 0.92f);
             Material beam = decor.Lit("HallBeam", new Color(0.12f, 0.15f, 0.2f));
+            Material facade = decor.Lit("AquariumFacade", new Color(0.78f, 0.82f, 0.86f));
+            Material glass = decor.Transparent("FacadeGlass", new Color(0.5f, 0.7f, 0.9f, 0.18f));
             Material sign = decor.Unlit("ExitSign", new Color(0.3f, 1.4f, 0.6f));
-            decor.Box("BackFloor", new Vector3(0f, -0.5f, 7f), new Vector3(110f, 1f, 10f), floor);
-            decor.Box("Ceiling", new Vector3(0f, 36f, 6f), new Vector3(110f, 1f, 14f), wall);
-            for (float x = -44f; x <= 44f; x += 11f)
+            // 展示室の床（遊ぶ面の奥。クラゲの水槽の奥の壁 z 2.45 から）と、建物の右の部分の床。
+            decor.Box("GalleryFloor", new Vector3((-66f + TankLeft) * 0.5f, -0.5f, (2.45f + GalleryBackZ) * 0.5f), new Vector3(TankLeft + 66f, 1f, GalleryBackZ - 2.45f), floor);
+            decor.Box("ExitFloor", new Vector3((TankRight + BuildingEdge) * 0.5f, -0.5f, (2.45f + GalleryBackZ) * 0.5f), new Vector3(BuildingEdge - TankRight, 1f, GalleryBackZ - 2.45f), floor);
+            // 奥の壁（展示室・大水槽の上・建物の右の部分）と、左の端の壁（撃破の線の外）。
+            decor.Box("GalleryBackWall", new Vector3((-66f + TankLeft) * 0.5f, (RoofY - 1f) * 0.5f, GalleryBackZ + 0.5f), new Vector3(TankLeft + 66f, RoofY + 1f, 1f), wall);
+            decor.Box("ExitBackWall", new Vector3((TankRight + BuildingEdge) * 0.5f, (RoofY - 1f) * 0.5f, GalleryBackZ + 0.5f), new Vector3(BuildingEdge - TankRight, RoofY + 1f, 1f), wall);
+            decor.Box("NaveBackWall", new Vector3(0f, (TankTop + RoofY) * 0.5f, TankBackZ + 0.5f), new Vector3(TankRight - TankLeft + 1f, RoofY - TankTop, 1f), wall);
+            foreach (float x in new[] { TankLeft, TankRight })
             {
-                decor.Box("CeilingBeam", new Vector3(x, 35.2f, 6f), new Vector3(0.8f, 0.8f, 14f), beam);
+                // 大水槽の上の、奥へ続く吹き抜けの壁。
+                decor.Box("NaveWall", new Vector3(x + (x < 0f ? -0.5f : 0.5f), (TankTop + RoofY) * 0.5f, (GalleryBackZ + TankBackZ) * 0.5f), new Vector3(1f, RoofY - TankTop, TankBackZ - GalleryBackZ), wall);
             }
-            // 大水槽の奥の深い青（水槽が奥まで続く）。
-            Material deep = decor.Water("TankDepth", new Color(0.12f, 0.45f, 0.65f), new Color(0.02f, 0.1f, 0.2f), true, WaterSurface, false);
-            decor.Box("TankBack", new Vector3(0f, (TankBottom + WaterSurface) * 0.5f, 7f), new Vector3(24f, WaterSurface - TankBottom, 10f), deep);
-            decor.Box("ExitSign", new Vector3(-46.5f, 6f, PanoramaZ - 0.08f), new Vector3(1.6f, 0.6f, 0.1f), sign);
-            decor.Box("ExitSign", new Vector3(46.5f, 6f, PanoramaZ - 0.08f), new Vector3(1.6f, 0.6f, 0.1f), sign);
-            // ベンチ。
-            foreach (float x in new[] { -40f, -28f, 26f, 44f })
+            decor.Box("WestEndWall", new Vector3(-66.5f, (RoofY - 15f) * 0.5f, 6f), new Vector3(1f, RoofY + 15f, 22f), wall);
+            // 屋根と梁（撃破の線より上）。
+            decor.Box("HallRoof", new Vector3((-66f + BuildingEdge + 1.5f) * 0.5f, RoofY + 0.75f, (TankFrontZ + TankBackZ) * 0.5f), new Vector3(BuildingEdge + 1.5f + 66f, 1.5f, TankBackZ - TankFrontZ + 2f), wall);
+            for (float x = -60f; x <= BuildingEdge; x += 11f)
             {
-                decor.Box("Bench", new Vector3(x, 0.45f, 3.4f), new Vector3(2.4f, 0.12f, 0.6f), beam);
+                decor.Box("RoofTruss", new Vector3(x, RoofY - 0.6f, (TankFrontZ + TankBackZ) * 0.5f), new Vector3(0.7f, 1.2f, TankBackZ - TankFrontZ), beam);
             }
-            // 水面からの光の揺らぎ（ホールの天井に揺れる光の網。ParticleFx の大きく淡い粒）。
-            var fx = new GameObject("CausticsFx").transform;
-            fx.SetParent(decor.Root, false);
-            new ParticleFx
+            // 建物の右の端: 白い外壁の柱と、軒の庇、ガラスの扉（開いている）。
+            decor.Box("FacadePillar", new Vector3(BuildingEdge + 0.75f, (RoofY - 1f) * 0.5f, (2.6f + GalleryBackZ) * 0.5f), new Vector3(1.5f, RoofY + 1f, GalleryBackZ - 2.6f), facade);
+            decor.Box("FacadeCornice", new Vector3(BuildingEdge + 0.75f, RoofY - 2f, (TankFrontZ + GalleryBackZ) * 0.5f), new Vector3(1.9f, 4f, GalleryBackZ - TankFrontZ), facade);
+            decor.Box("Canopy", new Vector3(BuildingEdge + 3f, 8.2f, 9f), new Vector3(6f, 0.25f, 10f), facade);
+            for (int i = 0; i < 2; i++)
             {
-                Name = "Caustics", Rate = 6f, LifetimeMin = 4f, LifetimeMax = 6f, SpeedMin = 0f, SpeedMax = 0.2f, SizeMin = 5f, SizeMax = 9f,
-                ConeAngle = 0f, BoxSize = new Vector3(90f, 0.1f, 4f), EdgeNoise = 0.7f, Softness = 1f, Turbulence = 0.2f, Additive = true, Intensity = 0.6f,
-                MaxParticles = 40,
-                Colors = ParticleFx.Ramp(new[] { (new Color(0.4f, 0.8f, 1f), 0f), (new Color(0.3f, 0.6f, 1f), 1f) }, new[] { (0f, 0f), (0.08f, 0.4f), (0f, 1f) }),
-            }.Build(fx, new Vector3(0f, 34.5f, 10f), Quaternion.Euler(90f, 0f, 0f), decor.Folder);
+                GameObject door = decor.Box("OpenDoor", new Vector3(BuildingEdge + 0.9f, 3f, 5.6f + i * 4.6f), new Vector3(0.08f, 6f, 2.2f), glass);
+                door.transform.rotation = Quaternion.Euler(0f, i == 0 ? 70f : -70f, 0f);
+                door.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            decor.Box("ExitSign", new Vector3(20f, 7.5f, GalleryBackZ - 0.08f), new Vector3(2.4f, 0.7f, 0.1f), sign);
+            decor.Box("ExitSign", new Vector3(-56f, 7.5f, GalleryBackZ - 0.08f), new Vector3(1.6f, 0.6f, 0.1f), sign);
         }
 
-        // 奥の壁一面のパノラマの水槽（沖縄美ら海水族館の「黒潮の海」のような大きなアクリルの窓。2026-11-30: 館内が暗く空っぽに見えた）。
-        // 窓（z 12.4）は透ける水の断面（光の網と差し込む光の筋）。奥に砂の底と岩、いちばん奥（z 46）に深い青の水。中をジンベエザメと
-        // マンタがゆっくり横切り（BackdropMotion。端で反対へ回り込む）、イワシの群れが球になって回る。窓のまわりは暗い壁の枠。
-        private const float PanoramaZ = 12.4f;
-        private const float PanoramaLeft = -44f;
-        private const float PanoramaRight = 44f;
-        private const float PanoramaBottom = 1.2f;
-        private const float PanoramaTop = 31f;
+        // ---- クラゲの展示室 ----
 
-        private static void Panorama(StageDecor decor)
+        // 奥の壁の丸いクライゼル水槽（クラゲが沈まないよう水を円く流す水槽。中のクラゲはゆっくり円を描いて回る）と、床に立つ円柱の水槽。
+        // 手本: 加茂水族館の「クラゲドリームシアター」、海遊館の「海月銀河」（暗い部屋に青く光る丸い水槽が並ぶ）。
+        private static void JellyGallery(StageDecor decor)
         {
-            Material wall = decor.Lit("HallWall", new Color(0.05f, 0.09f, 0.14f));
+            Material ring = decor.Lit("KreiselRing", new Color(0.1f, 0.12f, 0.16f));
+            ring.SetFloat("_Metallic", 0.7f);
+            ring.SetFloat("_Smoothness", 0.7f);
+            Material[] waters =
+            {
+                decor.Unlit("KreiselBlue", new Color(0.05f, 0.32f, 0.62f)), decor.Unlit("KreiselViolet", new Color(0.24f, 0.12f, 0.5f)),
+                decor.Unlit("KreiselTeal", new Color(0.03f, 0.4f, 0.48f)),
+            };
+            Material[] bells =
+            {
+                decor.Transparent("MoonJelly", new Color(0.85f, 0.92f, 1f, 0.42f)), decor.Transparent("PinkJelly", new Color(1f, 0.7f, 0.9f, 0.42f)),
+                decor.Transparent("AmberJelly", new Color(1f, 0.82f, 0.55f, 0.42f)),
+            };
+            Material core = decor.Unlit("JellyCore", new Color(1.2f, 1.4f, 1.8f));
+            Material tentacle = decor.Transparent("JellyTentacle", new Color(0.9f, 0.95f, 1f, 0.3f));
+            (Vector2 At, float Radius)[] windows =
+            {
+                (new Vector2(-58f, 12f), 4.2f), (new Vector2(-46.5f, 27f), 5f), (new Vector2(-33f, 17f), 3.4f), (new Vector2(-24.5f, 32f), 3.2f),
+                (new Vector2(-60f, 33f), 3f), (new Vector2(-36f, 39f), 3.6f),
+            };
+            for (int w = 0; w < windows.Length; w++)
+            {
+                (Vector2 at, float radius) = windows[w];
+                var window = new GameObject("KreiselWindow").transform;
+                window.SetParent(decor.Root, false);
+                window.position = new Vector3(at.x, at.y, GalleryBackZ - 0.05f);
+                GameObject frame = decor.Cylinder("Frame", window, Vector3.zero, new Vector3(radius * 2f + 0.7f, 0.12f, radius * 2f + 0.7f), ring);
+                frame.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                GameObject water = decor.Cylinder("Water", window, new Vector3(0f, 0f, -0.14f), new Vector3(radius * 2f, 0.04f, radius * 2f), waters[w % waters.Length]);
+                water.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                water.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                // クラゲ（傘と光る芯と垂れる触手）。円を描いて回る。
+                var swirl = new GameObject("Swirl").transform;
+                swirl.SetParent(window, false);
+                swirl.localPosition = new Vector3(0f, 0f, -0.5f);
+                int count = Mathf.RoundToInt(radius * 2.2f);
+                for (int j = 0; j < count; j++)
+                {
+                    float a = j / (float)count * Mathf.PI * 2f + decor.Range(-0.3f, 0.3f);
+                    float r = radius * decor.Range(0.3f, 0.75f);
+                    float size = decor.Range(0.45f, 0.85f) * Mathf.Clamp(radius / 4f, 0.7f, 1.2f);
+                    Jelly(decor, swirl, new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, decor.Range(-0.15f, 0.15f)), size, bells[(w + j) % bells.Length], core, tentacle);
+                }
+                swirl.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, 0f, (w % 2 == 0 ? 1f : -1f) * decor.Range(5f, 9f)));
+            }
+            // 床に立つ円柱の水槽（ガラスの筒と光る水、上下の金具）。
+            Material glass = decor.Transparent("ColumnGlass", new Color(0.6f, 0.85f, 1f, 0.16f));
+            // 筒の中の水は半透明（中のクラゲが見えるように。不透明だとクラゲが水に埋もれて見えなかった）。
+            Material[] columnWaters = { decor.Transparent("ColumnWaterBlue", new Color(0.1f, 0.45f, 0.85f, 0.5f)),
+                decor.Transparent("ColumnWaterViolet", new Color(0.35f, 0.2f, 0.75f, 0.5f)) };
+            foreach ((float x, float z, Material water) in new[] { (-55f, 8f, columnWaters[0]), (-24f, 9.5f, columnWaters[1]) })
+            {
+                var column = new GameObject("JellyColumn").transform;
+                column.SetParent(decor.Root, false);
+                column.position = new Vector3(x, 0f, z);
+                decor.Cylinder("Base", column, new Vector3(0f, 0.5f, 0f), new Vector3(4f, 0.5f, 4f), ring);
+                decor.Cylinder("Cap", column, new Vector3(0f, 11.3f, 0f), new Vector3(4f, 0.3f, 4f), ring);
+                decor.Cylinder("Water", column, new Vector3(0f, 6f, 0f), new Vector3(3.3f, 5f, 3.3f), water).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                decor.Cylinder("Glass", column, new Vector3(0f, 6f, 0f), new Vector3(3.6f, 5f, 3.6f), glass).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                var swirl = new GameObject("Swirl").transform;
+                swirl.SetParent(column, false);
+                swirl.localPosition = new Vector3(0f, 6f, 0f);
+                for (int j = 0; j < 7; j++)
+                {
+                    float a = j / 7f * Mathf.PI * 2f;
+                    Jelly(decor, swirl, new Vector3(Mathf.Cos(a) * 1.05f, decor.Range(-3.5f, 3.5f), Mathf.Sin(a) * 1.05f), decor.Range(0.35f, 0.55f), bells[j % bells.Length], core, tentacle);
+                }
+                swirl.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, decor.Range(10f, 16f), 0f));
+            }
+            // 展示室の床の青い誘導灯（奥の壁に沿って）。
+            Material guide = decor.Unlit("GalleryGuide", new Color(0.2f, 0.6f, 1.4f));
+            decor.Box("GalleryGuide", new Vector3((-64f + TankLeft) * 0.5f, 0.03f, GalleryBackZ - 0.7f), new Vector3(TankLeft + 64f, 0.04f, 0.12f), guide);
+        }
+
+        // クラゲ 1 匹（傘の下が平たい半球に見えるよう、つぶした球。光る芯と 4 本の触手）。
+        private static void Jelly(StageDecor decor, Transform parent, Vector3 local, float size, Material bell, Material core, Material tentacle)
+        {
+            var jelly = new GameObject("Jelly").transform;
+            jelly.SetParent(parent, false);
+            jelly.localPosition = local;
+            decor.Sphere("Bell", jelly, Vector3.zero, new Vector3(1f, 0.62f, 1f) * size, bell).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            decor.Sphere("Core", jelly, new Vector3(0f, -0.05f, 0f) * size, new Vector3(0.36f, 0.2f, 0.36f) * size, core).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            for (int k = 0; k < 4; k++)
+            {
+                float a = k * Mathf.PI * 0.5f + 0.4f;
+                GameObject arm = decor.Box("Tentacle", jelly, new Vector3(Mathf.Cos(a) * 0.22f, -0.75f, Mathf.Sin(a) * 0.22f) * size, new Vector3(0.03f, 1.2f, 0.03f) * size, tentacle);
+                arm.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * 8f, 0f, Mathf.Cos(a) * 8f);
+                arm.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        // 床に掘り込んだクラゲの水槽: 手前のアクリルと金具、奥の光る壁、縁の金具（水はギミックの見た目 StageZoneView が描く）。
+        private static void JellyPit(StageDecor decor)
+        {
+            Material acrylic = decor.Transparent("Acrylic", new Color(0.7f, 0.9f, 1f, 0.14f));
             Material frame = decor.Lit("AcrylicFrame", new Color(0.12f, 0.16f, 0.2f));
-            // 窓のまわりの壁（上・下・左右）と、窓を 4 枚に分ける細い枠。
-            const float wallZ = PanoramaZ + 0.5f;
-            // 左右の壁はホールの外まで伸ばす（奥の水と砂の底が、ホールの外から見えないように）。
-            decor.Box("PanoramaWallTop", new Vector3(0f, (PanoramaTop + 42f) * 0.5f, wallZ), new Vector3(200f, 42f - PanoramaTop, 1f), wall);
-            decor.Box("PanoramaWallBottom", new Vector3(0f, (PanoramaBottom - 16f) * 0.5f, wallZ), new Vector3(200f, PanoramaBottom + 16f, 1f), wall);
-            decor.Box("PanoramaWallWest", new Vector3((PanoramaLeft - 100f) * 0.5f, 16f, wallZ), new Vector3(100f + PanoramaLeft, 52f, 1f), wall);
-            decor.Box("PanoramaWallEast", new Vector3((PanoramaRight + 100f) * 0.5f, 16f, wallZ), new Vector3(100f - PanoramaRight, 52f, 1f), wall);
-            foreach (float x in new[] { PanoramaLeft, -22f, 0f, 22f, PanoramaRight })
+            frame.SetFloat("_Metallic", 0.6f);
+            Material back = decor.Water("JellyPitBack", new Color(0.12f, 0.45f, 0.8f), new Color(0.04f, 0.08f, 0.3f), true, PitSurface, true);
+            back.SetFloat("_DepthRange", 8f);
+            back.SetFloat("_Caustics", 0.8f);
+            back.SetFloat("_Shafts", 0.9f);
+            const float left = PitLeft + 0.02f;
+            const float right = PitRight - 0.02f;
+            float width = right - left;
+            float cx = (left + right) * 0.5f;
+            decor.Box("PitGlass", new Vector3(cx, (PitBottom + Floor) * 0.5f, PitFrontZ - 0.12f), new Vector3(width, Floor - PitBottom - 0.04f, 0.06f), acrylic)
+                .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            decor.Box("PitGlassTop", new Vector3(cx, Floor - 0.06f, PitFrontZ - 0.2f), new Vector3(width, 0.14f, 0.12f), frame);
+            decor.Box("PitGlassBottom", new Vector3(cx, PitBottom + 0.06f, PitFrontZ - 0.2f), new Vector3(width, 0.14f, 0.12f), frame);
+            for (float x = left + 4f; x < right - 1f; x += 4f)
             {
-                decor.Box("PanoramaMullion", new Vector3(x, (PanoramaBottom + PanoramaTop) * 0.5f, PanoramaZ - 0.06f), new Vector3(0.35f, PanoramaTop - PanoramaBottom, 0.12f), frame);
+                decor.Box("PitMullion", new Vector3(x, (PitBottom + Floor) * 0.5f, PitFrontZ - 0.2f), new Vector3(0.1f, Floor - PitBottom - 0.1f, 0.1f), frame);
             }
-            decor.Box("PanoramaSill", new Vector3(0f, PanoramaBottom - 0.06f, PanoramaZ - 0.1f), new Vector3(PanoramaRight - PanoramaLeft + 0.4f, 0.12f, 0.3f), frame);
-            decor.Box("PanoramaHead", new Vector3(0f, PanoramaTop + 0.06f, PanoramaZ - 0.1f), new Vector3(PanoramaRight - PanoramaLeft + 0.4f, 0.12f, 0.3f), frame);
-            // 窓の水（透ける。上から下へ明るい青から深い青。光の網と差し込む光の筋を強めに）。
-            Material glass = decor.Water("PanoramaGlass", new Color(0.22f, 0.66f, 0.9f), new Color(0.02f, 0.12f, 0.32f), true, PanoramaTop + 4f, false);
-            glass.SetFloat("_DepthRange", 34f);
-            glass.SetFloat("_Opacity", 0.2f);
-            glass.SetFloat("_DeepOpacity", 0.42f);
-            glass.SetFloat("_Caustics", 0.9f);
-            glass.SetFloat("_Shafts", 1.1f);
-            decor.Quad("PanoramaGlass", new Vector3(0f, (PanoramaBottom + PanoramaTop) * 0.5f, PanoramaZ), new Vector2(PanoramaRight - PanoramaLeft, PanoramaTop - PanoramaBottom), glass);
-            // いちばん奥の深い水（不透明）と、砂の底・岩。
-            Material deep = decor.Water("PanoramaDeep", new Color(0.12f, 0.46f, 0.7f), new Color(0.01f, 0.05f, 0.15f), true, PanoramaTop + 4f, true);
-            deep.SetFloat("_DepthRange", 40f);
-            deep.SetFloat("_Caustics", 0.3f);
-            deep.SetFloat("_Shafts", 0.8f);
-            decor.Quad("PanoramaBack", new Vector3(0f, 16f, 46f), new Vector2(200f, 62f), deep);
-            Material sand = decor.Lit("PanoramaSand", new Color(0.36f, 0.48f, 0.56f));
-            decor.Box("PanoramaFloor", new Vector3(0f, -0.2f, 29.4f), new Vector3(200f, 0.4f, 33f), sand).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            for (int i = 0; i < 16; i++)
+            decor.Box("PitBack", new Vector3(cx, (PitBottom + Floor) * 0.5f, PitBackZ + 0.15f), new Vector3(width, Floor - PitBottom - 0.04f, 0.3f), back);
+            // 縁の金具（床の高さの手すりの土台）と、水面の下の青い照明。
+            foreach (float x in new[] { PitLeft, PitRight })
             {
-                var p = new Vector3(decor.Range(-60f, 60f), 0f, decor.Range(16f, 42f));
-                ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", decor.Random.NextDouble() < 0.5 ? "rock_largeB" : "rock_tallA", p, decor.Range(0f, 360f), decor.Range(3f, 7f),
-                    new Color(0.5f, 0.62f, 0.7f), decor.Folder);
+                decor.Box("PitEdge", new Vector3(x, 0.04f, 0f), new Vector3(0.24f, 0.1f, 4.2f), frame);
             }
-            // ジンベエザメ（約 11m。背中の白い斑点）とマンタ 2 匹。
+            Material light = decor.Unlit("PitLight", new Color(0.4f, 0.9f, 1.6f));
+            decor.Box("PitLight", new Vector3(cx, PitSurface - 0.3f, 2.38f), new Vector3(width - 0.4f, 0.1f, 0.1f), light);
+        }
+
+        // ---- 中央の水中トンネルと大水槽 ----
+
+        // トンネルの筒の断面（z, y）: 手前の縦の壁 → 半円のアーチ → 奥の縦の壁（前から後ろへ）。
+        private static List<Vector2> TubeProfile(int arc)
+        {
+            var points = new List<Vector2> { new Vector2(-TubeHalfWidth, 0f), new Vector2(-TubeHalfWidth, TubeWall) };
+            for (int i = 1; i < arc; i++)
+            {
+                float a = Mathf.PI - Mathf.PI * i / arc;
+                points.Add(new Vector2(Mathf.Cos(a) * TubeHalfWidth, TubeWall + Mathf.Sin(a) * TubeHalfWidth));
+            }
+            points.Add(new Vector2(TubeHalfWidth, TubeWall));
+            points.Add(new Vector2(TubeHalfWidth, 0f));
+            return points;
+        }
+
+        // 筒のアクリルの網（x の向きに length。面は両面に見える半透明の材質で使う）。
+        private static Mesh TubeShell(float length)
+        {
+            List<Vector2> profile = TubeProfile(20);
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            for (int i = 0; i < profile.Count; i++)
+            {
+                Vector2 p = profile[i];
+                Vector2 n = p.y > TubeWall ? (p - new Vector2(0f, TubeWall)).normalized : new Vector2(Mathf.Sign(p.x), 0f);
+                foreach (float x in new[] { -length * 0.5f, length * 0.5f })
+                {
+                    vertices.Add(new Vector3(x, p.y, p.x));
+                    normals.Add(new Vector3(0f, n.y, n.x));
+                    uvs.Add(new Vector2(x / length + 0.5f, i / (float)(profile.Count - 1)));
+                }
+            }
+            for (int i = 0; i < profile.Count - 1; i++)
+            {
+                int a = i * 2;
+                triangles.Add(a);
+                triangles.Add(a + 2);
+                triangles.Add(a + 1);
+                triangles.Add(a + 1);
+                triangles.Add(a + 2);
+                triangles.Add(a + 3);
+            }
+            Mesh mesh = TerrainSculpt.LoadOrCreateMesh("Aquarium", "TunnelShell");
+            mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            UnityEditor.EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        // 水中トンネル（手本: 海遊館・八景島シーパラダイス・ドバイ水族館の水中トンネル。アクリルの筒を金属のリブで区切り、床は暗い通路と
+        // 青い誘導灯。筒の外は青い水で、上を魚が泳ぐ）。遊ぶ面の上の大水槽（地形 TunnelTank）は見た目を外し、手前の水と枠で見せる。
+        private static void TunnelTank(StageDecor decor)
+        {
+            Transform terrain = GameObject.Find("Terrain").transform;
+            Transform tankBox = terrain.Find("TunnelTank");
+            Object.DestroyImmediate(tankBox.GetComponent<MeshRenderer>());
+            Object.DestroyImmediate(tankBox.GetComponent<MeshFilter>());
+            var model = new GameObject("TunnelTankModel").transform;
+            model.SetParent(decor.Root, false);
+
+            Material acrylic = decor.Transparent("TubeAcrylic", new Color(0.72f, 0.9f, 1f, 0.1f));
+            Material frame = decor.Lit("AcrylicFrame", new Color(0.12f, 0.16f, 0.2f));
+            Material walk = decor.Lit("TunnelWalkway", new Color(0.05f, 0.07f, 0.11f));
+            walk.SetFloat("_Smoothness", 0.85f);
+            Material guide = decor.Unlit("TunnelGuide", new Color(0.25f, 0.75f, 1.6f));
+            Material rail = decor.Lit("TunnelRail", new Color(0.6f, 0.65f, 0.7f));
+            rail.SetFloat("_Metallic", 0.8f);
+            float length = TankRight - TankLeft;
+
+            // 筒（アクリル）と金属のリブ（3m ごと。両端は太い口の枠）。
+            ProceduralMesh.Place("TubeShell", model, TubeShell(length), Vector3.zero, Quaternion.identity, Vector3.one, acrylic)
+                .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            List<Vector2> profile = TubeProfile(16);
+            var path = new Vector3[profile.Count];
+            var radii = new float[profile.Count];
+            for (int i = 0; i < profile.Count; i++)
+            {
+                path[i] = new Vector3(0f, profile[i].y, profile[i].x);
+                radii[i] = 0.08f;
+            }
+            Mesh rib = ProceduralMesh.Tube("Aquarium", "TunnelRib", path, radii, 6);
+            for (float x = TankLeft + 3f; x < TankRight - 1f; x += 3f)
+            {
+                ProceduralMesh.Place("TunnelRib", model, rib, new Vector3(x, 0f, 0f), Quaternion.identity, Vector3.one, frame)
+                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            foreach (float x in new[] { TankLeft, TankRight })
+            {
+                ProceduralMesh.Place("TunnelMouth", model, rib, new Vector3(x, 0f, 0f), Quaternion.identity, new Vector3(5f, 1.02f, 1.02f), frame);
+            }
+            // 通路の床（暗い床と両側の青い誘導灯）と手すり。
+            decor.Box("Walkway", model, new Vector3(0f, -0.1f, 0f), new Vector3(length, 0.24f, TubeHalfWidth * 2f - 0.1f), walk);
+            foreach (float z in new[] { -1f, 1f })
+            {
+                decor.Box("WalkGuide", model, new Vector3(0f, 0.035f, z * (TubeHalfWidth - 0.35f)), new Vector3(length - 0.4f, 0.03f, 0.08f), guide)
+                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                decor.Box("HandRail", model, new Vector3(0f, 0.95f, z * (TubeHalfWidth - 0.25f)), new Vector3(length - 0.6f, 0.05f, 0.05f), rail)
+                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            // 大水槽の手前のガラス（z -6）: 筒より上は青い水の断面、筒の高さはうすい水色（中の人が見えるように）。枠と縦の桟。
+            Material front = decor.Water("TunnelTankFront", new Color(0.18f, 0.6f, 0.86f), new Color(0.02f, 0.14f, 0.34f), true, TankTop, false);
+            front.SetFloat("_DepthRange", 14f);
+            front.SetFloat("_Opacity", 0.32f);
+            front.SetFloat("_DeepOpacity", 0.55f);
+            front.SetFloat("_Caustics", 0.7f);
+            front.SetFloat("_Shafts", 0.9f);
+            decor.Quad("TankFrontWater", model, new Vector3(0f, (TunnelTop + TankTop) * 0.5f, TankFrontZ), new Vector2(length, TankTop - TunnelTop), front);
+            decor.Quad("TankFrontTint", model, new Vector3(0f, TunnelTop * 0.5f, TankFrontZ), new Vector2(length, TunnelTop),
+                decor.Transparent("TankFrontTint", new Color(0.18f, 0.5f, 0.9f, 0.12f)));
+            decor.Box("TankFrameTop", model, new Vector3(0f, TankTop - 0.1f, TankFrontZ - 0.08f), new Vector3(length + 0.6f, 0.3f, 0.16f), frame);
+            decor.Box("TankFrameBottom", model, new Vector3(0f, 0.12f, TankFrontZ - 0.08f), new Vector3(length + 0.6f, 0.24f, 0.16f), frame);
+            foreach (float x in new[] { TankLeft, TankRight })
+            {
+                decor.Box("TankFramePost", model, new Vector3(x, TankTop * 0.5f, TankFrontZ - 0.08f), new Vector3(0.5f, TankTop, 0.2f), frame);
+                // 大水槽の横の壁（筒より奥。内側は暗い青の擬岩）。
+                decor.Box("TankSideWall", model, new Vector3(x + (x < 0f ? -0.25f : 0.25f), TankTop * 0.5f, (TubeHalfWidth + TankBackZ) * 0.5f + 0.2f),
+                    new Vector3(0.5f, TankTop, TankBackZ - TubeHalfWidth), decor.Lit("TankInnerWall", new Color(0.04f, 0.11f, 0.19f)));
+            }
+            foreach (float x in new[] { -6f, 6f })
+            {
+                decor.Box("TankMullion", model, new Vector3(x, (TunnelTop + TankTop) * 0.5f, TankFrontZ - 0.06f), new Vector3(0.12f, TankTop - TunnelTop, 0.1f), frame);
+            }
+            // 筒の奥の水: 半透明の水の断面を奥行きの違う 3 枚重ねて、奥へ行くほど青く濃く見せる（水の中の見通しは数十 m で青に溶ける）。
+            // 筒より奥なので、トンネルの中の人には重ならない。
+            Material haze = decor.Water("TankHaze", new Color(0.1f, 0.46f, 0.76f), new Color(0.02f, 0.11f, 0.28f), true, TankTop, false);
+            haze.SetFloat("_DepthRange", 16f);
+            haze.SetFloat("_Opacity", 0.24f);
+            haze.SetFloat("_DeepOpacity", 0.42f);
+            haze.SetFloat("_Caustics", 0.45f);
+            haze.SetFloat("_Shafts", 0.8f);
+            foreach (float z in new[] { 7f, 15f, 26f })
+            {
+                decor.Quad("TankHaze", model, new Vector3(0f, TankTop * 0.5f, z), new Vector2(length, TankTop), haze)
+                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            // 水面: 下からは銀色に光る裏（全反射）、給餌のデッキからは室内の暗い天井を映す水面（デッキの格子より奥）。
+            GameObject under = decor.Quad("TankSurfaceUnder", model, new Vector3(0f, TankTop - 0.3f, (TankFrontZ + TankBackZ) * 0.5f), new Vector2(length, TankBackZ - TankFrontZ),
+                decor.Transparent("TankSurfaceUnder", new Color(0.65f, 0.88f, 1f, 0.22f)));
+            under.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+            Material top = decor.Water("TankSurfaceTop", new Color(0.12f, 0.45f, 0.62f), new Color(0.02f, 0.1f, 0.22f), false, TankTop, false);
+            top.SetColor("_SkyColor", new Color(0.05f, 0.08f, 0.14f));
+            top.SetColor("_HorizonColor", new Color(0.16f, 0.26f, 0.36f));
+            GameObject surface = decor.Quad("TankSurface", model, new Vector3(0f, TankTop - 0.15f, (8f + TankBackZ) * 0.5f), new Vector2(length, TankBackZ - 8f), top);
+            surface.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            Material deep = decor.Water("TankDeep", new Color(0.12f, 0.46f, 0.7f), new Color(0.01f, 0.05f, 0.15f), true, TankTop + 4f, true);
+            deep.SetFloat("_DepthRange", 24f);
+            deep.SetFloat("_Caustics", 0.35f);
+            deep.SetFloat("_Shafts", 0.9f);
+            decor.Quad("TankBack", model, new Vector3(0f, TankTop * 0.5f, TankBackZ), new Vector2(length + 2f, TankTop + 1f), deep);
+        }
+
+        // 大水槽の中: 砂と岩とサンゴと海藻、筒のまわりを回るサメ、魚の群れ、奥を横切るジンベエザメとマンタ、イワシの群れ、立ちのぼる泡。
+        private static void TankLife(StageDecor decor)
+        {
+            // 水の中の砂（水の青に染まって見える）。
+            Material sand = decor.Lit("TankSand", new Color(0.32f, 0.42f, 0.48f));
+            Material coral = decor.Lit("TankCoral", new Color(0.9f, 0.38f, 0.42f));
+            Material coralB = decor.Lit("TankCoralViolet", new Color(0.55f, 0.35f, 0.85f));
+            Material kelp = decor.Lit("TankKelp", new Color(0.2f, 0.45f, 0.2f));
+            decor.Box("TankSandFront", new Vector3(0f, 0.15f, (TankFrontZ + -TubeHalfWidth) * 0.5f), new Vector3(TankRight - TankLeft, 0.3f, -TankFrontZ - TubeHalfWidth - 0.1f), sand)
+                .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            decor.Box("TankSand", new Vector3(0f, 0.2f, (TubeHalfWidth + TankBackZ) * 0.5f), new Vector3(TankRight - TankLeft, 0.4f, TankBackZ - TubeHalfWidth - 0.2f), sand)
+                .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            for (int i = 0; i < 26; i++)
+            {
+                var p = new Vector3(decor.Range(TankLeft + 1.5f, TankRight - 1.5f), 0.35f, decor.Range(TubeHalfWidth + 1f, 30f));
+                switch (i % 4)
+                {
+                    case 0:
+                        ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", i % 8 == 0 ? "rock_tallA" : "rock_largeD", p, decor.Range(0f, 360f), decor.Range(1.6f, 3.2f),
+                            new Color(0.55f, 0.66f, 0.74f), decor.Folder);
+                        break;
+                    case 1:
+                        decor.Sphere("Coral", p + Vector3.up * 0.3f, new Vector3(decor.Range(0.7f, 1.4f), decor.Range(0.5f, 1f), decor.Range(0.7f, 1.2f)), i % 8 == 1 ? coral : coralB);
+                        break;
+                    default:
+                        decor.Box("Kelp", p + Vector3.up * 2.5f, new Vector3(0.18f, decor.Range(3.5f, 6f), 0.06f), kelp).transform.rotation = Quaternion.Euler(decor.Range(-6f, 6f), decor.Range(0f, 90f), decor.Range(-8f, 8f));
+                        break;
+                }
+            }
+            // サメ（筒の上と奥で大きく回る。手前の水では人に重ならない高さ）。
+            Material shark = decor.Lit("Shark", new Color(0.42f, 0.48f, 0.55f));
+            Material belly = decor.Lit("SharkBelly", new Color(0.82f, 0.84f, 0.86f));
+            Mesh body = ProceduralMesh.Lathe("Aquarium", "SharkBody", new[] { new Vector2(0f, -1.8f), new Vector2(0.28f, -1.3f), new Vector2(0.46f, -0.3f),
+                new Vector2(0.4f, 0.6f), new Vector2(0.18f, 1.4f), new Vector2(0.05f, 1.9f) }, 14);
+            for (int i = 0; i < 3; i++)
+            {
+                var pivot = new GameObject("SharkOrbit").transform;
+                pivot.SetParent(decor.Root, false);
+                pivot.position = new Vector3(-8f + i * 8f, 12.5f + i * 2f, 12f + i * 3f);
+                pivot.rotation = Quaternion.Euler(0f, i * 130f, 0f);
+                var s = new GameObject("Shark").transform;
+                s.SetParent(pivot, false);
+                s.localPosition = new Vector3(4.5f, 0f, 0f);
+                s.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                ProceduralMesh.Place("Body", s, body, Vector3.zero, Quaternion.identity, new Vector3(1.4f, 1.2f, 1.1f), shark);
+                decor.Box("Dorsal", s, new Vector3(0f, 0.2f, -0.6f), new Vector3(0.06f, 0.9f, 0.7f), shark).transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);
+                decor.Box("Tail", s, new Vector3(0f, -2.4f, 0f), new Vector3(0.06f, 0.6f, 1.2f), shark).transform.localRotation = Quaternion.Euler(35f, 0f, 0f);
+                decor.Box("Belly", s, new Vector3(0f, 0.2f, 0.42f), new Vector3(0.5f, 1.6f, 0.06f), belly);
+                pivot.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, i % 2 == 0 ? 13f : -10f, 0f));
+            }
+            // 小さな魚の群れ（輪になって回る）。
+            Material[] fishColors = { decor.Lit("FishYellow", new Color(0.95f, 0.8f, 0.2f)), decor.Lit("FishSilver", new Color(0.75f, 0.8f, 0.86f)),
+                decor.Lit("FishBlue", new Color(0.2f, 0.45f, 0.95f)) };
+            Mesh fish = ProceduralMesh.Lathe("Aquarium", "FishBody", new[] { new Vector2(0f, -0.3f), new Vector2(0.08f, -0.15f), new Vector2(0.1f, 0.05f),
+                new Vector2(0.05f, 0.25f), new Vector2(0f, 0.32f) }, 8);
+            for (int g = 0; g < 5; g++)
+            {
+                var pivot = new GameObject("FishSchool").transform;
+                pivot.SetParent(decor.Root, false);
+                pivot.position = new Vector3(decor.Range(-12f, 12f), decor.Range(10.5f, 17f), decor.Range(7f, 16f));
+                Material color = fishColors[g % fishColors.Length];
+                for (int f = 0; f < 16; f++)
+                {
+                    float a = f / 16f * Mathf.PI * 2f;
+                    var at = new Vector3(Mathf.Cos(a) * decor.Range(2f, 3f), decor.Range(-0.6f, 0.6f), Mathf.Sin(a) * decor.Range(2f, 3f));
+                    ProceduralMesh.Place("Fish", pivot, fish, at, Quaternion.LookRotation(new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a))) * Quaternion.Euler(90f, 0f, 0f),
+                        Vector3.one, color).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                }
+                pivot.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, decor.Range(25f, 40f) * (g % 2 == 0 ? 1f : -1f), 0f));
+            }
+            // 奥: ジンベエザメ（約 11m。左右の壁の向こうで回り込む）、マンタ 2 匹、イワシの群れ。
             Material skin = decor.Lit("WhaleSharkSkin", new Color(0.2f, 0.27f, 0.36f));
             Material spots = decor.Lit("WhaleSharkSpots", new Color(0.78f, 0.84f, 0.88f));
             Transform whaleShark = WhaleShark(decor, skin, spots);
-            whaleShark.position = new Vector3(-20f, 15f, 27f);
-            whaleShark.gameObject.AddComponent<BackdropMotion>().ConfigureDrift(new Vector3(1.6f, 0f, 0f), -80f, 80f);
+            whaleShark.position = new Vector3(-10f, 11f, 34f);
+            whaleShark.gameObject.AddComponent<BackdropMotion>().ConfigureDrift(new Vector3(1.4f, 0f, 0f), -60f, 60f);
             Material manta = decor.Lit("MantaSkin", new Color(0.12f, 0.15f, 0.2f));
             Mesh mantaMesh = MantaMesh();
-            foreach ((Vector3 at, float speed, float scale) in new[] { (new Vector3(18f, 22f, 22f), -2.2f, 1f), (new Vector3(-36f, 8f, 35f), 1.8f, 1.3f) })
+            foreach ((Vector3 at, float speed, float scale) in new[] { (new Vector3(14f, 15f, 24f), -2f, 1f), (new Vector3(-30f, 6f, 40f), 1.6f, 1.3f) })
             {
                 var ray = new GameObject("Manta").transform;
                 ray.SetParent(decor.Root, false);
                 ray.position = at;
                 ProceduralMesh.Place("Body", ray, mantaMesh, Vector3.zero, Quaternion.Euler(0f, speed > 0f ? 90f : -90f, speed > 0f ? -8f : 8f), Vector3.one * scale, manta)
                     .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                ray.gameObject.AddComponent<BackdropMotion>().ConfigureDrift(new Vector3(speed, 0f, 0f), -80f, 80f);
+                ray.gameObject.AddComponent<BackdropMotion>().ConfigureDrift(new Vector3(speed, 0f, 0f), -60f, 60f);
             }
-            // イワシの群れ（球になって回る。1 つの網にまとめる）。
             Material silver = decor.Lit("SardineSilver", new Color(0.72f, 0.8f, 0.88f));
             silver.SetFloat("_Metallic", 0.5f);
             silver.SetFloat("_Smoothness", 0.8f);
-            Mesh fish = ProceduralMesh.Lathe("Aquarium", "FishBody", new[] { new Vector2(0f, -0.3f), new Vector2(0.08f, -0.15f), new Vector2(0.1f, 0.05f),
-                new Vector2(0.05f, 0.25f), new Vector2(0f, 0.32f) }, 8);
-            foreach ((Vector3 at, float radius, float spin) in new[] { (new Vector3(-28f, 12f, 24f), 3.6f, 34f), (new Vector3(30f, 17f, 30f), 4.2f, -28f) })
+            foreach ((Vector3 at, float radius, float spin) in new[] { (new Vector3(-9f, 8f, 26f), 3.2f, 34f), (new Vector3(9f, 14f, 32f), 3.8f, -28f) })
             {
                 var parts = new List<CombineInstance>();
                 for (int f = 0; f < 180; f++)
@@ -323,6 +643,206 @@ namespace Airerage.Editor.Stages
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 ball.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, spin, 0f));
             }
+            // 立ちのぼる泡（筒の奥の砂から水面へ）。
+            var fx = new GameObject("BubbleFx").transform;
+            fx.SetParent(decor.Root, false);
+            foreach (float x in new[] { -12f, 4f, 13f })
+            {
+                new ParticleFx
+                {
+                    Name = "Bubbles", Rate = 14f, LifetimeMin = 4.5f, LifetimeMax = 5.5f, SpeedMin = 3f, SpeedMax = 3.8f, SizeMin = 0.08f, SizeMax = 0.22f,
+                    ConeAngle = 6f, ConeRadius = 0.3f, Turbulence = 0.5f, Softness = 0.2f, MaxParticles = 90,
+                    Colors = ParticleFx.Ramp(new[] { (new Color(0.85f, 0.95f, 1f), 0f), (Color.white, 1f) }, new[] { (0.7f, 0f), (0.6f, 0.8f), (0f, 1f) }),
+                }.Build(fx, new Vector3(x, 0.4f, 7f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder);
+            }
+        }
+
+        // 給餌のデッキのまわり（地形のデッキの奥と手前へ広がる格子の床と、縁の手すり）。
+        private static void FeedingDeckRails(StageDecor decor)
+        {
+            Material grate = decor.Lit("DeckGrating", new Color(0.32f, 0.36f, 0.4f));
+            grate.SetFloat("_Metallic", 0.6f);
+            Material rail = decor.Lit("DeckRail", new Color(0.85f, 0.75f, 0.2f));
+            float width = TankRight - TankLeft;
+            decor.Box("DeckGratingBack", new Vector3(0f, TankTop + 0.25f, 5f), new Vector3(width, 0.18f, 5.8f), grate);
+            decor.Box("DeckGratingFront", new Vector3(0f, TankTop + 0.25f, -3.9f), new Vector3(width, 0.18f, 3.6f), grate);
+            decor.Box("DeckRailBack", new Vector3(0f, TankTop + 1.6f, 7.8f), new Vector3(width, 0.06f, 0.06f), rail);
+            for (float x = TankLeft + 1f; x <= TankRight - 1f; x += 3f)
+            {
+                decor.Box("DeckPost", new Vector3(x, TankTop + 0.95f, 7.8f), new Vector3(0.06f, 1.3f, 0.06f), rail);
+            }
+            // 給餌のバケツと網（デッキの奥）。
+            Material bucket = decor.Lit("FeedBucket", new Color(0.9f, 0.9f, 0.88f));
+            decor.Cylinder("FeedBucket", new Vector3(-6f, TankTop + 0.65f, 5.5f), new Vector3(0.7f, 0.3f, 0.7f), bucket);
+            decor.Cylinder("FeedBucket", new Vector3(-5.1f, TankTop + 0.65f, 6.1f), new Vector3(0.7f, 0.3f, 0.7f), bucket);
+        }
+
+        // ---- 屋外の海獣エリア ----
+
+        // 屋外の地面（遊ぶ面の奥の舗装）・アシカのプール（水面・縁・岩）・アシカの岩・柵・街灯・木（手本: 鴨川シーワールド・八景島
+        // シーパラダイス・名古屋港水族館の屋外の海獣のプール。白い縁石の囲いに擬岩、水面の上の岩でアシカやアザラシが休む）。
+        private static void Outdoor(StageDecor decor)
+        {
+            Material pave = decor.Lit("OutdoorPaving", new Color(0.66f, 0.66f, 0.64f));
+            Material coping = decor.Lit("PoolCoping", new Color(0.88f, 0.88f, 0.85f));
+            Material rock = decor.Lit("PoolRock", new Color(0.52f, 0.49f, 0.45f));
+            rock.SetFloat("_Smoothness", 0.4f);
+            Material fence = decor.Lit("PoolFence", new Color(0.92f, 0.92f, 0.9f));
+            const float right = 95f;
+            float poolFront = 5f;
+            float poolBack = 28f;
+            decor.Box("OutdoorPaving", new Vector3((BuildingEdge + right) * 0.5f, -0.3f, (2.05f + poolFront) * 0.5f), new Vector3(right - BuildingEdge, 0.6f, poolFront - 2.05f), pave);
+            decor.Box("PoolCopingFront", new Vector3((BuildingEdge + 2f + right) * 0.5f, 0.06f, poolFront + 0.3f), new Vector3(right - BuildingEdge - 2f, 0.36f, 0.6f), coping);
+            decor.Box("PoolCopingBack", new Vector3((BuildingEdge + 2f + right) * 0.5f, 0.06f, poolBack + 0.3f), new Vector3(right - BuildingEdge - 2f, 0.36f, 0.6f), coping);
+            decor.Box("PoolCopingWest", new Vector3(BuildingEdge + 1.7f, 0.06f, (poolFront + poolBack) * 0.5f + 0.3f), new Vector3(0.6f, 0.36f, poolBack - poolFront), coping);
+            // プールの水面（不透明の水。夕暮れの空を映す）。
+            Material pool = decor.Water("SeaLionPool", new Color(0.1f, 0.32f, 0.42f), new Color(0.02f, 0.1f, 0.18f), false, PoolSurface, true);
+            // 夕暮れの空を映す（群青の空と、地平線の夕焼け）。
+            pool.SetColor("_SkyColor", new Color(0.12f, 0.18f, 0.36f));
+            pool.SetColor("_HorizonColor", new Color(0.5f, 0.36f, 0.4f));
+            pool.SetFloat("_Caustics", 0.2f);
+            GameObject water = decor.Quad("SeaLionPool", new Vector3((BuildingEdge + 2f + right) * 0.5f, PoolSurface, (poolFront + poolBack) * 0.5f + 0.3f),
+                new Vector2(right - BuildingEdge - 2.6f, poolBack - poolFront), pool);
+            water.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            // 縁の柵（白い手すり。プールの手前）。
+            decor.Box("FenceRail", new Vector3((BuildingEdge + 2f + right) * 0.5f, 1.05f, poolFront - 0.1f), new Vector3(right - BuildingEdge - 2f, 0.07f, 0.07f), fence);
+            decor.Box("FenceRailLow", new Vector3((BuildingEdge + 2f + right) * 0.5f, 0.55f, poolFront - 0.1f), new Vector3(right - BuildingEdge - 2f, 0.05f, 0.05f), fence);
+            for (float x = BuildingEdge + 2.5f; x < right; x += 2.5f)
+            {
+                decor.Box("FencePost", new Vector3(x, 0.55f, poolFront - 0.1f), new Vector3(0.07f, 1.1f, 0.07f), fence);
+            }
+            // アシカの岩（平らな頂き。アシカとボールのかごが乗る）と、プールの擬岩。
+            Mesh rockMesh = ProceduralMesh.Lathe("Aquarium", "SeaLionRock", new[] { new Vector2(2.9f, -1.4f), new Vector2(2.7f, -0.2f), new Vector2(2.5f, 0.9f),
+                new Vector2(2.3f, 1.9f), new Vector2(2.05f, 2.55f), new Vector2(1.5f, 2.78f), new Vector2(0f, SeaLionRockTop) }, 9);
+            ProceduralMesh.Place("SeaLionRock", decor.Root, rockMesh, new Vector3(SeaLionX, 0f, SeaLionZ), Quaternion.Euler(0f, 17f, 0f), Vector3.one, rock);
+            foreach ((Vector3 at, string model, float scale) in new[]
+            {
+                (new Vector3(SeaLionX - 2.6f, PoolSurface - 0.3f, SeaLionZ - 1.8f), "rock_largeB", 2.6f), (new Vector3(SeaLionX + 2.8f, PoolSurface - 0.3f, SeaLionZ + 1.2f), "rock_largeD", 2.4f),
+                (new Vector3(28.5f, PoolSurface - 0.4f, 12f), "rock_largeB", 3.4f), (new Vector3(52f, PoolSurface - 0.4f, 16f), "rock_tallA", 3.8f),
+                (new Vector3(60f, PoolSurface - 0.4f, 9f), "rock_largeD", 3.6f), (new Vector3(70f, PoolSurface - 0.4f, 20f), "rock_tallC", 4.2f),
+                (new Vector3(46f, PoolSurface - 0.4f, 24f), "rock_largeB", 3f),
+            })
+            {
+                ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", model, at, decor.Range(0f, 360f), scale, new Color(0.5f, 0.47f, 0.43f), decor.Folder);
+            }
+            // 岩の上で休むゴマフアザラシ 2 頭（灰色に黒い斑点の、丸い体）。
+            Material seal = decor.Lit("SealCoat", new Color(0.58f, 0.6f, 0.62f));
+            seal.SetFloat("_Smoothness", 0.7f);
+            Material spot = decor.Lit("SealSpot", new Color(0.18f, 0.19f, 0.2f));
+            foreach ((Vector3 at, float yaw) in new[] { (new Vector3(28.5f, 1.15f, 12.6f), 30f), (new Vector3(60f, 1.25f, 9.4f), -140f) })
+            {
+                var body = new GameObject("HarborSeal").transform;
+                body.SetParent(decor.Root, false);
+                body.position = at;
+                body.rotation = Quaternion.Euler(0f, yaw, 0f);
+                decor.Sphere("Body", body, Vector3.zero, new Vector3(1.6f, 0.62f, 0.7f), seal);
+                decor.Sphere("Head", body, new Vector3(0.82f, 0.22f, 0f), new Vector3(0.42f, 0.38f, 0.4f), seal);
+                decor.Sphere("Nose", body, new Vector3(1.02f, 0.2f, 0f), new Vector3(0.08f, 0.07f, 0.1f), spot);
+                decor.Box("Tail", body, new Vector3(-0.9f, -0.12f, 0f), new Vector3(0.3f, 0.05f, 0.34f), seal);
+                for (int i = 0; i < 9; i++)
+                {
+                    decor.Sphere("Spot", body, new Vector3(decor.Range(-0.6f, 0.6f), decor.Range(0.12f, 0.28f), decor.Range(-0.28f, 0.28f)), Vector3.one * decor.Range(0.06f, 0.11f), spot)
+                        .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+            // 街灯（夕方の暖かい灯り）と、プールの奥の木。
+            Material lamp = decor.Unlit("LampGlow", new Color(2.2f, 1.7f, 1.1f));
+            Material pole = decor.Lit("LampPole", new Color(0.2f, 0.22f, 0.25f));
+            foreach (float x in new[] { 26f, 44f, 62f, 80f })
+            {
+                decor.Cylinder("LampPole", new Vector3(x, 2.6f, 3.4f), new Vector3(0.14f, 2.6f, 0.14f), pole);
+                decor.Sphere("LampGlobe", new Vector3(x, 5.4f, 3.4f), Vector3.one * 0.5f, lamp).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            string[] trees = { "CommonTree_1", "CommonTree_3", "CommonTree_5" };
+            for (int i = 0; i < 12; i++)
+            {
+                var at = new Vector3(BuildingEdge + 6f + i * 6.2f + decor.Range(-1.5f, 1.5f), 0f, decor.Range(50f, 58f));
+                ThirdPartyProps.PlaceMtl(decor, "Quaternius/Nature", trees[i % trees.Length], at, decor.Range(0f, 360f), decor.Range(1.8f, 2.4f),
+                    new Color(0.3f, 0.36f, 0.42f), decor.Folder);
+            }
+            // スタンドの奥の地面（夕暮れの芝）。
+            Material lawn = decor.Lit("OutdoorLawn", new Color(0.14f, 0.2f, 0.18f));
+            decor.Box("OutdoorLawn", new Vector3((BuildingEdge + 140f) * 0.5f, -0.6f, 100f), new Vector3(140f - BuildingEdge, 0.4f, 140f), lawn)
+                .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // ペンギンの氷のまわり: 奥の雪の吹きだまりと氷の塊、右の端の岩場の雪（ペンギンそのものは仕掛け。AquariumAnimals）。
+        private static void PenguinShore(StageDecor decor)
+        {
+            Material snow = decor.Lit("PenguinSnow", new Color(0.9f, 0.95f, 1f));
+            Material ice = decor.Lit("IceBlock", new Color(0.72f, 0.88f, 0.96f));
+            ice.SetFloat("_Smoothness", 0.85f);
+            decor.Box("SnowDrift", new Vector3(35.5f, 0.12f, 2.9f), new Vector3(23f, 0.26f, 1.6f), snow);
+            for (int i = 0; i < 9; i++)
+            {
+                var at = new Vector3(decor.Range(25f, 47f), 0.1f, decor.Range(2.6f, 4.2f));
+                GameObject chunk = decor.Box("IceChunk", at, new Vector3(decor.Range(0.5f, 1.3f), decor.Range(0.4f, 0.9f), decor.Range(0.5f, 1.1f)), ice);
+                chunk.transform.rotation = Quaternion.Euler(decor.Range(-10f, 10f), decor.Range(0f, 90f), decor.Range(-12f, 12f));
+                chunk.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            decor.Box("EastRockSnow", new Vector3(48.5f, 3.05f, 0f), new Vector3(3.2f, 0.08f, 4.3f), snow);
+        }
+
+        // ショーのスタンド（プールの奥の段々の客席と、白い膜の屋根）。閉館後で誰もいない。
+        private static void Stadium(StageDecor decor)
+        {
+            Material step = decor.Lit("StandStep", new Color(0.55f, 0.56f, 0.58f));
+            Material seat = decor.Lit("StandSeat", new Color(0.12f, 0.42f, 0.78f));
+            Material roof = decor.Lit("StandRoof", new Color(0.9f, 0.92f, 0.94f));
+            Material column = decor.Lit("StandColumn", new Color(0.75f, 0.77f, 0.8f));
+            var b = new TerrainSculpt.BoxBatch(2);
+            const float left = 30f;
+            const float right = 88f;
+            const float front = 30f;
+            for (int i = 0; i < 9; i++)
+            {
+                float z = front + 0.8f + i * 1.3f;
+                float top = 0.6f + i * 0.75f;
+                b.Add(new Vector3((left + right) * 0.5f, top * 0.5f - 0.3f, z), new Vector3(right - left, top + 0.6f, 1.3f), 0);
+                for (float x = left + 0.6f; x < right - 0.3f; x += 0.75f)
+                {
+                    b.Add(new Vector3(x, top + 0.22f, z - 0.15f), new Vector3(0.5f, 0.12f, 0.45f), 1);
+                    b.Add(new Vector3(x, top + 0.45f, z + 0.12f), new Vector3(0.5f, 0.45f, 0.08f), 1);
+                }
+            }
+            GameObject stand = b.Place(decor, "Aquarium", "ShowStand", new[] { step, seat });
+            stand.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            GameObject canopy = decor.Box("StandRoof", new Vector3((left + right) * 0.5f, 13.6f, front + 8f), new Vector3(right - left + 2f, 0.3f, 12f), roof);
+            canopy.transform.rotation = Quaternion.Euler(-8f, 0f, 0f);
+            for (float x = left + 2f; x < right; x += 9f)
+            {
+                decor.Box("StandColumn", new Vector3(x, 6.9f, front + 12.6f), new Vector3(0.4f, 13.8f, 0.4f), column);
+            }
+        }
+
+        // 天井から吊り下げたクジラの骨格（背骨と肋骨と頭骨。大水槽の上の吹き抜け）。
+        private static void Whale(StageDecor decor)
+        {
+            Material bone = decor.Lit("WhaleBone", new Color(0.86f, 0.82f, 0.74f));
+            var b = new TerrainSculpt.BoxBatch(1);
+            const float y = 34f;
+            const float z = 24f;
+            for (int i = 0; i < 26; i++)
+            {
+                float x = -14f + i * 1.1f;
+                float size = Mathf.Sin((i + 2) / 28f * Mathf.PI);
+                b.Add(new Vector3(x, y, z), new Vector3(0.7f, 0.45f, 0.45f), 0, 0f, true);
+                if (i > 3 && i < 20)
+                {
+                    float rib = 1.2f + size * 2.4f;
+                    b.Strut(new Vector3(x, y, z), new Vector3(x - 0.3f, y - rib, z - rib * 0.5f), 0.12f, 0.12f, 0);
+                    b.Strut(new Vector3(x, y, z), new Vector3(x - 0.3f, y - rib, z + rib * 0.5f), 0.12f, 0.12f, 0);
+                }
+            }
+            b.Add(new Vector3(-16.4f, y - 0.4f, z), new Vector3(3.4f, 1.1f, 1.5f), 0, 0f, true);
+            b.Strut(new Vector3(-17.5f, y - 0.8f, z - 0.6f), new Vector3(-20.5f, y - 1.2f, z - 1.2f), 0.18f, 0.18f, 0);
+            b.Strut(new Vector3(-17.5f, y - 0.8f, z + 0.6f), new Vector3(-20.5f, y - 1.2f, z + 1.2f), 0.18f, 0.18f, 0);
+            foreach (float x in new[] { -10f, 2f, 12f })
+            {
+                b.Add(new Vector3(x, (y + RoofY) * 0.5f, z), new Vector3(0.04f, RoofY - y, 0.04f), 0);
+            }
+            GameObject whale = b.Place(decor, "Aquarium", "WhaleSkeleton", new[] { bone });
+            whale.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
         // ジンベエザメ（体の向きは +x。体と鰭・斑点を 1 つの親に。体は回転体の網: 平たく幅の広い頭、細くなる尾）。
@@ -415,138 +935,6 @@ namespace Airerage.Editor.Stages
             mesh.RecalculateBounds();
             UnityEditor.EditorUtility.SetDirty(mesh);
             return mesh;
-        }
-
-        // 水槽の中: サメ（奥で大きく円を描いて回る）、魚の群れ、砂と岩とサンゴ、立ちのぼる泡。
-        private static void TankLife(StageDecor decor)
-        {
-            Material shark = decor.Lit("Shark", new Color(0.42f, 0.48f, 0.55f));
-            Material belly = decor.Lit("SharkBelly", new Color(0.82f, 0.84f, 0.86f));
-            Material[] fishColors = { decor.Lit("FishYellow", new Color(0.95f, 0.8f, 0.2f)), decor.Lit("FishSilver", new Color(0.75f, 0.8f, 0.86f)),
-                decor.Lit("FishBlue", new Color(0.2f, 0.45f, 0.95f)) };
-            Material sand = decor.Lit("TankSand", new Color(0.72f, 0.66f, 0.52f));
-            Material coral = decor.Lit("TankCoral", new Color(0.9f, 0.38f, 0.42f));
-            Material kelp = decor.Lit("TankKelp", new Color(0.2f, 0.45f, 0.2f));
-            Mesh body = ProceduralMesh.Lathe("Aquarium", "SharkBody", new[] { new Vector2(0f, -1.8f), new Vector2(0.28f, -1.3f), new Vector2(0.46f, -0.3f),
-                new Vector2(0.4f, 0.6f), new Vector2(0.18f, 1.4f), new Vector2(0.05f, 1.9f) }, 14);
-            Mesh fish = ProceduralMesh.Lathe("Aquarium", "FishBody", new[] { new Vector2(0f, -0.3f), new Vector2(0.08f, -0.15f), new Vector2(0.1f, 0.05f),
-                new Vector2(0.05f, 0.25f), new Vector2(0f, 0.32f) }, 8);
-            // サメ: 縦の軸の周りに回る腕の先に付ける（奥の z 6〜14 を回る。遊ぶ面には出ない）。
-            for (int i = 0; i < 2; i++)
-            {
-                var pivot = new GameObject("SharkOrbit").transform;
-                pivot.SetParent(decor.Root, false);
-                pivot.position = new Vector3(i == 0 ? -4f : 4f, 7.5f + i * 2.5f, 10f);
-                pivot.rotation = Quaternion.Euler(0f, i * 150f, 0f);
-                var s = new GameObject("Shark").transform;
-                s.SetParent(pivot, false);
-                s.localPosition = new Vector3(4f, 0f, 0f);
-                s.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                ProceduralMesh.Place("Body", s, body, Vector3.zero, Quaternion.identity, new Vector3(1.4f, 1.2f, 1.1f), shark);
-                decor.Box("Dorsal", s, new Vector3(0f, 0.2f, -0.6f), new Vector3(0.06f, 0.9f, 0.7f), shark).transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);
-                decor.Box("Tail", s, new Vector3(0f, -2.4f, 0f), new Vector3(0.06f, 0.6f, 1.2f), shark).transform.localRotation = Quaternion.Euler(35f, 0f, 0f);
-                decor.Box("Belly", s, new Vector3(0f, 0.2f, 0.42f), new Vector3(0.5f, 1.6f, 0.06f), belly);
-                pivot.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, i == 0 ? 14f : -11f, 0f));
-            }
-            // 魚の群れ: 小さな魚をまとめた輪が回る。
-            for (int g = 0; g < 4; g++)
-            {
-                var pivot = new GameObject("FishSchool").transform;
-                pivot.SetParent(decor.Root, false);
-                pivot.position = new Vector3(decor.Range(-6f, 6f), decor.Range(7f, 12f), decor.Range(8f, 11f));
-                Material color = fishColors[g % fishColors.Length];
-                for (int f = 0; f < 14; f++)
-                {
-                    float a = f / 14f * Mathf.PI * 2f;
-                    var at = new Vector3(Mathf.Cos(a) * decor.Range(2f, 3f), decor.Range(-0.6f, 0.6f), Mathf.Sin(a) * decor.Range(2f, 3f));
-                    ProceduralMesh.Place("Fish", pivot, fish, at, Quaternion.LookRotation(new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a))) * Quaternion.Euler(90f, 0f, 0f),
-                        Vector3.one, color).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                }
-                pivot.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, decor.Range(25f, 40f) * (g % 2 == 0 ? 1f : -1f), 0f));
-            }
-            // 水槽の底の砂と岩、サンゴ、海藻（トンネルの屋根の奥）。
-            decor.Box("Sand", new Vector3(0f, TankBottom + 0.15f, 7f), new Vector3(24f, 0.3f, 9.6f), sand);
-            for (int i = 0; i < 10; i++)
-            {
-                var p = new Vector3(decor.Range(-11f, 11f), TankBottom + 0.3f, decor.Range(4f, 11f));
-                if (i % 3 == 0)
-                {
-                    ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", "rock_largeD", p, decor.Range(0f, 360f), decor.Range(1.2f, 2f), new Color(0.7f, 0.75f, 0.8f), decor.Folder);
-                }
-                else if (i % 3 == 1)
-                {
-                    decor.Sphere("Coral", p + Vector3.up * 0.3f, new Vector3(decor.Range(0.6f, 1.2f), decor.Range(0.5f, 0.9f), decor.Range(0.6f, 1f)), coral);
-                }
-                else
-                {
-                    decor.Box("Kelp", p + Vector3.up * 2f, new Vector3(0.18f, decor.Range(3f, 5f), 0.06f), kelp).transform.rotation = Quaternion.Euler(0f, 0f, decor.Range(-8f, 8f));
-                }
-            }
-            // 立ちのぼる泡（水槽の底の左右から水面へ）。
-            var fx = new GameObject("BubbleFx").transform;
-            fx.SetParent(decor.Root, false);
-            foreach (float x in new[] { -10f, 10f })
-            {
-                new ParticleFx
-                {
-                    Name = "Bubbles", Rate = 18f, LifetimeMin = 2.5f, LifetimeMax = 3.2f, SpeedMin = 2.6f, SpeedMax = 3.4f, SizeMin = 0.08f, SizeMax = 0.22f,
-                    ConeAngle = 6f, ConeRadius = 0.3f, Turbulence = 0.5f, Softness = 0.2f, MaxParticles = 80,
-                    Colors = ParticleFx.Ramp(new[] { (new Color(0.85f, 0.95f, 1f), 0f), (Color.white, 1f) }, new[] { (0.7f, 0f), (0.6f, 0.8f), (0f, 1f) }),
-                }.Build(fx, new Vector3(x, TankBottom + 0.3f, 3f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder);
-            }
-        }
-
-        // ペンギンの岩場の飾り: 小さなペンギン（黒い背中・白いお腹・黄色いくちばし）と、雪の吹きだまり。
-        private static void Penguins(StageDecor decor)
-        {
-            Material black = decor.Lit("PenguinBack", new Color(0.08f, 0.08f, 0.1f));
-            Material white = decor.Lit("PenguinBelly", new Color(0.92f, 0.93f, 0.94f));
-            Material beak = decor.Lit("PenguinBeak", new Color(0.95f, 0.6f, 0.15f));
-            Material snow = decor.Lit("PenguinSnow", new Color(0.88f, 0.94f, 1f));
-            var at = new[] { new Vector3(29.5f, 3f, 1.4f), new Vector3(31.5f, 3f, 1.6f), new Vector3(36f, 5f, 1.4f), new Vector3(38.5f, 5f, 1.5f), new Vector3(42f, 3f, 1.6f),
-                new Vector3(43f, 3f, 0.8f) };
-            foreach (Vector3 p in at)
-            {
-                var penguin = new GameObject("Penguin").transform;
-                penguin.SetParent(decor.Root, false);
-                penguin.position = p;
-                penguin.rotation = Quaternion.Euler(0f, decor.Range(140f, 220f), 0f);
-                decor.Sphere("Body", penguin, new Vector3(0f, 0.45f, 0f), new Vector3(0.5f, 0.85f, 0.45f), black);
-                decor.Sphere("Belly", penguin, new Vector3(0f, 0.42f, 0.12f), new Vector3(0.38f, 0.7f, 0.3f), white);
-                decor.Sphere("Head", penguin, new Vector3(0f, 0.95f, 0f), new Vector3(0.34f, 0.32f, 0.32f), black);
-                decor.Box("Beak", penguin, new Vector3(0f, 0.93f, 0.2f), new Vector3(0.08f, 0.06f, 0.16f), beak);
-            }
-            decor.Box("SnowDrift", new Vector3(36f, 3.06f, 2.4f), new Vector3(15f, 0.1f, 1.6f), snow);
-        }
-
-        // 天井から吊り下げたクジラの骨格（背骨と肋骨と頭骨。奥）。
-        private static void Whale(StageDecor decor)
-        {
-            Material bone = decor.Lit("WhaleBone", new Color(0.86f, 0.82f, 0.74f));
-            var b = new TerrainSculpt.BoxBatch(1);
-            const float y = 31f;
-            const float z = 8f;
-            for (int i = 0; i < 26; i++)
-            {
-                float x = -14f + i * 1.1f;
-                float size = Mathf.Sin((i + 2) / 28f * Mathf.PI);
-                b.Add(new Vector3(x, y, z), new Vector3(0.7f, 0.45f, 0.45f), 0, 0f, true);
-                if (i > 3 && i < 20)
-                {
-                    float rib = 1.2f + size * 2.4f;
-                    b.Strut(new Vector3(x, y, z), new Vector3(x - 0.3f, y - rib, z - rib * 0.5f), 0.12f, 0.12f, 0);
-                    b.Strut(new Vector3(x, y, z), new Vector3(x - 0.3f, y - rib, z + rib * 0.5f), 0.12f, 0.12f, 0);
-                }
-            }
-            b.Add(new Vector3(-16.4f, y - 0.4f, z), new Vector3(3.4f, 1.1f, 1.5f), 0, 0f, true);
-            b.Strut(new Vector3(-17.5f, y - 0.8f, z - 0.6f), new Vector3(-20.5f, y - 1.2f, z - 1.2f), 0.18f, 0.18f, 0);
-            b.Strut(new Vector3(-17.5f, y - 0.8f, z + 0.6f), new Vector3(-20.5f, y - 1.2f, z + 1.2f), 0.18f, 0.18f, 0);
-            foreach (float x in new[] { -10f, 2f, 12f })
-            {
-                b.Add(new Vector3(x, (y + 35.5f) * 0.5f, z), new Vector3(0.04f, 35.5f - y, 0.04f), 0);
-            }
-            GameObject whale = b.Place(decor, "Aquarium", "WhaleSkeleton", new[] { bone });
-            whale.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
     }
 }

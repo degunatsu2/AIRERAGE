@@ -309,7 +309,9 @@ namespace Airerage.Runtime.Tests
             bool space = stage == "Stage_SpaceStation";
             if (stage == "Stage_Aquarium")
             {
-                // 窓のない屋内（空は見えない）。雲も月もない。
+                // 閉館後の夕暮れ（右の屋外の海獣エリアから見える）。夕日に照らされた雲と出始めの星。月はない。
+                Assert.That(sky.GetFloat("_CloudCover"), Is.GreaterThan(0.3f), "夕暮れの雲がない");
+                Assert.That(sky.GetFloat("_Stars"), Is.GreaterThan(0f), "夕暮れの星がない");
                 Assert.That(sky.GetFloat("_Planet"), Is.EqualTo(0f));
                 Assert.That(sky.GetColor("_MoonColor").maxColorComponent, Is.EqualTo(0f));
                 return;
