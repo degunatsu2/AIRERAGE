@@ -6,11 +6,16 @@
 2 つ目の出力を渡すと、舞い散る葉と地面に散る葉に使う「1 枚ずつの葉」の絵（2 × 2。赤・橙・黄・茶）も描く。
 乱数の種を決めているので、何度描いても同じ絵になる。
 
-使い方: python3 -I tools/assets/leaf_atlas.py 房の絵.png [1枚ずつの葉の絵.png]
-（numpy を使う。PNG は自前で書く: ImageMagick は透明な所の色を黒にしてしまい、遠くで縮小された葉が黒ずむ。）
+使い方: python3 -I tools/assets/leaf_atlas.py [--scans 実写の葉のフォルダ] 房の絵.png [1枚ずつの葉の絵.png]
+--scans を渡すと、手で描いた葉の代わりに実写の落ち葉（OpenGameArt「50 dry leaf textures」。CC0。*_DIFF.png）を色で 4 つの組
+（赤・橙・黄・緑）に分けて房に並べる（2026-12-03 のユーザーの調達。葉の形と模様が本物になる）。
+（numpy を使う。読み込みは ImageMagick の convert。PNG は自前で書く: ImageMagick は透明な所の色を黒にしてしまい、遠くで縮小された
+葉が黒ずむ。）
 """
 import math
+import os
 import struct
+import subprocess
 import sys
 import zlib
 
@@ -137,6 +142,85 @@ def draw_cluster(rgba, ox, oy, palette, rng):
         draw_leaf(rgba, px, py, size, rot, color, shade, rng)
 
 
+# ---- 実写の葉 ----
+
+def load_scan(path, size):
+    """実写の葉の絵を、長い辺が size 画素になるように縮めて読む（RGBA、0〜1。色は透明度を掛けた値）。"""
+    raw = subprocess.run(["convert", path, "-resize", f"{size}x{size}", "-background", "none", "-gravity", "center",
+                          "-extent", f"{size}x{size}", "-depth", "8", "rgba:-"], capture_output=True, check=True).stdout
+    img = np.frombuffer(raw, np.uint8).reshape(size, size, 4).astype(np.float64) / 255.0
+    img[..., :3] *= img[..., 3:]
+    return img
+
+
+def classify(img):
+    """葉の平均の色から組を決める（0 赤・1 橙・2 黄・3 緑）。"""
+    a = img[..., 3]
+    if a.sum() < 1:
+        return 1
+    rgb = img[..., :3].sum(axis=(0, 1)) / a.sum()
+    r, g, b = rgb
+    if g >= r * 0.86:
+        return 3
+    if r > g * 1.75:
+        return 0
+    if g > r * 0.72:
+        return 2
+    return 1
+
+
+def paste_scan(rgba, leaf, cx, cy, size, rot, shade):
+    """実写の葉 1 枚を、中心 cx, cy・大きさ size 画素・向き rot（0 で葉先が上）で重ねる（後から描く葉が上）。"""
+    src = leaf.shape[0]
+    half = int(size * 0.75) + 2
+    x0, x1 = max(0, int(cx - half)), min(SIZE, int(cx + half))
+    y0, y1 = max(0, int(cy - half)), min(SIZE, int(cy + half))
+    if x0 >= x1 or y0 >= y1:
+        return
+    ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float64)
+    dx = xs + 0.5 - cx
+    dy = ys + 0.5 - cy
+    c, s_ = math.cos(rot), math.sin(rot)
+    # 画面の座標を葉の絵の座標へ戻す（逆回転して縮尺を戻す）。
+    u = (dx * c + dy * s_) / size * src + src / 2
+    v = (-dx * s_ + dy * c) / size * src + src / 2
+    inside = (u >= 0) & (u < src - 1) & (v >= 0) & (v < src - 1)
+    u = np.clip(u, 0, src - 1.001)
+    v = np.clip(v, 0, src - 1.001)
+    iu, iv = u.astype(int), v.astype(int)
+    fu, fv = (u - iu)[..., None], (v - iv)[..., None]
+    sample = (leaf[iv, iu] * (1 - fu) * (1 - fv) + leaf[iv, iu + 1] * fu * (1 - fv)
+              + leaf[iv + 1, iu] * (1 - fu) * fv + leaf[iv + 1, iu + 1] * fu * fv)
+    sample = sample * inside[..., None]
+    a = sample[..., 3:]
+    col = sample[..., :3] * shade
+    dst = rgba[y0:y1, x0:x1]
+    dst[..., :3] = dst[..., :3] * (1 - a) + col
+    dst[..., 3:] = dst[..., 3:] + (1 - dst[..., 3:]) * a
+
+
+def scan_cluster(rgba, ox, oy, leaves, rng):
+    cx, cy = ox + TILE / 2, oy + TILE / 2
+    for _ in range(7):
+        ang = rng.uniform(0, 2 * math.pi)
+        length = rng.uniform(120, 200)
+        draw_twig(rgba, cx, cy, cx + math.cos(ang) * length, cy + math.sin(ang) * length, 3.2)
+    count = 58
+    for i in range(count):
+        r = TILE * 0.33 * math.sqrt(rng.random()) ** 0.9
+        ang = rng.uniform(0, 2 * math.pi)
+        px, py = cx + math.cos(ang) * r, cy + math.sin(ang) * r
+        size = rng.uniform(118, 170) * (1.0 - 0.22 * r / (TILE * 0.33))
+        # 葉先を房の外へ向ける（画像の y は下向き。rot は葉先が上の絵を時計回りに回す角度）。
+        outward = math.atan2(math.cos(ang), -math.sin(ang)) if r > 8 else rng.uniform(-math.pi, math.pi)
+        rot = outward + rng.normal(0, 0.45)
+        shade = 0.62 + 0.42 * (i / (count - 1))
+        margin = size * 0.42
+        px = min(max(px, ox + margin), ox + TILE - margin)
+        py = min(max(py, oy + margin), oy + TILE - margin)
+        paste_scan(rgba, leaves[rng.integers(len(leaves))], px, py, size, rot, shade)
+
+
 def png_bytes(rgba8):
     """RGBA 8 ビットの配列を PNG にする（透明な所の色もそのまま残す）。"""
     height, width, _ = rgba8.shape
@@ -167,20 +251,58 @@ def write(rgba, path):
 
 
 def main():
-    if len(sys.argv) not in (2, 3):
+    args = sys.argv[1:]
+    scans = None
+    if len(args) >= 2 and args[0] == "--scans":
+        scans = args[1]
+        args = args[2:]
+    if len(args) not in (1, 2):
         print(__doc__)
         sys.exit(2)
     rng = np.random.default_rng(20261202)
     rgba = np.zeros((SIZE, SIZE, 4))
     origins = [(0, 0), (TILE, 0), (0, TILE), (TILE, TILE)]
-    for (ox, oy), palette in zip(origins, PALETTES):
-        draw_cluster(rgba, ox, oy, palette, rng)
-    write(rgba, sys.argv[1])
-    if len(sys.argv) == 3:
+    groups = None
+    if scans is not None:
+        names = sorted(n for n in os.listdir(scans) if n.endswith("_DIFF.png"))
+        if not names:
+            raise SystemExit(f"実写の葉の絵（*_DIFF.png）がない: {scans}")
+        groups = [[], [], [], []]
+        for name in names:
+            leaf = load_scan(os.path.join(scans, name), 192)
+            groups[classify(leaf)].append(leaf)
+        # 組が空なら、となりの組の葉を借りる（赤がなければ橙など）。
+        for k in range(4):
+            if not groups[k]:
+                groups[k] = groups[(k + 1) % 4] or groups[(k + 3) % 4]
+        print("組ごとの枚数（赤・橙・黄・緑）:", [len(g) for g in groups])
+        for (ox, oy), leaves in zip(origins, groups):
+            scan_cluster(rgba, ox, oy, leaves, rng)
+    else:
+        for (ox, oy), palette in zip(origins, PALETTES):
+            draw_cluster(rgba, ox, oy, palette, rng)
+    write(rgba, args[0])
+    if len(args) == 2:
         singles = np.zeros((SIZE, SIZE, 4))
-        for (ox, oy), color in zip(origins, SINGLES):
-            draw_leaf(singles, ox + TILE / 2, oy + TILE / 2 + 30, TILE * 0.36, rng.uniform(-0.3, 0.3), color, 1.0, rng)
-        write(singles, sys.argv[2])
+        for k, ((ox, oy), color) in enumerate(zip(origins, SINGLES)):
+            if groups is not None:
+                # 赤・橙・黄・茶: 全部の葉から、いちばん赤い葉・橙の葉・いちばん黄色い葉・いちばん暗い葉を選ぶ（重ならないように）。
+                every = [l for g in groups for l in g]
+
+                def mean(l):
+                    return l[..., :3].sum(axis=(0, 1)) / max(1.0, l[..., 3].sum())
+
+                keys = [lambda m: m[0] - m[1] * 1.2, lambda m: -abs(m[1] / max(m[0], 1e-3) - 0.55) + m[0] * 0.3,
+                        lambda m: m[1] / max(m[0], 1e-3) + m[0] - m[2] * 2, lambda m: (-m.sum() if m[0] > m[1] * 1.15 else -99.0)]
+                used = getattr(main, "_used", set())
+                order = sorted(range(len(every)), key=lambda i: -keys[k](mean(every[i])))
+                pick = next(i for i in order if i not in used)
+                used.add(pick)
+                main._used = used
+                paste_scan(singles, every[pick], ox + TILE / 2, oy + TILE / 2, TILE * 0.92, rng.uniform(-0.3, 0.3), 1.0)
+            else:
+                draw_leaf(singles, ox + TILE / 2, oy + TILE / 2 + 30, TILE * 0.36, rng.uniform(-0.3, 0.3), color, 1.0, rng)
+        write(singles, args[1])
 
 
 if __name__ == "__main__":

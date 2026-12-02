@@ -17,7 +17,7 @@ namespace Airerage.Runtime.Simulation
 
         public static BoxTerrain Build(LayerMask terrainMask, ICollection<string> errors)
         {
-            var boxes = new List<(Bounds bounds, bool attachable, bool step)>();
+            var boxes = new List<(Bounds bounds, bool attachable)>();
             Collider[] colliders = Object.FindObjectsByType<Collider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             foreach (Collider collider in colliders)
             {
@@ -27,7 +27,7 @@ namespace Airerage.Runtime.Simulation
                 }
                 if (TryGetTerrainBox(collider, out Bounds bounds, out string error))
                 {
-                    boxes.Add((bounds, collider.TryGetComponent(out WireAttachable _), collider.TryGetComponent(out StairStep _)));
+                    boxes.Add((bounds, collider.TryGetComponent(out WireAttachable _)));
                 }
                 else
                 {
@@ -39,9 +39,9 @@ namespace Airerage.Runtime.Simulation
             boxes.Sort((a, b) => CompareBounds(a.bounds, b.bounds));
 
             var terrain = new BoxTerrain();
-            foreach ((Bounds bounds, bool attachable, bool step) in boxes)
+            foreach ((Bounds bounds, bool attachable) in boxes)
             {
-                terrain.AddBox(bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y, attachable, step: step);
+                terrain.AddBox(bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y, attachable);
             }
 
             var anchors = new List<Vector3>();

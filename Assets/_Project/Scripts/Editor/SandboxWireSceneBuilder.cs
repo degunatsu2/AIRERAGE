@@ -53,16 +53,12 @@ namespace Airerage.Editor
             public readonly Vector2 Max;
             public readonly bool Attachable;
 
-            /// <summary>階段の 1 段（StairStep。歩いて乗り越える）。</summary>
-            public readonly bool Step;
-
-            public TerrainBox(string name, float minX, float minY, float maxX, float maxY, bool attachable = false, bool step = false)
+            public TerrainBox(string name, float minX, float minY, float maxX, float maxY, bool attachable = false)
             {
                 Name = name;
                 Min = new Vector2(minX, minY);
                 Max = new Vector2(maxX, maxY);
                 Attachable = attachable;
-                Step = step;
             }
         }
 
@@ -272,10 +268,6 @@ namespace Airerage.Editor
                 if (box.Attachable)
                 {
                     go.AddComponent<WireAttachable>();
-                }
-                if (box.Step)
-                {
-                    go.AddComponent<StairStep>();
                 }
             }
             CreateAttachableGlow(boxes);

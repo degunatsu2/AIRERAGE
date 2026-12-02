@@ -509,8 +509,10 @@ namespace Airerage.Core.Skills
             for (int i = 0; i < traps.Count; i++)
             {
                 StageTrap trap = traps[i];
-                // 鬼火の輪とドーナツフライヤー・森の動物は奪えない（飛び回る物・ステージの外の装置・生き物で、置ける仕掛けではない）。
-                if (trap.Kind == StageTrapKind.WispRing || trap.Kind == StageTrapKind.DonutFryer || trap.IsAnimal)
+                // 鬼火の輪とドーナツフライヤー・森の動物・水族館のペンギンとアシカのボールは奪えない（飛び回る物・ステージの外の装置・
+                // 生き物で、置ける仕掛けではない）。
+                if (trap.Kind == StageTrapKind.WispRing || trap.Kind == StageTrapKind.DonutFryer || trap.IsAnimal || trap.Kind == StageTrapKind.Penguin
+                    || trap.Kind == StageTrapKind.BeachBall)
                 {
                     continue;
                 }

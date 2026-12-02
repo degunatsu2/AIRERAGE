@@ -126,7 +126,9 @@ namespace Airerage.Editor.Stages
                 Anchors = new[]
                 {
                     new Vector2(-52f, 20f), new Vector2(-14f, 30f), new Vector2(0f, 26f), new Vector2(14f, 26f), new Vector2(28f, 24f),
-                    new Vector2(44f, 22f), new Vector2(-2f, 9f), new Vector2(36f, 10f),
+                    // 川の右の地面の 8m 上（ロープウェイの降り口の近くにあると、搬器のアンカーを狙うときにエイムアシストで吸われた。
+                    // 2026-12-03 の指摘で x 36 から移した）。
+                    new Vector2(44f, 22f), new Vector2(-2f, 9f), new Vector2(14f, 8f),
                 },
                 BoundsMin = new Vector2(-60f, KnockoutBottom),
                 BoundsMax = new Vector2(60f, 46f),

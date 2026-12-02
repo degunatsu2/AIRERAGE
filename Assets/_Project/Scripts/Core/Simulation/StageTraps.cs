@@ -126,6 +126,14 @@ namespace Airerage.Core.Simulation
                 {
                     StepDeer(trap, states, configs, tick, seed);
                 }
+                else if (trap.Kind == StageTrapKind.Penguin)
+                {
+                    StepPenguin(trap, states, configs, tick, seed);
+                }
+                else if (trap.Kind == StageTrapKind.BeachBall)
+                {
+                    StepBeachBall(trap, states, configs, tick, seed);
+                }
                 // 鳥はアクセサリのアンカーだけ（AddAnchors・CarryWires）。
                 // 鬼火の輪はコインを渡すので、台帳のある StepWispRings で進める。
             }
@@ -321,6 +329,66 @@ namespace Airerage.Core.Simulation
                     }
                     var knock = new Vector3(along.X * trap.Knockback, MathF.Max(0f, along.Y) * trap.Knockback + BallLift, 0f);
                     StageZones.Strike(ref state, knock, trap.Power, StrikeImmunityTicks, configs[c].Wire);
+                    states[c] = state;
+                }
+            }
+        }
+
+        /// <summary>ペンギンとビーチボールが弾き返す強さ（m/s。バンパーと同じ）【仮】。</summary>
+        public const float PenguinBumpPower = 15f;
+        public const float BeachBallBumpPower = 17f;
+
+        // 歩くペンギン: 体に重なった人を、体の中心から外向き（少し上向きを足す）に弾き返す（ダメージはない）。
+        private static void StepPenguin(StageTrap trap, List<CharacterState> states, IReadOnlyList<CharacterConfig> configs, int tick, int seed)
+        {
+            trap.GetPenguin(tick, seed, out Vector2 penguin, out _, out _, out _, out _);
+            for (int c = 0; c < states.Count; c++)
+            {
+                CharacterState state = states[c];
+                if (!StageZones.CanBeHitByStage(state) || state.Combat.IsUntouchable
+                    || !Overlaps(state.Position, Half(configs[c]), penguin - trap.HalfSize, penguin + trap.HalfSize))
+                {
+                    continue;
+                }
+                var away = new Vector2(state.Position.X - penguin.X, state.Position.Y - penguin.Y + 0.35f);
+                float distance = away.Length();
+                Vector2 normal = distance > 1e-4f ? away / distance : Vector2.UnitY;
+                if (StageZones.BumpAlong(ref state, normal, PenguinBumpPower))
+                {
+                    states[c] = state;
+                }
+            }
+        }
+
+        // アシカのビーチボール: 遊ぶ面の近くにあるボールの円に重なった人を、ボールの中心から外向きに弾き返す（ダメージはない）。
+        private static void StepBeachBall(StageTrap trap, List<CharacterState> states, IReadOnlyList<CharacterConfig> configs, int tick, int seed)
+        {
+            if (!trap.TryGetBeachBall(tick, seed, out _, out _, out Vector3 ball, out _, out bool live) || !live)
+            {
+                return;
+            }
+            float radius = trap.HalfSize.X;
+            for (int c = 0; c < states.Count; c++)
+            {
+                CharacterState state = states[c];
+                if (!StageZones.CanBeHitByStage(state) || state.Combat.IsUntouchable)
+                {
+                    continue;
+                }
+                Vector2 half = Half(configs[c]);
+                float nearX = MathF.Max(state.Position.X - half.X, MathF.Min(ball.X, state.Position.X + half.X));
+                float nearY = MathF.Max(state.Position.Y - half.Y, MathF.Min(ball.Y, state.Position.Y + half.Y));
+                float dx = nearX - ball.X;
+                float dy = nearY - ball.Y;
+                if (dx * dx + dy * dy > radius * radius)
+                {
+                    continue;
+                }
+                var away = new Vector2(state.Position.X - ball.X, state.Position.Y - ball.Y + 0.3f);
+                float distance = away.Length();
+                Vector2 normal = distance > 1e-4f ? away / distance : Vector2.UnitY;
+                if (StageZones.BumpAlong(ref state, normal, BeachBallBumpPower))
+                {
                     states[c] = state;
                 }
             }

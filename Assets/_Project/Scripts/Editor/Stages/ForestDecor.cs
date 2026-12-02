@@ -712,6 +712,11 @@ namespace Airerage.Editor.Stages
                         // 川の上と川岸は空ける（奥へ流れる川面が見えるように）。
                         continue;
                     }
+                    if (Mathf.Abs(x) > 47f && Mathf.Abs(x) < 63f && row.Z < GroundBack + 10f)
+                    {
+                        // 崖のすぐ外の急な斜面には立てない（地面の網が粗く、根元が浮いて見えた。2026-12-03 の指摘）。
+                        continue;
+                    }
                     float z = row.Z + decor.Range(-3f, 3f);
                     float px = x + decor.Range(-2f, 2f);
                     var foot = new Vector3(px, GroundAt(px, z), z);
@@ -756,7 +761,7 @@ namespace Airerage.Editor.Stages
             float radius = height * 0.021f;
             Vector3 lean = new Vector3(decor.Range(-0.1f, 0.1f), 1f, decor.Range(-0.06f, 0.06f)).normalized;
             float fork = height * decor.Range(0.36f, 0.48f);
-            trunks.Tube(0, new[] { foot + Vector3.down * 0.6f, foot + lean * fork * 0.5f, foot + lean * fork, foot + lean * height * 0.7f },
+            trunks.Tube(0, new[] { foot + Vector3.down * 2.5f, foot + lean * fork * 0.5f, foot + lean * fork, foot + lean * height * 0.7f },
                 new[] { radius * 1.45f, radius, radius * 0.82f, radius * 0.4f }, 8, false);
             float crown = height * decor.Range(0.26f, 0.33f);
             Vector3 center = foot + lean * height * 0.68f;
@@ -778,7 +783,7 @@ namespace Airerage.Editor.Stages
         private static void Cedar(StageDecor decor, ForestMeshes trunks, List<Blob> blobs, Vector3 foot, float height)
         {
             float radius = height * 0.02f;
-            trunks.Tube(0, new[] { foot + Vector3.down * 0.6f, foot + Vector3.up * height * 0.5f, foot + Vector3.up * height * 0.98f },
+            trunks.Tube(0, new[] { foot + Vector3.down * 2.5f, foot + Vector3.up * height * 0.5f, foot + Vector3.up * height * 0.98f },
                 new[] { radius * 1.3f, radius * 0.8f, radius * 0.15f }, 7, false);
             const int Tiers = 7;
             for (int k = 0; k < Tiers; k++)
@@ -935,8 +940,10 @@ namespace Airerage.Editor.Stages
         // 奥へ続く川面と、川の両岸の苔むした岩。
         private static void River(StageDecor decor)
         {
-            Material water = decor.Water("ForestRiver", new Color(0.3f, 0.5f, 0.42f), new Color(0.06f, 0.16f, 0.14f), false, -2.5f, true);
-            decor.Box("RiverSurface", new Vector3(0f, -3.5f, 48f), new Vector3(22f, 2f, 92f), water);
+            // 川の水は川床（崖の下の深さ）まで満たす（前は水面の厚さ 2m だけで、水中の奥に向こうの景色が見えた。2026-12-03 の指摘）。
+            // 手前の面は水の断面（深いほど暗い）。
+            Material water = decor.Water("ForestRiver", new Color(0.3f, 0.5f, 0.42f), new Color(0.06f, 0.16f, 0.14f), true, -2.5f, true);
+            decor.Box("RiverSurface", new Vector3(0f, (CliffBottom - 2.5f) * 0.5f, 48f), new Vector3(22f, -2.5f - CliffBottom, 92f), water);
             var rocks = new ForestMeshes(1);
             int seed = 600;
             foreach (float side in new[] { -1f, 1f })

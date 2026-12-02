@@ -22,15 +22,6 @@ namespace Airerage.Core.Physics
 
         /// <summary>当たった物（0 なら動かない地形。動く足場・扉なら、その番号 + 1。StagePlatform。ユーザーの要望、2026-10-26）。</summary>
         public int Body;
-
-        /// <summary>
-        /// 当たった地形が段（階段の 1 段。BoxTerrain.Box.Step）なら true。段の横の面に歩いて当たったら、上の面（StepTop）が足元から
-        /// KinematicMotor.StepUpHeight 以内なら乗り越える（秋の森の斜めのゲートウェイ。2026-12-02 の要望）。
-        /// </summary>
-        public bool Step;
-
-        /// <summary>段の上の面の高さ（Step のときだけ意味を持つ）。</summary>
-        public float StepTop;
     }
 
     /// <summary>

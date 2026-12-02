@@ -61,6 +61,18 @@ namespace Airerage.Core.Simulation
         /// StageTraps.AddAnchors・CarryWires）。TryGetBird。
         /// </summary>
         Bird = 6,
+
+        /// <summary>
+        /// 歩くペンギン（水族館の屋外の氷の上。2026-12-03 の要望）。区切りごとに少し立ち止まってから近くの行き先へ歩き（遠ければ腹ばいで
+        /// 滑る）、触れた人を弾き返す（StageTraps.PenguinBumpPower）。GetPenguin。StageTrap.Aquarium.cs。
+        /// </summary>
+        Penguin = 7,
+
+        /// <summary>
+        /// アシカのビーチボール（水族館。2026-12-03 の要望）。不定期な出番に、予告の後、奥のアシカの鼻から氷の上の着地点へ山なりに飛び、
+        /// 跳ねて手前へ消える。遊ぶ面の近くにある間だけ触れた人を弾き返す（StageTraps.BeachBallBumpPower）。TryGetBeachBall。
+        /// </summary>
+        BeachBall = 8,
     }
 
     /// <summary>
@@ -710,6 +722,8 @@ namespace Airerage.Core.Simulation
                 : Kind == StageTrapKind.WispRing ? $"WispRing {_waypoints.Length} points from {Muzzle}"
                 : Kind == StageTrapKind.DonutFryer ? $"DonutFryer {CourseCount} courses ({_waypoints.Length} landings) from {Muzzle} every {Period}"
                 : IsAnimal ? $"{Kind} slot {_schedule.Slot}/{_schedule.Count} every {Period} at {Muzzle}"
+                : Kind == StageTrapKind.Penguin ? $"Penguin {BeamMin.X}〜{BeamMax.X} from {Muzzle}"
+                : Kind == StageTrapKind.BeachBall ? $"BeachBall from {Muzzle} to {BeamMin.X}〜{BeamMax.X} every {Period}"
                 : $"Pitcher at {Muzzle} v {LaunchVelocity}";
         }
     }
