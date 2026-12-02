@@ -92,39 +92,33 @@ namespace Airerage.Editor.Stages
         }
 
         // 地形の見た目を外して、自前の模型で見せる（電柱・腕木・アンテナ・自販機・売店）。名前 + "Model" の飾り。
-        // スナックの看板（跳ね返す物。範囲 1.4 × 3.2m の板）: 渡り廊下（下の面 14.5m）から 2 本の鎖で吊り、正面に黒い枠と、白く光る面に
-        // 縦書きの 4 文字を思わせる濃い色の札（店の名前）。
+        // スナックの看板（跳ね返す物。範囲 1.4 × 3.2m の板）: 渡り廊下（下の面 14.5m）から 2 本の鎖で吊り、正面に黒い枠と、白く光る面。
+        // 2026-12-02 の要望で面の文字（店の名前の札）を消し、真ん中をはさんで左右対称に 2 枚にした（AlleyStage.SnackSignX と −SnackSignX）。
         private static void SnackSign(StageDecor decor, Materials m)
         {
-            float x = AlleyStage.SnackSignX;
             const float bottom = 9.8f;
             const float top = 13f;
             const float face = -0.66f;
             Material glow = decor.Unlit("SnackFace", new Color(1.3f, 1.05f, 1.15f));
-            Material letter = decor.Unlit("SnackLetter", new Color(0.75f, 0.06f, 0.32f));
-            var b = new TerrainSculpt.BoxBatch(4);
-            b.Add(new Vector3(x, (bottom + top) * 0.5f, face), new Vector3(1.1f, top - bottom - 0.3f, 0.02f), 0);
-            for (int i = 0; i < 4; i++)
+            var b = new TerrainSculpt.BoxBatch(3);
+            foreach (float x in new[] { -AlleyStage.SnackSignX, AlleyStage.SnackSignX })
             {
-                float y = top - 0.55f - i * 0.68f;
-                b.Add(new Vector3(x, y, face - 0.012f), new Vector3(0.5f, 0.08f, 0.01f), 1);
-                b.Add(new Vector3(x - 0.08f, y - 0.14f, face - 0.012f), new Vector3(0.08f, 0.32f, 0.01f), 1);
-                b.Add(new Vector3(x + 0.12f, y - 0.2f, face - 0.012f), new Vector3(0.26f, 0.07f, 0.01f), 1);
-            }
-            foreach ((float y, float h) in new[] { (top - 0.08f, 0.16f), (bottom + 0.08f, 0.16f) })
-            {
-                b.Add(new Vector3(x, y, face - 0.01f), new Vector3(1.36f, h, 0.04f), 2);
-            }
-            foreach (float side in new[] { -0.6f, 0.6f })
-            {
-                b.Add(new Vector3(x + side, (bottom + top) * 0.5f, face - 0.01f), new Vector3(0.14f, top - bottom, 0.04f), 2);
-                // 吊りの鎖（看板の上から渡り廊下の下の面まで）。
-                for (float y = top + 0.1f; y < 14.45f; y += 0.18f)
+                b.Add(new Vector3(x, (bottom + top) * 0.5f, face), new Vector3(1.1f, top - bottom - 0.3f, 0.02f), 0);
+                foreach ((float y, float h) in new[] { (top - 0.08f, 0.16f), (bottom + 0.08f, 0.16f) })
                 {
-                    b.Add(new Vector3(x + side * 0.7f, y + 0.07f, 0f), new Vector3(0.05f, 0.14f, 0.05f), 3);
+                    b.Add(new Vector3(x, y, face - 0.01f), new Vector3(1.36f, h, 0.04f), 1);
+                }
+                foreach (float side in new[] { -0.6f, 0.6f })
+                {
+                    b.Add(new Vector3(x + side, (bottom + top) * 0.5f, face - 0.01f), new Vector3(0.14f, top - bottom, 0.04f), 1);
+                    // 吊りの鎖（看板の上から渡り廊下の下の面まで）。
+                    for (float y = top + 0.1f; y < 14.45f; y += 0.18f)
+                    {
+                        b.Add(new Vector3(x + side * 0.7f, y + 0.07f, 0f), new Vector3(0.05f, 0.14f, 0.05f), 2);
+                    }
                 }
             }
-            GameObject sign = b.Place(decor, Stage, "SnackSign", new[] { glow, letter, m.Black, m.Steel });
+            GameObject sign = b.Place(decor, Stage, "SnackSign", new[] { glow, m.Black, m.Steel });
             sign.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
@@ -206,26 +200,29 @@ namespace Airerage.Editor.Stages
             }
 
             // 電柱（コンクリートの丸い柱。上の方に腕木と白い碍子、片方に変圧器、足掛けの金具）。
+            // 高さは地形の電柱と腕木から（AlleyStage.PoleTop・CrossarmBottom）。
+            float poleTop = AlleyStage.PoleTop;
+            float armY = AlleyStage.CrossarmBottom + 0.15f;
             foreach ((string pole, string arm, float x, bool transformer) in new[] { ("PoleWest", "CrossarmWest", -12f, true), ("PoleEast", "CrossarmEast", 12f, false) })
             {
                 Transform p = Hide(pole);
-                decor.Cylinder("Pole", p, new Vector3(x, 6.5f, PoleZ), new Vector3(0.42f, 6.5f, 0.42f), m.Concrete);
-                for (float y = 2.5f; y < 12f; y += 0.45f)
+                decor.Cylinder("Pole", p, new Vector3(x, poleTop * 0.5f, PoleZ), new Vector3(0.42f, poleTop * 0.5f, 0.42f), m.Concrete);
+                for (float y = 2.5f; y < armY - 0.15f; y += 0.45f)
                 {
                     decor.Box("Step", p, new Vector3(x + (Mathf.Repeat(y, 0.9f) < 0.45f ? 0.28f : -0.28f), y, PoleZ), new Vector3(0.22f, 0.04f, 0.04f), m.Steel);
                 }
                 if (transformer)
                 {
-                    decor.Cylinder("Transformer", p, new Vector3(x + 0.55f, 9.6f, PoleZ + 0.2f), new Vector3(0.6f, 0.55f, 0.6f), m.Tile);
-                    decor.Box("TransformerBand", p, new Vector3(x + 0.35f, 9.6f, PoleZ + 0.2f), new Vector3(0.12f, 0.12f, 0.12f), m.Steel);
+                    decor.Cylinder("Transformer", p, new Vector3(x + 0.55f, armY - 2.55f, PoleZ + 0.2f), new Vector3(0.6f, 0.55f, 0.6f), m.Tile);
+                    decor.Box("TransformerBand", p, new Vector3(x + 0.35f, armY - 2.55f, PoleZ + 0.2f), new Vector3(0.12f, 0.12f, 0.12f), m.Steel);
                 }
                 Transform a = Hide(arm);
-                decor.Box("Crossarm", a, new Vector3(x, 12.15f, PoleZ), new Vector3(3f, 0.22f, 0.18f), m.Steel);
+                decor.Box("Crossarm", a, new Vector3(x, armY, PoleZ), new Vector3(3f, 0.22f, 0.18f), m.Steel);
                 foreach (float dx in new[] { -1.3f, -0.45f, 0.45f, 1.3f })
                 {
-                    decor.Cylinder("Insulator", a, new Vector3(x + dx, 12.42f, PoleZ), new Vector3(0.14f, 0.12f, 0.14f), m.White);
+                    decor.Cylinder("Insulator", a, new Vector3(x + dx, armY + 0.27f, PoleZ), new Vector3(0.14f, 0.12f, 0.14f), m.White);
                 }
-                decor.Box("PoleCap", a, new Vector3(x, 13.05f, PoleZ), new Vector3(0.48f, 0.1f, 0.48f), m.Steel);
+                decor.Box("PoleCap", a, new Vector3(x, poleTop + 0.05f, PoleZ), new Vector3(0.48f, 0.1f, 0.48f), m.Steel);
             }
             // アンテナ（屋上の細い柱と、横に張り出した素子）。
             Transform antenna = Hide("Antenna");
@@ -425,8 +422,8 @@ namespace Airerage.Editor.Stages
                 decor.Box("BackArm", new Vector3(x, top.y - 0.4f, 3.2f), new Vector3(2.4f, 0.16f, 0.16f), m.Steel);
                 poles.Add(top);
             }
-            poles.Add(new Vector3(-12f, 12.45f, PoleZ));
-            poles.Add(new Vector3(12f, 12.45f, PoleZ));
+            poles.Add(new Vector3(-12f, AlleyStage.CrossarmBottom + 0.45f, PoleZ));
+            poles.Add(new Vector3(12f, AlleyStage.CrossarmBottom + 0.45f, PoleZ));
             poles.Sort((a, b) => a.x.CompareTo(b.x));
             int line = 0;
             for (int i = 0; i + 1 < poles.Count; i++)

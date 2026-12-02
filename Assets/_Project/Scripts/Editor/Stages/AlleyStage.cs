@@ -87,7 +87,9 @@ namespace Airerage.Editor.Stages
                 new ZoneSpec("AirConWest", StageZoneKind.Gust, new Vector2(-35f, 3.2f), new Vector2(6f, 2.2f), Vector2.right, 30f, 7f),
                 new ZoneSpec("AirConEast", StageZoneKind.Gust, new Vector2(35f, 4.4f), new Vector2(6f, 2.2f), Vector2.left, 30f, 7f),
                 // 飲み屋の縦の看板（跳ね返す物。渡り廊下から鎖で吊る。下のジャンプ台・マンホールの噴き上がりの真上は避ける）。
-                new ZoneSpec("SnackSign", StageZoneKind.Bumper, new Vector2(SnackSignX, 11.4f), new Vector2(1.4f, 3.2f), Vector2.zero, 16f),
+                // 2026-12-02 の要望で文字を消し、真ん中をはさんで左右対称に 2 枚。
+                new ZoneSpec("SnackSignWest", StageZoneKind.Bumper, new Vector2(-SnackSignX, 11.4f), new Vector2(1.4f, 3.2f), Vector2.zero, 16f),
+                new ZoneSpec("SnackSignEast", StageZoneKind.Bumper, new Vector2(SnackSignX, 11.4f), new Vector2(1.4f, 3.2f), Vector2.zero, 16f),
                 // 通りのジャンプ台（ビールケースの山の上の板）と、真ん中の上の加速リング。
                 ZoneSpec.OnFloor("CratePad", StageZoneKind.JumpPad, -7f, -5f, StreetTop, Vector2.up, 24f, 0.4f),
                 new ZoneSpec("AlleyRing", StageZoneKind.BoostRing, new Vector2(0f, 20f), new Vector2(2.4f, 3f), Vector2.right, 18f),
@@ -128,18 +130,19 @@ namespace Airerage.Editor.Stages
                     // 自販機の並び、たばこ屋のような小さな売店（トタンの屋根）。
                     new TerrainBox("VendingMachines", -22f, StreetTop, -18f, 2.4f),
                     new TerrainBox("Kiosk", 17f, StreetTop, 23f, 3.2f),
-                    // 電柱（鉄。ワイヤーがつながる）と腕木。
-                    new TerrainBox("PoleWest", -12.2f, StreetTop, -11.8f, 13f, attachable: true),
-                    new TerrainBox("PoleEast", 11.8f, StreetTop, 12.2f, 13f, attachable: true),
-                    new TerrainBox("CrossarmWest", -13.5f, 12f, -10.5f, 12.3f, attachable: true),
-                    new TerrainBox("CrossarmEast", 10.5f, 12f, 13.5f, 12.3f, attachable: true),
+                    // 電柱（鉄。ワイヤーがつながる）と腕木（2026-12-02 の要望で 2m 低くした）。
+                    new TerrainBox("PoleWest", -12.2f, StreetTop, -11.8f, PoleTop, attachable: true),
+                    new TerrainBox("PoleEast", 11.8f, StreetTop, 12.2f, PoleTop, attachable: true),
+                    new TerrainBox("CrossarmWest", -13.5f, CrossarmBottom, -10.5f, CrossarmBottom + 0.3f, attachable: true),
+                    new TerrainBox("CrossarmEast", 10.5f, CrossarmBottom, 13.5f, CrossarmBottom + 0.3f, attachable: true),
                     // 路地の上の渡り廊下と、屋上の大きな看板。
                     new TerrainBox("Skybridge", -8f, 14.5f, 8f, 15f, attachable: true),
                     new TerrainBox("Billboard", -6f, 25f, 6f, 25.6f, attachable: true),
                 },
                 Anchors = new[]
                 {
-                    new Vector2(-12f, 13.6f), new Vector2(12f, 13.6f), new Vector2(0f, 27.2f), new Vector2(-45f, 15.5f), new Vector2(45.2f, 21f),
+                    // 電柱の真上（2026-12-02 の要望で約 2 人分高く）と、いちばん上の看板の上（少し高く）。
+                    new Vector2(-12f, 17.2f), new Vector2(12f, 17.2f), new Vector2(0f, 29.6f), new Vector2(-45f, 15.5f), new Vector2(45.2f, 21f),
                     new Vector2(-24f, 22f), new Vector2(24f, 22f), new Vector2(-30f, 16f), new Vector2(30f, 18f),
                 },
                 BoundsMin = new Vector2(-60f, KnockoutBottom),
@@ -147,7 +150,8 @@ namespace Airerage.Editor.Stages
                 Theme = theme,
                 Zones = zones.ToArray(),
                 // コイン（2026-12-01 の 2 回目の要望: 路地裏はローリスク・ローリターン、下水道はハイリスク・ハイリターン。2026-12-02 の要望で
-                // 路地裏 4 : 下水道 6 に。路地裏 142 枚〈赤い 20 枚は高い所の 3 つ〉・下水道 204 枚〈赤い 20 枚は 6 つ〉）。
+                // 路地裏 4 : 下水道 6 に。同じ日の 2 回目の要望で、赤い 20 枚が下水道の真ん中に偏らないように、水の中の左右の 2 つを路地裏の
+                // 左右の端へ移した（下水道は狭いので枚数の割合は逆転してよい）。路地裏 182 枚〈赤い 20 枚は 5 つ〉・下水道 164 枚〈赤い 20 枚は 4 つ〉）。
                 Coins = new (Vector2, int)[]
                 {
                     // 路地裏: 通り。
@@ -158,12 +162,14 @@ namespace Airerage.Editor.Stages
                     // 屋上（飲み屋と給水塔、アパート）。
                     (new Vector2(-42f, 11.5f), 3), (new Vector2(-47.5f, 14.5f), 3), (new Vector2(42f, 15.5f), 3),
                     // 電柱・渡り廊下・加速リング・看板（いちばん上は赤い 20 枚）。
-                    (new Vector2(-12f, 15f), 3), (new Vector2(12f, 15f), 3), (new Vector2(-5f, 16.5f), 1), (new Vector2(5f, 16.5f), 1),
+                    (new Vector2(-12f, 13f), 3), (new Vector2(12f, 13f), 3), (new Vector2(-5f, 16.5f), 1), (new Vector2(5f, 16.5f), 1),
                     (new Vector2(0f, 17.2f), 3), (new Vector2(-4f, 20f), 1), (new Vector2(4f, 20f), 1), (new Vector2(-3f, 27.4f), 3),
                     (new Vector2(3f, 27.4f), 3), (new Vector2(0f, 33f), 20),
                     // 高い所と左右の端（いちばん高い左右の 2 つは赤い 20 枚）。
-                    (new Vector2(-24f, 24f), 3), (new Vector2(24f, 24f), 3), (new Vector2(-36f, 30f), 20), (new Vector2(36f, 30f), 20),
+                    (new Vector2(-24f, 24f), 3), (new Vector2(24f, 24f), 3), (new Vector2(-36f, 26.5f), 20), (new Vector2(36f, 26.5f), 20),
                     (new Vector2(-18f, 9f), 3), (new Vector2(18f, 10f), 3), (new Vector2(-53f, 6f), 3), (new Vector2(53f, 8f), 3),
+                    // 路地裏の左右の端（撃破の線の近くの通り。赤い 20 枚）。
+                    (new Vector2(-53.5f, 2f), 20), (new Vector2(53.5f, 2f), 20),
                     // 下水道: 通路の高さ。
                     (new Vector2(-52f, -8.5f), 3), (new Vector2(-46f, -8.5f), 3), (new Vector2(-34f, -8.5f), 3), (new Vector2(-24f, -8.5f), 3),
                     (new Vector2(-18f, -8.5f), 20), (new Vector2(18f, -8.5f), 20), (new Vector2(24f, -8.5f), 3), (new Vector2(34f, -8.5f), 3),
@@ -176,8 +182,7 @@ namespace Airerage.Editor.Stages
                     (new Vector2(-47f, -3.8f), 3), (new Vector2(-41f, -3.8f), 3), (new Vector2(-33f, -3.8f), 3), (new Vector2(-27f, -3.8f), 3),
                     (new Vector2(27f, -3.8f), 3), (new Vector2(33f, -3.8f), 3), (new Vector2(41f, -3.8f), 3), (new Vector2(47f, -3.8f), 3),
                     // 水路の上と、水路の中（潜る。いちばん深い 20 枚は撃破の線の近く）。
-                    (new Vector2(0f, -9.3f), 20), (new Vector2(-6f, -9.6f), 3), (new Vector2(6f, -9.6f), 3),
-                    (new Vector2(-10f, -13.5f), 20), (new Vector2(10f, -13.5f), 20), (new Vector2(0f, -15.5f), 20),
+                    (new Vector2(0f, -9.3f), 20), (new Vector2(-6f, -9.6f), 3), (new Vector2(6f, -9.6f), 3), (new Vector2(0f, -15.5f), 20),
                 },
                 Jackpots = new[]
                 {
@@ -205,8 +210,12 @@ namespace Airerage.Editor.Stages
         internal const float ChannelFront = -9f;
         internal const float BackWall = 2.4f;
 
-        /// <summary>渡り廊下から鎖で吊ったスナックの看板（跳ね返す物）の真ん中の x。</summary>
-        internal const float SnackSignX = -3f;
+        /// <summary>渡り廊下から鎖で吊ったスナックの看板（跳ね返す物）の真ん中の x（右の看板。左はこの負の値）。</summary>
+        internal const float SnackSignX = 3f;
+
+        /// <summary>電柱のてっぺんの高さと、腕木の下の面の高さ（2026-12-02 の要望で 2m 低くした）。</summary>
+        internal const float PoleTop = 11f;
+        internal const float CrossarmBottom = PoleTop - 1f;
 
         // 夜の路地の見た目。路地の向こうに、実在の西新宿の高層ビル群（PLATEAU。夜は窓の明かり。新宿の思い出横丁から見上げるように）を
         // 置いて、街の密度を上げる（2026-12-01 の要望）。地面は通りと同じ高さ。霧の濃い夜でも見えるよう、霧は弱めにかける。
