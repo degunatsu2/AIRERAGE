@@ -66,6 +66,31 @@ namespace Airerage.Runtime.Simulation
         [SerializeField] private float _respawnMinSeconds = 20f;
         [SerializeField] private float _respawnMaxSeconds = 30f;
 
+        [Header("森の動物（カワウソ・鹿・鳥。2026-12-02）")]
+        [Tooltip("出番の周期・遅れ（0〜この秒）・ずれ（秒）と、動物の番号と数（同じ予定を使う動物は同じ周期・遅れ・ずれ・数にする）")]
+        [SerializeField] private float _animalPeriodSeconds = 24f;
+        [SerializeField] private float _animalJitterSeconds = 6f;
+        [SerializeField] private float _animalPhaseSeconds;
+        [SerializeField] private int _animalSlot;
+        [SerializeField] private int _animalCount = 3;
+        [Tooltip("カワウソ: 水から跳び出す所（座る所はこの物体の位置）と、木の実の初速の候補")]
+        [SerializeField] private Vector2 _emergeFrom = new Vector2(-3f, -3.5f);
+        [SerializeField] private Vector2[] _throws = new Vector2[0];
+        [SerializeField] private float _leapSeconds = 1f;
+        [SerializeField] private float _throwStartSeconds = 1.6f;
+        [SerializeField] private float _throwIntervalSeconds = 0.75f;
+        [SerializeField] private int _throwCount = 12;
+        [SerializeField] private float _diveSeconds = 1f;
+        [Tooltip("鹿: 奥から出てくる長さと帰る長さ（秒）、体の大きさ（当たり）。跳ね方は着地点・コースの数・跳ねの高さ")]
+        [SerializeField] private float _enterSeconds = 1.5f;
+        [SerializeField] private float _exitSeconds = 1.5f;
+        [SerializeField] private Vector2 _bodySize = new Vector2(1.8f, 1.8f);
+        [Tooltip("鳥: 飛ぶ高さの候補、横切る範囲の半分、越える物（x の範囲と高さ。高さが 0 以下ならなし）")]
+        [SerializeField] private float[] _altitudes = new float[0];
+        [SerializeField] private float _halfSpan = 76f;
+        [SerializeField] private Vector2 _clearRangeX;
+        [SerializeField] private float _clearY;
+
         public StageTrapKind Kind => _kind;
         public Vector2 BeamSize => _beamSize;
         public Vector2 MuzzleOffset => _muzzleOffset;
@@ -135,6 +160,91 @@ namespace Airerage.Runtime.Simulation
             _radius = radius;
         }
 
+        /// <summary>森の動物の出番の予定を決める（シーンのビルダー用）。</summary>
+        public void ConfigureAnimalSchedule(float periodSeconds, float jitterSeconds, float phaseSeconds, int slot, int count)
+        {
+            _animalPeriodSeconds = periodSeconds;
+            _animalJitterSeconds = jitterSeconds;
+            _animalPhaseSeconds = phaseSeconds;
+            _animalSlot = slot;
+            _animalCount = count;
+        }
+
+        /// <summary>カワウソ（この物体の位置が川の中の石に座る所）。</summary>
+        public void ConfigureOtter(Vector2 emergeFrom, Vector2[] throws, float leapSeconds, float throwStartSeconds, float throwIntervalSeconds, int throwCount,
+            float diveSeconds, float nutRadius, int power, float knockback)
+        {
+            _kind = StageTrapKind.Otter;
+            _emergeFrom = emergeFrom;
+            _throws = throws;
+            _leapSeconds = leapSeconds;
+            _throwStartSeconds = throwStartSeconds;
+            _throwIntervalSeconds = throwIntervalSeconds;
+            _throwCount = throwCount;
+            _diveSeconds = diveSeconds;
+            _radius = nutRadius;
+            _power = power;
+            _knockback = knockback;
+        }
+
+        /// <summary>鹿（landings はコースの着地点を続けて並べたもの。courseLengths はコースごとの数、courseHops は跳ねの高さ）。</summary>
+        public void ConfigureDeer(Vector2[] landings, int[] courseLengths, float[] courseHops, float enterSeconds, float exitSeconds, Vector2 bodySize, int power,
+            float knockback)
+        {
+            _kind = StageTrapKind.Deer;
+            _waypoints = landings;
+            _courseLengths = courseLengths;
+            _courseHops = courseHops;
+            _enterSeconds = enterSeconds;
+            _exitSeconds = exitSeconds;
+            _bodySize = bodySize;
+            _power = power;
+            _knockback = knockback;
+        }
+
+        /// <summary>鳥（アクセサリのアンカーの半径 anchorRadius）。clearY が 0 以下なら越える物はない。</summary>
+        public void ConfigureBird(float[] altitudes, float halfSpan, float speed, float anchorRadius, Vector2 clearRangeX, float clearY)
+        {
+            _kind = StageTrapKind.Bird;
+            _altitudes = altitudes;
+            _halfSpan = halfSpan;
+            _speed = speed;
+            _radius = anchorRadius;
+            _clearRangeX = clearRangeX;
+            _clearY = clearY;
+        }
+
+        private AnimalSchedule ScheduleOf()
+        {
+            return new AnimalSchedule(Ticks(_animalPeriodSeconds), Ticks(_animalJitterSeconds), Ticks(_animalPhaseSeconds), _animalSlot, _animalCount);
+        }
+
+        // 着地点とコースの数・跳ねの高さから、コースの並びを作る（ドーナツと鹿）。
+        private DonutCourse[] Courses(string what)
+        {
+            if (_courseLengths.Length == 0 || _courseLengths.Length != _courseHops.Length)
+            {
+                throw new ArgumentException($"{what} {name} のコースの数が合わない（着地点の数 {_courseLengths.Length}、跳ね {_courseHops.Length}）");
+            }
+            var courses = new DonutCourse[_courseLengths.Length];
+            int next = 0;
+            for (int c = 0; c < courses.Length; c++)
+            {
+                if (_courseLengths[c] < 1 || next + _courseLengths[c] > _waypoints.Length)
+                {
+                    throw new ArgumentException($"{what} {name} の {c} 番目のコースの着地点が足りない");
+                }
+                var landings = new NVector2[_courseLengths[c]];
+                for (int i = 0; i < landings.Length; i++)
+                {
+                    landings[i] = new NVector2(_waypoints[next + i].x, _waypoints[next + i].y);
+                }
+                next += landings.Length;
+                courses[c] = new DonutCourse(landings, _courseHops[c]);
+            }
+            return courses;
+        }
+
         /// <summary>Core の仕掛けにする（秒はティックに丸める）。値が不正なら ArgumentException。</summary>
 
         public StageTrap ToTrap()
@@ -150,27 +260,27 @@ namespace Airerage.Runtime.Simulation
             }
             if (_kind == StageTrapKind.DonutFryer)
             {
-                if (_courseLengths.Length == 0 || _courseLengths.Length != _courseHops.Length)
+                return StageTrap.DonutFryer(center, Courses("ドーナツフライヤー"), Ticks(_periodSeconds), Ticks(_phaseSeconds), _radius);
+            }
+            if (_kind == StageTrapKind.Otter)
+            {
+                var throws = new NVector2[_throws.Length];
+                for (int i = 0; i < throws.Length; i++)
                 {
-                    throw new ArgumentException($"ドーナツフライヤー {name} のコースの数が合わない（着地点の数 {_courseLengths.Length}、跳ね {_courseHops.Length}）");
+                    throws[i] = new NVector2(_throws[i].x, _throws[i].y);
                 }
-                var courses = new DonutCourse[_courseLengths.Length];
-                int next = 0;
-                for (int c = 0; c < courses.Length; c++)
-                {
-                    if (_courseLengths[c] < 1 || next + _courseLengths[c] > _waypoints.Length)
-                    {
-                        throw new ArgumentException($"ドーナツフライヤー {name} の {c} 番目のコースの着地点が足りない");
-                    }
-                    var landings = new NVector2[_courseLengths[c]];
-                    for (int i = 0; i < landings.Length; i++)
-                    {
-                        landings[i] = new NVector2(_waypoints[next + i].x, _waypoints[next + i].y);
-                    }
-                    next += landings.Length;
-                    courses[c] = new DonutCourse(landings, _courseHops[c]);
-                }
-                return StageTrap.DonutFryer(center, courses, Ticks(_periodSeconds), Ticks(_phaseSeconds), _radius);
+                return StageTrap.Otter(center, new NVector2(_emergeFrom.x, _emergeFrom.y), throws, Ticks(_leapSeconds), Ticks(_throwStartSeconds),
+                    Ticks(_throwIntervalSeconds), _throwCount, Ticks(_diveSeconds), _radius, _power, _knockback, ScheduleOf());
+            }
+            if (_kind == StageTrapKind.Deer)
+            {
+                return StageTrap.Deer(Courses("鹿"), Ticks(_enterSeconds), Ticks(_exitSeconds), new NVector2(_bodySize.x * 0.5f, _bodySize.y * 0.5f), _power,
+                    _knockback, ScheduleOf());
+            }
+            if (_kind == StageTrapKind.Bird)
+            {
+                return StageTrap.Bird(_altitudes, _halfSpan, _speed, _radius, ScheduleOf(), _clearRangeX.x, _clearRangeX.y,
+                    _clearY > 0f ? _clearY : float.NaN);
             }
             if (_kind == StageTrapKind.WispRing)
             {

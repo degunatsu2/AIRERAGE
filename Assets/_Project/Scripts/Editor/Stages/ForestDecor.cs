@@ -1,14 +1,13 @@
 using System.Collections.Generic;
-using Airerage.Runtime.Presentation;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Airerage.Editor.Stages
 {
     /// <summary>
-    /// 秋の森（ForestStage）の飾り。見た目だけ（当たりはない）。紅葉の木々（Kenney の Nature Kit の秋の木。CC0）を奥へ何列も、
-    /// 遊ぶ面の幹と枝の上に大きな樹冠、地面の落ち葉と茸と切り株と倒木、奥へ続く川面、崖から落ちる滝（流れる水の筋としぶきと霧）、
-    /// 夕日に染まる遠くの山（雑音の高さの網）、舞い散る落ち葉。舞い落ちる大きな落ち葉の足場の葉の形（Leaf）もここ。
+    /// 秋の森（ForestStage）の飾り。見た目だけ（当たりは地形と動物の仕掛け）。紅葉の木々（Kenney の Nature Kit の秋の木。CC0）を奥へ何列も、
+    /// 左の中をくりぬいた巨大な木のアスレチック（GiantTree）、木の上から右の地面へ下りるゲートウェイの吊り橋（Gateway）、地面の落ち葉と
+    /// 茸と切り株、奥へ続く川面と川の中の石、夕日に染まる遠くの山（雑音の高さの網）、舞い散る落ち葉（2026-12-02 の要望で作り直した）。
     /// </summary>
     internal static class ForestDecor
     {
@@ -17,12 +16,13 @@ namespace Airerage.Editor.Stages
 
         public static void Decorate(StageDecor decor)
         {
-            Canopies(decor);
+            GiantTree(decor);
+            Gateway(decor);
             Woods(decor);
             Ground(decor);
             River(decor);
-            Waterfall(decor);
             Mountains(decor);
+            OtterRock(decor);
             FallingLeaves(decor);
         }
 
@@ -31,41 +31,238 @@ namespace Airerage.Editor.Stages
             new Color(1f, 0.82f, 0.7f), new Color(1f, 0.7f, 0.55f), new Color(1f, 0.9f, 0.62f), new Color(0.95f, 0.76f, 0.62f),
         };
 
-        // 遊ぶ面の木（栗・紅葉・白樺）の樹冠: 幹の奥に大きな秋の木を置き、幹の上と枝の先を葉の塊で包む。葉の塊は、奥の Kenney の木と
-        // 同じ低ポリの面のある形（でこぼこにゆがめた 80 面の球。面ごとに陰が付く）。なめらかな球は風船に見えた（2026-11-30）。
-        private static void Canopies(StageDecor decor)
+        // 地形の箱の見た目を外す（自前の模型で見せる。StageDressing はブロックを作らない）。
+        private static void Hide(string name)
         {
+            Transform box = GameObject.Find("Terrain").transform.Find(name);
+            if (box == null)
+            {
+                return;
+            }
+            Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
+            Object.DestroyImmediate(box.GetComponent<MeshFilter>());
+        }
+
+        private static void NoShadow(GameObject go)
+        {
+            go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // 巨大な木のアスレチック（2026-12-02 の要望。くりぬかれた太い幹の前を切り取って中が見える形）: 奥の暗い洞（うろ）、左右の木の皮の
+        // 壁（縦の筋・こぶ・苔）、根の張った根元、穴の縁、割れたてっぺんの縁と紅葉の樹冠、中の板の床と、節の代わりのサルノコシカケ
+        // （棚のような茸）、枝のバルコニー（太い枝の上の板と小枝の手すり、先に葉の塊）、うろの中でほのかに光る茸。
+        private static void GiantTree(StageDecor decor)
+        {
+            Material bark = decor.Lit("GiantBark", new Color(0.34f, 0.23f, 0.14f));
+            Material ridge = decor.Lit("GiantBarkRidge", new Color(0.2f, 0.13f, 0.08f));
+            Material hollow = decor.Lit("GiantHollow", new Color(0.14f, 0.09f, 0.05f));
+            Material heart = decor.Lit("GiantHeartwood", new Color(0.55f, 0.37f, 0.21f));
+            Material moss = decor.Lit("GiantMoss", new Color(0.34f, 0.42f, 0.17f));
+            Material plank = decor.Lit("TreePlank", new Color(0.6f, 0.43f, 0.26f));
+            Material plankDark = decor.Lit("TreePlankDark", new Color(0.4f, 0.27f, 0.15f));
+            Material fungus = decor.Lit("BracketFungus", new Color(0.8f, 0.6f, 0.34f));
+            Material fungusEdge = decor.Lit("BracketFungusEdge", new Color(0.95f, 0.86f, 0.62f));
+            Material glow = decor.Unlit("GlowShroom", new Color(0.9f, 1.4f, 0.7f));
+            var root = new GameObject("GiantTree").transform;
+            root.SetParent(decor.Root, false);
+            float left = ForestStage.TreeLeft;
+            float right = ForestStage.TreeRight;
+            float wall = ForestStage.Wall;
+            float center = (left + right) * 0.5f;
+            foreach (string name in new[] { "TrunkWestLow", "TrunkWestHigh", "TrunkEastLow", "TrunkEastHigh", "TreeCap", "KnotEast", "KnotWest", "MidFloor",
+                "KnotWestHigh", "TopFloor", "BranchWest", "BranchEast" })
+            {
+                Hide(name);
+            }
+            // 奥の洞（うろの奥の壁。遊ぶ面より奥の、半分に切った太い幹の内側）。
+            NoShadow(decor.Cylinder("HollowBack", root, new Vector3(center, ForestStage.TreeTop * 0.5f, 5.2f), new Vector3(right - left + 1f, ForestStage.TreeTop * 0.5f + 1f, 8f), hollow));
+            for (int i = 0; i < 9; i++)
+            {
+                // うろの奥の木目（縦の明るい筋）。
+                float x = Mathf.Lerp(left + wall + 1f, right - wall - 1f, i / 8f) + decor.Range(-0.4f, 0.4f);
+                NoShadow(decor.Box("HollowGrain", root, new Vector3(x, ForestStage.TreeTop * 0.5f, 1.3f), new Vector3(decor.Range(0.08f, 0.2f), ForestStage.TreeTop - 1f, 0.05f), heart));
+            }
+            // 左右の壁（穴のところで分かれた木の皮の柱）。
+            (float X, float Bottom, float Top)[] walls =
+            {
+                (left + wall * 0.5f, ForestStage.BottomHole, ForestStage.MidFloor), (left + wall * 0.5f, ForestStage.MidHoleTop, ForestStage.TreeTop),
+                (right - wall * 0.5f, ForestStage.BottomHole, ForestStage.TopFloor), (right - wall * 0.5f, ForestStage.TopHoleTop, ForestStage.TreeTop),
+            };
+            foreach (var w in walls)
+            {
+                float h = w.Top - w.Bottom;
+                decor.Cylinder("BarkWall", root, new Vector3(w.X, (w.Bottom + w.Top) * 0.5f, 0f), new Vector3(wall + 0.5f, h * 0.5f, 4.4f), bark);
+                // 縦の筋（樹皮の割れ目）と、穴の縁の明るい木口。
+                for (int k = 0; k < 4; k++)
+                {
+                    float dx = (k - 1.5f) * 0.55f;
+                    NoShadow(decor.Box("BarkRidge", root, new Vector3(w.X + dx, (w.Bottom + w.Top) * 0.5f + decor.Range(-0.3f, 0.3f), -2.15f),
+                        new Vector3(decor.Range(0.07f, 0.14f), h * decor.Range(0.75f, 0.95f), 0.06f), ridge));
+                }
+                NoShadow(decor.Box("HoleLip", root, new Vector3(w.X, w.Bottom + 0.08f, -1.5f), new Vector3(wall + 0.4f, 0.16f, 1.6f), heart));
+                NoShadow(decor.Box("HoleLip", root, new Vector3(w.X, w.Top - 0.08f, -1.5f), new Vector3(wall + 0.4f, 0.16f, 1.6f), heart));
+                // 苔（壁の下の方と、こぶの上）。
+                NoShadow(decor.Sphere("Moss", root, new Vector3(w.X + decor.Range(-0.6f, 0.6f), w.Bottom + decor.Range(0.6f, 2f), -2.05f), new Vector3(1.3f, 0.7f, 0.3f), moss));
+                NoShadow(decor.Sphere("Burl", root, new Vector3(w.X + decor.Range(-0.4f, 0.4f), Mathf.Lerp(w.Bottom, w.Top, decor.Range(0.4f, 0.8f)), -2.1f), new Vector3(0.9f, 1.1f, 0.5f), ridge));
+            }
+            // 根元の根（外へ張り出す。下の穴の入り口はふさがない）。
+            foreach ((float x, float tilt) in new[] { (left - 1.6f, 38f), (left - 3f, 62f), (right + 1.6f, -38f), (right + 3f, -62f) })
+            {
+                GameObject rootSpur = decor.Cylinder("Root", root, new Vector3(x, 0.6f, decor.Range(0.6f, 1.6f)), new Vector3(1.4f, 2.2f, 1.6f), bark);
+                rootSpur.transform.localRotation = Quaternion.Euler(0f, 0f, tilt);
+            }
+            // てっぺん: 割れた幹の縁（ぎざぎざ）と、紅葉の樹冠。
+            for (int i = 0; i < 9; i++)
+            {
+                float x = Mathf.Lerp(left - 0.6f, right + 0.6f, i / 8f);
+                float h = decor.Range(0.8f, 2.6f);
+                decor.Box("BrokenTop", root, new Vector3(x, ForestStage.CapTop + h * 0.5f - 0.3f, decor.Range(0.4f, 1.6f)), new Vector3(decor.Range(1.6f, 2.4f), h, 2.4f), bark);
+            }
+            decor.Cylinder("CapRing", root, new Vector3(center, (ForestStage.TreeTop + ForestStage.CapTop) * 0.5f, 0f), new Vector3(right - left + 2.4f, 1.3f, 4.6f), bark);
             Material[] leaves =
             {
                 decor.Lit("ForestLeafRed", new Color(0.72f, 0.14f, 0.08f)), decor.Lit("ForestLeafOrange", new Color(0.88f, 0.4f, 0.1f)),
                 decor.Lit("ForestLeafYellow", new Color(0.9f, 0.68f, 0.16f)), decor.Lit("ForestLeafBrown", new Color(0.5f, 0.28f, 0.12f)),
             };
-            int crowns = 0;
-            void Crown(Vector3 center, float radius, int clusters, int palette)
+            FacetedCrown(decor, "GiantCrown", new Vector3(center, ForestStage.CapTop + 2.6f, 0f), 6.5f, 24, 1, leaves);
+            // 中の床（板張り。手前の縁に濃い板）。
+            foreach ((float x0, float x1, float y) in new[] { (left + wall, -34f, ForestStage.MidFloor), (-36f, right - wall, ForestStage.TopFloor) })
             {
-                FacetedCrown(decor, $"Crown{crowns++}", center, radius, clusters, palette, leaves);
+                Planks(decor, root, x0, x1, y, 0.7f, plank, plankDark);
             }
-            // 栗の大木（茶と黄色）、紅葉（赤と橙）、白樺（黄色）。
-            Crown(new Vector3(-39f, 20.5f, 0f), 7.5f, 22, 2);
-            Crown(new Vector3(-15f, 22f, 0f), 7f, 20, 0);
-            Crown(new Vector3(19f, 23.5f, 0f), 5.5f, 15, 2);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "tree_fat_fall", new Vector3(-39f, 4f, 6f), 0f, 9f, AutumnTints[0], decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "tree_detailed_fall", new Vector3(-15f, 0f, 6f), 30f, 10f, AutumnTints[1], decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "tree_tall_fall", new Vector3(19f, 0f, 6f), 0f, 9f, AutumnTints[2], decor.Folder);
-            // 白樺の幹の白と黒の模様（幹の正面に張る）。
-            Material birch = decor.Lit("BirchBark", new Color(0.9f, 0.88f, 0.84f));
-            Material birchMark = decor.Lit("BirchMark", new Color(0.12f, 0.1f, 0.1f));
-            decor.Box("BirchFace", new Vector3(18.5f, 11f, -2.04f), new Vector3(0.92f, 22f, 0.02f), birch);
-            for (float y = 1f; y < 21.5f; y += decor.Range(0.9f, 1.8f))
+            // 節の代わりのサルノコシカケ（壁から張り出す棚のような茸）。
+            foreach ((float x0, float x1, float y, float side) in new[] { (right - wall - 3f, right - wall, 4f, 1f), (left + wall, left + wall + 3.2f, 8f, -1f),
+                (left + wall, left + wall + 3.2f, 16.5f, -1f) })
             {
-                decor.Box("BirchMark", new Vector3(18.5f + decor.Range(-0.2f, 0.2f), y, -2.06f), new Vector3(decor.Range(0.25f, 0.6f), 0.08f, 0.02f), birchMark);
+                float cx = (x0 + x1) * 0.5f;
+                decor.Sphere("Bracket", root, new Vector3(cx, y - 0.25f, 0f), new Vector3(x1 - x0 + 0.6f, 0.55f, 3.4f), fungus);
+                NoShadow(decor.Sphere("BracketRim", root, new Vector3(cx + side * -0.1f, y - 0.3f, -0.1f), new Vector3(x1 - x0 + 0.75f, 0.16f, 3.55f), fungusEdge));
+                NoShadow(decor.Sphere("GlowShroom", root, new Vector3(x1 - 0.4f * side - (side > 0 ? 2.4f : 0f), y + 0.15f, 1.2f), new Vector3(0.3f, 0.24f, 0.3f), glow));
             }
-            // 栗のいがぐりの実（枝の下にたくさん。落ちてくるのは危険のギミック）。
-            Material bur = decor.Lit("ChestnutBurStatic", new Color(0.55f, 0.6f, 0.22f));
-            for (int i = 0; i < 18; i++)
+            // 枝のバルコニー（太い枝の上に板を渡し、小枝の手すり、先に葉の塊）。
+            foreach ((float x0, float x1, float y, float dir) in new[] { (-49.8f, left, ForestStage.MidFloor, -1f), (right, ForestStage.GatewayFromX, ForestStage.TopFloor, 1f) })
             {
-                var p = new Vector3(decor.Range(-46f, -32f), decor.Range(13.6f, 17.5f), decor.Range(1f, 4f));
-                decor.Sphere("Bur", p, Vector3.one * decor.Range(0.35f, 0.5f), bur);
+                float length = x1 - x0;
+                GameObject limb = decor.Cylinder("Branch", root, new Vector3((x0 + x1) * 0.5f, y - 0.55f, 0.2f), new Vector3(0.9f, length * 0.5f + 0.6f, 1.1f), bark);
+                limb.transform.localRotation = Quaternion.Euler(0f, 0f, 90f + dir * 4f);
+                Planks(decor, root, x0, x1, y, 0.25f, plank, plankDark);
+                for (int k = 0; k < 4; k++)
+                {
+                    float x = Mathf.Lerp(x0 + 0.4f, x1 - 0.4f, k / 3f);
+                    NoShadow(decor.Cylinder("Twig", root, new Vector3(x, y + 0.55f, 1.15f), new Vector3(0.1f, 0.55f, 0.1f), ridge));
+                }
+                GameObject rail = decor.Cylinder("TwigRail", root, new Vector3((x0 + x1) * 0.5f, y + 1.05f, 1.15f), new Vector3(0.08f, length * 0.5f, 0.08f), ridge);
+                rail.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                NoShadow(rail);
+                float tip = dir < 0f ? x0 : x1;
+                FacetedCrown(decor, $"BranchLeaves{(dir < 0f ? "West" : "East")}", new Vector3(tip + dir * 0.8f, y + 1.6f, 0f), 2.2f, 8, 0, leaves);
+            }
+        }
+
+        // 板の床（x0〜x1、上の面 y、厚さ thickness。板を並べ、手前の縁に濃い板）。
+        private static void Planks(StageDecor decor, Transform root, float x0, float x1, float y, float thickness, Material plank, Material edge)
+        {
+            float length = x1 - x0;
+            int count = Mathf.Max(1, Mathf.RoundToInt(length / 0.55f));
+            for (int i = 0; i < count; i++)
+            {
+                float w = length / count;
+                float x = x0 + w * (i + 0.5f);
+                decor.Box("Plank", root, new Vector3(x, y - thickness * 0.5f, 0f), new Vector3(w - 0.04f, thickness, 3.6f), i % 3 == 1 ? edge : plank);
+            }
+            NoShadow(decor.Box("PlankEdge", root, new Vector3((x0 + x1) * 0.5f, y - thickness * 0.5f, -1.85f), new Vector3(length, thickness + 0.04f, 0.12f), edge));
+        }
+
+        // ゲートウェイ（木の上の右のバルコニーから右の地面へ下りる吊り橋。当たりは段〈StairStep〉で、見た目は段に沿って斜めに渡した板と、
+        // 両側の綱の手すり・支柱、川の両岸に立てた支えの柱、橋の上から木へ張った吊り綱）。
+        private static void Gateway(StageDecor decor)
+        {
+            Material plank = decor.Lit("GatewayPlank", new Color(0.58f, 0.42f, 0.25f));
+            Material plankDark = decor.Lit("GatewayPlankDark", new Color(0.42f, 0.29f, 0.16f));
+            Material rope = decor.Lit("GatewayRope", new Color(0.72f, 0.6f, 0.4f));
+            Material post = decor.Lit("GatewayPost", new Color(0.36f, 0.25f, 0.15f));
+            var root = new GameObject("Gateway").transform;
+            root.SetParent(decor.Root, false);
+            for (int i = 0; i < ForestStage.GatewaySteps; i++)
+            {
+                Hide($"Gateway{i:00}");
+            }
+            float from = ForestStage.GatewayFromX;
+            float to = ForestStage.GatewayToX;
+            float angle = Mathf.Atan2(ForestStage.StepRise, ForestStage.StepRun) * Mathf.Rad2Deg;
+            float slope = 1f / Mathf.Cos(angle * Mathf.Deg2Rad);
+            // 渡り板（段の上の面をならした線の少し下に、斜めに並べる）。
+            int planks = Mathf.RoundToInt((to - from) / 0.62f);
+            for (int i = 0; i < planks; i++)
+            {
+                float x = Mathf.Lerp(from, to, (i + 0.5f) / planks);
+                float y = ForestStage.GatewayDeck(x) - 0.12f;
+                GameObject board = decor.Box("Board", root, new Vector3(x, y - 0.05f, 0f), new Vector3((to - from) / planks * slope - 0.06f, 0.1f, 2.6f), i % 4 == 2 ? plankDark : plank);
+                board.transform.localRotation = Quaternion.Euler(0f, 0f, -angle);
+            }
+            // 板の下の 2 本の縦の梁。
+            foreach (float z in new[] { -1.1f, 1.1f })
+            {
+                float mid = (from + to) * 0.5f;
+                GameObject beam = decor.Box("Stringer", root, new Vector3(mid, ForestStage.GatewayDeck(mid) - 0.3f, z), new Vector3((to - from) * slope, 0.22f, 0.18f), post);
+                beam.transform.localRotation = Quaternion.Euler(0f, 0f, -angle);
+            }
+            // 手すりの支柱（4.5m ごと）と、支柱を結ぶ綱（少したるむ）。
+            var tops = new List<Vector3>[] { new List<Vector3>(), new List<Vector3>() };
+            for (float x = from + 0.5f; x <= to - 0.5f; x += 4.5f)
+            {
+                float y = ForestStage.GatewayDeck(x);
+                for (int s = 0; s < 2; s++)
+                {
+                    float z = s == 0 ? -1.25f : 1.25f;
+                    NoShadow(decor.Cylinder("RailPost", root, new Vector3(x, y + 0.5f, z), new Vector3(0.12f, 0.6f, 0.12f), post));
+                    tops[s].Add(new Vector3(x, y + 1.1f, z));
+                }
+            }
+            for (int s = 0; s < 2; s++)
+            {
+                for (int i = 0; i + 1 < tops[s].Count; i++)
+                {
+                    Rope(root, $"Rail{s}_{i}", tops[s][i], tops[s][i + 1], 0.18f, rope);
+                    Rope(root, $"RailLow{s}_{i}", tops[s][i] + Vector3.down * 0.5f, tops[s][i + 1] + Vector3.down * 0.5f, 0.12f, rope);
+                }
+            }
+            // 支えの柱（川の両岸）と、木の幹から橋へ張った吊り綱。
+            foreach (float x in new[] { -13f, 13f })
+            {
+                float y = ForestStage.GatewayDeck(x) - 0.4f;
+                foreach (float z in new[] { -1.3f, 1.3f })
+                {
+                    decor.Cylinder("Pier", root, new Vector3(x, y * 0.5f, z + Mathf.Sign(z) * 0.4f), new Vector3(0.45f, y * 0.5f, 0.45f), post);
+                }
+                // 手前と奥の柱をつなぐ横木（橋の下と、柱の中ほど）。
+                foreach (float h in new[] { y - 0.3f, y * 0.5f })
+                {
+                    NoShadow(decor.Box("PierTie", root, new Vector3(x, h, 0f), new Vector3(0.16f, 0.16f, 3.4f), post));
+                }
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float x = from + 3f + i * 6f;
+                Rope(root, $"Hanger{i}", new Vector3(ForestStage.TreeRight - 1f, ForestStage.TreeTop - 1f, 1.5f), new Vector3(x, ForestStage.GatewayDeck(x) + 1.1f, 1.25f), 0.4f, rope);
+            }
+        }
+
+        private static void Rope(Transform root, string name, Vector3 a, Vector3 b, float sag, Material material)
+        {
+            var line = new GameObject(name).AddComponent<LineRenderer>();
+            line.transform.SetParent(root, false);
+            line.useWorldSpace = true;
+            line.sharedMaterial = material;
+            line.startWidth = line.endWidth = 0.07f;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            const int Points = 10;
+            line.positionCount = Points;
+            for (int i = 0; i < Points; i++)
+            {
+                float t = i / (float)(Points - 1);
+                line.SetPosition(i, Vector3.Lerp(a, b, t) + Vector3.down * sag * 4f * t * (1f - t));
             }
         }
 
@@ -221,7 +418,8 @@ namespace Airerage.Editor.Stages
             }), floor);
         }
 
-        // 地面の飾り: 落ち葉（色とりどりの薄い葉）、茸、切り株、倒木、草。遊ぶ面の地形の上の奥寄り（z 0.5〜2）。
+        // 地面の飾り: 落ち葉（色とりどりの薄い葉）、茸、切り株、倒木、草。遊ぶ面の地形の上の奥寄り（z 0.5〜2）。巨大な木の中とゲートウェイの
+        // 下りきった所も（2026-12-02）。
         private static void Ground(StageDecor decor)
         {
             Material[] leafColors =
@@ -230,7 +428,8 @@ namespace Airerage.Editor.Stages
                 decor.Lit("LitterYellow", new Color(0.88f, 0.66f, 0.18f)), decor.Lit("LitterBrown", new Color(0.46f, 0.26f, 0.12f)),
             };
             var b = new TerrainSculpt.BoxBatch(leafColors.Length);
-            (float MinX, float MaxX, float Top)[] grounds = { (-50f, -30f, 4f), (-30f, -22f, 2f), (-22f, -10f, 0f), (10f, 31f, 0f), (31f, 40f, 0f), (31f, 50f, 16f) };
+            (float MinX, float MaxX, float Top)[] grounds = { (-62f, -10f, 0f), (10f, 62f, 0f), (ForestStage.TreeLeft + ForestStage.Wall, -34f, ForestStage.MidFloor),
+                (-36f, ForestStage.TreeRight - ForestStage.Wall, ForestStage.TopFloor) };
             foreach (var g in grounds)
             {
                 for (float x = g.MinX + 0.3f; x < g.MaxX - 0.3f; x += decor.Range(0.25f, 0.55f))
@@ -242,26 +441,18 @@ namespace Airerage.Editor.Stages
             GameObject litter = b.Place(decor, Stage, "LeafLitter", leafColors);
             litter.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             Color tint = new Color(1f, 0.92f, 0.82f);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "mushroom_redGroup", new Vector3(-47f, 4f, 1.4f), 20f, 2.4f, tint, decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "mushroom_tanGroup", new Vector3(-33f, 4f, 1.6f), 70f, 2.2f, tint, decor.Folder);
+            ThirdPartyProps.PlaceMtl(decor, Nature, "mushroom_redGroup", new Vector3(-53f, 0f, 1.4f), 20f, 2.4f, tint, decor.Folder);
+            ThirdPartyProps.PlaceMtl(decor, Nature, "mushroom_tanGroup", new Vector3(-31f, 0f, 1.6f), 70f, 2.2f, tint, decor.Folder);
             ThirdPartyProps.PlaceMtl(decor, Nature, "mushroom_red", new Vector3(-13f, 0f, 1.6f), 0f, 2f, tint, decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "mushroom_tanGroup", new Vector3(24f, 0f, 1.5f), 140f, 2.4f, tint, decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "stump_old", new Vector3(-44f, 4f, 2.6f), 30f, 3f, tint, decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "stump_round", new Vector3(14f, 0f, 2.8f), 0f, 3f, tint, decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "log_large", new Vector3(26f, 0f, 3.2f), 10f, 3.4f, tint, decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "log_stack", new Vector3(-27f, 2f, 3.4f), 0f, 2.6f, tint, decor.Folder);
-            foreach (float x in new[] { -48f, -36f, -20f, 12f, 23f, 37f })
+            ThirdPartyProps.PlaceMtl(decor, Nature, "mushroom_tanGroup", new Vector3(44f, 0f, 1.5f), 140f, 2.4f, tint, decor.Folder);
+            ThirdPartyProps.PlaceMtl(decor, Nature, "stump_old", new Vector3(-56f, 0f, 2.6f), 30f, 3f, tint, decor.Folder);
+            ThirdPartyProps.PlaceMtl(decor, Nature, "stump_round", new Vector3(52f, 0f, 2.8f), 0f, 3f, tint, decor.Folder);
+            ThirdPartyProps.PlaceMtl(decor, Nature, "log_large", new Vector3(40f, 0f, 3.2f), 10f, 3.4f, tint, decor.Folder);
+            ThirdPartyProps.PlaceMtl(decor, Nature, "log_stack", new Vector3(-18f, 0f, 3.4f), 0f, 2.6f, tint, decor.Folder);
+            foreach (float x in new[] { -58f, -48f, -20f, 12f, 33f, 47f })
             {
-                ThirdPartyProps.PlaceMtl(decor, Nature, "grass_large", new Vector3(x, x < -30f ? 4f : x < -22f ? 2f : 0f, 1.8f), decor.Range(0f, 360f), 2.4f, tint, decor.Folder);
+                ThirdPartyProps.PlaceMtl(decor, Nature, "grass_large", new Vector3(x, 0f, 1.8f), decor.Range(0f, 360f), 2.4f, tint, decor.Folder);
             }
-            // 倒木のトンネルの丸太（中が空洞の木の皮）。
-            Material bark = decor.Lit("HollowLogBark", new Color(0.36f, 0.24f, 0.14f));
-            Material inner = decor.Lit("HollowLogInner", new Color(0.62f, 0.44f, 0.28f));
-            GameObject log = ProceduralMesh.Place("HollowLogShell", decor.Root, ProceduralMesh.Lathe(Stage, "HollowLogShell",
-                new[] { new Vector2(1.9f, -3.5f), new Vector2(2.05f, -3.3f), new Vector2(2.05f, 3.3f), new Vector2(1.9f, 3.5f), new Vector2(1.75f, 3.5f), new Vector2(1.75f, -3.5f) }, 24, false),
-                new Vector3(-26f, 3.6f, 2.4f), Quaternion.Euler(0f, 0f, 90f), Vector3.one, bark);
-            log.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            decor.Cylinder("HollowLogRing", new Vector3(-29.55f, 3.6f, 2.4f), new Vector3(3.6f, 0.04f, 3.6f), inner).transform.rotation = Quaternion.Euler(0f, 0f, 90f);
         }
 
         // 奥へ続く川面と、川の両岸の石。
@@ -279,30 +470,22 @@ namespace Airerage.Editor.Stages
             }
         }
 
-        // 崖の口から落ちる滝（流れる水の筋）と、滝つぼのしぶき・霧。
-        private static void Waterfall(StageDecor decor)
+        // 川の中の石（カワウソが座る。水面から頭を出した、丸く削れた岩と、上の苔）。上の面は地形の石の上の面（y −1.8）に合わせる。
+        private static void OtterRock(StageDecor decor)
         {
-            Material stream = StageSceneBuilder.StreamMaterial("Waterfall", new Color(0.78f, 0.9f, 1f, 0.62f), new Color(0.45f, 0.65f, 0.85f, 0.8f),
-                new Color(1f, 1f, 1f, 0.95f), 2.4f, new Vector2(10f, 1.6f), 0.55f, 0.1f, decor.Folder);
-            decor.Quad("WaterfallSheet", new Vector3(29.6f, 8.2f, 0.7f), new Vector2(2.8f, 16.4f), stream);
-            decor.Quad("WaterfallSheetBack", new Vector3(29.8f, 8.2f, 1.6f), new Vector2(3.2f, 16.4f), stream);
-            var fx = new GameObject("WaterfallFx").transform;
-            fx.SetParent(decor.Root, false);
-            new ParticleFx
-            {
-                Name = "Spray", Rate = 60f, LifetimeMin = 0.6f, LifetimeMax = 1.1f, SpeedMin = 2f, SpeedMax = 5f, SizeMin = 0.25f, SizeMax = 0.6f, GrowFrom = 0.6f,
-                GrowTo = 2.4f, Gravity = 0.4f, ConeAngle = 60f, ConeRadius = 1.2f, EdgeNoise = 0.5f, Softness = 0.9f, Turbulence = 0.6f, MaxParticles = 160,
-                Colors = ParticleFx.Ramp(new[] { (Color.white, 0f), (new Color(0.85f, 0.92f, 1f), 1f) }, new[] { (0.5f, 0f), (0.3f, 0.5f), (0f, 1f) }),
-            }.Build(fx, new Vector3(29.6f, 0.3f, 0.6f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder);
-            new ParticleFx
-            {
-                Name = "Mist", Rate = 8f, LifetimeMin = 2.5f, LifetimeMax = 4f, SpeedMin = 0.3f, SpeedMax = 0.8f, SizeMin = 2f, SizeMax = 3.5f, GrowFrom = 0.7f,
-                GrowTo = 1.8f, ConeAngle = 80f, ConeRadius = 1.6f, EdgeNoise = 0.6f, Softness = 1f, Turbulence = 0.3f, MaxParticles = 40,
-                Colors = ParticleFx.Ramp(new[] { (Color.white, 0f), (Color.white, 1f) }, new[] { (0f, 0f), (0.16f, 0.3f), (0f, 1f) }),
-            }.Build(fx, new Vector3(29f, 0.8f, 1.2f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder);
-            // 崖の口の岩と、滝つぼの石。
-            ThirdPartyProps.PlaceMtl(decor, Nature, "rock_tallB", new Vector3(31.4f, 15.6f, 1.2f), 40f, 2.4f, new Color(0.7f, 0.66f, 0.6f), decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, Nature, "rock_largeD", new Vector3(27.4f, 0f, 2f), 10f, 2f, new Color(0.7f, 0.66f, 0.6f), decor.Folder);
+            Hide("OtterRock");
+            Material stone = decor.Lit("RiverStone", new Color(0.46f, 0.43f, 0.38f));
+            Material stoneDark = decor.Lit("RiverStoneWet", new Color(0.3f, 0.28f, 0.25f));
+            Material moss = decor.Lit("GiantMoss", new Color(0.34f, 0.42f, 0.17f));
+            var root = new GameObject("OtterRock").transform;
+            root.SetParent(decor.Root, false);
+            decor.Sphere("Stone", root, new Vector3(0f, -2.55f, 0.2f), new Vector3(3.5f, 1.5f, 3.2f), stone);
+            decor.Sphere("StoneSide", root, new Vector3(1.1f, -2.75f, -0.6f), new Vector3(1.6f, 1f, 1.6f), stoneDark);
+            decor.Sphere("StoneBack", root, new Vector3(-1.2f, -2.8f, 0.9f), new Vector3(1.8f, 1.1f, 1.7f), stoneDark);
+            // 水際の濡れた帯と、上の苔の塊。
+            NoShadow(decor.Sphere("WetLine", root, new Vector3(0f, -2.5f, 0.2f), new Vector3(3.65f, 0.25f, 3.35f), stoneDark));
+            NoShadow(decor.Sphere("Moss", root, new Vector3(-0.4f, -1.88f, 0.4f), new Vector3(1.4f, 0.2f, 1.2f), moss));
+            NoShadow(decor.Sphere("Moss", root, new Vector3(0.7f, -1.95f, -0.2f), new Vector3(0.8f, 0.16f, 0.7f), moss));
         }
 
         // 夕日に染まる遠くの山（紅葉の斜面。霧に溶ける）。
@@ -331,86 +514,6 @@ namespace Airerage.Editor.Stages
                 Colors = ParticleFx.Ramp(new[] { (new Color(0.85f, 0.25f, 0.08f), 0f), (new Color(0.95f, 0.62f, 0.15f), 0.5f), (new Color(0.9f, 0.75f, 0.2f), 1f) },
                     new[] { (0f, 0f), (1f, 0.05f), (1f, 0.9f), (0f, 1f) }),
             }.Build(root, new Vector3(0f, 44f, 3f), Quaternion.Euler(90f, 0f, 0f), decor.Folder);
-        }
-
-        /// <summary>
-        /// 舞い落ちる大きな落ち葉の足場の葉（もみじの形: 7 つの裂片を持つ平たい葉と、葉脈・柄）。足場の箱より少し大きく、左右へ傾けて
-        /// 揺らす（LeafFlutterView）。
-        /// </summary>
-        public static void Leaf(StageDecor decor, Transform visual, PlatformSpec spec, Color color)
-        {
-            Mesh mesh = TerrainSculpt.LoadOrCreateMesh(Stage, "MapleLeaf");
-            if (mesh.vertexCount == 0)
-            {
-                BuildMapleLeaf(mesh);
-            }
-            Material blade = decor.Lit("FallingLeaf" + ColorUtility.ToHtmlStringRGB(color), color);
-            blade.SetFloat("_Smoothness", 0.35f);
-            Material vein = decor.Lit("FallingLeafVein", Color.Lerp(color, new Color(1f, 0.85f, 0.4f), 0.5f));
-            var leaf = new GameObject("Leaf").transform;
-            leaf.SetParent(visual, false);
-            float scale = spec.Size.x * 0.62f;
-            var go = new GameObject("Blade", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(leaf, false);
-            go.transform.localScale = new Vector3(scale, scale, scale);
-            go.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = blade;
-            renderer.shadowCastingMode = ShadowCastingMode.On;
-            decor.Box("Vein", leaf, new Vector3(0f, 0.18f, -0.2f), new Vector3(0.05f, 0.03f, scale * 1.4f), vein);
-            decor.Box("Stem", leaf, new Vector3(0f, 0.16f, -scale * 0.95f), new Vector3(0.06f, 0.05f, scale * 0.5f), vein);
-            visual.parent.gameObject.AddComponent<LeafFlutterView>().Configure(leaf, 6f, 20f);
-        }
-
-        // もみじの葉の網（xz 平面。原点が葉の付け根の少し先。7 つの裂片、裏表の両面、少し反った厚み）。
-        private static void BuildMapleLeaf(Mesh mesh)
-        {
-            const int Points = 84;
-            var outline = new List<Vector3>();
-            for (int i = 0; i < Points; i++)
-            {
-                float a = i / (float)Points * Mathf.PI * 2f;
-                // 7 つの裂片（上ほど長い）。葉の付け根（下）は切れ込む。
-                float lobe = Mathf.Pow(Mathf.Abs(Mathf.Cos(a * 3.5f)), 0.6f);
-                float up = 0.75f + 0.25f * Mathf.Cos(a - Mathf.PI * 0.5f);
-                float r = (0.42f + 0.58f * lobe) * up;
-                float notch = 1f - 0.65f * Mathf.Exp(-Mathf.Pow((a - Mathf.PI * 1.5f) / 0.35f, 2f));
-                r *= notch;
-                // 縁のぎざぎざ。
-                r *= 1f + 0.05f * Mathf.Sin(a * 42f);
-                outline.Add(new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r));
-            }
-            // 表と裏は別の頂点（法線を分ける）。真ん中を少し持ち上げて反らせる。
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var triangles = new List<int>();
-            for (int side = 0; side < 2; side++)
-            {
-                int start = vertices.Count;
-                Vector3 normal = side == 0 ? Vector3.up : Vector3.down;
-                vertices.Add(new Vector3(0f, 0.04f, 0f));
-                normals.Add(normal);
-                foreach (Vector3 p in outline)
-                {
-                    vertices.Add(p);
-                    normals.Add(normal);
-                }
-                for (int i = 0; i < Points; i++)
-                {
-                    int a = start + 1 + i;
-                    int b = start + 1 + (i + 1) % Points;
-                    triangles.Add(start);
-                    triangles.Add(side == 0 ? b : a);
-                    triangles.Add(side == 0 ? a : b);
-                }
-            }
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetNormals(normals);
-            mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateBounds();
-            UnityEditor.EditorUtility.SetDirty(mesh);
         }
     }
 }

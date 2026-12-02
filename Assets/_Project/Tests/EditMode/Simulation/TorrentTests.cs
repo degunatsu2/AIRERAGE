@@ -55,6 +55,19 @@ namespace Airerage.Core.Tests.Simulation
         }
 
         [Test]
+        public void TheThief_CannotSnatchATorrent()
+        {
+            // 放流の激流（周期のある風）は THIEF の Q で奪えない（2026-12-02 の要望）。激流でない周期の風（つむじ風）は今までどおり奪える。
+            var timing = new StageZoneTiming(600, 120, 0, 0, 60);
+            var torrent = new StageZone(StageZoneKind.Gust, 0f, 0f, 1f, 1f, Vector2.UnitX, 90f, 24f, timing, Vector2.Zero, torrent: true);
+            var whirl = new StageZone(StageZoneKind.Gust, 0f, 0f, 1f, 1f, Vector2.UnitX, 90f, 24f, timing, Vector2.Zero);
+            var flood = new StageZone(StageZoneKind.Water, 0f, 0f, 1f, 1f, Vector2.Zero, 5f, 24f, timing, Vector2.Zero);
+            Assert.That(Airerage.Core.Skills.ThiefRules.IsStealable(torrent), Is.False, "放流の激流を奪える");
+            Assert.That(Airerage.Core.Skills.ThiefRules.IsStealable(flood), Is.False, "放流の水を奪える");
+            Assert.That(Airerage.Core.Skills.ThiefRules.IsStealable(whirl), Is.True, "つむじ風を奪えなくなった");
+        }
+
+        [Test]
         public void HoldingTheLadder_InATorrent_OnlyLastsHalfASecond()
         {
             SimWorld world = World();

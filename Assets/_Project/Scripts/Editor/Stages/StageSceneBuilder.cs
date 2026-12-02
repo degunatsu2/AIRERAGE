@@ -243,6 +243,37 @@ namespace Airerage.Editor.Stages
                     CreateDonutFryer(go.transform, authoring, spec, decor);
                     continue;
                 }
+                if (spec.Kind == StageTrapKind.Otter || spec.Kind == StageTrapKind.Deer || spec.Kind == StageTrapKind.Bird)
+                {
+                    // 森の動物（2026-12-02）。見た目と動きは OtterView・DeerView・HeronView（StageTrapView は使わない）。
+                    authoring.ConfigureAnimalSchedule(spec.AnimalPeriod, spec.AnimalJitter, spec.AnimalPhase, spec.AnimalSlot, spec.AnimalCount);
+                    if (spec.Kind == StageTrapKind.Otter)
+                    {
+                        authoring.ConfigureOtter(spec.EmergeFrom, spec.Throws, spec.LeapSeconds, spec.ThrowStartSeconds, spec.ThrowIntervalSeconds, spec.ThrowCount,
+                            spec.DiveSeconds, spec.Radius, spec.Power, spec.Knockback);
+                        ForestAnimals.CreateOtter(go.transform, authoring, spec, decor);
+                    }
+                    else if (spec.Kind == StageTrapKind.Deer)
+                    {
+                        var landings = new List<Vector2>();
+                        var lengths = new int[spec.DonutCourses.Length];
+                        var hops = new float[spec.DonutCourses.Length];
+                        for (int c = 0; c < lengths.Length; c++)
+                        {
+                            landings.AddRange(spec.DonutCourses[c].Landings);
+                            lengths[c] = spec.DonutCourses[c].Landings.Length;
+                            hops[c] = spec.DonutCourses[c].Hop;
+                        }
+                        authoring.ConfigureDeer(landings.ToArray(), lengths, hops, spec.EnterSeconds, spec.ExitSeconds, spec.BodySize, spec.Power, spec.Knockback);
+                        ForestAnimals.CreateDeer(go.transform, authoring, spec, decor);
+                    }
+                    else
+                    {
+                        authoring.ConfigureBird(spec.Altitudes, spec.HalfSpan, spec.Speed, spec.Radius, spec.ClearRangeX, spec.ClearY);
+                        ForestAnimals.CreateHeron(go.transform, authoring, spec, decor);
+                    }
+                    continue;
+                }
                 if (spec.Kind == StageTrapKind.WispRing)
                 {
                     // 鬼火の輪は飛び回るので、見た目は WispRingView が動かす（StageTrapView は使わない）。

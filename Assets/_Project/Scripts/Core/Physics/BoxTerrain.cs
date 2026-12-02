@@ -21,12 +21,16 @@ namespace Airerage.Core.Physics
             /// <summary>当たったときの CastHit.Body（動かない地形は 0。動く足場は番号 + 1）。</summary>
             public readonly int Tag;
 
-            public Box(Vector2 min, Vector2 max, bool attachable, int tag = 0)
+            /// <summary>階段の 1 段か（歩いて当たると乗り越える。CastHit.Step。2026-12-02）。</summary>
+            public readonly bool Step;
+
+            public Box(Vector2 min, Vector2 max, bool attachable, int tag = 0, bool step = false)
             {
                 Min = min;
                 Max = max;
                 Attachable = attachable;
                 Tag = tag;
+                Step = step;
             }
         }
 
@@ -57,15 +61,16 @@ namespace Airerage.Core.Physics
 
         /// <summary>
         /// 矩形を追加する。最小値が最大値より小さくない（NaN を含む）場合は ArgumentException。tag は当たったときの CastHit.Body。
+        /// step は階段の 1 段（歩いて当たると乗り越える。CastHit.Step）。
         /// </summary>
-        public BoxTerrain AddBox(float minX, float minY, float maxX, float maxY, bool attachable = false, int tag = 0)
+        public BoxTerrain AddBox(float minX, float minY, float maxX, float maxY, bool attachable = false, int tag = 0, bool step = false)
         {
             if (!(minX < maxX) || !(minY < maxY))
             {
                 throw new ArgumentException(
                     $"矩形の最小値は最大値より小さくしてください（min=({minX}, {minY}) max=({maxX}, {maxY})）");
             }
-            _boxes.Add(new Box(new Vector2(minX, minY), new Vector2(maxX, maxY), attachable, tag));
+            _boxes.Add(new Box(new Vector2(minX, minY), new Vector2(maxX, maxY), attachable, tag, step));
             _ropeCornersDirty = true;
             return this;
         }
@@ -130,6 +135,8 @@ namespace Airerage.Core.Physics
                         Normal = new Vector3(normal, 0f),
                         Attachable = box.Attachable,
                         Body = box.Tag,
+                        Step = box.Step,
+                        StepTop = box.Max.Y,
                     };
                 }
             }

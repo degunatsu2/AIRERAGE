@@ -67,7 +67,8 @@ namespace Airerage.Runtime.Tests
             { "Stage_Wharf", new[] { StageZoneKind.Water, StageZoneKind.SpeedLane } },
             // 2026-11-30 の要望で作った 4 つのステージ（docs/16 6.10）。
             { "Stage_Alley", new[] { StageZoneKind.Ladder, StageZoneKind.Water, StageZoneKind.Gust, StageZoneKind.Launcher, StageZoneKind.Bumper } },
-            { "Stage_Forest", new[] { StageZoneKind.Water, StageZoneKind.Gust, StageZoneKind.Hazard } },
+            // 2026-12-02 の要望で、秋の森は川のほかのギミックを消した（森の動物は仕掛け StageTrap）。
+            { "Stage_Forest", new[] { StageZoneKind.Water } },
             { "Stage_Aquarium", new[] { StageZoneKind.Water, StageZoneKind.Bumper, StageZoneKind.Launcher, StageZoneKind.Ice, StageZoneKind.Gust } },
             { "Stage_Yashiki", new[] { StageZoneKind.Ladder, StageZoneKind.Warp, StageZoneKind.Launcher, StageZoneKind.Water } },
         };
@@ -77,6 +78,7 @@ namespace Airerage.Runtime.Tests
         {
             { "Stage_Lab", new[] { StageZoneKind.Warp, StageZoneKind.LowGravity, StageZoneKind.Water, StageZoneKind.Bumper } },
             { "Stage_Volcano", new[] { StageZoneKind.Bumper } },
+            { "Stage_Forest", new[] { StageZoneKind.Gust, StageZoneKind.Hazard, StageZoneKind.JumpPad, StageZoneKind.BoostRing } },
             { "Stage_Manor", new[] { StageZoneKind.Warp, StageZoneKind.Water, StageZoneKind.LowGravity, StageZoneKind.Bumper, StageZoneKind.Gust } },
             { "Stage_Stadium", new[] { StageZoneKind.Gust, StageZoneKind.Bumper } },
             { "Stage_Wharf", new[] { StageZoneKind.Gust, StageZoneKind.Bumper } },
@@ -371,10 +373,13 @@ namespace Airerage.Runtime.Tests
             // 左右の撃破の線は、いちばん外の地形から 10m 以上、コインから 6m 以上離す（ユーザーの要望、2026-10-19）。
             // 陸上競技場のトラックは、撃破の線の外まで地続き（下へ落ちず、左右へ押し出して撃破する。ユーザーの案、2026-10-26）。
             // 路地裏の通りと下水道も、撃破の線の外まで地続き（放流で流されると撃破される。2026-12-01 の要望）。
+            // 秋の森の地面も、撃破の線の外まで地続き（底が見えないように。2026-12-02 の要望）。
             string[] alleyRuns = { "StreetWest", "StreetEast", "SewerWalkWest", "SewerWalkEast" };
+            string[] forestRuns = { "GroundWest", "GroundEast" };
             var boxes = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
                 .Where(b => !(stage == "Stage_Stadium" && b.name == "Track"))
-                .Where(b => !(stage == "Stage_Alley" && alleyRuns.Contains(b.name))).ToArray();
+                .Where(b => !(stage == "Stage_Alley" && alleyRuns.Contains(b.name)))
+                .Where(b => !(stage == "Stage_Forest" && forestRuns.Contains(b.name))).ToArray();
             float left = boxes.Min(b => b.bounds.min.x);
             float right = boxes.Max(b => b.bounds.max.x);
             Assert.That(left - _bounds.MinX, Is.GreaterThanOrEqualTo(10f), "左の撃破の線が地形に近い");
@@ -573,6 +578,13 @@ namespace Airerage.Runtime.Tests
                 {
                     Assert.That(_zones.Any(z => z.Kind == kind), Is.False, $"{stage} に消したはずのギミック {kind} がある");
                 }
+            }
+            if (stage == "Stage_Forest")
+            {
+                // 秋の森は、川のほかのギミックを消し、巨大な木とゲートウェイと森の動物にした（2026-12-02 の要望。Forest_* のテスト）。
+                Assert.That(Object.FindObjectsByType<Airerage.Runtime.Presentation.StageZoneView>(FindObjectsSortMode.None).Length, Is.EqualTo(_zones.Count),
+                    "見た目のないギミックがある");
+                return;
             }
             Assert.That(_zones.Any(z => z.Kind == StageZoneKind.JumpPad), Is.True, "ジャンプ台がない");
             // 恐怖の館は、加速リングを鬼火の輪の仕掛け（くぐるとコイン。StageTrapKind.WispRing）に作り直した（2026-11-21 の要望）。
@@ -939,6 +951,32 @@ namespace Airerage.Runtime.Tests
             CharacterState state = world.GetState(0);
             Assert.That(state.Combat.Falls, Is.EqualTo(0), "すぐ梯子を上っても流された");
             Assert.That(state.Position.Y, Is.GreaterThan(-1f), "梯子を上って通りへ出られない");
+        }
+
+        [Test]
+        public void Forest_HasTheAnimals_AndTheGatewayCanBeWalkedUpToTheTree()
+        {
+            Open("Stage_Forest");
+            // 森の動物（カワウソ・鹿・鳥）が 1 匹ずつ、同じ予定で出る。
+            foreach (StageTrapKind kind in new[] { StageTrapKind.Otter, StageTrapKind.Deer, StageTrapKind.Bird })
+            {
+                Assert.That(_traps.Count(t => t.Kind == kind), Is.EqualTo(1), $"{kind} がいない");
+            }
+            Assert.That(_traps.Where(t => t.IsAnimal).Select(t => t.Schedule.Slot).Distinct().Count(), Is.EqualTo(3), "動物の出番の番号が重なる");
+            // ゲートウェイは段で、右の地面から歩いて巨大な木の上の床まで上れる。
+            Assert.That(Object.FindObjectsByType<StairStep>(FindObjectsSortMode.None).Length, Is.GreaterThanOrEqualTo(80), "ゲートウェイの段がない");
+            SimWorld world = World(new NVector3(34f, CharacterHalf.Y + 0.01f, 0f));
+            float highest = float.MinValue;
+            for (int t = 0; t < 60 * 7; t++)
+            {
+                Step(world, 1, PlayerInput.FromAxes(-1f, 0f, InputButtons.None));
+                CharacterState state = world.GetState(0);
+                if (state.Position.X < -20f)
+                {
+                    highest = System.MathF.Max(highest, state.Position.Y - CharacterHalf.Y);
+                }
+            }
+            Assert.That(highest, Is.GreaterThan(20.9f), "ゲートウェイを歩いて木の上の床まで上れない");
         }
 
         [Test]

@@ -6,19 +6,49 @@ using TerrainBox = Airerage.Editor.SandboxWireSceneBuilder.TerrainBox;
 namespace Airerage.Editor.Stages
 {
     /// <summary>
-    /// 秋の森（AUTUMN WOODS。2026-11-30 のユーザーの案）。夕方の金色の光の紅葉の森。左は栗の大木の立つ丘、真ん中は川（水）、右は滝の
-    /// 落ちる崖で、滝の裏に洞窟（隠れ家）。
-    /// ギミック（docs/16 6.10）: 舞い落ちる大きな落ち葉（左右に揺れながらゆっくり落ちる動く足場。川に落ちて流れて消える）、木枯らし
-    /// （28 秒ごとに 4 秒、左上から吹く強い風。気象庁の木枯らし 1 号の定義〈西北西〜北の風速 8m/s 以上〉が手本）、いがぐり（栗の木の下に
-    /// 落ちてくる危険。つららと同じ落ち方）、滝（いつも下へ流れる強い流れ。裏の洞窟に入るには突っ切る）、落ち葉の山（ジャンプ台）、
-    /// 倒木のトンネル、川の飛び石、加速リング。
+    /// 秋の森（AUTUMN WOODS。2026-11-30 のユーザーの案、2026-12-02 の要望で作り直した）。夕方の金色の光の紅葉の森。真ん中に川（水）。
+    /// - 川のほかのギミックと、地面のほかの足場はすべて消した。
+    /// - 左に中をくりぬいた巨大な木のアスレチック（下の両端・中ほどの左・上の右に穴。中ほどと上は枝がバルコニーのような足場。中には
+    ///   登るための節〈こぶ〉の足場）。木の皮にはワイヤーがつながる。
+    /// - 木の上の右のバルコニーから、ステージの右の地面へ斜めに下りるゲートウェイ（吊り橋の渡り板。当たりは歩いて上り下りできる段
+    ///   〈StairStep〉。コインはゲートウェイの道筋に沿って）。
+    /// - 地面はステージの外まで、下も深くまで続く（底が見えない）。
+    /// - 森の動物（不定期に 1 匹ずつ。StageTrapKind.Otter・Deer・Bird）: 川から跳び出して川の中の石で木の実を投げるカワウソ、奥の森から
+    ///   出てきて跳ね回る鹿（当たると吹き飛ぶ）、ステージの外から外へ横切るアオサギ（足から下げたアクセサリがアンカー）。
     /// </summary>
     internal static class ForestStage
     {
         private const float WaterSurface = -2.5f;
         private const float KnockoutBottom = -10f;
-        // 木枯らし: 28 秒ごとに 4 秒（始まりは試合の 14 秒目。3 秒前から予告）。
-        private const float WindPeriod = 28f;
+        private const float GroundReach = 80f;
+
+        // 巨大な木（外の幅 x −44〜−26、壁の厚さ 2.4m。下の両端の穴は高さ 4.2m、中ほどの左の穴は y 12〜16.2、上の右の穴は y 21〜25.2）。
+        internal const float TreeLeft = -44f;
+        internal const float TreeRight = -26f;
+        internal const float Wall = 2.4f;
+        internal const float TreeTop = 30f;
+        internal const float CapTop = 32.6f;
+        internal const float BottomHole = 4.2f;
+        internal const float MidFloor = 12f;
+        internal const float MidHoleTop = 16.2f;
+        internal const float TopFloor = 21f;
+        internal const float TopHoleTop = 25.2f;
+
+        // ゲートウェイ（木の上の右のバルコニーの端 x −19.5・高さ 21 から、右の地面 x 30 まで。段の高さ 0.25m）。
+        internal const float GatewayFromX = -19.5f;
+        internal const float GatewayToX = 30f;
+        internal const float StepRise = 0.25f;
+        internal const int GatewaySteps = 83;
+        internal static float StepRun => (GatewayToX - GatewayFromX) / (GatewaySteps + 1);
+
+        /// <summary>ゲートウェイの x の所の床の高さ（段の上の面のならした高さ）。</summary>
+        internal static float GatewayDeck(float x) => TopFloor - (x - GatewayFromX) / StepRun * StepRise;
+
+        // 川の中の石（カワウソが座る）。
+        private const float RockTop = -1.8f;
+
+        // 鹿の体の中心の高さ（地面の上）。
+        private const float DeerY = 1.35f;
 
         public static StageLayout Create()
         {
@@ -42,51 +72,50 @@ namespace Airerage.Editor.Stages
                 FogEnd = 240f,
             };
             theme.ZoneColors[StageZoneKind.Water] = new Color(0.2f, 0.42f, 0.4f);
-            theme.ZoneColors[StageZoneKind.Gust] = new Color(1f, 0.72f, 0.4f);
-            theme.ZoneColors[StageZoneKind.JumpPad] = new Color(0.95f, 0.55f, 0.2f);
-            theme.ZoneColors[StageZoneKind.Hazard] = new Color(0.65f, 0.6f, 0.25f);
-            var orange = new Color(0.95f, 0.42f, 0.12f);
-            var red = new Color(0.82f, 0.16f, 0.1f);
-            var yellow = new Color(0.95f, 0.72f, 0.18f);
+
+            var terrain = new System.Collections.Generic.List<TerrainBox>
+            {
+                // 地面（川の両岸。ステージの外まで、下も深く続く）。
+                new TerrainBox("GroundWest", -GroundReach, -40f, -10f, 0f),
+                new TerrainBox("GroundEast", 10f, -40f, GroundReach, 0f),
+                // 川の中の石（カワウソが座る）。
+                new TerrainBox("OtterRock", -1.6f, -3.4f, 1.6f, RockTop),
+                // 巨大な木: 左右の壁（穴のところで分ける）と、てっぺんのふた。木の皮にワイヤーがつながる。
+                new TerrainBox("TrunkWestLow", TreeLeft, BottomHole, TreeLeft + Wall, MidFloor, attachable: true),
+                new TerrainBox("TrunkWestHigh", TreeLeft, MidHoleTop, TreeLeft + Wall, TreeTop, attachable: true),
+                new TerrainBox("TrunkEastLow", TreeRight - Wall, BottomHole, TreeRight, TopFloor, attachable: true),
+                new TerrainBox("TrunkEastHigh", TreeRight - Wall, TopHoleTop, TreeRight, TreeTop, attachable: true),
+                new TerrainBox("TreeCap", TreeLeft - 1f, TreeTop, TreeRight + 1f, CapTop, attachable: true),
+                // 中の足場: 登るための節（こぶ）と、中ほどの床（左の穴へ続く）・上の床（右の穴へ続く）。
+                new TerrainBox("KnotEast", TreeRight - Wall - 3f, 3.5f, TreeRight - Wall, 4f, attachable: true),
+                new TerrainBox("KnotWest", TreeLeft + Wall, 7.5f, TreeLeft + Wall + 3.2f, 8f, attachable: true),
+                new TerrainBox("MidFloor", TreeLeft + Wall, MidFloor - 0.7f, -34f, MidFloor, attachable: true),
+                new TerrainBox("KnotWestHigh", TreeLeft + Wall, 16f, TreeLeft + Wall + 3.2f, 16.5f, attachable: true),
+                new TerrainBox("TopFloor", -36f, TopFloor - 0.7f, TreeRight - Wall, TopFloor, attachable: true),
+                // 枝のバルコニー（中ほどの左、上の右）。右のバルコニーはゲートウェイの段とつながる（段として歩いて上がれる）。
+                new TerrainBox("BranchWest", -49.8f, MidFloor - 0.6f, TreeLeft, MidFloor, attachable: true),
+                new TerrainBox("BranchEast", TreeRight, TopFloor - 0.6f, GatewayFromX, TopFloor, attachable: true, step: true),
+            };
+            // ゲートウェイの段（83 段。上の面は 20.75 から 0.25 まで 0.25m ずつ下がる）。
+            for (int i = 0; i < GatewaySteps; i++)
+            {
+                float top = TopFloor - (i + 1) * StepRise;
+                float x0 = GatewayFromX + i * StepRun;
+                terrain.Add(new TerrainBox($"Gateway{i:00}", x0, top - 0.35f, x0 + StepRun, top, step: true));
+            }
 
             return new StageLayout
             {
                 Id = "Forest",
                 DisplayName = "AUTUMN WOODS",
-                Description = "Ride the falling leaves across the river, dodge the chestnut burs, and slip behind the waterfall before the cold wind blows.",
-                DescriptionJa = "舞い落ちる落ち葉に乗って川を渡り、いがぐりをかわし、木枯らしが吹く前に滝の裏へ。",
+                Description = "Climb the great hollow tree, cross the gateway over the river, and watch out for the forest animals.",
+                DescriptionJa = "くりぬかれた巨大な木を登り、川の上のゲートウェイを渡れ。森の動物たちに気をつけて。",
                 Color = new Color(0.95f, 0.5f, 0.18f),
-                Terrain = new[]
-                {
-                    // 左の丘（栗の大木）・ゆるい斜面の段・川岸。
-                    new TerrainBox("HillWest", -50f, -14f, -30f, 4f),
-                    new TerrainBox("SlopeWest", -30f, -14f, -22f, 2f),
-                    new TerrainBox("BankWest", -22f, -14f, -10f, 0f),
-                    // 川の飛び石。
-                    new TerrainBox("SteppingStoneWest", -5f, -3.4f, -3f, -1.8f),
-                    new TerrainBox("SteppingStoneEast", 3f, -3.4f, 5f, -1.8f),
-                    // 右の川岸と、滝の落ちる崖（崖の下に滝の裏の洞窟。床 y 0、天井 y 5）。
-                    new TerrainBox("BankEast", 10f, -14f, 40f, 0f),
-                    new TerrainBox("CliffBack", 40f, 0f, 50f, 16f),
-                    new TerrainBox("CliffRoof", 31f, 5f, 40f, 16f),
-                    new TerrainBox("CliffEnd", 40f, -14f, 50f, 0f),
-                    // 栗の大木（幹と 2 本の枝。木の皮にワイヤーがつながる）。
-                    new TerrainBox("ChestnutTrunk", -40f, 4f, -38.6f, 18f, attachable: true),
-                    new TerrainBox("ChestnutBranchWest", -46f, 13f, -40f, 13.5f, attachable: true),
-                    new TerrainBox("ChestnutBranchEast", -38.6f, 16f, -31f, 16.5f, attachable: true),
-                    // 倒木のトンネル（斜面の上に横たわる、中が空洞の丸太。屋根に乗れる）。
-                    new TerrainBox("HollowLog", -29.5f, 5f, -22.5f, 5.6f, attachable: true),
-                    // 紅葉の木（左の川岸）と、白樺（右の川岸）の幹と枝。
-                    new TerrainBox("MapleTrunk", -16f, 0f, -14.6f, 20f, attachable: true),
-                    new TerrainBox("MapleBranchWest", -24f, 12f, -16f, 12.4f, attachable: true),
-                    new TerrainBox("MapleBranchEast", -14.6f, 17f, -10f, 17.4f, attachable: true),
-                    new TerrainBox("BirchTrunk", 18f, 0f, 19f, 22f, attachable: true),
-                    new TerrainBox("BirchBranch", 19f, 14f, 27f, 14.4f, attachable: true),
-                },
+                Terrain = terrain.ToArray(),
                 Anchors = new[]
                 {
-                    new Vector2(-43f, 20f), new Vector2(-34f, 22f), new Vector2(-20f, 24f), new Vector2(0f, 30f), new Vector2(14f, 26f),
-                    new Vector2(26f, 20f), new Vector2(36f, 22f), new Vector2(0f, 8f), new Vector2(-8f, 22f), new Vector2(45f, 24f),
+                    new Vector2(-52f, 20f), new Vector2(-14f, 30f), new Vector2(0f, 26f), new Vector2(14f, 26f), new Vector2(28f, 24f),
+                    new Vector2(44f, 22f), new Vector2(-2f, 9f), new Vector2(36f, 10f),
                 },
                 BoundsMin = new Vector2(-60f, KnockoutBottom),
                 BoundsMax = new Vector2(60f, 46f),
@@ -96,104 +125,90 @@ namespace Airerage.Editor.Stages
                     // 川: 5 秒浮いていられる。底は撃破の線。
                     new ZoneSpec("River", StageZoneKind.Water, new Vector2(0f, (KnockoutBottom + WaterSurface) * 0.5f), new Vector2(20f, WaterSurface - KnockoutBottom),
                         Vector2.zero, 5f, 24f),
-                    // 滝（崖の口から川岸へ。いつも下へ流れる強い流れ。裏の洞窟へは突っ切る）。
-                    new ZoneSpec("Waterfall", StageZoneKind.Gust, new Vector2(29.6f, 8f), new Vector2(2.6f, 16f), Vector2.down, 80f, 16f)
-                        .Styled(StageZoneView.ZoneLook.Flow).Tinted(new Color(0.75f, 0.9f, 1f)),
-                    // 木枯らし（左上から右下へ。舞い上がる落ち葉）。
-                    new ZoneSpec("Kogarashi", StageZoneKind.Gust, new Vector2(0f, 24f), new Vector2(110f, 32f), new Vector2(1f, -0.2f), 55f, 13f)
-                        .Every(WindPeriod, 4f, 14f, 0f, 3f).Tinted(orange),
-                    // いがぐり（栗の木の枝の下。幹の左右で別々に落ちる。落ちてくるいがぐりの所だけ当たる）。
-                    new ZoneSpec("ChestnutsWest", StageZoneKind.Hazard, new Vector2(-43.3f, 8.4f), new Vector2(5.4f, 8.8f), Vector2.down, 10f, 12f)
-                        .Every(4.5f, 0.8f, 0.6f, 1.5f, 1f).Column(1.4f).Silent().Styled(StageZoneView.ZoneLook.Chestnut).Falling(1f),
-                    new ZoneSpec("ChestnutsEast", StageZoneKind.Hazard, new Vector2(-35f, 8.4f), new Vector2(5.6f, 8.8f), Vector2.down, 10f, 12f)
-                        .Every(4.5f, 0.8f, 2.8f, 1.5f, 1f).Column(1.4f).Silent().Styled(StageZoneView.ZoneLook.Chestnut).Falling(1f),
-                    // 落ち葉の山（ジャンプ台）と、川の上の加速リング。
-                    ZoneSpec.OnFloor("LeafPile", StageZoneKind.JumpPad, -20f, -18f, 0f, Vector2.up, 24f, 0.4f).Tinted(orange),
-                    new ZoneSpec("RiverRing", StageZoneKind.BoostRing, new Vector2(0f, 12f), new Vector2(2.4f, 3f), Vector2.right, 18f),
                 },
-                Platforms = new[]
-                {
-                    // 舞い落ちる大きな落ち葉（左右に揺れながら、およそ 2m/s で落ちる。川に落ちて流され、水に沈んで消える。また上から）。
-                    FallingLeaf("LeafRed", -6f, 0f, red),
-                    FallingLeaf("LeafOrange", 2f, 9f, orange),
-                    FallingLeaf("LeafYellow", -1f, 18f, yellow),
-                },
-                Coins = new (Vector2, int)[]
-                {
-                    // 丘・斜面・川岸。
-                    (new Vector2(-48f, 5.5f), 1), (new Vector2(-34f, 5.5f), 1), (new Vector2(-28.5f, 3.2f), 1),
-                    (new Vector2(-12f, 1.5f), 1), (new Vector2(13f, 1.5f), 1), (new Vector2(22f, 1.5f), 1), (new Vector2(26f, 1.5f), 1),
-                    // 倒木のトンネルの中と上。
-                    (new Vector2(-26f, 4f), 3), (new Vector2(-23.5f, 7.8f), 1),
-                    // 栗の木の枝と幹の上。
-                    (new Vector2(-45f, 15.2f), 3), (new Vector2(-35f, 18f), 3), (new Vector2(-39.3f, 19.5f), 1),
-                    // 紅葉の木と白樺の枝。
-                    (new Vector2(-20f, 14f), 1), (new Vector2(-11f, 19f), 3), (new Vector2(-15.3f, 21.5f), 1), (new Vector2(23f, 16f), 3),
-                    (new Vector2(18.5f, 23.5f), 1),
-                    // 川の上（落ち葉で渡る）と飛び石。
-                    (new Vector2(-4f, -0.6f), 1), (new Vector2(4f, -0.6f), 1), (new Vector2(0f, 2f), 3), (new Vector2(-6f, 6f), 1),
-                    (new Vector2(6f, 6f), 1), (new Vector2(-3f, 12f), 1), (new Vector2(3f, 12f), 1),
-                    // 川の中（潜る）。
-                    (new Vector2(-6f, -5.5f), 20), (new Vector2(6f, -5.5f), 20),
-                    // 滝の裏の洞窟（隠れ家）と崖の上。
-                    (new Vector2(34f, 3f), 20), (new Vector2(38.2f, 3f), 20), (new Vector2(35.5f, 17.5f), 3), (new Vector2(42f, 17.5f), 3),
-                    (new Vector2(48f, 19f), 1),
-                    // 高い所と左右の端。
-                    (new Vector2(-28f, 26f), 20), (new Vector2(28f, 28f), 20), (new Vector2(0f, 36f), 20), (new Vector2(-48f, 26f), 20),
-                    (new Vector2(46f, 32f), 20), (new Vector2(-53f, 8f), 20), (new Vector2(53f, 20f), 20), (new Vector2(-8f, 26f), 3),
-                    (new Vector2(10f, 22f), 3), (new Vector2(-30f, 12f), 3), (new Vector2(30f, 10f), 1), (new Vector2(-36f, 34f), 20),
-                    (new Vector2(36f, 38f), 20), (new Vector2(-18f, 30f), 20), (new Vector2(-44f, 9f), 3), (new Vector2(16f, 8f), 3),
-                    (new Vector2(-17.5f, 8f), 3),
-                },
+                Traps = Animals(),
+                Coins = Coins(),
                 Jackpots = new[]
                 {
-                    new Vector2(-26f, 18f), new Vector2(8f, 16f), new Vector2(0f, 26f), new Vector2(-46f, 30f), new Vector2(42f, 30f),
-                    new Vector2(26f, 6f),
+                    new Vector2(0f, 6f), new Vector2(24f, 14f), new Vector2(-12f, 28f), new Vector2(-35f, 39f), new Vector2(46f, 24f), new Vector2(-52f, 30f),
                 },
                 Banks = new[]
                 {
-                    new Vector2(-44.5f, 5.4f), new Vector2(-21f, 1.4f), new Vector2(15f, 1.4f), new Vector2(36f, 1.4f), new Vector2(45f, 17.4f),
-                    new Vector2(-26f, 6.9f), new Vector2(-42f, 14.8f), new Vector2(0f, 20f),
+                    new Vector2(-38f, 1.4f), new Vector2(-46.5f, MidFloor + 1.4f), new Vector2(-31.5f, TopFloor + 1.4f), new Vector2(-15f, 1.4f),
+                    new Vector2(0f, RockTop + 1.4f), new Vector2(14f, 1.4f), new Vector2(38f, 1.4f), new Vector2(-38f, CapTop + 1.6f),
                 },
                 Spawns = new[]
                 {
-                    new Vector3(-26f, 3f, 0f), new Vector3(14f, 1f, 0f), new Vector3(-12.5f, 1f, 0f), new Vector3(22f, 1f, 0f),
+                    new Vector3(-22f, 1f, 0f), new Vector3(16f, 1f, 0f), new Vector3(-14f, 1f, 0f), new Vector3(34f, 1f, 0f),
                     // 5〜8 人目（チーム対戦。docs/19 T9-4。散らして置く D-84）。
-                    new Vector3(-48.4f, 5f, 0f), new Vector3(34f, 17f, 0f), new Vector3(35.5f, 1f, 0f), new Vector3(44.5f, 17f, 0f),
+                    new Vector3(-35f, 1f, 0f), new Vector3(46f, 1f, 0f), new Vector3(-37f, MidFloor + 1f, 0f), new Vector3(-31f, TopFloor + 1f, 0f),
                 },
                 Decorate = ForestDecor.Decorate,
                 Look = StageLook.FromTheme("Forest", theme, StageMood.Day),
             };
         }
 
-        // 舞い落ちる落ち葉（x の所の上空〈画面の外〉から、左右に揺れながら川へ落ち、流されて沈む。周期 30 秒のうち 26 秒）。
-        private static PlatformSpec FallingLeaf(string name, float x, float phase, Color color)
+        // コイン（合計 345 枚。ゲートウェイの道筋に 3 枚を 8 つ、木の中と枝、川の中、高い所に赤い 20 枚）。
+        private static (Vector2, int)[] Coins()
         {
-            const float Top = 50f;
-            const float Fall = 24f;
-            var keys = new System.Collections.Generic.List<(float, Vector2)>();
-            // 1.5 秒ごとに左右へ折り返す（flutter）。高さは一定の速さで下がる。
-            int steps = 16;
-            for (int i = 0; i <= steps; i++)
+            var coins = new System.Collections.Generic.List<(Vector2, int)>();
+            // ゲートウェイの道筋（床の 1.6m 上）。
+            foreach (float x in new[] { -15f, -9f, -3f, 3f, 9f, 15f, 21f, 27f })
             {
-                float t = i * 1.5f;
-                float y = Mathf.Lerp(Top, WaterSurface + 0.3f, Mathf.Min(1f, t / Fall));
-                float sway = i == 0 ? 0f : (i % 2 == 0 ? -2.2f : 2.2f) * (i == steps ? 0.3f : 1f);
-                keys.Add((t, new Vector2(sway, y - Top)));
+                coins.Add((new Vector2(x, GatewayDeck(x) + 1.6f), 3));
             }
-            // 川に着いたら流され（右へ）、沈んで消える。
-            keys.Add((Fall + 0.8f, new Vector2(2.6f, WaterSurface + 0.1f - Top)));
-            keys.Add((Fall + 1.8f, new Vector2(4.4f, WaterSurface - 1.2f - Top)));
-            var spec = new PlatformSpec(name, new Vector2(x, Top), new Vector2(3.4f, 0.4f), false)
+            coins.AddRange(new (Vector2, int)[]
             {
-                PeriodSeconds = 30f,
-                PhaseSeconds = phase,
-                ActiveFromSeconds = 0f,
-                ActiveToSeconds = Fall + 1.8f,
-                Keys = keys.ConvertAll(k => new Runtime.Simulation.StagePlatformAuthoring.Key(k.Item1, k.Item2)).ToArray(),
-                Visual = (decor, visual, s) => ForestDecor.Leaf(decor, visual, s, color),
-            };
-            return spec;
+                // 巨大な木の中（下の床・節・中ほどの床・上の床）と、枝のバルコニー・てっぺん。
+                (new Vector2(-35f, 1.5f), 3), (new Vector2(-30f, 5.6f), 3), (new Vector2(-40f, 9.6f), 3), (new Vector2(-37f, MidFloor + 1.5f), 3),
+                (new Vector2(-40f, 18f), 3), (new Vector2(-35f, TopFloor + 1.6f), 3), (new Vector2(-22.5f, TopFloor + 1.6f), 3),
+                (new Vector2(-49f, MidFloor + 1.6f), 20), (new Vector2(-38f, 26f), 20),
+                (new Vector2(-35f, CapTop + 1.6f), 20), (new Vector2(-42f, CapTop + 1.4f), 3), (new Vector2(-28f, CapTop + 1.4f), 3),
+                // 地面。
+                (new Vector2(-53f, 1.5f), 3), (new Vector2(-17f, 1.5f), 3), (new Vector2(-12f, 1.5f), 1), (new Vector2(11f, 1.5f), 1),
+                (new Vector2(34f, 1.5f), 3), (new Vector2(42f, 1.5f), 3), (new Vector2(50f, 1.5f), 3), (new Vector2(-54f, 8f), 3),
+                // 川（石の上と、潜る川の中）。
+                (new Vector2(0f, 2.6f), 3), (new Vector2(-6f, -5.5f), 20), (new Vector2(6f, -5.5f), 20),
+                // 高い所。
+                (new Vector2(0f, 24f), 20), (new Vector2(-52f, 22f), 20), (new Vector2(52f, 22f), 20), (new Vector2(36f, 30f), 20),
+                (new Vector2(-46f, 40f), 20), (new Vector2(20f, 38f), 20), (new Vector2(-20f, 40f), 20),
+                (new Vector2(-12f, 32f), 3), (new Vector2(14f, 30f), 3), (new Vector2(30f, 12f), 3), (new Vector2(44f, 12f), 3),
+                (new Vector2(8f, 20f), 3), (new Vector2(-6f, 28f), 3), (new Vector2(24f, 24f), 3), (new Vector2(40f, 22f), 3),
+                (new Vector2(-48f, 28f), 3), (new Vector2(30f, 34f), 3),
+            });
+            return coins.ToArray();
         }
+
+        // 森の動物（不定期に 1 匹ずつ。24 秒ごとの出番に、0〜6 秒の遅れ。どれが出るかは 3 回ずつの組ごとに試合の種で並べ替える）。
+        private static TrapSpec[] Animals()
+        {
+            const float Period = 24f;
+            const float Jitter = 6f;
+            const float Phase = 10f;
+            // カワウソ: 川の中の石に座る（体の中心）。木の実の初速の候補（左右へ、近くから遠くまで）。
+            var otter = TrapSpec.Otter("Otter", new Vector2(0f, RockTop + 0.6f), new Vector2(-3.2f, -3.6f),
+                new[]
+                {
+                    new Vector2(-10f, 16f), new Vector2(10f, 16f), new Vector2(-14f, 14f), new Vector2(14f, 14f), new Vector2(-18f, 12f), new Vector2(18f, 12f),
+                    new Vector2(-7f, 19f), new Vector2(7f, 19f), new Vector2(-22f, 14f), new Vector2(22f, 14f), new Vector2(-26f, 12f), new Vector2(26f, 12f),
+                },
+                1f, 1.6f, 0.75f, 12, 1f, 0.35f, 3, 12f).Scheduled(Period, Jitter, Phase, 0, 3);
+            // 鹿: 右の地面（ゲートウェイの下りきった先）と、左の地面（巨大な木の下の穴をくぐる。木の中の節に当たらない低い跳ね）。
+            var deer = TrapSpec.Deer("Deer", new[]
+            {
+                new DonutCourseSpec("RightLoop", 1.8f, D(54f), D(49.5f), D(45f), D(40.5f), D(36f), D(36f), D(36f), D(40.5f), D(45f), D(49.5f), D(54f), D(54f)),
+                new DonutCourseSpec("RightOut", 1.6f, D(36f), D(40.5f), D(45f), D(49.5f), D(54f), D(54f), D(49.5f), D(45f), D(40.5f), D(36f), D(36f)),
+                new DonutCourseSpec("ThroughTree", 1.1f, D(-13f), D(-17.5f), D(-22f), D(-26.5f), D(-31f), D(-35.5f), D(-40f), D(-44.5f), D(-49f), D(-53.5f),
+                    D(-53.5f), D(-49f)),
+                new DonutCourseSpec("TreeBack", 1.1f, D(-53.5f), D(-49f), D(-44.5f), D(-40f), D(-35.5f), D(-31f), D(-26.5f), D(-22f), D(-17.5f), D(-13f),
+                    D(-13f)),
+            }, 1.5f, 1.5f, new Vector2(2f, 1.8f), 6, 18f).Scheduled(Period, Jitter, Phase, 1, 3);
+            // アオサギ: 3 つの高さのどれか。巨大な木の上は越えて飛ぶ。
+            var bird = TrapSpec.Bird("Heron", new[] { 24f, 28f, 32f }, 76f, 10f, 1f, new Vector2(TreeLeft - 1f, TreeRight + 1f), 41f)
+                .Scheduled(Period, Jitter, Phase, 2, 3);
+            return new[] { otter, deer, bird };
+        }
+
+        private static Vector2 D(float x) => new Vector2(x, DeerY);
     }
 }

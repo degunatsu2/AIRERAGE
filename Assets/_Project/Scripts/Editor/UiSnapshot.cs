@@ -120,6 +120,17 @@ namespace Airerage.Editor
                         beacon.Show(level > 0f, 0.05f);
                     }
                 }
+                // AIRERAGE_LOOK_ANIMALS があれば、森の動物を出番の中の時刻で写す（2026-12-02）。
+                if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AIRERAGE_LOOK_ANIMALS")))
+                {
+                    foreach (AnimalViewBase animal in Object.FindObjectsByType<AnimalViewBase>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    {
+                        if (!animal.PreviewAtEvent())
+                        {
+                            Debug.LogWarning($"{animal.name} の出番が見つからない");
+                        }
+                    }
+                }
                 var go = new GameObject("SnapshotCamera");
                 Camera camera = go.AddComponent<Camera>();
                 camera.clearFlags = CameraClearFlags.Skybox;

@@ -469,8 +469,10 @@ namespace Airerage.Core.Skills
                 case StageZoneKind.Hazard:
                     return true;
                 case StageZoneKind.Gust:
-                    // 周期のある風（つむじ風）だけ。いつも吹いているビル風・下降気流は奪えない。
-                    return zone.Period > 0;
+                    // 周期のある風（つむじ風）だけ。いつも吹いているビル風・下降気流は奪えない。路地裏の放流の激流（StageZone.Torrent）も
+                    // 奪えない（2026-12-02 の要望。ステージの端から端まで流す大きな流れなので、置くと試合が壊れる）。放流の水（周期のある水）は
+                    // もともと奪えない種類。
+                    return zone.Period > 0 && !zone.Torrent;
                 default:
                     return false;
             }
@@ -507,8 +509,8 @@ namespace Airerage.Core.Skills
             for (int i = 0; i < traps.Count; i++)
             {
                 StageTrap trap = traps[i];
-                // 鬼火の輪とドーナツフライヤーは奪えない（飛び回る物・ステージの外の装置で、置ける仕掛けではない）。
-                if (trap.Kind == StageTrapKind.WispRing || trap.Kind == StageTrapKind.DonutFryer)
+                // 鬼火の輪とドーナツフライヤー・森の動物は奪えない（飛び回る物・ステージの外の装置・生き物で、置ける仕掛けではない）。
+                if (trap.Kind == StageTrapKind.WispRing || trap.Kind == StageTrapKind.DonutFryer || trap.IsAnimal)
                 {
                     continue;
                 }

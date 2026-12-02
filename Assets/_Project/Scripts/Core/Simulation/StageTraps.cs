@@ -118,6 +118,15 @@ namespace Airerage.Core.Simulation
                 {
                     StepDonuts(trap, states, configs, tick, seed);
                 }
+                else if (trap.Kind == StageTrapKind.Otter)
+                {
+                    StepNuts(trap, states, configs, tick, seed);
+                }
+                else if (trap.Kind == StageTrapKind.Deer)
+                {
+                    StepDeer(trap, states, configs, tick, seed);
+                }
+                // 鳥はアクセサリのアンカーだけ（AddAnchors・CarryWires）。
                 // 鬼火の輪はコインを渡すので、台帳のある StepWispRings で進める。
             }
         }
@@ -290,9 +299,63 @@ namespace Airerage.Core.Simulation
             }
         }
 
+        // カワウソの木の実: 飛んでいる木の実に重なった人は、木の実の飛ぶ向きに吹き飛び、威力の枚数のコインを落とす（当たった人は危険の
+        // 後の当たらない間に入るので、続けては吹き飛ばない）。
+        private static void StepNuts(StageTrap trap, List<CharacterState> states, IReadOnlyList<CharacterConfig> configs, int tick, int seed)
+        {
+            for (int slot = 0; slot < trap.NutSlots; slot++)
+            {
+                if (!trap.TryGetNut(tick, seed, slot, out Vector2 nut, out Vector2 velocity, out _, out int age) || age < 2)
+                {
+                    continue;
+                }
+                float speed = velocity.Length();
+                Vector2 along = speed > 1e-4f ? velocity / speed : Vector2.UnitY;
+                for (int c = 0; c < states.Count; c++)
+                {
+                    CharacterState state = states[c];
+                    if (!StageZones.CanBeHitByStage(state) || state.Combat.IsUntouchable || !StageZones.CanBeStruck(state)
+                        || !Overlaps(state.Position, Half(configs[c]), nut - trap.HalfSize, nut + trap.HalfSize))
+                    {
+                        continue;
+                    }
+                    var knock = new Vector3(along.X * trap.Knockback, MathF.Max(0f, along.Y) * trap.Knockback + BallLift, 0f);
+                    StageZones.Strike(ref state, knock, trap.Power, StrikeImmunityTicks, configs[c].Wire);
+                    states[c] = state;
+                }
+            }
+        }
+
+        /// <summary>鹿に当たったときの、上向きに足す速さ（吹き飛びの速さに対する割合）【仮】。</summary>
+        public const float DeerLiftRatio = 0.55f;
+
+        // 鹿: 跳ね回っている鹿の体に重なった人は、鹿の中心から外向き（横向きを強く）に吹き飛び、威力の枚数のコインを落とす。
+        private static void StepDeer(StageTrap trap, List<CharacterState> states, IReadOnlyList<CharacterConfig> configs, int tick, int seed)
+        {
+            if (!trap.TryGetDeer(tick, seed, out _, out _, out Vector2 deer, out Vector2 velocity, out bool onPlane) || !onPlane)
+            {
+                return;
+            }
+            for (int c = 0; c < states.Count; c++)
+            {
+                CharacterState state = states[c];
+                if (!StageZones.CanBeHitByStage(state) || state.Combat.IsUntouchable || !StageZones.CanBeStruck(state)
+                    || !Overlaps(state.Position, Half(configs[c]), deer - trap.HalfSize, deer + trap.HalfSize))
+                {
+                    continue;
+                }
+                // 横は人のいる側（重なっていれば鹿の進む向き）。
+                float side = state.Position.X - deer.X;
+                float sign = MathF.Abs(side) > 0.05f ? MathF.Sign(side) : (velocity.X >= 0f ? 1f : -1f);
+                var knock = new Vector3(sign * trap.Knockback, trap.Knockback * DeerLiftRatio, 0f);
+                StageZones.Strike(ref state, knock, trap.Power, StrikeImmunityTicks, configs[c].Wire);
+                states[c] = state;
+            }
+        }
+
         /// <summary>
-        /// ティック tick の初めに、出ているドーナツの真ん中をアンカーポイントにする（動く足場のアンカーの後に足す。次のティックの
-        /// SetPlatforms で消える）。ワイヤーの接続先の番号は DonutBodyBase から。
+        /// ティック tick の初めに、出ているドーナツの真ん中と、飛んでいる鳥のアクセサリをアンカーポイントにする（動く足場のアンカーの後に
+        /// 足す。次のティックの SetPlatforms で消える）。ワイヤーの接続先の番号は DonutBodyBase から（仕掛けの番号 × MaxDonuts + 番号）。
         /// </summary>
         public static void AddAnchors(Objects.WorldCollision collision, IReadOnlyList<StageTrap> traps, int tick, int seed)
         {
@@ -303,15 +366,11 @@ namespace Airerage.Core.Simulation
             for (int i = 0; i < traps.Count; i++)
             {
                 StageTrap trap = traps[i];
-                if (trap.Kind != StageTrapKind.DonutFryer)
+                for (int slot = 0; slot < trap.CarrierSlots; slot++)
                 {
-                    continue;
-                }
-                for (int slot = 0; slot < trap.DonutSlots; slot++)
-                {
-                    if (trap.TryGetDonut(tick, seed, slot, out _, out Vector2 donut, out _))
+                    if (trap.TryGetCarrier(tick, seed, slot, out _, out Vector2 carrier))
                     {
-                        collision.AddMovingAnchor(new Vector3(donut.X, donut.Y, 0f), trap.HalfSize.X, DonutBody(i, slot));
+                        collision.AddMovingAnchor(new Vector3(carrier.X, carrier.Y, 0f), trap.HalfSize.X, DonutBody(i, slot));
                     }
                 }
             }
@@ -346,8 +405,7 @@ namespace Airerage.Core.Simulation
                 int slot = body % StageTrap.MaxDonuts;
                 Vector2 now = Vector2.Zero;
                 int age = 0;
-                bool alive = index < traps.Count && traps[index].Kind == StageTrapKind.DonutFryer
-                    && traps[index].TryGetDonut(tick, seed, slot, out age, out now, out _);
+                bool alive = index < traps.Count && slot < traps[index].CarrierSlots && traps[index].TryGetCarrier(tick, seed, slot, out age, out now);
                 alive = alive && age > 0 && (!bounds.HasValue || bounds.Value.Contains(new Vector3(now.X, now.Y, 0f)));
                 if (!alive)
                 {
@@ -355,7 +413,7 @@ namespace Airerage.Core.Simulation
                     states[c] = state;
                     continue;
                 }
-                traps[index].TryGetDonut(tick - 1, seed, slot, out _, out Vector2 before, out _);
+                traps[index].TryGetCarrier(tick - 1, seed, slot, out _, out Vector2 before);
                 var move = new Vector3(now.X - before.X, now.Y - before.Y, 0f);
                 state.Wire.Anchor += move;
                 state.Wire.HookPosition += move;

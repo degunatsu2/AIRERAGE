@@ -141,8 +141,8 @@ namespace Airerage.Editor.Stages
                 },
                 Anchors = new[]
                 {
-                    // 電柱の真上（2026-12-02 の要望で約 2 人分高く）と、いちばん上の看板の上（少し高く）。
-                    new Vector2(-12f, 17.2f), new Vector2(12f, 17.2f), new Vector2(0f, 29.6f), new Vector2(-45f, 15.5f), new Vector2(45.2f, 21f),
+                    // 電柱の真上（2026-12-02 の要望で約 2 人分高く、次の要望でもう少し高く）と、いちばん上の看板の上（同じく 2 回上げた）。
+                    new Vector2(-12f, 18.6f), new Vector2(12f, 18.6f), new Vector2(0f, 31.2f), new Vector2(-45f, 15.5f), new Vector2(45.2f, 21f),
                     new Vector2(-24f, 22f), new Vector2(24f, 22f), new Vector2(-30f, 16f), new Vector2(30f, 18f),
                 },
                 BoundsMin = new Vector2(-60f, KnockoutBottom),
@@ -186,7 +186,7 @@ namespace Airerage.Editor.Stages
                 },
                 Jackpots = new[]
                 {
-                    new Vector2(-24f, 16f), new Vector2(24f, 16f), new Vector2(0f, 31f), new Vector2(-28f, -6.5f), new Vector2(28f, -6.5f),
+                    new Vector2(-24f, 16f), new Vector2(24f, 16f), new Vector2(0f, 36f), new Vector2(-28f, -6.5f), new Vector2(28f, -6.5f),
                     new Vector2(0f, 8f),
                 },
                 Banks = new[]

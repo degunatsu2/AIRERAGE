@@ -42,13 +42,32 @@ namespace Airerage.Core.Simulation
         /// StageTraps.AddAnchors・CarryWires）。
         /// </summary>
         DonutFryer = 3,
+
+        /// <summary>
+        /// カワウソ（秋の森。2026-12-02 の要望）。森の動物の予定（AnimalSchedule）の出番に、川から跳び出して川の中の石（Muzzle）に座り、
+        /// 木の実を投げ散らして（投げ方は種で選ぶ。道のりは Prepare で地形から）、潜って帰る。木の実に当たると吹き飛び、威力の枚数の
+        /// コインを落とす（StageTraps）。TryGetNut。
+        /// </summary>
+        Otter = 4,
+
+        /// <summary>
+        /// 鹿（秋の森）。出番に奥の森から出てきて、跳ね方（コース）の着地点を順に跳ね回り、奥へ帰る。跳ねている間、体に当たると吹き飛び、
+        /// コインを落とす。TryGetDeer。
+        /// </summary>
+        Deer = 5,
+
+        /// <summary>
+        /// 鳥（秋の森）。出番にステージの外から逆の外へ横切る。足から下げたアクセサリがアンカー（ワイヤーがつながり、一緒に運ばれる。
+        /// StageTraps.AddAnchors・CarryWires）。TryGetBird。
+        /// </summary>
+        Bird = 6,
     }
 
     /// <summary>
     /// ステージの仕掛け（赤外線とミサイル、ピッチャーマシン。ユーザーの要望、2026-10-26。鬼火の輪は 2026-11-21）。当たると、ステージの危険と同じように吹き飛び、
     /// 威力（Power）の枚数のコインを落とす（StageZones.Strike）。決まりは StageTraps。値は作るときに検査する（不正なら ArgumentException）。
     /// </summary>
-    public sealed class StageTrap
+    public sealed partial class StageTrap
     {
         /// <summary>ボールの重力（m/s²）と、床での跳ね返り・転がりの値【仮】。</summary>
         public const float BallGravity = 26f;
@@ -341,13 +360,17 @@ namespace Airerage.Core.Simulation
         // ちょうど着地点になる。丸めないと、着地のティックには次の弧を少し上がっていて、足場から最大 0.35m 浮いて見えた）。
         private void BuildDonutPath(int course)
         {
-            IReadOnlyList<Vector2> landings = CourseLandings(course);
-            float hop = _courseHops[course];
+            _coursePaths[course] = BuildHops(Muzzle, CourseLandings(course), _courseHops[course], DonutGravity, out _courseLandingTicks[course]);
+        }
+
+        // start から着地点 landings へ順に跳ねる道のり（ティックごとの位置。重力 g。どの跳ねも、高いほうの点より hop だけ上がる）。
+        // landingTicks は着地のティック。
+        private static Vector2[] BuildHops(Vector2 start, IReadOnlyList<Vector2> landings, float hop, float g, out int[] landingTicks)
+        {
             var path = new List<Vector2>();
-            var landingTicks = new int[landings.Count];
+            landingTicks = new int[landings.Count];
             float dt = SimTime.DeltaTime;
-            float g = DonutGravity;
-            Vector2 from = Muzzle;
+            Vector2 from = start;
             for (int i = 0; i < landings.Count; i++)
             {
                 Vector2 to = landings[i];
@@ -367,8 +390,7 @@ namespace Airerage.Core.Simulation
                 from = to;
             }
             path.Add(from);
-            _coursePaths[course] = path.ToArray();
-            _courseLandingTicks[course] = landingTicks;
+            return path.ToArray();
         }
 
         /// <summary>n 番目に出るドーナツのコース（試合の種 seed と n だけで決まる。どの PC でも同じ）。</summary>
@@ -481,6 +503,12 @@ namespace Airerage.Core.Simulation
         /// </summary>
         public void Prepare(ICollisionQuery terrain)
         {
+            if (Kind == StageTrapKind.Otter && terrain != null)
+            {
+                // カワウソの木の実は、地形に当たる所で終わる。
+                BuildNutPaths(terrain);
+                return;
+            }
             if (Kind != StageTrapKind.Pitcher || terrain == null)
             {
                 return;
@@ -681,6 +709,7 @@ namespace Airerage.Core.Simulation
             return Kind == StageTrapKind.Tripwire ? $"Tripwire {BeamMin}〜{BeamMax} from {Muzzle} dir {Direction}"
                 : Kind == StageTrapKind.WispRing ? $"WispRing {_waypoints.Length} points from {Muzzle}"
                 : Kind == StageTrapKind.DonutFryer ? $"DonutFryer {CourseCount} courses ({_waypoints.Length} landings) from {Muzzle} every {Period}"
+                : IsAnimal ? $"{Kind} slot {_schedule.Slot}/{_schedule.Count} every {Period} at {Muzzle}"
                 : $"Pitcher at {Muzzle} v {LaunchVelocity}";
         }
     }

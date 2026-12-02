@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Airerage.Core.Common;
 using Airerage.Core.Physics;
@@ -21,6 +22,13 @@ namespace Airerage.Core.Movement
 
         // この値以上上を向いた面を「地面」とみなす。
         private const float GroundNormalMinY = 0.7f;
+
+        /// <summary>
+        /// 階段の段（CastHit.Step）を乗り越えられる高さ（m）。段の横の面に当たったとき、段の上の面が足元からこの高さ以内なら、
+        /// 段の上へ持ち上げて進み続ける。下りでは、立っていた人を段の上の面へこの高さまで下ろす（SnapDownStairs）。秋の森の斜めの
+        /// ゲートウェイ（2026-12-02 の要望）は、段の高さをこれより低く作る。段でない地形には効かない（ほかのステージの動きは変わらない）。
+        /// </summary>
+        public const float StepUpHeight = 0.45f;
 
         private readonly ICollisionQuery _collision;
 
@@ -70,9 +78,60 @@ namespace Airerage.Core.Movement
                     remaining -= direction * travel;
                 }
 
+                if (TryStepUp(ref position, halfExtents, hit))
+                {
+                    // 段の上へ持ち上げた。横の動きはそのまま続ける。
+                    continue;
+                }
+
                 remaining = RemoveIntoSurface(remaining, hit.Normal);
                 velocity = RemoveIntoSurface(velocity, hit.Normal);
             }
+        }
+
+        // 段（CastHit.Step）の横の面に当たったら、段の上の面が足元から StepUpHeight 以内で、持ち上げた所が地形に重ならなければ、
+        // 段の上（隙間 SkinWidth）へ持ち上げる。
+        private bool TryStepUp(ref Vector3 position, Vector3 halfExtents, CastHit hit)
+        {
+            if (!hit.Step || hit.Normal.X * hit.Normal.X < GroundNormalMinY * GroundNormalMinY)
+            {
+                return false;
+            }
+            float climb = hit.StepTop - (position.Y - halfExtents.Y);
+            if (!(climb > 0f) || climb > StepUpHeight)
+            {
+                return false;
+            }
+            var lifted = new Vector3(position.X, position.Y + climb + SkinWidth, position.Z);
+            if (_collision.ComputePenetration(lifted, halfExtents, out _))
+            {
+                return false;
+            }
+            position = lifted;
+            return true;
+        }
+
+        /// <summary>
+        /// 階段を下りるとき: 足元に地面がなく、すぐ下（StepUpHeight 以内）に段（CastHit.Step）の上の面があれば、そこへ下ろす。
+        /// 下ろしたら true（落ちる速さは 0 に）。立っていて（wasGrounded）、上へ動いていない人だけに使う（CharacterSimulator）。
+        /// </summary>
+        public bool SnapDownStairs(ref Vector3 position, ref Vector3 velocity, Vector3 halfExtents)
+        {
+            if (ProbeGround(position, halfExtents))
+            {
+                return false;
+            }
+            var down = new Vector3(0f, -(StepUpHeight + SkinWidth), 0f);
+            if (!_collision.SweepBox(position, halfExtents, down, out CastHit hit) || !hit.Step || hit.Normal.Y < GroundNormalMinY)
+            {
+                return false;
+            }
+            position.Y -= MathF.Max(0f, hit.Distance - SkinWidth);
+            if (velocity.Y < 0f)
+            {
+                velocity.Y = 0f;
+            }
+            return true;
         }
 
         /// <summary>

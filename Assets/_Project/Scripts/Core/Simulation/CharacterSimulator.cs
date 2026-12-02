@@ -244,6 +244,11 @@ namespace Airerage.Core.Simulation
                 _wire.ApplyRopeConstraint(ref state, halfExtents);
             }
 
+            if (wasGrounded && !attached && !state.OnLadder && state.Velocity.Y <= 0f)
+            {
+                // 階段（秋の森のゲートウェイの段）を歩いて下りるときは、段の上の面へ下ろす（段ごとに浮いて落ちないように）。
+                _motor.SnapDownStairs(ref state.Position, ref state.Velocity, halfExtents);
+            }
             Locomotion.ApplyGroundState(ref state, _motor.ProbeGround(state.Position, halfExtents), movement);
             if (state.Grounded)
             {

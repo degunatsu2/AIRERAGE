@@ -536,8 +536,35 @@ namespace Airerage.Editor.Stages
         public float RespawnMinSeconds;
         public float RespawnMaxSeconds;
 
-        // ドーナツフライヤー（跳ね方のコース。周期とずれは PeriodSeconds・PhaseSeconds、半径は Radius）。
+        // ドーナツフライヤー（跳ね方のコース。周期とずれは PeriodSeconds・PhaseSeconds、半径は Radius）。鹿の跳ね方もこれ。
         public DonutCourseSpec[] DonutCourses;
+
+        // 森の動物（カワウソ・鹿・鳥。2026-12-02）の出番の予定（Scheduled）。
+        public float AnimalPeriod = 24f;
+        public float AnimalJitter = 6f;
+        public float AnimalPhase;
+        public int AnimalSlot;
+        public int AnimalCount = 3;
+
+        // カワウソ（座る所は Center。木の実の半径は Radius）。
+        public Vector2 EmergeFrom;
+        public Vector2[] Throws;
+        public float LeapSeconds;
+        public float ThrowStartSeconds;
+        public float ThrowIntervalSeconds;
+        public int ThrowCount;
+        public float DiveSeconds;
+
+        // 鹿（跳ね方は DonutCourses）。
+        public float EnterSeconds;
+        public float ExitSeconds;
+        public Vector2 BodySize;
+
+        // 鳥（アクセサリの半径は Radius、速さは Speed）。
+        public float[] Altitudes;
+        public float HalfSpan;
+        public Vector2 ClearRangeX;
+        public float ClearY;
 
         private TrapSpec(string name, StageTrapKind kind, Vector2 center)
         {
@@ -601,6 +628,70 @@ namespace Airerage.Editor.Stages
                 PhaseSeconds = phase,
                 Radius = radius,
             };
+        }
+
+        /// <summary>
+        /// カワウソ（川から跳び出して seat の石に座り、throws の初速から選んで木の実を投げ、潜って帰る。leap 秒で座り、出てから throwStart 秒に
+        /// 最初に投げ、interval 秒ごとに count 個、最後に投げてから dive 秒で潜る）。物体は座る所に置く。
+        /// </summary>
+        public static TrapSpec Otter(string name, Vector2 seat, Vector2 emergeFrom, Vector2[] throws, float leap, float throwStart, float interval, int count,
+            float dive, float nutRadius, int power, float knockback)
+        {
+            return new TrapSpec(name, StageTrapKind.Otter, seat)
+            {
+                EmergeFrom = emergeFrom,
+                Throws = throws,
+                LeapSeconds = leap,
+                ThrowStartSeconds = throwStart,
+                ThrowIntervalSeconds = interval,
+                ThrowCount = count,
+                DiveSeconds = dive,
+                Radius = nutRadius,
+                Power = power,
+                Knockback = knockback,
+            };
+        }
+
+        /// <summary>鹿（奥から enter 秒で出てきて、courses のどれかを跳ね回り、exit 秒で奥へ帰る。体の大きさ bodySize）。物体は最初のコースの始まりに置く。</summary>
+        public static TrapSpec Deer(string name, DonutCourseSpec[] courses, float enter, float exit, Vector2 bodySize, int power, float knockback)
+        {
+            return new TrapSpec(name, StageTrapKind.Deer, courses[0].Landings[0])
+            {
+                DonutCourses = courses,
+                EnterSeconds = enter,
+                ExitSeconds = exit,
+                BodySize = bodySize,
+                Power = power,
+                Knockback = knockback,
+            };
+        }
+
+        /// <summary>
+        /// 鳥（ステージの外から逆の外へ、altitudes のどれかの高さを秒速 speed で横切る。x clearRangeX の範囲の上は clearY より上を飛ぶ。
+        /// 足から下げたアクセサリがアンカー〈半径 anchorRadius〉）。物体はステージの真ん中に置く。
+        /// </summary>
+        public static TrapSpec Bird(string name, float[] altitudes, float halfSpan, float speed, float anchorRadius, Vector2 clearRangeX, float clearY)
+        {
+            return new TrapSpec(name, StageTrapKind.Bird, new Vector2(0f, altitudes[0]))
+            {
+                Altitudes = altitudes,
+                HalfSpan = halfSpan,
+                Speed = speed,
+                Radius = anchorRadius,
+                ClearRangeX = clearRangeX,
+                ClearY = clearY,
+            };
+        }
+
+        /// <summary>森の動物の出番の予定（周期 period 秒・遅れ 0〜jitter 秒・ずれ phase 秒、count 匹のうち slot 番目）。</summary>
+        public TrapSpec Scheduled(float period, float jitter, float phase, int slot, int count)
+        {
+            AnimalPeriod = period;
+            AnimalJitter = jitter;
+            AnimalPhase = phase;
+            AnimalSlot = slot;
+            AnimalCount = count;
+            return this;
         }
 
         /// <summary>ピッチャーマシン（muzzle から launchVelocity で、period 秒ごとに打ち出す。ずれ phase 秒）。</summary>
