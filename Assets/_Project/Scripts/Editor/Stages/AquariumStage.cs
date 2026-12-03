@@ -42,6 +42,8 @@ namespace Airerage.Editor.Stages
         private const float RoofY = 52f;
         // 屋外のプールの水面と、アシカの岩。
         private const float PoolSurface = -0.45f;
+        // ペンギンの持ち場の境目（氷 x 24〜47 の真ん中。2026-12-03）。
+        private const float PenguinSplit = 35.5f;
         private const float SeaLionX = 38f;
         private const float SeaLionZ = 10f;
         private const float SeaLionRockTop = 2.8f;
@@ -124,8 +126,9 @@ namespace Airerage.Editor.Stages
                 Traps = new[]
                 {
                     // 氷の上を歩くキングペンギン 2 羽（立ち止まったり歩いたり、ときどき腹ばいで滑る。触れると弾かれる）。
-                    TrapSpec.Penguin("PenguinWest", 31f, Floor, new Vector2(26.5f, 46f), new Vector2(0.66f, 1.1f), 0.9f, 4f),
-                    TrapSpec.Penguin("PenguinEast", 41f, Floor, new Vector2(26.5f, 46f), new Vector2(0.66f, 1.1f), 0.9f, 4f),
+                    // 2026-12-03 の要望: 持ち場を分ける（氷の左半分と右半分。境目は PenguinSplit。体が境目を越えない）。
+                    TrapSpec.Penguin("PenguinWest", 31f, Floor, new Vector2(26.5f, PenguinSplit - 0.3f), new Vector2(0.66f, 1.1f), 0.9f, 4f),
+                    TrapSpec.Penguin("PenguinEast", 41f, Floor, new Vector2(PenguinSplit + 0.3f, 46f), new Vector2(0.66f, 1.1f), 0.9f, 4f),
                     // 奥のプールの岩の上のアシカ（13 秒に 0〜6 秒の遅れで、1.6 秒の予告の後、氷のどこかへビーチボールを跳ね飛ばす）。
                     TrapSpec.BeachBall("SeaLionBall", new Vector2(SeaLionX, SeaLionRockTop + AquariumAnimals.NoseHeight), SeaLionZ, new Vector2(27.5f, 45.5f), Floor, 0.6f,
                         13f, 6f, 3f, 1.6f, 1.2f, 1.3f),
@@ -184,7 +187,7 @@ namespace Airerage.Editor.Stages
         private static void Decorate(StageDecor decor)
         {
             Building(decor);
-            JellyGallery(decor);
+            FishGallery(decor);
             JellyPit(decor);
             TunnelTank(decor);
             TankLife(decor);
@@ -240,99 +243,232 @@ namespace Airerage.Editor.Stages
             decor.Box("ExitSign", new Vector3(-56f, 7.5f, GalleryBackZ - 0.08f), new Vector3(1.6f, 0.6f, 0.1f), sign);
         }
 
-        // ---- クラゲの展示室 ----
+        // ---- 魚の展示室（左の奥の壁の丸窓の水槽と、床に立つ円柱の水槽） ----
 
-        // 奥の壁の丸いクライゼル水槽（クラゲが沈まないよう水を円く流す水槽。中のクラゲはゆっくり円を描いて回る）と、床に立つ円柱の水槽。
-        // 手本: 加茂水族館の「クラゲドリームシアター」、海遊館の「海月銀河」（暗い部屋に青く光る丸い水槽が並ぶ）。
-        private static void JellyGallery(StageDecor decor)
+        // 2026-12-03 の要望: 左の背景の簡易な見た目のクラゲを、中央の水中トンネルの奥の魚のように綺麗に描ける別の生き物に（手前の掘り込みの
+        // クラゲの水槽はそのまま）。丸窓は、トンネルの大水槽と同じ水の断面（深さで青が濃くなる・光の網と筋。Airerage/Water）の奥から、
+        // 魚の群れが横切って現れては奥へ消える水槽にした（手本: 沖縄美ら海水族館の「サンゴの海」「熱帯魚の海」の小窓、海遊館の「グレート・
+        // バリア・リーフ」。カクレクマノミとイソギンチャク、ナンヨウハギの群れ、イルカ）。円柱の水槽はイワシの群れの竜巻（手本: 海遊館・
+        // 名古屋港水族館のマイワシのトルネード）。魚の形は Quaternius の Animated Fish Pack（CC0）。
+
+        // 丸窓の水槽の中身。
+        private enum ReefTheme
+        {
+            Clownfish,
+            Tang,
+            Tropical,
+            Dolphin,
+        }
+
+        private const string FishPack = "Quaternius/AnimatedFish";
+
+        private static void FishGallery(StageDecor decor)
         {
             Material ring = decor.Lit("KreiselRing", new Color(0.1f, 0.12f, 0.16f));
             ring.SetFloat("_Metallic", 0.7f);
             ring.SetFloat("_Smoothness", 0.7f);
-            Material[] waters =
+            (Vector2 At, float Radius, ReefTheme Theme)[] windows =
             {
-                decor.Unlit("KreiselBlue", new Color(0.05f, 0.32f, 0.62f)), decor.Unlit("KreiselViolet", new Color(0.24f, 0.12f, 0.5f)),
-                decor.Unlit("KreiselTeal", new Color(0.03f, 0.4f, 0.48f)),
-            };
-            Material[] bells =
-            {
-                decor.Transparent("MoonJelly", new Color(0.85f, 0.92f, 1f, 0.42f)), decor.Transparent("PinkJelly", new Color(1f, 0.7f, 0.9f, 0.42f)),
-                decor.Transparent("AmberJelly", new Color(1f, 0.82f, 0.55f, 0.42f)),
-            };
-            Material core = decor.Unlit("JellyCore", new Color(1.2f, 1.4f, 1.8f));
-            Material tentacle = decor.Transparent("JellyTentacle", new Color(0.9f, 0.95f, 1f, 0.3f));
-            (Vector2 At, float Radius)[] windows =
-            {
-                (new Vector2(-58f, 12f), 4.2f), (new Vector2(-46.5f, 27f), 5f), (new Vector2(-33f, 17f), 3.4f), (new Vector2(-24.5f, 32f), 3.2f),
-                (new Vector2(-60f, 33f), 3f), (new Vector2(-36f, 39f), 3.6f),
+                (new Vector2(-58f, 12f), 4.2f, ReefTheme.Tang), (new Vector2(-46.5f, 27f), 5f, ReefTheme.Dolphin), (new Vector2(-33f, 17f), 3.4f, ReefTheme.Clownfish),
+                (new Vector2(-24.5f, 32f), 3.2f, ReefTheme.Tropical), (new Vector2(-60f, 33f), 3f, ReefTheme.Clownfish), (new Vector2(-36f, 39f), 3.6f, ReefTheme.Tang),
             };
             for (int w = 0; w < windows.Length; w++)
             {
-                (Vector2 at, float radius) = windows[w];
-                var window = new GameObject("KreiselWindow").transform;
+                (Vector2 at, float radius, ReefTheme theme) = windows[w];
+                var window = new GameObject("ReefWindow").transform;
                 window.SetParent(decor.Root, false);
                 window.position = new Vector3(at.x, at.y, GalleryBackZ - 0.05f);
                 GameObject frame = decor.Cylinder("Frame", window, Vector3.zero, new Vector3(radius * 2f + 0.7f, 0.12f, radius * 2f + 0.7f), ring);
                 frame.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                GameObject water = decor.Cylinder("Water", window, new Vector3(0f, 0f, -0.14f), new Vector3(radius * 2f, 0.04f, radius * 2f), waters[w % waters.Length]);
-                water.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                water.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                // クラゲ（傘と光る芯と垂れる触手）。円を描いて回る。
-                var swirl = new GameObject("Swirl").transform;
-                swirl.SetParent(window, false);
-                swirl.localPosition = new Vector3(0f, 0f, -0.5f);
-                int count = Mathf.RoundToInt(radius * 2.2f);
-                for (int j = 0; j < count; j++)
+                // 水の断面（上は明るい水色、下ほど深い青。光の網と筋が揺れる）。イルカの水槽は外洋の青、ほかはサンゴ礁の明るい青。
+                bool open = theme == ReefTheme.Dolphin;
+                Material water = decor.Water($"ReefWater{w}", open ? new Color(0.12f, 0.48f, 0.8f) : new Color(0.1f, 0.62f, 0.8f),
+                    open ? new Color(0.01f, 0.07f, 0.2f) : new Color(0.02f, 0.2f, 0.4f), true, at.y + radius + 0.5f, true);
+                water.SetFloat("_DepthRange", radius * 2.4f);
+                // 光の網は控えめに（強いと割れたガラスの模様に見えた）。光の筋は残す。
+                water.SetFloat("_Caustics", 0.32f);
+                water.SetFloat("_Shafts", 0.9f);
+                GameObject disc = decor.Cylinder("Water", window, new Vector3(0f, 0f, -0.14f), new Vector3(radius * 2f, 0.04f, radius * 2f), water);
+                disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                disc.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                ReefFloor(decor, window, radius, theme);
+                // 魚の大きさは窓の大きさに合わせる（体長が半径のおよそ 2 割。小さいと暗い点にしか見えなかった）。模型の体長: Fish1 約 8、
+                // Fish2 約 10、Fish3 約 7.6、Dolphin 約 9.2（模型の単位）。
+                float fish = radius * 0.2f;
+                switch (theme)
                 {
-                    float a = j / (float)count * Mathf.PI * 2f + decor.Range(-0.3f, 0.3f);
-                    float r = radius * decor.Range(0.3f, 0.75f);
-                    float size = decor.Range(0.45f, 0.85f) * Mathf.Clamp(radius / 4f, 0.7f, 1.2f);
-                    Jelly(decor, swirl, new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, decor.Range(-0.15f, 0.15f)), size, bells[(w + j) % bells.Length], core, tentacle);
+                    case ReefTheme.Clownfish:
+                        FishRing(decor, window, radius, "Fish3", fish / 7.6f, 0.5f, 3, 2, 0.15f, 0.7f);
+                        FishRing(decor, window, radius, "Fish2", fish * 0.8f / 10f, 0.45f, 2, 3, -0.3f, -0.9f);
+                        break;
+                    case ReefTheme.Tang:
+                        FishRing(decor, window, radius, "Fish2", fish / 10f, 0.55f, 3, 3, 0.2f, 1f);
+                        FishRing(decor, window, radius, "Fish3", fish * 0.8f / 7.6f, 0.45f, 2, 2, -0.25f, -0.8f);
+                        break;
+                    case ReefTheme.Tropical:
+                        FishRing(decor, window, radius, "Fish1", fish / 8f, 0.5f, 3, 3, 0.15f, 0.9f);
+                        FishRing(decor, window, radius, "Fish3", fish * 0.8f / 7.6f, 0.45f, 2, 2, -0.3f, -0.8f);
+                        break;
+                    case ReefTheme.Dolphin:
+                        FishRing(decor, window, radius, "Dolphin", radius * 0.45f / 9.2f, 1f, 2, 1, 0.1f, 1.6f);
+                        FishRing(decor, window, radius, "Fish1", fish * 0.7f / 8f, 0.5f, 2, 5, -0.4f, -1.1f);
+                        break;
                 }
-                swirl.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, 0f, (w % 2 == 0 ? 1f : -1f) * decor.Range(5f, 9f)));
+                // 水槽の中（魚・サンゴ・砂）は影を受けない: 展示室の天井の影の中でも、水槽の照明に照らされたように日の光で明るく色が見える
+                // （トンネルの大水槽の魚と同じ照らされ方）。2026-12-03: 影を受けると、明るい水の前で黒い影絵になった。窓ごとの点の光も
+                // 試したが、背景の小物のシェーダー（PropLit）は Forward+ の点の光を受けないので効かなかった。
+                foreach (Renderer renderer in window.GetComponentsInChildren<Renderer>())
+                {
+                    if (renderer.name != "Frame")
+                    {
+                        renderer.receiveShadows = false;
+                    }
+                }
             }
-            // 床に立つ円柱の水槽（ガラスの筒と光る水、上下の金具）。
+            // 床に立つ円柱の水槽（ガラスの筒と水、上下の金具）。中はイワシの群れの竜巻。
             Material glass = decor.Transparent("ColumnGlass", new Color(0.6f, 0.85f, 1f, 0.16f));
-            // 筒の中の水は半透明（中のクラゲが見えるように。不透明だとクラゲが水に埋もれて見えなかった）。
-            Material[] columnWaters = { decor.Transparent("ColumnWaterBlue", new Color(0.1f, 0.45f, 0.85f, 0.5f)),
-                decor.Transparent("ColumnWaterViolet", new Color(0.35f, 0.2f, 0.75f, 0.5f)) };
+            // 筒の中の水は半透明（中の魚が見えるように）。
+            Material[] columnWaters = { decor.Transparent("ColumnWaterBlue", new Color(0.1f, 0.45f, 0.85f, 0.42f)),
+                decor.Transparent("ColumnWaterTeal", new Color(0.05f, 0.5f, 0.62f, 0.42f)) };
+            Material silver = decor.Lit("SardineSilver", new Color(0.72f, 0.8f, 0.88f));
+            silver.SetFloat("_Metallic", 0.5f);
+            silver.SetFloat("_Smoothness", 0.8f);
+            int index = 0;
             foreach ((float x, float z, Material water) in new[] { (-55f, 8f, columnWaters[0]), (-24f, 9.5f, columnWaters[1]) })
             {
-                var column = new GameObject("JellyColumn").transform;
+                var column = new GameObject("FishColumn").transform;
                 column.SetParent(decor.Root, false);
                 column.position = new Vector3(x, 0f, z);
                 decor.Cylinder("Base", column, new Vector3(0f, 0.5f, 0f), new Vector3(4f, 0.5f, 4f), ring);
                 decor.Cylinder("Cap", column, new Vector3(0f, 11.3f, 0f), new Vector3(4f, 0.3f, 4f), ring);
                 decor.Cylinder("Water", column, new Vector3(0f, 6f, 0f), new Vector3(3.3f, 5f, 3.3f), water).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                 decor.Cylinder("Glass", column, new Vector3(0f, 6f, 0f), new Vector3(3.6f, 5f, 3.6f), glass).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                var swirl = new GameObject("Swirl").transform;
-                swirl.SetParent(column, false);
-                swirl.localPosition = new Vector3(0f, 6f, 0f);
-                for (int j = 0; j < 7; j++)
+                // イワシの竜巻: 筒の中を同じ向きに回る銀色の小魚（1 つの網にまとめる）。上下の端ほど輪が細い。
+                var parts = new List<CombineInstance>();
+                Mesh fish = SmallFishMesh();
+                for (int f = 0; f < 150; f++)
                 {
-                    float a = j / 7f * Mathf.PI * 2f;
-                    Jelly(decor, swirl, new Vector3(Mathf.Cos(a) * 1.05f, decor.Range(-3.5f, 3.5f), Mathf.Sin(a) * 1.05f), decor.Range(0.35f, 0.55f), bells[j % bells.Length], core, tentacle);
+                    float a = decor.Range(0f, Mathf.PI * 2f);
+                    float y = decor.Range(-1f, 1f);
+                    float r = Mathf.Lerp(0.55f, 1.3f, decor.Range(0f, 1f)) * (1f - 0.35f * y * y);
+                    var p = new Vector3(Mathf.Cos(a) * r, y * 4.3f, Mathf.Sin(a) * r);
+                    // 回る向きの接線へ頭を向ける（右回り）。少し上下に傾ける。
+                    Quaternion facing = Quaternion.LookRotation(new Vector3(Mathf.Sin(a), decor.Range(-0.15f, 0.15f), -Mathf.Cos(a))) * Quaternion.Euler(90f, 0f, 0f);
+                    parts.Add(new CombineInstance { mesh = fish, transform = Matrix4x4.TRS(p, facing, Vector3.one * decor.Range(0.5f, 0.62f)) });
                 }
-                swirl.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, decor.Range(10f, 16f), 0f));
+                Mesh school = TerrainSculpt.LoadOrCreateMesh("Aquarium", index == 0 ? "SardineColumnWest" : "SardineColumnEast");
+                school.Clear();
+                school.CombineMeshes(parts.ToArray(), true, true);
+                UnityEditor.EditorUtility.SetDirty(school);
+                var tornado = new GameObject("SardineTornado").transform;
+                tornado.SetParent(column, false);
+                tornado.localPosition = new Vector3(0f, 6f, 0f);
+                tornado.gameObject.AddComponent<MeshFilter>().sharedMesh = school;
+                var renderer = tornado.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = silver;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                tornado.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, index == 0 ? 42f : 36f, 0f));
+                // 筒の底から立ちのぼる泡。
+                new ParticleFx
+                {
+                    Name = "Bubbles", Rate = 8f, LifetimeMin = 3.2f, LifetimeMax = 3.8f, SpeedMin = 2.6f, SpeedMax = 3.2f, SizeMin = 0.06f, SizeMax = 0.16f,
+                    ConeAngle = 4f, ConeRadius = 0.6f, Turbulence = 0.4f, Softness = 0.2f, MaxParticles = 40,
+                    Colors = ParticleFx.Ramp(new[] { (new Color(0.85f, 0.95f, 1f), 0f), (Color.white, 1f) }, new[] { (0.7f, 0f), (0.6f, 0.8f), (0f, 1f) }),
+                }.Build(column, new Vector3(0f, 1.2f, 0f), Quaternion.Euler(-90f, 0f, 0f), decor.Folder);
+                index++;
             }
             // 展示室の床の青い誘導灯（奥の壁に沿って）。
             Material guide = decor.Unlit("GalleryGuide", new Color(0.2f, 0.6f, 1.4f));
             decor.Box("GalleryGuide", new Vector3((-64f + TankLeft) * 0.5f, 0.03f, GalleryBackZ - 0.7f), new Vector3(TankLeft + 64f, 0.04f, 0.12f), guide);
         }
 
-        // クラゲ 1 匹（傘の下が平たい半球に見えるよう、つぶした球。光る芯と 4 本の触手）。
-        private static void Jelly(StageDecor decor, Transform parent, Vector3 local, float size, Material bell, Material core, Material tentacle)
+        // トンネルの大水槽と円柱の水槽の小魚（回転体。頭は +Y。Euler(90, 0, 0) で +Z へ向く）。
+        private static Mesh SmallFishMesh()
         {
-            var jelly = new GameObject("Jelly").transform;
-            jelly.SetParent(parent, false);
-            jelly.localPosition = local;
-            decor.Sphere("Bell", jelly, Vector3.zero, new Vector3(1f, 0.62f, 1f) * size, bell).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            decor.Sphere("Core", jelly, new Vector3(0f, -0.05f, 0f) * size, new Vector3(0.36f, 0.2f, 0.36f) * size, core).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            for (int k = 0; k < 4; k++)
+            return ProceduralMesh.Lathe("Aquarium", "FishBody", new[] { new Vector2(0f, -0.3f), new Vector2(0.08f, -0.15f), new Vector2(0.1f, 0.05f),
+                new Vector2(0.05f, 0.25f), new Vector2(0f, 0.32f) }, 8);
+        }
+
+        /// <summary>
+        /// 丸窓の水槽を横切る魚の群れ。窓の奥に中心を置いた大きな水平の輪の上を回り、輪の手前の端だけが水の断面より手前に出る（その間だけ
+        /// 見える。ほかは不透明な水の断面と壁に隠れる）ので、魚は窓の奥から現れて横切り、奥へ消えて見える。見える幅は窓の半径の 0.72 倍、
+        /// 高さは中心から ±height（窓の半径の割合）、手前に出るのは protrude m まで。schools 群 × 群ごとに perSchool 匹。speed は m/秒
+        /// （負なら左へ）。
+        /// </summary>
+        private static void FishRing(StageDecor decor, Transform window, float radius, string model, float scale, float protrude, int schools, int perSchool,
+            float height, float speed)
+        {
+            float half = radius * 0.72f;
+            float ringRadius = (half * half + protrude * protrude) / (2f * protrude);
+            var pivot = new GameObject($"FishRing_{model}").transform;
+            pivot.SetParent(window, false);
+            pivot.localPosition = new Vector3(0f, height * radius, -0.14f + ringRadius - protrude);
+            float sign = speed >= 0f ? 1f : -1f;
+            for (int g = 0; g < schools; g++)
             {
-                float a = k * Mathf.PI * 0.5f + 0.4f;
-                GameObject arm = decor.Box("Tentacle", jelly, new Vector3(Mathf.Cos(a) * 0.22f, -0.75f, Mathf.Sin(a) * 0.22f) * size, new Vector3(0.03f, 1.2f, 0.03f) * size, tentacle);
-                arm.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * 8f, 0f, Mathf.Cos(a) * 8f);
+                float center = g / (float)schools * Mathf.PI * 2f + decor.Range(-0.3f, 0.3f);
+                for (int f = 0; f < perSchool; f++)
+                {
+                    // 群れの中で少しずつ前後・上下にずらす（輪の手前の端の近くは窓の中に収まる）。
+                    // 隣の魚とは体長（模型の約 9 単位 × scale）より少し広く空ける。
+                    float a = center + decor.Range(-0.05f, 0.05f) + f * (scale * 12f / ringRadius) * sign;
+                    float y = decor.Range(-0.18f, 0.18f) * radius;
+                    float r = ringRadius - decor.Range(0f, protrude * 0.5f);
+                    GameObject fish = ThirdPartyProps.PlaceMtl(decor, FishPack, model, Vector3.zero, 0f, 1f, new Color(0.92f, 0.98f, 1f), decor.Folder);
+                    if (fish == null)
+                    {
+                        return;
+                    }
+                    fish.transform.SetParent(pivot, false);
+                    // 輪の上の位置（角度 a。a = 0 が手前の端）と、泳ぐ向き（輪の接線。speed が正なら手前の端で +X）。
+                    fish.transform.localPosition = new Vector3(Mathf.Sin(a) * r, y, -Mathf.Cos(a) * r);
+                    fish.transform.localRotation = Quaternion.LookRotation(new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * sign);
+                    fish.transform.localScale = Vector3.one * scale * decor.Range(0.85f, 1.15f);
+                    foreach (Renderer renderer in fish.GetComponentsInChildren<Renderer>())
+                    {
+                        renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+                }
+            }
+            // Y の軸の正の回転では手前の端が −X へ動くので、+X へ泳がせる（speed が正）ときは負の角速度。
+            pivot.gameObject.AddComponent<BackdropMotion>().ConfigureSpin(new Vector3(0f, -speed / ringRadius * Mathf.Rad2Deg, 0f));
+        }
+
+        // 丸窓の水槽の底（窓の円の中に収まる、サンゴとイソギンチャク）。
+        private static void ReefFloor(StageDecor decor, Transform window, float radius, ReefTheme theme)
+        {
+            Material coral = decor.Lit("TankCoral", new Color(0.9f, 0.38f, 0.42f));
+            Material coralB = decor.Lit("TankCoralViolet", new Color(0.55f, 0.35f, 0.85f));
+            Material anemone = decor.Lit("ReefAnemone", new Color(0.95f, 0.62f, 0.78f));
+            Material sand = decor.Lit("ReefSand", new Color(0.62f, 0.7f, 0.74f));
+            if (theme == ReefTheme.Dolphin)
+            {
+                return;
+            }
+            // 砂の小山（円の下の縁の内側）。
+            decor.Sphere("ReefSand", window, new Vector3(0f, -radius * 0.78f, -0.2f), new Vector3(radius * 1.1f, radius * 0.26f, 0.2f), sand)
+                .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            for (int i = 0; i < 4; i++)
+            {
+                float x = (i - 1.5f) * radius * 0.26f + decor.Range(-0.1f, 0.1f) * radius;
+                float size = decor.Range(0.12f, 0.2f) * radius;
+                decor.Sphere("Coral", window, new Vector3(x, -radius * 0.64f, -0.26f), new Vector3(size, size * 0.8f, 0.24f), i % 2 == 0 ? coral : coralB)
+                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            if (theme != ReefTheme.Clownfish)
+            {
+                return;
+            }
+            // イソギンチャク（細い触手の束。カクレクマノミのすみか）。
+            var tuft = new GameObject("Anemone").transform;
+            tuft.SetParent(window, false);
+            tuft.localPosition = new Vector3(radius * 0.12f, -radius * 0.6f, -0.32f);
+            for (int k = 0; k < 18; k++)
+            {
+                float lean = decor.Range(-40f, 40f);
+                GameObject arm = decor.Sphere("Tentacle", tuft, Vector3.zero, new Vector3(0.07f, 0.42f, 0.07f) * radius * 0.4f, anemone);
+                arm.transform.localRotation = Quaternion.Euler(decor.Range(-15f, 15f), 0f, lean);
+                arm.transform.localPosition = arm.transform.localRotation * new Vector3(0f, 0.15f * radius * 0.4f, 0f);
                 arm.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
         }
@@ -581,8 +717,7 @@ namespace Airerage.Editor.Stages
             // 小さな魚の群れ（輪になって回る）。
             Material[] fishColors = { decor.Lit("FishYellow", new Color(0.95f, 0.8f, 0.2f)), decor.Lit("FishSilver", new Color(0.75f, 0.8f, 0.86f)),
                 decor.Lit("FishBlue", new Color(0.2f, 0.45f, 0.95f)) };
-            Mesh fish = ProceduralMesh.Lathe("Aquarium", "FishBody", new[] { new Vector2(0f, -0.3f), new Vector2(0.08f, -0.15f), new Vector2(0.1f, 0.05f),
-                new Vector2(0.05f, 0.25f), new Vector2(0f, 0.32f) }, 8);
+            Mesh fish = SmallFishMesh();
             for (int g = 0; g < 5; g++)
             {
                 var pivot = new GameObject("FishSchool").transform;
@@ -784,6 +919,14 @@ namespace Airerage.Editor.Stages
         }
 
         // ショーのスタンド（プールの奥の段々の客席と、白い膜の屋根）。閉館後で誰もいない。
+        // 2026-12-03 の要望（椅子が小さくて多い。小人しか座れない）: このゲームの人の大きさ（キャラクターやペンギンは 2m ほど）に合わせて、
+        // 椅子を 1.7 倍ほどに大きく（幅 0.85m・座面の高さ 0.5m・背もたれ 0.75m。椅子の間隔 1.3m、段の奥行き 2.1m・高さ 1.1m）、段を 9 段から
+        // 6 段に減らした（椅子は 693 脚から 264 脚）。
+        private const int StandRows = 6;
+        private const float SeatPitch = 1.3f;
+        private const float RowDepth = 2.1f;
+        private const float RowRise = 1.1f;
+
         private static void Stadium(StageDecor decor)
         {
             Material step = decor.Lit("StandStep", new Color(0.55f, 0.56f, 0.58f));
@@ -794,24 +937,28 @@ namespace Airerage.Editor.Stages
             const float left = 30f;
             const float right = 88f;
             const float front = 30f;
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < StandRows; i++)
             {
-                float z = front + 0.8f + i * 1.3f;
-                float top = 0.6f + i * 0.75f;
-                b.Add(new Vector3((left + right) * 0.5f, top * 0.5f - 0.3f, z), new Vector3(right - left, top + 0.6f, 1.3f), 0);
-                for (float x = left + 0.6f; x < right - 0.3f; x += 0.75f)
+                float z = front + RowDepth * 0.5f + i * RowDepth;
+                float top = 0.6f + i * RowRise;
+                b.Add(new Vector3((left + right) * 0.5f, top * 0.5f - 0.3f, z), new Vector3(right - left, top + 0.6f, RowDepth), 0);
+                for (float x = left + SeatPitch * 0.6f; x < right - SeatPitch * 0.4f; x += SeatPitch)
                 {
-                    b.Add(new Vector3(x, top + 0.22f, z - 0.15f), new Vector3(0.5f, 0.12f, 0.45f), 1);
-                    b.Add(new Vector3(x, top + 0.45f, z + 0.12f), new Vector3(0.5f, 0.45f, 0.08f), 1);
+                    // 座面（段の手前寄り）と背もたれ（座面の奥）。
+                    b.Add(new Vector3(x, top + 0.44f, z - 0.25f), new Vector3(0.85f, 0.12f, 0.7f), 1);
+                    b.Add(new Vector3(x, top + 0.2f, z - 0.25f), new Vector3(0.12f, 0.36f, 0.5f), 1);
+                    b.Add(new Vector3(x, top + 0.85f, z + 0.14f), new Vector3(0.85f, 0.75f, 0.1f), 1);
                 }
             }
             GameObject stand = b.Place(decor, "Aquarium", "ShowStand", new[] { step, seat });
             stand.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            GameObject canopy = decor.Box("StandRoof", new Vector3((left + right) * 0.5f, 13.6f, front + 8f), new Vector3(right - left + 2f, 0.3f, 12f), roof);
+            float back = front + StandRows * RowDepth;
+            float height = 0.6f + StandRows * RowRise + 6.5f;
+            GameObject canopy = decor.Box("StandRoof", new Vector3((left + right) * 0.5f, height, (front + back) * 0.5f + 1f), new Vector3(right - left + 2f, 0.3f, back - front + 1f), roof);
             canopy.transform.rotation = Quaternion.Euler(-8f, 0f, 0f);
             for (float x = left + 2f; x < right; x += 9f)
             {
-                decor.Box("StandColumn", new Vector3(x, 6.9f, front + 12.6f), new Vector3(0.4f, 13.8f, 0.4f), column);
+                decor.Box("StandColumn", new Vector3(x, height * 0.5f, back + 0.4f), new Vector3(0.4f, height, 0.4f), column);
             }
         }
 

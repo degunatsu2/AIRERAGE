@@ -43,6 +43,9 @@ namespace Airerage.Editor.Stages
 
         private static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
 
+        // MtlMaterial が名前ごとに最初に作った色（同じ名前で違う色の材質を見分ける）。
+        private static readonly Dictionary<string, Color> MtlColors = new Dictionary<string, Color>();
+
         /// <summary>
         /// モデルを decor の下に置く。position はモデルの足もと（OBJ の原点）、scale は全体の倍率、yaw は縦の軸の回転（度）。
         /// tint はパックの絵に掛ける色（夜は暗く）。モデルがなければ警告して null。
@@ -212,6 +215,15 @@ namespace Airerage.Editor.Stages
         private static Material MtlMaterial(string packFolder, string name, MtlEntry entry, Color tint, string folder)
         {
             string key = $"{folder}|{packFolder}|{name}|{ColorUtility.ToHtmlStringRGB(tint)}";
+            // パックの中で別の模型が同じ名前で違う色の材質を持つことがある（Animated Fish: Fish2 の Body は青、Fish3 の Body はオレンジ）。
+            // 前は名前だけで見分けていたので、先に作った色を使い回していた（2026-12-03: クマノミが青くなった）。色の絵がなく、同じ名前で
+            // 先に違う色を作っていたら、名前に色を足して別の材質にする（先に作った物の名前は変えない）。
+            string suffix = string.Empty;
+            if (entry.ColorMap == null && MtlColors.TryGetValue(key, out Color used) && used != entry.Color)
+            {
+                suffix = "_" + ColorUtility.ToHtmlStringRGB(entry.Color);
+                key += suffix;
+            }
             if (Materials.TryGetValue(key, out Material cached) && cached != null)
             {
                 return cached;
@@ -220,7 +232,7 @@ namespace Airerage.Editor.Stages
             Texture2D normalMap = entry.NormalMap != null ? LoadTextureFile($"{Root}/{packFolder}/{entry.NormalMap}", true) : null;
             Color color = colorMap != null ? tint : entry.Color * tint;
             color.a = 1f;
-            string asset = $"Mtl{packFolder.Replace("/", string.Empty)}_{name}_{ColorUtility.ToHtmlStringRGB(tint)}";
+            string asset = $"Mtl{packFolder.Replace("/", string.Empty)}_{name}_{ColorUtility.ToHtmlStringRGB(tint)}{suffix}";
             Material material = SandboxWireSceneBuilder.LoadOrCreateShaderMaterial(asset, PropShader, m =>
             {
                 m.SetTexture("_BaseMap", colorMap);
@@ -235,6 +247,10 @@ namespace Airerage.Editor.Stages
                 m.SetFloat("_Cull", entry.Cutout ? 0f : 2f);
             }, folder);
             Materials[key] = material;
+            if (suffix.Length == 0 && entry.ColorMap == null)
+            {
+                MtlColors[key] = entry.Color;
+            }
             return material;
         }
 
