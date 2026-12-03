@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: VolumeClouds
+  m_Shader: {fileID: 4800000, guid: 827266d0d514455d87ca379abd6ea7d1, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _NoiseTex:
+        m_Texture: {fileID: 11700000, guid: b9ebdd6bc2cdab0e98be23941711dad1, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CenterBoost: 0.15
+    - _CoverageFar: 0.8
+    - _CoverageFarZ: 520
+    - _CoverageNear: 0.55
+    - _CoverageNearZ: 120
+    - _Density: 0.35
+    - _DetailScale: 0.016666668
+    - _EdgeFade: 150
+    - _Erosion: 0.45
+    - _FogAmount: 1
+    - _GlowReach: 14
+    - _MinStep: 1.2
+    - _NearFade: 14
+    - _NearTop: -24
+    - _PatchStrength: 0.8
+    - _PhaseBack: -0.25
+    - _PhaseG: 0.6
+    - _ShapeScale: 0.004166667
+    - _ShapeStretch: 2
+    - _StepGrowth: 0.03
+    - _Steps: 96
+    - _SunScale: 0.9
+    - _WeatherScale: 0.000625
+    m_Colors:
+    - _AmbientBottom: {r: 0.05, g: 0.04, b: 0.1, a: 1}
+    - _AmbientTop: {r: 0.12, g: 0.12, b: 0.24, a: 1}
+    - _BoxMax: {r: 1300, g: -6, b: 1000, a: 0}
+    - _BoxMin: {r: -1300, g: -58, b: -80, a: 0}
+    - _GlowColor: {r: 0.85, g: 0.22, b: 0.62, a: 1}
+    - _Wind: {r: 2.5, g: 0, b: 0.8, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
