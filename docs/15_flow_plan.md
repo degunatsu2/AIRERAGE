@@ -2652,6 +2652,51 @@ C スコープ・D フックの影）を出し、ユーザーが選んだ組み�
 - 確かめるための近道: `AIRERAGE_BUILD_STAGES=Wharf,Stadium` で `Airerage.Editor.Stages.StageSceneBuilder.BuildNamed` を呼ぶと、
   そのステージのシーンだけを作り直す（`docs/08` 4.2）。
 
+### 6.76 ビル街の雲を体積の雲に（ユーザーの要望、2026-12-03）
+
+要望: 「やっぱり背景の雲の輪郭がまだ残っていて気になる。世の中の 3D ゲームたちが雲をどのように描画しているのかをしっかりと調べて参考にし、
+違和感のない 3D 背景になるように雲の見た目と配置をクオリティアップさせてほしい」（ビル街の昼夜）。
+
+- **調べたこと**（3D ゲームの雲の描き方）:
+  - **体積の雲（レイマーチ）**: 今の大きな 3D ゲームとエンジンの主流。Horizon Zero Dawn の雲（Guerrilla Games。SIGGRAPH 2015 の
+    「The Real-time Volumetric Cloudscapes of Horizon Zero Dawn」、2017 の Nubis）、Frostbite の空と雲（Hillaire、SIGGRAPH 2016 の
+    Physically Based Sky, Atmosphere and Cloud Rendering）、Unreal Engine の Volumetric Cloud。雲を網の形で持たず、雲の層（箱や地球を
+    包む殻）の中の「濃さの場」を、視線に沿って少しずつ進みながら足し合わせる。濃さは 3D の雑音（なめらかな雑音を細胞の雑音で
+    持ち上げた「パーリン・ウォーリー」と、細かさの違う細胞の雑音）、広い範囲の雲の量の地図（天気の地図）、雲の層の中の高さの形
+    （底は平ら、上は丸い）から作り、縁を細かい雑音で削る（底はちぎれた煙、上はもこもこ）。形に面がないので、縁は自然に薄れて
+    輪郭が出ない。
+  - **光の当て方**: 光の向きへ数歩進んで、その間の雲の厚さで光の届き方を決める（ベールの法則）。雲の粒は光を前へ強く散らす
+    （Henyey-Greenstein の位相関数。太陽の側の縁が明るく光る「銀の裏地」）。雲の中では光が何度も散らばるので、弱めた散らばりを
+    何回か足して近似する（Wrenninge ほかの「Oz: The Great and Volumetric」のオクターブの近似。Frostbite も同じ考え方）。入って
+    すぐの所が少し暗い「粉の効果」（Nubis の Beer-Powder）で、もこもこした立体に見える。空からの光は上ほど明るい。
+  - **速さの工夫**: 近くは細かく遠くは粗く進む、画素ごとに進み始めをずらして縞を消す（ディザ）、光の向きの歩みは少なく軽い雑音で。
+  - **ほかの方式とその弱点**: 板の雲（ビルボード・写真の板）は回り込むと平らに見え、縁が切れる。空の絵（スカイボックス）は動かず
+    奥行きがない。網のかたまりの縁をぼかす方式（前の `Airerage/CloudPuff`）は、どうぼかしても網の面の輪郭が残る（今回の指摘の原因）。
+- **作ったもの**: 雲を体積の雲に作り直した（シェーダー `Airerage/VolumeClouds`、組み立て `CityClouds`。前の網のかたまり〈`CloudPuff`〉は
+  ビル街で使わなくなった）。
+  - 雲の層は 1 つの大きな箱（x ±1300・奥行き z −80〜1000・y −58〜−6）。箱の裏の面を描き、箱の中を視線に沿って進む（カメラが箱の中に
+    いても描ける）。不透明な物（足場のビル・西新宿・遠くの地区・大通り）の手前で止まるので、高層ビルが雲海を突き抜けて立ち、雲は
+    ビルの手前にも奥にも自然に重なる。
+  - 3D の雑音（`CloudNoise`: 64 × 64 × 64 の、くり返してつながる雑音。r がパーリン・ウォーリー、g・b・a が細かさの違うウォーリー。
+    `Textures/Clouds/CloudNoise.asset`。Git LFS）を、ゆっくり風に流しながら引く。
+  - 配置（雲の量の地図）: 手前は切れ間の多い雲（遥か下の大通りがところどころのぞく）、奥へ行くほどほぼ一面の雲海。数百 m のむらで、
+    雲のかたまりと切れ間を全体に散らす。足場のビルのまわりは少し多め（根元を隠す）。雲の多い所ほどてっぺんが高い。
+  - 雲のてっぺん: 足場のまわり（奥行き 120m まで）は撃破の線（−22）より下の −24 まで（落ちかけのプレイヤーを隠さない）、奥へ行くほど
+    −6 まで高くなる（遠くの雲だけ大きく盛り上がる）。
+  - 光: 太陽（夜は月）の光を 4 歩たどって雲の厚さを測り、多重散乱の近似（3 回）、前と後ろへの散らばり（2 つの位相関数）、粉の効果、
+    空からの光（上は明るい青、底は青みの灰色）。夜は月明かりの淡い紫と、下の街の明かり（ネオンのピンク）が薄い所から透ける
+    （下へ 2 歩たどって、その間の雲が薄いほど明るい）。遠くは Unity の霧に溶ける。
+  - 歩み: 近くは 1.2m、遠いほど長く（距離の 3%）、最大 96 歩。光を調べる歩みは 4 歩（夜は下の明かりに 2 歩）。
+- **重さ**: 画面の雲が映る画素ごとに最大 96 歩 × （1 + 光の 4 歩〈夜は + 2 歩〉）の 3D の絵の読み込み。ふつうの PC の GPU なら問題ない
+  見込みだが、⚠️ 4 人の試合での重さはユーザーの確認待ち（重ければ、歩みの数を減らすか、半分の解像度で描いて広げる方式にする）。
+- 撮影（クラウド。`UiSnapshot.CaptureStageLooks`）: 昼夜の見下ろし・落下中・端・試合の画面。網の輪郭は消えた。⚠️ 動き（雲が流れる
+  様子）・色の好みはユーザーの確認待ち（71 章）。
+- 参考: [The Real-time Volumetric Cloudscapes of Horizon Zero Dawn（SIGGRAPH 2015、スライド）](https://www.advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf)、
+  [Nubis: Authoring Real-Time Volumetric Cloudscapes with the Decima Engine（Guerrilla Games、2017）](https://www.guerrilla-games.com/read/nubis-authoring-real-time-volumetric-cloudscapes-with-the-decima-engine)、
+  [Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite（Hillaire、SIGGRAPH 2016）](https://www.ea.com/frostbite/news/physically-based-sky-atmosphere-and-cloud-rendering)、
+  [Volumetric Cloud Component（Unreal Engine の資料）](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)、
+  [Oz: The Great and Volumetric（Wrenninge・Kulla・Lundqvist、SIGGRAPH 2013）](https://fpsunflower.github.io/ckulla/data/oz_volumes.pdf)。
+
 ## 7. 操作での確認（ユーザー。T6-1・T6-2・T6-6）— 確認済み（2026-10-16、問題なし）
 
 `App` のシーンを開いて再生する（ビルドしたときも App から始まる）。
@@ -3509,4 +3554,17 @@ ATHLETIC で方向が良ければ、ほかの 10 のステージにも同じ仕�
 3. ビル街（昼・夜）: 雲の厚みはそのままで、輪郭が煙のようにやわらかくなったか。
 4. ビル街（夜）: 大通りの電灯が、かすかに照らすくらいの明るさになったか。
 5. ビル街（夜）: 足場のビルの窓のネオンが、段ごとの決まった並びでなく、ばらついて見えるか。
+
+## 71. 操作での確認（ユーザー。6.76 ビル街の体積の雲）
+
+`App` のシーンから再生する（手もとで `git pull` と `git lfs pull` をしてから。雲の雑音の絵は Git LFS）。トレーニングで SKYLINE DAY と
+SKYLINE NIGHT を選ぶ。
+
+1. 雲に網の輪郭（くっきりした縁・板の切れ目）が見えないか。雲のかたまりが自然な立体（日の当たる上が白く、陰が青みの灰色、太陽の側の
+   縁が明るい）に見えるか。
+2. 配置: 手前は切れ間からところどころ遥か下の大通りがのぞき、奥ほど一面の雲海になって、遠くの雲が盛り上がって見えるか。高層ビルが
+   雲海を突き抜けて立って見えるか。
+3. 雲がゆっくり流れて見えるか（止まって見えないか・速すぎないか）。
+4. 夜: 月明かりの淡い紫の雲が、下の街の明かり（ピンク）で薄い所から光って見えるか。
+5. 4 人の試合で重くないか（重ければ知らせてほしい）。
 
