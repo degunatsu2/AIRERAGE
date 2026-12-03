@@ -762,8 +762,9 @@ THIEF の Q では奪えない。見た目は 2 本の手すりと 30cm ごと�
     - 手前の床に掘り込んだクラゲの水槽（バンパーのクラゲ）はそのまま。
   - **右の観客席**（椅子が小さく多い）: 椅子を人が座れる大きさ（座面 0.85m 四方・背もたれの高さ 0.75m）にして、段を 6 段・段の奥行き 2.1m・
     高さ 1.1m に、1 段 44 席（前は 693 席 → 264 席）にした（`AquariumStage.Stadium`）。屋根と柱も段に合わせた。
-- 使わなくなった材質（前のクラゲの丸窓の `KreiselBlue`・`KreiselViolet`・`KreiselTeal`・`MoonJelly`・`PinkJelly`・`AmberJelly`・
-  `JellyCore`・`JellyTentacle`・`ColumnWaterViolet`）は、消してよいかをユーザーに聞く。
+- 使わなくなった材質 8 個（前のクラゲの丸窓の `KreiselBlueGlow`・`KreiselVioletGlow`・`KreiselTealGlow`・`MoonJellyFill`・`PinkJellyFill`・
+  `AmberJellyFill`・`JellyCoreGlow`・`ColumnWaterVioletFill`。どのシーン・材質からも参照されていない）は、消してよいかをユーザーに聞く。
+  `JellyTentacleFill` は手前のクラゲの水槽が今も使うので残す。
 
 ## 7. 操作での確認（ユーザー。CPU とシングルモード）
 
