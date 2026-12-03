@@ -338,6 +338,23 @@ namespace Airerage.Editor.Stages
             ("FogForestBack", new Vector2(0f, 10f), new Vector2(400f, 40f), 72f, 1.1f, new Vector2(-0.22f, 0.02f)),
         };
 
+        // ステージの下の霧の海（2026-12-03 の要望: 霧がステージの下あたりでぷっつり切れていて違和感がある。ステージの外の見える所まで
+        // 霧で覆う）: (名前, 中心, 大きさ, 奥行き z, 濃さ, 流れ m/s, 上の薄れ, 最低の濃さ)。撃破の線（y −12）の少し下から、カメラが
+        // 下を向いても見える深さ（y −90 くらい）まで、手前（足場の箱の下を隠す）・遊ぶ面のすぐ奥・奥の森の下へ重ねる。上の縁は広く
+        // 薄れて上の霧の板（谷・森の霧）へつながり、雑音の薄い所も最低の濃さまで埋めて切れ目を作らない。
+        private static readonly (string Name, Vector2 Center, Vector2 Size, float Z, float Density, Vector2 Drift, float TopFade, float Fill)[] DeepFogLayers =
+        {
+            ("FogDeepFront", new Vector2(0f, -52f), new Vector2(240f, 78f), -5.5f, 1.3f, new Vector2(0.3f, 0.02f), 0.14f, 0.55f),
+            ("FogDeepBehind", new Vector2(0f, -46.5f), new Vector2(280f, 91f), 5.2f, 1.4f, new Vector2(-0.25f, 0.03f), 0.32f, 0.7f),
+            ("FogDeepForestNear", new Vector2(0f, -42f), new Vector2(330f, 84f), 18f, 1.5f, new Vector2(0.22f, 0.02f), 0.4f, 0.8f),
+            ("FogDeepForestFar", new Vector2(0f, -44f), new Vector2(420f, 100f), 42f, 1.6f, new Vector2(-0.2f, 0.02f), 0.45f, 0.85f),
+            ("FogDeepForestBack", new Vector2(0f, -40f), new Vector2(520f, 110f), 74f, 1.7f, new Vector2(0.18f, 0.02f), 0.45f, 0.9f),
+        };
+
+        // 霧の海の色（上は月明かりの薄紫、下ほど夜の霧の暗い紫へ。不透明に近い）。
+        private static readonly Color DeepFogColor = new Color(0.5f, 0.45f, 0.62f, 0.94f);
+        private static readonly Color DeepFogLowColor = new Color(0.3f, 0.27f, 0.4f, 1f);
+
         // 霧の色（月明かりの薄紫）と、地面の近くの色（青白い緑。怪しい空気）。
         private static readonly Color FogColor = new Color(0.56f, 0.5f, 0.68f, 0.62f);
         private static readonly Color FogLowColor = new Color(0.44f, 0.58f, 0.5f, 1f);
@@ -358,13 +375,38 @@ namespace Airerage.Editor.Stages
                     m.SetFloat("_NoiseScale", layer.Z > 10f ? 0.045f : 0.09f);
                     m.SetVector("_Drift", new Vector4(layer.Drift.x, layer.Drift.y, 0f, 0f));
                     m.SetFloat("_TopFade", 0.75f);
-                    m.SetFloat("_BottomFade", layer.Z < 0f ? 0f : 0.04f);
+                    // 下の縁は、前は手前の 2 枚（z < 0）がぼかさず、ほかもごく狭くしかぼかさなかったので、ステージの外の深い霧の上に
+                    // 固い横の線が見えた（2026-12-03）。どの板も下の半分近くを使って薄れさせ、下の深い霧（DeepFogLayers）へ溶かす。
+                    m.SetFloat("_BottomFade", 0.45f);
                     m.SetFloat("_EdgeFade", 0.1f);
                     m.SetFloat("_Seed", index + 1);
                 }, PropFolder);
                 GameObject sheet = decor.Quad(layer.Name, new Vector3(layer.Center.x, layer.Center.y, layer.Z), layer.Size, material);
                 sheet.transform.SetParent(root, true);
                 sheet.GetComponent<Renderer>().receiveShadows = false;
+            }
+            for (int i = 0; i < DeepFogLayers.Length; i++)
+            {
+                var layer = DeepFogLayers[i];
+                int index = FogLayers.Length + i;
+                Material material = SandboxWireSceneBuilder.LoadOrCreateShaderMaterial(layer.Name, "Airerage/FogSheet", m =>
+                {
+                    m.SetColor("_Color", DeepFogColor);
+                    m.SetColor("_LowColor", DeepFogLowColor);
+                    m.SetFloat("_Density", layer.Density);
+                    m.SetFloat("_NoiseScale", layer.Z > 10f ? 0.035f : 0.06f);
+                    m.SetVector("_Drift", new Vector4(layer.Drift.x, layer.Drift.y, 0f, 0f));
+                    m.SetFloat("_TopFade", layer.TopFade);
+                    m.SetFloat("_BottomFade", 0f);
+                    m.SetFloat("_EdgeFade", 0.06f);
+                    m.SetFloat("_Seed", index + 1);
+                    m.SetFloat("_Fill", layer.Fill);
+                }, PropFolder);
+                GameObject sheet = decor.Quad(layer.Name, new Vector3(layer.Center.x, layer.Center.y, layer.Z), layer.Size, material);
+                sheet.transform.SetParent(root, true);
+                Renderer renderer = sheet.GetComponent<Renderer>();
+                renderer.receiveShadows = false;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
             // 赤い満月から差す、ごく薄い光の筋（右上から左下へ。足し合わせて描く）。
@@ -808,7 +850,9 @@ namespace Airerage.Editor.Stages
                 bool pine = model.StartsWith("tree_pine");
                 Put(model, decor.Range(-88f, 88f), ForestGround, decor.Range(ForestNear, ForestFar), decor.Range(2.2f, 4f), decor.Range(0f, 360f), pine ? ForestTint : PropTint * 0.6f);
             }
-            decor.Box("ForestFloor", new Vector3(0f, ForestGround - 0.5f, (ForestNear + ForestFar) * 0.5f + 2f), new Vector3(190f, 1f, ForestFar - ForestNear + 12f),
+            // 2026-12-03: 前は厚さ 1m の板で、下の霧の上に板の切り口が浮いて見えた。森の台地の崖として下（y −60）まで続け、横も霧の板と
+            // 同じくらい広くする（左右の端が見えない）。崖の下の方は手前の深い霧（FogDeepBehind）に溶ける。
+            decor.Box("ForestFloor", new Vector3(0f, ForestGround - 30f, (ForestNear + ForestFar) * 0.5f + 2f), new Vector3(260f, 60f, ForestFar - ForestNear + 12f),
                 TerrainSculpt.GroundMaterial(decor, "ForestFloorGround", new Color(0.08f, 0.06f, 0.09f), TerrainSculpt.Photos.Soil,
                     new Color(0.09f, 0.07f, 0.09f), TerrainSculpt.Photos.Soil, 0.2f));
         }
@@ -842,8 +886,8 @@ namespace Airerage.Editor.Stages
             Scarecrow(decor, 30.2f, 6.6f, 8f, true);
             Scarecrow(decor, 42.4f, 6.6f, -12f, false);
             decor.Box("Barn", new Vector3(45f, 6f, 4f), new Vector3(6f, 12f, 6f), decor.Lit("Barn", new Color(0.4f, 0.1f, 0.1f)));
-            // 谷の奥（底のない暗がり）と、遠くの森。
-            decor.Box("AbyssBack", new Vector3(0f, -20f, 8f), new Vector3(140f, 24f, 12f), abyss);
+            // 谷の奥は霧で埋める（2026-12-03 の要望: 霧がステージの下で切れて見える。前の暗い箱〈AbyssBack。x ±70・上の面 y −8〉は、
+            // 左右の端と上の縁が霧の中に固い線で見えたので消した。下の深い霧 DeepFogLayers が奥の森まで続く）。
             // 丘の下の洞窟（2026-11-20 の要望: 納骨堂の下の通路を洞窟のような見た目に）: 奥のごつごつした岩壁、天井から垂れる鍾乳石と
             // 床から伸びる石筍、転がる岩、ぼんやり光る茸。ろうそくと骨はそのまま。
             Cave(decor, abyss);

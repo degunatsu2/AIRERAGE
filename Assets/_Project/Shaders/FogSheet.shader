@@ -14,6 +14,7 @@ Shader "Airerage/FogSheet"
         _BottomFade ("Bottom fade (0-1 of height)", Range(0.0, 0.5)) = 0.05
         _EdgeFade ("Side fade (0-1 of width)", Range(0.01, 0.5)) = 0.12
         _Seed ("Seed", Float) = 0
+        _Fill ("Minimum density (0 = only the noise)", Range(0, 1)) = 0
     }
 
     SubShader
@@ -43,6 +44,7 @@ Shader "Airerage/FogSheet"
                 half _BottomFade;
                 half _EdgeFade;
                 float _Seed;
+                half _Fill;
             CBUFFER_END
 
             struct Attributes
@@ -109,6 +111,8 @@ Shader "Airerage/FogSheet"
                 float body = Fbm(p + warp * 1.6 - drift, 5);
                 float wisps = Fbm(float2(p.x * 1.8, p.y * 3.2) - drift * float2(1.6, 0.6) + warp, 4);
                 half density = saturate((body * 0.68 + wisps * 0.32 - 0.36) * 2.4);
+                // 切れ目のない霧の海（ステージの下を覆う霧。2026-12-03）は、雑音の薄い所も _Fill までは埋める。
+                density = _Fill + (1.0 - _Fill) * density;
                 half vertical = smoothstep(0.0, max(_BottomFade, 1e-3), input.uv.y) * (1.0 - smoothstep(1.0 - _TopFade, 1.0, input.uv.y));
                 half sides = smoothstep(0.0, _EdgeFade, input.uv.x) * smoothstep(0.0, _EdgeFade, 1.0 - input.uv.x);
                 half alpha = saturate(density * vertical * sides * _Density) * _Color.a;

@@ -25,9 +25,10 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _BottomFade: 0.04
+    - _BottomFade: 0.45
     - _Density: 1
     - _EdgeFade: 0.1
+    - _Fill: 0
     - _NoiseScale: 0.045
     - _Seed: 8
     - _TopFade: 0.75
