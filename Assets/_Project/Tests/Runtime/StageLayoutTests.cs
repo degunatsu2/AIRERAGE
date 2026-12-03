@@ -1009,6 +1009,22 @@ namespace Airerage.Runtime.Tests
                 penguin.GetPenguin(0, 0, out System.Numerics.Vector2 at, out _, out _, out _, out _);
                 Assert.That(_zones.Any(z => z.Kind == StageZoneKind.Ice && z.MinX <= at.X && at.X <= z.MaxX), Is.True, $"{penguin} が氷の上にいない");
             }
+            // 2026-12-03 の要望: 2 羽の持ち場は氷の左半分と右半分（どの種でも、体が氷の真ん中を越えない）。
+            StageZone ice = _zones.Single(z => z.Kind == StageZoneKind.Ice);
+            float middle = (ice.MinX + ice.MaxX) * 0.5f;
+            StageTrap[] penguins = _traps.Where(t => t.Kind == StageTrapKind.Penguin).OrderBy(t => t.Muzzle.X).ToArray();
+            for (int seed = 0; seed < 4; seed++)
+            {
+                for (int tick = 0; tick < 60 * 180; tick += 7)
+                {
+                    penguins[0].GetPenguin(tick, seed, out System.Numerics.Vector2 west, out _, out _, out _, out _);
+                    penguins[1].GetPenguin(tick, seed, out System.Numerics.Vector2 east, out _, out _, out _, out _);
+                    Assert.That(west.X + penguins[0].HalfSize.X, Is.LessThanOrEqualTo(middle), $"左のペンギンが右半分に入った（種 {seed}・ティック {tick}）");
+                    Assert.That(east.X - penguins[1].HalfSize.X, Is.GreaterThanOrEqualTo(middle), $"右のペンギンが左半分に入った（種 {seed}・ティック {tick}）");
+                    Assert.That(west.X - penguins[0].HalfSize.X, Is.GreaterThanOrEqualTo(ice.MinX), $"左のペンギンが氷の外に出た（種 {seed}・ティック {tick}）");
+                    Assert.That(east.X + penguins[1].HalfSize.X, Is.LessThanOrEqualTo(ice.MaxX), $"右のペンギンが氷の外に出た（種 {seed}・ティック {tick}）");
+                }
+            }
             // 水中トンネルは床の高さで左右へ通り抜けられ、上の大水槽は入れない。
             for (float x = -17f; x <= 17f; x += 1f)
             {
