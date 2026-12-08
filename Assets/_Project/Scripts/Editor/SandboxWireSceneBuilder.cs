@@ -56,13 +56,20 @@ namespace Airerage.Editor
             /// <summary>階段の 1 段（StairStep。歩いて乗り越える）。</summary>
             public readonly bool Step;
 
-            public TerrainBox(string name, float minX, float minY, float maxX, float maxY, bool attachable = false, bool step = false)
+            /// <summary>
+            /// ワイヤーが刺さる箱の正面にオレンジの縁（AttachableGlow）を付けるか。箱の見た目を外して形の違う飾りで描くステージ（からくり屋敷）は
+            /// 付けない（縁が飾りの形と合わず宙に浮く。刺さるかは照準の LOCK で分かる）。
+            /// </summary>
+            public readonly bool Glow;
+
+            public TerrainBox(string name, float minX, float minY, float maxX, float maxY, bool attachable = false, bool step = false, bool glow = true)
             {
                 Name = name;
                 Min = new Vector2(minX, minY);
                 Max = new Vector2(maxX, maxY);
                 Attachable = attachable;
                 Step = step;
+                Glow = glow;
             }
         }
 
@@ -311,7 +318,7 @@ namespace Airerage.Editor
             var rects = new List<Vector4>();
             foreach (TerrainBox box in boxes)
             {
-                if (!box.Attachable)
+                if (!box.Attachable || !box.Glow)
                 {
                     continue;
                 }

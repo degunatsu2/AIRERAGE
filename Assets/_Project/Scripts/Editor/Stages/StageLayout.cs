@@ -39,6 +39,12 @@ namespace Airerage.Editor.Stages
 
         /// <summary>大きいアンカー（位置とエイムアシストの半径。ユーザーの要望、2026-10-26。なくてもよい）。</summary>
         public (Vector2 Position, float Radius)[] BigAnchors = new (Vector2, float)[0];
+
+        /// <summary>
+        /// フックだけが掛かる輪郭（閉じた線。WireHookOutline。人は通り抜け、ワイヤーはどちらの側からも掛かる。遊ぶ面の奥の物の形。
+        /// からくり屋敷の屋根。2026-12-08 の要望。なくてもよい）。
+        /// </summary>
+        public Vector2[][] HookOutlines = new Vector2[0][];
         public (Vector2 Position, int Value)[] Coins;
         public Vector2[] Jackpots;
         public Vector2[] Banks;

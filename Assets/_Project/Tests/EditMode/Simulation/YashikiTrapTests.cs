@@ -213,6 +213,46 @@ namespace Airerage.Core.Tests.Simulation
         }
 
         [Test]
+        public void AWire_HooksTheDummy_FollowsItsSwing_AndLetsGoWhenItBreaks()
+        {
+            // 2026-12-08 の要望: 木人にもワイヤーがつながる（揺れる体の真ん中が動くアンカー。折れたら外れる）。
+            SimWorld world = World(new[] { Dummy() }, new Vector3(-7f, Ground + 0.91f, 0f));
+            var fire = new[] { PlayerInput.FromAxes(1f, 0f, InputButtons.Wire) };
+            var hold = new[] { new PlayerInput(0, 0, InputButtons.Wire) };
+            for (int t = 0; t < 30 && world.GetState(0).Wire.Phase != Core.Wire.WirePhase.Attached; t++)
+            {
+                world.Step(fire);
+            }
+            CharacterState attached = world.GetState(0);
+            Assert.That(attached.Wire.Phase, Is.EqualTo(Core.Wire.WirePhase.Attached), "木人にワイヤーがつながらない");
+            Assert.That(attached.Wire.AnchorBody, Is.EqualTo(StageTraps.DonutBody(0, 0)), "木人の体の番号でつながっていない");
+            Vector2 rest = world.Traps[0].DummyRestCenter;
+            Assert.That(attached.Wire.Anchor.X, Is.EqualTo(rest.X).Within(0.05f));
+            Assert.That(attached.Wire.Anchor.Y, Is.EqualTo(rest.Y).Within(0.05f));
+
+            // 揺らすと、接続点が体の真ん中について動く。
+            Assert.That(Strike(world, 0, 0, 101, new Vector2(13f, 5f)), Is.True);
+            float moved = 0f;
+            for (int t = 0; t < 30 && world.GetState(0).Wire.Phase == Core.Wire.WirePhase.Attached; t++)
+            {
+                world.Step(hold);
+                Vector2 center = world.Traps[0].DummyCenterAt(world.Stage.DummyOf(0).Angle);
+                CharacterState state = world.GetState(0);
+                moved = MathF.Max(moved, MathF.Abs(state.Wire.Anchor.X - rest.X));
+                Assert.That(Vector2.Distance(new Vector2(state.Wire.Anchor.X, state.Wire.Anchor.Y), center), Is.LessThan(0.35f),
+                    "接続点が揺れる木人から離れた");
+            }
+            Assert.That(moved, Is.GreaterThan(0.1f), "接続点が木人の揺れについて動かない");
+
+            // 折れたら外れる（飛ぶ木人に引きずられない）。
+            Strike(world, 0, 0, 7, new Vector2(26f, 14f), damage: 9);
+            world.Step(hold);
+            Assert.That(world.Stage.DummyOf(0).Broken, Is.True);
+            Assert.That(world.GetState(0).Wire.Phase, Is.Not.EqualTo(Core.Wire.WirePhase.Attached), "折れた木人にワイヤーがつながったまま");
+            Assert.That(world.GetState(0).Wire.LastReleaseReason, Is.EqualTo(Core.Wire.WireReleaseReason.AnchorGone));
+        }
+
+        [Test]
         public void TheDummyState_RollsBackAndIsInTheChecksum()
         {
             SimWorld world = World(new[] { Dummy() }, new Vector3(-30f, 1f, 0f));

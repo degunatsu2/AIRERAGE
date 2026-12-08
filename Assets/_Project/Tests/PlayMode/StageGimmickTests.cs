@@ -83,8 +83,9 @@ namespace Airerage.PlayMode.Tests
                     }
                 }
                 var glow = UnityEngine.Object.FindFirstObjectByType<AttachableGlow>();
-                // ワイヤーが刺さる地形のないステージ（からくり屋敷。2026-12-08 の要望で足場は地面・縁側・太鼓橋だけ、ワイヤーはアンカーへ）は光らない。
-                if (UnityEngine.Object.FindObjectsByType<WireAttachable>(FindObjectsSortMode.None).Length == 0)
+                // からくり屋敷は地形がどれも刺さるが、箱の見た目を外して形の違う飾りで描くので、オレンジの縁を付けない（縁が飾りの形と合わず宙に浮く。
+                // 刺さるかは照準の LOCK で分かる。2026-12-08 の要望）。刺さる地形のないステージも光らない。
+                if (stage.SceneName == "Stage_Yashiki" || UnityEngine.Object.FindObjectsByType<WireAttachable>(FindObjectsSortMode.None).Length == 0)
                 {
                     Assert.That(glow == null || glow.BoxCount == 0, Is.True, $"{stage.DisplayName} にワイヤーが刺さる足場がないのに光っている");
                     continue;

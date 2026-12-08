@@ -195,12 +195,17 @@ namespace Airerage.Core.Wire
         }
 
         /// <summary>
-        /// ワイヤーのフックの当たり（置かれた物を含む地形なら WorldCollision.RaycastHook。わたがしの足場とクリーム）。
+        /// ワイヤーのフックの当たり（置かれた物を含む地形なら WorldCollision.RaycastHook。わたがしの足場とクリーム。地形のフックだけが
+        /// 掛かる線 BoxTerrain.HookLine も）。
         /// </summary>
         public static bool CastHook(ICollisionQuery collision, Vector3 origin, Vector3 direction, float maxDistance, out CastHit hit)
         {
-            return collision is WorldCollision world
-                ? world.RaycastHook(origin, direction, maxDistance, out hit)
+            if (collision is WorldCollision world)
+            {
+                return world.RaycastHook(origin, direction, maxDistance, out hit);
+            }
+            return collision is BoxTerrain terrain
+                ? terrain.RaycastHook(origin, direction, maxDistance, out hit)
                 : collision.Raycast(origin, direction, maxDistance, out hit);
         }
 

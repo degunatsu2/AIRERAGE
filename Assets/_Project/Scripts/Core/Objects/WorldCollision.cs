@@ -181,7 +181,7 @@ namespace Airerage.Core.Objects
 
         /// <summary>
         /// ワイヤーのフックの当たり: 地形と、わたがしの足場（つながらない）。地形の当たった点にクリームが張り付いていれば、その味で
-        /// つながるかを決める（後から張り付いたものが優先）。
+        /// つながるかを決める（後から張り付いたものが優先）。地形のフックだけが掛かる線（BoxTerrain.HookLine）にも掛かる。
         /// </summary>
         public bool RaycastHook(Vector3 origin, Vector3 direction, float maxDistance, out CastHit hit)
         {
@@ -197,6 +197,12 @@ namespace Airerage.Core.Objects
                         hit.Attachable = item.Variant == (byte)CreamFlavor.Orange;
                     }
                 }
+            }
+            // 動かない地形のフックだけが掛かる線（からくり屋敷の屋根の輪郭）。
+            if (_terrain is BoxTerrain terrain && terrain.RaycastHookLines(origin, direction, found ? hit.Distance : maxDistance, out CastHit line))
+            {
+                hit = line;
+                found = true;
             }
             foreach (WorldObject item in _hookObjects)
             {

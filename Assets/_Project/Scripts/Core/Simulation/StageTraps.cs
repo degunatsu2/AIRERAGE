@@ -427,10 +427,11 @@ namespace Airerage.Core.Simulation
         }
 
         /// <summary>
-        /// ティック tick の初めに、出ているドーナツの真ん中と、飛んでいる鳥のアクセサリをアンカーポイントにする（動く足場のアンカーの後に
-        /// 足す。次のティックの SetPlatforms で消える）。ワイヤーの接続先の番号は DonutBodyBase から（仕掛けの番号 × MaxDonuts + 番号）。
+        /// ティック tick の初めに、出ているドーナツの真ん中と、飛んでいる鳥のアクセサリと、立っている木人の体の真ん中をアンカーポイントに
+        /// する（動く足場のアンカーの後に足す。次のティックの SetPlatforms で消える）。ワイヤーの接続先の番号は DonutBodyBase から
+        /// （仕掛けの番号 × MaxDonuts + 番号。木人は番号 0）。stage は木人の揺れ（null なら木人は足さない）。
         /// </summary>
-        public static void AddAnchors(Objects.WorldCollision collision, IReadOnlyList<StageTrap> traps, int tick, int seed)
+        public static void AddAnchors(Objects.WorldCollision collision, IReadOnlyList<StageTrap> traps, StageState stage, int tick, int seed)
         {
             if (traps == null || collision == null)
             {
@@ -439,6 +440,14 @@ namespace Airerage.Core.Simulation
             for (int i = 0; i < traps.Count; i++)
             {
                 StageTrap trap = traps[i];
+                if (trap.Kind == StageTrapKind.WoodenDummy)
+                {
+                    if (stage != null && TryGetDummyAnchor(trap, stage.DummyOf(i), out Vector2 body))
+                    {
+                        collision.AddMovingAnchor(new Vector3(body.X, body.Y, 0f), trap.HalfSize.Y, DonutBody(i, 0));
+                    }
+                    continue;
+                }
                 for (int slot = 0; slot < trap.CarrierSlots; slot++)
                 {
                     if (trap.TryGetCarrier(tick, seed, slot, out _, out Vector2 carrier))
@@ -457,10 +466,11 @@ namespace Airerage.Core.Simulation
 
         /// <summary>
         /// ティック tick の初めに、ドーナツにつないだワイヤーの接続点を、ドーナツの動いた分だけ動かす。ドーナツが消えた・ステージの外
-        /// （bounds）へ出たら、ワイヤーを外す（つないだまま外へ引きずり出されない）。
+        /// （bounds）へ出たら、ワイヤーを外す（つないだまま外へ引きずり出されない）。木人につないだワイヤーの接続点は、揺れる体の真ん中に
+        /// 合わせる（折れたら外す）。
         /// </summary>
-        public static void CarryWires(IReadOnlyList<StageTrap> traps, List<CharacterState> states, IReadOnlyList<CharacterConfig> configs, int tick,
-            int seed, StageBounds? bounds)
+        public static void CarryWires(IReadOnlyList<StageTrap> traps, StageState stage, List<CharacterState> states, IReadOnlyList<CharacterConfig> configs,
+            int tick, int seed, StageBounds? bounds)
         {
             if (traps == null)
             {
@@ -476,6 +486,21 @@ namespace Airerage.Core.Simulation
                 int body = state.Wire.AnchorBody - DonutBodyBase;
                 int index = body / StageTrap.MaxDonuts;
                 int slot = body % StageTrap.MaxDonuts;
+                if (index < traps.Count && traps[index].Kind == StageTrapKind.WoodenDummy)
+                {
+                    if (stage == null || slot != 0 || !TryGetDummyAnchor(traps[index], stage.DummyOf(index), out Vector2 center))
+                    {
+                        Wire.WireController.Release(ref state, Wire.WireReleaseReason.AnchorGone, configs[c].Wire);
+                    }
+                    else
+                    {
+                        var shift = new Vector3(center.X - state.Wire.Anchor.X, center.Y - state.Wire.Anchor.Y, 0f);
+                        state.Wire.Anchor += shift;
+                        state.Wire.HookPosition += shift;
+                    }
+                    states[c] = state;
+                    continue;
+                }
                 Vector2 now = Vector2.Zero;
                 int age = 0;
                 bool alive = index < traps.Count && slot < traps[index].CarrierSlots && traps[index].TryGetCarrier(tick, seed, slot, out age, out now);

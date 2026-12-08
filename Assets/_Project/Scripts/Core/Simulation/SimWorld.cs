@@ -387,11 +387,11 @@ namespace Airerage.Core.Simulation
             // 動く足場と扉: このティックの位置の当たりを作り、動いた分だけ乗っている人とつないだワイヤーを運ぶ。
             _collision.SetPlatforms(_platforms, _stage, Tick);
             // ドーナツ（キッチンのドーナツフライヤー）の真ん中もアンカーにし、つないだワイヤーを運ぶ（2026-11-24）。
-            StageTraps.AddAnchors(_collision, _traps, Tick, Rules.Seed);
+            StageTraps.AddAnchors(_collision, _traps, _stage, Tick, Rules.Seed);
             // THIEF が写して置いたプラズマ球の真ん中のアンカー（つなぐと電気を帯びたワイヤー。2026-11-25 の要望）。
             ThiefRules.AddPlacedAnchors(_collision, Zones, _objects);
             StagePlatforms.Carry(_platforms, _stage, _states, _tickConfigs, Tick);
-            StageTraps.CarryWires(_traps, _states, _tickConfigs, Tick, Rules.Seed, Bounds);
+            StageTraps.CarryWires(_traps, _stage, _states, _tickConfigs, Tick, Rules.Seed, Bounds);
             for (int i = 0; i < _states.Count; i++)
             {
                 CharacterState state = _states[i];

@@ -103,6 +103,20 @@ namespace Airerage.Core.Simulation
         }
 
         /// <summary>
+        /// 木人 trap のワイヤーのアンカー（立っている間の、揺れる体の真ん中。折れている間はない。2026-12-08 の要望で木人にもつながる）。
+        /// </summary>
+        public static bool TryGetDummyAnchor(StageTrap trap, DummyState dummy, out Vector2 center)
+        {
+            if (trap.Kind != StageTrapKind.WoodenDummy || dummy.Broken)
+            {
+                center = Vector2.Zero;
+                return false;
+            }
+            center = trap.DummyCenterAt(dummy.Angle);
+            return true;
+        }
+
+        /// <summary>
         /// 木人をティック tick（進めた後のティック）に進める: 立っている木人は揺れて、触れた人を弾き返す。折れた木人は飛んで、速い間は触れた人と
         /// ほかの木人に攻撃を当てる（人への命中は hits に足す。HitResolver が当てる）。折れてから RepairTicks で直る。
         /// </summary>
