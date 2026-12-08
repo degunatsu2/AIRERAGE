@@ -71,7 +71,7 @@ namespace Airerage.Runtime.Tests
             { "Stage_Forest", new[] { StageZoneKind.Water } },
             // 2026-12-02 の要望で、水族館の噴き出す装置（発射台）を消し、歩くペンギンとアシカのビーチボールを仕掛け（StageTrap）にした。
             { "Stage_Aquarium", new[] { StageZoneKind.Water, StageZoneKind.Bumper, StageZoneKind.Ice, StageZoneKind.Gust } },
-            { "Stage_Yashiki", new[] { StageZoneKind.Ladder, StageZoneKind.Warp, StageZoneKind.Launcher, StageZoneKind.Water } },
+            { "Stage_Yashiki", new[] { StageZoneKind.Launcher, StageZoneKind.Water } },
         };
 
         // ユーザーの要望で消したギミック（2026-10-26）。残っていたら失敗する。
@@ -84,6 +84,7 @@ namespace Airerage.Runtime.Tests
             { "Stage_Stadium", new[] { StageZoneKind.Gust, StageZoneKind.Bumper } },
             { "Stage_Wharf", new[] { StageZoneKind.Gust, StageZoneKind.Bumper } },
             { "Stage_Aquarium", new[] { StageZoneKind.Launcher } },
+            { "Stage_Yashiki", new[] { StageZoneKind.Ladder, StageZoneKind.Warp, StageZoneKind.JumpPad, StageZoneKind.BoostRing } },
         };
 
         private static readonly NVector3 CharacterHalf = new NVector3(0.4f, 0.9f, 0.4f);
@@ -578,9 +579,10 @@ namespace Airerage.Runtime.Tests
                     Assert.That(_zones.Any(z => z.Kind == kind), Is.False, $"{stage} に消したはずのギミック {kind} がある");
                 }
             }
-            if (stage == "Stage_Forest")
+            if (stage == "Stage_Forest" || stage == "Stage_Yashiki")
             {
                 // 秋の森は、川のほかのギミックを消し、巨大な木とロープウェイと森の動物にした（2026-12-02 の要望。Forest_* のテスト）。
+                // からくり屋敷は、鹿威しのほかのギミックと地面のほかの足場を消し、木人・鯉・太鼓橋・縁側にした（2026-12-08 の要望。Yashiki_* のテスト）。
                 Assert.That(Object.FindObjectsByType<Airerage.Runtime.Presentation.StageZoneView>(FindObjectsSortMode.None).Length, Is.EqualTo(_zones.Count),
                     "見た目のないギミックがある");
                 return;
@@ -994,6 +996,53 @@ namespace Airerage.Runtime.Tests
             Assert.That(_terrain.IsOverlapping(new NVector3(30f, -9f, 0f), CharacterHalf), Is.True, "右の地面の下を通れる");
             Assert.That(_terrain.IsOverlapping(new NVector3(-55f, -3f, 0f), CharacterHalf), Is.False, "左の崖の外に地面がある");
             Assert.That(_terrain.IsOverlapping(new NVector3(55f, -3f, 0f), CharacterHalf), Is.False, "右の崖の外に地面がある");
+        }
+
+        [Test]
+        public void Yashiki_HasTheDummies_TheKoi_TheStrongShishiOdoshi_AndNoOtherFootholds()
+        {
+            // 2026-12-08 の要望: 鹿威しのほかのギミック・物と、地面のほかの足場を消し、右に木人 3 つの訓練場、左の池に太鼓橋と跳ねる鯉、
+            // 真ん中に屋敷の縁側。鹿威しの跳ね飛ばしは 2 倍。
+            Open("Stage_Yashiki");
+            StageTrap[] dummies = _traps.Where(t => t.Kind == StageTrapKind.WoodenDummy).OrderBy(t => t.Muzzle.X).ToArray();
+            Assert.That(dummies.Length, Is.EqualTo(3), "木人が 3 つない");
+            Assert.That(dummies.All(d => d.Muzzle.X > 23f), Is.True, "木人が右の訓練場にない");
+            Assert.That(_traps.Count(t => t.Kind == StageTrapKind.Koi), Is.EqualTo(1), "跳ねる鯉がいない");
+            Assert.That(_traps.Count, Is.EqualTo(4), "木人と鯉のほかの仕掛けがある");
+            StageZone shishi = _zones.Single(z => z.Kind == StageZoneKind.Launcher);
+            Assert.That(shishi.Power, Is.EqualTo(44f), "鹿威しの跳ね飛ばしが 2 倍（44）でない");
+            Assert.That(_zones.Select(z => z.Kind).Distinct().OrderBy(k => k).ToArray(), Is.EqualTo(new[] { StageZoneKind.Water, StageZoneKind.Launcher }.OrderBy(k => k).ToArray()),
+                "鹿威しと池のほかのギミックがある");
+            Assert.That(_platforms, Is.Empty, "動く足場が残っている");
+            // 空中の足場はない（地面・縁側・沓脱石・太鼓橋の段だけ。どれも高さ 3m 以下）。
+            Assert.That(_terrain.Boxes.Where(b => b.Max.Y > 3f && b.Max.X - b.Min.X > 1.5f), Is.Empty, "地面のほかの高い足場が残っている");
+        }
+
+        [Test]
+        public void Yashiki_WalkingRight_CrossesTheTaikobashi_AndStepsUpOntoTheEngawa()
+        {
+            // 太鼓橋は段（乗り越えられる段）を並べた丸い橋。池の左の岸から右へ歩くと、橋を越えて沓脱石から縁側へ上がる（池に落ちない）。
+            Open("Stage_Yashiki");
+            SimWorld world = World(new List<StageZone>(), new NVector3(-33.5f, CharacterHalf.Y + 0.01f, 0f));
+            float highest = float.MinValue;
+            float lowest = float.MaxValue;
+            for (int i = 0; i < 240; i++)
+            {
+                Step(world, 1, PlayerInput.FromAxes(1f, 0f, InputButtons.None));
+                CharacterState state = world.GetState(0);
+                if (state.Position.X > -32f && state.Position.X < -18f)
+                {
+                    highest = Mathf.Max(highest, state.Position.Y - CharacterHalf.Y);
+                    lowest = Mathf.Min(lowest, state.Position.Y - CharacterHalf.Y);
+                }
+            }
+            CharacterState end = world.GetState(0);
+            Assert.That(highest, Is.GreaterThan(1.8f), "太鼓橋の上を通らなかった");
+            Assert.That(lowest, Is.GreaterThan(-0.3f), "池に落ちた（橋を渡れない）");
+            Assert.That(end.Position.X, Is.GreaterThan(-10f), "縁側まで歩けない（橋か沓脱石で止まった）");
+            Assert.That(end.Grounded, Is.True);
+            Assert.That(end.Position.Y - CharacterHalf.Y, Is.EqualTo(0.75f).Within(0.05f), "縁側の上にいない");
+            Assert.That(end.Combat.Falls, Is.EqualTo(0));
         }
 
         [Test]
