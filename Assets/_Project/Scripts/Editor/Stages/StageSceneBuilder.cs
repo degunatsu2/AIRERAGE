@@ -297,6 +297,21 @@ namespace Airerage.Editor.Stages
                     AquariumAnimals.CreateSeaLion(go.transform, authoring, spec, decor, lineMaterial);
                     continue;
                 }
+                if (spec.Kind == StageTrapKind.WoodenDummy)
+                {
+                    // からくり屋敷の木人（2026-12-08）。見た目と揺れ・折れて飛ぶ体は WoodenDummyView。
+                    authoring.ConfigureWoodenDummy(spec.BodySize, spec.Knockback, spec.PeriodSeconds);
+                    YashikiProps.CreateWoodenDummy(go.transform, spec, decor);
+                    continue;
+                }
+                if (spec.Kind == StageTrapKind.Koi)
+                {
+                    // からくり屋敷の池で跳ねる鯉（2026-12-08）。見た目と動きは KoiLeapView。
+                    authoring.ConfigureKoi(spec.KoiEast, spec.Apex, spec.BodySize, spec.PhaseSeconds, spec.RespawnMinSeconds, spec.RespawnMaxSeconds,
+                        spec.WarnSeconds, spec.FlightSeconds, spec.Power, spec.Knockback);
+                    YashikiProps.CreateKoi(go.transform, spec, decor, lineMaterial);
+                    continue;
+                }
                 var view = go.AddComponent<StageTrapView>();
                 if (spec.Kind == StageTrapKind.Tripwire)
                 {

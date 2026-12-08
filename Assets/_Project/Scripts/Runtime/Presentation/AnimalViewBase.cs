@@ -20,6 +20,7 @@ namespace Airerage.Runtime.Presentation
         private float _tickChangedAt;
         private IReadOnlyList<StageTrap> _indexedIn;
         private StageTrap _live;
+        private int _liveIndex = -1;
 
         /// <summary>撮影などで、時計を外から決める（負なら使わない。ティック）。</summary>
         public int ForcedTick { get; set; } = -1;
@@ -137,16 +138,38 @@ namespace Airerage.Runtime.Presentation
             }
             _indexedIn = traps;
             _live = null;
+            _liveIndex = -1;
             for (int i = 0; i < traps.Count; i++)
             {
                 if (_own != null && traps[i].Kind == _own.Kind && traps[i].SameAs(_own))
                 {
                     _live = traps[i];
+                    _liveIndex = i;
                     break;
                 }
             }
             return _live;
         }
+
+        /// <summary>
+        /// 試合中なら、ワールドのステージの状態と、自分の仕掛けの番号（木人の揺れのように状態を持つ仕掛けの表示）。試合でなければ false。
+        /// </summary>
+        protected bool LiveStage(out StageState stage, out int index)
+        {
+            FindFeed();
+            stage = null;
+            index = -1;
+            if (_feed == null || _feed.CharacterCount <= 0 || _feed.Traps == null || _feed.Stage == null || Live(_feed.Traps) == null)
+            {
+                return false;
+            }
+            stage = _feed.Stage;
+            index = _liveIndex;
+            return index >= 0;
+        }
+
+        /// <summary>試合中か（効果音を鳴らすか）。</summary>
+        protected bool InMatch => _feed != null && _feed.CharacterCount > 0 && ForcedTick < 0;
 
         private void FindFeed()
         {

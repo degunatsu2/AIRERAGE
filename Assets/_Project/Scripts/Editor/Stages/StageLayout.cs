@@ -575,6 +575,12 @@ namespace Airerage.Editor.Stages
         public float FlightSeconds;
         public float BounceSeconds;
 
+        // からくり屋敷の木人（体は BodySize、折れる吹き飛びは Knockback、直るまでは PeriodSeconds。2026-12-08）と鯉（体は BodySize、
+        // 最初の出番は PhaseSeconds、間隔は RespawnMinSeconds〜RespawnMaxSeconds、予告は WarnSeconds、跳ねる長さは FlightSeconds）。
+        public float Yaw;
+        public Vector2 KoiEast;
+        public float Apex;
+
         private TrapSpec(string name, StageTrapKind kind, Vector2 center)
         {
             Name = name;
@@ -725,6 +731,44 @@ namespace Airerage.Editor.Stages
                 WarnSeconds = warn,
                 FlightSeconds = flight,
                 BounceSeconds = bounce,
+            };
+        }
+
+        /// <summary>
+        /// 木人（根元 foot。体の大きさ bodySize〈幅は腕の届く所まで〉、吹き飛びが breakKnockback m/s 以上の攻撃で折れて、repair 秒で直る。
+        /// yaw は正面の向き〈見た目だけ。0 で腕が手前〉）。物体は根元に置く。
+        /// </summary>
+        public static TrapSpec WoodenDummy(string name, Vector2 foot, Vector2 bodySize, float breakKnockback, float repair, float yaw)
+        {
+            return new TrapSpec(name, StageTrapKind.WoodenDummy, foot)
+            {
+                BodySize = bodySize,
+                Knockback = breakKnockback,
+                PeriodSeconds = repair,
+                Yaw = yaw,
+            };
+        }
+
+        /// <summary>
+        /// 池で跳ねる鯉（水面の 2 点 west・east の間のどこか〈出番ごとに種で選ぶ〉から、水面より apex m 上まで跳ねる。体の大きさ bodySize。
+        /// 最初の出番は first 秒、間隔は min〜max 秒のランダム、予告 warn 秒・跳ねる leap 秒。当たったら power 枚のコインと吹き飛び knockback）。
+        /// 物体は west に置く。
+        /// </summary>
+        public static TrapSpec Koi(string name, Vector2 west, Vector2 east, float apex, Vector2 bodySize, float first, float min, float max, float warn,
+            float leap, int power, float knockback)
+        {
+            return new TrapSpec(name, StageTrapKind.Koi, west)
+            {
+                KoiEast = east,
+                Apex = apex,
+                BodySize = bodySize,
+                PhaseSeconds = first,
+                RespawnMinSeconds = min,
+                RespawnMaxSeconds = max,
+                WarnSeconds = warn,
+                FlightSeconds = leap,
+                Power = power,
+                Knockback = knockback,
             };
         }
 

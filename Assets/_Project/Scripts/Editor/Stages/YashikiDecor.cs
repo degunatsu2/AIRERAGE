@@ -1,304 +1,662 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Blob = Airerage.Editor.Stages.ForestFoliage.Blob;
 using Object = UnityEngine.Object;
 
 namespace Airerage.Editor.Stages
 {
     /// <summary>
-    /// からくり屋敷（YashikiStage）の飾り。見た目だけ（当たりはない）。屋敷の断面: 畳（縁の黒い帯）と天井板、奥の障子（夕日を透かす
-    /// 格子と和紙）と襖、柱と鴨居、床の間と掛け軸、押入れの隠し梯子の戸、縁側の板と雨戸の戸袋、瓦の屋根（奥へ上がる斜面に瓦の列と、棟の
-    /// 鬼瓦）、軒の提灯。庭: 鯉の池の鯉（泳いで回る）、苔と白砂の砂紋、飛び石、石灯籠、紅葉（Kenney の Nature Kit の秋の木）、竹垣。
-    /// 竹林: 奥まで何列も続く竹（節つき）。遠景: 夕焼けの山並みと、五重塔のシルエット。
+    /// からくり屋敷（YashikiStage）の飾り。見た目だけ（当たりは YashikiStage の地形）。2026-12-08 の要望で作り直した（docs/16 6.19。調べたことと
+    /// 出典はそこに書く）。地面・縁側・太鼓橋の地形の箱は見た目を外し（当たりは残る）、ここで作り直す:
+    /// - 地面: 庭は苔、屋敷の前は白砂と砂紋、訓練場は踏み固めた土。手前は土の断面。敷地の左右の端は扇の勾配の石垣で、外は堀と土手。
+    /// - 池泉の庭（左）: 護岸の石組み・景石・三尊石・飛石・雪見灯籠（池の縁）・春日灯籠・織部灯籠・縁先手水鉢、黒松の仕立て（雲のような
+    ///   段の枝）と紅葉、築山のツツジの大刈込、奥の建仁寺垣と竹林、泳ぐ鯉、池の縁の杜若。朱塗りの太鼓橋（擬宝珠の高欄）。
+    /// - 書院造の屋敷（真ん中。YashikiMansion.cs）と、右の訓練場の道場（武者窓・切妻の瓦屋根）・巻藁・木刀掛け・太鼓・幟。
+    /// - 遠景: 夕焼けの山並み、築地塀、奥の木立、五重塔。
     /// </summary>
-    internal static class YashikiDecor
+    internal static partial class YashikiDecor
     {
         private const string Stage = "Yashiki";
 
+        /// <summary>地面の手前の面（断面）・敷地の奥（ここから奥は芝の地面）・左右の端（石垣）・断面の下の端。</summary>
+        private const float Front = -6f;
+        private const float Back = 34f;
+        private const float Edge = 50f;
+        private const float Depth = -14f;
+
+        /// <summary>堀の水面・堀の外の土手が上がり始める所（|x|）・石垣と堀を奥へ続ける所。</summary>
+        private const float MoatSurface = -9.2f;
+        private const float MoatOuter = 58f;
+        private const float Far = 140f;
+
         public static void Decorate(StageDecor decor)
         {
-            Interior(decor);
-            Roof(decor);
+            HideTerrain();
+            Ground(decor);
+            Moat(decor);
+            Taikobashi(decor);
             Garden(decor);
-            Bamboo(decor);
+            Mansion(decor);
+            TrainingYard(decor);
             Distance(decor);
         }
 
-        private static void Interior(StageDecor decor)
+        // ---- 共通 ----
+
+        // 地形の箱の見た目を外す（当たりは残る）。StageDressing は見た目のない箱に足場の塊を作らない。
+        private static void HideTerrain()
         {
-            Material tatami = decor.Lit("Tatami", new Color(0.72f, 0.7f, 0.46f));
-            Material heri = decor.Lit("TatamiHeri", new Color(0.08f, 0.08f, 0.09f));
-            Material post = decor.Lit("YashikiPost", new Color(0.32f, 0.2f, 0.12f));
-            Material paper = decor.Unlit("ShojiPaper", new Color(1.05f, 0.82f, 0.58f));
-            Material lattice = decor.Lit("ShojiLattice", new Color(0.36f, 0.24f, 0.14f));
-            Material fusuma = decor.Lit("Fusuma", new Color(0.78f, 0.74f, 0.62f));
-            Material fusumaArt = decor.Lit("FusumaArt", new Color(0.34f, 0.44f, 0.34f));
-            Material plank = decor.Lit("EngawaPlank", new Color(0.48f, 0.34f, 0.22f));
-            plank.SetFloat("_Smoothness", 0.5f);
-            Material scroll = decor.Lit("Kakejiku", new Color(0.86f, 0.82f, 0.7f));
-            Material ink = decor.Lit("KakejikuInk", new Color(0.12f, 0.12f, 0.14f));
-            var b = new TerrainSculpt.BoxBatch(10);
-            const int Tatami = 0, Heri = 1, Post = 2, Paper = 3, Lattice = 4, Fusuma = 5, FusumaArt = 6, Plank = 7, Scroll = 8, Ink = 9;
-            // 畳（1 階・2 階・屋根裏の床の上。縁は黒い帯）。縁側（x -18〜-14）は板張り。
-            (float MinX, float MaxX, float Top)[] floors =
+            var names = new List<string> { "GardenWest", "PondEastBank", "Engawa", "TrainingYard", "KutsunugiWest", "KutsunugiEast" };
+            for (int i = 0; i < YashikiStage.BridgeSteps; i++)
             {
-                (-14f, 30f, YashikiStage.Floor1), (-14f, -0.8f, YashikiStage.Floor2), (0.8f, 16f, YashikiStage.Floor2), (22f, 28f, YashikiStage.Floor2),
-                (-10f, -0.8f, YashikiStage.Floor3), (0.8f, 22f, YashikiStage.Floor3),
-            };
-            foreach (var f in floors)
+                names.Add($"Taikobashi{i:00}");
+            }
+            Transform terrain = GameObject.Find("Terrain").transform;
+            foreach (string name in names)
             {
-                for (float x = f.MinX; x < f.MaxX - 0.2f; x += 1.8f)
+                Transform box = terrain.Find(name);
+                if (box == null)
                 {
-                    float w = Mathf.Min(1.8f, f.MaxX - x);
-                    b.Add(new Vector3(x + w * 0.5f, f.Top + 0.006f, 0f), new Vector3(w - 0.04f, 0.012f, 3.9f), Tatami);
-                    b.Add(new Vector3(x + w - 0.02f, f.Top + 0.008f, 0f), new Vector3(0.06f, 0.014f, 3.9f), Heri);
+                    throw new InvalidOperationException($"からくり屋敷の地形 {name} が見つからない（YashikiStage の地形の名前と合わせる）");
                 }
+                Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
+                Object.DestroyImmediate(box.GetComponent<MeshFilter>());
             }
-            for (float x = -18f; x < -14f; x += 0.25f)
+        }
+
+        private static Transform Group(StageDecor decor, string name)
+        {
+            var group = new GameObject(name).transform;
+            group.SetParent(decor.Root, false);
+            return group;
+        }
+
+        private static GameObject NoShadow(GameObject go)
+        {
+            go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            return go;
+        }
+
+        private static Material Wood(StageDecor decor, string name, Color color, float smoothness)
+        {
+            Material material = decor.Lit(name, color);
+            material.SetFloat("_Smoothness", smoothness);
+            return material;
+        }
+
+        private static Material Metal(StageDecor decor, string name, Color color, float metallic, float smoothness)
+        {
+            Material material = decor.Lit(name, color);
+            material.SetFloat("_Metallic", metallic);
+            material.SetFloat("_Smoothness", smoothness);
+            return material;
+        }
+
+        // 写真の地面・石の材質（Airerage/TerrainRock。上を向く面は top の写真、横の面は side の写真）。
+        private static Material Photo(StageDecor decor, string name, Color side, string sidePhoto, Color top, string topPhoto, float scale, float photoColor = 1f)
+        {
+            return TerrainSculpt.RockMaterial(decor, name, m =>
             {
-                b.Add(new Vector3(x + 0.125f, YashikiStage.Floor1 + 0.006f, 0f), new Vector3(0.23f, 0.012f, 3.9f), Plank);
+                m.SetColor("_RockColor", side);
+                m.SetColor("_RockDark", side * 0.78f);
+                m.SetColor("_TopColor", top);
+                m.SetFloat("_TopSlope", 0.6f);
+                m.SetFloat("_TopHeight", -1000f);
+                m.SetFloat("_TopAmount", 1f);
+                m.SetFloat("_Strata", 0f);
+                m.SetFloat("_NoiseScale", 0.25f);
+                m.SetColor("_GlowColor", Color.black);
+                m.SetFloat("_Cracks", 0f);
+                m.SetFloat("_Ambient", 0.95f);
+                TerrainSculpt.ApplyPhotos(m, sidePhoto, topPhoto, scale, 1f, 0.8f);
+                m.SetFloat("_PhotoColor", photoColor);
+            });
+        }
+
+        // 格子の面を、表が outward の側を向くように足す（ForestMeshes.Grid の表は Cross(dP/dv, dP/du) の向き）。
+        private static void Patch(ForestMeshes mesh, int submesh, int nu, int nv, Func<float, float, Vector3> point, Vector3 outward,
+            Func<float, float, bool> keep = null)
+        {
+            Vector3 du = point(0.6f, 0.5f) - point(0.4f, 0.5f);
+            Vector3 dv = point(0.5f, 0.6f) - point(0.5f, 0.4f);
+            bool flip = Vector3.Dot(Vector3.Cross(dv, du), outward) < 0f;
+            mesh.Grid(submesh, nu, nv, point, flip, keep);
+        }
+
+        /// <summary>
+        /// 敷地の地面の高さ。遊ぶ面と池の縁は 0。奥（z 4 から）に小さな起伏、池の奥の築山と庭の左の奥の小山、ずっと奥は山のふもとへ少し下がる。
+        /// </summary>
+        private static float SiteHeight(float x, float z)
+        {
+            float relief = (TerrainSculpt.Fbm(x * 0.35f, z * 0.35f, 61, 3) - 0.5f) * 0.18f * TerrainSculpt.Smooth(4f, 8f, z);
+            float hills = Hill(x, z, -25.5f, 17.5f, 7.5f, 5f, 2.4f) + Hill(x, z, -44f, 15.5f, 5f, 4f, 1.3f) + Hill(x, z, -35.5f, 20f, 4f, 3.5f, 1f);
+            float far = -TerrainSculpt.Smooth(40f, 110f, z) * 1.5f + (TerrainSculpt.Fbm(x * 0.05f, z * 0.05f, 43, 3) - 0.5f) * 1.2f * TerrainSculpt.Smooth(36f, 60f, z);
+            return relief + hills + far;
+        }
+
+        private static float Hill(float x, float z, float cx, float cz, float rx, float rz, float height)
+        {
+            float dx = (x - cx) / rx;
+            float dz = (z - cz) / rz;
+            float t = 1f - (dx * dx + dz * dz);
+            return t <= 0f ? 0f : height * t * t * (3f - 2f * t);
+        }
+
+        // 石垣の反り（扇の勾配）: 上は切り立ち、下へ行くほど外へ張り出す。v は上 0〜下 1。
+        private static float Flare(float v)
+        {
+            return 3.2f * Mathf.Pow(v, 2.2f);
+        }
+
+        // 堀の外の土手の高さ（|x| が MoatOuter で堀の底、そこから上がって 20m 先でふもと）。
+        private static float BankHeight(float x, float z)
+        {
+            float ax = Mathf.Abs(x);
+            return -10.6f + 9f * TerrainSculpt.Smooth(MoatOuter, MoatOuter + 20f, ax)
+                + (TerrainSculpt.Fbm(x * 0.06f, z * 0.06f, 47, 3) - 0.5f) * 1.6f * TerrainSculpt.Smooth(MoatOuter + 4f, MoatOuter + 24f, ax);
+        }
+
+        // ---- 地面 ----
+
+        // 庭の苔・屋敷の前の白砂・訓練場の土と、手前の土の断面、左右の石垣、池の護岸の面。
+        private static void Ground(StageDecor decor)
+        {
+            var soil = new Color(0.44f, 0.34f, 0.25f);
+            Material moss = Photo(decor, "YashikiMossGround", soil, TerrainSculpt.Photos.Soil, new Color(0.34f, 0.43f, 0.2f), TerrainSculpt.Photos.Grass, 0.3f);
+            Material gravel = Photo(decor, "YashikiWhiteGravel", soil, TerrainSculpt.Photos.Soil, new Color(0.84f, 0.82f, 0.76f), TerrainSculpt.Photos.Snow, 0.9f, 0.4f);
+            Material yard = Photo(decor, "YashikiYardEarth", soil, TerrainSculpt.Photos.Soil, new Color(0.62f, 0.56f, 0.48f), TerrainSculpt.Photos.Soil, 0.35f, 0.5f);
+            Material wall = Photo(decor, "YashikiIshigaki", new Color(0.6f, 0.57f, 0.52f), TerrainSculpt.Photos.Rock, new Color(0.5f, 0.52f, 0.44f), TerrainSculpt.Photos.Rock, 0.3f);
+            Material bank = Photo(decor, "YashikiPondBank", new Color(0.46f, 0.44f, 0.4f), TerrainSculpt.Photos.Rock, new Color(0.36f, 0.44f, 0.24f), TerrainSculpt.Photos.Grass, 0.6f);
+            const int Moss = 0, Gravel = 1, Yard = 2, Wall = 3, Bank = 4;
+            var mesh = new ForestMeshes(5);
+            float pondMin = YashikiStage.PondMinX;
+            float pondMax = YashikiStage.PondMaxX;
+            float pondBack = YashikiStage.PondBack;
+            float house0 = YashikiStage.EngawaMinX;
+            float house1 = YashikiStage.EngawaMaxX;
+
+            // 上の面（0.5m の格子。池の穴を空ける）。
+            Vector3 Top(float x0, float x1, float z0, float z1, float u, float v)
+            {
+                float x = Mathf.Lerp(x0, x1, u);
+                float z = Mathf.Lerp(z0, z1, v);
+                return new Vector3(x, SiteHeight(x, z), z);
             }
-            // 奥の壁（z 2.4）: 障子（夕日を透かす和紙と格子）と襖、柱。1 階・2 階・屋根裏。
-            (float Bottom, float Top)[] stories = { (YashikiStage.Floor1, YashikiStage.Floor2 - 0.4f), (YashikiStage.Floor2, YashikiStage.Floor3 - 0.4f),
-                (YashikiStage.Floor3, YashikiStage.Roof) };
-            for (int s = 0; s < stories.Length; s++)
+            Patch(mesh, Moss, 70, 80, (u, v) => Top(-Edge, house0, Front, Back, u, v), Vector3.up, (u, v) =>
             {
-                (float bottom, float top) = stories[s];
-                float minX = s == 2 ? -10f : -14f;
-                float maxX = s == 2 ? 22f : 28f;
-                int panel = 0;
-                for (float x = minX; x < maxX; x += 1.8f)
+                float x = Mathf.Lerp(-Edge, house0, u);
+                float z = Mathf.Lerp(Front, Back, v);
+                return !(x > pondMin && x < pondMax && z < pondBack);
+            });
+            Patch(mesh, Gravel, 76, 40, (u, v) => Top(house0, house1, Front, 14f, u, v), Vector3.up);
+            Patch(mesh, Moss, 38, 20, (u, v) => Top(house0, house1, 14f, Back, u, v), Vector3.up);
+            Patch(mesh, Yard, 54, 80, (u, v) => Top(house1, Edge, Front, Back, u, v), Vector3.up);
+
+            // 手前の断面（土）。左右の端は石垣の反りに合わせて広げる。
+            Vector3 Section(float x0, float x1, float u, float v, float flare0, float flare1)
+            {
+                float x = Mathf.Lerp(x0 - flare0 * Flare(v), x1 + flare1 * Flare(v), u);
+                float top = SiteHeight(x, Front);
+                return new Vector3(x, Mathf.Lerp(top, Depth, v), Front);
+            }
+            Patch(mesh, Moss, 40, 14, (u, v) => Section(-Edge, pondMin, u, v, 1f, 0f), Vector3.back);
+            Patch(mesh, Moss, 8, 14, (u, v) => Section(pondMax, house0, u, v, 0f, 0f), Vector3.back);
+            Patch(mesh, Gravel, 76, 14, (u, v) => Section(house0, house1, u, v, 0f, 0f), Vector3.back);
+            Patch(mesh, Yard, 56, 14, (u, v) => Section(house1, Edge, u, v, 0f, 1f), Vector3.back);
+
+            // 左右の石垣（扇の勾配。上は地面の縁の高さ）。
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Patch(mesh, Wall, 146, 14, (u, v) =>
                 {
-                    float cx = x + 0.9f;
-                    bool shoji = s != 2 && (panel % 4 == 0 || panel % 4 == 1);
-                    float h = top - bottom;
-                    if (shoji)
+                    float z = Mathf.Lerp(Front, Far, u);
+                    float top = SiteHeight(side * Edge, z);
+                    return new Vector3(side * (Edge + Flare(v)), Mathf.Lerp(top, Depth, v), z);
+                }, new Vector3(side, 0f, 0f));
+            }
+
+            // 池の護岸（左右と奥の面。水面の下まで）。
+            Patch(mesh, Bank, 30, 14, (u, v) =>
+            {
+                float z = Mathf.Lerp(Front, pondBack, u);
+                return new Vector3(pondMin, Mathf.Lerp(SiteHeight(pondMin, z), Depth, v), z);
+            }, Vector3.right);
+            Patch(mesh, Bank, 30, 14, (u, v) =>
+            {
+                float z = Mathf.Lerp(Front, pondBack, u);
+                return new Vector3(pondMax, Mathf.Lerp(SiteHeight(pondMax, z), Depth, v), z);
+            }, Vector3.left);
+            Patch(mesh, Bank, 24, 14, (u, v) =>
+            {
+                float x = Mathf.Lerp(pondMin, pondMax, u);
+                return new Vector3(x, Mathf.Lerp(SiteHeight(x, pondBack), Depth, v), pondBack);
+            }, Vector3.back);
+
+            GameObject ground = mesh.Place(Stage, "YashikiGround", decor.Root, moss, gravel, yard, wall, bank);
+            NoShadow(ground);
+
+            // 白砂の砂紋（屋敷の前。縁側と平行に引いた筋）と、縁側の前の雨落ち（黒い玉石の帯と葛石の縁）。
+            Material rake = decor.Lit("YashikiGravelRake", new Color(0.72f, 0.7f, 0.65f));
+            Material drain = Photo(decor, "YashikiDrainPebbles", new Color(0.3f, 0.3f, 0.3f), TerrainSculpt.Photos.Rock, new Color(0.26f, 0.26f, 0.27f),
+                TerrainSculpt.Photos.Snow, 1.6f, 0.2f);
+            Material curb = Photo(decor, "YashikiCurbStone", new Color(0.62f, 0.6f, 0.56f), TerrainSculpt.Photos.Concrete, new Color(0.62f, 0.6f, 0.56f),
+                TerrainSculpt.Photos.Concrete, 1.2f, 0.5f);
+            var lines = new TerrainSculpt.BoxBatch(3);
+            float width = house1 - house0;
+            float center = (house0 + house1) * 0.5f;
+            for (float z = Front + 0.3f; z < -2.9f; z += 0.26f)
+            {
+                lines.Add(new Vector3(center, 0.012f, z), new Vector3(width - 0.2f, 0.024f, 0.06f), 0);
+            }
+            lines.Add(new Vector3(center, 0.03f, -2.28f), new Vector3(width, 0.06f, 0.5f), 1);
+            lines.Add(new Vector3(center, 0.06f, -2.62f), new Vector3(width + 0.3f, 0.12f, 0.22f), 2);
+            NoShadow(lines.Place(decor, Stage, "YashikiRakedGravel", new[] { rake, drain, curb }));
+        }
+
+        // 左右の堀（水面と手前の断面）と、外の土手（草の上の面と土の断面）。土手の木は Distance で植える。
+        private static void Moat(StageDecor decor)
+        {
+            var shallow = new Color(0.16f, 0.27f, 0.22f);
+            var deep = new Color(0.03f, 0.07f, 0.06f);
+            Material surface = decor.Water("YashikiMoat", shallow, deep, false, MoatSurface, false);
+            Material cross = decor.Water("YashikiMoatSection", shallow, deep, true, MoatSurface, false);
+            Material grass = Photo(decor, "YashikiBankGrass", new Color(0.44f, 0.34f, 0.25f), TerrainSculpt.Photos.Soil, new Color(0.36f, 0.4f, 0.2f),
+                TerrainSculpt.Photos.Grass, 0.2f);
+            Transform root = Group(decor, "Moat");
+            var bank = new ForestMeshes(1);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float inner = Edge;
+                float outer = MoatOuter + 6f;
+                float cx = side * (inner + outer) * 0.5f;
+                GameObject top = decor.Quad("MoatSurface", root, new Vector3(cx, MoatSurface, (Front + Far) * 0.5f), new Vector2(outer - inner, Far - Front), surface);
+                top.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                NoShadow(top);
+                float bottom = Depth - 4f;
+                NoShadow(decor.Quad("MoatSection", root, new Vector3(cx, (MoatSurface + bottom) * 0.5f, Front - 0.02f), new Vector2(outer - inner, MoatSurface - bottom), cross));
+                // 土手（堀の底から上がって、ふもとの野原へ）。
+                float x0 = side * (MoatOuter - 4f);
+                float x1 = side * 230f;
+                Patch(bank, 0, 86, 73, (u, v) =>
+                {
+                    float x = Mathf.Lerp(x0, x1, u);
+                    float z = Mathf.Lerp(Front, Far, v);
+                    return new Vector3(x, BankHeight(x, z), z);
+                }, Vector3.up);
+                Patch(bank, 0, 86, 6, (u, v) =>
+                {
+                    float x = Mathf.Lerp(x0, x1, u);
+                    return new Vector3(x, Mathf.Lerp(BankHeight(x, Front), bottom, v), Front);
+                }, Vector3.back);
+            }
+            NoShadow(bank.Place(Stage, "MoatBanks", root, grass));
+        }
+
+        // ---- 太鼓橋 ----
+
+        /// <summary>
+        /// 朱塗りの太鼓橋（池の上の丸い橋）。踏み板は地形の段と同じ高さ（歩く足が板の上に乗る）。横の桁の化粧板は滑らかな弧で、段の横を隠す。
+        /// 高欄は笠木・平桁・地覆と束、両端の親柱に擬宝珠。池の中に橋脚と貫、岸に切石の橋台。手前の高欄は細い横木だけ（遊ぶ人を隠さない）。
+        /// </summary>
+        private static void Taikobashi(StageDecor decor)
+        {
+            Transform root = Group(decor, "Taikobashi");
+            Material shu = Wood(decor, "TaikobashiShu", new Color(0.72f, 0.15f, 0.07f), 0.45f);
+            Material plank = Photo(decor, "TaikobashiPlank", new Color(0.6f, 0.5f, 0.4f), TerrainSculpt.Photos.WeatheredPlanks, new Color(0.62f, 0.52f, 0.42f),
+                TerrainSculpt.Photos.WeatheredPlanks, 0.9f, 0.8f);
+            Material bronze = Metal(decor, "TaikobashiGiboshi", new Color(0.42f, 0.34f, 0.2f), 0.75f, 0.6f);
+            Material black = Metal(decor, "TaikobashiFitting", new Color(0.06f, 0.05f, 0.05f), 0.4f, 0.5f);
+            Material granite = Photo(decor, "TaikobashiAbutment", new Color(0.62f, 0.6f, 0.56f), TerrainSculpt.Photos.Concrete, new Color(0.5f, 0.54f, 0.42f),
+                TerrainSculpt.Photos.Grass, 1.1f, 0.5f);
+            float x0 = YashikiStage.BridgeMinX;
+            float x1 = YashikiStage.BridgeMaxX;
+            int steps = YashikiStage.BridgeSteps;
+            float step = (x1 - x0) / steps;
+            const float Half = 1.15f;
+            const float Side = 1.21f;
+
+            var boards = new TerrainSculpt.BoxBatch(1);
+            for (int i = 0; i < steps; i++)
+            {
+                float cx = x0 + (i + 0.5f) * step;
+                float top = YashikiStage.BridgeDeck(cx);
+                boards.Add(new Vector3(cx, top - 0.2f, 0f), new Vector3(step + 0.004f, 0.4f, Half * 2f), 0, 0f, true);
+            }
+            boards.Place(decor, Stage, "TaikobashiBoards", new[] { plank });
+
+            // 横の桁の化粧板（朱の弧。上の縁は踏み板より下）と、高欄の横木（笠木・平桁・地覆）。
+            var curve = new ForestMeshes(2);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float z = side * Side;
+                Patch(curve, 0, 60, 2, (u, v) =>
+                {
+                    float x = Mathf.Lerp(x0 - 0.1f, x1 + 0.1f, u);
+                    float deck = YashikiStage.BridgeDeck(Mathf.Clamp(x, x0, x1));
+                    return new Vector3(x, Mathf.Lerp(deck - 0.78f, deck - 0.2f, v), z);
+                }, new Vector3(0f, 0f, side));
+                Patch(curve, 0, 60, 1, (u, v) =>
+                {
+                    float x = Mathf.Lerp(x0 - 0.1f, x1 + 0.1f, u);
+                    float deck = YashikiStage.BridgeDeck(Mathf.Clamp(x, x0, x1));
+                    return new Vector3(x, deck - 0.78f, z - side * Mathf.Lerp(0f, 0.12f, v));
+                }, Vector3.down);
+                foreach ((float height, float radius) in new[] { (0.02f, 0.065f), (0.52f, 0.04f), (0.95f, 0.055f) })
+                {
+                    var path = new List<Vector3>();
+                    var radii = new List<float>();
+                    for (float x = x0 + 0.15f; x <= x1 - 0.149f; x += 0.375f)
                     {
-                        b.Add(new Vector3(cx, bottom + h * 0.5f, 2.42f), new Vector3(1.76f, h - 0.1f, 0.04f), Paper);
-                        for (float lx = cx - 0.8f; lx <= cx + 0.81f; lx += 0.4f)
-                        {
-                            b.Add(new Vector3(lx, bottom + h * 0.5f, 2.38f), new Vector3(0.04f, h - 0.1f, 0.03f), Lattice);
-                        }
-                        for (float ly = bottom + 0.4f; ly < top - 0.1f; ly += 0.55f)
-                        {
-                            b.Add(new Vector3(cx, ly, 2.38f), new Vector3(1.76f, 0.04f, 0.03f), Lattice);
-                        }
+                        path.Add(new Vector3(x, YashikiStage.BridgeDeck(x) + height, z));
+                        radii.Add(radius);
                     }
-                    else
+                    curve.Tube(0, path, radii, 8, true);
+                }
+            }
+            curve.Place(Stage, "TaikobashiRails", root, shu, black);
+
+            var posts = new TerrainSculpt.BoxBatch(2);
+            Mesh giboshi = ProceduralMesh.Lathe(Stage, "Giboshi", new[]
+            {
+                new Vector2(0.001f, 0f), new Vector2(0.11f, 0f), new Vector2(0.11f, 0.05f), new Vector2(0.075f, 0.08f), new Vector2(0.075f, 0.14f),
+                new Vector2(0.115f, 0.2f), new Vector2(0.135f, 0.28f), new Vector2(0.115f, 0.36f), new Vector2(0.06f, 0.43f), new Vector2(0.02f, 0.5f),
+                new Vector2(0.001f, 0.54f),
+            }, 14);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float z = side * Side;
+                int count = 11;
+                for (int k = 0; k <= count; k++)
+                {
+                    float x = Mathf.Lerp(x0 + 0.15f, x1 - 0.15f, k / (float)count);
+                    float deck = YashikiStage.BridgeDeck(x);
+                    bool end = k == 0 || k == count;
+                    float top = deck + (end ? 1.15f : 0.97f);
+                    float size = end ? 0.2f : 0.1f;
+                    posts.Add(new Vector3(x, (deck - 0.25f + top) * 0.5f, z), new Vector3(size, top - deck + 0.25f, size), 0);
+                    if (end)
                     {
-                        b.Add(new Vector3(cx, bottom + h * 0.5f, 2.42f), new Vector3(1.76f, h - 0.1f, 0.04f), Fusuma);
-                        if (s == 0 && panel % 4 == 2)
-                        {
-                            // 襖の絵（松と山の墨絵の代わりの、濃い緑の帯）。
-                            b.Add(new Vector3(cx, bottom + h * 0.35f, 2.39f), new Vector3(1.5f, h * 0.25f, 0.02f), FusumaArt);
-                        }
+                        // 親柱の頭の金具の帯と擬宝珠。
+                        posts.Add(new Vector3(x, top - 0.05f, z), new Vector3(size + 0.03f, 0.08f, size + 0.03f), 1);
+                        ProceduralMesh.Place("Giboshi", root, giboshi, new Vector3(x, top, z), Quaternion.identity, Vector3.one, bronze);
                     }
-                    b.Add(new Vector3(x, bottom + h * 0.5f, 2.3f), new Vector3(0.18f, h, 0.18f), Post);
-                    panel++;
                 }
-                // 鴨居（障子の上の横木）と長押。
-                b.Add(new Vector3((minX + maxX) * 0.5f, top - 0.05f, 2.3f), new Vector3(maxX - minX, 0.14f, 0.2f), Post);
             }
-            // 床の間の掛け軸（1 階の左の部屋）と、押入れの戸（隠し梯子の前。開いている）。
-            b.Add(new Vector3(-6f, YashikiStage.Floor1 + 2.2f, 2.36f), new Vector3(0.7f, 2.2f, 0.02f), Scroll);
-            b.Add(new Vector3(-6f, YashikiStage.Floor1 + 2.4f, 2.34f), new Vector3(0.1f, 1.4f, 0.01f), Ink);
-            b.Add(new Vector3(-1.6f, YashikiStage.Floor1 + 1.9f, 2.0f), new Vector3(1.1f, 3.6f, 0.06f), Fusuma);
-            GameObject inside = b.Place(decor, Stage, "YashikiInterior", new[] { tatami, heri, post, paper, lattice, fusuma, fusumaArt, plank, scroll, ink });
-            inside.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            // 手前の柱（遊ぶ面の手前の端。床と天井の間。細く暗く、遊ぶ人を隠さないように少し手前）。
-            foreach (float x in new[] { -14f, 8.5f, 29.8f })
+            // 橋脚（池の中の丸柱 3 組）と、水面の上の貫。
+            foreach (float x in new[] { -28.5f, -25f, -21.5f })
             {
-                decor.Box("FrontPost", new Vector3(x, (YashikiStage.Floor1 + YashikiStage.Floor2) * 0.5f - 0.2f, -2.15f), new Vector3(0.22f, YashikiStage.Floor2 - YashikiStage.Floor1 - 0.4f, 0.2f), post);
+                float deck = YashikiStage.BridgeDeck(x);
+                foreach (float z in new[] { -0.85f, 0.85f })
+                {
+                    float bottom = YashikiStage.Pond - 5f;
+                    float top = deck - 0.7f;
+                    decor.Cylinder("TaikobashiPier", root, new Vector3(x, (bottom + top) * 0.5f, z), new Vector3(0.28f, (top - bottom) * 0.5f, 0.28f), shu);
+                }
+                posts.Add(new Vector3(x, YashikiStage.Pond + 0.32f, 0f), new Vector3(0.16f, 0.16f, 2.05f), 0);
+                posts.Add(new Vector3(x, deck - 0.86f, 0f), new Vector3(0.16f, 0.16f, 2.05f), 0);
             }
-            // 軒の提灯（赤い灯）。
-            Material lantern = decor.Unlit("YashikiLantern", new Color(1.5f, 0.42f, 0.2f));
-            Material black = decor.Lit("YashikiLanternCap", new Color(0.06f, 0.05f, 0.05f));
-            foreach (Vector3 p in new[] { new Vector3(-17f, 4.6f, -1.2f), new Vector3(-12f, 11.8f, -1.6f), new Vector3(24f, 11.8f, -1.6f), new Vector3(30.5f, 11.6f, -1.2f) })
+            posts.Place(decor, Stage, "TaikobashiPosts", new[] { shu, black });
+            // 岸の橋台（切石）。
+            foreach (float x in new[] { YashikiStage.PondMinX + 0.25f, YashikiStage.PondMaxX - 0.25f })
             {
-                decor.Sphere("Chochin", p, new Vector3(0.5f, 0.7f, 0.5f), lantern).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                decor.Box("ChochinCap", p + new Vector3(0f, 0.4f, 0f), new Vector3(0.32f, 0.08f, 0.32f), black);
+                decor.Box("TaikobashiAbutment", root, new Vector3(x, -0.75f, 0f), new Vector3(0.9f, 1.6f, 2.7f), granite);
             }
         }
 
-        // 瓦の屋根: 地形の屋根の段の奥へ上がる斜面（瓦の列）と、棟の鬼瓦、軒先の丸瓦。
-        private static void Roof(StageDecor decor)
+        // ---- 訓練場 ----
+
+        /// <summary>
+        /// 右の訓練場: 奥の道場（石の基壇・板壁・武者窓・漆喰の帯・格子戸と扁額・切妻の本瓦葺きの屋根）、巻藁、木刀掛け、太鼓、幟、手桶。
+        /// 木人は StageSceneBuilder の仕掛け（YashikiProps.CreateWoodenDummy）。
+        /// </summary>
+        private static void TrainingYard(StageDecor decor)
         {
-            Material tile = decor.Lit("Kawara", new Color(0.24f, 0.26f, 0.3f));
-            tile.SetFloat("_Smoothness", 0.55f);
-            tile.SetFloat("_Metallic", 0.25f);
-            Material ridge = decor.Lit("KawaraRidge", new Color(0.18f, 0.19f, 0.22f));
-            var b = new TerrainSculpt.BoxBatch(2);
-            (float MinX, float MaxX, float Eave)[] slopes = { (-20f, -10f, YashikiStage.Roof + 0.7f), (-10f, 22f, YashikiStage.Roof + 1.9f), (22f, 32f, YashikiStage.Roof + 0.7f) };
-            foreach (var s in slopes)
+            Transform root = Group(decor, "TrainingYard");
+            Material board = Photo(decor, "DojoBoardWall", new Color(0.36f, 0.27f, 0.2f), TerrainSculpt.Photos.WeatheredPlanks, new Color(0.36f, 0.27f, 0.2f),
+                TerrainSculpt.Photos.WeatheredPlanks, 0.8f, 0.55f);
+            Material post = Wood(decor, "DojoPost", new Color(0.26f, 0.17f, 0.11f), 0.35f);
+            Material bar = Wood(decor, "DojoMushaBar", new Color(0.2f, 0.14f, 0.1f), 0.3f);
+            Material plaster = Wood(decor, "DojoPlaster", new Color(0.9f, 0.88f, 0.82f), 0.12f);
+            Material dark = decor.Lit("DojoInterior", new Color(0.04f, 0.035f, 0.03f));
+            Material glow = decor.Unlit("DojoLampGlow", new Color(1.2f, 0.78f, 0.46f));
+            Material gold = Metal(decor, "DojoGold", new Color(0.86f, 0.66f, 0.3f), 0.8f, 0.65f);
+            Material granite = Photo(decor, "DojoPlinth", new Color(0.6f, 0.58f, 0.54f), TerrainSculpt.Photos.Concrete, new Color(0.6f, 0.58f, 0.54f),
+                TerrainSculpt.Photos.Concrete, 1f, 0.5f);
+            const float X0 = 27.5f, X1 = 48.5f, Z0 = 6f, Z1 = 14f, FloorY = 0.6f, Top = 3.85f;
+            const int Bays = 10;
+            float bay = (X1 - X0) / Bays;
+            decor.Box("DojoPlinth", root, new Vector3((X0 + X1) * 0.5f, FloorY * 0.5f - 0.1f, (Z0 + Z1) * 0.5f), new Vector3(X1 - X0 + 0.6f, FloorY + 0.2f, Z1 - Z0 + 0.6f), granite);
+            var b = new TerrainSculpt.BoxBatch(7);
+            const int Board = 0, Post = 1, Bar = 2, Plaster = 3, Dark = 4, Glow = 5, Gold = 6;
+            // 中（暗い）。
+            b.Add(new Vector3((X0 + X1) * 0.5f, (FloorY + Top) * 0.5f, (Z0 + Z1) * 0.5f + 0.2f), new Vector3(X1 - X0 - 0.3f, Top - FloorY, Z1 - Z0 - 0.3f), Dark);
+            for (int i = 0; i <= Bays; i++)
             {
-                // 斜面（奥へ 7m、高さ 3.5m 上がる）。手前は遊ぶ面の奥（z 2.05）から。
-                var from = new Vector3(0f, s.Eave, 2.05f);
-                var to = new Vector3(0f, s.Eave + 3.5f, 9f);
-                for (float x = s.MinX; x < s.MaxX; x += 0.42f)
+                float x = X0 + i * bay;
+                b.Add(new Vector3(x, (FloorY + Top) * 0.5f, Z0), new Vector3(0.24f, Top - FloorY, 0.24f), Post);
+            }
+            for (int i = 0; i < Bays; i++)
+            {
+                float cx = X0 + (i + 0.5f) * bay;
+                float w = bay - 0.24f;
+                bool door = i == 4 || i == 5;
+                if (door)
                 {
-                    b.Strut(new Vector3(x + 0.21f, from.y, from.z), new Vector3(x + 0.21f, to.y, to.z), 0.32f, 0.16f, 0);
+                    // 格子戸（真ん中が少し開いて、中の明かりが漏れる）。
+                    float open = i == 4 ? -0.35f : 0.35f;
+                    b.Add(new Vector3(cx, (FloorY + 2.9f) * 0.5f, Z0 + 0.18f), new Vector3(w, 2.9f - FloorY, 0.05f), Glow);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float dx = (k == 0 ? -0.25f : 0.25f) * w + (k == (i == 4 ? 1 : 0) ? open : 0f);
+                        float pw = w * 0.5f;
+                        b.Add(new Vector3(cx + dx, (FloorY + 2.9f) * 0.5f, Z0 + 0.05f - k * 0.05f), new Vector3(pw, 2.9f - FloorY, 0.04f), Dark);
+                        for (float s = -pw * 0.5f + 0.05f; s < pw * 0.5f - 0.02f; s += 0.11f)
+                        {
+                            b.Add(new Vector3(cx + dx + s, (FloorY + 2.9f) * 0.5f, Z0 + 0.02f - k * 0.05f), new Vector3(0.04f, 2.9f - FloorY - 0.06f, 0.04f), Bar);
+                        }
+                        b.Add(new Vector3(cx + dx, 2.9f - 0.04f, Z0 + 0.02f - k * 0.05f), new Vector3(pw, 0.08f, 0.05f), Post);
+                        b.Add(new Vector3(cx + dx, FloorY + 0.04f, Z0 + 0.02f - k * 0.05f), new Vector3(pw, 0.08f, 0.05f), Post);
+                    }
+                    b.Add(new Vector3(cx, 2.95f, Z0), new Vector3(w, 0.1f, 0.2f), Post);
+                    b.Add(new Vector3(cx, 3.3f, Z0 + 0.06f), new Vector3(w, 0.7f, 0.08f), Plaster);
+                    continue;
                 }
-                b.Add(new Vector3((s.MinX + s.MaxX) * 0.5f, to.y + 0.2f, to.z), new Vector3(s.MaxX - s.MinX, 0.5f, 0.6f), 1, 0f, true);
-            }
-            // 棟の両端の鬼瓦。
-            foreach (float x in new[] { -4f, 16f })
-            {
-                b.Add(new Vector3(x, YashikiStage.Roof + 3.4f, 0f), new Vector3(0.6f, 1.2f, 1f), 1, 0f, true);
-            }
-            GameObject roof = b.Place(decor, Stage, "YashikiRoof", new[] { tile, ridge });
-            roof.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            // 軒先の丸瓦の列（地形の屋根の段の手前の縁）。
-            Mesh round = ProceduralMesh.Lathe(Stage, "KawaraEnd", new[] { new Vector2(0.18f, -0.08f), new Vector2(0.18f, 0.08f) }, 10);
-            foreach (var s in slopes)
-            {
-                for (float x = s.MinX + 0.2f; x < s.MaxX; x += 0.42f)
+                // 腰の板壁、武者窓（太い縦の格子の奥は暗い）、漆喰の帯。
+                b.Add(new Vector3(cx, (FloorY + 2.15f) * 0.5f, Z0 + 0.04f), new Vector3(w, 2.15f - FloorY, 0.08f), Board);
+                b.Add(new Vector3(cx, 2.15f, Z0 - 0.02f), new Vector3(w, 0.1f, 0.14f), Post);
+                b.Add(new Vector3(cx, 2.6f, Z0 + 0.2f), new Vector3(w, 0.8f, 0.04f), Dark);
+                for (float s = -w * 0.5f + 0.1f; s < w * 0.5f - 0.05f; s += 0.17f)
                 {
-                    ProceduralMesh.Place("TileEnd", decor.Root, round, new Vector3(x, s.Eave - 0.05f, -2.1f), Quaternion.Euler(90f, 0f, 0f), Vector3.one, ridge)
-                        .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                    b.Add(new Vector3(cx + s, 2.6f, Z0), new Vector3(0.085f, 0.8f, 0.085f), Bar);
                 }
+                b.Add(new Vector3(cx, 3.05f, Z0 - 0.02f), new Vector3(w, 0.1f, 0.14f), Post);
+                b.Add(new Vector3(cx, (3.1f + Top) * 0.5f, Z0 + 0.06f), new Vector3(w, Top - 3.1f, 0.08f), Plaster);
             }
+            // 扁額（入口の上。黒い板に金の縁）と、桁。
+            float doorX = X0 + 5f * bay;
+            b.Add(new Vector3(doorX, 3.32f, Z0 - 0.08f), new Vector3(1.7f, 0.56f, 0.06f), Gold);
+            b.Add(new Vector3(doorX, 3.32f, Z0 - 0.12f), new Vector3(1.58f, 0.44f, 0.04f), Dark);
+            b.Add(new Vector3((X0 + X1) * 0.5f, Top + 0.12f, Z0), new Vector3(X1 - X0 + 0.6f, 0.26f, 0.3f), Post);
+            // 横の壁（漆喰と腰板）。
+            foreach (float x in new[] { X0, X1 })
+            {
+                b.Add(new Vector3(x, (FloorY + 1.6f) * 0.5f, (Z0 + Z1) * 0.5f), new Vector3(0.12f, 1.6f - FloorY, Z1 - Z0), Board);
+                b.Add(new Vector3(x, (1.6f + Top) * 0.5f, (Z0 + Z1) * 0.5f), new Vector3(0.1f, Top - 1.6f, Z1 - Z0), Plaster);
+                b.Add(new Vector3(x, (FloorY + Top) * 0.5f, Z1), new Vector3(0.24f, Top - FloorY, 0.24f), Post);
+            }
+            // 入口の踏み石。
+            b.Add(new Vector3(doorX, 0.18f, Z0 - 0.7f), new Vector3(1.6f, 0.36f, 0.8f), Plaster);
+            b.Place(decor, Stage, "Dojo", new[] { board, post, bar, plaster, dark, glow, gold });
+            GableRoof(decor, root, "DojoRoof", X0 - 1.1f, X1 + 1.1f, Z0 - 1.6f, Z1 + 1.6f, Top + 0.05f, 3.4f);
+
+            YardProps(decor, root, post, gold);
         }
 
-        // 庭: 鯉、苔と白砂の砂紋、飛び石、石灯籠、紅葉と松の葉、竹垣。
-        private static void Garden(StageDecor decor)
+        // 切妻の本瓦葺きの屋根（棟は x に沿う）。x0〜x1・z0〜z1 は軒の外まで、eave は軒先の高さ、rise は棟までの高さ。
+        private static void GableRoof(StageDecor decor, Transform parent, string name, float x0, float x1, float z0, float z1, float eave, float rise)
         {
-            Material moss = decor.Lit("Moss", new Color(0.26f, 0.38f, 0.18f));
-            Material gravel = decor.Lit("WhiteGravel", new Color(0.82f, 0.8f, 0.74f));
-            Material rake = decor.Lit("GravelRake", new Color(0.66f, 0.64f, 0.58f));
-            Material stone = decor.Lit("GardenStone", new Color(0.48f, 0.47f, 0.44f));
-            Material pine = decor.Lit("PineNeedles", new Color(0.16f, 0.3f, 0.16f));
-            Material fence = decor.Lit("BambooFence", new Color(0.62f, 0.56f, 0.32f));
-            Material rope = decor.Lit("FenceRope", new Color(0.18f, 0.12f, 0.08f));
-            Material[] koi = { decor.Lit("KoiRed", new Color(0.9f, 0.3f, 0.12f)), decor.Lit("KoiWhite", new Color(0.95f, 0.93f, 0.9f)),
-                decor.Lit("KoiGold", new Color(0.95f, 0.72f, 0.2f)) };
-            // 白砂と砂紋（庭の地面の上の奥寄り）、苔の島。
-            decor.Box("Gravel", new Vector3(-40f, YashikiStage.Ground + 0.009f, 0.4f), new Vector3(19.6f, 0.012f, 3f), gravel);
-            for (float z = -0.9f; z < 1.8f; z += 0.3f)
+            Material tile = Metal(decor, "YashikiKawara", new Color(0.2f, 0.21f, 0.24f), 0.2f, 0.45f);
+            Material row = Metal(decor, "YashikiKawaraRow", new Color(0.28f, 0.29f, 0.32f), 0.3f, 0.6f);
+            Material hafu = Wood(decor, "YashikiHafu", new Color(0.26f, 0.17f, 0.11f), 0.4f);
+            Material plaster = Wood(decor, "DojoPlaster", new Color(0.9f, 0.88f, 0.82f), 0.12f);
+            float half = (z1 - z0) * 0.5f;
+            float ridgeZ = (z0 + z1) * 0.5f;
+            float Height(float d) => eave + rise * Mathf.Pow(Mathf.Clamp01(d / half), 1.15f);
+            var roof = new ForestMeshes(4);
+            Patch(roof, 0, 40, 12, (u, v) => new Vector3(Mathf.Lerp(x0, x1, u), Height(v * half), z0 + v * half), new Vector3(0f, 1f, -1f));
+            Patch(roof, 0, 40, 12, (u, v) => new Vector3(Mathf.Lerp(x0, x1, u), Height(v * half), z1 - v * half), new Vector3(0f, 1f, 1f));
+            // 軒裏（化粧の野地）。
+            Patch(roof, 2, 20, 2, (u, v) => new Vector3(Mathf.Lerp(x0, x1, u), Mathf.Lerp(eave - 0.25f, eave + 0.1f, v), Mathf.Lerp(z0, z0 + 1.6f, v)), Vector3.down);
+            // 妻（漆喰の三角）と、破風板。
+            foreach (float side in new[] { -1f, 1f })
             {
-                decor.Box("RakeLine", new Vector3(-40f, YashikiStage.Ground + 0.014f, z), new Vector3(19.4f, 0.006f, 0.04f), rake);
+                float x = side < 0f ? x0 + 1.05f : x1 - 1.05f;
+                Patch(roof, 3, 20, 4, (u, v) =>
+                {
+                    float z = Mathf.Lerp(z0 + 1.6f, z1 - 1.6f, u);
+                    float top = Height(Mathf.Min(z - z0, z1 - z)) - 0.25f;
+                    return new Vector3(x, Mathf.Lerp(eave - 0.2f, top, v), z);
+                }, new Vector3(side, 0f, 0f));
+                float xb = side < 0f ? x0 - 0.02f : x1 + 0.02f;
+                Patch(roof, 2, 24, 1, (u, v) =>
+                {
+                    float z = Mathf.Lerp(z0, z1, u);
+                    float top = Height(Mathf.Min(z - z0, z1 - z));
+                    return new Vector3(xb, Mathf.Lerp(top - 0.4f, top + 0.04f, v), z);
+                }, new Vector3(side, 0f, 0f));
             }
-            decor.Sphere("MossIsland", new Vector3(-44f, YashikiStage.Ground, 1.6f), new Vector3(3f, 0.6f, 1.6f), moss);
-            decor.Sphere("MossIsland", new Vector3(-36.5f, YashikiStage.Ground, 1.7f), new Vector3(2.2f, 0.5f, 1.2f), moss);
-            // 石灯籠（地形の小さな柱の見た目を外して、台座・竿・火袋・笠・宝珠の灯籠で見せる）。
-            Transform box = GameObject.Find("Terrain").transform.Find("StoneLantern");
-            Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
-            Object.DestroyImmediate(box.GetComponent<MeshFilter>());
-            var lantern = new GameObject("StoneLanternModel").transform;
-            lantern.SetParent(decor.Root, false);
-            lantern.position = new Vector3(-30.9f, 0f, 0f);
-            Material light = decor.Unlit("LanternLight", new Color(1.4f, 0.8f, 0.4f));
-            decor.Box("Base", lantern, new Vector3(0f, 0.2f, 0f), new Vector3(1f, 0.4f, 1f), stone);
-            decor.Cylinder("Pole", lantern, new Vector3(0f, 0.9f, 0f), new Vector3(0.4f, 0.5f, 0.4f), stone);
-            decor.Box("Platform", lantern, new Vector3(0f, 1.5f, 0f), new Vector3(0.8f, 0.2f, 0.8f), stone);
-            decor.Box("FireBox", lantern, new Vector3(0f, 1.85f, 0f), new Vector3(0.6f, 0.5f, 0.6f), stone);
-            decor.Box("Fire", lantern, new Vector3(0f, 1.85f, -0.31f), new Vector3(0.26f, 0.26f, 0.02f), light);
-            decor.Box("Kasa", lantern, new Vector3(0f, 2.25f, 0f), new Vector3(1.1f, 0.2f, 1.1f), stone);
-            decor.Sphere("Hoju", lantern, new Vector3(0f, 2.5f, 0f), new Vector3(0.24f, 0.26f, 0.24f), stone);
-            // 飛び石（庭の地面）。
-            for (float x = -48f; x < -31f; x += 1.6f)
+            // 瓦の列（丸瓦）と、棟・鬼瓦。
+            for (float x = x0 + 0.17f; x < x1 - 0.1f; x += 0.34f)
             {
-                decor.Cylinder("SteppingStone", new Vector3(x, YashikiStage.Ground + 0.03f, decor.Range(-0.8f, 0.8f)), new Vector3(decor.Range(0.7f, 1f), 0.03f, decor.Range(0.6f, 0.9f)), stone);
+                TileRow(roof, 1, d => new Vector3(x, Height(d), z0 + d), half);
             }
-            // 鯉（池の水面の下を回る）。
-            for (int i = 0; i < 3; i++)
+            var ridgePath = new List<Vector3> { new Vector3(x0 - 0.1f, eave + rise + 0.55f, ridgeZ), new Vector3(x1 + 0.1f, eave + rise + 0.55f, ridgeZ) };
+            roof.Tube(1, ridgePath, new List<float> { 0.17f, 0.17f }, 10, true);
+            roof.Place(Stage, name, parent, tile, row, hafu, plaster);
+            var ridge = new TerrainSculpt.BoxBatch(1);
+            ridge.Add(new Vector3((x0 + x1) * 0.5f, eave + rise + 0.25f, ridgeZ), new Vector3(x1 - x0, 0.5f, 0.6f), 0, 0f, true);
+            foreach (float x in new[] { x0 + 0.1f, x1 - 0.1f })
             {
-                var pivot = new GameObject("KoiOrbit").transform;
-                pivot.SetParent(decor.Root, false);
-                pivot.position = new Vector3(-24f + decor.Range(-2f, 2f), YashikiStage.Pond - 0.6f - i * 0.25f, 1.2f);
-                var fish = new GameObject("Koi").transform;
-                fish.SetParent(pivot, false);
-                fish.localPosition = new Vector3(decor.Range(1.5f, 3.5f), 0f, 0f);
-                decor.Sphere("Body", fish, Vector3.zero, new Vector3(0.22f, 0.16f, 0.7f), koi[i % koi.Length]);
-                decor.Box("Tail", fish, new Vector3(0f, 0f, -0.42f), new Vector3(0.02f, 0.18f, 0.24f), koi[(i + 1) % koi.Length]);
-                pivot.gameObject.AddComponent<Runtime.Presentation.BackdropMotion>().ConfigureSpin(new Vector3(0f, (i % 2 == 0 ? 1f : -1f) * decor.Range(18f, 30f), 0f));
+                ridge.Add(new Vector3(x, eave + rise + 0.55f, ridgeZ), new Vector3(0.32f, 1.05f, 0.85f), 0, 0f, true);
             }
-            // 松の幹と枝（ワイヤーが刺さる地形。箱の見た目を外して、赤みのある樹皮の丸い幹と横へ伸びる枝で見せる）。
-            Material bark = decor.Lit("PineBark", new Color(0.36f, 0.22f, 0.15f));
-            HideTerrain("PineTrunk");
-            HideTerrain("PineBranch");
-            decor.Cylinder("PineTrunkModel", new Vector3(-46.6f, (YashikiStage.Ground + 12f) * 0.5f, PlayfieldZ + 0.1f), new Vector3(0.8f, (12f - YashikiStage.Ground) * 0.5f, 0.8f), bark);
-            decor.Cylinder("PineBranchModel", new Vector3(-45f, 9.2f, PlayfieldZ + 0.2f), new Vector3(0.4f, 3f, 0.4f), bark).transform.rotation = Quaternion.Euler(0f, 0f, 90f);
-            // 松の葉の塊（幹と枝の周りに、平たく整えた層）と、紅葉の木（Kenney の秋の木）。
-            foreach (Vector3 p in new[] { new Vector3(-45f, 10f, 2.2f), new Vector3(-47.5f, 9.8f, 2.6f), new Vector3(-43f, 9.7f, 2.4f), new Vector3(-46.6f, 12.6f, 2.4f),
-                new Vector3(-44.5f, 12.2f, 3f) })
-            {
-                decor.Sphere("PineLayer", p, new Vector3(3.4f, 1f, 2.4f), pine);
-            }
-            ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", "tree_oak_fall", new Vector3(-37f, 0f, 6f), 30f, 8f, new Color(1f, 0.6f, 0.5f), decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", "tree_detailed_fall", new Vector3(-26f, -0.8f, 7f), 200f, 7f, new Color(1f, 0.55f, 0.5f), decor.Folder);
-            ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", "tree_default_fall", new Vector3(-49f, 0f, 8f), 90f, 8.5f, new Color(1f, 0.62f, 0.52f), decor.Folder);
-            // 竹垣（庭の奥）。
-            for (float x = -49.6f; x < -30.4f; x += 0.22f)
-            {
-                decor.Cylinder("FencePole", new Vector3(x, 0.9f, 3.4f), new Vector3(0.08f, 0.9f, 0.08f), fence);
-            }
-            foreach (float y in new[] { 0.5f, 1.3f })
-            {
-                decor.Box("FenceRail", new Vector3(-40f, y, 3.32f), new Vector3(19.2f, 0.08f, 0.08f), rope);
-            }
+            ridge.Place(decor, Stage, name + "Ridge", new[] { row });
         }
 
-        // 竹林（右）: 奥まで何列も続く竹（節つき）。遊ぶ面の竹（地形）にも節を描く。
-        private static void Bamboo(StageDecor decor)
+        // 瓦の列（丸瓦の筒）。at(d) は軒先から d の所の屋根の面の点、length は列の長さ。軒先の少し外から始める（軒丸瓦の口）。
+        private static void TileRow(ForestMeshes mesh, int submesh, Func<float, Vector3> at, float length)
         {
-            Material stalk = decor.Lit("BambooStalk", new Color(0.46f, 0.6f, 0.28f));
-            stalk.SetFloat("_Smoothness", 0.5f);
-            Material node = decor.Lit("BambooNode", new Color(0.36f, 0.48f, 0.2f));
-            Material leaf = decor.Lit("BambooLeaf", new Color(0.32f, 0.5f, 0.2f));
-            var b = new TerrainSculpt.BoxBatch(3);
-            for (int i = 0; i < 70; i++)
+            if (length < 0.25f)
             {
-                float x = decor.Range(30f, 58f);
-                float z = decor.Range(2.5f, 30f);
-                float h = decor.Range(16f, 30f);
-                float r = decor.Range(0.12f, 0.22f);
-                b.Add(new Vector3(x, h * 0.5f, z), new Vector3(r * 2f, h, r * 2f), 0, 0f, true);
-                for (float y = 1.2f; y < h; y += decor.Range(1.3f, 1.8f))
-                {
-                    b.Add(new Vector3(x, y, z), new Vector3(r * 2.3f, 0.08f, r * 2.3f), 1);
-                }
-                for (int k = 0; k < 3; k++)
-                {
-                    b.Add(new Vector3(x + decor.Range(-1.2f, 1.2f), h - decor.Range(0.5f, 4f), z), new Vector3(decor.Range(1.2f, 2.2f), 0.1f, 0.4f), 2, decor.Range(0f, 180f));
-                }
+                return;
             }
-            GameObject grove = b.Place(decor, Stage, "BambooGrove", new[] { stalk, node, leaf });
-            grove.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            // 遊ぶ面の竹（ワイヤーが刺さる地形の細い柱）: 地形の箱の見た目を外して、節のある丸い稈と上の葉の房で見せる（2026-11-30: 奥行き 4m の
-            // 箱のままでは茶色の板に見えた）。オレンジの縁は地形の正面（z −2）に出るので、稈はそのすぐ奥へ寄せる。
-            var front = new TerrainSculpt.BoxBatch(3);
-            foreach ((string name, float x, float h) in new[] { ("BambooA", 33.2f, 24f), ("BambooB", 38.2f, 30f), ("BambooC", 43.2f, 26f), ("BambooD", 47.2f, 22f) })
+            int n = Mathf.Max(2, Mathf.CeilToInt(length / 0.55f));
+            var path = new List<Vector3>(n + 2);
+            var radii = new List<float>(n + 2);
+            for (int k = 0; k <= n; k++)
             {
-                HideTerrain(name);
-                decor.Cylinder(name + "Model", new Vector3(x, (YashikiStage.Ground + h) * 0.5f, PlayfieldZ), new Vector3(0.4f, (h - YashikiStage.Ground) * 0.5f, 0.4f), stalk)
-                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                for (float y = 1.2f; y < h - 0.3f; y += 1.6f)
+                float d = length * k / n;
+                Vector3 p = at(d);
+                // 面の傾きに合わせて、筒が半分ほど面の上に出るように持ち上げる。
+                Vector3 q = at(Mathf.Min(length, d + 0.1f)) - at(Mathf.Max(0f, d - 0.1f));
+                float slope = q.y / Mathf.Max(1e-3f, new Vector2(q.x, q.z).magnitude);
+                p.y += 0.05f * Mathf.Sqrt(1f + slope * slope);
+                if (k == 0)
                 {
-                    front.Add(new Vector3(x, y, PlayfieldZ), new Vector3(0.46f, 0.1f, 0.46f), 1);
+                    Vector3 outward = new Vector3(q.x, 0f, q.z).normalized;
+                    p -= outward * 0.06f;
                 }
-                for (int k = 0; k < 6; k++)
-                {
-                    float y = h - decor.Range(0.2f, 4.5f);
-                    float side = k % 2 == 0 ? -1f : 1f;
-                    front.Add(new Vector3(x + side * decor.Range(0.6f, 1.3f), y, PlayfieldZ + decor.Range(0.2f, 1.2f)), new Vector3(decor.Range(1.2f, 2f), 0.08f, 0.3f), 2,
-                        decor.Range(-25f, 25f));
-                }
+                path.Add(p);
+                radii.Add(0.075f);
             }
-            GameObject culms = front.Place(decor, Stage, "BambooPlayfield", new[] { stalk, node, leaf });
-            culms.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            mesh.Tube(submesh, path, radii, 6, true);
         }
 
-        // ワイヤーが刺さる竹・松の模型の奥行き（地形の正面は z −2。オレンジの縁がそこに出る）。
-        private const float PlayfieldZ = -1.7f;
-
-        // 地形の箱の見た目を外す（当たりと、ワイヤーが刺さるオレンジの縁は残る）。
-        private static void HideTerrain(string name)
+        // 訓練場の小物: 巻藁 2 つ・木刀掛け・太鼓・幟 2 本・手桶。
+        private static void YardProps(StageDecor decor, Transform root, Material post, Material gold)
         {
-            Transform box = GameObject.Find("Terrain").transform.Find(name);
-            Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
-            Object.DestroyImmediate(box.GetComponent<MeshFilter>());
+            Material straw = Wood(decor, "Makiwara", new Color(0.74f, 0.62f, 0.36f), 0.05f);
+            Material rope = Wood(decor, "MakiwaraRope", new Color(0.16f, 0.11f, 0.07f), 0.1f);
+            Material bokken = Wood(decor, "Bokken", new Color(0.52f, 0.36f, 0.2f), 0.55f);
+            Material hide = Wood(decor, "TaikoSkin", new Color(0.86f, 0.8f, 0.66f), 0.2f);
+            Material lacquer = Wood(decor, "TaikoBody", new Color(0.36f, 0.08f, 0.05f), 0.65f);
+            Material indigo = decor.Lit("NoboriIndigo", new Color(0.1f, 0.14f, 0.3f));
+            Material white = decor.Lit("NoboriWhite", new Color(0.92f, 0.9f, 0.84f));
+            Material black = Metal(decor, "NoboriPole", new Color(0.05f, 0.04f, 0.04f), 0.2f, 0.6f);
+            // 巻藁（杭に藁を巻いて縄で締める）。
+            Mesh bundle = ProceduralMesh.Lathe(Stage, "MakiwaraBundle", new[]
+            {
+                new Vector2(0.001f, 0f), new Vector2(0.15f, 0.02f), new Vector2(0.18f, 0.12f), new Vector2(0.18f, 0.78f), new Vector2(0.15f, 0.9f),
+                new Vector2(0.001f, 0.92f),
+            }, 14);
+            foreach (Vector3 at in new[] { new Vector3(25.6f, 0f, 3.4f), new Vector3(49.1f, 0f, 3.6f) })
+            {
+                decor.Box("MakiwaraPost", root, at + new Vector3(0f, 0.6f, 0f), new Vector3(0.12f, 1.2f, 0.12f), post);
+                ProceduralMesh.Place("MakiwaraStraw", root, bundle, at + new Vector3(0f, 0.55f, 0f), Quaternion.identity, Vector3.one, straw);
+                foreach (float y in new[] { 0.72f, 1.05f, 1.32f })
+                {
+                    decor.Cylinder("MakiwaraBand", root, at + new Vector3(0f, y, 0f), new Vector3(0.38f, 0.02f, 0.38f), rope);
+                }
+            }
+            // 木刀掛け（道場の壁の前。横木に木刀を 5 本）。
+            var rack = new GameObject("BokkenRack").transform;
+            rack.SetParent(root, false);
+            rack.position = new Vector3(32.2f, 0.6f, 5.55f);
+            decor.Box("RackFrame", rack, new Vector3(0f, 1.25f, 0f), new Vector3(1.5f, 0.08f, 0.1f), post);
+            decor.Box("RackFrame", rack, new Vector3(0f, 0.12f, 0.15f), new Vector3(1.5f, 0.08f, 0.3f), post);
+            foreach (float x in new[] { -0.7f, 0.7f })
+            {
+                decor.Box("RackLeg", rack, new Vector3(x, 0.65f, 0.05f), new Vector3(0.08f, 1.3f, 0.08f), post);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                GameObject sword = decor.Box("Bokken", rack, new Vector3(-0.5f + i * 0.25f, 0.72f, -0.02f), new Vector3(0.05f, 1.05f, 0.035f), bokken);
+                sword.transform.localRotation = Quaternion.Euler(0f, 0f, -4f + i * 2f);
+            }
+            // 太鼓（軒下の台の上。皮が手前を向く）。
+            var taiko = new GameObject("Taiko").transform;
+            taiko.SetParent(root, false);
+            taiko.position = new Vector3(45.8f, 0.6f, 5.2f);
+            Mesh drum = ProceduralMesh.Lathe(Stage, "TaikoBarrel", new[]
+            {
+                new Vector2(0.001f, -0.32f), new Vector2(0.4f, -0.32f), new Vector2(0.46f, -0.15f), new Vector2(0.48f, 0f), new Vector2(0.46f, 0.15f),
+                new Vector2(0.4f, 0.32f), new Vector2(0.001f, 0.32f),
+            }, 20);
+            ProceduralMesh.Place("TaikoBarrel", taiko, drum, new Vector3(0f, 1.05f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.one, lacquer);
+            decor.Cylinder("TaikoSkin", taiko, new Vector3(0f, 1.05f, -0.33f), new Vector3(0.82f, 0.01f, 0.82f), hide).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            foreach (float x in new[] { -0.36f, 0.36f })
+            {
+                GameObject leg = decor.Box("TaikoStand", taiko, new Vector3(x, 0.4f, 0f), new Vector3(0.08f, 0.85f, 0.08f), post);
+                leg.transform.localRotation = Quaternion.Euler(0f, 0f, x > 0f ? -12f : 12f);
+            }
+            foreach (float x in new[] { -0.12f, 0.12f })
+            {
+                GameObject stick = decor.Cylinder("Bachi", taiko, new Vector3(x, 1.0f, -0.45f), new Vector3(0.04f, 0.22f, 0.04f), bokken);
+                stick.transform.localRotation = Quaternion.Euler(70f, x * 80f, 0f);
+            }
+            // 幟（黒い竿に藍の布、白い帯）。
+            foreach (Vector3 at in new[] { new Vector3(24.8f, 0f, 2.9f), new Vector3(49.5f, 0f, 2.9f) })
+            {
+                decor.Cylinder("NoboriPole", root, at + new Vector3(0f, 3.2f, 0f), new Vector3(0.08f, 3.2f, 0.08f), black);
+                decor.Cylinder("NoboriArm", root, at + new Vector3(0.38f, 6.1f, 0f), new Vector3(0.04f, 0.4f, 0.04f), black).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                decor.Quad("NoboriCloth", root, at + new Vector3(0.4f, 4.1f, -0.06f), new Vector2(0.72f, 4f), indigo);
+                decor.Quad("NoboriBand", root, at + new Vector3(0.4f, 5.6f, -0.07f), new Vector2(0.72f, 0.3f), white);
+                decor.Quad("NoboriMark", root, at + new Vector3(0.4f, 4.4f, -0.07f), new Vector2(0.3f, 0.3f), white).transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            }
+            // 手桶（入口の脇）。
+            Mesh pail = ProceduralMesh.Lathe(Stage, "Teoke", new[]
+            {
+                new Vector2(0.001f, 0f), new Vector2(0.17f, 0f), new Vector2(0.2f, 0.32f), new Vector2(0.18f, 0.32f), new Vector2(0.15f, 0.04f),
+                new Vector2(0.001f, 0.04f),
+            }, 14);
+            ProceduralMesh.Place("Teoke", root, pail, new Vector3(36.6f, 0f, 5.1f), Quaternion.identity, Vector3.one, bokken);
+            decor.Box("TeokeHandle", root, new Vector3(36.6f, 0.45f, 5.1f), new Vector3(0.04f, 0.26f, 0.04f), post);
         }
 
-        // 遠景: 夕焼けの山並みと、五重塔のシルエット。
+        // ---- 遠景 ----
+
+        // 夕焼けの山並み、敷地の奥の芝、築地塀、奥の木立と土手の木立、五重塔。
         private static void Distance(StageDecor decor)
         {
             Material mountain = TerrainSculpt.GroundMaterial(decor, "DuskMountain", new Color(0.34f, 0.26f, 0.3f), TerrainSculpt.Photos.Rock,
@@ -308,48 +666,103 @@ namespace Airerage.Editor.Stages
                 float rise = TerrainSculpt.Smooth(90f, 170f, z);
                 return -8f + (Mathf.Pow(TerrainSculpt.Ridged(x * 0.009f, z * 0.009f, 41, 4), 1.3f) * 60f + TerrainSculpt.Fbm(x * 0.03f, z * 0.03f, 42, 3) * 6f) * rise;
             }), mountain);
-            // 屋敷の奥の地面（苔と草。遠くの山のふもとまで。2026-11-30: 庭の奥に地面がなく、格子の床が見えていた）と、境内を囲む築地塀
-            // （白い漆喰の壁に 5 本の筋と瓦の笠）、奥の木立（緑と紅葉）。
             Material lawn = TerrainSculpt.GroundMaterial(decor, "YashikiLawn", new Color(0.24f, 0.3f, 0.16f), TerrainSculpt.Photos.Grass,
                 new Color(0.36f, 0.3f, 0.18f), TerrainSculpt.Photos.Soil, 0.15f);
-            TerrainSculpt.Place(decor, Stage, "BackLawn", new TerrainSculpt.Field(-200f, 200f, 2.2f, 100f, 3f, (x, z) =>
-                -0.06f - TerrainSculpt.Smooth(30f, 100f, z) * 1.5f + TerrainSculpt.Fbm(x * 0.05f, z * 0.05f, 43, 3) * 0.6f * TerrainSculpt.Smooth(8f, 24f, z)), lawn);
+            TerrainSculpt.Place(decor, Stage, "BackLawn", new TerrainSculpt.Field(-Edge, Edge, Back, Far, 2f, SiteHeight), lawn);
+
+            // 築地塀（白い漆喰に 5 本の筋と瓦の笠）。
             Material plaster = decor.Lit("TsuijiPlaster", new Color(0.86f, 0.82f, 0.72f));
             Material line = decor.Lit("TsuijiLine", new Color(0.72f, 0.66f, 0.56f));
             Material capTile = decor.Lit("TsuijiTile", new Color(0.2f, 0.21f, 0.24f));
             var wall = new TerrainSculpt.BoxBatch(3);
-            const float wallZ = 30f;
-            wall.Add(new Vector3(0f, 1.1f, wallZ), new Vector3(240f, 2.6f, 0.9f), 0, 0f, true);
+            const float WallZ = 30f;
+            wall.Add(new Vector3(0f, 1.0f, WallZ), new Vector3(Edge * 2f, 2.8f, 0.9f), 0, 0f, true);
             for (int i = 0; i < 5; i++)
             {
-                wall.Add(new Vector3(0f, 1.2f + i * 0.22f, wallZ - 0.46f), new Vector3(240f, 0.05f, 0.04f), 1);
+                wall.Add(new Vector3(0f, 1.2f + i * 0.22f, WallZ - 0.46f), new Vector3(Edge * 2f, 0.05f, 0.04f), 1);
             }
-            wall.Add(new Vector3(0f, 2.5f, wallZ), new Vector3(240f, 0.22f, 1.5f), 2, 0f, true);
-            wall.Add(new Vector3(0f, 2.68f, wallZ), new Vector3(240f, 0.16f, 0.5f), 2);
-            GameObject tsuiji = wall.Place(decor, Stage, "TsuijiWall", new[] { plaster, line, capTile });
-            tsuiji.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            // 木立は秋の木（夕日の赤い紅葉と、暗く沈んだ常緑の色の 2 通りに染める）。
-            string[] trees = { "tree_oak_fall", "tree_default_fall", "tree_cone_fall", "tree_detailed_fall", "tree_fat_fall" };
-            for (float x = -150f; x < 150f; x += decor.Range(7f, 12f))
+            wall.Add(new Vector3(0f, 2.5f, WallZ), new Vector3(Edge * 2f, 0.22f, 1.5f), 2, 0f, true);
+            wall.Add(new Vector3(0f, 2.68f, WallZ), new Vector3(Edge * 2f, 0.16f, 0.5f), 2);
+            NoShadow(wall.Place(decor, Stage, "TsuijiWall", new[] { plaster, line, capTile }));
+
+            // 木立（紅葉と、暗く沈んだ杉）: 塀の奥と、堀の外の土手。葉は庭の木と同じ写真の葉の板（遠いので板を大きく、数を少なく）。
+            Material farMaple = ForestFoliage.Material(decor, "YashikiFarMaple", new Color(1f, 0.92f, 0.86f), 0.75f, 0.04f);
+            Material farCedar = ForestFoliage.Material(decor, "YashikiFarCedar", new Color(0.34f, 0.44f, 0.32f), 0.25f, 0.02f);
+            Material farBark = decor.Lit("YashikiFarBark", new Color(0.2f, 0.15f, 0.12f));
+            var trunks = new ForestMeshes(1);
+            var maples = new List<Blob>();
+            var cedars = new List<Blob>();
+            void Plant(float x, float y, float z)
+            {
+                float s = decor.Range(0.85f, 1.35f);
+                var at = new Vector3(x, y - 0.3f, z);
+                if (decor.Random.NextDouble() < 0.45)
+                {
+                    // 紅葉: 低く分かれる幹と、横に広い丸い樹冠。
+                    trunks.Tube(0, new List<Vector3> { at, at + new Vector3(0.2f, 3f * s, 0f), at + new Vector3(-0.2f, 5.5f * s, 0.2f) },
+                        new List<float> { 0.42f * s, 0.3f * s, 0.12f * s }, 6, true);
+                    maples.Add(new Blob(at + Vector3.up * 6.2f * s, new Vector3(4.2f, 2.6f, 3.6f) * s, 0, 0, 1));
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float a = k * 2.09f + decor.Range(-0.4f, 0.4f);
+                        maples.Add(new Blob(at + new Vector3(Mathf.Cos(a) * 3f, decor.Range(4.6f, 7.4f), Mathf.Sin(a) * 2.4f) * s,
+                            new Vector3(2.4f, 1.7f, 2.1f) * s, 0, 1, 1, 2));
+                    }
+                }
+                else
+                {
+                    // 杉: まっすぐな幹と、上ほど細い円錐の樹冠。
+                    float height = 15f * s;
+                    trunks.Tube(0, new List<Vector3> { at, at + Vector3.up * height }, new List<float> { 0.4f * s, 0.08f * s }, 6, true);
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float t = k / 5f;
+                        float r = Mathf.Lerp(2.7f, 0.6f, t) * s;
+                        cedars.Add(new Blob(at + Vector3.up * Mathf.Lerp(4f, 14.2f, t) * s, new Vector3(r, 1.5f * s, r * 0.9f), 3));
+                    }
+                }
+            }
+            for (float x = -Edge + 3f; x < Edge - 2f; x += decor.Range(6f, 9f))
             {
                 float z = decor.Range(36f, 70f);
-                string model = trees[decor.Random.Next(trees.Length)];
-                Color tint = decor.Random.NextDouble() < 0.45 ? new Color(1f, 0.6f, 0.5f) : new Color(0.42f, 0.46f, 0.36f);
-                ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", model, new Vector3(x, -1f - TerrainSculpt.Smooth(30f, 100f, z) * 1.5f, z), decor.Range(0f, 360f),
-                    decor.Range(9f, 14f), tint, decor.Folder);
+                Plant(x, SiteHeight(x, z), z);
             }
-            Material pagoda = decor.Lit("PagodaSilhouette", new Color(0.16f, 0.12f, 0.14f));
-            var root = new GameObject("Pagoda").transform;
-            root.SetParent(decor.Root, false);
-            root.position = new Vector3(-70f, -2f, 80f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                for (float ax = MoatOuter + 16f; ax < 170f; ax += decor.Range(8f, 13f))
+                {
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float z = decor.Range(Front + 4f, 95f);
+                        float x = side * (ax + decor.Range(-2f, 2f));
+                        Plant(x, BankHeight(x, z), z);
+                    }
+                }
+            }
+            Transform woods = Group(decor, "FarWoods");
+            NoShadow(trunks.Place(Stage, "FarTrunks", woods, farBark));
+            ForestFoliage.Crown(decor, Stage, "FarMapleLeaves", woods, Vector3.zero, maples, 1.1f, 1.7f, farMaple, false);
+            ForestFoliage.Crown(decor, Stage, "FarCedarLeaves", woods, Vector3.zero, cedars, 2.2f, 1.3f, farCedar, false);
+
+            // 五重塔（左の奥の土手の上。屋根の軒は反り上がる）。
+            Material pagoda = decor.Lit("PagodaWood", new Color(0.3f, 0.12f, 0.08f));
+            Material pagodaRoof = decor.Lit("PagodaRoof", new Color(0.12f, 0.11f, 0.12f));
+            Material sorin = Metal(decor, "PagodaSorin", new Color(0.36f, 0.3f, 0.18f), 0.7f, 0.5f);
+            var root = Group(decor, "Pagoda");
+            root.position = new Vector3(-96f, BankHeight(-96f, 72f), 72f);
             for (int i = 0; i < 5; i++)
             {
-                float y = 3f + i * 5f;
-                float w = 9f - i * 1.1f;
-                decor.Box("Story", root, new Vector3(0f, y, 0f), new Vector3(w * 0.6f, 4f, w * 0.6f), pagoda);
-                decor.Box("Eave", root, new Vector3(0f, y + 2.2f, 0f), new Vector3(w * 1.15f, 0.5f, w * 1.15f), pagoda);
+                float y = 2.5f + i * 5f;
+                float w = 8.5f - i * 1.0f;
+                decor.Box("Story", root, new Vector3(0f, y, 0f), new Vector3(w * 0.62f, 4.2f, w * 0.62f), pagoda);
+                decor.Box("Eave", root, new Vector3(0f, y + 2.3f, 0f), new Vector3(w * 1.2f, 0.45f, w * 1.2f), pagodaRoof);
+                decor.Box("EaveTop", root, new Vector3(0f, y + 2.65f, 0f), new Vector3(w * 0.85f, 0.4f, w * 0.85f), pagodaRoof);
             }
-            decor.Cylinder("Sorin", root, new Vector3(0f, 31f, 0f), new Vector3(0.4f, 4f, 0.4f), pagoda);
+            decor.Cylinder("Sorin", root, new Vector3(0f, 30.5f, 0f), new Vector3(0.36f, 4.5f, 0.36f), sorin);
+            for (int i = 0; i < 9; i++)
+            {
+                decor.Cylinder("SorinRing", root, new Vector3(0f, 28f + i * 0.6f, 0f), new Vector3(1.1f - i * 0.05f, 0.05f, 1.1f - i * 0.05f), sorin);
+            }
         }
     }
 }

@@ -101,6 +101,12 @@ namespace Airerage.Runtime.Simulation
         [SerializeField] private float _flightSeconds = 1.2f;
         [SerializeField] private float _bounceSeconds = 1.2f;
 
+        [Header("からくり屋敷の鯉（2026-12-08。跳ね出す西の点はこの物体の位置）")]
+        [Tooltip("跳ねる東の点（水面）と、2 点の高いほうからの跳ねの高さ（m）。体の大きさは _bodySize、最初の出番までは _phaseSeconds、"
+            + "間隔は _respawnMinSeconds〜_respawnMaxSeconds、予告は _warnSeconds、跳ねる長さは _flightSeconds")]
+        [SerializeField] private Vector2 _koiEast = new Vector2(6f, -0.8f);
+        [SerializeField] private float _koiApex = 4f;
+
         public StageTrapKind Kind => _kind;
         public Vector2 BeamSize => _beamSize;
         public Vector2 MuzzleOffset => _muzzleOffset;
@@ -251,6 +257,38 @@ namespace Airerage.Runtime.Simulation
             _bounceSeconds = bounceSeconds;
         }
 
+        /// <summary>
+        /// 木人（からくり屋敷の訓練場。この物体の位置が根元）。体の大きさ bodySize（m）、吹き飛びが breakKnockback（m/s）以上の攻撃で折れ、
+        /// repairSeconds で直る。
+        /// </summary>
+        public void ConfigureWoodenDummy(Vector2 bodySize, float breakKnockback, float repairSeconds)
+        {
+            _kind = StageTrapKind.WoodenDummy;
+            _bodySize = bodySize;
+            _knockback = breakKnockback;
+            _periodSeconds = repairSeconds;
+        }
+
+        /// <summary>
+        /// 池で跳ねる鯉（この物体の位置が西の跳ねる点）。東の点 east・跳ねの高さ apex・体の大きさ bodySize、最初の出番まで firstSeconds、
+        /// 間隔 minSeconds〜maxSeconds、予告 warnSeconds、跳ねる長さ leapSeconds、当たったら power 枚のコインと吹き飛び knockback。
+        /// </summary>
+        public void ConfigureKoi(Vector2 east, float apex, Vector2 bodySize, float firstSeconds, float minSeconds, float maxSeconds, float warnSeconds,
+            float leapSeconds, int power, float knockback)
+        {
+            _kind = StageTrapKind.Koi;
+            _koiEast = east;
+            _koiApex = apex;
+            _bodySize = bodySize;
+            _phaseSeconds = firstSeconds;
+            _respawnMinSeconds = minSeconds;
+            _respawnMaxSeconds = maxSeconds;
+            _warnSeconds = warnSeconds;
+            _flightSeconds = leapSeconds;
+            _power = power;
+            _knockback = knockback;
+        }
+
         private AnimalSchedule ScheduleOf()
         {
             return new AnimalSchedule(Ticks(_animalPeriodSeconds), Ticks(_animalJitterSeconds), Ticks(_animalPhaseSeconds), _animalSlot, _animalCount);
@@ -329,6 +367,16 @@ namespace Airerage.Runtime.Simulation
                 return StageTrap.BeachBall(center, _depth, _rangeX.x, _rangeX.y, _groundY, _radius, Ticks(_periodSeconds), Ticks(_jitterSeconds),
                     Ticks(_phaseSeconds), Ticks(_warnSeconds), Ticks(_flightSeconds), Ticks(_bounceSeconds));
             }
+            if (_kind == StageTrapKind.WoodenDummy)
+            {
+                return StageTrap.WoodenDummy(center, new NVector2(_bodySize.x * 0.5f, _bodySize.y * 0.5f), _knockback, Ticks(_periodSeconds));
+            }
+            if (_kind == StageTrapKind.Koi)
+            {
+                return StageTrap.Koi(center, new NVector2(_koiEast.x, _koiEast.y), _koiApex, new NVector2(_bodySize.x * 0.5f, _bodySize.y * 0.5f),
+                    Ticks(_phaseSeconds), Ticks(_respawnMinSeconds), Ticks(_respawnMaxSeconds), Ticks(_warnSeconds), Ticks(_flightSeconds), _power,
+                    _knockback);
+            }
             if (_kind == StageTrapKind.WispRing)
             {
                 var points = new NVector2[_waypoints.Length];
@@ -373,6 +421,20 @@ namespace Airerage.Runtime.Simulation
                 Gizmos.color = new Color(1f, 0.2f, 0.2f);
                 Gizmos.DrawWireCube(transform.position, new Vector3(_beamSize.x, _beamSize.y, 0f));
                 Gizmos.DrawSphere(transform.position + (Vector3)_muzzleOffset, 0.3f);
+            }
+            else if (_kind == StageTrapKind.WoodenDummy)
+            {
+                Gizmos.color = new Color(0.8f, 0.55f, 0.3f);
+                Gizmos.DrawWireCube(transform.position + new Vector3(0f, _bodySize.y * 0.5f, 0f), new Vector3(_bodySize.x, _bodySize.y, 0.5f));
+            }
+            else if (_kind == StageTrapKind.Koi)
+            {
+                Gizmos.color = new Color(1f, 0.4f, 0.2f);
+                Vector3 west = transform.position;
+                var east = new Vector3(_koiEast.x, _koiEast.y, west.z);
+                var top = new Vector3((west.x + east.x) * 0.5f, Mathf.Max(west.y, east.y) + _koiApex, west.z);
+                Gizmos.DrawLine(west, top);
+                Gizmos.DrawLine(top, east);
             }
             else
             {
