@@ -362,7 +362,9 @@ namespace Airerage.Runtime.Tests
             StageBlock[] blocks = scene.GetRootGameObjects().Single(g => g.name == "TerrainVisuals").GetComponentsInChildren<StageBlock>();
             // 自前の模型で見せる地形（名前 + "Model" の飾り。キッチンのトースター）は、面取りした見た目を作らない。
             int models = terrain.Count(b => InScene<Transform>(scene).Any(t => t.name == b.name + "Model"));
-            Assert.That(blocks.Length, Is.EqualTo(terrain.Length - models), "地形の箱ごとに面取りした見た目がない");
+            // からくり屋敷は地形の見た目をすべて屋敷・庭・太鼓橋の模型で描く（YashikiDecor。2026-12-08 の要望）ので、面取りした塊を作らない。
+            int expected = stage == "Stage_Yashiki" ? 0 : terrain.Length - models;
+            Assert.That(blocks.Length, Is.EqualTo(expected), "地形の箱ごとに面取りした見た目がない");
             foreach (BoxCollider box in terrain)
             {
                 Assert.That(box.GetComponent<MeshRenderer>(), Is.Null, $"{box.name}: 元の箱の見た目が残っている");
@@ -949,6 +951,7 @@ namespace Airerage.Runtime.Tests
         {
             // 2026-12-08 の要望: 雲の描写がうまくいかないので雲を消す（雲を突き抜けるほど高い場所でもない）。朝は軽い霧、夜はネオン。
             Scene scene = Open($"Assets/_Project/Scenes/Stages/{stage}.unity");
+            SceneManager.SetActiveScene(scene);
             Renderer[] renderers = InScene<Renderer>(scene).ToArray();
             Assert.That(renderers.Any(r => r.name == "CloudSea"), Is.False, "雲の層が残っている");
             Assert.That(renderers.Count(r => r.sharedMaterial != null

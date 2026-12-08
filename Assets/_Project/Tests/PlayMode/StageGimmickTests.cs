@@ -83,6 +83,12 @@ namespace Airerage.PlayMode.Tests
                     }
                 }
                 var glow = UnityEngine.Object.FindFirstObjectByType<AttachableGlow>();
+                // ワイヤーが刺さる地形のないステージ（からくり屋敷。2026-12-08 の要望で足場は地面・縁側・太鼓橋だけ、ワイヤーはアンカーへ）は光らない。
+                if (UnityEngine.Object.FindObjectsByType<WireAttachable>(FindObjectsSortMode.None).Length == 0)
+                {
+                    Assert.That(glow == null || glow.BoxCount == 0, Is.True, $"{stage.DisplayName} にワイヤーが刺さる足場がないのに光っている");
+                    continue;
+                }
                 Assert.That(glow != null && glow.enabled && glow.BoxCount > 0, Is.True, $"{stage.DisplayName} のワイヤーが刺さる足場が光らない");
                 Assert.That(glow.Brightness, Is.GreaterThan(0.5f), $"{stage.DisplayName} の足場の光が動いていない");
             }

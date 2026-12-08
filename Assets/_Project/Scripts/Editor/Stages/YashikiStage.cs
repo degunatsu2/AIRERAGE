@@ -118,7 +118,7 @@ namespace Airerage.Editor.Stages
                 Coins = new (Vector2, int)[]
                 {
                     // 庭（ししおどしの上・松の上）。
-                    (new Vector2(-48.5f, 1.5f), 1), (new Vector2(-45.5f, 1.5f), 1), (new Vector2(-33f, 1.5f), 1), (new Vector2(-37f, 11f), 1),
+                    (new Vector2(-48.5f, 1.5f), 1), (new Vector2(-41f, 1.5f), 1), (new Vector2(-33f, 1.5f), 1), (new Vector2(-37f, 11f), 1),
                     (new Vector2(-37f, 6f), 3), (new Vector2(-46f, 8f), 3), (new Vector2(-40f, 16f), 3),
                     // 池と太鼓橋（池の底に赤いコイン）。
                     (new Vector2(-28.5f, 3.2f), 1), (new Vector2(-25f, 3.8f), 1), (new Vector2(-21.5f, 3.2f), 1), (new Vector2(-17f, 1.5f), 1),
@@ -127,7 +127,7 @@ namespace Airerage.Editor.Stages
                     (new Vector2(-12f, 2f), 1), (new Vector2(-6f, 2f), 1), (new Vector2(0f, 2f), 1), (new Vector2(6f, 2f), 1), (new Vector2(12f, 2f), 1),
                     (new Vector2(18f, 2f), 1), (new Vector2(3f, 5.5f), 3), (new Vector2(-9f, 6f), 3), (new Vector2(15f, 6f), 3),
                     // 訓練場（木人の上）。
-                    (new Vector2(26.5f, 1.5f), 1), (new Vector2(34f, 1.5f), 1), (new Vector2(40f, 1.5f), 1), (new Vector2(47f, 1.5f), 1),
+                    (new Vector2(24.5f, 1.5f), 1), (new Vector2(34f, 1.5f), 1), (new Vector2(40f, 1.5f), 1), (new Vector2(49.5f, 1.5f), 1),
                     (new Vector2(31f, 4.2f), 3), (new Vector2(37f, 4.2f), 3), (new Vector2(43f, 4.2f), 3), (new Vector2(40f, 16f), 3),
                     // 空中。
                     (new Vector2(-20f, 12f), 1), (new Vector2(-8f, 10f), 1), (new Vector2(8f, 10f), 1), (new Vector2(22f, 12f), 1), (new Vector2(28f, 9f), 1),
