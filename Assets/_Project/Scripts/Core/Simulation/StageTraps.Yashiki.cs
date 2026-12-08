@@ -13,7 +13,7 @@ namespace Airerage.Core.Simulation
     //   （止まっていても軽く押し返す。バンパーと同じ決まり）。吹き飛びが BreakKnockback 以上の攻撃なら根元から折れ、その吹き飛びで
     //   重力のある放物線を飛ぶ（地形で跳ねる）。飛ぶ体が速い間は、触れた人（折った人を除く）にその攻撃の威力と吹き飛びを当て（折った人の
     //   命中。コンボとコインもその人のもの）、ほかの木人にも同じ攻撃を当てる（強ければ続けて折れる）。折れてから RepairTicks で直る。
-    // - 鯉（StageTrapKind.Koi）: 跳ねている体に重なった人は、鯉の進む向きに吹き飛び、威力の枚数のコインを落とす（ステージの危険）。
+    // - 鯉（StageTrapKind.Koi）: 池の手前から橋を越えて奥へ跳ねる。遊ぶ面を横切っている間（跳ねの真ん中の半分）に体に重なった人は、鯉の進む向きに吹き飛び、威力の枚数のコインを落とす（ステージの危険）。
     public static partial class StageTraps
     {
         /// <summary>木人に触れた人を弾き返す強さ（m/s。止まっているとき）と、揺れの先の速さ 1 m/s あたりに足す強さ【仮】。</summary>
@@ -318,10 +318,11 @@ namespace Airerage.Core.Simulation
             }
         }
 
-        // 跳ねている鯉: 体に重なった人は、鯉の進む向き（横向きを強く）に吹き飛び、威力の枚数のコインを落とす。
+        // 跳ねている鯉: 遊ぶ面を横切っている間（跳ねの真ん中の半分）に体に重なった人は、鯉の進む向き（横向きを強く）に吹き飛び、威力の枚数のコインを落とす。
         private static void StepKoi(StageTrap trap, List<CharacterState> states, IReadOnlyList<CharacterConfig> configs, int tick, int seed)
         {
-            if (!trap.TryGetKoi(tick, seed, out _, out Vector2 from, out Vector2 to, out Vector2 koi, out _, out _, out bool airborne) || !airborne)
+            if (!trap.TryGetKoi(tick, seed, out int age, out Vector2 from, out Vector2 to, out Vector2 koi, out _, out _, out bool airborne) || !airborne
+                || !trap.KoiCrossing(age))
             {
                 return;
             }

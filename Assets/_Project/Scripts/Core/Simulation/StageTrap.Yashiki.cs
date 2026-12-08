@@ -66,19 +66,24 @@ namespace Airerage.Core.Simulation
 
         // ---- 鯉 ----
 
-        /// <summary>鯉の出番（間隔と跳ねる向き）を選ぶ乱数の種の混ぜ物。</summary>
+        /// <summary>鯉の出番（間隔・跳ねる所・向き）を選ぶ乱数の種の混ぜ物。</summary>
         private const int KoiSalt = 0xC017;
 
         /// <summary>
-        /// 跳ねる鯉（からくり屋敷の庭の池。2026-12-08 の要望）。west と east は池の水面の跳ねる 2 点（出番ごとに、どちらから跳ねるかを種で
-        /// 選ぶ）、apex は 2 点の高いほうからの跳ねの高さ（m）、halfSize は体の半分の大きさ。出番は firstTicks の後から、minTicks〜maxTicks の
-        /// ランダムな間隔（種で決まる）。出番の初めの warnTicks は予告（跳ね出す所の水面に警告の印と波紋）、続く leapTicks で跳ねる。
-        /// 体に当たった人は吹き飛び（knockback m/s）、power 枚のコインを落とす。
+        /// 鯉が 1 回の跳ねで横へ進む距離（m）。鯉は池の手前から奥へ（橋を越えて）跳ねるので、横から見るとほぼ真上へ跳ねて少し横へ流れる。
+        /// </summary>
+        public const float KoiDrift = 1.6f;
+
+        /// <summary>
+        /// 跳ねる鯉（からくり屋敷の庭の池。2026-12-08 の要望）。west と east は池の水面の端（出番ごとに、この間のどこから跳ねるかと、
+        /// 左右どちらへ KoiDrift 流れるかを種で選ぶ）、apex は水面からの跳ねの高さ（m）、halfSize は体の半分の大きさ。出番は firstTicks の
+        /// 後から、minTicks〜maxTicks のランダムな間隔（種で決まる）。出番の初めの warnTicks は予告（跳ね出す所の水面に警告の印と波紋）、
+        /// 続く leapTicks で跳ねる。跳ねている真ん中の半分（KoiCrossing）に体に当たった人は吹き飛び（knockback m/s）、power 枚のコインを落とす。
         /// </summary>
         public static StageTrap Koi(Vector2 west, Vector2 east, float apex, Vector2 halfSize, int firstTicks, int minTicks, int maxTicks, int warnTicks,
             int leapTicks, int power, float knockback)
         {
-            if (!float.IsFinite(west.X) || !float.IsFinite(west.Y) || !float.IsFinite(east.X) || !float.IsFinite(east.Y) || !(east.X - west.X > 1f)
+            if (!float.IsFinite(west.X) || !float.IsFinite(west.Y) || !float.IsFinite(east.X) || !float.IsFinite(east.Y) || !(east.X - west.X > KoiDrift * 2f + 0.5f)
                 || !(apex > 0f) || !float.IsFinite(apex) || !(halfSize.X > 0f) || !(halfSize.Y > 0f) || firstTicks < 0 || minTicks < 1
                 || maxTicks < minTicks || warnTicks < 1 || leapTicks < 2 || warnTicks + leapTicks > minTicks || power < 0 || !(knockback > 0f))
             {
@@ -104,6 +109,17 @@ namespace Airerage.Core.Simulation
         /// <summary>鯉の予告と跳ねる長さ（ティック）。</summary>
         public int KoiWarnTicks => ArmTicks;
         public int KoiLeapTicks => BlinkTicks;
+
+        /// <summary>
+        /// 出番が始まってから age ティックの鯉が、遊ぶ面（橋の上）を横切っていて当たるか。鯉は池の手前の水面から跳ね、橋を越えて奥の水面へ
+        /// 落ちる（横から見るとほぼ真上へ跳ねる）。遊ぶ面を横切るのは跳ねている間の真ん中の半分（頂上の前後）だけなので、当たるのもその間だけ
+        /// （判定は見た目に合わせる。手前と奥の水面の近くでは当たらない）。
+        /// </summary>
+        public bool KoiCrossing(int age)
+        {
+            int leap = age - ArmTicks;
+            return leap >= BlinkTicks / 4 && leap < BlinkTicks - BlinkTicks / 4;
+        }
 
         /// <summary>出番 n（0 から）の始まりのティック（firstTicks の後から、ランダムな間隔を足していく）。</summary>
         private long KoiEventStart(long n, int seed)
@@ -164,8 +180,12 @@ namespace Airerage.Core.Simulation
             }
             age = (int)elapsed;
             bool eastward = (StageRandom.Hash(seed, KoiSalt + 1, (int)n) & 1u) == 0u;
-            from = eastward ? BeamMin : BeamMax;
-            to = eastward ? BeamMax : BeamMin;
+            // 跳ね出す所（端から KoiDrift の内側のどこか。種から 1/65536 刻み）。
+            float span = BeamMax.X - BeamMin.X - KoiDrift * 2f;
+            float pick = (StageRandom.Hash(seed, KoiSalt + 2, (int)n) & 0xFFFFu) / 65535f;
+            float x0 = BeamMin.X + KoiDrift + span * pick;
+            from = new Vector2(x0, BeamMin.Y);
+            to = new Vector2(x0 + (eastward ? KoiDrift : -KoiDrift), BeamMax.Y);
             if (age < ArmTicks)
             {
                 warning = true;

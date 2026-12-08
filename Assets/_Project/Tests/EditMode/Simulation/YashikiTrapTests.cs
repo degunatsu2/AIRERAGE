@@ -229,7 +229,7 @@ namespace Airerage.Core.Tests.Simulation
         }
 
         [Test]
-        public void TheKoi_JumpsEvery20To40Seconds_AfterAWarning_FromEitherSide()
+        public void TheKoi_JumpsEvery20To40Seconds_AfterAWarning_FromRandomSpots()
         {
             StageTrap koi = Koi();
             foreach (int seed in new[] { 1, 7, 4242 })
@@ -238,6 +238,7 @@ namespace Airerage.Core.Tests.Simulation
                 bool east = false;
                 bool west = false;
                 bool wasActive = false;
+                var spots = new HashSet<float>();
                 for (int tick = 0; tick < 60 * 60 * 10; tick++)
                 {
                     bool active = koi.TryGetKoi(tick, seed, out int age, out Vector2 from, out Vector2 to, out Vector2 at, out _, out bool warning,
@@ -249,6 +250,10 @@ namespace Airerage.Core.Tests.Simulation
                         Assert.That(warning && !airborne, Is.True, "予告なしに跳ねた");
                         east |= to.X > from.X;
                         west |= to.X < from.X;
+                        // 跳ね出す所は池の端から KoiDrift の内側のどこかで、横へは KoiDrift だけ流れる（池の手前から奥へ、ほぼ真上に跳ねる）。
+                        Assert.That(from.X, Is.InRange(-6f + StageTrap.KoiDrift - 1e-3f, 6f - StageTrap.KoiDrift + 1e-3f), "池の外から跳ねた");
+                        Assert.That(System.Math.Abs(to.X - from.X), Is.EqualTo(StageTrap.KoiDrift).Within(1e-4f), "横へ流れる距離が違う");
+                        spots.Add(from.X);
                     }
                     if (airborne)
                     {
@@ -266,7 +271,8 @@ namespace Airerage.Core.Tests.Simulation
                     varied |= gap != starts[1] - starts[0];
                 }
                 Assert.That(varied, Is.True, $"種 {seed}: 間隔がランダムでない");
-                Assert.That(east && west, Is.True, $"種 {seed}: 片方からしか跳ねない");
+                Assert.That(east && west, Is.True, $"種 {seed}: 片方へしか流れない");
+                Assert.That(spots.Count, Is.GreaterThan(5), $"種 {seed}: 跳ね出す所がランダムでない");
                 Assert.That(koi.NextKoiTick(starts[2] - 5, seed), Is.EqualTo(starts[2]));
                 Assert.That(koi.KoiStartOf(2, seed), Is.EqualTo(starts[2]));
             }
@@ -301,6 +307,29 @@ namespace Airerage.Core.Tests.Simulation
                 Idle(world, 1);
             }
             Assert.That(world.GetState(0).Combat.HazardHitCount, Is.GreaterThan(before), "跳ねる鯉に当たらない");
+        }
+
+        [Test]
+        public void TheKoi_DoesNotHitNearTheWater_WhileInFrontOfOrBehindTheBridge()
+        {
+            StageTrap koi = Koi();
+            const int seed = 11;
+            int start = koi.KoiStartOf(0, seed);
+            Assert.That(koi.KoiCrossing(koi.KoiWarnTicks), Is.False, "跳ね出した瞬間（手前の水面）に当たる");
+            Assert.That(koi.KoiCrossing(koi.KoiWarnTicks + koi.KoiLeapTicks / 2), Is.True, "頂上（橋の上）で当たらない");
+            Assert.That(koi.KoiCrossing(koi.KoiWarnTicks + koi.KoiLeapTicks - 1), Is.False, "落ちる直前（奥の水面）に当たる");
+            // 跳ねの初めの 4 分の 1 の間、鯉の体と同じ所にいても当たらない（鯉はまだ手前にいる）。
+            SimWorld world = World(new[] { koi }, new Vector3(0f, 10f, 0f));
+            while (world.Tick < start + koi.KoiWarnTicks + koi.KoiLeapTicks / 4 - 1)
+            {
+                koi.TryGetKoi(world.Tick + 1, seed, out _, out _, out _, out Vector2 at, out _, out _, out _);
+                CharacterState state = world.GetState(0);
+                state.Position = new Vector3(at.X, at.Y, 0f);
+                state.Velocity = Vector3.Zero;
+                world.SetState(0, state);
+                Idle(world, 1);
+            }
+            Assert.That(world.GetState(0).Combat.HazardHitCount, Is.EqualTo(0), "手前の水面の近くで当たった");
         }
     }
 }
