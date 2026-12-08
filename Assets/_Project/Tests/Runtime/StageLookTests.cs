@@ -945,30 +945,28 @@ namespace Airerage.Runtime.Tests
 
         [TestCase("Stage_CityDay")]
         [TestCase("Stage_CityNight")]
-        public void CityClouds_AreAVolume_WithoutMeshOutlines(string stage)
+        public void City_HasNoClouds_DayHasMorningMist(string stage)
         {
-            // 2026-12-03 の要望: 雲の輪郭がまだ気になる。網のかたまりをやめ、体積の雲（箱の中の濃さをレイマーチ）に（docs/15 6.76）。
+            // 2026-12-08 の要望: 雲の描写がうまくいかないので雲を消す（雲を突き抜けるほど高い場所でもない）。朝は軽い霧、夜はネオン。
             Scene scene = Open($"Assets/_Project/Scenes/Stages/{stage}.unity");
-            MeshRenderer sea = InScene<MeshRenderer>(scene).Single(r => r.name == "CloudSea");
-            Material material = sea.sharedMaterial;
-            Assert.That(material.shader.name, Is.EqualTo("Airerage/VolumeClouds"), "体積の雲の材質でない");
-            Assert.That(material.GetTexture("_NoiseTex"), Is.InstanceOf<Texture3D>(), "雲の形の 3D の雑音がない");
-            Assert.That(sea.GetComponent<Collider>(), Is.Null, "雲に当たりがある");
-            Assert.That(InScene<Renderer>(scene).Count(r => r.sharedMaterial != null && r.sharedMaterial.shader.name == "Airerage/CloudPuff"), Is.Zero,
-                "前の網の雲が残っている");
-            // 箱と材質の層の高さが同じ。足場のまわり（奥行き 100m より手前）の雲のてっぺんは撃破の線より下（落ちかけのプレイヤーを雲で
-            // 隠さない）。奥へ行くほど天井が上がる（遠くの雲だけ盛り上がる）。
-            Bounds bounds = sea.bounds;
-            Assert.That(material.GetFloat("_NearTop"), Is.LessThan(-23.9f), "足場のまわりの雲が撃破の線の近くまで上がっている");
-            Assert.That(material.GetFloat("_CoverageNearZ"), Is.GreaterThan(100f), "撃破の線より高い雲が足場の近くまで来ている");
-            Assert.That(material.GetVector("_BoxMax").y, Is.GreaterThan(material.GetFloat("_NearTop")), "遠くの雲が盛り上がらない");
-            Assert.That(material.GetVector("_BoxMax").y, Is.EqualTo(bounds.max.y).Within(0.01f), "雲の層の上が箱とずれている");
-            Assert.That(material.GetVector("_BoxMin").y, Is.EqualTo(bounds.min.y).Within(0.01f), "雲の層の底が箱とずれている");
-            // 横は画面の端の外まで、奥は霧に溶ける所まで。
-            Assert.That(bounds.size.x, Is.GreaterThan(2000f), "雲の層の横が狭い");
-            Assert.That(bounds.max.z, Is.GreaterThan(900f), "雲の層が奥まで続かない");
-            // 手前は切れ間が多く（遥か下の大通りがのぞく）、奥はほぼ一面の雲海。
-            Assert.That(material.GetFloat("_CoverageFar"), Is.GreaterThan(material.GetFloat("_CoverageNear")), "奥の雲が手前より少ない");
+            Renderer[] renderers = InScene<Renderer>(scene).ToArray();
+            Assert.That(renderers.Any(r => r.name == "CloudSea"), Is.False, "雲の層が残っている");
+            Assert.That(renderers.Count(r => r.sharedMaterial != null
+                && (r.sharedMaterial.shader.name == "Airerage/VolumeClouds" || r.sharedMaterial.shader.name == "Airerage/CloudPuff")), Is.Zero,
+                "雲の材質が残っている");
+            Renderer[] mist = renderers.Where(r => r.name == "MorningMist").ToArray();
+            if (stage == "Stage_CityNight")
+            {
+                Assert.That(mist, Is.Empty, "夜に朝霧がある");
+                return;
+            }
+            Assert.That(mist.Length, Is.GreaterThanOrEqualTo(3), "朝霧の層がない");
+            // 朝霧は遥か下の街の足もとだけ（撃破の線 −24 より十分下で、落ちかけのプレイヤーを隠さない）。薄い霧（濃さ 0.5 未満）。
+            Assert.That(mist.All(r => r.bounds.max.y < -60f), Is.True, "朝霧が撃破の線の近くまで上がっている");
+            Assert.That(mist.All(r => r.sharedMaterial.shader.name == "Airerage/FogSheet" && r.sharedMaterial.GetFloat("_Density") < 0.5f), Is.True,
+                "朝霧が濃い");
+            Assert.That(RenderSettings.fog, Is.True, "昼の霧がない");
+            Assert.That(RenderSettings.fogEndDistance, Is.LessThan(700f), "昼の霧が遠すぎて霞まない");
         }
 
         [Test]

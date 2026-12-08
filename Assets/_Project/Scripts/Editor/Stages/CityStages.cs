@@ -348,7 +348,7 @@ namespace Airerage.Editor.Stages
             foreach (var building in buildings)
             {
                 float width = building.MaxX - building.MinX;
-                // 超高層ビル（2026-11-25 の要望）: 地上の大通り（CityStreet.Ground）まで伸ばす（根元は雲海に隠れる）。
+                // 超高層ビル（2026-11-25 の要望）: 地上の大通り（CityStreet.Ground）まで伸ばす。
                 float height = building.Top - CityStreet.Ground;
                 decor.Box("Volume", new Vector3((building.MinX + building.MaxX) * 0.5f, building.Top - height * 0.5f, 7f),
                     new Vector3(width, height, 10f), building.Top > 10f ? glass : facade);
@@ -374,7 +374,7 @@ namespace Airerage.Editor.Stages
                 decor.Box("HollowLight", new Vector3(x, -4.15f, 0f), new Vector3(2f, 0.15f, 1.2f),
                     decor.Unlit("HollowLamp", night ? new Color(0.42f, 0.36f, 0.25f) : new Color(1f, 0.92f, 0.7f)));
             }
-            // 地上（遊ぶ屋上の約 110m 下。間は雲海）: ビルの足もとの道路と、その先へまっすぐ延びる大通り（霧で薄れて、遠くの西新宿の
+            // 地上（遊ぶ屋上の約 110m 下）: ビルの足もとの道路と、その先へまっすぐ延びる大通り（霧で薄れて、遠くの西新宿の
             // 高層ビルの足もとへ続く）。大通りは西新宿の道路の地面（CityStreetsFront から奥。StageDressing）の手前まで。
             decor.Box("Street", new Vector3(0f, CityStreet.Ground, 6f), new Vector3(110f, 0.5f, 30f), street);
             // 地上の地面は足場のビルの手前（z −150）から（2026-11-25: 雲を減らしてあちこちに切れ間ができたので、どこからのぞいても地面がある）。
@@ -383,8 +383,12 @@ namespace Airerage.Editor.Stages
                 new Vector3(1600f, 0.5f, CityStreetsFront - CityGroundFront), street);
             decor.Box("AvenueCorridor", new Vector3(0f, CityStreet.Ground - 0.25f, (CityStreetsFront + CityStreet.FarZ) * 0.5f),
                 new Vector3(CityStreet.SidewalkOuter * 2f + 2f, 0.5f, CityStreet.FarZ - CityStreetsFront), street);
-            // 足場のビルの根元を隠す雲海（2026-11-25 の要望。CityClouds）。
-            CityClouds.Build(decor, night);
+            // 雲海はやめた（2026-12-08 の要望: 雲の描写がうまくいかない。雲を突き抜けるほど高い場所でもない）。昼は朝の軽い霧
+            // （MorningMist と DayLook の霧）、夜はネオンの光で空気感を分ける。
+            if (!night)
+            {
+                MorningMist(decor);
+            }
             // 大通りの車道・歩道・植樹帯・道路照明・横断歩道と信号、行き交う車と人影（2026-11-25 の要望: 電灯を半分にして置き直し、
             // アセットで歩道と車道、歩道に人影、車道にまばらな車。実際の街並みを参考に。CityStreet。docs/15 6.70）。
             CityStreet.Build(decor, night);
@@ -568,8 +572,8 @@ namespace Airerage.Editor.Stages
         // 手前の霧の濃い大通り（霧の割合 1）から、西新宿の霧の割合へなじませる範囲（ワールドの z）。
         private const float CityFogFadeEnd = 470f;
 
-        // 昼のビル街で、西新宿に掛ける霧の割合（谷の近くのもやより薄く、遠くの霞として少し残す）。
-        private const float CityDayPlateauFog = 0.35f;
+        // 昼のビル街で、西新宿に掛ける霧の割合（谷の近くのもやより薄く、遠くの霞として少し残す）。2026-12-08: 朝の軽い霧で 0.35 → 0.5。
+        private const float CityDayPlateauFog = 0.5f;
 
         private static StageLook DayLook(StageTheme theme)
         {
@@ -578,12 +582,47 @@ namespace Airerage.Editor.Stages
             PlaceTokyo(look);
             // 谷のもや（霧 60〜170m）のままだと、450m 先の西新宿は霧の色の影になる（2026-11-18 の指摘: ほぼシルエット）。
             look.CityFogAmount = CityDayPlateauFog;
-            // 2026-11-25: 遊ぶ屋上の下は雲海になり、谷の底のもやは要らない。遥か下の大通りと雲の切れ間が霞に消えすぎないように、霧を遠くへ
-            // （高い所から見下ろす空気遠近法は残す）。
-            look.FogStart = 140f;
-            look.FogEnd = 800f;
+            // 朝の軽い霧（2026-12-08 の要望: 雲を消して、朝は軽い霧で空気感を出す）。遊ぶ屋上のまわり（カメラから数十 m）は澄んだまま、
+            // 遥か下の大通りと遠くの街が白っぽく霞む。街の足もとの朝霧は MorningMist。
+            look.FogStart = 70f;
+            look.FogEnd = 620f;
             return look;
         }
+
+        // 朝霧: 遥か下の大通りと低い街並みの足もとに漂う薄い霧の層（高い所から朝の街を見下ろすと、地面の近くほど白く霞む）。
+        // 遊ぶ屋上より約 70m 下まで（撃破の線より十分下なので、落ちかけのプレイヤーを隠さない）。手前ほど薄く、奥ほど濃い。
+        private static void MorningMist(StageDecor decor)
+        {
+            var root = new GameObject("MorningMist").transform;
+            root.SetParent(decor.Root, false);
+            (float Z, float Density, float Width, float Seed)[] layers =
+            {
+                (-20f, 0.22f, 520f, 1f), (40f, 0.28f, 640f, 2f), (110f, 0.34f, 820f, 3f), (200f, 0.4f, 1000f, 4f), (320f, 0.46f, 1300f, 5f),
+            };
+            foreach (var layer in layers)
+            {
+                Material mist = SandboxWireSceneBuilder.LoadOrCreateShaderMaterial($"MorningMist{layer.Seed}", "Airerage/FogSheet", m =>
+                {
+                    m.SetColor("_Color", new Color(0.95f, 0.96f, 0.98f, 0.6f));
+                    m.SetColor("_LowColor", new Color(0.9f, 0.92f, 0.95f, 1f));
+                    m.SetFloat("_Density", layer.Density);
+                    m.SetFloat("_NoiseScale", 0.02f);
+                    m.SetVector("_Drift", new Vector4(0.4f, 0.02f, 0f, 0f));
+                    m.SetFloat("_TopFade", 0.85f);
+                    m.SetFloat("_BottomFade", 0f);
+                    m.SetFloat("_EdgeFade", 0.15f);
+                    m.SetFloat("_Seed", layer.Seed + 30f);
+                    m.SetFloat("_Fill", 0.35f);
+                }, decor.Folder);
+                GameObject sheet = decor.Quad("MorningMist", root, new Vector3(0f, MistTop - MistHeight * 0.5f, layer.Z),
+                    new Vector2(layer.Width, MistHeight), mist);
+                sheet.GetComponent<Renderer>().receiveShadows = false;
+            }
+        }
+
+        // 朝霧の層の上の端と高さ（地上の大通り CityStreet.Ground から上へ）。
+        private const float MistTop = -70f;
+        private const float MistHeight = MistTop - CityStreet.Ground + 2f;
 
         private static StageLook NightLook()
         {
