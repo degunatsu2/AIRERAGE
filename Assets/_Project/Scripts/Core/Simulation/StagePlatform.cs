@@ -399,7 +399,7 @@ namespace Airerage.Core.Simulation
 
     /// <summary>
     /// ステージの状態のうち、キャラクター・コイン・物のどれでもないもの（扉の開き具合と荷役の網の伸び具合・速さ、仕掛けの触れた時刻と
-    /// 鬼火の輪をくぐった人。ユーザーの要望、2026-10-26・2026-11-21）。
+    /// 鬼火の輪をくぐった人、木人の揺れと折れて飛ぶ体。ユーザーの要望、2026-10-26・2026-11-21・2026-12-08）。
     /// 巻き戻しとチェックサムに乗る（WorldSnapshot、StateCodec.WorldChecksum）。扉の番号は SimWorld.Platforms の番号（扉でない足場は 0 の
     /// まま）、仕掛けの番号は SimWorld.Traps の番号。前のティックの開き具合も持つ（扉につないだワイヤーの接続点を、開いた分だけ動かす）。
     /// </summary>
@@ -411,6 +411,7 @@ namespace Airerage.Core.Simulation
         private int[] _trapTicks = new int[0];
         private bool[] _trapSpent = new bool[0];
         private int[] _trapOwner = new int[0];
+        private DummyState[] _dummies = new DummyState[0];
 
         /// <summary>足場・扉の数。</summary>
         public int Count => _open.Length;
@@ -434,6 +435,15 @@ namespace Airerage.Core.Simulation
         /// <summary>仕掛け index（鬼火の輪）をくぐった人の番号（いなければ -1）。</summary>
         public int TrapOwnerOf(int index) => index >= 0 && index < _trapOwner.Length ? _trapOwner[index] : -1;
 
+        /// <summary>仕掛け index（木人）の状態（木人でない仕掛けは既定の値）。</summary>
+        public DummyState DummyOf(int index) => index >= 0 && index < _dummies.Length ? _dummies[index] : default;
+
+        /// <summary>仕掛け index（木人）の状態を決める。</summary>
+        public void SetDummy(int index, DummyState dummy)
+        {
+            _dummies[index] = dummy;
+        }
+
         /// <summary>数を count（足場・扉）と traps（仕掛け）にする（すべて閉じて、待っている）。</summary>
         public void Reset(int count, int traps = 0)
         {
@@ -443,6 +453,7 @@ namespace Airerage.Core.Simulation
             _trapTicks = new int[traps];
             _trapSpent = new bool[traps];
             _trapOwner = new int[traps];
+            _dummies = new DummyState[traps];
             for (int i = 0; i < traps; i++)
             {
                 _trapOwner[i] = -1;
@@ -494,6 +505,7 @@ namespace Airerage.Core.Simulation
             Array.Copy(other._trapTicks, _trapTicks, _trapTicks.Length);
             Array.Copy(other._trapSpent, _trapSpent, _trapSpent.Length);
             Array.Copy(other._trapOwner, _trapOwner, _trapOwner.Length);
+            Array.Copy(other._dummies, _dummies, _dummies.Length);
         }
 
         public bool SameAs(StageState other)
@@ -511,7 +523,8 @@ namespace Airerage.Core.Simulation
             }
             for (int i = 0; i < _trapTicks.Length; i++)
             {
-                if (_trapTicks[i] != other._trapTicks[i] || _trapSpent[i] != other._trapSpent[i] || _trapOwner[i] != other._trapOwner[i])
+                if (_trapTicks[i] != other._trapTicks[i] || _trapSpent[i] != other._trapSpent[i] || _trapOwner[i] != other._trapOwner[i]
+                    || !_dummies[i].Equals(other._dummies[i]))
                 {
                     return false;
                 }

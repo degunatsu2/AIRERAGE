@@ -73,6 +73,19 @@ namespace Airerage.Core.Simulation
         /// 跳ねて手前へ消える。遊ぶ面の近くにある間だけ触れた人を弾き返す（StageTraps.BeachBallBumpPower）。TryGetBeachBall。
         /// </summary>
         BeachBall = 8,
+
+        /// <summary>
+        /// 木人（からくり屋敷の右の訓練場。2026-12-08 の要望）。攻撃が当たると吹き飛びの強さに応じて揺れ、触れた人を弾き返す。
+        /// 吹き飛びが BreakKnockback 以上の攻撃なら根元から折れて飛び、触れた人と木人にその攻撃の威力と吹き飛びを当てる。折れてから
+        /// RepairTicks で直る。揺れと飛ぶ体は状態（StageState.DummyOf）。StageTrap.Yashiki.cs・StageTraps.Yashiki.cs。
+        /// </summary>
+        WoodenDummy = 9,
+
+        /// <summary>
+        /// 跳ねる鯉（からくり屋敷の庭の池。2026-12-08 の要望）。20〜40 秒のランダムな間隔（試合の種で決まる）ごとに、予告の後、池から
+        /// 太鼓橋を越えて跳ね、体に当たった人は吹き飛んでコインを落とす。道のりはティック数と種だけで決まる（状態を持たない）。TryGetKoi。
+        /// </summary>
+        Koi = 10,
     }
 
     /// <summary>
@@ -724,6 +737,8 @@ namespace Airerage.Core.Simulation
                 : IsAnimal ? $"{Kind} slot {_schedule.Slot}/{_schedule.Count} every {Period} at {Muzzle}"
                 : Kind == StageTrapKind.Penguin ? $"Penguin {BeamMin.X}〜{BeamMax.X} from {Muzzle}"
                 : Kind == StageTrapKind.BeachBall ? $"BeachBall from {Muzzle} to {BeamMin.X}〜{BeamMax.X} every {Period}"
+                : Kind == StageTrapKind.WoodenDummy ? $"WoodenDummy at {Muzzle} half {HalfSize} breaks at {Knockback}"
+                : Kind == StageTrapKind.Koi ? $"Koi {Muzzle}〜{BeamMax} every {RespawnMinTicks}〜{RespawnMaxTicks}"
                 : $"Pitcher at {Muzzle} v {LaunchVelocity}";
         }
     }

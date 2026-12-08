@@ -107,6 +107,12 @@ namespace Airerage.Core.Simulation
                     {
                         hash = Mix(hash, stage.TrapOwnerOf(i));
                     }
+                    // 木人の揺れと折れて飛ぶ体（立って止まっている木人とほかの仕掛けは既定の値。足さない）。
+                    DummyState dummy = stage.DummyOf(i);
+                    if (!dummy.Equals(default(DummyState)))
+                    {
+                        hash = dummy.Checksum(hash);
+                    }
                 }
             }
             if (clones != null)

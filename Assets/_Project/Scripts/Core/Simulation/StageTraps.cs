@@ -17,7 +17,7 @@ namespace Airerage.Core.Simulation
     ///   その向きに吹き飛び、コインを落とす（ボールは人で止まらず、跳ね返りもしない。当たった人は危険の後の当たらない間に入るので、
     ///   続けては吹き飛ばない）。
     /// </summary>
-    public static class StageTraps
+    public static partial class StageTraps
     {
         /// <summary>仕掛けに当たった後、ほかのステージの危険に当たらないティック数【仮】。</summary>
         public const int StrikeImmunityTicks = 45;
@@ -134,6 +134,11 @@ namespace Airerage.Core.Simulation
                 {
                     StepBeachBall(trap, states, configs, tick, seed);
                 }
+                else if (trap.Kind == StageTrapKind.Koi)
+                {
+                    StepKoi(trap, states, configs, tick, seed);
+                }
+                // 木人は、攻撃の命中を集める前に StepDummies で進める（飛ぶ体の命中は投射物と同じ命中の一覧へ）。
                 // 鳥はアクセサリのアンカーだけ（AddAnchors・CarryWires）。
                 // 鬼火の輪はコインを渡すので、台帳のある StepWispRings で進める。
             }

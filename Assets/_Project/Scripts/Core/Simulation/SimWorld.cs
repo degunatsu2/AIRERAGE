@@ -106,6 +106,9 @@ namespace Airerage.Core.Simulation
             _thief = new ThiefContext(sorted, _traps, Rules, BankSpots, _clones, _cloneMinds);
             ItemTuning.Validate().ThrowIfInvalid();
             _hits.Items = ItemTuning;
+            // 攻撃は木人（からくり屋敷）にも当たる。
+            _hits.Traps = _traps;
+            _hits.Stage = _stage;
         }
 
         /// <summary>アイテムの値（全員で同じ。docs/20_item_plan.md）。</summary>
@@ -437,6 +440,8 @@ namespace Airerage.Core.Simulation
             // 電気を帯びたワイヤー（研究所のプラズマ球にワイヤーをつないでいる間、ロープに触れた相手に電気の攻撃）。
             // THIEF が置いたプラズマ球も含めて調べる（効かせているギミックの一覧）。
             StageZones.StepChargedWires(_zoneList, _states, _tickConfigs, _projectileHits);
+            // 木人（からくり屋敷の訓練場）: 揺れ、触れた人を弾き、折れて飛ぶ体は触れた人に折った攻撃を当てる。
+            StageTraps.StepDummies(_traps, _stage, _states, _tickConfigs, _collision, Bounds, Tick, _projectileHits);
             _hits.Resolve(_states, _tickConfigs, Tick, _objects, Rules.Seed, _projectileHits);
             ThiefRules.PopClones(_clones, _states, _tickConfigs, _objects, Tick);
             SkillRules.EndObjects(_objects, Coins, _states, _tickConfigs, Rules, Tick, BankSpots,

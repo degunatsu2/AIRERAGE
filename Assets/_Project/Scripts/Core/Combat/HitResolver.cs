@@ -59,6 +59,10 @@ namespace Airerage.Core.Combat
         /// <summary>アイテムの値（攻撃で砂岩ボールを打つ。null なら打たない。SimWorld が入れる）。</summary>
         public Airerage.Core.Items.ItemTuning Items { get; set; }
 
+        /// <summary>ステージの仕掛けとその状態（攻撃で木人を揺らす・折る。null なら木人はない。SimWorld が入れる）。</summary>
+        public IReadOnlyList<StageTrap> Traps { get; set; }
+        public StageState Stage { get; set; }
+
         /// <summary>
         /// 直前の Resolve で、別の人の新しいコンボに置き換わって終わったコンボ（終わった順。ダメージ報酬に使う。docs/12 T4-5）。
         /// のけぞりが終わって終わったコンボは、ここには出ない（CombatState.RewardDamage に残る）。
@@ -114,8 +118,13 @@ namespace Airerage.Core.Combat
                     // 身代わり爆弾（アイテム）にも当たる（自分・味方の人形にも。威力を記録して吹き飛ぶ。3 回で爆発）。
                     bool decoy = Airerage.Core.Items.ItemRules.HitDecoys(objects, ObjectHitKey(a, attacker.Combat.AttackSerial, h), center,
                         HitShapes.Bounds(half, angle), hitData, attacker.Facing, power);
-                    if (objects != null && (DamageObjects(objects, configs, a, attacker.Combat.AttackSerial, h, center, HitShapes.Bounds(half, angle),
-                            AttackPower.Damage(hitData.Damage, power.Multiplier, power.BonusPercent)) | decoy))
+                    // 木人（からくり屋敷の訓練場）は、吹き飛びの強さで揺れるか、強ければ折れて飛ぶ。
+                    bool dummy = StageTraps.StrikeDummies(Traps, Stage, a, ObjectHitKey(a, attacker.Combat.AttackSerial, h), center,
+                        HitShapes.Bounds(half, angle),
+                        new Vector2(hitData.KnockbackX * attacker.Facing, hitData.KnockbackY) * power.KnockbackScale,
+                        AttackPower.Damage(hitData.Damage, power.Multiplier, power.BonusPercent), hitData, tick);
+                    if ((objects != null && DamageObjects(objects, configs, a, attacker.Combat.AttackSerial, h, center, HitShapes.Bounds(half, angle),
+                            AttackPower.Damage(hitData.Damage, power.Multiplier, power.BonusPercent))) | decoy | dummy)
                     {
                         // 壊せる物に当てたら、キャラクターに当てたときと同じように止まる（ユーザーの要望、2026-10-16）。
                         CharacterState stopped = states[a];
@@ -193,7 +202,7 @@ namespace Airerage.Core.Combat
 
         private const int RouletteSalt = 7100;
 
-        /// <summary>壊せる物に、攻撃した人 attacker の攻撃（番号 serial の判定 hit）を当てたときの、物が覚える値（0 ではない）。</summary>
+        /// <summary>壊せる物（と木人）に、攻撃した人 attacker の攻撃（番号 serial の判定 hit）を当てたときの、物が覚える値（0 ではない）。</summary>
         public static int ObjectHitKey(int attacker, int serial, int hit)
         {
             return (attacker + 1) * 0x1000000 + (serial & 0xFFFFF) * 4 + (hit & 3);
