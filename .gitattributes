@@ -47,6 +47,8 @@
 Assets/_Project/Meshes/Stages/City/*_Corridor.asset filter=lfs diff=lfs merge=lfs -text
 # 秋の森の網（葉の板・幹の殻・地面。大きいので LFS。2026-12-03 ユーザーの承認）
 Assets/_Project/Meshes/Stages/Forest/*.asset filter=lfs diff=lfs merge=lfs -text
+# からくり屋敷の網（庭・屋敷・遠景の木立など。合わせて約 30 MB。秋の森と同じく LFS。2026-12-08）
+Assets/_Project/Meshes/Stages/Yashiki/*.asset filter=lfs diff=lfs merge=lfs -text
 # 受け取ったアセットの zip（ThirdParty/Inbox。中身を取り出したら消す）
 *.zip   filter=lfs diff=lfs merge=lfs -text
 # 音声・動画
