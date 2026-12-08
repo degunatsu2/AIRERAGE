@@ -15,8 +15,7 @@ MonoBehaviour:
   _displayName: KARAKURI HOUSE
   _nameJa: "\u304B\u3089\u304F\u308A\u5C4B\u6577"
   _sceneName: Stage_Yashiki
-  _description: 'A ninja house at dusk: a revolving wall, a hidden ladder to the
-    attic, a trapdoor floor, and a giant shishi-odoshi in the garden.'
-  _descriptionJa: "\u5915\u66AE\u308C\u306E\u5FCD\u8005\u5C4B\u6577\u3002\u3069\u3093\u3067\u3093\u8FD4\u3057\u3001\u5C4B\u6839\u88CF\u3078\u306E\u96A0\u3057\u68AF\u5B50\u3001\u843D\u3068\u3057\u7A74\u3001\u305D\u3057\u3066\u5EAD\u306E\u5927\u304D\u306A\u3057\u3057\u304A\u3069\u3057\u3002"
+  _description: "A daimyo's mansion at dusk: test your strikes on the wooden dummies, cross the arched bridge over the koi pond, and run the limestone cave beneath the cliffs."
+  _descriptionJa: "\u5915\u66AE\u308C\u306E\u5927\u540D\u5C4B\u6577\u3002\u8A13\u7DF4\u5834\u306E\u6728\u4EBA\u3001\u9BC9\u306E\u8DF3\u306D\u308B\u6C60\u306E\u592A\u9F13\u6A4B\u3001\u5D16\u306E\u4E0B\u304B\u3089\u6C60\u3092\u304F\u3050\u3063\u3066\u629C\u3051\u308B\u937E\u4E73\u6D1E\u3002"
   _color: {r: 0.85, g: 0.35, b: 0.3, a: 1}
   _music: {fileID: 0}

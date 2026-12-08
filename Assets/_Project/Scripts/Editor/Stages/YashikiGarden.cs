@@ -67,13 +67,38 @@ namespace Airerage.Editor.Stages
                 var radii = new Vector3(decor.Range(0.6f, 0.9f), decor.Range(0.45f, 0.65f), decor.Range(0.5f, 0.7f));
                 stones.Boulder(0, new Vector3(x, 0.1f - radii.y * 0.8f, back - decor.Range(0.1f, 0.4f)), radii, seed++, 0.35f, 0.1f + decor.Range(0f, 0.15f));
             }
-            // 亀島の石（池の奥）と夜泊石（池の中に一列に並ぶ低い石）。
-            stones.Boulder(0, new Vector3(-28f, YashikiStage.Pond - 0.1f, 6.5f), new Vector3(1.1f, 0.55f, 0.8f), seed++, 0.4f, YashikiStage.Pond + 0.32f);
-            stones.Boulder(0, new Vector3(-27.1f, YashikiStage.Pond + 0.05f, 6.1f), new Vector3(0.32f, 0.38f, 0.28f), seed++, 0.3f);
+            // 亀島の石（池の奥）と夜泊石（池の中に一列に並ぶ低い石）。どれも池の底から立ち上がり、頭だけ水面に出る。
+            float bed = YashikiStage.PondBed;
+            float pond = YashikiStage.Pond;
+            stones.Boulder(0, new Vector3(-28f, (bed + pond + 0.32f) * 0.5f - 0.1f, 6.5f), new Vector3(1.1f, (pond + 0.32f - bed) * 0.5f + 0.25f, 0.8f), seed++, 0.4f,
+                pond + 0.32f);
+            stones.Boulder(0, new Vector3(-27.1f, pond + 0.05f, 6.1f), new Vector3(0.32f, 0.38f, 0.28f), seed++, 0.3f);
             foreach (float x in new[] { -24.4f, -23f, -21.7f })
             {
-                stones.Boulder(0, new Vector3(x, YashikiStage.Pond - 0.08f, 7.2f + decor.Range(-0.2f, 0.2f)), new Vector3(0.4f, 0.24f, 0.36f), seed++, 0.3f,
-                    YashikiStage.Pond + 0.08f);
+                stones.Boulder(0, new Vector3(x, (bed + pond + 0.08f) * 0.5f - 0.1f, 7.2f + decor.Range(-0.2f, 0.2f)),
+                    new Vector3(0.4f, (pond + 0.08f - bed) * 0.5f + 0.2f, 0.36f), seed++, 0.3f, pond + 0.08f);
+            }
+            // 水際の根石（左右と奥の壁の根元に半分沈めて据える。橋の下と岩屋の口の前 |z| < 2 は空ける）。庭のほかの物の並びを変えないように、
+            // 自分の乱数で置く（石の形の種も 5000 から）。
+            var waterline = new System.Random(5207);
+            float R(float a, float b) => a + (float)waterline.NextDouble() * (b - a);
+            int rootSeed = 5000;
+            foreach ((float x, float inward) in new[] { (pondW, 1f), (pondE, -1f) })
+            {
+                for (float z = -5.2f; z < back - 0.5f; z += R(0.9f, 1.3f))
+                {
+                    if (Mathf.Abs(z) < 2f)
+                    {
+                        continue;
+                    }
+                    var radii = new Vector3(R(0.4f, 0.6f), R(0.32f, 0.45f), R(0.45f, 0.7f));
+                    stones.Boulder(0, new Vector3(x + inward * R(0.1f, 0.35f), pond + R(-0.12f, 0.08f), z), radii, rootSeed++, 0.35f);
+                }
+            }
+            for (float x = pondW + 0.7f; x < pondE - 0.5f; x += R(0.9f, 1.3f))
+            {
+                var radii = new Vector3(R(0.45f, 0.7f), R(0.32f, 0.45f), R(0.4f, 0.55f));
+                stones.Boulder(0, new Vector3(x, pond + R(-0.12f, 0.08f), back - R(0.15f, 0.4f)), radii, rootSeed++, 0.35f);
             }
             // 築山の三尊石組みと、そのまわりの寝かせた石。
             (Vector3 At, Vector3 Radii)[] sanzon =
@@ -100,8 +125,9 @@ namespace Airerage.Editor.Stages
             {
                 stones.Boulder(0, new Vector3(at.x, at.y + radii.y * 0.3f, at.z), radii, seed++, 0.38f);
             }
-            // 雪見灯籠の載る池の縁の石（上を平らに）。
-            stones.Boulder(0, new Vector3(-30.4f, -0.7f, 5.5f), new Vector3(1.0f, 0.55f, 0.9f), seed++, 0.3f, -0.3f);
+            // 雪見灯籠の載る水際の石（池の底から立ち上がり、上を平らに）。
+            stones.Boulder(0, new Vector3(-29.9f, (bed + YashikiStage.Pond + 0.35f) * 0.5f, 5.6f),
+                new Vector3(1.0f, (YashikiStage.Pond + 0.35f - bed) * 0.5f + 0.2f, 0.9f), seed++, 0.3f, YashikiStage.Pond + 0.35f);
             // 飛石（平らな面を上に、互い違い。鹿威しの所は空ける）。
             foreach ((float from, float to) in new[] { (-49.4f, -44.6f), (-34f, -32.6f), (-18.8f, -16.6f) })
             {
@@ -135,7 +161,7 @@ namespace Airerage.Editor.Stages
                 TerrainSculpt.Photos.Grass, 1.4f, 0.8f);
             Material glow = decor.Unlit("LanternGlow", new Color(1.25f, 0.78f, 0.4f));
             Kasuga(decor, root, new Vector3(-47.3f, SiteHeight(-47.3f, 5.6f), 5.6f), stone, glow);
-            Yukimi(decor, root, new Vector3(-30.4f, -0.3f, 5.5f), 1.2f, stone, glow);
+            Yukimi(decor, root, new Vector3(-29.9f, YashikiStage.Pond + 0.35f, 5.6f), 1.2f, stone, glow);
             Oribe(decor, root, new Vector3(-33.4f, 0f, 3.8f), stone, glow);
         }
 
@@ -476,7 +502,8 @@ namespace Airerage.Editor.Stages
             var b = new TerrainSculpt.BoxBatch(3);
             (float X, float Y, float Z, int Count, float Height)[] sedge =
             {
-                (-30.6f, -0.1f, 8.2f, 14, 0.55f), (-19.5f, -0.1f, 7.6f, 12, 0.5f), (-30.2f, -0.2f, 3.2f, 10, 0.45f), (-19.6f, -0.2f, 4.4f, 10, 0.45f),
+                (-30.5f, YashikiStage.Pond, 8.2f, 14, 0.55f), (-19.5f, YashikiStage.Pond, 7.6f, 12, 0.5f), (-30.4f, YashikiStage.Pond, 3.2f, 10, 0.45f),
+                (-19.6f, YashikiStage.Pond, 4.4f, 10, 0.45f),
                 (-26.6f, YashikiStage.Pond, 6.9f, 9, 0.5f), (-36f, 0f, 1.6f, 8, 0.4f), (-37.8f, 0f, 1.3f, 8, 0.4f),
             };
             foreach ((float x, float y, float z, int count, float height) in sedge)

@@ -19,6 +19,9 @@ Poly Haven の API（api.polyhaven.com・dl.polyhaven.org）で取得した。
 | `trident_maple_bark/` | 秋の森の奥の木の幹、切り株、倒木（トウカエデの樹皮。2026-12-02） |
 | `leaves_forest_ground/` | 秋の森の地面の上の面（落ち葉の積もった森の地面。2026-12-02） |
 | `weathered_planks/` | 秋の森の木の中の板の床、ロープウェイの駅の板（2026-12-02） |
+| `japanese_stone_wall/` | からくり屋敷の池の護岸と崖の石垣（日本の野面積みの石垣。2026-12-08） |
+| `river_small_rocks/` | からくり屋敷の池の底の州浜と、洞窟の床の砂利・断面の礫の層（2026-12-08） |
+| `marble_cliff_01/` | からくり屋敷の洞窟の石灰岩の壁・天井・鍾乳石、崖の下の岩盤（2026-12-08） |
 
 貼り方は `Editor/Stages/TerrainSculpt`（`ApplyPhotos`・`GroundMaterial`）とシェーダー `Airerage/TerrainRock`（世界の位置から三方向に
 投影し、色は台本のまま絵の明暗と凹凸だけを足す）。

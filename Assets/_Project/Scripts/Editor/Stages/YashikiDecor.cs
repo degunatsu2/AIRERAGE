@@ -10,7 +10,8 @@ namespace Airerage.Editor.Stages
     /// <summary>
     /// からくり屋敷（YashikiStage）の飾り。見た目だけ（当たりは YashikiStage の地形）。2026-12-08 の要望で作り直した（docs/16 6.19。調べたことと
     /// 出典はそこに書く）。地面・縁側・太鼓橋の地形の箱は見た目を外し（当たりは残る）、ここで作り直す:
-    /// - 地面: 庭は苔、屋敷の前は白砂と砂紋、訓練場は踏み固めた土。手前は土の断面。敷地の左右の端は扇の勾配の石垣で、外は堀と土手。
+    /// - 地面: 庭は苔、屋敷の前は白砂と砂紋、訓練場は踏み固めた土。敷地の左右の端は扇の勾配の石垣（下は岩盤の崖）で、外は堀と土手。
+    /// - 地面の下の鍾乳洞と、手前の地層の断面、深い池の護岸と州浜の底（YashikiCave.cs）。
     /// - 池泉の庭（左）: 護岸の石組み・景石・三尊石・飛石・雪見灯籠（池の縁）・春日灯籠・織部灯籠・縁先手水鉢、黒松の仕立て（雲のような
     ///   段の枝）と紅葉、築山のツツジの大刈込、奥の建仁寺垣と竹林、泳ぐ鯉、池の縁の杜若。朱塗りの太鼓橋（擬宝珠の高欄）。
     /// - 書院造の屋敷（真ん中。YashikiMansion.cs）と、右の訓練場の道場（武者窓・切妻の瓦屋根）・巻藁・木刀掛け・太鼓・幟。
@@ -35,6 +36,7 @@ namespace Airerage.Editor.Stages
         {
             HideTerrain();
             Ground(decor);
+            Cave(decor);
             Moat(decor);
             Taikobashi(decor);
             Garden(decor);
@@ -45,24 +47,27 @@ namespace Airerage.Editor.Stages
 
         // ---- 共通 ----
 
-        // 地形の箱の見た目を外す（当たりは残る）。StageDressing は見た目のない箱に足場の塊を作らない。
+        // 地形の箱の見た目をすべて外す（当たりは残る。地面・縁側・太鼓橋・洞窟の床と天井は、ここの模型が描く）。StageDressing は見た目の
+        // ない箱に足場の塊を作らない。
         private static void HideTerrain()
         {
-            var names = new List<string> { "GardenWest", "PondEastBank", "Engawa", "TrainingYard", "KutsunugiWest", "KutsunugiEast" };
-            for (int i = 0; i < YashikiStage.BridgeSteps; i++)
+            GameObject terrain = GameObject.Find("Terrain");
+            if (terrain == null)
             {
-                names.Add($"Taikobashi{i:00}");
+                throw new InvalidOperationException("からくり屋敷の地形（Terrain）が見つからない");
             }
-            Transform terrain = GameObject.Find("Terrain").transform;
-            foreach (string name in names)
+            foreach (Transform box in terrain.transform)
             {
-                Transform box = terrain.Find(name);
-                if (box == null)
+                var renderer = box.GetComponent<MeshRenderer>();
+                if (renderer != null)
                 {
-                    throw new InvalidOperationException($"からくり屋敷の地形 {name} が見つからない（YashikiStage の地形の名前と合わせる）");
+                    Object.DestroyImmediate(renderer);
                 }
-                Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
-                Object.DestroyImmediate(box.GetComponent<MeshFilter>());
+                var filter = box.GetComponent<MeshFilter>();
+                if (filter != null)
+                {
+                    Object.DestroyImmediate(filter);
+                }
             }
         }
 
@@ -160,17 +165,17 @@ namespace Airerage.Editor.Stages
 
         // ---- 地面 ----
 
-        // 庭の苔・屋敷の前の白砂・訓練場の土と、手前の土の断面、左右の石垣、池の護岸の面。
+        // 庭の苔・屋敷の前の白砂・訓練場の土と、左右の石垣（下の段は岩盤の崖〈YashikiCave の CaveMouths〉）。手前の断面と池の護岸は YashikiCave。
         private static void Ground(StageDecor decor)
         {
             var soil = new Color(0.44f, 0.34f, 0.25f);
             Material moss = Photo(decor, "YashikiMossGround", soil, TerrainSculpt.Photos.Soil, new Color(0.34f, 0.43f, 0.2f), TerrainSculpt.Photos.Grass, 0.3f);
             Material gravel = Photo(decor, "YashikiWhiteGravel", soil, TerrainSculpt.Photos.Soil, new Color(0.84f, 0.82f, 0.76f), TerrainSculpt.Photos.Snow, 0.9f, 0.4f);
             Material yard = Photo(decor, "YashikiYardEarth", soil, TerrainSculpt.Photos.Soil, new Color(0.62f, 0.56f, 0.48f), TerrainSculpt.Photos.Soil, 0.35f, 0.5f);
-            Material wall = Photo(decor, "YashikiIshigaki", new Color(0.6f, 0.57f, 0.52f), TerrainSculpt.Photos.Rock, new Color(0.5f, 0.52f, 0.44f), TerrainSculpt.Photos.Rock, 0.3f);
-            Material bank = Photo(decor, "YashikiPondBank", new Color(0.46f, 0.44f, 0.4f), TerrainSculpt.Photos.Rock, new Color(0.36f, 0.44f, 0.24f), TerrainSculpt.Photos.Grass, 0.6f);
-            const int Moss = 0, Gravel = 1, Yard = 2, Wall = 3, Bank = 4;
-            var mesh = new ForestMeshes(5);
+            Material wall = Photo(decor, "YashikiIshigaki", new Color(0.6f, 0.57f, 0.52f), TerrainSculpt.Photos.JapaneseStoneWall, new Color(0.5f, 0.52f, 0.44f),
+                TerrainSculpt.Photos.Grass, 0.3f, 0.45f);
+            const int Moss = 0, Gravel = 1, Yard = 2, Wall = 3;
+            var mesh = new ForestMeshes(4);
             float pondMin = YashikiStage.PondMinX;
             float pondMax = YashikiStage.PondMaxX;
             float pondBack = YashikiStage.PondBack;
@@ -194,47 +199,18 @@ namespace Airerage.Editor.Stages
             Patch(mesh, Moss, 38, 20, (u, v) => Top(house0, house1, 14f, Back, u, v), Vector3.up);
             Patch(mesh, Yard, 54, 80, (u, v) => Top(house1, Edge, Front, Back, u, v), Vector3.up);
 
-            // 手前の断面（土）。左右の端は石垣の反りに合わせて広げる。
-            Vector3 Section(float x0, float x1, float u, float v, float flare0, float flare1)
-            {
-                float x = Mathf.Lerp(x0 - flare0 * Flare(v), x1 + flare1 * Flare(v), u);
-                float top = SiteHeight(x, Front);
-                return new Vector3(x, Mathf.Lerp(top, Depth, v), Front);
-            }
-            Patch(mesh, Moss, 40, 14, (u, v) => Section(-Edge, pondMin, u, v, 1f, 0f), Vector3.back);
-            Patch(mesh, Moss, 8, 14, (u, v) => Section(pondMax, house0, u, v, 0f, 0f), Vector3.back);
-            Patch(mesh, Gravel, 76, 14, (u, v) => Section(house0, house1, u, v, 0f, 0f), Vector3.back);
-            Patch(mesh, Yard, 56, 14, (u, v) => Section(house1, Edge, u, v, 0f, 1f), Vector3.back);
-
-            // 左右の石垣（扇の勾配。上は地面の縁の高さ）。
+            // 左右の石垣（扇の勾配。上は地面の縁の高さ）。手前（z 10 まで）の下の段は、石垣の載る岩盤の崖と洞窟の口（YashikiCave）。
             foreach (float side in new[] { -1f, 1f })
             {
-                Patch(mesh, Wall, 146, 14, (u, v) =>
+                Patch(mesh, Wall, 146, IshigakiRows, (u, v) =>
                 {
                     float z = Mathf.Lerp(Front, Far, u);
                     float top = SiteHeight(side * Edge, z);
                     return new Vector3(side * (Edge + Flare(v)), Mathf.Lerp(top, Depth, v), z);
-                }, new Vector3(side, 0f, 0f));
+                }, new Vector3(side, 0f, 0f), (u, v) => !(Mathf.Lerp(Front, Far, u) < BedrockBackZ && v > BedrockRows / (float)IshigakiRows));
             }
 
-            // 池の護岸（左右と奥の面。水面の下まで）。
-            Patch(mesh, Bank, 30, 14, (u, v) =>
-            {
-                float z = Mathf.Lerp(Front, pondBack, u);
-                return new Vector3(pondMin, Mathf.Lerp(SiteHeight(pondMin, z), Depth, v), z);
-            }, Vector3.right);
-            Patch(mesh, Bank, 30, 14, (u, v) =>
-            {
-                float z = Mathf.Lerp(Front, pondBack, u);
-                return new Vector3(pondMax, Mathf.Lerp(SiteHeight(pondMax, z), Depth, v), z);
-            }, Vector3.left);
-            Patch(mesh, Bank, 24, 14, (u, v) =>
-            {
-                float x = Mathf.Lerp(pondMin, pondMax, u);
-                return new Vector3(x, Mathf.Lerp(SiteHeight(x, pondBack), Depth, v), pondBack);
-            }, Vector3.back);
-
-            GameObject ground = mesh.Place(Stage, "YashikiGround", decor.Root, moss, gravel, yard, wall, bank);
+            GameObject ground = mesh.Place(Stage, "YashikiGround", decor.Root, moss, gravel, yard, wall);
             NoShadow(ground);
 
             // 白砂の砂紋（屋敷の前。縁側と平行に引いた筋）と、縁側の前の雨落ち（黒い玉石の帯と葛石の縁）。
@@ -384,24 +360,32 @@ namespace Airerage.Editor.Stages
                     }
                 }
             }
-            // 橋脚（池の中の丸柱 3 組）と、水面の上の貫。
+            // 橋脚（池の中の丸柱 3 組）: 池の底の礎盤の石の上に立つ。水に浸かる所はぬれて黒ずみ、水際に黒い根巻きの金物。水面の上に貫。
+            Material wet = Wood(decor, "TaikobashiPierWet", new Color(0.24f, 0.13f, 0.09f), 0.6f);
+            var footings = new ForestMeshes(1);
+            int seed = 1300;
+            float footTop = YashikiStage.PondBed + 0.2f;
+            float waterline = YashikiStage.Pond + 0.12f;
             foreach (float x in new[] { -28.5f, -25f, -21.5f })
             {
                 float deck = YashikiStage.BridgeDeck(x);
                 foreach (float z in new[] { -0.85f, 0.85f })
                 {
-                    float bottom = YashikiStage.Pond - 5f;
                     float top = deck - 0.7f;
-                    decor.Cylinder("TaikobashiPier", root, new Vector3(x, (bottom + top) * 0.5f, z), new Vector3(0.28f, (top - bottom) * 0.5f, 0.28f), shu);
+                    footings.Boulder(0, new Vector3(x, YashikiStage.PondBed - 0.02f, z), new Vector3(0.5f, 0.25f, 0.5f), seed++, 0.25f, footTop);
+                    decor.Cylinder("TaikobashiPierWet", root, new Vector3(x, (footTop + waterline) * 0.5f, z), new Vector3(0.28f, (waterline - footTop) * 0.5f, 0.28f), wet);
+                    decor.Cylinder("TaikobashiPier", root, new Vector3(x, (waterline + top) * 0.5f, z), new Vector3(0.28f, (top - waterline) * 0.5f, 0.28f), shu);
+                    decor.Cylinder("TaikobashiNemaki", root, new Vector3(x, waterline + 0.14f, z), new Vector3(0.31f, 0.14f, 0.31f), black);
                 }
-                posts.Add(new Vector3(x, YashikiStage.Pond + 0.32f, 0f), new Vector3(0.16f, 0.16f, 2.05f), 0);
+                posts.Add(new Vector3(x, YashikiStage.Pond + 0.75f, 0f), new Vector3(0.16f, 0.16f, 2.05f), 0);
                 posts.Add(new Vector3(x, deck - 0.86f, 0f), new Vector3(0.16f, 0.16f, 2.05f), 0);
             }
             posts.Place(decor, Stage, "TaikobashiPosts", new[] { shu, black });
-            // 岸の橋台（切石）。
-            foreach (float x in new[] { YashikiStage.PondMinX + 0.25f, YashikiStage.PondMaxX - 0.25f })
+            footings.Place(Stage, "TaikobashiFootings", root, granite);
+            // 岸の橋台（切石。池の縁に載せ、岩屋の口の上のまぐさ石にもなる。下の面は地面の箱の下の面〈岩屋の天井〉より 6cm 下へ出して、面が重ならないように）。
+            foreach (float x in new[] { YashikiStage.PondMinX - 0.2f, YashikiStage.PondMaxX + 0.2f })
             {
-                decor.Box("TaikobashiAbutment", root, new Vector3(x, -0.75f, 0f), new Vector3(0.9f, 1.6f, 2.7f), granite);
+                decor.Box("TaikobashiAbutment", root, new Vector3(x, -0.5f, 0f), new Vector3(0.9f, 1.12f, 2.7f), granite);
             }
         }
 

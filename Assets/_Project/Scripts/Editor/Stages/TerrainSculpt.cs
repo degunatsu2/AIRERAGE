@@ -242,6 +242,15 @@ namespace Airerage.Editor.Stages
             /// <summary>風雨にさらされた板（秋の森の木の中の床とロープウェイの駅。2026-12-02）。</summary>
             public const string WeatheredPlanks = "weathered_planks";
 
+            /// <summary>和の石垣（からくり屋敷の敷地の左右の石垣と池の護岸。2026-12-08）。</summary>
+            public const string JapaneseStoneWall = "japanese_stone_wall";
+
+            /// <summary>川の小石と締まった土（からくり屋敷の池の底の州浜。2026-12-08）。</summary>
+            public const string RiverPebbles = "river_small_rocks";
+
+            /// <summary>割れ目と縞のある大理石の崖（からくり屋敷の鍾乳洞の石灰岩。大理石は石灰岩が変成した岩。2026-12-08）。</summary>
+            public const string MarbleCliff = "marble_cliff_01";
+
             public static float Gain(string id)
             {
                 switch (id)
@@ -255,6 +264,9 @@ namespace Airerage.Editor.Stages
                     case MapleBark: return 14f;
                     case LeafLitter: return 7.8f;
                     case WeatheredPlanks: return 16.1f;
+                    case JapaneseStoneWall: return 5.1f;
+                    case RiverPebbles: return 6.19f;
+                    case MarbleCliff: return 3.13f;
                     default: throw new ArgumentException($"地面の写真の絵の明るさが分からない: {id}");
                 }
             }

@@ -8,6 +8,10 @@
 //   明るさの逆数。_TexStrength 0 なら絵を使わない）。_PhotoColor を 1 にすると、絵の色合いも使う（秋の森の樹皮と落ち葉。
 //   2026-12-02。台本の色は全体の色味になる）。
 // 光は主の光と環境光。影を受ける（影は落とさない。遠くの物なので）。霧に溶ける。
+// 洞窟（2026-12-08。からくり屋敷の鍾乳洞）: _DirectLight で主の光（日光）を弱め（断面の手前から日が差し込まないように）、
+//   _PointLights が 1 なら点の光（行灯）でも照らし、_Gloss でぬれた岩のつや（主の光と点の光の照り）を足す。_WetHeight より低い所は
+//   _WetTint を掛けてぬれた色に（池の護岸の水際。境目は雑音で崩す）。_DepthShade（z の始め・終わり・強さ）で、奥（ワールドの z）ほど
+//   主の光と環境光を弱める（入口から奥へ暗くなる）。どれも初めの値ならほかのステージの見た目は変わらない。
 Shader "Airerage/TerrainRock"
 {
     Properties
@@ -35,6 +39,12 @@ Shader "Airerage/TerrainRock"
         _TexStrength ("Photo strength", Range(0, 1)) = 0
         _NormalStrength ("Photo normal strength", Range(0, 1)) = 0
         _PhotoColor ("Use the photo's own colors", Range(0, 1)) = 0
+        _DirectLight ("Main light strength", Range(0, 1)) = 1
+        _PointLights ("Point lights (0 / 1)", Range(0, 1)) = 0
+        _Gloss ("Wet gloss", Range(0, 1)) = 0
+        _WetHeight ("Wet below world y", Float) = -10000
+        _WetTint ("Wet tint", Color) = (1, 1, 1, 1)
+        _DepthShade ("Darken toward world z (start, end, amount)", Vector) = (0, 1, 0, 0)
     }
 
     SubShader
@@ -64,6 +74,12 @@ Shader "Airerage/TerrainRock"
             half _TexStrength;
             half _PhotoColor;
             half _NormalStrength;
+            half _DirectLight;
+            half _PointLights;
+            half _Gloss;
+            float _WetHeight;
+            half4 _WetTint;
+            float4 _DepthShade;
         CBUFFER_END
         ENDHLSL
 
@@ -79,6 +95,8 @@ Shader "Airerage/TerrainRock"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_RockTex);
@@ -217,12 +235,36 @@ Shader "Airerage/TerrainRock"
                     n = normalize(lerp(geometric, lerp(rockN, topN, top), _NormalStrength));
                 }
                 half3 albedo = lerp(rock, topColor, top);
+                // 水際より下はぬれた色（境目は雑音で 0.25m ほど崩す）。
+                half wet = 1.0 - smoothstep(_WetHeight - 0.12, _WetHeight + 0.12, p.y + (detail - 0.5) * 0.5);
+                albedo *= lerp(half3(1, 1, 1), _WetTint.rgb, wet);
 
-                // 光: 主の光（影を受ける）と環境光。
+                // 光: 主の光（影を受ける。_DirectLight で弱める）と環境光。
                 Light light = GetMainLight(TransformWorldToShadowCoord(p));
-                half diffuse = saturate(dot(n, light.direction)) * light.shadowAttenuation;
-                half3 ambient = SampleSH(n) * _Ambient;
+                half depthShade = 1.0 - _DepthShade.z * smoothstep(_DepthShade.x, _DepthShade.y, p.z);
+                half diffuse = saturate(dot(n, light.direction)) * light.shadowAttenuation * _DirectLight * depthShade;
+                half3 ambient = SampleSH(n) * _Ambient * depthShade;
                 half3 color = albedo * (light.color * diffuse + ambient);
+                float3 view = GetWorldSpaceNormalizeViewDir(p);
+                half gloss = _Gloss * (0.6 + fine * 0.8);
+                color += light.color * _DirectLight * light.shadowAttenuation * gloss * pow(saturate(dot(n, normalize(light.direction + view))), 48.0) * 0.6;
+            #if defined(_ADDITIONAL_LIGHTS)
+                if (_PointLights > 0.5)
+                {
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = p;
+                    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                    uint lightCount = GetAdditionalLightsCount();
+                    LIGHT_LOOP_BEGIN(lightCount)
+                        Light lamp = GetAdditionalLight(lightIndex, p, half4(1, 1, 1, 1));
+                        half3 radiance = lamp.color * lamp.distanceAttenuation * lamp.shadowAttenuation;
+                        // 半分を回り込ませる（濡れた岩の照り返しで陰が真っ黒にならない）。
+                        half wrap = saturate((dot(n, lamp.direction) + 0.35) / 1.35);
+                        color += albedo * radiance * wrap;
+                        color += radiance * gloss * pow(saturate(dot(n, normalize(lamp.direction + view))), 32.0);
+                    LIGHT_LOOP_END
+                }
+            #endif
 
                 // 溶岩の光: 低い所ほど強く、割れ目の筋も光る。
                 half glow = exp(-max(p.y - _GlowHeight, 0.0) / max(_GlowFade, 0.1));

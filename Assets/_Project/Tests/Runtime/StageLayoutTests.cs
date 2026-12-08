@@ -377,9 +377,12 @@ namespace Airerage.Runtime.Tests
             // 陸上競技場のトラックは、撃破の線の外まで地続き（下へ落ちず、左右へ押し出して撃破する。ユーザーの案、2026-10-26）。
             // 路地裏の通りと下水道も、撃破の線の外まで地続き（放流で流されると撃破される。2026-12-01 の要望）。
             string[] alleyRuns = { "StreetWest", "StreetEast", "SewerWalkWest", "SewerWalkEast" };
+            // からくり屋敷の洞窟の左右の口の床は、崖の下の岩の張り出しの所まで 1m 外へ出る（地面の高さより 8m 下。2026-12-08 の要望の洞窟）。
+            string[] yashikiMouths = { "CaveFloorWest", "CaveHallEast" };
             var boxes = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
                 .Where(b => !(stage == "Stage_Stadium" && b.name == "Track"))
-                .Where(b => !(stage == "Stage_Alley" && alleyRuns.Contains(b.name))).ToArray();
+                .Where(b => !(stage == "Stage_Alley" && alleyRuns.Contains(b.name)))
+                .Where(b => !(stage == "Stage_Yashiki" && yashikiMouths.Contains(b.name))).ToArray();
             float left = boxes.Min(b => b.bounds.min.x);
             float right = boxes.Max(b => b.bounds.max.x);
             Assert.That(left - _bounds.MinX, Is.GreaterThanOrEqualTo(10f), "左の撃破の線が地形に近い");
@@ -1043,6 +1046,102 @@ namespace Airerage.Runtime.Tests
             Assert.That(end.Grounded, Is.True);
             Assert.That(end.Position.Y - CharacterHalf.Y, Is.EqualTo(0.75f).Within(0.05f), "縁側の上にいない");
             Assert.That(end.Combat.Falls, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Yashiki_IsHalfAsTall_AndTheCaveRunsFromUnderTheLeftCliff_ThroughThePond_ToTheRightEnd()
+        {
+            // 2026-12-08 の要望: ステージの高さを半分に。左の崖の下に洞窟の口があり、池（水場）を通って右の端の崖の口まで抜けられる。
+            Open("Stage_Yashiki");
+            Assert.That(_bounds.MaxY, Is.LessThanOrEqualTo(17.01f), "ステージの高さが半分（上の撃破の線 17）になっていない");
+            // 左右の崖の口は開いている（崖の外から入れる）。
+            foreach (float x in new[] { -50.6f, -49.5f, 49.5f, 50.6f })
+            {
+                Assert.That(_terrain.IsOverlapping(new NVector3(x, -8.2f + CharacterHalf.Y + 0.05f, 0f), CharacterHalf), Is.False, $"洞窟の口 x {x} が塞がっている");
+            }
+            StageZone pond = _zones.Single(z => z.Kind == StageZoneKind.Water);
+            // 口から口まで、どの位置にも立てる床があり（池は底）、床の段差は歩いて越えられる（池の岸と水の中を除く）。洞窟の上は地面に覆われている。
+            float previous = float.NaN;
+            for (float x = -49.5f; x <= 49.5f; x += 0.25f)
+            {
+                float floor = CaveFloor(x);
+                Assert.That(float.IsNaN(floor), Is.False, $"洞窟の x {x} に人が立てる所がない");
+                bool inPond = x > pond.MinX - 0.5f && x < pond.MaxX + 0.5f;
+                if (!inPond)
+                {
+                    Assert.That(floor, Is.LessThan(-3f), $"洞窟の x {x} の床が地上にある");
+                    Assert.That(_terrain.IsOverlapping(new NVector3(x, -0.3f, 0f), new NVector3(0.05f, 0.05f, 0.05f)), Is.True, $"洞窟の x {x} の上が地面に覆われていない");
+                    if (!float.IsNaN(previous))
+                    {
+                        Assert.That(floor - previous, Is.LessThanOrEqualTo(KinematicMotor.StepUpHeight), $"洞窟の x {x} の段が高すぎて歩いて越えられない");
+                    }
+                }
+                previous = floor;
+            }
+            // 池の底は水面の下。洞窟の岸は水面の少し上（泳いで上がれる）。
+            Assert.That(CaveFloor((pond.MinX + pond.MaxX) * 0.5f), Is.EqualTo(pond.MinY).Within(0.05f), "池の底が水の下の端にない");
+            Assert.That(CaveFloor(pond.MinX - 1f) - pond.MaxY, Is.InRange(0f, 0.45f), "西の岸が水面から上がれる高さでない");
+            Assert.That(CaveFloor(pond.MaxX + 1f) - pond.MaxY, Is.InRange(0f, 0.45f), "東の岸が水面から上がれる高さでない");
+        }
+
+        [Test]
+        public void Yashiki_WalkingThroughTheCave_FromTheLeftMouthToThePond_AndFromThePondToTheRightMouth()
+        {
+            // 洞窟の床を右へ歩くと、畦石池の段を越えて池の岸まで行ける。池の東の岸から右へ歩くと、広間の百枚皿を越えて右の口まで行ける。
+            Open("Stage_Yashiki");
+            StageZone pond = _zones.Single(z => z.Kind == StageZoneKind.Water);
+            WalkRight(-49f, pond.MinX - 0.5f, 60 * 8, "左の口から池の岸まで");
+            // 着いたら止める（歩き続けると右の口から崖の外へ落ちて、出た所へ戻される）。
+            WalkRight(pond.MaxX + 0.6f, 49.5f, 60 * 12, "池の東の岸から右の口まで");
+        }
+
+        // x0 の洞窟の床から右へ歩いて、落ちずに x1 を越えるまで（最大 maxTicks）。
+        private void WalkRight(float x0, float x1, int maxTicks, string route)
+        {
+            SimWorld world = World(new List<StageZone>(), new NVector3(x0, CaveFloor(x0) + CharacterHalf.Y + 0.01f, 0f));
+            var input = PlayerInput.FromAxes(1f, 0f, InputButtons.None);
+            for (int tick = 0; tick < maxTicks && world.GetState(0).Position.X <= x1; tick++)
+            {
+                Step(world, 1, input);
+            }
+            Assert.That(world.GetState(0).Combat.Falls, Is.EqualTo(0), $"{route}の途中で落ちた");
+            Assert.That(world.GetState(0).Position.X, Is.GreaterThan(x1), $"{route}歩けない（{world.GetState(0).Position}）");
+        }
+
+        [Test]
+        public void Yashiki_ThePondHasABed_UnderTheBridgePiers()
+        {
+            // 2026-12-08 の要望: 橋の脚が水の中に浮かないように、池の底の地面を置く（橋脚の礎石が載る）。
+            Open("Stage_Yashiki");
+            StageZone pond = _zones.Single(z => z.Kind == StageZoneKind.Water);
+            for (float x = pond.MinX + 0.25f; x < pond.MaxX; x += 0.5f)
+            {
+                Assert.That(_terrain.IsOverlapping(new NVector3(x, pond.MinY - 0.2f, 0f), new NVector3(0.05f, 0.05f, 0.05f)), Is.True, $"池の x {x} に底がない");
+                Assert.That(_terrain.IsOverlapping(new NVector3(x, pond.MinY + 0.2f, 0f), new NVector3(0.05f, 0.05f, 0.05f)), Is.False, $"池の x {x} の底が水の中にある");
+            }
+            Assert.That(pond.MinY, Is.GreaterThan(_bounds.MinY + 3f), "池の底が撃破の線に近い");
+        }
+
+        [Test]
+        public void Yashiki_EveryFoothold_TheBridge_TheRoofAndTheDummies_TakeTheWire()
+        {
+            // 2026-12-08 の要望: 屋敷の屋根・足場・橋・木人にもワイヤーが接続できる。地形はどれも刺さる（オレンジの縁は付けない）。
+            Open("Stage_Yashiki");
+            Assert.That(_terrain.Boxes.All(b => b.Attachable), Is.True, "ワイヤーが刺さらない地形がある");
+            Assert.That(_terrain.HookLines.Count, Is.GreaterThan(0), "屋根の輪郭にワイヤーが掛からない");
+        }
+
+        /// <summary>x の所の洞窟の床の高さ（下から上へ探して、人が初めて収まる所の足もと）。見つからなければ NaN。</summary>
+        private float CaveFloor(float x)
+        {
+            for (float y = -9.5f; y < -0.5f; y += 0.02f)
+            {
+                if (!_terrain.IsOverlapping(new NVector3(x, y + CharacterHalf.Y, 0f), CharacterHalf))
+                {
+                    return y;
+                }
+            }
+            return float.NaN;
         }
 
         [Test]
