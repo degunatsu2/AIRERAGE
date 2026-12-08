@@ -2716,7 +2716,7 @@ C スコープ・D フックの影）を出し、ユーザーが選んだ組み�
 - `StageLookTests.City_HasNoClouds_DayHasMorningMist` が、雲の層と雲の材質が残っていないこと、昼だけ朝霧があって撃破の線より十分下・薄いこと、
   昼の霧が 700m より近くで終わることを確かめる。
 - 使わなくなった雲のファイル（`CityClouds.cs`・`CloudNoise.cs`・シェーダー `VolumeClouds.shader`・3D の雑音 `Textures/Clouds/CloudNoise.asset`・
-  材質 `CityDay/VolumeClouds.mat`・`CityNight/VolumeClouds.mat`）は、消してよいかをユーザーに聞く。
+  材質 `CityDay/VolumeClouds.mat`・`CityNight/VolumeClouds.mat`）は、消した（2026-12-08 ユーザーの承認）。
 
 ## 7. 操作での確認（ユーザー。T6-1・T6-2・T6-6）— 確認済み（2026-10-16、問題なし）
 

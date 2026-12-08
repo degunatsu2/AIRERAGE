@@ -858,7 +858,7 @@ THIEF の Q では奪えない。見た目は 2 本の手すりと 30cm ごと�
 - 網（`Meshes/Stages/Yashiki/*.asset`。合わせて約 30 MB）は、秋の森と同じく Git LFS に入れた（`.gitattributes`）。
 - 前のからくり屋敷の使わなくなった材質 44 個と網 7 個（`BambooStalk`・`Tatami`・`Kawara`・`Revolving*`・`Ladder*`・`TrapdoorBody`・
   前の Kenney の木の材質・`YashikiInterior`・`YashikiRoof`・`BambooPlayfield` など。どのシーン・材質からも参照されず、作り直しでも
-  書き直されない物）は、消してよいかをユーザーに聞く。
+  書き直されない物）は、消した（2026-12-08 ユーザーの承認）。
 
 参考（日本庭園）: [Characteristics and vocabulary of the traditional Japanese garden（Japan Experience）](https://www.japan-experience.com/plan-your-trip/to-know/understanding-japan/characteristics-and-vocabulary-of-the-traditional)、
 [Japanese Garden Elements（japan-guide.com）](https://japan-guide.com/e/e2099_elements.html)、

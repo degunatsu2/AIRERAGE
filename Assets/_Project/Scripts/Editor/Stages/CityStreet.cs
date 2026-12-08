@@ -23,7 +23,7 @@ namespace Airerage.Editor.Stages
     {
         /// <summary>
         /// 道の高さ（地上の大通りの面。ワールドの y）と、縁石の高さ（m）。2026-11-25 の要望（ステージは非常に高い高層ビルの上）で、遊ぶ屋上
-        /// （y 0〜15）から約 110〜125 m 下に下げた（間は雲海。CityClouds）。
+        /// （y 0〜15）から約 110〜125 m 下に下げた（2026-12-08 に雲は消した。昼は朝の軽い霧）。
         /// </summary>
         public const float Ground = -110f;
         public const float CurbHeight = 0.15f;
