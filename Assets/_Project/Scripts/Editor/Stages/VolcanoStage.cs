@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Presentation;
 using UnityEngine;
@@ -191,9 +192,6 @@ namespace Airerage.Editor.Stages
         {
             Material lava = decor.Unlit("Lava", new Color(1f, 0.38f, 0.05f));
             Material lavaHot = decor.Unlit("LavaHot", new Color(1f, 0.75f, 0.2f));
-            // 縁と柱の奥行きの岩は、写真の絵の岩（2026-11-19 の要望: 地面の写真の絵）。
-            Material rock = TerrainSculpt.GroundMaterial(decor, "RockGround", new Color(0.22f, 0.17f, 0.16f), TerrainSculpt.Photos.Rock,
-                new Color(0.3f, 0.25f, 0.23f), TerrainSculpt.Photos.Rock, 0.2f);
             Material ember = decor.Unlit("Ember", new Color(1f, 0.55f, 0.15f));
 
             decor.Box("LavaLake", new Vector3(0f, -20f, 5f), new Vector3(140f, 2f, 40f), lava);
@@ -216,13 +214,13 @@ namespace Airerage.Editor.Stages
                 m.SetColor("_GlowColor", new Color(3.2f, 0.9f, 0.12f));
                 m.SetFloat("_GlowHeight", -19f);
                 m.SetFloat("_GlowFade", 3.5f);
-                m.SetFloat("_Cracks", 1.1f);
+                m.SetFloat("_Cracks", 0.6f);
                 m.SetFloat("_Ambient", 0.9f);
                 TerrainSculpt.ApplyPhotos(m, TerrainSculpt.Photos.Rock, TerrainSculpt.Photos.Rock, 0.16f, 0.6f, 0.6f);
             });
             TerrainSculpt.Place(decor, "Volcano", "CraterRidge", new TerrainSculpt.Field(-130f, 130f, 16f, 72f, 1f, CraterHeight), craterRock);
-            // 火口の壁の裾の焦げた枯れ木（Quaternius の Stylized Nature MegaKit）と、溶岩の湖の縁の岩（Kenney の Nature Kit）。
-            // CC0。2026-11-19 にユーザーが追加。
+            // 火口の壁の裾の焦げた枯れ木（Quaternius の Stylized Nature MegaKit。CC0。2026-11-19 にユーザーが追加）と、溶岩の湖の岩
+            // （前は Kenney の Nature Kit。2026-12-08 から柱と同じ玄武岩の岩塊 VolcanoDecor.LakeBoulders）。
             Color charred = new Color(0.32f, 0.24f, 0.22f);
             for (int i = 0; i < 9; i++)
             {
@@ -234,22 +232,18 @@ namespace Airerage.Editor.Stages
                 ThirdPartyProps.PlaceMtl(decor, "Quaternius/Nature", $"DeadTree_{1 + i % 5}", new Vector3(x, CraterHeight(x, 27f) - 0.5f, 27f),
                     decor.Range(0f, 360f), decor.Range(0.9f, 1.3f), charred, decor.Folder);
             }
-            string[] rocks = { "rock_tallA", "rock_tallB", "rock_largeB", "rock_largeD", "rock_tallC" };
+            // 乱数は前の岩と同じ並びで引く（後で置く火の粉などの並びを変えない）。前の岩の種類を選んでいた乱数も引いて捨てる。
+            var lakeRocks = new List<Vector4>();
             foreach (float x in new[] { -66f, -58f, -52f, 52f, 59f, 67f, -24f, 26f })
             {
-                ThirdPartyProps.PlaceMtl(decor, "Kenney/Nature", rocks[decor.Random.Next(rocks.Length)], new Vector3(x, -20f, decor.Range(14f, 22f)),
-                    decor.Range(0f, 360f), decor.Range(5f, 9f), new Color(0.45f, 0.32f, 0.3f), decor.Folder);
+                decor.Random.Next(5);
+                float z = decor.Range(14f, 22f);
+                float yaw = decor.Range(0f, 360f);
+                lakeRocks.Add(new Vector4(x, z, yaw, decor.Range(5f, 9f)));
             }
-            // 縁と柱の奥行き（見た目だけ）。
-            decor.Box("RimWestBack", new Vector3(-41f, -6f, 6f), new Vector3(14f, 32f, 8f), rock);
-            decor.Box("RimEastBack", new Vector3(41f, -6f, 6f), new Vector3(14f, 32f, 8f), rock);
-            decor.Box("SpireBack", new Vector3(0f, -10f, 4f), new Vector3(10f, 20f, 4f), rock);
-            // 岩の割れ目の溶岩の光。
-            for (int i = 0; i < 14; i++)
-            {
-                float x = decor.Random.NextDouble() < 0.5 ? decor.Range(-47f, -35f) : decor.Range(35f, 47f);
-                decor.Quad("Crack", new Vector3(x, decor.Range(-18f, 1f), -2.02f), new Vector2(decor.Range(0.15f, 0.35f), decor.Range(1.5f, 4f)), lava);
-            }
+            // 足場の模型（柱状節理の玄武岩の縁と柱、黒曜石の板、軽石、溶岩の湖のかさぶた。2026-12-08 の要望。VolcanoDecor）。前の縁と柱の
+            // 奥行きの箱と、岩の割れ目の平らな光の板は、柱の模型に置き換えた。
+            VolcanoDecor.Dress(decor, lakeRocks);
 
             // 遠くの火山（火口のくぼみのある円錐が裾でつながる高さの網。霧で空の地平線の色に溶ける）。
             Material farRock = TerrainSculpt.RockMaterial(decor, "FarVolcanoRock", m =>

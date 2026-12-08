@@ -738,10 +738,33 @@ namespace Airerage.Runtime.Tests
             Assert.That(decor.GetComponentsInChildren<Collider>(true).Any(c => c.transform.IsChildOf(crowd.transform)), Is.False, "観客に当たりがある");
         }
 
+        [Test]
+        public void Volcano_FootholdsAreBasaltColumns_ObsidianPumiceAndALavaCrust()
+        {
+            // 2026-12-08 の要望: 古いステージの足場と小物を秋の森・屋敷の質感に（第 1 弾は火山）。地形の箱の見た目は外し、柱状節理の
+            // 玄武岩の柱・黒曜石の板・軽石・溶岩の湖のかさぶた・湖の岩塊の模型で描く。当たりは地形の箱のまま（模型に当たりはない）。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_Volcano.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "VolcanoModels");
+            foreach (string name in new[] { "BasaltColumns", "ObsidianSlabs", "PumiceRocks", "LavaCrust", "LakeBoulders" })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("Airerage/TerrainRock"), $"{name} の材質");
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            // 前の Kenney の角ばった岩は、柱と同じ玄武岩の岩塊に置き換えた。
+            Assert.That(decor.GetComponentsInChildren<Transform>(true).Any(t => t.name.StartsWith("Prop_rock_")), Is.False, "前の岩が残っている");
+            // 壁の間欠泉と地面の噴気孔の口は、硫黄のこびりついた火口（前は傾けた箱と球）。
+            Assert.That(InScene<Transform>(scene).Count(t => t.name == "Rim" && t.parent != null && t.GetComponent<MeshRenderer>() != null
+                && t.GetComponent<MeshRenderer>().sharedMaterial.name == "VentCraterSulfur"), Is.EqualTo(6), "噴気孔の口の硫黄の縁（間欠泉 4・噴気孔 2）");
+            Assert.That(InScene<Transform>(scene).Any(t => t.name == "Mouth"), Is.False, "前の間欠泉の箱の口が残っている");
+        }
+
         [TestCase("Stage_Stadium", "Prop_flagRed", "Prop_tentLong", "Prop_barrierRed")]
         [TestCase("Stage_Wharf", "Prop_ship-cargo-a", "Prop_water-tower", "Prop_building-")]
         [TestCase("Stage_SnowSea", "Prop_tree-snow-a", "Prop_rocks-large", "Prop_boat-sail-a")]
-        [TestCase("Stage_Volcano", "Prop_DeadTree_1", "Prop_DeadTree_2", "Prop_rock_")]
+        [TestCase("Stage_Volcano", "Prop_DeadTree_1", "Prop_DeadTree_2", "Prop_DeadTree_")]
         [TestCase("Stage_Kitchen", "Prop_kitchenFridgeLarge", "Prop_kitchenMicrowave", "Prop_pottedPlant")]
         [TestCase("Stage_CityNight", "Prop_CommonTree_1", "Prop_traffic-light", "Prop_building-")]
         public void NewAssetPacks_ArePlacedBehindThePlayPlane(string stage, string a, string b, string c)

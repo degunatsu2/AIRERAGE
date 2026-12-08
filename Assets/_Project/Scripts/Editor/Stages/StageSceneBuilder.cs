@@ -2411,19 +2411,13 @@ namespace Airerage.Editor.Stages
             var vent = new GameObject("Fumarole").transform;
             vent.SetParent(parent, false);
             float floor = -size.y * 0.5f;
-            Material rock = decor.Lit("FumaroleRock", new Color(0.22f, 0.2f, 0.19f));
-            Material sulfur = decor.Lit("FumaroleSulfur", new Color(0.95f, 0.85f, 0.2f));
-            Material hole = decor.Unlit("FumaroleHole", new Color(0.03f, 0.02f, 0.02f));
-            decor.Cylinder("Mouth", vent, new Vector3(0f, floor + 0.04f, 0.3f), new Vector3(size.x * 0.45f, 0.02f, 0.9f), hole);
-            for (int i = 0; i < 6; i++)
+            // 口は壁の間欠泉と同じ噴気孔の火口（硫黄の縁・変質した岩の円錐・暗い喉。2026-12-08。前は黒い円盤と岩と硫黄の球）。
+            // 地面の上なので低く押しつぶす。乱数は前の岩と同じ数だけ引いて捨てる（後で作る飾りの並びを変えない）。
+            for (int i = 0; i < 36; i++)
             {
-                float a = i / 6f * Mathf.PI * 2f + decor.Range(-0.3f, 0.3f);
-                var at = new Vector3(Mathf.Cos(a) * size.x * 0.42f, floor + 0.1f, 0.3f + Mathf.Sin(a) * 0.7f);
-                decor.Sphere("Rock", vent, at, new Vector3(decor.Range(0.4f, 0.7f), decor.Range(0.25f, 0.4f), decor.Range(0.4f, 0.6f)), rock);
-                // 硫黄の結晶（岩の内側の縁に黄色く付く）。
-                decor.Sphere("Sulfur", vent, Vector3.Lerp(at, new Vector3(0f, floor + 0.12f, 0.3f), 0.3f) + Vector3.up * 0.14f,
-                    new Vector3(decor.Range(0.4f, 0.6f), 0.16f, decor.Range(0.35f, 0.5f)), sulfur);
+                decor.Range(0f, 1f);
             }
+            CreateFumaroleMouth(vent, new Vector2(0f, floor + 0.05f), 0f, decor, 0.65f);
             Vector2 direction = zone.Direction.normalized;
             Quaternion along = Quaternion.LookRotation(new Vector3(direction.x, direction.y, 0f), Vector3.back);
             // 勢いよく噴く湯気: 柱の高さを 1 秒ほどで昇る（風の範囲の上まで）。
@@ -2670,9 +2664,16 @@ namespace Airerage.Editor.Stages
                 Mathf.Abs(direction.y) > 1e-3f ? half.y / Mathf.Abs(direction.y) : float.MaxValue);
             Vector2 mouth = -direction * toEdge;
             float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
-            GameObject vent = decor.Box("Mouth", parent, new Vector3(mouth.x, mouth.y, 0f), new Vector3(1.6f, 0.6f, 2.2f),
-                decor.Lit("GeyserMouth", Color.Lerp(color, Color.black, 0.65f)));
-            vent.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            if (zone.Look == StageZoneView.ZoneLook.Steam)
+            {
+                CreateFumaroleMouth(parent, mouth, angle, decor, 1f);
+            }
+            else
+            {
+                GameObject vent = decor.Box("Mouth", parent, new Vector3(mouth.x, mouth.y, 0f), new Vector3(1.6f, 0.6f, 2.2f),
+                    decor.Lit("GeyserMouth", Color.Lerp(color, Color.black, 0.65f)));
+                vent.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
             float length = toEdge * 2f + 2f;
             float width = Mathf.Min(zone.Size.x, zone.Size.y) * 0.8f;
             Vector2 middle = mouth + direction * length * 0.5f;
@@ -2690,6 +2691,66 @@ namespace Airerage.Editor.Stages
                     new Color(1f, 1f, 1f, 0.85f), 2.4f, new Vector2(6f, 2f), 0.55f, 0.35f, decor.Folder));
             jet.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
             return jet;
+        }
+
+        // 壁の間欠泉の口（ZoneLook.Steam。2026-12-08 の要望: 古いステージの見た目を秋の森・屋敷の質感に）。前は傾けた箱で、柱状節理の
+        // 壁から紫の板が飛び出して見えた。手本は火山の噴気孔（USGS の写真・硫黄山・大涌谷）: 口は小さな火口のように盛り上がった縁で
+        // 奥は暗く、縁には硫黄の黄色い結晶がこびりつき、その外は熱水で白っぽく・赤茶に変わった岩（変質帯）が壁に広がる。
+        // 円錐の裾は壁や地面の中へ埋める（向きの逆へ 0.9m）。地面の噴気孔（いつも噴く風）も同じ口で、低く押しつぶす（height）。
+        private static void CreateFumaroleMouth(Transform parent, Vector2 mouth, float angle, StageDecor decor, float height)
+        {
+            Material altered = TerrainSculpt.RockMaterial(decor, "VentCraterRock", m =>
+            {
+                m.SetColor("_RockColor", new Color(0.62f, 0.5f, 0.4f));
+                m.SetColor("_RockDark", new Color(0.4f, 0.28f, 0.22f));
+                m.SetColor("_TopColor", new Color(0.78f, 0.74f, 0.64f));
+                m.SetFloat("_TopSlope", 0.55f);
+                m.SetFloat("_TopHeight", -1000f);
+                m.SetFloat("_TopAmount", 0.8f);
+                m.SetFloat("_Strata", 0f);
+                m.SetFloat("_NoiseScale", 1.2f);
+                m.SetColor("_GlowColor", Color.black);
+                m.SetFloat("_Cracks", 0f);
+                m.SetFloat("_Ambient", 0.95f);
+                TerrainSculpt.ApplyPhotos(m, TerrainSculpt.Photos.Rock, TerrainSculpt.Photos.Rock, 0.7f, 0.7f, 0.8f);
+            });
+            Material sulfur = TerrainSculpt.RockMaterial(decor, "VentCraterSulfur", m =>
+            {
+                m.SetColor("_RockColor", new Color(0.86f, 0.74f, 0.2f));
+                m.SetColor("_RockDark", new Color(0.62f, 0.5f, 0.12f));
+                m.SetColor("_TopColor", new Color(0.95f, 0.88f, 0.45f));
+                m.SetFloat("_TopSlope", 0.55f);
+                m.SetFloat("_TopHeight", -1000f);
+                m.SetFloat("_TopAmount", 0.7f);
+                m.SetFloat("_Strata", 0f);
+                m.SetFloat("_NoiseScale", 2.2f);
+                m.SetColor("_GlowColor", Color.black);
+                m.SetFloat("_Cracks", 0f);
+                m.SetFloat("_Ambient", 1f);
+                TerrainSculpt.ApplyPhotos(m, TerrainSculpt.Photos.Rock, TerrainSculpt.Photos.Rock, 1.4f, 0.55f, 1f);
+            });
+            Material throat = decor.Unlit("VentCraterThroat", new Color(0.035f, 0.028f, 0.026f));
+            var rotation = Quaternion.Euler(0f, 0f, angle);
+            var scale = new Vector3(1f, height, 1f);
+            var at = new Vector3(mouth.x, mouth.y, 0f);
+            // 変質した岩の円錐（裾は壁に埋まる）。
+            Mesh cone = ProceduralMesh.Lathe("Gimmicks", "FumaroleCone", new[]
+            {
+                new Vector2(1.45f, -0.9f), new Vector2(1.2f, -0.35f), new Vector2(0.92f, 0f), new Vector2(0.72f, 0.16f),
+            }, 18, false);
+            ProceduralMesh.Place("Cone", parent, cone, at, rotation, scale, altered);
+            // 硫黄のこびりついた縁（盛り上がって内へ落ちる）。
+            Mesh rim = ProceduralMesh.Lathe("Gimmicks", "FumaroleRim", new[]
+            {
+                new Vector2(0.8f, 0.08f), new Vector2(0.66f, 0.3f), new Vector2(0.52f, 0.34f), new Vector2(0.42f, 0.2f), new Vector2(0.36f, -0.05f),
+            }, 18, false);
+            ProceduralMesh.Place("Rim", parent, rim, at, rotation, scale, sulfur);
+            // 暗い喉（奥へすぼまる筒。内側を向けるので輪郭は上から下へ）。
+            Mesh hole = ProceduralMesh.Lathe("Gimmicks", "FumaroleThroat", new[]
+            {
+                new Vector2(0.37f, -0.04f), new Vector2(0.3f, -0.45f), new Vector2(0.12f, -0.75f), new Vector2(0f, -0.8f),
+            }, 18, false);
+            ProceduralMesh.Place("Throat", parent, hole, at, rotation, scale, throat);
         }
 
         // 噴気の湯気（ZoneLook.Steam。2026-11-20 の方針: 実際の現象に寄せる。火山の噴気孔・間欠泉の映像を手本にする: 口のすぐ外は

@@ -173,6 +173,36 @@ namespace Airerage.Editor.Stages
             }
         }
 
+        /// <summary>
+        /// 平らな多角形の面 1 枚（陰は平ら。角を立てた岩の面と柱の面）。loop[0] から扇に分けるので、loop[0] から全体が見える形にする
+        /// （凸の形か、星形の形の真ん中を loop[0] に置いて最後に loop[1] をもう一度入れる）。表は outward の側（loop の順は問わない）。
+        /// </summary>
+        public void Face(int submesh, IList<Vector3> loop, Vector3 outward)
+        {
+            Vector3 n = Vector3.zero;
+            for (int i = 1; i + 1 < loop.Count; i++)
+            {
+                n += Vector3.Cross(loop[i] - loop[0], loop[i + 1] - loop[0]);
+            }
+            if (n.sqrMagnitude < 1e-12f)
+            {
+                return;
+            }
+            bool reverse = Vector3.Dot(n, outward) < 0f;
+            n = (reverse ? -n : n).normalized;
+            int start = _vertices.Count;
+            for (int i = 0; i < loop.Count; i++)
+            {
+                // 扇の要（loop[0]）は逆の順でも先頭に残す。
+                Vector3 p = loop[!reverse || i == 0 ? i : loop.Count - i];
+                Add(p, n, new Vector2(p.x + p.z, p.y), Color.white);
+            }
+            for (int i = 1; i + 1 < loop.Count; i++)
+            {
+                Triangle(submesh, start, start + i, start + i + 1);
+            }
+        }
+
         /// <summary>板 1 枚（中心 center、右と上の半分の長さの向き right・up、法線 normal、絵の範囲 uv0〜uv0 + uvSize、頂点の色 color）。</summary>
         public void Card(int submesh, Vector3 center, Vector3 right, Vector3 up, Vector3 normal, Vector2 uv0, Vector2 uvSize, Color color)
         {
