@@ -900,15 +900,14 @@ THIEF の Q では奪えない。見た目は 2 本の手すりと 30cm ごと�
 - **ワイヤーの接続**: 地形の箱はどれも刺さる（地面・縁側・沓脱石・太鼓橋・洞窟の床と天井・カーテン）。ただし見た目は箱でなく形の違う
   飾りなので、刺さる足場の正面のオレンジの縁（`AttachableGlow`）は付けない（`TerrainBox.Glow`。縁が飾りの形と合わず宙に浮くため。刺さるかは
   照準の LOCK で分かる）。
-  - **屋根**: 屋敷の屋根は遊ぶ面の奥にあり、当たりを付けると人が乗れてしまうので、正面から見た輪郭の折れ線に「フックだけが掛かる線」を
-    置いた（Core の `BoxTerrain.HookLine`・`AddHookLine`・`RaycastHook`。人とロープは通り抜ける。シーンでは `WireHookOutline`、
-    ステージの配置は `StageLayout.HookOutlines`）。`HookLineTests` が、線に掛かる・人とロープは通り抜ける・線の裏からも掛かることを確かめる。
+  - **屋根**: ~~正面から見た輪郭の折れ線に「フックだけが掛かる線」を置いた~~ → **取りやめ**（2026-12-08 の 2 回目の要望。ぱっと見何も
+    ない所にワイヤーがつながって違和感があるため。6.21）。屋根はつながらない。
   - **木人**: 動くアンカーに（`StageTraps.TryGetDummyAnchor`。胴の真ん中）。揺れると接続点が一緒に動き、折れて飛ぶとワイヤーが外れる
     （`WireReleaseReason.AnchorGone`）。`YashikiTrapTests` が確かめる。状態の形式は版 39 のまま（木人の状態から決まる）。
 - **出現位置**: 5 人目を x −46 → −45 に（崖の岩盤と庭の地面の箱の継ぎ目の真上で、足もとの検査が地面を見つけられなかった）。
 - **テスト**（`StageLayoutTests`）: 高さが半分・左右の口が開いている・口から口まで床が続き段を歩いて越えられる・池の底と岸の高さ
   （`Yashiki_IsHalfAsTall_…`）、左の口から池の岸へ・池の東の岸から右の口へ落ちずに歩ける（`Yashiki_WalkingThroughTheCave_…`）、
-  池のどこにも底がある（`Yashiki_ThePondHasABed_…`）、地形がどれも刺さり屋根の輪郭の線がある（`Yashiki_EveryFoothold_…`）。
+  池のどこにも底がある（`Yashiki_ThePondHasABed_…`）、地形がどれも刺さる（`Yashiki_EveryFoothold_…`。屋根の線は 6.21 で外した）。
 
 **調べたこと**（出典は節の終わり）:
 
@@ -961,6 +960,128 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 [ため池管理マニュアル（奈良県）](https://www.pref.nara.jp/secure/324829/【軽量版2】R7.7修正_ため池管理マニュアル.pdf)。
 写真の絵: [japanese_stone_wall](https://polyhaven.com/a/japanese_stone_wall)、[river_small_rocks](https://polyhaven.com/a/river_small_rocks)、
 [marble_cliff_01](https://polyhaven.com/a/marble_cliff_01)（Poly Haven、CC0）。
+
+### 6.21 からくり屋敷の両端と屋根・古いステージの見た目のブラッシュアップ（第 1 弾は火口）（23 章への回答と要望、2026-12-08 の 2 回目）
+
+要望: 画面の両端の川（堀）とその外の地形が、見た目の割に判定がなく、地面が途中で途切れて見える。川も地面もステージの外に出して辻褄を
+合わせ、水底の地面も屋敷の側の地面とつなげて、すき間から背景が見えないように。地面を下へ伸ばし、ステージの中から下を見ても背景が見えない
+ように（秋の森と同じ）。屋敷の屋根はやっぱりワイヤーをつながない（ぱっと見何もないのにつながって違和感がある）。
+ほかの要望: 秋の森とからくり屋敷のオブジェクトの質感がとても好ましいので、前に作ったステージのオブジェクト・足場・小物もこの基準に
+上げられるか。モチーフの構造を調べ、似たコンセプトのほかのゲームのステージを参考にして、古いステージの見た目をブラッシュアップしてほしい。
+必要なアセット・ドメインの許可・ツールがあれば教えてほしい。
+
+**からくり屋敷の両端**（`YashikiStage`・`YashikiDecor`・`YashikiCave`。値はすべて【仮】）:
+
+- **崖の下の犬走り**: 左右の洞窟の口の床（`CaveFloorWest`・`CaveHallEast`）を、崖の下の犬走り（石垣と堀の間の平らな帯）として撃破の線
+  ±60 の外の ±66（`YashikiStage.BermOuter`）まで、洞窟の床と同じ高さ（−8.2）で続けた（当たりあり）。口から出て犬走りを歩くと、落ちずに
+  左右の撃破の線を越える。
+- **堀と外の土手**: 犬走りの外（±66 より外。撃破の線の外）に、少し寝かせた護岸の石垣（間知石。水の下はぬれた色）と上の縁の天端石、
+  堀の水面（−9.2）と手前の断面の水、泥の堀の底から上がっていく外の土手（木は遠景の木立）を置いた。どれも見た目だけ（ステージの外）。
+- **水底と地面を地続きに・下へ深く**: 手前の断面（地層）を、崖の外（犬走り → 護岸 → 堀の底 → 土手）も含めて −40 まで描く（`YashikiCave`
+  の断面。表土・堀の泥・護岸の石と裏込め・粘土・礫 → 石灰岩 → 基盤の頁岩〈上の面はゆるく波打つ〉）。ステージの中から下を見ても背景が
+  見えない（秋の森と同じ）。
+- **屋根**: ワイヤーをつながない。屋根の輪郭のフックの線（`StageLayout.HookOutlines`）を外した。Core の「フックだけが掛かる線」の仕組み
+  （`BoxTerrain.HookLine`・`AddHookLine`・`RaycastHook`、`WireHookOutline`、`HookLineTests`）は使う所がなくなった（消すかはユーザーに確認）。
+- **テスト**（`StageLayoutTests`）: 口から出て犬走りを歩くと落ちずに撃破の線を越える（`Yashiki_TheBermUnderTheCliffs_RunsPastTheKnockoutLines`）、
+  地形はどれも刺さり屋根はつながらない（`Yashiki_EveryFoothold_TheBridge_AndTheDummies_TakeTheWire_ButNotTheRoof`）。
+
+**古いステージのブラッシュアップの進め方**:
+
+秋の森・からくり屋敷との違いは、足場の作り方にある。古いステージの足場は、地形の当たりの箱と同じ大きさの面取りした箱（`StageBlock`）を
+自前のシェーダー（`Airerage/StageSurface`）で塗ったもので、材質の違いを色・縁の光・高さのグラデーションだけで表している（どのステージも
+「色の違う箱」に見える）。秋の森とからくり屋敷は、当たりの箱はそのままにして、見た目を実物の構造から作った模型（形の式の網＋写真の絵＋
+地形の材質 `Airerage/TerrainRock`）に置き換えている。古いステージも同じ作り方にする:
+
+1. モチーフの実物の構造を調べる（何でできていて、どう組まれ、どう傷むか）。調べたことと出典はこの設計書に書く。
+2. 似たコンセプトのゲームのステージを見る（横から見る対戦ゲームの足場の読みやすさ: 立てる上の面は平らで明るく、縁がはっきりし、奥と下は
+   暗く崩す〈Smash Bros. の足場の設計〉。環境アートは「繰り返しの部品＋縁の帯（トリムシート）」で作り込みを安く見せる〈Dishonored など〉）。
+3. 模型は当たりの箱の中に収め、立てる上の面は当たりの上の面にそろえる。模型の印として名前＋"Model" の空の物体を置き、`StageDressing` は
+   その箱にブロックを作らない（秋の森と同じ決まり）。刺さる足場の正面のオレンジの縁（`AttachableGlow`）は遊びの合図なので残す。
+4. 飾りの乱数の並び（`decor.Random`）は変えない（ほかの飾りの位置が変わらないように）。
+5. テスト: 模型がある・当たりがない・古い部品が残っていない（`StageLookTests`）、地形は変わらない（`StageLayoutTests`）。
+
+**棚卸し**（足場と主な小物。地形の箱の名前は各 `*Stage.cs`。ATHLETIC は幾何学のアスレチックとして作った見た目〈D-97〉なので対象外）:
+
+| ステージ | 足場（地形の箱） | 作り直す案（実物の構造） |
+|---|---|---|
+| 火口 VOLCANO | 火口の縁の段 `Rim*`・真ん中の柱 `CenterSpire`・頂 `Summit*`・黒曜石の段 `Obsidian*`・浮かぶ灰の岩 `FloatRock*`・溶岩の湖 | **第 1 弾で作った**（下）。 |
+| 雪原と海 FROST COAST | 雪原 `Snowfield*`・棚氷 `IceShelf*`・氷盤 `IceFloe*`・氷山 `Iceberg`・氷のアーチ・船（船体・甲板・マスト・見張り台）・氷丘脈 `Ridge`・洞窟とつらら | 氷盤は縁が擦れてめくれた円盤（蓮葉氷）や、角ばった板が割れて重なった形、氷丘脈は氷の板が押し合って積み上がった山（海の上のセイルと下のキール）、雪の上の面は風が削った波（サスツルギ）。船は鋼の外板の継ぎ目と溶接の筋・着氷・錆。 |
+| ビル街 昼・夜 SKYLINE | ビル `Tower*`・`Office*`・広場・塔屋 `RooftopHut*`・高架水槽 `WaterTank*`・ヘリポート・バルコニー・連絡橋・アンテナ・クレーン | 屋上は塔屋（階段室・機械室）、高架水槽の架台、キュービクル（受変電設備）、室外機の列と架台、パラペットと笠木・ドレン、避雷針。外壁はカーテンウォールの方立と無目。 |
+| 宇宙ステーション ORBITAL STATION | モジュール `Module*`・`CoreModule`・トラス `Truss*`・梁・ドッキングの口 `Dock*`・宇宙船の床と屋根 | 与圧モジュールの白い外皮（布の断熱材〈ベータクロス〉のキルトと縫い目）、トラスの三角の骨組み、黄色い手すり（船外活動のハンドレール）、放熱板、ドッキングの機構の輪。 |
+| 研究所 LAB | 通路 `Catwalk*`・甲板 `Deck*`・扉・管の棚 `Tube*`・部屋の壁と天井 | 通路は格子の床（グレーチング）、縁のつま先板、手すりの支柱と中桟、溶融亜鉛めっきの斑の灰色。 |
+| 陸上競技場 STADIUM | トラック・フィールド・ハードル `Hurdle*`・表彰台・スタンド・照明塔・跳び箱 | トラックはゴムの粒（EPDM）の入ったポリウレタンの層、幅 5cm の白線、ハードル（高さ 1.067m）の脚と重り、表彰台の段の番号、照明塔の灯具の並び。 |
+| 埠頭 FROZEN WHARF | 岸壁の甲板 `Deck`・奥の桟橋・クレーン・コンテナの梁・浮き・ボラード | 岸壁の上部工（コーピング）のコンクリートと係船柱・ゴムの防舷材・ケーソンの継ぎ目、コンテナは波板の側板・隅金具（コーナーキャスティング）・扉の閂。 |
+| キッチン KITCHEN | 戸棚 `Cabinet*`・天板 `CounterTop*`・オーブン・シンク・ケーキ台 | 天板（人工大理石・ステンレスのヘアライン）、扉の面材と取っ手・巾木・目地のタイル（オーブンとシンクは 6.6〜6.12 で作り込み済み）。 |
+| 恐怖の館 MANOR | バルコニー・納骨堂・墓場の丘・農園・鐘楼 | 洋館は作り直し済み。墓場の丘と納骨堂を苔むした切石・崩れた墓石・湿った土に。 |
+| 路地裏 BACK ALLEY | 通り・電柱と腕金・売店・自販機・連絡通路・下水道の通路 | 電柱の腕金と碍子・変圧器、自販機の正面、雑居ビルの外壁の配管と室外機（下水道は 6.12 で作り込み済み）。 |
+
+順番（案）: 火口（済み）→ 雪原と海 → ビル街の昼夜（2 つに効く）→ 宇宙ステーション → 研究所 → 埠頭 → 陸上競技場 → キッチン → 恐怖の館・
+路地裏。1 回に 1〜2 ステージずつ、ユーザーの確認を挟んで進める。
+
+**第 1 弾: 火口**（`VolcanoDecor`〈新しい〉・`VolcanoStage`・`StageSceneBuilder`。値はすべて【仮】）:
+
+- **火口の縁の段と真ん中の柱 → 柱状節理の玄武岩**: 溶岩が冷えて縮むときにできる割れ目で、ほぼ六角形の柱が並び、柱の頭が段になる
+  （北アイルランドのジャイアンツ・コーズウェイ、日本では玄武洞）。柱の横には、割れ目が少しずつ進んだ跡の継ぎ目（球と受け口）の筋が
+  並ぶ。柱の幅は約 1.4m（外接円の半径 0.78m。ゲームの大きさで読める太さ）、角は隣の柱と同じ所に置いて少しずつゆがめる。遊ぶ面
+  （奥行き ±2.4m）の柱の頭は当たりの上の面にそろえ、段の切れ目は当たりの箱の端で切る。遊ぶ面の奥は、縁では奥ほど高い柱の壁、真ん中の
+  柱では頭のそろわない柱の群れ。根元は溶岩の熱で赤く、割れ目の筋が光る（材質 `VolcanoBasalt`。網 `BasaltColumns`）。
+- **黒曜石の段と頂の岩 → 黒いガラスの板**: 黒曜石は急に冷えて結晶にならなかった火山ガラスで、割れ口は貝殻状の平らな面の集まりになり、
+  ガラスのつやで光る。当たりの箱の中に収めた板で、上の面は平らな足場、縁は内へ 0.12〜0.3m の所から下がる割れ口（`VolcanoObsidianGlass`。
+  地形の材質でほぼ黒・つやを最大に。URP の Lit の映り込みは空の色を拾わず青く光ったのでやめた）。
+- **浮かぶ灰の岩（刺さらない）→ 軽石**: 泡の穴だらけの白っぽい岩。大小 3 つの塊がくっついた形で、上は平らに削る（`VolcanoPumice`）。
+- **溶岩の湖 → 冷えたかさぶたの板と光る割れ目**: ハワイのキラウエアのハレマウマウの溶岩湖では、表面が冷えて暗い銀色のかさぶた
+  （パホイホイの表面）の板になり、板の境目に下の溶岩が光る線として見える。板は約 3.2m ごとの区画（ボロノイ）で、縁は赤く、真ん中は少し
+  盛り上がる。溶岩流が噴き出す所は開いた溶岩のまま（`VolcanoLavaCrust`。`LavaCrust`）。
+- **湖の岩**: 前の Kenney の角ばった岩は柱と並ぶと浮いて見えたので、同じ玄武岩の仲間のゴツゴツした岩塊（アア溶岩の岩塊）に。根元だけ
+  赤く光る（`VolcanoLakeRock`。`LakeBoulders`。置く場所と乱数の並びは前のまま）。
+- **噴気口**（壁の間欠泉 4 つと地面の噴気孔 2 つの口）: 前の紫がかった傾いた箱と黒い円盤を、変質して黄土色になった岩の円錐と、口の縁に
+  沈んだ硫黄の黄色、奥の暗い喉に（`CreateFumaroleMouth`。網 `FumaroleCone`・`FumaroleRim`・`FumaroleThroat`。材質 `VentCrater*`）。噴気孔の
+  まわりの岩は、熱い酸性のガスで変質して白〜黄土色になり、口には硫黄の結晶が付く。
+- そのほか: 火口の岩肌のひびの線を弱く（`CraterRock` の `_Cracks` 1.1 → 0.6）、前の奥の箱とひびの板を外した。網は Git LFS に
+  （`Meshes/Stages/Volcano/*.asset`）。テスト `Volcano_FootholdsAreBasaltColumns_ObsidianPumiceAndALavaCrust`（`StageLookTests`）。
+- 使われなくなった材質: `RockGround.mat`・`FumaroleRock.mat`・`FumaroleSulfur.mat`・`FumaroleHoleGlow.mat`（消すかはユーザーに確認）。
+- 気づいた点: 刺さらない足場の目印だった水色の光る線（`StageSurface` の明滅）は、模型にした足場（軽石）では出なくなった（白っぽい
+  軽石の見た目で区別する。線が要るかはユーザーに確認）。地面の噴気孔の円錐の下に、柱の継ぎ目のすき間から短い軸が少し見える所がある。
+
+**必要なもの**（「必要なアセットやドメインの許可、その他ツールがあれば教えて」への答え）:
+
+- **ドメインの許可**: 今のままで足りる。写真の絵は Poly Haven（`polyhaven.com`・`api.polyhaven.com`・`dl.polyhaven.org`）と ambientCG
+  （`ambientcg.com`）、Blender（`download.blender.org`）はもう許可されている。
+- **アセット**: 新しく買う・push してもらう物はない。形は式（と Blender）で作り、肌は Poly Haven・ambientCG の CC0 の写真の絵を使う
+  （雪・氷・コンクリート・波板・格子の床・錆びた鋼・ゴムのトラック）。任意: 宇宙ステーションに NASA の 3D モデル（NASA 3D Resources。
+  使うときは配布元の許可と利用の条件を確かめる）。
+- **ツール**: 今のまま（Unity のバッチモード・クラウドの撮影 `UiSnapshot.CaptureStageLooks`・Blender）。
+
+参考（柱状節理）: [Columnar Jointing（NPS）](https://www.nps.gov/subjects/volcanoes/columnar-jointing.htm)、
+[Volcano Watch: Columnar jointing provides clues to cooling history（USGS）](https://www.usgs.gov/observatories/hvo/news/volcano-watch-columnar-jointing-provides-clues-cooling-history-lava-flows)、
+[Columnar jointing gives rise to natural wonders（APS News）](https://www.aps.org/apsnews/2007/05/columnar-jointing-gives-rise-to-natural-wonders)、
+[Columnar joint（Wikipedia）](https://en.wikipedia.org/wiki/Columnar_joint)。
+参考（黒曜石）: [Obsidian（Geology.com）](https://geology.com/rocks/obsidian.shtml)、[Obsidian（Britannica）](https://www.britannica.com/science/obsidian)。
+参考（溶岩湖）: [Lava Lakes（NPS・ハワイ火山国立公園）](https://www.nps.gov/havo/learn/nature/lava-lakes.htm)、
+[Incandescent lines mark boundaries between migrating crustal plates（USGS）](https://www.usgs.gov/media/images/incandescent-lines-mark-boundaries-between-migrating-crustal-pl)、
+[Radial fracture patterns on Halemaʻumaʻu's lava lake surface（USGS）](https://www.usgs.gov/media/images/radial-fracture-patterns-halemaumaus-lava-lake-surface-kilauea-volcano-summit)、
+[Lava flow surface features（NPS）](https://www.nps.gov/articles/000/lava-flow-surface-features.htm)、
+[Pāhoehoe and ʻaʻā lava flows（USGS）](https://usgs.gov/news/volcano-watch-pahoehoe-and-aa-lava-flows)。
+参考（噴気孔）: [Fumaroles（NPS）](https://home.nps.gov/articles/000/fumaroles.htm)、[EarthWord: Fumarole（USGS）](https://www.usgs.gov/news/earthword-fumarole)。
+参考（ゲームの足場と環境アート）: [Melee stage design（Source Gaming）](https://sourcegaming.info/2017/07/22/melee_stage_design/)、
+[Platform（SmashWiki）](https://www.ssbwiki.com/Platform)、[Trim sheets（Tim Trevelyan, ArtStation）](https://trevelyan.artstation.com/projects/qQGK6y)、
+[Dishonored environment art and shaders（80.lv）](https://80.lv/articles/dishonored-environment-art-shaders)。
+参考（次のステージ）: 海氷 [Sea ice types and forms（カナダ政府）](https://www.canada.ca/en/environment-climate-change/services/ice-forecasts-observations/latest-conditions/educational-resources/sea/types-forms.html)、
+[MANICE 1 章（カナダ政府）](https://www.canada.ca/en/environment-climate-change/services/weather-manuals-documentation/manice-manual-of-ice/chapter-1.html)、
+[Development of sea ice（Australian Antarctic Program）](https://www.antarctica.gov.au/about-antarctica/ice-and-atmosphere/sea-ice/development-of-sea-ice/)、
+[Pancake ice（Wikipedia）](https://en.wikipedia.org/wiki/Pancake_ice)。屋上の設備 [設備のポイント 5-1（日建連）](https://www.nikkenren.com/kenchiku/jfcc_setsubi/pointsheet/pdf/5-1.pdf)、
+[建築設備の耐震（豊中市・PDF）](https://www.city.toyonaka.osaka.jp/machi/kenchiku_kaihatsu/kentiku_kijunho.files/210401setsubi_taishin.pdf)、
+[景観の資料（鹿児島市・PDF）](https://www.city.kagoshima.lg.jp/kensetu/toshikeikaku/toshikeikan/machizukuri/kekan/kekan/documents/200887125110.pdf)。
+格子の通路 [Catwalks（McMaster-Carr）](https://mcmaster.com/products/catwalks)、[HD Walkway（McNICHOLS）](https://www.mcnichols.com/plank-grating/hd-walkway)、
+[Platforms and walkways（GlobalSpec）](https://www.globalspec.com/learnmore/building_construction/building_systems/platforms_walkways)、
+[Steel walkway systems（InfraBuild）](https://www.infrabuild.com/steel/products/walkway-systems/steel-walkway-systems/)。
+陸上競技場 [Running track（Wikipedia）](https://en.wikipedia.org/wiki/Running_track)、[Track surface types（UK Athletics・PDF）](https://www.uka.org.uk/wp-content/uploads/2020/05/FACTSHEET-Track-Surface-Types.pdf)、
+[Athletics track events（西オーストラリア州）](https://cits.wa.gov.au/sport-and-recreation/sports-dimensions-guide/athletics-track-events)、
+[Mondo track for Tokyo（World Athletics）](https://worldathletics.org/competitions/olympic-games/news/mondo-ws-ty4-track-tokyo-olympics)。
+岸壁とコンテナ [Bollards, fenders and dolphins（Port of Antwerp-Bruges）](https://portofantwerpbruges.com/en/news/bollards-fenders-and-dolphins)、
+[Quay Walls（Routledge）](https://www.routledge.com/Quay-Walls-Second-Edition/Gijt-Broeken/p/book/9781138000230)、
+[Anatomy of a shipping container（HZ Containers）](https://hz-containers.com/en/news/anatomy-of-a-shipping-container/)。
+宇宙ステーション [Beta cloth（Bron Aerotech）](https://bronaerotech.com/pages/feature-beta-cloth)、[NASA Technical Reports Server 20090012265](https://ntrs.nasa.gov/citations/20090012265)。
 
 ## 7. 操作での確認（ユーザー。CPU とシングルモード）
 
@@ -1185,12 +1306,12 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
    不自然な所・足りない物・「こうしたい」があれば知らせてほしい。
 6. 試合で重くないか（屋敷と庭の物が多い）。
 
-## 23. 操作での確認（ユーザー。6.20 からくり屋敷の洞窟・池の底・高さを半分・ワイヤーの接続）
+## 23. 操作での確認（ユーザー。6.20 からくり屋敷の洞窟・池の底・高さを半分・ワイヤーの接続）— 回答をもらった（2026-12-08。6.21 で対応）
 
 `App` のシーンから再生する（手もとで `git pull` と `git lfs pull` をしてから）。トレーニングで KARAKURI HOUSE を選ぶ。
 
-1. ワイヤー: 屋敷の屋根（正面から見た輪郭）・縁側・地面・太鼓橋・洞窟の天井と床・木人につながるか（照準が LOCK になるか）。屋根の上に
-   乗れてしまわないか（人は屋根を通り抜ける）。木人につないだまま木人を揺らすと接続点が一緒に動き、折れるとワイヤーが外れるか。
+1. ワイヤー: 縁側・地面・太鼓橋・洞窟の天井と床・木人につながるか（照準が LOCK になるか）。木人につないだまま木人を揺らすと接続点が
+   一緒に動き、折れるとワイヤーが外れるか。（屋根につながるのは取りやめた。6.21。24 章で確かめる）
 2. 洞窟: 左の崖の下の口から入り、畦石池の段を歩いて上り、池を泳いで渡り、東の段を下りて広間を通って右の崖の下の口まで抜けられるか
    （引っかかる所・頭がつかえる所がないか）。逆向きも。池の岸へ泳いで上がれるか。
 3. 高さ: 上の撃破の線が近くなったこと（17m）で、窮屈すぎないか。アンカーの位置。
@@ -1199,3 +1320,18 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 5. 見た目: 洞窟（鍾乳石・石筍・石柱・カーテン・畦石池の段と水たまり・百枚皿・行灯の明かり・手前の断面の地層）、崖の下の岩盤と口、池の器
    （石垣の壁・州浜の底・根石・水面から頭を出す石）、底の礎石に立つ橋脚が自然に見えるか。暗すぎ・明るすぎないか。
 6. 試合で重くないか（洞窟の網と点の光 10 個）。
+
+## 24. 操作での確認（ユーザー。6.21 からくり屋敷の両端と屋根・火口のブラッシュアップ）
+
+`App` のシーンから再生する（手もとで `git pull` と `git lfs pull` をしてから）。トレーニングで KARAKURI HOUSE と火口を選ぶ。
+
+1. からくり屋敷の両端: 左右の崖の下の洞窟の口から外へ出ると、犬走りを歩いて撃破の線を越えるか（途中で落ちないか）。犬走りの外の護岸・
+   堀・土手が地続きに見え、すき間から背景が見えないか。ステージの中から下を見ても背景が見えないか。
+2. からくり屋敷の屋根: 屋根にワイヤーがつながらないか（照準が LOCK にならない）。縁側・地面・橋・木人には今までどおりつながるか。
+3. 火口の足場: 火口の縁の段と真ん中の柱が柱状節理の玄武岩に、左右の黒曜石の段と頂の岩が黒いガラスの板に、浮かぶ灰の岩が軽石に見えるか。
+   立てる所（柱の頭・板の上の面）と当たりの位置が合っているか（浮いて見える・沈んで見える所がないか）。
+4. 火口の溶岩の湖: 暗い銀色のかさぶたの板と、板の間の光る割れ目に見えるか。湖の岩が柱と並んで自然か。
+5. 噴気口: 壁の間欠泉と地面の噴気孔の口が、黄土色の岩の円錐と硫黄の黄色い縁に見えるか（前の紫の箱が消えたか）。
+6. 刺さらない足場の目印: 軽石の岩には、前の水色の光る線が出なくなった。白っぽい見た目だけで「刺さらない」と分かるか（線が要るか）。
+7. 浮いた足場: 黒曜石の板と軽石は浮いたまま（支えなし）。このままでよいか、柱や岩の支えを付けたいか。
+8. 試合で重くないか（柱の網が約 4 MB）。
