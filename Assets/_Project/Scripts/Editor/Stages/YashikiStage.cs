@@ -14,8 +14,9 @@ namespace Airerage.Editor.Stages
     /// 手前から太鼓橋を越えて奥へ跳ね、橋の上の人に当たる。StageTrapKind.Koi）、木人（揺れて触れた人を弾き、強い攻撃で根元から折れて飛び、
     /// 10 秒で直る。StageTrapKind.WoodenDummy）、鯉の池（水）。
     /// 2026-12-08 の 2 回目の要望: ステージの高さを半分に（上の撃破の線 46 → 17）、左の崖の下から池を通って右の端まで抜ける鍾乳洞
-    /// （畦石池の段は歩いて上り下りできる。あぶれた高い所のコインは洞窟へ）、池の底（橋脚が立つ）。屋根・足場・橋・木人にワイヤーがつながる
-    /// （箱はすべて接続でき、屋根は奥にあるので当たりのないフックだけの輪郭 HookOutlines。木人は動くアンカー）。
+    /// （畦石池の段は歩いて上り下りできる。あぶれた高い所のコインは洞窟へ）、池の底（橋脚が立つ）。足場・橋・木人にワイヤーがつながる
+    /// （箱はすべて接続できる。木人は動くアンカー）。屋根はつながらない（ぱっと見何もない所につながって違和感があるため。2026-12-08 の 2 回目の要望）。
+    /// 左右の崖の下は撃破の線の外まで続く犬走り（洞窟の床と同じ高さ）で、堀と外の土手は撃破の線の外。
     /// </summary>
     internal static class YashikiStage
     {
@@ -54,6 +55,9 @@ namespace Airerage.Editor.Stages
         private const float WestCascade = PondWest - 1.4f - CascadeSteps * CascadeWidth;
         private const float EastCascade = PondEast + 1.4f + CascadeSteps * CascadeWidth;
 
+        /// <summary>崖の下の犬走りの外の端（|x|。撃破の線 ±60 の外。その外は堀）。</summary>
+        internal const float BermOuter = 66f;
+
         public static StageLayout Create()
         {
             var theme = new StageTheme
@@ -78,7 +82,7 @@ namespace Airerage.Editor.Stages
             theme.ZoneColors[StageZoneKind.Water] = new Color(0.14f, 0.32f, 0.3f);
             theme.ZoneColors[StageZoneKind.Launcher] = new Color(0.62f, 0.7f, 0.35f);
 
-            // 箱はすべてワイヤーがつながる（屋根・足場・橋。2026-12-08 の要望）。見た目は YashikiDecor の模型なので、正面のオレンジの縁は付けない。
+            // 箱はすべてワイヤーがつながる（足場・橋。2026-12-08 の要望）。見た目は YashikiDecor の模型なので、正面のオレンジの縁は付けない。
             var terrain = new List<TerrainBox>();
             void Box(string name, float x0, float y0, float x1, float y1, bool step = false) =>
                 terrain.Add(new TerrainBox(name, x0, y0, x1, y1, attachable: true, step: step, glow: false));
@@ -186,8 +190,6 @@ namespace Airerage.Editor.Stages
                     // 5〜8 人目（チーム対戦。docs/19 T9-4。散らして置く D-84）。
                     new Vector3(-45f, GroundTop + 1f, 0f), new Vector3(47f, GroundTop + 1f, 0f), new Vector3(-17f, GroundTop + 1f, 0f), new Vector3(40f, GroundTop + 1f, 0f),
                 },
-                // 屋根（入母屋。屋敷の奥にあるので地形の当たりはない）は、正面から見た輪郭の線にフックだけが掛かる（人とロープは通り抜ける）。
-                HookOutlines = new[] { RoofOutline },
                 Decorate = YashikiDecor.Decorate,
                 Look = StageLook.FromTheme("Yashiki", theme, StageMood.Day),
             };
@@ -265,8 +267,8 @@ namespace Airerage.Editor.Stages
 
         private static Span[] BuildFloors()
         {
-            // 左右の崖の口の床は、石垣の下の岩の張り出し（扇の勾配）の所まで 1m 外へ延ばす（見た目の床の端と合わせる）。
-            var floors = new List<Span> { new Span("CaveFloorWest", -51f, WestCascade, CaveFloor) };
+            // 左右の崖の口の床は、崖の下の犬走り（石垣と堀の間の平らな帯）として撃破の線の外（±BermOuter）まで続ける。堀と外の土手は撃破の線の外。
+            var floors = new List<Span> { new Span("CaveFloorWest", -BermOuter, WestCascade, CaveFloor) };
             for (int i = 0; i < CascadeSteps; i++)
             {
                 floors.Add(new Span($"RimstoneWest{i:00}", WestCascade + i * CascadeWidth, WestCascade + (i + 1) * CascadeWidth, CaveFloor + (i + 1) * CascadeRise, true));
@@ -283,16 +285,9 @@ namespace Airerage.Editor.Stages
             {
                 floors.Add(new Span($"HyakumaizaraStep{i}", MoundEdges[i], MoundEdges[i + 1], MoundTops[i], true));
             }
-            floors.Add(new Span("CaveHallEast", MoundEdges[MoundEdges.Length - 1], 51f, CaveFloor));
+            floors.Add(new Span("CaveHallEast", MoundEdges[MoundEdges.Length - 1], BermOuter, CaveFloor));
             return floors.ToArray();
         }
-
-        /// <summary>屋根を正面から見た輪郭（軒 → 寄棟の角 → 棟 → 反対の角 → 軒。閉じた形。フックだけが掛かる線）。</summary>
-        internal static readonly Vector2[] RoofOutline =
-        {
-            new Vector2(-17.3f, 4.15f), new Vector2(-14.3f, 6f), new Vector2(-14.3f, 9.8f), new Vector2(22.3f, 9.8f), new Vector2(22.3f, 6f),
-            new Vector2(25.3f, 4.15f),
-        };
 
         /// <summary>洞窟の床の高さ（x の所。池の範囲は池の底）。</summary>
         internal static float CaveFloorAt(float x)

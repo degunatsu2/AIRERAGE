@@ -377,7 +377,7 @@ namespace Airerage.Runtime.Tests
             // 陸上競技場のトラックは、撃破の線の外まで地続き（下へ落ちず、左右へ押し出して撃破する。ユーザーの案、2026-10-26）。
             // 路地裏の通りと下水道も、撃破の線の外まで地続き（放流で流されると撃破される。2026-12-01 の要望）。
             string[] alleyRuns = { "StreetWest", "StreetEast", "SewerWalkWest", "SewerWalkEast" };
-            // からくり屋敷の洞窟の左右の口の床は、崖の下の岩の張り出しの所まで 1m 外へ出る（地面の高さより 8m 下。2026-12-08 の要望の洞窟）。
+            // からくり屋敷の洞窟の左右の口の床は、崖の下の犬走りとして撃破の線の外まで地続き（地面の高さより 8m 下。2026-12-08 の要望）。
             string[] yashikiMouths = { "CaveFloorWest", "CaveHallEast" };
             var boxes = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
                 .Where(b => !(stage == "Stage_Stadium" && b.name == "Track"))
@@ -1123,12 +1123,38 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
-        public void Yashiki_EveryFoothold_TheBridge_TheRoofAndTheDummies_TakeTheWire()
+        public void Yashiki_EveryFoothold_TheBridge_AndTheDummies_TakeTheWire_ButNotTheRoof()
         {
-            // 2026-12-08 の要望: 屋敷の屋根・足場・橋・木人にもワイヤーが接続できる。地形はどれも刺さる（オレンジの縁は付けない）。
+            // 2026-12-08 の要望: 屋敷の足場・橋・木人にもワイヤーが接続できる。地形はどれも刺さる（オレンジの縁は付けない）。
+            // 屋根はつながらない（ぱっと見何もない所につながって違和感があるため。同じ日の 2 回目の要望）。
             Open("Stage_Yashiki");
             Assert.That(_terrain.Boxes.All(b => b.Attachable), Is.True, "ワイヤーが刺さらない地形がある");
-            Assert.That(_terrain.HookLines.Count, Is.GreaterThan(0), "屋根の輪郭にワイヤーが掛からない");
+            Assert.That(_terrain.HookLines.Count, Is.EqualTo(0), "屋根の輪郭にワイヤーが掛かる");
+        }
+
+        [Test]
+        public void Yashiki_TheBermUnderTheCliffs_RunsPastTheKnockoutLines()
+        {
+            // 2026-12-08 の 2 回目の要望: 崖の外の堀と土手は見た目だけで当たりがなかった。崖の下に洞窟の床と同じ高さの犬走りを撃破の線の外まで
+            // 続け、堀と土手は撃破の線の外へ出した。口から出て犬走りを歩くと、落ちずに左右の撃破の線を越える。
+            Open("Stage_Yashiki");
+            float floor = CaveFloor(-49f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                for (float ax = 51f; ax <= Mathf.Abs(_bounds.MinX) + 2f; ax += 1f)
+                {
+                    var from = new NVector3(side * ax, 0f, 0f);
+                    Assert.That(_terrain.Raycast(from, -NVector3.UnitY, 20f, out CastHit hit), Is.True, $"犬走りの x {side * ax} に地面がない");
+                    Assert.That(from.Y - hit.Distance, Is.EqualTo(floor).Within(0.02f), $"犬走りの x {side * ax} の高さが洞窟の床と違う");
+                }
+            }
+            SimWorld world = World(new List<StageZone>(), new NVector3(-49f, floor + CharacterHalf.Y + 0.01f, 0f));
+            var left = PlayerInput.FromAxes(-1f, 0f, InputButtons.None);
+            for (int tick = 0; tick < 60 * 8 && world.GetState(0).Combat.Falls == 0; tick++)
+            {
+                Step(world, 1, left);
+            }
+            Assert.That(world.GetState(0).Combat.Falls, Is.EqualTo(1), "犬走りを左へ歩いても撃破の線を越えない");
         }
 
         /// <summary>x の所の洞窟の床の高さ（下から上へ探して、人が初めて収まる所の足もと）。見つからなければ NaN。</summary>

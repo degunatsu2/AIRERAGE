@@ -568,6 +568,12 @@ namespace Airerage.Editor.Stages
             soil = Mathf.Max(bedrock, top - 0.3f - 0.1f * n);
         }
 
+        // 断面の基盤の頁岩の上の面（−16 のまわりでゆるく波打つ。上の層の底〈いちばん低いのは堀の下の −13.7〉より下）。
+        private static float ShaleTop(float x)
+        {
+            return -16f + 0.8f * Mathf.Sin(x * 0.045f + 0.7f) + (TerrainSculpt.Fbm(x * 0.08f, 5.3f, 91, 3) - 0.5f) * 0.8f;
+        }
+
         // 手前の断面（z −6。カメラの側を向く）。地層の帯ごとに、洞窟の面と同じ x の列で作る（左右の端は石垣の反りの線）。
         private static void CaveSection(StageDecor decor, Transform root, float[] columns)
         {
@@ -577,8 +583,12 @@ namespace Airerage.Editor.Stages
                 new Color(0.3f, 0.22f, 0.16f), TerrainSculpt.Photos.Soil, 0.6f, 0.5f, direct: SectionLight, strength: 0.8f);
             Material terraRossa = OutdoorRock(decor, "YashikiSectionTerraRossa", new Color(0.46f, 0.3f, 0.23f), TerrainSculpt.Photos.RiverPebbles,
                 new Color(0.46f, 0.3f, 0.23f), TerrainSculpt.Photos.RiverPebbles, 1.2f, 0.35f, direct: SectionLight, strength: 0.8f);
+            // 石灰岩は広い面になるので、写真を大きく薄く使い（繰り返しを目立たせない）、地層の縞を足す。
             Material limestone = OutdoorRock(decor, "YashikiSectionLimestone", new Color(0.6f, 0.6f, 0.58f), TerrainSculpt.Photos.MarbleCliff,
-                new Color(0.6f, 0.6f, 0.58f), TerrainSculpt.Photos.MarbleCliff, 0.4f, 0.15f, 0.6f, direct: SectionLight, strength: 0.6f);
+                new Color(0.6f, 0.6f, 0.58f), TerrainSculpt.Photos.MarbleCliff, 0.17f, 0.15f, 0.8f, direct: SectionLight, strength: 0.45f);
+            // その下の基盤（暗い頁岩。上の面はゆるく波打つ）。
+            Material shale = OutdoorRock(decor, "YashikiSectionShale", new Color(0.3f, 0.29f, 0.28f), TerrainSculpt.Photos.Rock,
+                new Color(0.3f, 0.29f, 0.28f), TerrainSculpt.Photos.Rock, 0.14f, 0.1f, 1f, direct: SectionLight, strength: 0.5f);
             Material crust = OutdoorRock(decor, "YashikiSectionFlowstone", new Color(0.8f, 0.74f, 0.62f), TerrainSculpt.Photos.MarbleCliff,
                 new Color(0.8f, 0.74f, 0.62f), TerrainSculpt.Photos.MarbleCliff, 1f, 0.2f, direct: SectionLight, strength: 0.6f);
             Material gravel = OutdoorRock(decor, "YashikiSectionGravel", new Color(0.5f, 0.48f, 0.44f), TerrainSculpt.Photos.RiverPebbles,
@@ -587,8 +597,10 @@ namespace Airerage.Editor.Stages
                 new Color(0.48f, 0.36f, 0.28f), TerrainSculpt.Photos.Soil, 0.8f, 0f, direct: SectionLight, strength: 0.8f);
             Material silt = OutdoorRock(decor, "YashikiSectionSilt", new Color(0.28f, 0.27f, 0.22f), TerrainSculpt.Photos.Soil,
                 new Color(0.28f, 0.27f, 0.22f), TerrainSculpt.Photos.Soil, 1.2f, 0.2f, direct: SectionLight, strength: 0.8f);
-            const int Topsoil = 0, TerraRossa = 1, Limestone = 2, Crust = 3, Gravel = 4, Clay = 5, Silt = 6;
-            var mesh = new ForestMeshes(7);
+            Material revetment = OutdoorRock(decor, "YashikiSectionRevetment", new Color(0.56f, 0.54f, 0.5f), TerrainSculpt.Photos.JapaneseStoneWall,
+                new Color(0.56f, 0.54f, 0.5f), TerrainSculpt.Photos.JapaneseStoneWall, 0.3f, 0.3f, direct: SectionLight, strength: 0.7f);
+            const int Topsoil = 0, TerraRossa = 1, Limestone = 2, Crust = 3, Gravel = 4, Clay = 5, Silt = 6, Revetment = 7, Shale = 8;
+            var mesh = new ForestMeshes(9);
             int last = columns.Length - 1;
 
             void Strip(int submesh, int rows, Func<float, float> bottom, Func<float, float> top)
@@ -600,7 +612,8 @@ namespace Airerage.Editor.Stages
                     float y = Mathf.Lerp(bottom(x), top(x), v);
                     if (i == 0 || i == last)
                     {
-                        x = CliffX(Mathf.Sign(x), y, Front);
+                        // 左右の端は石垣の反りの線。犬走りより下はまっすぐ下へ（外は崖の外の断面が続く）。
+                        x = CliffX(Mathf.Sign(x), Mathf.Max(y, BermTop), Front);
                     }
                     return new Vector3(x, y, Front);
                 }, false, (cu, cv) =>
@@ -635,8 +648,9 @@ namespace Airerage.Editor.Stages
                 }
             }
 
-            // 床から下（石灰岩・栗石・刃金土・泥・流れ石の皮）。
-            Strip(Limestone, 16, x => Depth, x => L(x, 0));
+            // 床から下（石灰岩・栗石・刃金土・泥・流れ石の皮）。下はステージの中から見下ろしても背景が見えない深さ（−40）まで。
+            Strip(Shale, 16, x => SectionBottom, ShaleTop);
+            Strip(Limestone, 6, ShaleTop, x => L(x, 0));
             Strip(Gravel, 1, x => L(x, 0), x => L(x, 1));
             Strip(Clay, 4, x => L(x, 1), x => L(x, 2));
             Strip(Silt, 1, x => L(x, 2), x => L(x, 3));
@@ -645,7 +659,36 @@ namespace Airerage.Editor.Stages
             Strip(Limestone, 6, x => U(x, 0), x => U(x, 1));
             Strip(TerraRossa, 2, x => U(x, 1), x => U(x, 2));
             Strip(Topsoil, 2, x => U(x, 2), x => U(x, 3));
-            GameObject section = mesh.Place(Stage, "YashikiCaveSection", root, topsoil, terraRossa, limestone, crust, gravel, clay, silt);
+
+            // 崖より外（犬走り・護岸・堀の底・外の土手。OuterLayer の層）も −40 まで。堀の水の断面は YashikiDecor の Moat。
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float[] xs = OuterColumns(side);
+                int n = xs.Length - 1;
+                void Outer(int submesh, int k0, int k1)
+                {
+                    float Layer(float x, int k) => k == -1 ? SectionBottom : k == -2 ? ShaleTop(x) : OuterLayer(x, k);
+                    Func<float, float> bottom = x => Layer(x, k0);
+                    Func<float, float> top = x => Layer(x, k1);
+                    mesh.Grid(submesh, n, 1, (u, v) =>
+                    {
+                        float x = xs[Mathf.RoundToInt(u * n)];
+                        return new Vector3(x, Mathf.Lerp(bottom(x), top(x), v), Front);
+                    }, false, (cu, cv) =>
+                    {
+                        int i = Mathf.Min(n - 1, Mathf.FloorToInt(cu * n));
+                        return top(xs[i]) - bottom(xs[i]) > 1e-3f || top(xs[i + 1]) - bottom(xs[i + 1]) > 1e-3f;
+                    });
+                }
+                Outer(Topsoil, 1, 0);
+                Outer(Silt, 2, 1);
+                Outer(Revetment, 3, 2);
+                Outer(Clay, 4, 3);
+                Outer(Gravel, 5, 4);
+                Outer(Limestone, -2, 5);
+                Outer(Shale, -1, -2);
+            }
+            GameObject section = mesh.Place(Stage, "YashikiCaveSection", root, topsoil, terraRossa, limestone, crust, gravel, clay, silt, revetment, shale);
             NoShadow(section);
         }
 

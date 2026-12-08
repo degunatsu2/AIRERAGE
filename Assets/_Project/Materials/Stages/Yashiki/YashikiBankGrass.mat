@@ -47,7 +47,7 @@ Material:
     - _Gloss: 0
     - _GlowFade: 6
     - _GlowHeight: -100
-    - _NoiseScale: 0.25
+    - _NoiseScale: 0.3
     - _NormalStrength: 0.8
     - _PhotoColor: 1
     - _PointLights: 0
@@ -59,13 +59,13 @@ Material:
     - _TopHeight: -1000
     - _TopSlope: 0.6
     - _TopTexGain: 4.19
-    - _WetHeight: -10000
+    - _WetHeight: -9.099999
     m_Colors:
     - _DepthShade: {r: 0, g: 1, b: 0, a: 0}
     - _GlowColor: {r: 0, g: 0, b: 0, a: 1}
     - _RockColor: {r: 0.44, g: 0.34, b: 0.25, a: 1}
-    - _RockDark: {r: 0.3432, g: 0.2652, b: 0.195, a: 0.78}
+    - _RockDark: {r: 0.3168, g: 0.24480002, b: 0.18, a: 0.72}
     - _TopColor: {r: 0.36, g: 0.4, b: 0.2, a: 1}
-    - _WetTint: {r: 1, g: 1, b: 1, a: 1}
+    - _WetTint: {r: 0.46, g: 0.42, b: 0.34, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

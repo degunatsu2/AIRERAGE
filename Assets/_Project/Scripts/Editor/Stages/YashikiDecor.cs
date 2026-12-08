@@ -10,7 +10,8 @@ namespace Airerage.Editor.Stages
     /// <summary>
     /// からくり屋敷（YashikiStage）の飾り。見た目だけ（当たりは YashikiStage の地形）。2026-12-08 の要望で作り直した（docs/16 6.19。調べたことと
     /// 出典はそこに書く）。地面・縁側・太鼓橋の地形の箱は見た目を外し（当たりは残る）、ここで作り直す:
-    /// - 地面: 庭は苔、屋敷の前は白砂と砂紋、訓練場は踏み固めた土。敷地の左右の端は扇の勾配の石垣（下は岩盤の崖）で、外は堀と土手。
+    /// - 地面: 庭は苔、屋敷の前は白砂と砂紋、訓練場は踏み固めた土。敷地の左右の端は扇の勾配の石垣（下は岩盤の崖）で、崖の下は犬走り
+    ///   （当たりあり。撃破の線の外まで）、その外は護岸の石垣と堀と土手（Moat）。
     /// - 地面の下の鍾乳洞と、手前の地層の断面、深い池の護岸と州浜の底（YashikiCave.cs）。
     /// - 池泉の庭（左）: 護岸の石組み・景石・三尊石・飛石・雪見灯籠（池の縁）・春日灯籠・織部灯籠・縁先手水鉢、黒松の仕立て（雲のような
     ///   段の枝）と紅葉、築山のツツジの大刈込、奥の建仁寺垣と竹林、泳ぐ鯉、池の縁の杜若。朱塗りの太鼓橋（擬宝珠の高欄）。
@@ -27,10 +28,22 @@ namespace Airerage.Editor.Stages
         private const float Edge = 50f;
         private const float Depth = -14f;
 
-        /// <summary>堀の水面・堀の外の土手が上がり始める所（|x|）・石垣と堀を奥へ続ける所。</summary>
+        /// <summary>
+        /// 崖の下の犬走り（洞窟の床と同じ高さで、撃破の線 ±60 の外の ±66 まで続く。当たりは YashikiStage の CaveFloorWest・CaveHallEast）・
+        /// 護岸の石垣の裏の端（|x|）・護岸の足（|x|）・護岸の石の下の端。
+        /// </summary>
+        private const float BermTop = YashikiStage.CaveFloorY;
+        private const float RevetmentBack = YashikiStage.BermOuter - 0.6f;
+        private const float RevetmentFoot = YashikiStage.BermOuter + 0.8f;
+        private const float RevetmentBase = -12.4f;
+
+        /// <summary>堀の水面・堀の底・堀の外の土手が上がり始める所（|x|）・石垣と堀を奥へ続ける所・手前の断面の下の端と外の端（|x|）。</summary>
         private const float MoatSurface = -9.2f;
-        private const float MoatOuter = 58f;
+        private const float MoatBed = -11.6f;
+        private const float MoatOuter = 70f;
         private const float Far = 140f;
+        private const float SectionBottom = -40f;
+        private const float SectionOuter = 230f;
 
         public static void Decorate(StageDecor decor)
         {
@@ -155,12 +168,101 @@ namespace Airerage.Editor.Stages
             return 3.2f * Mathf.Pow(v, 2.2f);
         }
 
-        // 堀の外の土手の高さ（|x| が MoatOuter で堀の底、そこから上がって 20m 先でふもと）。
+        // 堀の底と外の土手の高さ（|x| が護岸の足から MoatOuter までは平らな堀の底、そこから上がって 20m 先でふもと）。
         private static float BankHeight(float x, float z)
         {
             float ax = Mathf.Abs(x);
-            return -10.6f + 9f * TerrainSculpt.Smooth(MoatOuter, MoatOuter + 20f, ax)
+            return MoatBed + 10f * TerrainSculpt.Smooth(MoatOuter, MoatOuter + 20f, ax)
                 + (TerrainSculpt.Fbm(x * 0.06f, z * 0.06f, 47, 3) - 0.5f) * 1.6f * TerrainSculpt.Smooth(MoatOuter + 4f, MoatOuter + 24f, ax);
+        }
+
+        // 犬走りの上の面（遊ぶ通路と手前の断面は洞窟の床と同じ高さ。奥だけ少し盛り上がる〈下がらない〉）。
+        private static float BermHeight(float x, float z)
+        {
+            return BermTop + TerrainSculpt.Fbm(x * 0.3f, z * 0.3f, 53, 3) * 0.14f * TerrainSculpt.Smooth(2.5f, 8f, z);
+        }
+
+        // 手前の断面（z が Front）の崖より外の地面の高さ: 犬走り → 護岸の斜めの面 → 堀の底 → 外の土手。
+        private static float OuterSurface(float x)
+        {
+            float ax = Mathf.Abs(x);
+            if (ax <= YashikiStage.BermOuter)
+            {
+                return BermHeight(x, Front);
+            }
+            if (ax <= RevetmentFoot)
+            {
+                return Mathf.Lerp(BermTop, MoatBed, (ax - YashikiStage.BermOuter) / (RevetmentFoot - YashikiStage.BermOuter));
+            }
+            return BankHeight(x, Front);
+        }
+
+        /// <summary>
+        /// 手前の断面の崖より外の層の上の面（k 0 地面 → 1 表土 → 2 堀の泥 → 3 護岸の石と裏込め → 4 粘土 → 5 礫。その下は石灰岩）。
+        /// 犬走りは表土と段丘の礫、護岸は石垣の石、堀は泥・粘土・礫、土手は表土・ローム・礫。
+        /// </summary>
+        private static float OuterLayer(float x, int k)
+        {
+            float ax = Mathf.Abs(x);
+            float s = OuterSurface(x);
+            float top = 0f, silt = 0f, rev = 0f, clay = 0f, gravel = 0f;
+            if (ax < RevetmentBack - 1e-3f)
+            {
+                top = 0.3f;
+                gravel = 0.7f;
+            }
+            else if (ax <= RevetmentFoot + 1e-3f)
+            {
+                rev = s - RevetmentBase;
+            }
+            else if (s < MoatSurface - 0.05f)
+            {
+                silt = 0.45f;
+                clay = 0.9f;
+                gravel = 0.7f;
+            }
+            else
+            {
+                top = 0.4f;
+                clay = 1.3f;
+                gravel = 0.8f;
+            }
+            float[] t = { top, silt, rev, clay, gravel };
+            for (int i = 0; i < k && i < t.Length; i++)
+            {
+                s -= t[i];
+            }
+            return s;
+        }
+
+        // 手前の断面の崖より外の列の x（小さい順。崖の下の線 → 犬走り → 護岸 → 堀 → 土手 → 遠く）。
+        private static float[] OuterColumns(float side)
+        {
+            var ax = new List<float>();
+            float x0 = Mathf.Abs(CliffX(side, BermTop, Front));
+            for (float a = x0; a < RevetmentBack - 0.05f; a += 1f)
+            {
+                ax.Add(a);
+            }
+            ax.Add(RevetmentBack);
+            for (int i = 0; i <= 8; i++)
+            {
+                ax.Add(Mathf.Lerp(YashikiStage.BermOuter, RevetmentFoot, i / 8f));
+            }
+            for (float a = RevetmentFoot + 0.4f; a < 96f; a += 0.5f)
+            {
+                ax.Add(a);
+            }
+            for (float a = 96f; a <= SectionOuter + 0.01f; a += 2f)
+            {
+                ax.Add(a);
+            }
+            var xs = new float[ax.Count];
+            for (int i = 0; i < ax.Count; i++)
+            {
+                xs[side > 0f ? i : ax.Count - 1 - i] = side * ax[i];
+            }
+            return xs;
         }
 
         // ---- 地面 ----
@@ -231,43 +333,94 @@ namespace Airerage.Editor.Stages
             NoShadow(lines.Place(decor, Stage, "YashikiRakedGravel", new[] { rake, drain, curb }));
         }
 
-        // 左右の堀（水面と手前の断面）と、外の土手（草の上の面と土の断面）。土手の木は Distance で植える。
+        /// <summary>
+        /// 崖の下の犬走りと、その外の堀と土手（どれも撃破の線 ±60 の外まで続き、ステージの外で辻褄が合う）:
+        /// - 犬走り: 石垣の足から ±66 まで、洞窟の床と同じ高さの踏み固めた土と草（当たりあり。YashikiStage の CaveFloorWest・CaveHallEast）。
+        /// - 護岸: 犬走りの外の端から堀の底まで、少し寝かせた石垣（間知石。水の下はぬれた色）と、上の縁の天端石。
+        /// - 堀: 水面（−9.2）と、手前の断面の水（堀の底から水面まで）。底は泥で、外の土手へ上がっていく。
+        /// 手前の断面（地層）は YashikiCave の CaveSection が、崖の外も含めて −40 まで描く。土手の木は Distance で植える。
+        /// </summary>
         private static void Moat(StageDecor decor)
         {
             var shallow = new Color(0.16f, 0.27f, 0.22f);
             var deep = new Color(0.03f, 0.07f, 0.06f);
             Material surface = decor.Water("YashikiMoat", shallow, deep, false, MoatSurface, false);
             Material cross = decor.Water("YashikiMoatSection", shallow, deep, true, MoatSurface, false);
-            Material grass = Photo(decor, "YashikiBankGrass", new Color(0.44f, 0.34f, 0.25f), TerrainSculpt.Photos.Soil, new Color(0.36f, 0.4f, 0.2f),
-                TerrainSculpt.Photos.Grass, 0.2f);
+            Material grass = OutdoorRock(decor, "YashikiBankGrass", new Color(0.44f, 0.34f, 0.25f), TerrainSculpt.Photos.Soil, new Color(0.36f, 0.4f, 0.2f),
+                TerrainSculpt.Photos.Grass, 0.2f, 1f, 0f, MoatSurface + 0.1f, new Color(0.46f, 0.42f, 0.34f));
+            Material berm = OutdoorRock(decor, "YashikiBerm", new Color(0.44f, 0.36f, 0.27f), TerrainSculpt.Photos.Soil, new Color(0.4f, 0.4f, 0.26f),
+                TerrainSculpt.Photos.Grass, 0.35f, 0.4f);
+            Material revetment = OutdoorRock(decor, "YashikiMoatRevetment", new Color(0.58f, 0.56f, 0.5f), TerrainSculpt.Photos.JapaneseStoneWall,
+                new Color(0.48f, 0.5f, 0.42f), TerrainSculpt.Photos.Grass, 0.3f, 0.45f, 0f, MoatSurface + 0.1f, new Color(0.56f, 0.56f, 0.5f), 0.15f);
+            Material capstone = OutdoorRock(decor, "YashikiMoatCapstone", new Color(0.62f, 0.6f, 0.55f), TerrainSculpt.Photos.Concrete,
+                new Color(0.6f, 0.58f, 0.53f), TerrainSculpt.Photos.Concrete, 1.1f, 0.4f);
             Transform root = Group(decor, "Moat");
+            var walls = new ForestMeshes(2);
             var bank = new ForestMeshes(1);
+            var water = new ForestMeshes(1);
+            var caps = new TerrainSculpt.BoxBatch(1);
+            // 天端石の乱数は自前（decor の乱数の並びを変えると、後で作る庭の石や木の配置が変わる）。
+            var rng = new System.Random(6611);
+            float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+            float rise = BermTop - MoatBed;
             foreach (float side in new[] { -1f, 1f })
             {
-                float inner = Edge;
-                float outer = MoatOuter + 6f;
-                float cx = side * (inner + outer) * 0.5f;
-                GameObject top = decor.Quad("MoatSurface", root, new Vector3(cx, MoatSurface, (Front + Far) * 0.5f), new Vector2(outer - inner, Far - Front), surface);
-                top.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                NoShadow(top);
-                float bottom = Depth - 4f;
-                NoShadow(decor.Quad("MoatSection", root, new Vector3(cx, (MoatSurface + bottom) * 0.5f, Front - 0.02f), new Vector2(outer - inner, MoatSurface - bottom), cross));
-                // 土手（堀の底から上がって、ふもとの野原へ）。
-                float x0 = side * (MoatOuter - 4f);
-                float x1 = side * 230f;
-                Patch(bank, 0, 86, 73, (u, v) =>
+                // 犬走り（崖の足から護岸の上の縁まで）。
+                Patch(walls, 0, 10, 146, (u, v) =>
                 {
-                    float x = Mathf.Lerp(x0, x1, u);
+                    float z = Mathf.Lerp(Front, Far, v);
+                    float x = side * Mathf.Lerp(Mathf.Abs(CliffX(side, BermTop, z)), YashikiStage.BermOuter, u);
+                    return new Vector3(x, BermHeight(x, z), z);
+                }, Vector3.up);
+                // 護岸（上の縁から、外へ少し寝かせて堀の底まで）。
+                Patch(walls, 1, 4, 146, (u, v) =>
+                {
+                    float z = Mathf.Lerp(Front, Far, v);
+                    float x = side * Mathf.Lerp(YashikiStage.BermOuter, RevetmentFoot, u);
+                    float edge = BermHeight(x, z);
+                    return new Vector3(x, Mathf.Lerp(edge, MoatBed, u), z);
+                }, new Vector3(side, (RevetmentFoot - YashikiStage.BermOuter) / rise, 0f));
+                // 天端石（長さ 1.1〜1.5m の切石を並べる。上の面は犬走りより少し高い）。
+                for (float z = Front + 0.05f; z < Far - 0.8f;)
+                {
+                    float length = Range(1.1f, 1.5f);
+                    float x = side * (YashikiStage.BermOuter - 0.28f + Range(-0.03f, 0.03f));
+                    float c = z + length * 0.5f;
+                    caps.Add(new Vector3(x, BermHeight(x, c) + 0.06f, c), new Vector3(0.62f, 0.3f, length - 0.04f), 0, Range(-0.6f, 0.6f));
+                    z += length;
+                }
+                // 堀の底と外の土手（護岸の足の少し内側から、ふもとの野原へ。水の下はぬれた色）。
+                float x0 = side * (RevetmentFoot - 0.3f);
+                float x1 = side * SectionOuter;
+                Patch(bank, 0, 120, 73, (u, v) =>
+                {
+                    float x = Mathf.Lerp(x0, x1, Mathf.Pow(u, 1.6f));
                     float z = Mathf.Lerp(Front, Far, v);
                     return new Vector3(x, BankHeight(x, z), z);
                 }, Vector3.up);
-                Patch(bank, 0, 86, 6, (u, v) =>
+                // 水面（護岸から土手の水際の先まで）と、手前の断面の水（堀の底から水面まで）。
+                float inner = YashikiStage.BermOuter;
+                float outer = MoatOuter + 14f;
+                GameObject level = decor.Quad("MoatSurface", root, new Vector3(side * (inner + outer) * 0.5f, MoatSurface, (Front + Far) * 0.5f),
+                    new Vector2(outer - inner, Far - Front), surface);
+                level.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                NoShadow(level);
+                float[] xs = OuterColumns(side);
+                int n = xs.Length - 1;
+                water.Grid(0, n, 1, (u, v) =>
                 {
-                    float x = Mathf.Lerp(x0, x1, u);
-                    return new Vector3(x, Mathf.Lerp(BankHeight(x, Front), bottom, v), Front);
-                }, Vector3.back);
+                    float x = xs[Mathf.RoundToInt(u * n)];
+                    return new Vector3(x, Mathf.Lerp(Mathf.Min(OuterSurface(x), MoatSurface), MoatSurface, v), Front);
+                }, false, (cu, cv) =>
+                {
+                    int i = Mathf.Min(n - 1, Mathf.FloorToInt(cu * n));
+                    return OuterSurface(xs[i]) < MoatSurface - 1e-3f || OuterSurface(xs[i + 1]) < MoatSurface - 1e-3f;
+                });
             }
+            NoShadow(walls.Place(Stage, "YashikiBermWalls", root, berm, revetment));
+            NoShadow(caps.Place(decor, Stage, "YashikiMoatCapstones", new[] { capstone }));
             NoShadow(bank.Place(Stage, "MoatBanks", root, grass));
+            NoShadow(water.Place(Stage, "YashikiMoatSection", root, cross));
         }
 
         // ---- 太鼓橋 ----

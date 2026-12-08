@@ -52,9 +52,9 @@ Material:
     - _PhotoColor: 0.15
     - _PointLights: 0
     - _RockTexGain: 3.13
-    - _Strata: 0.6
-    - _TexScale: 0.4
-    - _TexStrength: 0.6
+    - _Strata: 0.8
+    - _TexScale: 0.17
+    - _TexStrength: 0.45
     - _TopAmount: 1
     - _TopHeight: -1000
     - _TopSlope: 0.6
