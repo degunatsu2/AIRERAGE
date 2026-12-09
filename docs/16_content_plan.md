@@ -1010,12 +1010,12 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 | 宇宙ステーション ORBITAL STATION | モジュール `Module*`・`CoreModule`・トラス `Truss*`・梁・ドッキングの口 `Dock*`・宇宙船の床と屋根 | **第 4 弾で作った**（6.24）。与圧モジュールの白い外皮（布の断熱材〈ベータクロス〉のキルトと縫い目）、トラスの三角の骨組み、黄色い手すり（船外活動のハンドレール）、放熱板、ドッキングの機構の輪。 |
 | 研究所 LAB | 通路 `Catwalk*`・甲板 `Deck*`・扉・管の棚 `Tube*`・部屋の壁と天井 | **第 5 弾で作った**（6.25）。通路は格子の床（グレーチング）、縁のつま先板、手すりの支柱と中桟、溶融亜鉛めっきの斑の灰色。 |
 | 陸上競技場 STADIUM | トラック・フィールド・ハードル `Hurdle*`・表彰台・スタンド・照明塔・跳び箱 | トラックはゴムの粒（EPDM）の入ったポリウレタンの層、幅 5cm の白線、ハードル（高さ 1.067m）の脚と重り、表彰台の段の番号、照明塔の灯具の並び。 |
-| 埠頭 FROZEN WHARF | 岸壁の甲板 `Deck`・奥の桟橋・クレーン・コンテナの梁・浮き・ボラード | 岸壁の上部工（コーピング）のコンクリートと係船柱・ゴムの防舷材・ケーソンの継ぎ目、コンテナは波板の側板・隅金具（コーナーキャスティング）・扉の閂。 |
+| 埠頭 FROZEN WHARF | 岸壁の甲板 `Deck`・奥の桟橋・クレーン・コンテナの梁・浮き・ボラード | **第 6 弾で作った**（6.26）。岸壁の上部工（コーピング）のコンクリートと係船柱・ゴムの防舷材・ケーソンの継ぎ目、コンテナは波板の側板・隅金具（コーナーキャスティング）・扉の閂。 |
 | キッチン KITCHEN | 戸棚 `Cabinet*`・天板 `CounterTop*`・オーブン・シンク・ケーキ台 | 天板（人工大理石・ステンレスのヘアライン）、扉の面材と取っ手・巾木・目地のタイル（オーブンとシンクは 6.6〜6.12 で作り込み済み）。 |
 | 恐怖の館 MANOR | バルコニー・納骨堂・墓場の丘・農園・鐘楼 | 洋館は作り直し済み。墓場の丘と納骨堂を苔むした切石・崩れた墓石・湿った土に。 |
 | 路地裏 BACK ALLEY | 通り・電柱と腕金・売店・自販機・連絡通路・下水道の通路 | 電柱の腕金と碍子・変圧器、自販機の正面、雑居ビルの外壁の配管と室外機（下水道は 6.12 で作り込み済み）。 |
 
-順番（案）: 火口（済み）→ 雪原と海（済み。6.22）→ ビル街の昼夜（済み。6.23）→ 宇宙ステーション（済み。6.24）→ 研究所（済み。6.25）→ 埠頭 → 陸上競技場 → キッチン → 恐怖の館・
+順番（案）: 火口（済み）→ 雪原と海（済み。6.22）→ ビル街の昼夜（済み。6.23）→ 宇宙ステーション（済み。6.24）→ 研究所（済み。6.25）→ 埠頭（済み。6.26）→ 陸上競技場 → キッチン → 恐怖の館・
 路地裏。1 回に 1〜2 ステージずつ、ユーザーの確認を挟んで進める。
 
 **第 1 弾: 火口**（`VolcanoDecor`〈新しい〉・`VolcanoStage`・`StageSceneBuilder`。値はすべて【仮】）:
@@ -1373,6 +1373,85 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 参考（大梁）: [LRFD Steel Girder Design Example（米国連邦道路庁）](https://www.fhwa.dot.gov/bridge/lrfd/us_ds3.cfm)、
 [Bridge Design Practice 6.2 Steel Plate Girders（Caltrans）](https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/bridge-design-practices/202210bdpchapter62steelplategirdersa11y.pdf)。
 
+### 6.26 古いステージのブラッシュアップの第 6 弾: 埠頭 FROZEN WHARF（2026-12-09）
+
+作り方は 6.21〜6.25 と同じ。`WharfDecor`〈新しい〉が地形の箱（岸壁・浮かぶコンテナ・タグボートの船体と操舵室とマスト・灯台の前の柱と床・
+積み上げたコンテナ・クレーンの脚と桁・桁の上のコンテナ・倉庫の屋根）の見た目を外し（`HideTerrain`。模型の印は名前＋"Model"）、港の実物の
+構造から網を作る。動く足場（運ばれる赤いコンテナの床と屋根・フォークリフトの荷台と灯台の左の昇降台・クレーンの脚の横の動くボラード）の
+見た目も模型にした（`WharfDecor.HollowContainer`・`Pallet`・`SlidingBollard`。動くので、世界の位置から写真の絵を投影しない URP の Lit の
+材質）。前の箱と円柱の飾り（桟橋の奥行き `QuayWestBack`・`QuayEastBack`、係船柱 `Bollard`・`TugBollard`、杭 `Piling`、倉庫の壁
+`Warehouse`）は模型に置き換えて外した。地形・ギミック・コイン・拠点・アンカーの位置は変えていない。灯台・奥のクレーン（6.17・6.75）・
+フォークリフト・湾の向こうの港はそのまま。値はすべて【仮】。
+
+**調べたこと**（モチーフの実物の構造）:
+
+- **桟橋式の岸壁**: 鋼管杭を打ち、杭の頭に鉄筋コンクリートの受け（杭頭）を置いて、その上に縦横の梁と床版を載せる（杭の上の甲板）。
+  伸縮の継ぎ目の両側は杭頭か桁で受ける。日本の港の桟橋も鋼管杭の上の床版と梁の上部工。
+- **防舷材**: V 形のゴムの防舷材は、根元のフランジを岸壁の正面にアンカーボルトで留め、先に鋼の受けの枠（前面の板）を付けて、当たる面に
+  摩擦の小さい樹脂（超高分子量ポリエチレン）のパッドをボルトで張る。
+- **係船柱**: 頭が張り出した曲柱・T 形の係船柱は、ダクタイル鋳鉄か鋳鋼で、台座の板をアンカーボルトとナット・座金で岸壁に留める
+  （台座を岸壁に埋め込む据え方もある）。
+- **コンテナ**: 外の寸法は 20 フィートで 6,058 × 2,438 mm。側板は縦の台形の波板（ピッチ約 278 mm・深さ約 36 mm）、隅柱の上下に
+  隅金具、扉は閂（鋼管の棒と取っ手）が上下のカムの受けにかかる。カムの受けは扉の上の梁（ヘッダー）と下の敷居に溶接する。
+- **タグボート**: 船首と船尾は円筒の防舷材（船首の大きなものは「ひげ」とも呼ぶ）と、その下の W 形・ブロックの防舷材、舷側は
+  古タイヤの防舷材を吊るす。港内のタグは幅が広く、操舵室は介助する船の船体に当たらないように高く置く。水の下は防汚の塗料。
+- **コンテナクレーン（岸壁のクレーン）**: 4 本の脚の下にそれぞれ台車（6〜12 輪）があり、岸壁のレールの上を岸壁に沿って走る。
+  桁は箱形（トロリーのレールを上か横に載せる）。
+- **倉庫**: 港の上屋は、荷さばき場の上に片持ちの庇を出し、折板の屋根・鼻隠しと樋を付ける（ここは見た目の推定）。
+
+**作ったもの**（網は `Meshes/Stages/FrozenWharf/*.asset`。Git LFS。材質は `Materials/Stages/Wharf/Wharf*.mat`。光る部品〈照明・マスト灯・
+舷灯〉のほかは `Airerage/TerrainRock`。写真の絵は前から入れてある Poly Haven のコンクリート・錆びた塗装の鋼・縞鋼板・錆びた金属）:
+
+- **岸壁（網 `WharfQuays`・`WharfRoundParts`）**: 舗装（目地・水際の黄色の線・奥の白い区画の線・排水の溝蓋・マンホール・鋼の段鼻）を
+  遊ぶ面の奥の桟橋まで続け、正面は上部工のコンクリート（約 7m ごとの目地）。下は床版と 4m ごとの横の梁・縦の梁、奥だけに鋼管杭
+  （杭頭の受け・水際の藻の帯・水の下の錆）。泳いで通る遊ぶ面には杭を立てない。正面に V 形の防舷材（鋼の取り付け板・ゴムの胴・黄色の
+  受けの枠・黒い樹脂のパッド 2 枚）を 6.5m ごとに、海の側の両端にも防舷材。防舷材の間に、黄色の頭のはしご。
+- **係船柱**: 鋳鉄の曲柱（頭の張り出し）と、ボルト 4 本で留めた台座。右の岸壁の端ぎりぎりのものは台座を岸壁の端で切る。タグボートの上も
+  同じ形。クレーンの脚の横の動くボラードは、曲柱に奥のレールへつなぐ台を付けた。
+- **コンテナ（網 `WharfContainers`）**: 台形の波板の側板（外の平らな面・斜めの面・奥の面）、上下の側桁、隅柱と隅金具（正面の穴）、
+  フォークポケット、屋根の板と浅いへこみ、扉の端（ヘッダーと敷居・2 枚の扉と横の波・4 本の閂と上下のカムの受け・取っ手・銘板）は
+  ステージの真ん中の側、反対の端は縦の波の壁、番号と錆の筋。岸壁の上は青・オレンジ・緑・えんじ、桁の上は青緑・白・青・緑・オレンジ・
+  えんじ。海に浮かぶ灰色のコンテナは水際の藻と錆の線。
+- **タグボート（網 `WharfTugHull`・`WharfTugFittings`）**: 船体を曲面の網で（船尾は下ほど切り上がり、船首は下ほど引っ込む。上ほど
+  ふくらむ船首）、水の下の赤・黒の外板・白い線・緑がかった灰色の甲板。舷側のゴムの防舷材、船尾の防舷材、船首の大きな防舷材、
+  手前の舷側に吊るしたタイヤとロープ、錨の穴。操舵室は下の甲板室（扉・丸窓・救命浮環）と上の操舵室（5 枚の窓・窓枠・ワイパー・
+  ひさし・横の窓）、手前に右舷の緑の舷灯（奥は赤）。門形のマスト（2 本の脚・横の棒・レーダー・マスト灯）。
+- **クレーン（網 `WharfSteelwork`）**: 脚は箱の胴・隅の山形鋼・ダイヤフラムの線・根元の黄と黒の警戒の帯・点検口（扉・蝶番・取っ手）・
+  番号の板・上の添え板とボルト、下は走行の台車（つり合いの梁・横の板・フランジのある車輪 3 つ・車軸）と、舗装に埋め込んだレール。
+  桁は上下のフランジ・ウェブ・1.5m ごとの垂直スチフナー・水平スチフナー・現場の継手の添え板とボルト・上の縞鋼板の点検通路とトロリーの
+  レール・真ん中の穴の側の端の警戒の縞。
+- **灯台の前の柱**: 亜鉛めっきの鋼の格子の塔（4 本の山形鋼の柱・1.5m ごとの水平材・前後の X の筋交い・横の斜材・中のはしごと踊り場・
+  台座）。後ろの灯台が透けて見える。上の床は溝形鋼の縁・根太・グレーチング。
+- **倉庫（網 `WharfWarehouse`）**: 屋根（当たり）は片持ちの庇（鼻隠しと樋・折板の屋根・片持ちの梁・軒裏・下の照明）。奥（遊ぶ面より奥）
+  に建屋（コンクリートの腰壁・波板の外壁・シャッター〈横の筋・案内のレール・上の箱〉・通用口・窓・壁の照明・看板・縦樋・切妻の屋根と
+  棟包み・妻壁）。
+- **動く足場**: 運ばれる赤いコンテナの床は合板の床（継ぎ目）と下の横の梁・フォークポケット・奥の台形の波板の壁と隅柱、屋根は少し
+  低い板と浅いへこみ・下の梁、どちらも前と奥の側桁と隅金具。荷台は木のパレット（上の板 7 枚・桁の板・ブロック・下の板）。
+- 網の合計は約 3.9 MB。
+- テスト: `Wharf_FootholdsAreAPier_Containers_ATug_AndCraneSteel`（`StageLookTests`。模型がある・材質のシェーダー・網の保存先・当たりが
+  ない・地形の箱は当たりを残して見た目がない・前の箱と円柱の飾りが残っていない・動く足場の見た目が模型で前の箱が残っていない）。
+- 使われなくなった材質（どのシーン・材質からも参照されず、ビルダーも作らない。**ユーザーの承認を待つ**）: `Wharf/Bollard.mat`・
+  `Wharf/Warehouse.mat`・`Wharf/Piling.mat`・`Wharf/ContainerRed.mat`・`Wharf/ContainerRib.mat`・`Wharf/Look/PlatformD9A64C.mat`（6 つ）。
+
+参考（桟橋）: [Pile-supported deck structures（ArcelorMittal の鋼矢板の資料）](https://sheetpiling.arcelormittal.com/jetties)、
+[Pier deck design（Pile Buck）](https://pilebuck.com/?p=16275)、
+[Open-type wharf on steel pipe piles（土木学会）](https://www.jsce.or.jp/committee/concrete/e/newsletter/newsletter10/Chap_2.pdf)、
+[UFC 4-151-10 General Criteria for Waterfront Construction（米国国防総省）](https://www.wbdg.org/FFC/DOD/UFC/ufc_4_151_10_2001_c1.pdf)。
+参考（防舷材）: [Mount structure for shock-absorber pads of fender（米国特許 5174221）](https://patents.google.com/patent/US5174221)、
+[Marine fender（米国特許 8992129）](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8992129)、
+[Fender for dock wall（米国特許 3507123）](https://patents.google.com/patent/US3507123A/enExample)。
+参考（係船柱）: [Tee Bollards（Trelleborg）](https://www.trelleborg.com/en/marine-and-infrastructure/products-solutions-and-services/marine/docking-and-mooring/bollards/tee-bollards)、
+[R-7512 bollard drawing（Reliance Foundry）](https://www.reliance-foundry.com/wp-content/uploads/r-7512-bollard-product-drawing.pdf)。
+参考（コンテナ）: [ISO 1496-1 Series 1 freight containers（ISO）](https://law.resource.org/pub/us/cfr/ibr/inc/iso/iso.1496-1.1990.pdf)、
+[Container design（Container Handbook）](https://containerhandbuch.de/chb_e/stra/stra_03_01_00.html)、[ISO 668（Wikipedia）](https://www.Wikipedia.org/wiki/ISO_668)。
+参考（タグボート）: [Tugboat（Wikipedia）](https://en.wikipedia.com/wiki/Tug)、
+[Tug bow and stern cylindrical fender（Pacific Marine & Industrial）](https://www.pacificmarine.net/marine-deck/marine-fenders/tug-bow-stern-w-cylindrical-fender.htm)、
+[Why Do Tugboats Have Tires On Them?（SlashGear）](https://www.slashgear.com/1832362/tugboats-tires-on-side-use-explained-what-for)、
+[Coatings research meets specific sector challenges（Riviera）](https://www.rivieramm.com/opinion/coatings-research-meets-specific-sector-challenges-35305)。
+参考（コンテナクレーン）: [STS cranes technical description（Liebherr）](https://www-assets.liebherr.com/media/bu-media/lhbu-mcc/downloads-and-brochures/brochures/lcc/liebherr-sts-cranes-technical-description.pdf)、
+[Container crane（Wikipedia）](https://wikipedia.com/wiki/Portainer)、
+[Portainers or Ship-to-Shore (STS) Container Cranes（Port Economics, Management and Policy）](https://porteconomicsmanagement.org/?p=4936)。
+
 ## 7. 操作での確認（ユーザー。CPU とシングルモード）
 
 `App` のシーンから再生する（手もとで `git pull` してから）。
@@ -1695,3 +1774,24 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 10. 足の位置: 床・屋根・棚・甲板・キャットウォークの上に立ったときに浮いて見える・沈んで見える所がないか。
 11. ワイヤー: 刺さる足場には今までどおりつながるか（オレンジの縁と照準の LOCK）。刺さらない足場（水色の線）は今までどおりか。
 12. 試合で重くないか（網の合計が約 2.8 MB）。
+
+## 29. 操作での確認（ユーザー。6.26 埠頭 FROZEN WHARF のブラッシュアップ）
+
+`App` のシーンから再生する（手もとで `git pull` と `git lfs pull` をしてから）。トレーニングで FROZEN WHARF を選ぶ。
+
+1. 岸壁: 上の舗装（目地・黄色の線・溝蓋・マンホール）と正面の上部工のコンクリート、下の床版と梁・奥の鋼管杭（水際の藻）が、杭の上の
+   桟橋に見えるか。下を泳いだときに杭が邪魔に見えないか。
+2. 防舷材: 正面と海の側の端の防舷材（黄色の枠と黒いパッド）と、間のはしごが自然か。多すぎ・目立ちすぎないか。
+3. 係船柱: 頭の張り出した鋳鉄の係船柱と台座が、アンカーの菱形とずれずに見えるか。右の岸壁の端のものが岸壁から浮いて見えないか。
+4. コンテナ: 積み上げたコンテナと桁の上のコンテナの波板・隅金具・扉の閂と取っ手・錆の筋が自然か。色の組み合わせがうるさくないか。
+   海に浮かぶ灰色のコンテナの水際の藻と錆が、水面とそろって見えるか。
+5. タグボート: 船体の曲面（赤い船底・黒い外板・白い線）、防舷材・吊るしたタイヤ、操舵室の窓・扉・丸窓・救命浮環・舷灯、門形のマストと
+   レーダーが自然か。甲板と操舵室の屋根の上に立ったときに浮いて・沈んで見えないか。
+6. クレーンの脚と桁: 脚の警戒の帯・点検口・番号の板・下の台車と車輪とレール、桁のスチフナー・継手のボルト・点検通路・穴の側の縞が、
+   奥のクレーンの骨組みとつながって見えるか。
+7. 灯台の前の柱: 格子の塔の後ろに灯台が透けて見えるか。上のグレーチングの床が展望台とそろって見えるか。
+8. 倉庫: 屋根（庇）の上に立てて、奥の建屋（シャッター・窓・看板・切妻の屋根）が自然か。
+9. 動く足場: 運ばれる赤いコンテナ（合板の床・奥の波板の壁・屋根）、フォークリフトの荷台と灯台の左の昇降台（木のパレット）、クレーンの
+   脚の横の動くボラードが、動いている間も崩れずに見えるか。フォークリフトの爪がコンテナの下に合っているか。
+10. ワイヤー: 刺さる足場には今までどおりつながるか（オレンジの縁と照準の LOCK）。岸壁と浮かぶコンテナ（刺さらない）は今までどおりか。
+11. 試合で重くないか（網の合計が約 3.9 MB）。
