@@ -972,6 +972,40 @@ namespace Airerage.Runtime.Tests
             }
         }
 
+        [Test]
+        public void Kitchen_FootholdsAreCounters_Cabinets_AStove_AndUtensils()
+        {
+            // 第 8 弾はキッチン。地形の箱の見た目は外し、人工大理石とステンレスの天板・オークの戸棚（引き出しと観音開きの扉・巾木）・
+            // ビルトインのガスコンロ（五徳・魚焼きグリル）・棚と金具・ケーキスタンド・まな板とバット・排水の管の壁・おたまの模型で描く。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_Kitchen.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "KitchenModels");
+            foreach (string name in new[] { "KitchenCounters", "KitchenCabinets", "KitchenStove", "KitchenFittings", "KitchenRoundParts" })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterials.All(m => m == null || m.shader.name == "Airerage/TerrainRock" || m.shader.name == "Airerage/Emissive"),
+                    Is.True, $"{name} の材質");
+                Assert.That(AssetDatabase.GetAssetPath(renderer.GetComponent<MeshFilter>().sharedMesh), Does.StartWith("Assets/_Project/Meshes/Stages/SweetKitchen/"));
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            Transform terrain = scene.GetRootGameObjects().Single(g => g.name == "Terrain").transform;
+            foreach (Transform box in terrain)
+            {
+                Assert.That(box.GetComponent<MeshRenderer>(), Is.Null, $"地形の {box.name} の見た目が残っている");
+                Assert.That(box.GetComponent<BoxCollider>(), Is.Not.Null, $"地形の {box.name} の当たりがない");
+            }
+            // 前の箱の飾り（調理台の奥行きの木と大理石・おたまの柄の棒）は残さない。トースターは自前の模型のまま。
+            Transform[] all = decor.GetComponentsInChildren<Transform>(true);
+            foreach (string old in new[] { "CounterBackWest", "CounterBackEast", "MarbleBackWest", "MarbleBackEast", "LadleHandle" })
+            {
+                Assert.That(all.Any(t => t.name == old), Is.False, $"前の {old} が残っている");
+            }
+            Assert.That(all.Count(t => t.name == "ToasterModel"), Is.EqualTo(1), "トースターの模型");
+            // まな板のゼリーのバットの中身（透けるミントのゼリー）。
+            Assert.That(all.Any(t => t.name == "TrayJelly"), Is.True, "バットのゼリー");
+        }
+
         [TestCase("Stage_Stadium", "Prop_flagRed", "Prop_tentLong", "Prop_barrierRed")]
         [TestCase("Stage_Wharf", "Prop_ship-cargo-a", "Prop_water-tower", "Prop_building-")]
         [TestCase("Stage_SnowSea", "Prop_tree-snow-a", "Prop_rocks-large", "Prop_boat-sail-a")]

@@ -25,6 +25,8 @@ Poly Haven の API（api.polyhaven.com・dl.polyhaven.org）で取得した。
 | `rusty_painted_metal/` | 雪原と海の船の外板（赤い塗装と縦の錆の筋。2026-12-09） |
 | `metal_plate/` | 雪原と海の船の甲板と船倉の床（縞鋼板。2026-12-09） |
 | `rusty_metal_02/` | 雪原と海の船のマスト・甲板室・見張り台（白い塗装と錆の点。2026-12-09） |
+| `oak_veneer_01/` | キッチンの戸棚の扉と引き出しの面材・側板・棚の板（オークの突板。2026-12-09） |
+| `kitchen_wood/` | キッチンのまな板（ニスを塗った木の板。2026-12-09） |
 
 貼り方は `Editor/Stages/TerrainSculpt`（`ApplyPhotos`・`GroundMaterial`）とシェーダー `Airerage/TerrainRock`（世界の位置から三方向に
 投影し、色は台本のまま絵の明暗と凹凸だけを足す）。

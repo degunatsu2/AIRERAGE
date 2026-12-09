@@ -484,9 +484,9 @@ namespace Airerage.Editor.Stages
             Put("dishrack_plates", 29.2f, 2f, 5f, 4.4f, 10f);
             Put("ketchup", 33.6f, 2f, 5.6f, 6f);
             Put("mustard", 35.2f, 2f, 5.6f, 6f, 30f);
-            // オーブンの上（上の面 y 17、奥行き z 5〜13）の鍋。
-            Put("pot_A_stew", -6.5f, 17f, OvenFront + 4f, 6.5f, 8f);
-            Put("pot_B", 6.5f, 17f, OvenFront + 4f, 6.5f, -12f);
+            // オーブンの上（上の面 y 17、奥行き z 6.4〜14.4）の鍋。ケーキスタンドの下の皿（y 20、奥の端 z 9.5）の外側の奥に置く。
+            Put("pot_A_stew", -7.5f, 17f, OvenFront + 5f, 6.5f, 8f);
+            Put("pot_B", 7.5f, 17f, OvenFront + 5f, 6.5f, -12f);
             // 奥の壁（手前の面 z 15）の棚（窓より外側）。
             Put("shelf_papertowel_decorated", -52f, 14f, 13f, 6.5f);
             Put("shelf_papertowel_decorated", 52f, 14f, 13f, 6.5f);
@@ -509,20 +509,15 @@ namespace Airerage.Editor.Stages
             Material tile = decor.Lit("Tile", new Color(0.92f, 0.95f, 0.97f));
             Material tileLine = decor.Lit("TileLine", new Color(0.78f, 0.82f, 0.86f));
             Material steel = decor.Lit("Steel", new Color(0.75f, 0.77f, 0.8f));
-            Material wood = decor.Lit("CabinetWood", new Color(0.62f, 0.42f, 0.3f));
-            Material marble = decor.Lit("Marble", new Color(0.96f, 0.94f, 0.92f));
             Material floor = decor.Lit("KitchenFloor", new Color(0.55f, 0.35f, 0.28f));
 
+            // 足場と小物の模型（2026-12-09。調理台の天板と戸棚・コンロ・棚・ケーキスタンド・まな板・バット・排水の管の壁・おたま。
+            // 地形の箱の見た目を外して、日本のシステムキッチンの実物の作りから作る。KitchenDecor と docs/16 6.28）。
+            KitchenDecor.Dress(decor);
             // 奥の壁のタイル（窓の所はくりぬく。窓の外に街が見える）。全体を映すカメラでも端と上が見えないように広く高く。
             BackWall(decor, tile, tileLine);
             // 大きなオーブン（コンロの奥。2026-11-20 の要望で精巧に。火柱が噴くと同時に扉が開く）。
             Oven(decor);
-            // 調理台の奥行き（大理石と木）。
-            decor.Box("CounterBackWest", new Vector3(-37f, -6f, 4.5f), new Vector3(22f, 16f, 5f), wood);
-            // 右の調理台の奥は、排水溝の縦の管とポンプの後ろ（x 46.2 から右）を空ける（2026-12-01 の 2 回目の要望: ポンプの置き場）。
-            decor.Box("CounterBackEast", new Vector3(36.1f, -6f, 4.5f), new Vector3(20.2f, 16f, 5f), wood);
-            decor.Box("MarbleBackWest", new Vector3(-37f, 1.5f, 4.5f), new Vector3(22f, 1f, 5f), marble);
-            decor.Box("MarbleBackEast", new Vector3(36.1f, 1.5f, 4.5f), new Vector3(20.2f, 1f, 5f), marble);
             // シンク（ステンレスの槽。水は槽の中だけ）と蛇口（台に立ち、下へ水が流れる）。2026-11-20 の要望: 水が手前に浮いて見える、
             // 蛇口が浮いている。
             Sink(decor, steel);
@@ -541,11 +536,6 @@ namespace Airerage.Editor.Stages
             // 背景の小物（KayKit Restaurant Bits。CC0。2026-11-18 のユーザーの指示で受け取ったアセットを組み込む）。キッチンは人の約 8 倍の
             // 大きさなので、小物も 5〜7 倍で置く。どれも遊ぶ面より奥（z 2.3 より奥）で、当たりはない。
             Props(decor);
-            // 吊るしたおたまの柄（アンカーの上）。
-            foreach (Vector2 hook in new[] { new Vector2(-15f, 25f), new Vector2(15f, 25f), new Vector2(0f, 36f), new Vector2(-28f, 27f), new Vector2(28f, 27f) })
-            {
-                decor.Box("LadleHandle", new Vector3(hook.x, hook.y + 3f, 0.6f), new Vector3(0.15f, 6f, 0.15f), steel);
-            }
         }
 
         // オーブンの前の面の奥行き（z）。扉の蝶番は前の面の下の辺。奥の壁（z 15）の手前に収まる。

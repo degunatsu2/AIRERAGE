@@ -217,6 +217,7 @@ namespace Airerage.Editor.Stages
         }
 
         private const string PhotoRoot = "Assets/_Project/ThirdParty/PolyHaven";
+        private const string ProceduralRoot = "Assets/_Project/Textures/Procedural";
 
         /// <summary>
         /// 地面の写真の絵（Poly Haven。CC0。2026-11-19 の要望）の名前と、絵の平均の明るさの逆数（線形の色の輝度の平均から。
@@ -260,6 +261,20 @@ namespace Airerage.Editor.Stages
             /// <summary>白い塗装に錆の点の出た鉄板（雪原と海の船のマストと甲板室。2026-12-09）。</summary>
             public const string RustyMetal = "rusty_metal_02";
 
+            /// <summary>オークの突板（キッチンの戸棚の扉・引き出し・側板・棚の板。2026-12-09）。</summary>
+            public const string OakVeneer = "oak_veneer_01";
+
+            /// <summary>ニスを塗った木の板（キッチンのまな板。2026-12-09）。</summary>
+            public const string KitchenWood = "kitchen_wood";
+
+            /// <summary>
+            /// ステンレスのヘアライン仕上げ（キッチンの天板とコンロの台。式から描いた絵。tools/assets/kitchen_textures.py。筋は x の向き）。
+            /// </summary>
+            public const string HairlineSteel = "hairline_steel";
+
+            /// <summary>人工大理石（キッチンの左の天板。式から描いた絵。tools/assets/kitchen_textures.py）。</summary>
+            public const string EngineeredStone = "engineered_stone";
+
             public static float Gain(string id)
             {
                 switch (id)
@@ -279,6 +294,10 @@ namespace Airerage.Editor.Stages
                     case RustyPaintedMetal: return 14.41f;
                     case MetalPlate: return 28.04f;
                     case RustyMetal: return 3.29f;
+                    case OakVeneer: return 4.26f;
+                    case KitchenWood: return 8.01f;
+                    case HairlineSteel: return 1.99f;
+                    case EngineeredStone: return 1.31f;
                     default: throw new ArgumentException($"地面の写真の絵の明るさが分からない: {id}");
                 }
             }
@@ -304,7 +323,9 @@ namespace Airerage.Editor.Stages
         // 写真の絵を読む（法線の絵は法線として読み込み直す）。なければ例外（黙って白い地面にしない）。
         internal static Texture2D PhotoTexture(string id, bool normal)
         {
-            string path = $"{PhotoRoot}/{id}/{id}_{(normal ? "nor_gl" : "diff")}_1k.jpg";
+            // 式から描いた絵（tools/assets/kitchen_textures.py）は Poly Haven の絵と分けて置く。
+            string root = id == Photos.HairlineSteel || id == Photos.EngineeredStone ? ProceduralRoot : PhotoRoot;
+            string path = $"{root}/{id}/{id}_{(normal ? "nor_gl" : "diff")}_1k.jpg";
             if (AssetImporter.GetAtPath(path) is TextureImporter importer)
             {
                 TextureImporterType type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
