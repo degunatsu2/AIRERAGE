@@ -790,6 +790,41 @@ namespace Airerage.Runtime.Tests
             Assert.That(InScene<Transform>(scene).Any(t => t.name == "IcebergGlow"), Is.True, "氷山の縁がない");
         }
 
+        [TestCase("Stage_CityDay")]
+        [TestCase("Stage_CityNight")]
+        public void CitySkyline_FootholdsAreCurtainWallTowers_Rooftops_AndASteelCrane(string stage)
+        {
+            // 古いステージの足場と小物を秋の森・屋敷の質感に（第 3 弾はビル街の昼夜）。地形の箱の見た目は外し、ガラスのカーテンウォールの
+            // 超高層ビル・プレキャストの帯の事務所ビル・スカイロビー・屋上の設備・鋼の歩廊とヘリポート・タワークレーンの模型で描く。
+            Scene scene = Open($"Assets/_Project/Scenes/Stages/{stage}.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "SkylineModels");
+            foreach (string name in new[]
+                     {
+                         "SkylineFacades", "SkylineRooftops", "SkylineDecks", "SkylineCrane", "SkylineCurves", "TowerWestGlass", "TowerEastGlass",
+                         "OfficeWestGlass", "OfficeEastGlass", "PlazaGlass", "LobbyGlass",
+                     })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterials.All(m => m != null && (m.shader.name == "Airerage/TerrainRock" || m.shader.name == "Airerage/CurtainWall"
+                    || m.shader.name == "Airerage/Emissive")), Is.True, $"{name} の材質");
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            // 地形の箱の見た目は外した（当たりは残る）。
+            Transform terrain = scene.GetRootGameObjects().Single(g => g.name == "Terrain").transform;
+            foreach (Transform box in terrain)
+            {
+                Assert.That(box.GetComponent<MeshRenderer>(), Is.Null, $"地形の {box.name} の見た目が残っている");
+                Assert.That(box.GetComponent<BoxCollider>(), Is.Not.Null, $"地形の {box.name} の当たりがない");
+            }
+            // 前の箱の飾り（ビルの奥行きの箱・窓の帯の板・くりぬいた所の奥の壁・給水塔・アンテナ・クレーンの柱）は残さない。
+            foreach (string old in new[] { "Volume", "Windows", "HollowBack", "WaterTankWest", "AntennaWest", "CraneMast" })
+            {
+                Assert.That(decor.GetComponentsInChildren<Transform>(true).Any(t => t.name == old), Is.False, $"前の {old} が残っている");
+            }
+        }
+
         [TestCase("Stage_Stadium", "Prop_flagRed", "Prop_tentLong", "Prop_barrierRed")]
         [TestCase("Stage_Wharf", "Prop_ship-cargo-a", "Prop_water-tower", "Prop_building-")]
         [TestCase("Stage_SnowSea", "Prop_tree-snow-a", "Prop_rocks-large", "Prop_boat-sail-a")]
@@ -1078,9 +1113,10 @@ namespace Airerage.Runtime.Tests
             SceneManager.SetActiveScene(scene);
             Assert.That(RenderSettings.skybox.shader.name, Is.EqualTo("Airerage/GradientSky"));
             Assert.That(RenderSettings.skybox.GetFloat("_Stars"), Is.GreaterThan(0f), "夜空に星がない");
-            BoxCollider[] terrain = InScene<BoxCollider>(scene);
+            // 足場のビルは実物の構造から作った模型で描く（2026-12-09。CityDecor。古いステージのブラッシュアップの第 3 弾）ので、
+            // 地形の箱ごとの面取りした見た目（StageBlock）は作らない（前は箱ごとにあった）。
             StageBlock[] blocks = scene.GetRootGameObjects().Single(g => g.name == "TerrainVisuals").GetComponentsInChildren<StageBlock>();
-            Assert.That(blocks.Length, Is.EqualTo(terrain.Length), "ビルの箱ごとに面取りした見た目がない");
+            Assert.That(blocks, Is.Empty, "模型のあるビルに面取りした見た目の箱がある");
             // 光の格子（認識阻害の結界）は全ステージに（2026-11-18 の要望）。下の道路より上、撃破の線より下。
             GameObject grid = scene.GetRootGameObjects().Single(g => g.name == "LightGrid");
             Assert.That(grid.transform.position.y, Is.GreaterThan(-24f).And.LessThan(-22f));

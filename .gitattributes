@@ -53,6 +53,8 @@ Assets/_Project/Meshes/Stages/Yashiki/*.asset filter=lfs diff=lfs merge=lfs -tex
 Assets/_Project/Meshes/Stages/Volcano/*.asset filter=lfs diff=lfs merge=lfs -text
 # 雪原と海の網（海食崖・雪面・海氷・氷山・船など。2026-12-09）
 Assets/_Project/Meshes/Stages/SnowSea/*.asset filter=lfs diff=lfs merge=lfs -text
+# ビル街の昼夜の足場のビルの網（カーテンウォール・屋上の設備・クレーンなど。2026-12-09）
+Assets/_Project/Meshes/Stages/CitySkyline/*.asset filter=lfs diff=lfs merge=lfs -text
 # 受け取ったアセットの zip（ThirdParty/Inbox。中身を取り出したら消す）
 *.zip   filter=lfs diff=lfs merge=lfs -text
 # 音声・動画

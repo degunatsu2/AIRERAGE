@@ -309,20 +309,15 @@ namespace Airerage.Editor.Stages
         // 背景のビル群（奥行きのある箱）と、地形のビルの正面の窓。夜は窓とネオンが光る。
         private static void DecorateCity(StageDecor decor, bool night)
         {
-            Material facade = night ? decor.Lit("Facade", new Color(0.1f, 0.11f, 0.16f)) : decor.Lit("Facade", new Color(0.55f, 0.6f, 0.68f));
-            Material glass = night ? decor.Lit("FacadeGlass", new Color(0.07f, 0.1f, 0.18f)) : decor.Lit("FacadeGlass", new Color(0.4f, 0.55f, 0.72f));
-            // 昼の窓の帯（夜は 1 枚ずつ光る窓 nightRow を使う）。
-            Material window = night ? null : decor.Lit("Window", new Color(0.25f, 0.38f, 0.55f));
-            Material windowCool = night ? null : decor.Lit("WindowCool", new Color(0.32f, 0.45f, 0.6f));
+            // 昼の低い街並みの外壁とガラス（夜は窓が光る nightBlock を使うので作らない。2026-12-09 に足場のビルを模型にして、夜は使われなくなった）。
+            Material facade = night ? null : decor.Lit("Facade", new Color(0.55f, 0.6f, 0.68f));
+            Material glass = night ? null : decor.Lit("FacadeGlass", new Color(0.4f, 0.55f, 0.72f));
             Material neonPink = decor.Unlit("NeonPink", new Color(1f, 0.25f, 0.8f));
             Material neonCyan = decor.Unlit("NeonCyan", new Color(0.2f, 0.95f, 1f));
             // 夜の箱のビル（地上の低い街並み・背景のビルの根元の柱）と足場のビルの正面: 1 枚ずつの窓をネオンの色で光らせる
             // （2026-11-26 の要望: ビルに張り付いたネオンの四角い板をやめ、窓を光らせる。PropLit の _WindowGrid）。
             Material nightBlock = night ? NightWindowMaterial("NightWindowBlock", new Color(0.1f, 0.11f, 0.16f), new Vector4(2.4f, 3.4f, 0.12f, 0.16f)) : null;
             Material nightShaft = night ? NightWindowMaterial("NightWindowShaft", new Color(0.13f, 0.14f, 0.2f), new Vector4(2.4f, 3.4f, 0.12f, 0.16f)) : null;
-            // 足場のビルの正面の窓の列（帯の板を、窓が 1 枚ずつ並んだ列に。帯の高さ 0.9m を 1 つの格子に収める）。
-            // 消えている窓が夜の光と照り返しで茶色っぽく見えないように、地の色は黒・つやなし（足場のビルの暗い面になじませる）。
-            Material nightRow = night ? NightWindowMaterial("NightWindowRow", Color.black, new Vector4(2.1f, 2f, 0.1f, 0f), 0f) : null;
             // 夜の道路は濡れたアスファルトのネオンの照り返し（2026-11-18 の要望: 奥の街の光と地続きに。西新宿の道路の地面と同じ照り返し）。
             Material street = night
                 ? SandboxWireSceneBuilder.LoadOrCreateShaderMaterial("WetStreet", "Airerage/StageBackdrop", m =>
@@ -340,34 +335,25 @@ namespace Airerage.Editor.Stages
                 }, "Assets/_Project/Materials/Stages/CityNight")
                 : decor.Lit("Street", new Color(0.3f, 0.3f, 0.32f));
 
-            // 地形のビルの奥行き（見た目だけ）と正面の窓。
+            // 地形のビル（足場）の外壁・屋上・浮いた足場は実物の構造から作った模型（2026-12-09。古いステージのブラッシュアップの
+            // 第 3 弾。CityDecor。docs/16 6.23）。前の箱のビルと窓の帯の板はやめた。乱数の順番（背景の街並みの配置）を前と同じに
+            // 保つため、前に窓の帯の色を選んでいた分だけ乱数を進める。
             (float MinX, float MaxX, float Top)[] buildings =
             {
                 (-46f, -35f, 15f), (-29f, -18f, 4f), (-9f, 9f, 0f), (18f, 29f, 4f), (35f, 46f, 15f),
             };
             foreach (var building in buildings)
             {
-                float width = building.MaxX - building.MinX;
-                // 超高層ビル（2026-11-25 の要望）: 地上の大通り（CityStreet.Ground）まで伸ばす。
-                float height = building.Top - CityStreet.Ground;
-                decor.Box("Volume", new Vector3((building.MinX + building.MaxX) * 0.5f, building.Top - height * 0.5f, 7f),
-                    new Vector3(width, height, 10f), building.Top > 10f ? glass : facade);
                 for (float y = building.Top - 2f; y > -40f; y -= 2.6f)
                 {
                     if (building.MinX < 0f && building.MaxX > 0f && y > -11f && y < -3f)
                     {
-                        // 真ん中のビルのくりぬいた所には窓を付けない。
                         continue;
                     }
-                    Material m = decor.Random.NextDouble() < 0.3 ? windowCool : window;
-                    // 夜は窓が 1 枚ずつ並んだ列（窓ごとに点いている・消えている。色はビルごとのネオン）。
-                    decor.Quad("Windows", new Vector3((building.MinX + building.MaxX) * 0.5f, y, -2.02f), new Vector2(width - 1.2f, 0.9f),
-                        night ? nightRow : m);
+                    decor.Random.NextDouble();
                 }
             }
-            // くりぬいた中の奥の壁と天井の灯り（中が空いているのが分かるように）。
-            decor.Box("HollowBack", new Vector3(0f, -7f, 1.8f), new Vector3(18f, 6f, 0.4f),
-                decor.Lit("HollowWall", night ? new Color(0.08f, 0.08f, 0.12f) : new Color(0.32f, 0.33f, 0.36f)));
+            // くりぬいた階（スカイロビー）の天井の灯り。
             for (float x = -6f; x <= 6f; x += 4f)
             {
                 // 夜は弱い灯り（2026-11-30 の要望: 夜の電灯が目立ちすぎる。かすかに照らすくらいに）。
@@ -474,12 +460,7 @@ namespace Airerage.Editor.Stages
                 }
             }
 
-            // 屋上の飾り（給水塔、アンテナ）。夜はビルの縁のネオン。
-            decor.Box("WaterTankWest", new Vector3(-37.5f, 16.2f, 2.5f), new Vector3(2f, 2.4f, 2f), facade);
-            decor.Box("WaterTankEast", new Vector3(37.5f, 16.2f, 2.5f), new Vector3(2f, 2.4f, 2f), facade);
-            decor.Box("AntennaWest", new Vector3(-43.5f, 22f, 1.5f), new Vector3(0.25f, 10f, 0.25f), facade);
-            decor.Box("AntennaEast", new Vector3(43.5f, 22f, 1.5f), new Vector3(0.25f, 10f, 0.25f), facade);
-            decor.Box("CraneMast", new Vector3(5f, 13.5f, 7f), new Vector3(0.8f, 27f, 0.8f), decor.Lit("Crane", new Color(0.85f, 0.7f, 0.25f)));
+            // 夜はビルの縁のネオン。
             if (night)
             {
                 foreach (var building in buildings)
@@ -488,6 +469,7 @@ namespace Airerage.Editor.Stages
                         new Vector3(building.MaxX - building.MinX, 0.08f, 0.08f), building.MinX < 0f ? neonPink : neonCyan);
                 }
             }
+            CityDecor.Dress(decor, night);
         }
 
         /// <summary>Kenney の City Kit Commercial のビルのモデル（名前と、元の大きさの幅・高さ）。</summary>
