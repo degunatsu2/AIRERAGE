@@ -236,7 +236,9 @@ namespace Airerage.Editor.Stages
             return new PlatformSpec(name, new Vector2(x, 1.25f), new Vector2(3.2f, 0.5f), true)
                 .Path(14f, (0f, Vector2.zero), (1.5f, Vector2.zero), (6.5f, new Vector2(0f, PalletRise)), (8.5f, new Vector2(0f, PalletRise)),
                     (13.5f, Vector2.zero))
-                .Eased().Phase(phase).Tinted(new Color(0.85f, 0.65f, 0.3f));
+                .Eased().Phase(phase)
+                // 木のパレット（上の板・桁の板・ブロック・下の板。docs/16 6.26）。
+                .Looks(WharfDecor.Pallet);
         }
 
         // クレーンの脚の横の動くボラード（下の中心 bottom から、top の高さまで。ずれ phase 秒）。
@@ -248,8 +250,8 @@ namespace Airerage.Editor.Stages
                 .Eased().Phase(phase).Anchor()
                 .Looks((decor, visual, spec) =>
                 {
-                    // 黒い係船柱と、手前の菱形のアンカー。
-                    decor.Cylinder("Post", visual, Vector3.zero, new Vector3(0.8f, 0.45f, 0.8f), decor.Lit("Bollard", new Color(0.15f, 0.15f, 0.17f)));
+                    // 鋳鉄の曲柱の係船柱（奥のレールへつなぐ台つき。docs/16 6.26）と、手前の菱形のアンカー。
+                    WharfDecor.SlidingBollard(decor, visual, spec);
                     GameObject diamond = decor.Box("Anchor", visual, new Vector3(0f, 0f, -0.6f), new Vector3(0.6f, 0.6f, 0.3f),
                         decor.Unlit("MovingAnchor", new Color(1f, 0.85f, 0.25f)));
                     diamond.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
@@ -262,23 +264,8 @@ namespace Airerage.Editor.Stages
             return new PlatformSpec(name, center, new Vector2(ContainerLength, PlateThickness), true)
                 .Path(60f, (0f, Vector2.zero), (15f, Vector2.zero), (20f, c - a), (35f, c - a), (40f, b - a), (55f, b - a), (60f, Vector2.zero))
                 .Eased()
-                .Looks((decor, visual, spec) =>
-                {
-                    Material red = decor.Lit("ContainerRed", color);
-                    decor.Box("Plate", visual, Vector3.zero, new Vector3(spec.Size.x, spec.Size.y, 4f), red);
-                    if (!roof)
-                    {
-                        // 奥の壁と、波打った側面の筋（中がくりぬかれているのが見えるように、手前の壁はない）。
-                        decor.Box("BackWall", visual, new Vector3(0f, ContainerHeight * 0.5f - PlateThickness * 0.5f, 1.85f),
-                            new Vector3(spec.Size.x, ContainerHeight, 0.3f), red);
-                        Material rib = decor.Lit("ContainerRib", color * 0.8f);
-                        for (int i = 0; i < 8; i++)
-                        {
-                            decor.Box("Rib", visual, new Vector3(-4.4f + i * 1.25f, ContainerHeight * 0.5f - PlateThickness * 0.5f, 1.65f),
-                                new Vector3(0.15f, ContainerHeight - 0.2f, 0.1f), rib);
-                        }
-                    }
-                });
+                // 中のくりぬかれた 20 フィートのコンテナの床か屋根（波板の奥の壁・隅柱と隅金具・合板の床。docs/16 6.26）。
+                .Looks((decor, visual, spec) => WharfDecor.HollowContainer(decor, visual, spec, roof, ContainerHeight, color));
         }
 
         // 奥の海（遠くの氷山と浮かぶ氷と船。FROST COAST）、ボラード、灯台の光、倉庫、岸壁の奥行き、遠くの雪山。
@@ -346,8 +333,6 @@ namespace Airerage.Editor.Stages
             Material snow = decor.Lit("Snow", new Color(0.93f, 0.95f, 0.98f));
             Material concrete = TerrainSculpt.GroundMaterial(decor, "ConcreteGround", new Color(0.5f, 0.52f, 0.55f), TerrainSculpt.Photos.Concrete,
                 new Color(0.55f, 0.56f, 0.58f), TerrainSculpt.Photos.Concrete, 0.25f);
-            Material bollard = decor.Lit("Bollard", new Color(0.15f, 0.15f, 0.17f));
-            Material warehouse = decor.Lit("Warehouse", new Color(0.55f, 0.6f, 0.68f));
 
             // 奥の海（遊ぶ面より奥だけ）。
             // 海は奥の山の向こうまで続け、霧で空の地平線の色に溶かす（水平線。2026-11-18 の要望: 最後面は空、地平線の処理）。
@@ -364,14 +349,7 @@ namespace Airerage.Editor.Stages
             // 遠くの雪山（雑音の高さの網。2026-11-18 の要望: 地面のモデリング。前は 45° 回した箱）。
             TerrainSculpt.PlaceSnowRange(decor, "Wharf", 140f, 310f, -12f, 57);
             Harbor(decor, concrete);
-            // 岸壁の奥行きとボラード。
-            // 桟橋の奥行き（遊ぶ面と同じ薄さ。下は海が続いて見えるように）。
-            decor.Box("QuayWestBack", new Vector3(-34f, 0.2f, 6f), new Vector3(28f, 1.6f, 8f), concrete);
-            decor.Box("QuayEastBack", new Vector3(34f, 0.2f, 6f), new Vector3(28f, 1.6f, 8f), concrete);
-            foreach (float x in new[] { -21f, -44f, -27.5f, 21f, EastEdgeBollardX })
-            {
-                decor.Cylinder("Bollard", new Vector3(x, 1.45f, 0f), new Vector3(0.7f, 0.45f, 0.7f), bollard);
-            }
+            // 岸壁の奥行き（桟橋）・ボラード・杭・倉庫は WharfDecor の模型（docs/16 6.26）。
             // 動くボラードの溝（クレーンの右の脚の両側。見た目だけ）と、フォークリフトの荷台の柱（奥）。
             Material rail = decor.Lit("BollardRail", new Color(0.25f, 0.27f, 0.3f));
             // 内側のボラードは梁の下まで（溝は梁の中で止める。梁の上の面と重ねない）、外側は梁の上まで。
@@ -385,22 +363,10 @@ namespace Airerage.Editor.Stages
                 float bottom = x < -50f ? -8f : 1f;
                 decor.Box("PalletMast", new Vector3(x, (bottom + 25.2f) * 0.5f, 2.4f), new Vector3(0.4f, 25.2f - bottom, 0.4f), rail);
             }
-            foreach (float x in new[] { -5f, 5f })
-            {
-                decor.Cylinder("TugBollard", new Vector3(x, -2.55f, 0f), new Vector3(0.5f, 0.45f, 0.5f), bollard);
-            }
             // 灯台の模型（柱の足場のすぐ奥）と、回る光。
             Lighthouse(decor);
             // 岸壁をまたぐコンテナクレーンの奥の骨組み（2026-11-30 の要望: 手前の大きなコンテナ用のクレーンを精巧に）。
             GantryCrane(decor);
-            // 倉庫の壁（屋根の下。見た目だけ）。
-            decor.Box("Warehouse", new Vector3(43f, 6.6f, 3f), new Vector3(10f, 10.8f, 4f), warehouse);
-            // 桟橋の下の杭（奥だけ。泳いで通る所には立てない）。
-            Material piling = decor.Lit("Piling", new Color(0.35f, 0.33f, 0.32f));
-            foreach (float x in new[] { -46f, -35f, -23f, 23f, 35f, 46f })
-            {
-                decor.Cylinder("Piling", new Vector3(x, -6f, 4f), new Vector3(0.8f, 5.6f, 0.8f), piling);
-            }
             // 赤いコンテナを運ぶ大きなフォークリフト（奥の岸壁の上を走り、マストを伸ばして、爪でコンテナを下から支える。ユーザーの要望、2026-10-26）。
             Material backPier = concrete;
             decor.Box("BackPier", new Vector3(0f, -1.5f, 11f), new Vector3(52f, 5f, 8f), backPier);
@@ -409,6 +375,8 @@ namespace Airerage.Editor.Stages
             rig.transform.SetParent(decor.Root, false);
             Forklift(decor, rig.transform, out Transform body, out Transform mast, out Transform carriage);
             rig.AddComponent<ForkliftRig>().Configure(target, body, mast, carriage, 1f, 9f, 5.4f, PlateThickness * 0.5f + 0.1f);
+            // 足場と小物の模型（岸壁の桟橋・係船柱・コンテナ・タグボート・クレーンの脚と桁・灯台の前の鉄塔・倉庫。docs/16 6.26）。
+            WharfDecor.Dress(decor, new[] { -21f, -44f, -27.5f, 21f, EastEdgeBollardX });
         }
 
         // 灯台の模型（2026-11-20 の要望: 精巧な灯台をすぐ奥に置き、頂上の展望台と足場を合わせ、光も模型に合わせた光源に）:
