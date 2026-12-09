@@ -981,7 +981,7 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
   の断面。表土・堀の泥・護岸の石と裏込め・粘土・礫 → 石灰岩 → 基盤の頁岩〈上の面はゆるく波打つ〉）。ステージの中から下を見ても背景が
   見えない（秋の森と同じ）。
 - **屋根**: ワイヤーをつながない。屋根の輪郭のフックの線（`StageLayout.HookOutlines`）を外した。Core の「フックだけが掛かる線」の仕組み
-  （`BoxTerrain.HookLine`・`AddHookLine`・`RaycastHook`、`WireHookOutline`、`HookLineTests`）は使う所がなくなった（消すかはユーザーに確認）。
+  （`BoxTerrain.HookLine`・`AddHookLine`・`RaycastHook`、`WireHookOutline`、`HookLineTests`）は使う所がなくなった → 消した（ユーザーの承認、2026-12-09）。
 - **テスト**（`StageLayoutTests`）: 口から出て犬走りを歩くと落ちずに撃破の線を越える（`Yashiki_TheBermUnderTheCliffs_RunsPastTheKnockoutLines`）、
   地形はどれも刺さり屋根はつながらない（`Yashiki_EveryFoothold_TheBridge_AndTheDummies_TakeTheWire_ButNotTheRoof`）。
 
@@ -1005,7 +1005,7 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 | ステージ | 足場（地形の箱） | 作り直す案（実物の構造） |
 |---|---|---|
 | 火口 VOLCANO | 火口の縁の段 `Rim*`・真ん中の柱 `CenterSpire`・頂 `Summit*`・黒曜石の段 `Obsidian*`・浮かぶ灰の岩 `FloatRock*`・溶岩の湖 | **第 1 弾で作った**（下）。 |
-| 雪原と海 FROST COAST | 雪原 `Snowfield*`・棚氷 `IceShelf*`・氷盤 `IceFloe*`・氷山 `Iceberg`・氷のアーチ・船（船体・甲板・マスト・見張り台）・氷丘脈 `Ridge`・洞窟とつらら | 氷盤は縁が擦れてめくれた円盤（蓮葉氷）や、角ばった板が割れて重なった形、氷丘脈は氷の板が押し合って積み上がった山（海の上のセイルと下のキール）、雪の上の面は風が削った波（サスツルギ）。船は鋼の外板の継ぎ目と溶接の筋・着氷・錆。 |
+| 雪原と海 FROST COAST | 雪原 `Snowfield*`・棚氷 `IceShelf*`・氷盤 `IceFloe*`・氷山 `Iceberg`・氷のアーチ・船（船体・甲板・マスト・見張り台）・氷丘脈 `Ridge`・洞窟とつらら | **第 2 弾で作った**（6.22）。氷盤は縁が擦れてめくれた円盤（蓮葉氷）や、角ばった板が割れて重なった形、氷丘脈は氷の板が押し合って積み上がった山（海の上のセイルと下のキール）、雪の上の面は風が削った波（サスツルギ）。船は鋼の外板の継ぎ目と溶接の筋・着氷・錆。 |
 | ビル街 昼・夜 SKYLINE | ビル `Tower*`・`Office*`・広場・塔屋 `RooftopHut*`・高架水槽 `WaterTank*`・ヘリポート・バルコニー・連絡橋・アンテナ・クレーン | 屋上は塔屋（階段室・機械室）、高架水槽の架台、キュービクル（受変電設備）、室外機の列と架台、パラペットと笠木・ドレン、避雷針。外壁はカーテンウォールの方立と無目。 |
 | 宇宙ステーション ORBITAL STATION | モジュール `Module*`・`CoreModule`・トラス `Truss*`・梁・ドッキングの口 `Dock*`・宇宙船の床と屋根 | 与圧モジュールの白い外皮（布の断熱材〈ベータクロス〉のキルトと縫い目）、トラスの三角の骨組み、黄色い手すり（船外活動のハンドレール）、放熱板、ドッキングの機構の輪。 |
 | 研究所 LAB | 通路 `Catwalk*`・甲板 `Deck*`・扉・管の棚 `Tube*`・部屋の壁と天井 | 通路は格子の床（グレーチング）、縁のつま先板、手すりの支柱と中桟、溶融亜鉛めっきの斑の灰色。 |
@@ -1015,7 +1015,7 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 | 恐怖の館 MANOR | バルコニー・納骨堂・墓場の丘・農園・鐘楼 | 洋館は作り直し済み。墓場の丘と納骨堂を苔むした切石・崩れた墓石・湿った土に。 |
 | 路地裏 BACK ALLEY | 通り・電柱と腕金・売店・自販機・連絡通路・下水道の通路 | 電柱の腕金と碍子・変圧器、自販機の正面、雑居ビルの外壁の配管と室外機（下水道は 6.12 で作り込み済み）。 |
 
-順番（案）: 火口（済み）→ 雪原と海 → ビル街の昼夜（2 つに効く）→ 宇宙ステーション → 研究所 → 埠頭 → 陸上競技場 → キッチン → 恐怖の館・
+順番（案）: 火口（済み）→ 雪原と海（済み。6.22）→ ビル街の昼夜（2 つに効く）→ 宇宙ステーション → 研究所 → 埠頭 → 陸上競技場 → キッチン → 恐怖の館・
 路地裏。1 回に 1〜2 ステージずつ、ユーザーの確認を挟んで進める。
 
 **第 1 弾: 火口**（`VolcanoDecor`〈新しい〉・`VolcanoStage`・`StageSceneBuilder`。値はすべて【仮】）:
@@ -1039,9 +1039,10 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
   まわりの岩は、熱い酸性のガスで変質して白〜黄土色になり、口には硫黄の結晶が付く。
 - そのほか: 火口の岩肌のひびの線を弱く（`CraterRock` の `_Cracks` 1.1 → 0.6）、前の奥の箱とひびの板を外した。網は Git LFS に
   （`Meshes/Stages/Volcano/*.asset`）。テスト `Volcano_FootholdsAreBasaltColumns_ObsidianPumiceAndALavaCrust`（`StageLookTests`）。
-- 使われなくなった材質: `RockGround.mat`・`FumaroleRock.mat`・`FumaroleSulfur.mat`・`FumaroleHoleGlow.mat`（消すかはユーザーに確認）。
+- 使われなくなった材質: `RockGround.mat`・`FumaroleRock.mat`・`FumaroleSulfur.mat`・`FumaroleHoleGlow.mat` → 消した（ユーザーの承認、2026-12-09）。
 - 気づいた点: 刺さらない足場の目印だった水色の光る線（`StageSurface` の明滅）は、模型にした足場（軽石）では出なくなった（白っぽい
   軽石の見た目で区別する。線が要るかはユーザーに確認）。地面の噴気孔の円錐の下に、柱の継ぎ目のすき間から短い軸が少し見える所がある。
+  → どちらもそのまま（線は付けない、浮いた黒曜石の板と軽石に支えは付けない。ユーザーの回答、2026-12-09）。
 
 **必要なもの**（「必要なアセットやドメインの許可、その他ツールがあれば教えて」への答え）:
 
@@ -1082,6 +1083,78 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 [Quay Walls（Routledge）](https://www.routledge.com/Quay-Walls-Second-Edition/Gijt-Broeken/p/book/9781138000230)、
 [Anatomy of a shipping container（HZ Containers）](https://hz-containers.com/en/news/anatomy-of-a-shipping-container/)。
 宇宙ステーション [Beta cloth（Bron Aerotech）](https://bronaerotech.com/pages/feature-beta-cloth)、[NASA Technical Reports Server 20090012265](https://ntrs.nasa.gov/citations/20090012265)。
+
+### 6.22 古いステージのブラッシュアップの第 2 弾: 雪原と海 FROST COAST（24 章の 6・7 への回答と、2026-12-09 の決定）
+
+回答（2026-12-09）: 24 章の 6（刺さらない足場の水色の線）と 7（浮いた足場の支え）はそのまま。使われなくなった火口の材質 4 つと、フック
+だけが掛かる線の仕組みは消してよい（消した。6.21）。次のステージへそのまま進めてよい。
+
+作り方は 6.21 と同じ（当たりの箱はそのまま、見た目を実物の構造から作った模型に。模型は当たりの箱の x・y の形の中に収め、刺さる足場の
+正面はオレンジの縁〈z −2.03〉と同じ z −2.0 より奥、立てる面は当たりの上の面より約 0.02m 下）。`SnowSeaDecor`〈新しい〉が地形の箱の
+見た目を外し（`HideTerrain`。模型の印は名前＋"Model"）、網を作る。地形・ギミック・コイン・拠点は変えていない。値はすべて【仮】。
+
+**調べたこと**（モチーフの実物の構造）:
+
+- **海岸の崖**: 寒い海の岬は、溶岩が冷えて縦に割れた柱（柱状節理。6.21）の崖が多い。水際は波が削って横に溝（ノッチ）ができ、
+  波の届く高さに海食洞が開く。冬は波しぶきと潮の満ち引きで、崖の水際に上の平らな氷の棚（アイスフット〈定着氷の一つ〉）が凍り付く。
+- **雪面**: 風が雪の表面を削って、風の向きにそろった波（サスツルギ）を作る。風上の端が切り立ち、風下へなだらかに伸びる。崖の縁には
+  風下へ張り出した雪の庇（雪庇）ができて、丸く垂れる。
+- **海氷**: 押し合った海氷の板は、割れて乗り上げ（ラフティング）、何枚も重なる。重なりの境目は波打ち、板ごとに出っ張り方がちがう。
+  押し合いが強い所では割れた氷のかけらが積み上がって氷丘脈（プレッシャーリッジ）になり、海の上の山（セイル）より水の下の竜骨（キール）の
+  ほうがずっと大きい。浮かぶ氷の縁は波に削られて下がえぐれる。開いた水面では、波でこすれ合って縁がめくれた円い氷（パンケーキ氷）と、
+  小さな氷のかけら（ブラッシュアイス）が浮かぶ（MANICE〈カナダの氷の観測の手引き〉の分類）。
+- **氷山**: 氷河の端から崩れ落ちた（カービング）氷山の正面は、縦長の割れ口の面の集まりで、面と面が稜で交わる。表面は溶けて縦の溝
+  （メルトフルート）が並び、水面の高さは波で削られて横のくぼみ（波食窪〈ウェーブカット・ノッチ〉）ができる。気泡の多い氷は白く、
+  圧縮されて気泡の抜けた氷や水の下の氷は青く見える。
+- **砕氷船**: 船体の外板は、肋骨（フレーム）に溶接した鋼の板。氷の当たる水線の帯（アイスベルト）は厚い板で、錆びやすい。氷に
+  押されると肋骨の間の板がへこむ（フレームの間の「やせ馬」状のへこみ〈ディッシング〉）。氷に押しつぶされた船は、水線の近くから横腹が
+  裂け、裂け目の縁は外へめくれる。しぶきが凍る船体着氷は、波の当たる船首と風上の舷側・手すり・マストに付き、平たい殻やつららになる。
+
+**作ったもの**（網は `Meshes/Stages/SnowSea/*.asset`。Git LFS。材質はどれも `Airerage/TerrainRock`）:
+
+- **左の雪原（`Snowfield*`・`Ridge`）→ 柱状節理の海食崖と雪庇**（網 `CoastCliff`・`SnowCover`、材質 `SnowSeaCliffRock`）: 正面は
+  z = front(x, y) の格子の塊（`Slab`。端と蓋は正面の縁から奥へ張り、縁ですき間が出ない）。幅 0.55〜1.5m の少し傾いた柱が並び、柱ごとに
+  引っ込み・ふくらみ・横の割れ目の間隔がちがう（`Columns`）。水際（海面＋0.5m）に波のノッチ。上の雪面は当たりの上の面にそろえ、手前の
+  縁は崖より張り出した雪庇で丸く垂れる。奥の雪面に風（左から）で削れたサスツルギの畝。
+- **海食洞**（網 `SeaCaveWall`・`SeaCaveIce`・`CliffIcicles`、材質 `SnowSeaCaveRock`・`SnowSeaCaveIce`・`SnowSeaRime`）: 奥の壁は波で
+  磨かれたなめらかな岩（ぬれた所は灰色に暗く）、床に凍った水たまり（縁が波打つ 10 個の多角形）、天井のつらら（前の飾りの位置。落ちてくる
+  つららの手前は空ける）、壁の下の氷筍、口の屋根と雪庇の縁の短いつらら。影の中が空の色で青くなりすぎたので、岩の色を明るく暖かくした。
+- **崖の水際 → アイスフット**（網 `IceFoot`、材質 `SnowSeaSeaIce`）: 水面の 0.9m 下から 0.85m 上の、上の平らな氷の棚。正面は波に
+  削られてでこぼこ。
+- **氷盤（`IceFloe*`）→ 重なった海氷の板**（網 `SeaIceFloes`）: 板の境目は波打って少し傾き、横にも区画ごとに出っ張り方が変わる。板の
+  下の縁は波でえぐれ、割れ口はでこぼこ、上は雪。奥には押し上げられたかけらの氷丘脈。
+- **氷山（`Iceberg`）と浮かぶ氷の棚（`IceShelf*`・`IceArch`）→ 氷河の氷**（網 `GlacierIce`、材質 `SnowSeaGlacierIce`・`SnowSeaBlueIce`）:
+  正面は割れ口の面の集まり（`Facets`。面ごとに傾き〈±0.24〉と引っ込みがちがい、隣の面と稜で交わる。境目の 0.35m で 2 つの面をならす
+  〈段にすると格子の目が階段に見えた〉）、縦のメルトフルート、水面の高さの波食窪、窪から下は青い氷。上は雪。奥に割れ口の多い尖塔。
+- **船（`ShipHull`・`ShipKeel`・`ShipBow`・`Mast`・`CrowsNest`）→ 氷に押しつぶされて横腹の裂けた鋼の砕氷船**（網 `Ship`。材質
+  `SnowSeaHullTopside`〈赤い外板〉・`SnowSeaHullIceBelt`〈錆びた水線の帯〉・`SnowSeaHullBottom`・`SnowSeaDeck`〈縞鋼板〉・
+  `SnowSeaWhitePaint`・`SnowSeaHoldShell`〈船倉の中〉・`SnowSeaGlass`）: 丸い船底の船体（フラム号のような断面）、肋骨（0.7m ごと）の
+  間のへこみ、氷のへこみ、手前の横腹の V 字の裂け目（縁は外へめくれ、中の船倉が見える）、甲板室・通風筒・係船柱・巻き上げ機、白い鋼の
+  管のマストとはしご、見張り台、支索、平たい殻の船体着氷とつらら、水際に押し寄せた氷のかけら。
+- **マストのオレンジの縁を外した**（`TerrainBox("Mast", …, glow: false)`）: 丸い管の模型から当たりの箱の正面（z −2）の縁の光が 2m 手前に
+  浮いて見えるため。ワイヤーは今までどおりつながる（照準の LOCK で分かる。からくり屋敷と同じ）。
+- **背景**（網 `FarIcebergs`・`PancakeIce`）: 遠くの氷山を割れ口のある塊に、開いた水面にパンケーキ氷とブラッシュアイス 50 個。
+- 写真の絵（Poly Haven の CC0。`ThirdParty/PolyHaven/`）: `rusty_painted_metal`（外板）、`metal_plate`（甲板と船倉の床）、
+  `rusty_metal_02`（水線の帯・マスト・甲板室）。
+- 前の飾り（雪原の奥の箱 `SnowfieldBack`・洞窟の壁の箱・天井のつららの箱・船の皮の箱・帆・遠くの氷山の箱）は外した。
+- 網の合計は約 13 MB（いちばん大きいのは崖の 4.2 MB と流氷の 2.7 MB）。
+- テスト: `SnowSea_FootholdsAreRockCliff_SeaIce_GlacierIce_AndASteelShip`（`StageLookTests`。模型がある・当たりがない・前の部品が
+  残っていない・マストの縁がなく氷山の縁がある）。
+- 使われなくなった材質: `Wood.mat`・`Sail.mat`・`Hold.mat`・`CaveIce.mat`（今回）と、前から使われていない `Sea.mat`・`Snow.mat`
+  （`Materials/Stages/SnowSea/`。どのシーン・材質・コードからも参照されていない。消すかはユーザーに確認）。
+
+参考（海氷・氷丘脈・パンケーキ氷）: [Sea ice types and forms（カナダ政府）](https://www.canada.ca/en/environment-climate-change/services/ice-forecasts-observations/latest-conditions/educational-resources/sea/types-forms.html)、
+[MANICE 1 章（カナダ政府）](https://www.canada.ca/en/environment-climate-change/services/weather-manuals-documentation/manice-manual-of-ice/chapter-1.html)、
+[MANICE 1.6（カナダ政府）](https://ice-glaces.ec.gc.ca/content_contenu/ice_codes/manice/CH1/CH1_1.6.html)、
+[Pressure ridge (ice)（Wikipedia）](https://en.wikipedia.org/wiki/Pressure_ridge_(ice))。
+参考（サスツルギ）: [Sastrugi（Wikipedia）](https://en.wikipedia.org/wiki/Sastrugi)、[Sastrugi（Avalanche Canada）](https://avalanche.ca/glossary/terms/sastrugi)。
+参考（氷山）: [Iceberg: Erosion and melting（Britannica）](https://www.britannica.com/science/iceberg/Erosion-and-melting)、[Iceberg（Wikipedia）](https://en.wikipedia.org/wiki/Iceberg)。
+参考（船体着氷・砕氷船の構造）: [Ship icing（Cold Regions Research TR00-11）](https://coldregionsresearch.tpub.com/TR00-11/TR00-110007.htm)、
+[Vessel icing（NOAA Mariners Weather Log）](https://vos.noaa.gov/MWL/dec_05/ves.shtml)、
+[Ice navigation in Canadian waters 5 章（カナダ沿岸警備隊）](https://www.canada.ca/en/canadian-coast-guard/corporate/publications/ice-navigation-in-canadian-waters/chapter-5-vessel-design-construction-for-ice-operations.html)、
+[Shell plating and framing（GlobalSpec）](https://www.globalspec.com/reference/25988/203279/chapter-17-shell-plating-and-framing)。
+写真の絵: [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal)・[metal_plate](https://polyhaven.com/a/metal_plate)・
+[rusty_metal_02](https://polyhaven.com/a/rusty_metal_02)（Poly Haven。CC0）。
 
 ## 7. 操作での確認（ユーザー。CPU とシングルモード）
 
@@ -1321,7 +1394,7 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
    （石垣の壁・州浜の底・根石・水面から頭を出す石）、底の礎石に立つ橋脚が自然に見えるか。暗すぎ・明るすぎないか。
 6. 試合で重くないか（洞窟の網と点の光 10 個）。
 
-## 24. 操作での確認（ユーザー。6.21 からくり屋敷の両端と屋根・火口のブラッシュアップ）
+## 24. 操作での確認（ユーザー。6.21 からくり屋敷の両端と屋根・火口のブラッシュアップ）— 6・7 は回答をもらった（2026-12-09。そのまま。6.22）
 
 `App` のシーンから再生する（手もとで `git pull` と `git lfs pull` をしてから）。トレーニングで KARAKURI HOUSE と火口を選ぶ。
 
@@ -1335,3 +1408,20 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 6. 刺さらない足場の目印: 軽石の岩には、前の水色の光る線が出なくなった。白っぽい見た目だけで「刺さらない」と分かるか（線が要るか）。
 7. 浮いた足場: 黒曜石の板と軽石は浮いたまま（支えなし）。このままでよいか、柱や岩の支えを付けたいか。
 8. 試合で重くないか（柱の網が約 4 MB）。
+
+## 25. 操作での確認（ユーザー。6.22 雪原と海 FROST COAST のブラッシュアップ）
+
+`App` のシーンから再生する（手もとで `git pull` と `git lfs pull` をしてから）。トレーニングで FROST COAST を選ぶ。
+
+1. 左の雪原: 崖が柱状節理の岩（縦の柱・横の割れ目）に、上の雪が手前へ張り出した雪庇に見えるか。雪の上の面に立ったとき、足が浮いて
+   見える・沈んで見える所がないか。水際の氷の棚（アイスフット）が自然か。
+2. 海食洞: 奥の壁（波で磨かれた岩）・床の凍った水たまり・天井のつらら・氷筍が自然か。暗すぎ・青すぎないか。落ちてくるつららの
+   ギミックの位置と、飾りのつららが重ならないか。
+3. 流氷: 重なった海氷の板（板の境目・下のえぐれ・上の雪）と奥の氷丘脈に見えるか。立てる面と当たりが合っているか。
+4. 氷山と浮かぶ氷の棚: 割れ口の面の集まり・縦の溝・水面の高さのくぼみと、くぼみから下の青い氷に見えるか。立てる面と当たりが合って
+   いるか。
+5. 船: 赤い鋼の外板・錆びた水線の帯・肋骨の間のへこみ・横腹の裂け目と中の船倉・甲板室・マスト・見張り台・着氷が、氷に押しつぶされた
+   砕氷船に見えるか。甲板・船首・船倉の床に立ったときの足の位置。
+6. マスト: オレンジの縁がなくなっても、ワイヤーがつながるか（照準が LOCK になるか）。縁がなくて分かりにくくないか。
+7. 背景: 遠くの氷山・パンケーキ氷・氷のかけらが自然か。
+8. 試合で重くないか（網の合計が約 13 MB）。
