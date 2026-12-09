@@ -928,6 +928,50 @@ namespace Airerage.Runtime.Tests
             }
         }
 
+        [Test]
+        public void Stadium_FootholdsAreATrack_Hurdles_APodium_StandsAndMasts()
+        {
+            // 第 7 弾は陸上競技場。地形の箱の見た目は外し、全天候型のトラックと断面の層・ハードル・数字つきの表彰台・両端のスタンドの妻壁と
+            // 奥の客席と片持ちの屋根・照明塔の柱とはしごと投光器・LED の得点板と格子の支柱の模型で描く。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_Stadium.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "StadiumModels");
+            foreach (string name in new[] { "StadiumTrack", "StadiumHurdles", "StadiumPodium", "StadiumStands", "StadiumSteelwork", "StadiumScoreboard",
+                "StadiumRoundParts" })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterials.All(m => m == null || m.shader.name == "Airerage/TerrainRock" || m.shader.name == "Airerage/Emissive"),
+                    Is.True, $"{name} の材質");
+                Assert.That(AssetDatabase.GetAssetPath(renderer.GetComponent<MeshFilter>().sharedMesh), Does.StartWith("Assets/_Project/Meshes/Stages/StormStadium/"));
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            Transform terrain = scene.GetRootGameObjects().Single(g => g.name == "Terrain").transform;
+            foreach (Transform box in terrain)
+            {
+                Assert.That(box.GetComponent<MeshRenderer>(), Is.Null, $"地形の {box.name} の見た目が残っている");
+                Assert.That(box.GetComponent<BoxCollider>(), Is.Not.Null, $"地形の {box.name} の当たりがない");
+            }
+            // 前の板の飾り（レーンの線・照明の板・得点板の画面・表彰台の金）は残さない。
+            Transform[] all = decor.GetComponentsInChildren<Transform>(true);
+            foreach (string old in new[] { "Lane", "FloodlampWest", "FloodlampEast", "Screen", "PodiumGold" })
+            {
+                Assert.That(all.Any(t => t.name == old), Is.False, $"前の {old} が残っている");
+            }
+            // 両端のスタンドの観客も、奥のスタンドの観客と同じ 1 つの CrowdView で描く。遊ぶ面の奥の客席にだけ座り、真ん中を向く。
+            CrowdView crowd = decor.GetComponentsInChildren<CrowdView>(true).Single();
+            Vector4[] side = Enumerable.Range(0, crowd.Count).Select(crowd.PlacementAt).Where(p => Mathf.Abs(p.x) > 40f && Mathf.Abs(p.x) < 51f && p.z < 15f)
+                .ToArray();
+            Assert.That(side.Count(p => p.x < 0f), Is.GreaterThan(30), "西のスタンドの観客");
+            Assert.That(side.Count(p => p.x > 0f), Is.GreaterThan(30), "東のスタンドの観客");
+            foreach (Vector4 fan in side)
+            {
+                Assert.That(fan.z, Is.GreaterThan(2.4f), "両端のスタンドの観客が遊ぶ面に出ている");
+                float facing = fan.x < 0f ? 90f : 270f;
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(fan.w, facing)), Is.LessThan(20f), "両端のスタンドの観客が真ん中を向いていない");
+            }
+        }
+
         [TestCase("Stage_Stadium", "Prop_flagRed", "Prop_tentLong", "Prop_barrierRed")]
         [TestCase("Stage_Wharf", "Prop_ship-cargo-a", "Prop_water-tower", "Prop_building-")]
         [TestCase("Stage_SnowSea", "Prop_tree-snow-a", "Prop_rocks-large", "Prop_boat-sail-a")]

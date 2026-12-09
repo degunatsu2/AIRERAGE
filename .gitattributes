@@ -61,6 +61,8 @@ Assets/_Project/Meshes/Stages/OrbitalStation/*.asset filter=lfs diff=lfs merge=l
 Assets/_Project/Meshes/Stages/SecretLab/*.asset filter=lfs diff=lfs merge=lfs -text
 # 埠頭の網（岸壁の桟橋・コンテナ・タグボートの船体・クレーン・倉庫など。2026-12-09）
 Assets/_Project/Meshes/Stages/FrozenWharf/*.asset filter=lfs diff=lfs merge=lfs -text
+# 陸上競技場の網（トラック・ハードル・表彰台・スタンド・照明塔・得点板。2026-12-09）
+Assets/_Project/Meshes/Stages/StormStadium/*.asset filter=lfs diff=lfs merge=lfs -text
 # 受け取ったアセットの zip（ThirdParty/Inbox。中身を取り出したら消す）
 *.zip   filter=lfs diff=lfs merge=lfs -text
 # 音声・動画

@@ -1015,7 +1015,7 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 | 恐怖の館 MANOR | バルコニー・納骨堂・墓場の丘・農園・鐘楼 | 洋館は作り直し済み。墓場の丘と納骨堂を苔むした切石・崩れた墓石・湿った土に。 |
 | 路地裏 BACK ALLEY | 通り・電柱と腕金・売店・自販機・連絡通路・下水道の通路 | 電柱の腕金と碍子・変圧器、自販機の正面、雑居ビルの外壁の配管と室外機（下水道は 6.12 で作り込み済み）。 |
 
-順番（案）: 火口（済み）→ 雪原と海（済み。6.22）→ ビル街の昼夜（済み。6.23）→ 宇宙ステーション（済み。6.24）→ 研究所（済み。6.25）→ 埠頭（済み。6.26）→ 陸上競技場 → キッチン → 恐怖の館・
+順番（案）: 火口（済み）→ 雪原と海（済み。6.22）→ ビル街の昼夜（済み。6.23）→ 宇宙ステーション（済み。6.24）→ 研究所（済み。6.25）→ 埠頭（済み。6.26）→ 陸上競技場（済み。6.27）→ キッチン → 恐怖の館・
 路地裏。1 回に 1〜2 ステージずつ、ユーザーの確認を挟んで進める。
 
 **第 1 弾: 火口**（`VolcanoDecor`〈新しい〉・`VolcanoStage`・`StageSceneBuilder`。値はすべて【仮】）:
@@ -1452,6 +1452,83 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
 [Container crane（Wikipedia）](https://wikipedia.com/wiki/Portainer)、
 [Portainers or Ship-to-Shore (STS) Container Cranes（Port Economics, Management and Policy）](https://porteconomicsmanagement.org/?p=4936)。
 
+### 6.27 古いステージのブラッシュアップの第 7 弾: 陸上競技場 STORM STADIUM（2026-12-09）
+
+作り方は 6.21〜6.26 と同じ。`StadiumDecor`〈新しい〉が地形の箱（トラック・ハードル 4 つ・表彰台 3 段・両端のスタンドの 3 段と屋根の柱と
+屋根・照明塔の柱と床・得点板）の見た目を外し（`HideTerrain`。模型の印は名前＋"Model"）、競技場の実物の作りから網を作る。前の板の飾り
+（レーンの線 `Lane`、照明の板 `FloodlampWest`・`FloodlampEast`、得点板の画面 `Screen`、表彰台の金 `PodiumGold`）は模型に置き換えて外した。
+両端のスタンドの遊ぶ面の奥（z が 2.4 より奥）に客席を続け、その観客は奥のスタンドの観客と同じ 1 つの `CrowdView` で描く（`StadiumDecor.Fan`。
+`StadiumStage.Grandstand` が受け取って足す）。地形・ギミック・コイン・拠点・アンカーの位置は変えていない。奥のスタンド・芝生・Kenney の小物・
+棒高跳びのボックスとポールはそのまま。値はすべて【仮】。
+
+**調べたこと**（モチーフの実物の構造）:
+
+- **トラック**: 全天候型の舗装は、路床・砕石の路盤・アスファルトの上に、ゴムの粒（EPDM）を混ぜたポリウレタンの表層（13mm ほど）を
+  敷く。レーンの幅は 1.22m（±0.01m）で、白線の幅 5cm はレーンの幅に含む（右の線だけ）。ハードルの位置は線の上の小さな色の印で示す。
+- **ハードル**: 男子の 110m ハードルの高さは 1.067m。幅は 1.18〜1.20m、上の横木は幅 7cm ほどで白と黒の縞（両端の明るい縞は 22.5cm
+  以上）。走ってくる側へ L 形の脚が伸び、脚の上の重りで横木の真ん中を押して倒れる力（3.6〜4.0kg）を高さごとに合わせる。2 本の支柱は
+  外の管に内の管が入って高さを変え、留め具で止める。
+- **表彰台**: 1 位が真ん中で高く、2 位は勝者の右（見る人の左）、3 位は左。段の正面に順位の数字。
+- **スタンド**: 段々の客席はプレキャストのコンクリートの段（段板と蹴上げ）を斜めの梁に載せ、妻（端の壁）は打放しのコンクリートの壁。
+  段の縁に段鼻と手すり。段の正面に帯状の LED の表示（リボンボード）を付けることが多い。屋根は片持ちの梁（I 形・箱形）を柱で受け、
+  後ろの柱を屋根の上へ伸ばして吊りの棒で先を吊り、控えの棒で外の地面へ留める形がある。
+- **照明塔**: 先細りの鋼管の柱を何段か差し込み（継ぎ目の輪）、台座の板をアンカーボルトで基礎に留める。下に点検口、正面に点検のはしごと
+  安全の縦の綱（墜落防止）。上に作業床と灯具の枠（ヘッドフレーム）があり、投光器を何段も並べて下のフィールドへ向ける。
+- **得点板**: LED の面のまわりに縁の枠、裏に点検の扉と通路。支柱は鋼の格子の塔や鋼管。
+
+**作ったもの**（網は `Meshes/Stages/StormStadium/*.asset`。Git LFS。材質は `Materials/Stages/Stadium/Stadium*.mat`。光る部品〈投光器・屋根の
+下の照明・LED の色〉のほかは `Airerage/TerrainRock`。写真の絵は前から入れてある Poly Haven のコンクリート・河原の小石・森の土・岩・縞鋼板・
+錆びた塗装の鋼）:
+
+- **トラック（網 `StadiumTrack`）**: 赤茶の樹脂の表層を内側の縁石まで。正面の断面は表層・アスファルト・砕石の路盤（下に白い不織布の
+  線）・路床の土・粘土の層と、断面から少し出る石。上はレーンの線（1.22m おき）・アルミの内側の縁石・スタートの線（x = ±36.5）と
+  フィニッシュの線（x = ±9.5）・ハードルの位置の青い印。
+- **ハードル（網 `StadiumHurdles`）**: 4 つの位置に 4 レーンずつ 16 台。白い横木と黒い縞（両端は白）、外の管と内の管と留め具の支柱、
+  走ってくる側（真ん中から遠い側）へ伸びる黒い L 形の脚と先のゴム、脚の上の重り、下の横棒。脚の先と支柱の下は床の上の細い物なので、
+  当たりの下（y 0.6 より下）にも出している。
+- **表彰台（網 `StadiumPodium`・`StadiumRoundParts`）**: 白い台・下の暗い蹴込み・上の青い敷物とアルミの縁・正面の順位の色（金・銀・銅）の
+  帯、順位の色の太い数字（1・2・3）と左右の月桂樹（弧の枝と葉）。
+- **両端のスタンド（網 `StadiumStands`）**: 妻壁は打放しのコンクリート（パネルの目地・P コンの穴）、段の縁の笠木・アルミの角・黄色の段鼻、
+  1 段目にゲートのシャッター（巻き取りの箱）と番号の札（西 1・東 2）・消火栓の箱、2 段目に換気のガラリ、3 段目に区画の大きな字
+  （西 W・東 E）。段の正面にリボンボード（5×7 の点の字で AIRERAGE・STORM STADIUM・110M HURDLES が真ん中から読める向きに流れる）。
+  遊ぶ面の奥に客席（各段 2 列。後ろの列は一段上。座席の座面と背と脚、真ん中の通路）・段の縁の手すり、座る観客と立って応援する観客
+  （真ん中を向く。両方で約 70 人）。屋根は丸い鋼管の柱と台座・I 形の梁とスチフナー・母屋・折板の屋根と立ち上がりの線・妻の水切り・
+  軒の樋・屋根の下の照明（奥だけ）、奥の 2 本の柱は屋根の上へ伸びて吊りの棒と控えの棒と外の重り。
+- **照明塔（網 `StadiumSteelwork`・`StadiumRoundParts`）**: 先細りの亜鉛めっきの鋼管の柱（継ぎ目の輪 2 つ）・台座とボルト・点検口・正面の
+  はしご（踏みざん 30cm おき・柱へのつなぎ）と黄色の安全の綱、柱の頭の受け、溝形鋼の縁と下の梁とグレーチングの作業床（奥へ続く）・
+  奥の黄色の幅木と手すり。奥（z が 2.4 より奥）に灯具の枠（2 本の柱・腕木・斜めの材）と投光器 3 段 × 5 台（下の手前へ傾けた箱と
+  光る面・横の取り付けの板）。
+- **得点板（網 `StadiumScoreboard`・`StadiumSteelwork`）**: 縁の枠（上はアルミの縁）・黒い LED の面に、大会の名前 STORM STADIUM（黄色）・
+  区切りの線・種目 110M HURDLES FINAL・順位と国と記録の表（1 位の行は青い帯、順位の数字は金・銀・銅）・右の中継の画面（空・観客席・
+  芝生・トラック・ハードルを越える選手の影・LIVE の札）。奥に裏の扉の枠・点検の通路と手すり、芝生から立つ 2 本の格子の塔（4 本の主材・
+  水平材・斜めの材・コンクリートの台）・塔の頭の梁・塔の間のトラス。
+- 網の合計は約 5.7 MB。
+- テスト: `Stadium_FootholdsAreATrack_Hurdles_APodium_StandsAndMasts`（`StageLookTests`。模型がある・材質のシェーダー・網の保存先・当たりが
+  ない・地形の箱は当たりを残して見た目がない・前の板の飾りが残っていない・両端のスタンドの観客が 1 つの CrowdView にいて遊ぶ面の奥で
+  真ん中を向く。位置を読む `CrowdView.PlacementAt` を足した）。今までの `Stadium_HasAModeledGrandstand`・
+  `Stadium_Crowd_IsKenneyMiniCharacters_DrawnWithInstancing`・ピッチャーマシンのテストもそのまま通る。
+- 使われなくなった材質（どのシーン・材質からも参照されず、ビルダーも作らない。**ユーザーの承認を待つ**）: `Stadium/LaneLineGlow.mat`・
+  `Stadium/FloodlightGlow.mat`・`Stadium/ScoreScreenGlow.mat`・`Stadium/Gold.mat`（4 つ）。
+
+参考（トラック）: [Running track（Wikipedia）](https://en.wikipedia.org/wiki/Running_track)、
+[Olympic factoid: walk the line（England Athletics）](https://www.englandathletics.org/news/olympic-factoid-walk-the-line/)、
+[Track surface types（UK Athletics・PDF）](https://www.uka.org.uk/wp-content/uploads/2020/05/FACTSHEET-Track-Surface-Types.pdf)。
+参考（ハードル）: [Olympic factoid: up and over（England Athletics）](https://www.englandathletics.org/news/olympic-factoid-up-and-over/)、
+[Track hurdle and steeple specifications（Scottish Athletics・PDF）](https://www.scottishathletics.org.uk/wp-content/uploads/2016/04/Track-Hurdle-Steeple-Specs.pdf)、
+[Hurdle structural engineering（Vectree）](https://vectree.io/c/hurdle-structural-engineering)、
+[Track and field hurdles（Human Kinetics）](https://us.humankinetics.com/blogs/excerpt/track-and-field-hurdles)。
+参考（表彰台）: [1932: the podium makes its Olympic debut（Olympics.com）](https://olympics.com/en/news/1932-the-podium-makes-its-olympic-debut)、
+[Podium（Wikipedia）](https://en.wikipedia.org/wiki/Podium)。
+参考（スタンドと屋根）: [Design of precast seating decks for stadium（Structville）](https://structville.com/2018/06/design-of-precast-seating-decks-for-stadium.html)、
+[Precast concrete stadium terracing（FP McCann）](https://fpmccann.co.uk/portfolio-items/products-precast-concrete-stadium-terracing/)、
+[Stadium components（PCI・PDF）](https://pci.org/PCI_Docs/PCI_Gulf_South/Stadium%20Components.pdf)、
+[Spectator stand at Simon Fraser University（Detail）](https://www.detail.de/de_en/zuschauertribune-der-simon-fraser-university-bei-vancouver)、
+[Cantilever details（Metsec）](https://www.metsec.com/products/purlins-side-rails/technical-details/construction-details/cantilever-details)。
+参考（照明塔）: [Fixed masts stadium range（Abacus Lighting）](https://abacuslighting.com/products/fixed-masts/fixed-masts-stadium-range/)、
+[Extacc product manual（Abacus Lighting・PDF）](https://www.abacuslighting.com/wp-content/uploads/2023/05/Product-Manual-Extacc-November-2022-1.pdf)。
+参考（リボンボード）: [Outdoor ribbon（Daktronics）](https://sportspartner.daktronics.com/en-us/products/video-displays/outdoor-ribbon)、
+[Ribbon displays（Daktronics）](https://daktronics.com/en-us/markets/sports/integrated-systems/ribbon-displays)。
+
 ## 7. 操作での確認（ユーザー。CPU とシングルモード）
 
 `App` のシーンから再生する（手もとで `git pull` してから）。
@@ -1795,3 +1872,21 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
    脚の横の動くボラードが、動いている間も崩れずに見えるか。フォークリフトの爪がコンテナの下に合っているか。
 10. ワイヤー: 刺さる足場には今までどおりつながるか（オレンジの縁と照準の LOCK）。岸壁と浮かぶコンテナ（刺さらない）は今までどおりか。
 11. 試合で重くないか（網の合計が約 3.9 MB）。
+
+## 30. 操作での確認（ユーザー。6.27 陸上競技場 STORM STADIUM のブラッシュアップ）
+
+`App` のシーンから再生する（手もとで `git pull` と `git lfs pull` をしてから）。トレーニングで STORM STADIUM を選ぶ。
+
+1. トラック: 赤い表層とレーンの白線・内側の縁石・スタートとフィニッシュの線・ハードルの位置の印が自然か。正面の断面の層
+   （アスファルト・砕石・土・粘土・石）がうるさくないか。
+2. ハードル: 16 台の白と黒の横木・支柱・L 形の脚（走ってくる側へ）が自然か。横木の上に立ったときに浮いて・沈んで見えないか。
+3. 表彰台: 2 位が左・1 位が真ん中・3 位が右で、正面の数字と月桂樹・順位の色の帯が読めるか。上に立ったときに敷物とそろうか。
+4. 両端のスタンド: 妻壁（目地・P コン・ゲートのシャッターと番号・消火栓の箱・ガラリ・W と E の字）、段の縁のリボンボードの流れる字、
+   奥の客席と観客（真ん中を向く）・手すりが自然か。観客が大きすぎ・多すぎないか。段の上に立ったときに浮いて・沈んで見えないか。
+5. 屋根: 柱・梁・母屋・折板の屋根・樋・屋根の下の照明、奥の屋根の上の柱と吊りの棒が自然か。屋根の上に立ったときにそろうか。
+6. 照明塔: 柱の継ぎ目・はしご・安全の綱・作業床のグレーチング・奥の投光器（3 段 × 5 台）が自然か。床の上に立ったときにそろうか。
+   ピッチャーマシンが柱に埋まって見えないか。
+7. 得点板: 縁の枠と LED の面の STORM STADIUM・110M HURDLES FINAL・順位の表・中継の画面が読めるか。まぶしすぎないか。
+   奥の格子の支柱とトラスが自然か。上に立ったときにそろうか。
+8. ワイヤー: 刺さる足場（屋根・照明塔・得点板）には今までどおりつながるか（オレンジの縁と照準の LOCK）。
+9. 試合で重くないか（網の合計が約 5.7 MB、観客が約 70 人増えた）。

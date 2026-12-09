@@ -50,6 +50,9 @@ namespace Airerage.Runtime.Presentation
         /// <summary>網（テスト用）。</summary>
         public Mesh MeshAt(int index) => _meshes[index];
 
+        /// <summary>観客の位置と向き（x・y・z と、y 軸まわりの向きの度。テスト用）。</summary>
+        public Vector4 PlacementAt(int index) => _placements[index];
+
         /// <summary>観客を並べる（シーンのビルダー用）。</summary>
         public void Configure(Mesh[] meshes, Material material, Vector4[] placements, int[] meshIndex, float[] cheer, float scale)
         {

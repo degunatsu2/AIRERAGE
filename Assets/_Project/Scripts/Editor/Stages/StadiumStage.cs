@@ -185,7 +185,6 @@ namespace Airerage.Editor.Stages
             };
         }
 
-        // トラックのレーンの線と芝生、スタンドの観客、照明、得点板の画面、空の雲。
         /// <summary>
         /// Kenney の Racing Kit（CC0。2026-11-19 にユーザーが追加）の小物: スタンドの屋根の旗、スタンドの両端の旗の塔、芝生のテント、
         /// トラックと芝生の境の赤白の縁石。見た目だけ（当たりはない）。
@@ -238,7 +237,7 @@ namespace Airerage.Editor.Stages
         /// （体と頭の箱。色はまちまちで、4 割ほど空席）、上の屋根と鉄骨と屋根の下の照明、両端の照明塔（光る灯りの格子）。
         /// 小さな箱は 1 つの網にまとめる（TerrainSculpt.BoxBatch）。見た目だけ（当たりはない）。
         /// </summary>
-        private static void Grandstand(StageDecor decor)
+        private static void Grandstand(StageDecor decor, System.Collections.Generic.List<StadiumDecor.Fan> sideFans)
         {
             const int Concrete = 0, SeatBlue = 1, SeatSky = 2, SeatWhite = 3, SeatRed = 4, Steel = 5, AdA = 6, AdB = 7, RoofLamp = 8;
             Material[] materials =
@@ -331,6 +330,13 @@ namespace Airerage.Editor.Stages
             }
             batch.Place(decor, "Stadium", "Grandstand", materials);
 
+            // 両端のスタンドの奥の客席の観客（StadiumDecor）も同じ CrowdView で描く。
+            foreach (StadiumDecor.Fan fan in sideFans)
+            {
+                fans.Add(fan.Place);
+                fanMesh.Add(fan.Mesh);
+                fanCheer.Add(fan.Cheer);
+            }
             // 観客（Kenney の Mini Characters。座った姿勢と、立って応援する 2 つの姿勢を焼き込み、インスタンシングで描く）。
             Mesh[] fanMeshes = CrowdBaker.Bake("Stadium/Fans", FanPoses, out float standingHeight);
             var crowd = new GameObject("Crowd");
@@ -356,29 +362,21 @@ namespace Airerage.Editor.Stages
             }
         }
 
+        // 奥の芝生、足場と小物の模型（StadiumDecor）、奥のスタンドの観客、Kenney の小物、棒高跳びのボックスとポール。
         private static void Decorate(StageDecor decor)
         {
-            Material lane = decor.Unlit("LaneLine", new Color(1f, 1f, 1f));
             Material grass = TerrainSculpt.GroundMaterial(decor, "GrassGround", new Color(0.2f, 0.42f, 0.2f), TerrainSculpt.Photos.Grass,
                 new Color(0.25f, 0.55f, 0.25f), TerrainSculpt.Photos.Grass, 0.3f);
-            Material light = decor.Unlit("Floodlight", new Color(1f, 0.98f, 0.85f));
-            Material screen = decor.Unlit("ScoreScreen", new Color(0.15f, 0.9f, 0.5f));
             Material bar = decor.Lit("HighJumpBar", new Color(1f, 0.85f, 0.2f));
-            Material gold = decor.Lit("Gold", new Color(1f, 0.8f, 0.25f));
 
-            // 奥の芝生と、トラックのレーンの線。
+            // 奥の芝生。
             decor.Box("Infield", new Vector3(0f, -0.4f, 16f), new Vector3(160f, 0.8f, 26f), grass);
-            for (int i = 0; i < 4; i++)
-            {
-                decor.Box("Lane", new Vector3(0f, 0.02f, -1.5f + i * 1f), new Vector3(152f, 0.02f, 0.08f), lane);
-            }
+            // 足場と小物の模型（2026-12-09。トラック・ハードル・表彰台・両端のスタンド・照明塔・得点板。docs/16 6.27）。
+            // 両端のスタンドの観客は、奥のスタンドの観客と一緒に 1 つの CrowdView で描く。
+            System.Collections.Generic.List<StadiumDecor.Fan> sideFans = StadiumDecor.Dress(decor);
             // 奥のスタンド（2026-11-18 の要望: 背景を精巧に）。
-            Grandstand(decor);
+            Grandstand(decor, sideFans);
             RacingProps(decor);
-            // 照明塔の灯り、得点板の画面、走り高跳びのバー、表彰台の金。
-            decor.Box("FloodlampWest", new Vector3(-32.7f, 25.5f, 0.6f), new Vector3(5f, 1.6f, 0.4f), light);
-            decor.Box("FloodlampEast", new Vector3(32.7f, 25.5f, 0.6f), new Vector3(5f, 1.6f, 0.4f), light);
-            decor.Quad("Screen", new Vector3(0f, 30.5f, -2.05f), new Vector2(14f, 4f), screen);
             // 棒高跳びのボックスと立てたポール（左右対称）。
             foreach (float x in new[] { -22f, 22f })
             {
@@ -386,7 +384,6 @@ namespace Airerage.Editor.Stages
                 GameObject pole = decor.Cylinder("VaultPole", new Vector3(x, 3.5f, 2.2f), new Vector3(0.12f, 3.5f, 0.12f), bar);
                 pole.transform.rotation = Quaternion.Euler(0f, 0f, x < 0f ? -12f : 12f);
             }
-            decor.Box("PodiumGold", new Vector3(0f, 2.41f, 0f), new Vector3(3f, 0.04f, 4f), gold);
             // 前の簡易な雲（白い球）は消した（2026-11-18 の要望。雲は空に描く）。
         }
     }
