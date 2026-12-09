@@ -1217,7 +1217,7 @@ CC0 で形の合う物が見つからず（洞窟の形は遊ぶ面の当たり�
   面取りした見た目の箱がない」に直した。
 - 使われなくなった材質: `CityDay/` の `Crane.mat`・`HollowWall.mat`・`Window.mat`・`WindowCool.mat`、`CityNight/` の `Crane.mat`・
   `Facade.mat`・`FacadeGlass.mat`・`HollowWall.mat`・`NightWindowRow.mat`（9 つ。どのシーン・材質からも参照されず、ビルダーも作らない。
-  夜の `Facade`・`FacadeGlass` は昼の低い街並みだけで使うので、夜は作らないようにした。消すかはユーザーに確認）。
+  夜の `Facade`・`FacadeGlass` は昼の低い街並みだけで使うので、夜は作らないようにした。ユーザーの承認で消した、2026-12-09）。
 
 参考（カーテンウォール）: [カーテンウォールの設計・施工のポイント（日本建設業連合会 関西支部）](https://www.nikkenren.com/about/kansai/pdf/book/Keypoints_for_curtainwalls_201802.pdf)、
 [カーテンウォールの特許 JP2002349003A（Google Patents）](https://patents.google.com/patent/JP2002349003A/ja)、
