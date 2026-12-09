@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Presentation;
 using UnityEngine;
@@ -73,7 +74,9 @@ namespace Airerage.Editor.Stages
                     new TerrainBox("ShipKeel", 37f, -30f, 47f, -1.5f),
                     // 船首（船の中の床の左の端。見た目だけで判定がなかった。ユーザーの指摘、2026-10-21）。
                     new TerrainBox("ShipBow", 35f, -30f, 37f, -1.5f),
-                    new TerrainBox("Mast", 41.7f, 3f, 42.3f, 16f, attachable: true),
+                    // マストは丸い鋼の管の模型（SnowSeaDecor）で、当たりの箱の正面（z −2）の縁の光は管から 2m 手前に浮くので付けない
+                    // （からくり屋敷と同じ。刺さるかは照準の LOCK で分かる。2026-12-09）。
+                    new TerrainBox("Mast", 41.7f, 3f, 42.3f, 16f, attachable: true, glow: false),
                     new TerrainBox("CrowsNest", 40.5f, 16f, 43.5f, 16.4f),
                     // 宙に張り出した氷の棚とアーチ。
                     new TerrainBox("IceShelfWest", -16f, 14f, -10f, 14.6f, attachable: true),
@@ -199,7 +202,9 @@ namespace Airerage.Editor.Stages
                 .Every(5f, 1.5f, phase);
         }
 
-        // 海、雪の山、遠くの氷山、針葉樹、雪の粒。
+        // 海、雪の山、遠くの氷山、針葉樹、雪の粒。足場は SnowSeaDecor の模型（2026-12-09。雪をかぶった岩の海食崖と海食洞、重なった
+        // 海氷、氷河の氷山と氷の棚、氷に押しつぶされた鋼の船。docs/16 6.22）。decor の乱数を引く順と回数は前のままにする（後で置く木と
+        // 雪の粒の位置を変えない）。
         private static void Decorate(StageDecor decor)
         {
             // 海は水のシェーダーの水面（空を映し、さざ波と太陽のきらめき。2026-11-18 の要望: 水の表現をリアルに）。
@@ -207,9 +212,6 @@ namespace Airerage.Editor.Stages
             Material foam = decor.Unlit("Foam", new Color(0.92f, 0.97f, 1f));
             Material snow = TerrainSculpt.GroundMaterial(decor, "SnowGround", new Color(0.82f, 0.86f, 0.92f), TerrainSculpt.Photos.Snow,
                 new Color(0.93f, 0.95f, 0.98f), TerrainSculpt.Photos.Snow, 0.25f);
-            Material ice = decor.Lit("Ice", new Color(0.65f, 0.85f, 0.95f));
-            Material wood = decor.Lit("Wood", new Color(0.45f, 0.3f, 0.2f));
-            Material sail = decor.Lit("Sail", new Color(0.92f, 0.9f, 0.85f));
             Material flake = decor.Unlit("Snowflake", Color.white);
 
             // 奥の海（遊ぶ面より奥だけ。手前は海の判定の半透明の水で、沈んでいく人と水の中のコインが見える。2026-10-26）。
@@ -219,46 +221,44 @@ namespace Airerage.Editor.Stages
             {
                 decor.Quad("Foam", new Vector3(decor.Range(-24f, 48f), -5.95f, decor.Range(-12f, 30f)), new Vector2(decor.Range(1f, 4f), 0.12f), foam);
             }
-            // 雪原と尾根の奥行き、針葉樹（45° 回した箱）。
-            decor.Box("SnowfieldBack", new Vector3(-36f, -2f, 8f), new Vector3(24f, 16f, 12f), snow);
-            // 洞窟の奥の氷の壁と、天井の小さなつらら（飾り）。
-            decor.Box("CaveWall", new Vector3(-35.25f, -0.5f, 1.8f), new Vector3(22.5f, 5f, 0.4f), decor.Lit("CaveIce", new Color(0.45f, 0.65f, 0.82f)));
+            // 海食洞の天井の奥のつらら（位置は前の飾りの乱数のまま。模型は SnowSeaDecor）。
+            var caveIcicles = new List<Vector3>();
             for (float x = -45.5f; x < -24.5f; x += 1.4f)
             {
                 float length = decor.Range(0.3f, 0.7f);
-                GameObject icicle = decor.Box("CeilingIcicle", new Vector3(x, 2f - length * 0.35f, decor.Range(-1.5f, 1.5f)), new Vector3(0.25f, length, 0.25f), ice);
-                icicle.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
+                caveIcicles.Add(new Vector3(x, length, decor.Range(-1.5f, 1.5f)));
             }
-            // 針葉樹と岩（Kenney の Holiday Kit の雪の木と岩。CC0。2026-11-19 にユーザーが追加）。
+            // 針葉樹と岩（Kenney の Holiday Kit の雪の木と岩。CC0。2026-11-19 にユーザーが追加）。雪面の高さ（奥の雪の畝と尾根の後ろの
+            // 下り）に立てる。
             string[] trees = { "tree-snow-a", "tree-snow-b", "tree-snow-c" };
             for (int i = 0; i < 10; i++)
             {
-                ThirdPartyProps.Place(decor, ThirdPartyProps.Holiday, trees[i % trees.Length], new Vector3(decor.Range(-47f, -26f), 6f, decor.Range(3.5f, 12f)),
-                    decor.Range(1.6f, 2.4f), decor.Range(0f, 360f), Color.white, decor.Folder);
+                float tx = decor.Range(-47f, -26f);
+                float tz = decor.Range(3.5f, 12f);
+                float scale = decor.Range(1.6f, 2.4f);
+                float yaw = decor.Range(0f, 360f);
+                ThirdPartyProps.Place(decor, ThirdPartyProps.Holiday, trees[i % trees.Length], new Vector3(tx, SnowSeaDecor.SnowHeight(tx, tz) - 0.05f, tz), scale, yaw,
+                    Color.white, decor.Folder);
             }
-            ThirdPartyProps.Place(decor, ThirdPartyProps.Holiday, "rocks-large", new Vector3(-30f, 6f, 10f), 1.8f, 20f, Color.white, decor.Folder);
-            ThirdPartyProps.Place(decor, ThirdPartyProps.Holiday, "rocks-medium", new Vector3(-44f, 6f, 9f), 2f, -40f, Color.white, decor.Folder);
+            ThirdPartyProps.Place(decor, ThirdPartyProps.Holiday, "rocks-large", new Vector3(-30f, SnowSeaDecor.SnowHeight(-30f, 10f) - 0.1f, 10f), 1.8f, 20f,
+                Color.white, decor.Folder);
+            ThirdPartyProps.Place(decor, ThirdPartyProps.Holiday, "rocks-medium", new Vector3(-44f, SnowSeaDecor.SnowHeight(-44f, 9f) - 0.1f, 9f), 2f, -40f,
+                Color.white, decor.Folder);
             // 沖の船（Kenney の Watercraft）。
             ThirdPartyProps.Place(decor, ThirdPartyProps.Watercraft, "boat-fishing-small", new Vector3(78f, -6.5f, 58f), 2.2f, -95f, Color.white, decor.Folder);
             ThirdPartyProps.Place(decor, ThirdPartyProps.Watercraft, "boat-sail-a", new Vector3(-90f, -6.6f, 74f), 2.4f, 85f, Color.white, decor.Folder);
-            // 船の飾り（木の船体と見張り台、帆、船首）。地形の箱を少し大きな木の箱で覆う（上の面も地形より少し上にする。同じ高さだと
-            // カメラが動くたびに地形の白とちらつく。ユーザーの指摘、2026-10-21）。
-            decor.Box("ShipDeckSkin", new Vector3(42f, 2.5f, 0f), new Vector3(10.02f, 1.02f, 4.2f), wood);
-            decor.Box("ShipKeelSkin", new Vector3(42f, -6.24f, 0f), new Vector3(10.02f, 9.52f, 4.2f), wood);
-            // 船の中（奥の板と、灯り）。
-            decor.Box("ShipHold", new Vector3(42f, 0.25f, 1.8f), new Vector3(10f, 3.5f, 0.4f), decor.Lit("Hold", new Color(0.25f, 0.17f, 0.12f)));
-            decor.Sphere("HoldLamp", new Vector3(42f, 1.6f, 0f), new Vector3(0.4f, 0.4f, 0.4f), decor.Unlit("Lamp", new Color(1f, 0.85f, 0.5f)));
-            decor.Box("CrowsNestSkin", new Vector3(42f, 16.2f, 0f), new Vector3(3.02f, 0.42f, 4.2f), wood);
-            decor.Box("ShipBow", new Vector3(36f, -3.74f, 0f), new Vector3(2.02f, 4.52f, 4.2f), wood);
-            decor.Quad("Sail", new Vector3(42f, 10f, 0.4f), new Vector2(6f, 8f), sail);
+            // 船倉の灯り（縦の隔壁の前に吊る）。
+            decor.Sphere("HoldLamp", new Vector3(42f, 1.45f, 1.72f), new Vector3(0.3f, 0.3f, 0.3f), decor.Unlit("Lamp", new Color(1f, 0.85f, 0.5f)));
             // 遠くの雪山（尖った尾根の雑音の高さの網。海から立ち上がり、高い所と平らな所に雪。霧で空の地平線の色に溶ける。2026-11-18 の
-            // 要望: 地面のモデリング）と氷山。
+            // 要望: 地面のモデリング）と氷山（模型は SnowSeaDecor。幅・高さ・x・z は前の乱数のまま）。
             TerrainSculpt.PlaceSnowRange(decor, "SnowSea", 105f, 260f, -14f, 23);
+            var farIcebergs = new List<Vector4>();
             for (int i = 0; i < 8; i++)
             {
                 float width = decor.Range(4f, 12f);
                 float height = decor.Range(3f, 14f);
-                decor.Box("FarIceberg", new Vector3(decor.Range(-80f, 90f), -6f + height * 0.5f, decor.Range(25f, 70f)), new Vector3(width, height, width), ice);
+                float x = decor.Range(-80f, 90f);
+                farIcebergs.Add(new Vector4(width, height, x, decor.Range(25f, 70f)));
             }
             // 雪の粒。
             for (int i = 0; i < 60; i++)
@@ -266,6 +266,7 @@ namespace Airerage.Editor.Stages
                 float s = decor.Range(0.1f, 0.22f);
                 decor.Sphere("Snowflake", new Vector3(decor.Range(-48f, 48f), decor.Range(-4f, 40f), decor.Range(-6f, 20f)), new Vector3(s, s, s), flake);
             }
+            SnowSeaDecor.Dress(decor, snow, caveIcicles, farIcebergs);
         }
     }
 }

@@ -761,6 +761,35 @@ namespace Airerage.Runtime.Tests
             Assert.That(InScene<Transform>(scene).Any(t => t.name == "Mouth"), Is.False, "前の間欠泉の箱の口が残っている");
         }
 
+        [Test]
+        public void SnowSea_FootholdsAreRockCliff_SeaIce_GlacierIce_AndASteelShip()
+        {
+            // 古いステージの足場と小物を秋の森・屋敷の質感に（第 2 弾は雪原と海）。地形の箱の見た目は外し、柱状節理の岩の海食崖と
+            // 海食洞・雪面・海氷の重なり・氷山の割れ口・氷に押しつぶされた鋼の砕氷船の模型で描く。当たりは地形の箱のまま。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_SnowSea.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "SnowSeaModels");
+            foreach (string name in new[]
+                     {
+                         "CoastCliff", "SeaCaveWall", "SnowCover", "SeaCaveIce", "CliffIcicles", "IceFoot", "SeaIceFloes", "GlacierIce", "Ship",
+                         "FarIcebergs", "PancakeIce",
+                     })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterials.All(m => m.shader.name == "Airerage/TerrainRock"), Is.True, $"{name} の材質");
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            // 前の箱の飾り（雪原の奥の箱・洞窟の壁の箱・天井のつららの箱・船の甲板と竜骨の皮・見張り台の皮・帆・遠くの氷山の箱）は残さない。
+            foreach (string old in new[] { "SnowfieldBack", "CaveWall", "CeilingIcicle", "ShipDeckSkin", "ShipKeelSkin", "CrowsNestSkin", "Sail", "FarIceberg" })
+            {
+                Assert.That(decor.GetComponentsInChildren<Transform>(true).Any(t => t.name == old), Is.False, $"前の {old} が残っている");
+            }
+            // 丸いマストの前に 2m 先のオレンジの縁が浮くので、マストは縁を付けない（刺さることは照準の LOCK で分かる）。
+            Assert.That(InScene<Transform>(scene).Any(t => t.name == "MastGlow"), Is.False, "マストにオレンジの縁がある");
+            Assert.That(InScene<Transform>(scene).Any(t => t.name == "IcebergGlow"), Is.True, "氷山の縁がない");
+        }
+
         [TestCase("Stage_Stadium", "Prop_flagRed", "Prop_tentLong", "Prop_barrierRed")]
         [TestCase("Stage_Wharf", "Prop_ship-cargo-a", "Prop_water-tower", "Prop_building-")]
         [TestCase("Stage_SnowSea", "Prop_tree-snow-a", "Prop_rocks-large", "Prop_boat-sail-a")]

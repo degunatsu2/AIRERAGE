@@ -51,6 +51,8 @@ Assets/_Project/Meshes/Stages/Forest/*.asset filter=lfs diff=lfs merge=lfs -text
 Assets/_Project/Meshes/Stages/Yashiki/*.asset filter=lfs diff=lfs merge=lfs -text
 # 火口の網（柱状節理の足場・溶岩湖の皮・湖の岩・山並み。合わせて約 8 MB。2026-12-08）
 Assets/_Project/Meshes/Stages/Volcano/*.asset filter=lfs diff=lfs merge=lfs -text
+# 雪原と海の網（海食崖・雪面・海氷・氷山・船など。2026-12-09）
+Assets/_Project/Meshes/Stages/SnowSea/*.asset filter=lfs diff=lfs merge=lfs -text
 # 受け取ったアセットの zip（ThirdParty/Inbox。中身を取り出したら消す）
 *.zip   filter=lfs diff=lfs merge=lfs -text
 # 音声・動画

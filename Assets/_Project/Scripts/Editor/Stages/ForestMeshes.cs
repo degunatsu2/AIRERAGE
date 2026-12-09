@@ -56,6 +56,15 @@ namespace Airerage.Editor.Stages
         /// </summary>
         public void Grid(int submesh, int nu, int nv, Func<float, float, Vector3> point, bool flip, Func<float, float, bool> keep = null, Color? color = null)
         {
+            Grid(nu, nv, point, flip, (u, v) => keep == null || keep(u, v) ? submesh : -1, color);
+        }
+
+        /// <summary>
+        /// 格子の面（マスごとに部分を選ぶ。part はマスの真ん中の u・v から部分の番号を返し、負ならそのマスは作らない）。頂点と法線は
+        /// 部分の境目でも共有する（色の違う所で面が割れない。雪原と海の崖の地層・船の塗り分け）。
+        /// </summary>
+        public void Grid(int nu, int nv, Func<float, float, Vector3> point, bool flip, Func<float, float, int> part, Color? color = null)
+        {
             int start = _vertices.Count;
             Color tone = color ?? Color.white;
             for (int j = 0; j <= nv; j++)
@@ -72,7 +81,8 @@ namespace Airerage.Editor.Stages
             {
                 for (int i = 0; i < nu; i++)
                 {
-                    if (keep != null && !keep((i + 0.5f) / nu, (j + 0.5f) / nv))
+                    int submesh = part((i + 0.5f) / nu, (j + 0.5f) / nv);
+                    if (submesh < 0)
                     {
                         continue;
                     }

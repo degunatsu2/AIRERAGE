@@ -22,6 +22,9 @@ Poly Haven の API（api.polyhaven.com・dl.polyhaven.org）で取得した。
 | `japanese_stone_wall/` | からくり屋敷の池の護岸と崖の石垣（日本の野面積みの石垣。2026-12-08） |
 | `river_small_rocks/` | からくり屋敷の池の底の州浜と、洞窟の床の砂利・断面の礫の層（2026-12-08） |
 | `marble_cliff_01/` | からくり屋敷の洞窟の石灰岩の壁・天井・鍾乳石、崖の下の岩盤（2026-12-08） |
+| `rusty_painted_metal/` | 雪原と海の船の外板（赤い塗装と縦の錆の筋。2026-12-09） |
+| `metal_plate/` | 雪原と海の船の甲板と船倉の床（縞鋼板。2026-12-09） |
+| `rusty_metal_02/` | 雪原と海の船のマスト・甲板室・見張り台（白い塗装と錆の点。2026-12-09） |
 
 貼り方は `Editor/Stages/TerrainSculpt`（`ApplyPhotos`・`GroundMaterial`）とシェーダー `Airerage/TerrainRock`（世界の位置から三方向に
 投影し、色は台本のまま絵の明暗と凹凸だけを足す）。

@@ -251,6 +251,15 @@ namespace Airerage.Editor.Stages
             /// <summary>割れ目と縞のある大理石の崖（からくり屋敷の鍾乳洞の石灰岩。大理石は石灰岩が変成した岩。2026-12-08）。</summary>
             public const string MarbleCliff = "marble_cliff_01";
 
+            /// <summary>赤い塗装に縦の錆の筋が流れた鉄板（雪原と海の船の外板。2026-12-09）。</summary>
+            public const string RustyPaintedMetal = "rusty_painted_metal";
+
+            /// <summary>縞鋼板（すべり止めの菱形の模様。雪原と海の船の甲板と船倉の床。2026-12-09）。</summary>
+            public const string MetalPlate = "metal_plate";
+
+            /// <summary>白い塗装に錆の点の出た鉄板（雪原と海の船のマストと甲板室。2026-12-09）。</summary>
+            public const string RustyMetal = "rusty_metal_02";
+
             public static float Gain(string id)
             {
                 switch (id)
@@ -267,6 +276,9 @@ namespace Airerage.Editor.Stages
                     case JapaneseStoneWall: return 5.1f;
                     case RiverPebbles: return 6.19f;
                     case MarbleCliff: return 3.13f;
+                    case RustyPaintedMetal: return 14.41f;
+                    case MetalPlate: return 28.04f;
+                    case RustyMetal: return 3.29f;
                     default: throw new ArgumentException($"地面の写真の絵の明るさが分からない: {id}");
                 }
             }
