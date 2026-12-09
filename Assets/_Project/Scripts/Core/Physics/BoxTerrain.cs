@@ -34,39 +34,18 @@ namespace Airerage.Core.Physics
             }
         }
 
-        /// <summary>
-        /// フックだけが掛かる線（A から B。どちらの側からも掛かり、ワイヤーは必ずつながる）。人・ロープ・攻撃・物は通り抜ける（地形の
-        /// 当たりには入らない）。遊ぶ面の奥にある物の輪郭に使う（からくり屋敷の屋根。2026-12-08 の要望）。
-        /// </summary>
-        public readonly struct HookLine
-        {
-            public readonly Vector2 A;
-            public readonly Vector2 B;
-
-            public HookLine(Vector2 a, Vector2 b)
-            {
-                A = a;
-                B = b;
-            }
-        }
-
         /// <summary>ロープが巻き付く角を、角から外側へずらす距離（m）。角を通る線が箱の面に触れて遮られたと判定しないように。</summary>
         public const float RopeCornerOffset = 0.01f;
-
-        // フックの線に当たったとみなす、出発点からの最小の距離（m。線の上から撃った線そのものには掛からない）。
-        private const float HookLineMinDistance = 1e-3f;
 
         private readonly List<Box> _boxes = new List<Box>();
         private readonly List<Vector3> _anchors = new List<Vector3>();
         private readonly List<float> _anchorRadii = new List<float>();
         private readonly List<RopeCorner> _ropeCorners = new List<RopeCorner>();
-        private readonly List<HookLine> _hookLines = new List<HookLine>();
         private bool _ropeCornersDirty = true;
 
         public IReadOnlyList<Box> Boxes => _boxes;
         public IReadOnlyList<Vector3> AnchorPoints => _anchors;
         public IReadOnlyList<float> AnchorRadii => _anchorRadii;
-        public IReadOnlyList<HookLine> HookLines => _hookLines;
 
         public IReadOnlyList<RopeCorner> RopeCorners
         {
@@ -102,89 +81,7 @@ namespace Airerage.Core.Physics
             _boxes.Clear();
             _anchors.Clear();
             _anchorRadii.Clear();
-            _hookLines.Clear();
             _ropeCornersDirty = true;
-        }
-
-        /// <summary>フックだけが掛かる線を追加する（HookLine）。端が有限でない、または長さが 0 なら ArgumentException。</summary>
-        public BoxTerrain AddHookLine(float ax, float ay, float bx, float by)
-        {
-            if (!IsFinite(ax) || !IsFinite(ay) || !IsFinite(bx) || !IsFinite(by) || (ax == bx && ay == by))
-            {
-                throw new ArgumentException($"フックの線の端は有限で、長さのある線にします（({ax}, {ay})〜({bx}, {by})）");
-            }
-            _hookLines.Add(new HookLine(new Vector2(ax, ay), new Vector2(bx, by)));
-            return this;
-        }
-
-        private static bool IsFinite(float value)
-        {
-            return !float.IsNaN(value) && !float.IsInfinity(value);
-        }
-
-        /// <summary>
-        /// ワイヤーのフックの当たり: 地形（Raycast）と、フックだけが掛かる線（HookLine）の近い方。線に当たったら必ずつながる（Body は 0）。
-        /// </summary>
-        public bool RaycastHook(Vector3 origin, Vector3 direction, float maxDistance, out CastHit hit)
-        {
-            bool found = Raycast(origin, direction, maxDistance, out hit);
-            if (RaycastHookLines(origin, direction, found ? hit.Distance : maxDistance, out CastHit line))
-            {
-                hit = line;
-                found = true;
-            }
-            return found;
-        }
-
-        /// <summary>
-        /// origin から direction（XY の単位ベクトル）へ maxDistance までで、最初に当たるフックの線（どちらの側からも当たる。線の端も含む）。
-        /// 面の向きは、線に垂直で origin の側。
-        /// </summary>
-        public bool RaycastHookLines(Vector3 origin, Vector3 direction, float maxDistance, out CastHit hit)
-        {
-            hit = default;
-            bool found = false;
-            float best = maxDistance;
-            var o = new Vector2(origin.X, origin.Y);
-            var d = new Vector2(direction.X, direction.Y);
-            for (int i = 0; i < _hookLines.Count; i++)
-            {
-                HookLine line = _hookLines[i];
-                Vector2 e = line.B - line.A;
-                float denom = Cross(d, e);
-                if (MathF.Abs(denom) < 1e-9f)
-                {
-                    // 線と平行（重なっていても掛からない）。
-                    continue;
-                }
-                Vector2 toA = line.A - o;
-                float t = Cross(toA, e) / denom;
-                float s = Cross(toA, d) / denom;
-                if (t < HookLineMinDistance || t > best || s < 0f || s > 1f)
-                {
-                    continue;
-                }
-                var normal = Vector2.Normalize(new Vector2(-e.Y, e.X));
-                if (Vector2.Dot(normal, d) > 0f)
-                {
-                    normal = -normal;
-                }
-                best = t;
-                found = true;
-                hit.Distance = t;
-                hit.Point = new Vector3(o.X + d.X * t, o.Y + d.Y * t, origin.Z);
-                hit.Normal = new Vector3(normal.X, normal.Y, 0f);
-                hit.Attachable = true;
-                hit.Body = 0;
-                hit.Step = false;
-                hit.StepTop = 0f;
-            }
-            return found;
-        }
-
-        private static float Cross(Vector2 a, Vector2 b)
-        {
-            return a.X * b.Y - a.Y * b.X;
         }
 
         /// <summary>アンカーポイントを追加する（radius はエイムアシストの半径。0 なら WireTuning.AimAssistRadius）。</summary>

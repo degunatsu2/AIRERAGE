@@ -1129,7 +1129,12 @@ namespace Airerage.Runtime.Tests
             // 屋根はつながらない（ぱっと見何もない所につながって違和感があるため。同じ日の 2 回目の要望）。
             Open("Stage_Yashiki");
             Assert.That(_terrain.Boxes.All(b => b.Attachable), Is.True, "ワイヤーが刺さらない地形がある");
-            Assert.That(_terrain.HookLines.Count, Is.EqualTo(0), "屋根の輪郭にワイヤーが掛かる");
+            // 屋根（正面から見て x −17〜25、y 4.2〜9.8）の上から真下へ撃っても、屋根を抜けて縁側か地面に当たる。
+            for (float x = -16f; x <= 24f; x += 2f)
+            {
+                Assert.That(_terrain.Raycast(new NVector3(x, 14f, 0f), -NVector3.UnitY, 30f, out CastHit hit), Is.True, $"x {x} の下に地形がない");
+                Assert.That(hit.Point.Y, Is.LessThan(4f), $"屋根の x {x} にワイヤーが掛かる（{hit.Point}）");
+            }
         }
 
         [Test]

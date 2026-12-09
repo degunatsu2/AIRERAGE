@@ -91,7 +91,6 @@ namespace Airerage.Editor.Stages
             SandboxWireSceneBuilder.CreateTerrain(layout.Terrain, layout.Anchors, decor.Lit("Terrain", theme.Terrain),
                 decor.Lit("TerrainAttachable", theme.Attachable), decor.Lit("Anchor", theme.Anchor));
             CreateBigAnchors(layout.BigAnchors, theme, decor);
-            CreateHookOutlines(layout.HookOutlines);
             CreateZones(layout.Zones, theme, decor);
             CreatePlatforms(layout.Platforms, theme, decor);
             CreateTraps(layout.Traps, layout.Terrain, decor);
@@ -182,22 +181,6 @@ namespace Airerage.Editor.Stages
                     view.ConfigureLamp(lamp.GetComponent<Renderer>(), decor.Unlit("ButtonOff", new Color(1f, 0.2f, 0.15f)),
                         decor.Unlit("ButtonOn", new Color(0.3f, 1f, 0.45f)));
                 }
-            }
-        }
-
-        // フックだけが掛かる輪郭（見た目は飾りの物そのもの。ここでは線の持ち主だけを作る）。
-        private static void CreateHookOutlines(Vector2[][] outlines)
-        {
-            if (outlines == null || outlines.Length == 0)
-            {
-                return;
-            }
-            var root = new GameObject("HookOutlines").transform;
-            for (int i = 0; i < outlines.Length; i++)
-            {
-                var go = new GameObject($"HookOutline{i}");
-                go.transform.SetParent(root, false);
-                go.AddComponent<WireHookOutline>().Configure(outlines[i], true);
             }
         }
 

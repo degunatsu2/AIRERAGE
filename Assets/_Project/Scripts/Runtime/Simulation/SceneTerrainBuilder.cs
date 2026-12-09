@@ -44,27 +44,6 @@ namespace Airerage.Runtime.Simulation
                 terrain.AddBox(bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y, attachable, step: step);
             }
 
-            // フックだけが掛かる線（WireHookOutline）。並べ替えて決定的にする。
-            var lines = new List<Vector4>();
-            foreach (WireHookOutline outline in Object.FindObjectsByType<WireHookOutline>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-            {
-                for (int i = 0; i < outline.SegmentCount; i++)
-                {
-                    outline.GetSegment(i, out Vector2 a, out Vector2 b);
-                    if (a == b || !IsFinite(a) || !IsFinite(b))
-                    {
-                        errors.Add($"フックの線として使えない線を除いた: {PathOf(outline.transform)} の {i} 番目（{a}〜{b}）");
-                        continue;
-                    }
-                    lines.Add(new Vector4(a.x, a.y, b.x, b.y));
-                }
-            }
-            lines.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y != b.y ? a.y.CompareTo(b.y) : a.z != b.z ? a.z.CompareTo(b.z) : a.w.CompareTo(b.w));
-            foreach (Vector4 line in lines)
-            {
-                terrain.AddHookLine(line.x, line.y, line.z, line.w);
-            }
-
             var anchors = new List<Vector3>();
             foreach (WireAnchorPoint anchor in Object.FindObjectsByType<WireAnchorPoint>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
@@ -78,11 +57,6 @@ namespace Airerage.Runtime.Simulation
                 terrain.AddAnchor(anchor.x, anchor.y, anchor.z);
             }
             return terrain;
-        }
-
-        private static bool IsFinite(Vector2 v)
-        {
-            return !float.IsNaN(v.x) && !float.IsInfinity(v.x) && !float.IsNaN(v.y) && !float.IsInfinity(v.y);
         }
 
         private static bool TryGetTerrainBox(Collider collider, out Bounds bounds, out string error)
