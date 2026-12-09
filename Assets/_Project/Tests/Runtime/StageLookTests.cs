@@ -825,6 +825,36 @@ namespace Airerage.Runtime.Tests
             }
         }
 
+        [Test]
+        public void SpaceStation_FootholdsAreModules_ATruss_AndCutawayShips()
+        {
+            // 古いステージの足場と小物を秋の森・屋敷の質感に（第 4 弾は宇宙ステーション）。地形の箱の見た目は外し、与圧モジュールの胴
+            // （デブリの盾の板・断熱の毛布のキルト）・結合機構・手すり・トラスと歩廊・断面の宇宙船（ラック・天井の灯・入り口）の模型で描く。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_SpaceStation.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "StationModels");
+            foreach (string name in new[] { "StationShells", "StationFittings", "StationTruss", "StationCabins", "StationHulls" })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterials.All(m => m != null && (m.shader.name == "Airerage/TerrainRock" || m.shader.name == "Airerage/Emissive")),
+                    Is.True, $"{name} の材質");
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            // 地形の箱の見た目は外した（当たりは残る）。
+            Transform terrain = scene.GetRootGameObjects().Single(g => g.name == "Terrain").transform;
+            foreach (Transform box in terrain)
+            {
+                Assert.That(box.GetComponent<MeshRenderer>(), Is.Null, $"地形の {box.name} の見た目が残っている");
+                Assert.That(box.GetComponent<BoxCollider>(), Is.Not.Null, $"地形の {box.name} の当たりがない");
+            }
+            // 前の箱の飾り（モジュールの箱・灯・背骨・支柱・宇宙船の箱と翼と噴射口）は残さない。
+            foreach (string old in new[] { "ModuleBody", "DockLight", "SpineWest", "Pylon", "TrussStrut", "ShipBody", "ShipInteriorWall", "ShipThruster", "ShipWing" })
+            {
+                Assert.That(decor.GetComponentsInChildren<Transform>(true).Any(t => t.name == old), Is.False, $"前の {old} が残っている");
+            }
+        }
+
         [TestCase("Stage_Stadium", "Prop_flagRed", "Prop_tentLong", "Prop_barrierRed")]
         [TestCase("Stage_Wharf", "Prop_ship-cargo-a", "Prop_water-tower", "Prop_building-")]
         [TestCase("Stage_SnowSea", "Prop_tree-snow-a", "Prop_rocks-large", "Prop_boat-sail-a")]

@@ -231,67 +231,22 @@ namespace Airerage.Editor.Stages
             root.SetPositionAndRotation(new Vector3(-25f, 78f, 175f), Quaternion.Euler(0f, -24f, 6f));
         }
 
-        // 星、モジュールの奥行きと窓、トラスの骨組み、太陽電池パネルの面、ドッキングの灯り。惑星（地球）は空に描く（StageLook.ApplySky。
-        // 2026-11-18 の要望で空をリアルにしたので、前の光を受ける青い球は置かない）。
+        // 星と、足場の模型（SpaceStationDecor。2026-12-09 の古いステージの改修 第 4 弾: ISS の実物の構造から作った与圧モジュール・
+        // トラス・断面の宇宙船）。惑星（地球）は空に描く（StageLook.ApplySky。2026-11-18 の要望で空をリアルにしたので、前の光を受ける
+        // 青い球は置かない）。
         private static void Decorate(StageDecor decor)
         {
             // 奥の大きな宇宙ステーション（KayKit Space Base Bits。CC0。2026-11-18 の要望: 背景を無料のアセットで精巧に）。
             Station(decor);
             Material star = decor.Unlit("Star", Color.white);
             Material starBlue = decor.Unlit("StarBlue", new Color(0.7f, 0.8f, 1f));
-            Material hull = decor.Lit("Hull", new Color(0.62f, 0.65f, 0.7f));
-            Material panel = decor.Lit("Panel", new Color(0.12f, 0.2f, 0.55f));
-            Material window = decor.Unlit("Window", new Color(0.55f, 0.95f, 1f));
-            Material red = decor.Unlit("LightRed", new Color(1f, 0.2f, 0.2f));
-            Material green = decor.Unlit("LightGreen", new Color(0.2f, 1f, 0.4f));
-
             for (int i = 0; i < 220; i++)
             {
                 float s = decor.Range(0.3f, 1.1f);
                 decor.Sphere("Star", new Vector3(decor.Range(-260f, 260f), decor.Range(-140f, 200f), decor.Range(180f, 260f)), new Vector3(s, s, s),
                     decor.Random.NextDouble() < 0.2 ? starBlue : star);
             }
-
-            // モジュールの奥行き（見た目だけ）と窓。
-            (float MinX, float MinY, float MaxX, float MaxY)[] modules =
-            {
-                (-8f, -4f, 8f, 0f), (-30f, 2f, -18f, 5f), (18f, 2f, 30f, 5f), (-44f, 10f, -36f, 13f), (36f, 10f, 44f, 13f),
-            };
-            foreach (var m in modules)
-            {
-                var center = new Vector3((m.MinX + m.MaxX) * 0.5f, (m.MinY + m.MaxY) * 0.5f, 5f);
-                decor.Box("ModuleBody", center, new Vector3(m.MaxX - m.MinX - 0.6f, m.MaxY - m.MinY - 0.4f, 6f), hull);
-                for (float x = m.MinX + 1.5f; x < m.MaxX - 1f; x += 2.5f)
-                {
-                    decor.Quad("Porthole", new Vector3(x, center.y, -2.02f), new Vector2(0.8f, 0.6f), window);
-                }
-                decor.Sphere("DockLight", new Vector3(m.MinX + 0.3f, m.MaxY + 0.2f, -1.8f), new Vector3(0.3f, 0.3f, 0.3f), red);
-                decor.Sphere("DockLight", new Vector3(m.MaxX - 0.3f, m.MaxY + 0.2f, -1.8f), new Vector3(0.3f, 0.3f, 0.3f), green);
-            }
-            // コアから伸びる支柱（奥）、トラスの骨組み、太陽電池パネルの面。
-            decor.Box("SpineWest", new Vector3(-22f, 6f, 6f), new Vector3(28f, 0.5f, 0.5f), hull);
-            decor.Box("SpineEast", new Vector3(22f, 6f, 6f), new Vector3(28f, 0.5f, 0.5f), hull);
-            decor.Box("Pylon", new Vector3(0f, 11f, 5f), new Vector3(0.8f, 22f, 0.8f), hull);
-            for (float x = -13f; x <= 13f; x += 2f)
-            {
-                GameObject strut = decor.Box("TrussStrut", new Vector3(x, 21.2f, 0.5f), new Vector3(0.15f, 2.4f, 0.15f), hull);
-                strut.transform.rotation = Quaternion.Euler(0f, 0f, x % 4f == 1f || x % 4f == -3f ? 35f : -35f);
-            }
-            // 宇宙船（中の奥の壁、窓、後ろの噴射口、外の翼）。
-            Material interior = decor.Lit("ShipInterior", new Color(0.16f, 0.18f, 0.28f));
-            Material thruster = decor.Unlit("Thruster", new Color(0.4f, 0.85f, 1f));
-            foreach (float side in new[] { -1f, 1f })
-            {
-                float cx = 29f * side;
-                decor.Box("ShipInteriorWall", new Vector3(cx, 27.5f, 1.8f), new Vector3(15f, 6.98f, 0.4f), interior);
-                decor.Box("ShipBody", new Vector3(cx, 27.5f, 4f), new Vector3(16f, 9f, 4f), hull);
-                for (float x = -5f; x <= 5f; x += 2.5f)
-                {
-                    decor.Quad("ShipWindow", new Vector3(cx + x, 31.5f, -2.02f), new Vector2(1.2f, 0.4f), window);
-                }
-                decor.Sphere("ShipThruster", new Vector3(cx + 8.6f * side, 30f, 0f), new Vector3(0.8f, 1.8f, 1.8f), thruster);
-                decor.Box("ShipWing", new Vector3(cx, 23.3f, 3.5f), new Vector3(10f, 0.3f, 8f), panel);
-            }
+            SpaceStationDecor.Dress(decor);
         }
     }
 }
