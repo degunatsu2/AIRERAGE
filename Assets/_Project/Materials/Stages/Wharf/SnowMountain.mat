@@ -43,10 +43,14 @@ Material:
     m_Floats:
     - _Ambient: 1
     - _Cracks: 0
+    - _DirectLight: 1
+    - _Gloss: 0
     - _GlowFade: 6
     - _GlowHeight: -100
     - _NoiseScale: 0.06
     - _NormalStrength: 0.5
+    - _PhotoColor: 0
+    - _PointLights: 0
     - _RockTexGain: 6.2
     - _Strata: 0.15
     - _TexScale: 0.06
@@ -55,10 +59,13 @@ Material:
     - _TopHeight: 6
     - _TopSlope: 0.5
     - _TopTexGain: 2.58
+    - _WetHeight: -10000
     m_Colors:
+    - _DepthShade: {r: 0, g: 1, b: 0, a: 0}
     - _GlowColor: {r: 0, g: 0, b: 0, a: 1}
     - _RockColor: {r: 0.36, g: 0.4, b: 0.47, a: 1}
     - _RockDark: {r: 0.16, g: 0.19, b: 0.24, a: 1}
     - _TopColor: {r: 0.95, g: 0.97, b: 1, a: 1}
+    - _WetTint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
