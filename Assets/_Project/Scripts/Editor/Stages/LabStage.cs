@@ -592,7 +592,6 @@ namespace Airerage.Editor.Stages
             Material pipe = decor.Lit("Pipe", new Color(0.55f, 0.58f, 0.6f));
             Material glass = decor.Transparent("TankGlass", new Color(0.6f, 0.95f, 1f, 0.18f));
             Material liquid = decor.Unlit("TankLiquid", new Color(0.25f, 1f, 0.55f));
-            Material screen = decor.Unlit("Monitor", new Color(0.2f, 0.65f, 1f));
             Material pit = decor.Lit("LabPit", new Color(0.08f, 0.09f, 0.12f));
             Material warning = decor.Unlit("Warning", new Color(1f, 0.82f, 0.1f));
 
@@ -602,15 +601,16 @@ namespace Airerage.Editor.Stages
             SciFiInterior(decor, panel);
             // 谷の奥（遊ぶ面より奥だけ）。
             decor.Box("PitBack", new Vector3(0f, -20f, 8f), new Vector3(140f, 28f, 12f), pit);
-            // 実験室の培養槽と、モニター。
-            foreach (float x in new[] { -39f, -35f, -31f, 31f, 35f, 39f })
+            // 実験室の培養槽のガラスと中の液（ステンレスの台と上の鏡板・配管、吊り下げのモニターは LabDecor の模型）。
+            float glassMid = (LabDecor.TankGlassBottom + LabDecor.TankGlassTop) * 0.5f;
+            float glassHalf = (LabDecor.TankGlassTop - LabDecor.TankGlassBottom) * 0.5f;
+            foreach (float xw in LabDecor.TankXs)
             {
-                decor.Cylinder("TankLiquid", new Vector3(x, 2.8f, 2.6f), new Vector3(1.6f, 2.4f, 1.6f), liquid);
-                decor.Cylinder("TankGlass", new Vector3(x, 2.9f, 2.6f), new Vector3(1.9f, 2.7f, 1.9f), glass);
-            }
-            foreach (float x in new[] { -34.5f, 34.5f })
-            {
-                decor.Quad("Monitor", new Vector3(x, 5.6f, 1.9f), new Vector2(4f, 1.6f), screen);
+                foreach (float x in new[] { xw, -xw })
+                {
+                    decor.Cylinder("TankLiquid", new Vector3(x, glassMid - 0.2f, LabDecor.TankZ), new Vector3(1.74f, glassHalf - 0.18f, 1.74f), liquid);
+                    decor.Cylinder("TankGlass", new Vector3(x, glassMid, LabDecor.TankZ), new Vector3(1.9f, glassHalf, 1.9f), glass);
+                }
             }
             // エレベーターの縦穴の枠（見た目だけ。当たりはない）と、警告の縞。
             foreach (float x in new[] { -4.6f, 4.6f })
@@ -629,6 +629,8 @@ namespace Airerage.Editor.Stages
                 decor.Cylinder("CeilingPipe", new Vector3(0f, 44f - i * 1.3f, 10f + i), new Vector3(0.6f, 70f, 0.6f), pipe)
                     .transform.rotation = Quaternion.Euler(0f, 0f, 90f);
             }
+            // 足場と小物の模型（第 5 弾。docs/16 6.25）。
+            LabDecor.Dress(decor);
         }
     }
 }
