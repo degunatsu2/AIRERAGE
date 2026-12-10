@@ -279,6 +279,12 @@ namespace Airerage.Editor.Stages
             /// <summary>黒ずんだレンガの壁（恐怖の館の鐘楼と煙突。2026-12-09）。</summary>
             public const string DarkBrick = "dark_brick_wall";
 
+            /// <summary>きれいなアスファルトの舗装（路地裏の通りの路面と断面の表層。2026-12-10）。</summary>
+            public const string Asphalt = "clean_asphalt";
+
+            /// <summary>コンクリートの平板の舗装（路地裏の店の前の土間。2026-12-10）。</summary>
+            public const string Pavers = "concrete_pavers";
+
             /// <summary>
             /// ステンレスのヘアライン仕上げ（キッチンの天板とコンロの台。式から描いた絵。tools/assets/kitchen_textures.py。筋は x の向き）。
             /// </summary>
@@ -314,6 +320,8 @@ namespace Airerage.Editor.Stages
                     case RoofSlates: return 3.9f;
                     case OldPlanks: return 10.39f;
                     case DarkBrick: return 10.87f;
+                    case Asphalt: return 16.31f;
+                    case Pavers: return 8.42f;
                     default: throw new ArgumentException($"地面の写真の絵の明るさが分からない: {id}");
                 }
             }

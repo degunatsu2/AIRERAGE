@@ -2647,7 +2647,11 @@ namespace Airerage.Editor.Stages
                 Mathf.Abs(direction.y) > 1e-3f ? half.y / Mathf.Abs(direction.y) : float.MaxValue);
             Vector2 mouth = -direction * toEdge;
             float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
-            if (zone.Look == StageZoneView.ZoneLook.Steam)
+            if (zone.OwnMouth)
+            {
+                // 口はステージの飾りが作る（路地裏のマンホールの蓋）。
+            }
+            else if (zone.Look == StageZoneView.ZoneLook.Steam)
             {
                 CreateFumaroleMouth(parent, mouth, angle, decor, 1f);
             }

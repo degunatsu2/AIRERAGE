@@ -80,9 +80,10 @@ namespace Airerage.Editor.Stages
                     new Vector2(GroundReach * 2f + 40f, TorrentTop - KnockoutBottom), Vector2.right, 90f, FloodSpeed)
                     .Every(FloodPeriod, FloodActive, FloodPhase, 0f, FloodWarning).Styled(StageZoneView.ZoneLook.Flood).Torrential()
                     .Alarm("FLOOD IN {0} — GET OUT OF THE SEWER!").Tinted(new Color(0.55f, 0.78f, 0.72f)),
-                // 放流のとき、通りのマンホールの蓋が空気と水に押されて噴き上がる（放流の始まりから 1.5 秒後に 0.5 秒）。
-                ZoneSpec.OnFloor("ManholeBlowout", StageZoneKind.Launcher, 5.2f, 6.8f, StreetTop, Vector2.up, 24f)
-                    .Every(FloodPeriod, 0.5f, FloodPhase - 1.5f, 0f, 1.5f).Styled(StageZoneView.ZoneLook.Steam),
+                // 放流のとき、通りのマンホールの蓋が空気と水に押されて噴き上がる（放流の始まりから 1.5 秒後に 0.5 秒）。口は閉じた
+                // マンホールの蓋（AlleyDecor.BlowoutManhole。火口の噴気孔の口は作らない）。
+                ZoneSpec.OnFloor("ManholeBlowout", StageZoneKind.Launcher, BlowoutX - 0.8f, BlowoutX + 0.8f, StreetTop, Vector2.up, 24f)
+                    .Every(FloodPeriod, 0.5f, FloodPhase - 1.5f, 0f, 1.5f).Styled(StageZoneView.ZoneLook.Steam).MouthByDecor(),
                 // 室外機の温風（いつも吹く弱い横の風。左の店の壁から右へ、右のアパートの壁から左へ）。
                 new ZoneSpec("AirConWest", StageZoneKind.Gust, new Vector2(-35f, 3.2f), new Vector2(6f, 2.2f), Vector2.right, 30f, 7f),
                 new ZoneSpec("AirConEast", StageZoneKind.Gust, new Vector2(35f, 4.4f), new Vector2(6f, 2.2f), Vector2.left, 30f, 7f),
@@ -212,6 +213,9 @@ namespace Airerage.Editor.Stages
 
         /// <summary>渡り廊下から鎖で吊ったスナックの看板（跳ね返す物）の真ん中の x（右の看板。左はこの負の値）。</summary>
         internal const float SnackSignX = 3f;
+
+        // 放流で蓋が噴き上がる通りのマンホールの真ん中（梯子のない閉じたマンホール）。
+        internal const float BlowoutX = 6f;
 
         /// <summary>電柱のてっぺんの高さと、腕木の下の面の高さ（2026-12-02 の要望で 2m 低くした）。</summary>
         internal const float PoleTop = 11f;

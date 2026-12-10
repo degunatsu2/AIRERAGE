@@ -13,8 +13,8 @@ Poly Haven の API（api.polyhaven.com・dl.polyhaven.org）で取得した。
 | `leafy_grass/` | 陸上競技場の芝生 |
 | `forest_ground_04/` | 恐怖の館の森の地面と墓場・農園の土 |
 | `concrete_floor_02/` | 埠頭の岸壁の奥行き |
-| `clean_asphalt/` | ビル街の手前の大通りの車道（2026-11-25。`Editor/Stages/CityStreet`） |
-| `concrete_pavers/` | ビル街の手前の大通りの歩道（インターロッキングブロック。2026-11-25） |
+| `clean_asphalt/` | ビル街の手前の大通りの車道（2026-11-25。`Editor/Stages/CityStreet`）、路地裏の通りの路面と断面の表層（2026-12-10。`AlleyStructures`） |
+| `concrete_pavers/` | ビル街の手前の大通りの歩道（インターロッキングブロック。2026-11-25）、路地裏の店の前の土間（2026-12-10） |
 | `japanese_zelkova_bark/` | 秋の森の巨大な木の幹・枝・根（ケヤキの樹皮。2026-12-02） |
 | `trident_maple_bark/` | 秋の森の奥の木の幹、切り株、倒木（トウカエデの樹皮。2026-12-02） |
 | `leaves_forest_ground/` | 秋の森の地面の上の面（落ち葉の積もった森の地面。2026-12-02） |

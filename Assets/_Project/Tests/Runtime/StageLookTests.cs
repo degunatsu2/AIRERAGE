@@ -1244,6 +1244,40 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void Alley_FootholdsAreModels_PavementLayers_ABar_AnApartment_PolesAndVending()
+        {
+            // 第 10 弾は路地裏。地形の箱の見た目は外し、舗装の層の断面と暗渠の天井・下水道の通路の床・居酒屋・給水タンク・
+            // テントの庇・タイルのアパート・鉄の踊り場と外階段・渡り廊下のプレートガーダー・広告塔・電柱・アンテナ・自販機・たばこ屋の模型で描く。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_Alley.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "AlleyModels");
+            foreach (string name in new[] { "AlleyModelGround", "AlleyModelGroundBits", "AlleyModelBuildings", "AlleyModelFaces", "AlleyModelFittings",
+                "AlleyModelRoundParts" })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterials.All(m => m == null || m.shader.name == "Airerage/TerrainRock" || m.shader.name == "Airerage/Emissive"),
+                    Is.True, $"{name} の材質");
+                Assert.That(AssetDatabase.GetAssetPath(renderer.GetComponent<MeshFilter>().sharedMesh), Does.StartWith("Assets/_Project/Meshes/Stages/Alley/AlleyModel"));
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            Transform terrain = scene.GetRootGameObjects().Single(g => g.name == "Terrain").transform;
+            foreach (Transform box in terrain)
+            {
+                Assert.That(box.GetComponent<MeshRenderer>(), Is.Null, $"地形の {box.name} の見た目が残っている");
+                Assert.That(box.GetComponent<BoxCollider>(), Is.Not.Null, $"地形の {box.name} の当たりがない");
+            }
+            // 前の箱の飾り（電柱・変圧器・碍子・自販機・売店・居酒屋とアパートの正面・地形の外の通りの箱・マンホールの溝のふた）は残さない。
+            Transform[] all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
+            foreach (string old in new[] { "Transformer", "TransformerBand", "Insulator", "PoleCap", "ShutterRib", "Corrugation", "SignLight", "Chochin",
+                "ChochinCap", "BarDoorGlow", "BarLattice", "BarNoren", "BarWindow", "BarWindowBar", "BarSignBox", "BarSignGlow", "AptWindow", "AptRail",
+                "StreetBeyond", "SewerFloorBeyond", "ManholeSlotCover" })
+            {
+                Assert.That(all.Any(t => t.name == old), Is.False, $"前の {old} が残っている");
+            }
+        }
+
+        [Test]
         public void Stadium_HasNoSimpleClouds()
         {
             // 2026-11-18 の要望: 陸上競技場の簡易な雲を消す（雲は空に描く）。

@@ -112,6 +112,9 @@ namespace Airerage.Editor.Stages
         /// <summary>風が激流か（中ではワイヤーと梯子でこらえられるのが 0.5 秒まで。下水道の放流）。</summary>
         public bool Torrent;
 
+        /// <summary>噴き出し口の飾りを作らないか（口はステージの飾りの側が作る。路地裏のマンホールの噴き上がり）。</summary>
+        public bool OwnMouth;
+
         /// <summary>ワープゲートの出口に小さな渦を置くか。</summary>
         public bool ExitMouth;
 
@@ -283,6 +286,13 @@ namespace Airerage.Editor.Stages
         public ZoneSpec Torrential()
         {
             Torrent = true;
+            return this;
+        }
+
+        /// <summary>噴き出し口の飾りをステージの飾りの側で作る（間欠泉の口に火口の噴気孔を作らない）。</summary>
+        public ZoneSpec MouthByDecor()
+        {
+            OwnMouth = true;
             return this;
         }
 

@@ -24,21 +24,22 @@ namespace Airerage.Editor.Stages
         public static void Decorate(StageDecor decor)
         {
             Materials m = new Materials(decor);
-            ReplaceWithModels(decor, m);
             SnackSign(decor, m);
             LadderSigns(decor, m);
             Shopfronts(decor, m);
-            FrontFacades(decor, m);
             Wires(decor, m);
             Street(decor, m);
             Sewer(decor, m);
             Skyline(decor);
             Rain(decor);
+            // 遊ぶ面の足場と建物（通りの路面と断面・居酒屋・アパート・電柱・自販機・たばこ屋など）は実物の作りの模型
+            // （AlleyStructures。2026-12-10。docs/16 6.30）。
+            AlleyStructures.Dress(decor);
         }
 
         private sealed class Materials
         {
-            public readonly Material Plaster, Wood, DarkWood, Tile, Shutter, Concrete, Steel, White, Black, Glass, Asphalt, Puddle;
+            public readonly Material Plaster, Wood, DarkWood, Tile, Shutter, Concrete, Steel, White, Black, Glass, Puddle;
             public readonly Material WarmWindow, ShopGlow, Lantern, LanternCap, Noren, NorenRed, NeonPink, NeonCyan, NeonYellow, NeonGreen;
             public readonly Material Sodium, SewerWall, Slime, Rust, Wire;
 
@@ -57,7 +58,6 @@ namespace Airerage.Editor.Stages
                 Black = decor.Lit("AlleyBlack", new Color(0.05f, 0.05f, 0.06f));
                 Glass = decor.Lit("AlleyGlass", new Color(0.08f, 0.1f, 0.14f));
                 Glass.SetFloat("_Smoothness", 0.9f);
-                Asphalt = decor.Lit("AlleyAsphalt", new Color(0.12f, 0.12f, 0.13f));
                 Puddle = decor.Lit("AlleyPuddle", new Color(0.03f, 0.03f, 0.05f));
                 Puddle.SetFloat("_Smoothness", 0.97f);
                 Puddle.SetFloat("_Metallic", 0.2f);
@@ -183,90 +183,8 @@ namespace Airerage.Editor.Stages
             placed.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        // ワイヤーが刺さる電柱・腕木・アンテナの模型の奥行き（オレンジの縁は地形の正面 z −2 に出るので、模型をそのすぐ奥へ寄せる）。
+        // 遊ぶ面の電柱の芯の奥行き（模型は AlleyStructures。電線はその碍子に掛ける）。
         private const float PoleZ = -1.75f;
-
-        private static void ReplaceWithModels(StageDecor decor, Materials m)
-        {
-            Transform terrain = GameObject.Find("Terrain").transform;
-            Transform Hide(string name)
-            {
-                Transform box = terrain.Find(name);
-                Object.DestroyImmediate(box.GetComponent<MeshRenderer>());
-                Object.DestroyImmediate(box.GetComponent<MeshFilter>());
-                var model = new GameObject(name + "Model").transform;
-                model.SetParent(decor.Root, false);
-                return model;
-            }
-
-            // 電柱（コンクリートの丸い柱。上の方に腕木と白い碍子、片方に変圧器、足掛けの金具）。
-            // 高さは地形の電柱と腕木から（AlleyStage.PoleTop・CrossarmBottom）。
-            float poleTop = AlleyStage.PoleTop;
-            float armY = AlleyStage.CrossarmBottom + 0.15f;
-            foreach ((string pole, string arm, float x, bool transformer) in new[] { ("PoleWest", "CrossarmWest", -12f, true), ("PoleEast", "CrossarmEast", 12f, false) })
-            {
-                Transform p = Hide(pole);
-                decor.Cylinder("Pole", p, new Vector3(x, poleTop * 0.5f, PoleZ), new Vector3(0.42f, poleTop * 0.5f, 0.42f), m.Concrete);
-                for (float y = 2.5f; y < armY - 0.15f; y += 0.45f)
-                {
-                    decor.Box("Step", p, new Vector3(x + (Mathf.Repeat(y, 0.9f) < 0.45f ? 0.28f : -0.28f), y, PoleZ), new Vector3(0.22f, 0.04f, 0.04f), m.Steel);
-                }
-                if (transformer)
-                {
-                    decor.Cylinder("Transformer", p, new Vector3(x + 0.55f, armY - 2.55f, PoleZ + 0.2f), new Vector3(0.6f, 0.55f, 0.6f), m.Tile);
-                    decor.Box("TransformerBand", p, new Vector3(x + 0.35f, armY - 2.55f, PoleZ + 0.2f), new Vector3(0.12f, 0.12f, 0.12f), m.Steel);
-                }
-                Transform a = Hide(arm);
-                decor.Box("Crossarm", a, new Vector3(x, armY, PoleZ), new Vector3(3f, 0.22f, 0.18f), m.Steel);
-                foreach (float dx in new[] { -1.3f, -0.45f, 0.45f, 1.3f })
-                {
-                    decor.Cylinder("Insulator", a, new Vector3(x + dx, armY + 0.27f, PoleZ), new Vector3(0.14f, 0.12f, 0.14f), m.White);
-                }
-                decor.Box("PoleCap", a, new Vector3(x, poleTop + 0.05f, PoleZ), new Vector3(0.48f, 0.1f, 0.48f), m.Steel);
-            }
-            // アンテナ（屋上の細い柱と、横に張り出した素子）。
-            Transform antenna = Hide("Antenna");
-            decor.Cylinder("Mast", antenna, new Vector3(45.2f, 17f, PoleZ), new Vector3(0.12f, 3f, 0.12f), m.Steel);
-            for (int i = 0; i < 6; i++)
-            {
-                decor.Box("Element", antenna, new Vector3(45.2f, 18.2f + i * 0.28f, PoleZ), new Vector3(1.6f - i * 0.12f, 0.04f, 0.04f), m.Steel);
-            }
-            // 自販機 3 台（光る前面・商品の見本の列・ボタン・取り出し口）。上に乗れる（地形の上の面 2.4m）。
-            Transform vending = Hide("VendingMachines");
-            Material[] bodies = { decor.Lit("VendingRed", new Color(0.7f, 0.08f, 0.08f)), decor.Lit("VendingWhite", new Color(0.85f, 0.86f, 0.86f)),
-                decor.Lit("VendingBlue", new Color(0.12f, 0.24f, 0.62f)) };
-            Material front = decor.Unlit("VendingFront", new Color(1.1f, 1.08f, 1.02f));
-            Material[] cans = { m.NeonYellow, m.NeonCyan, m.NeonPink, m.NeonGreen };
-            for (int i = 0; i < 3; i++)
-            {
-                float cx = -22f + 0.67f + i * 1.33f;
-                decor.Box("Body", vending, new Vector3(cx, 1.2f, 0f), new Vector3(1.28f, 2.4f, 2.2f), bodies[i]);
-                decor.Box("Display", vending, new Vector3(cx, 1.62f, -1.11f), new Vector3(1.04f, 1.1f, 0.02f), front);
-                for (int row = 0; row < 3; row++)
-                {
-                    for (int col = 0; col < 5; col++)
-                    {
-                        decor.Box("Can", vending, new Vector3(cx - 0.4f + col * 0.2f, 1.25f + row * 0.36f, -1.13f), new Vector3(0.1f, 0.2f, 0.02f), cans[(row + col + i) % cans.Length]);
-                    }
-                }
-                decor.Box("Slot", vending, new Vector3(cx, 0.32f, -1.11f), new Vector3(0.8f, 0.22f, 0.02f), m.Black);
-                decor.Box("Buttons", vending, new Vector3(cx + 0.4f, 0.85f, -1.11f), new Vector3(0.14f, 0.4f, 0.02f), m.Steel);
-            }
-            // たばこ屋のような売店（板の壁・下ろしたシャッター・トタンの波板の屋根・小さな看板の灯）。上に乗れる（地形の上の面 3.2m）。
-            Transform kiosk = Hide("Kiosk");
-            decor.Box("Walls", kiosk, new Vector3(20f, 1.4f, 0f), new Vector3(6f, 2.8f, 3.4f), m.Wood);
-            decor.Box("Shutter", kiosk, new Vector3(20f, 1.3f, -1.71f), new Vector3(4.4f, 2f, 0.02f), m.Shutter);
-            for (float y = 0.4f; y < 2.3f; y += 0.16f)
-            {
-                decor.Box("ShutterRib", kiosk, new Vector3(20f, y, -1.73f), new Vector3(4.4f, 0.03f, 0.02f), m.Steel);
-            }
-            decor.Box("Roof", kiosk, new Vector3(20f, 3f, 0f), new Vector3(6.4f, 0.4f, 4f), m.Rust);
-            for (float x = 17f; x <= 23f; x += 0.35f)
-            {
-                decor.Box("Corrugation", kiosk, new Vector3(x, 3.21f, 0f), new Vector3(0.1f, 0.03f, 3.98f), m.Steel);
-            }
-            decor.Box("SignLight", kiosk, new Vector3(20f, 2.55f, -1.75f), new Vector3(3f, 0.32f, 0.04f), m.ShopGlow);
-        }
 
         // 奥の店の並び（遊ぶ面の後ろ。路地の幅 x -38〜38）。2 階建てで、1 階は店、2 階は住まい。
         private static void Shopfronts(StageDecor decor, Materials m)
@@ -368,47 +286,6 @@ namespace Airerage.Editor.Stages
             row.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        // 遊ぶ面の建物（左の飲み屋、右のアパート）の正面の飾り（地形の正面〈z -2〉のすぐ手前。地形の面とは重ねない）。
-        private static void FrontFacades(StageDecor decor, Materials m)
-        {
-            const float face = -2.04f;
-            // 左の飲み屋: 1 階の格子戸と暖簾と赤ちょうちん、2 階の窓、屋号の行灯。
-            decor.Box("BarDoorGlow", new Vector3(-41.5f, 1.25f, face - 0.01f), new Vector3(3.6f, 2.3f, 0.02f), m.ShopGlow);
-            for (float x = -43.1f; x <= -39.9f; x += 0.4f)
-            {
-                decor.Box("BarLattice", new Vector3(x, 1.25f, face - 0.04f), new Vector3(0.05f, 2.3f, 0.03f), m.DarkWood);
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                decor.Box("BarNoren", new Vector3(-42.4f + i * 0.9f, 2.25f, face - 0.08f), new Vector3(0.82f, 0.85f, 0.02f), m.Noren);
-            }
-            foreach (float x in new[] { -44.6f, -38.6f })
-            {
-                decor.Sphere("Chochin", new Vector3(x, 2.4f, face - 0.45f), new Vector3(0.55f, 0.75f, 0.55f), m.Lantern);
-                decor.Box("ChochinCap", new Vector3(x, 2.82f, face - 0.45f), new Vector3(0.36f, 0.08f, 0.36f), m.Black);
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                float x = -47.5f + i * 3.6f;
-                decor.Box("BarWindow", new Vector3(x, 6.6f, face - 0.01f), new Vector3(2.2f, 1.6f, 0.02f), i == 1 ? m.Glass : m.WarmWindow);
-                decor.Box("BarWindowBar", new Vector3(x, 6.6f, face - 0.03f), new Vector3(0.05f, 1.6f, 0.02f), m.DarkWood);
-            }
-            decor.Box("BarSignBox", new Vector3(-45f, 3.6f, face - 0.15f), new Vector3(3.2f, 0.7f, 0.3f), m.DarkWood);
-            decor.Box("BarSignGlow", new Vector3(-45f, 3.6f, face - 0.31f), new Vector3(3f, 0.52f, 0.02f), m.NeonYellow);
-            // 右のアパート: 各階の窓（明かり・カーテン）と、外廊下の手すり。
-            for (int floor = 0; floor < 4; floor++)
-            {
-                float y = 1.8f + floor * 3.3f;
-                for (int i = 0; i < 3; i++)
-                {
-                    float x = 40.5f + i * 3.4f;
-                    bool lit = (floor * 3 + i) % 3 != 1;
-                    decor.Box("AptWindow", new Vector3(x, y, face - 0.01f), new Vector3(1.6f, 1.3f, 0.02f), lit ? m.WarmWindow : m.Glass);
-                }
-                decor.Box("AptRail", new Vector3(44f, y - 1.05f, face - 0.2f), new Vector3(11.6f, 0.08f, 0.08f), m.Steel);
-            }
-        }
-
         // 電線: 電柱の腕木から、奥の電柱と隣の電柱へ垂れ下がる線（たくさん絡まる）。
         private static void Wires(StageDecor decor, Materials m)
         {
@@ -425,19 +302,31 @@ namespace Airerage.Editor.Stages
             poles.Add(new Vector3(-12f, AlleyStage.CrossarmBottom + 0.45f, PoleZ));
             poles.Add(new Vector3(12f, AlleyStage.CrossarmBottom + 0.45f, PoleZ));
             poles.Sort((a, b) => a.x.CompareTo(b.x));
+            // 線の掛かる所: 奥の電柱は腕木の下へ少しずつずらし、遊ぶ面の電柱は腕金の 4 つのピン碍子の頭（AlleyStructures）。
+            Vector3 End(Vector3 pole, int k)
+            {
+                return pole.z < 0f
+                    ? new Vector3(pole.x + AlleyStructures.InsulatorOffsets[k], AlleyStructures.InsulatorTop, AlleyStructures.InsulatorZ)
+                    : pole + new Vector3(0f, -k * 0.18f, k * 0.12f);
+            }
             int line = 0;
             for (int i = 0; i + 1 < poles.Count; i++)
             {
                 for (int k = 0; k < 4; k++)
                 {
-                    Vector3 offset = new Vector3(0f, -k * 0.18f, k * 0.12f);
-                    Catenary(root, $"Wire{line++}", poles[i] + offset, poles[i + 1] + offset + new Vector3(0f, decor.Range(-0.2f, 0.2f), 0f), decor.Range(0.6f, 1.4f), m.Wire);
+                    float lift = decor.Range(-0.2f, 0.2f);
+                    Vector3 far = End(poles[i + 1], k) + (poles[i + 1].z < 0f ? Vector3.zero : new Vector3(0f, lift, 0f));
+                    Catenary(root, $"Wire{line++}", End(poles[i], k), far, decor.Range(0.6f, 1.4f), m.Wire);
                 }
             }
-            // 店へ引き込む線。
+            // 店へ引き込む線（遊ぶ面の電柱からは低圧のラックのがいしから）。
             for (float x = -102f; x <= 102f; x += decor.Range(5f, 8f))
             {
                 Vector3 from = poles[Mathf.Clamp(Mathf.RoundToInt((x + 108f) / 18f), 0, poles.Count - 1)];
+                if (from.z < 0f)
+                {
+                    from = new Vector3(from.x, AlleyStructures.RackY, AlleyStructures.RackZ);
+                }
                 Catenary(root, $"Drop{line++}", from, new Vector3(x, 5.8f, 3.4f), decor.Range(0.4f, 0.9f), m.Wire);
             }
         }
@@ -460,8 +349,8 @@ namespace Airerage.Editor.Stages
             }
         }
 
-        // 通り: 濡れた路面の水たまり、マンホール（Manhole）、側溝の蓋。通りは撃破の線の外まで地続きなので、地形の外（±80 より外）の路面の
-        // 板と断面も続ける（2026-12-01 の要望）。
+        // 通り: 濡れた路面の水たまり、マンホール（Manhole）、側溝の蓋。路面・断面・地形の外（±80 より外）の続き・マンホールの溝の
+        // ふさぎは AlleyStructures の模型（2026-12-10）。
         private static void Street(StageDecor decor, Materials m)
         {
             float top = AlleyStage.Street;
@@ -478,6 +367,7 @@ namespace Airerage.Editor.Stages
             {
                 Manhole(decor, m, x, top);
             }
+            BlowoutManhole(decor, top);
             // 側溝の蓋（奥の店の前に沿って）。
             for (float x = -Span; x < Span; x += 1.2f)
             {
@@ -487,21 +377,11 @@ namespace Airerage.Editor.Stages
                 }
                 decor.Box("Gutter", new Vector3(x, top + 0.01f, 2.6f), new Vector3(1.1f, 0.02f, 0.5f), m.Concrete);
             }
-            // 地形の外（左右の撃破の線の向こう）の通りの板と、下水道の天井・床の続き（地形と同じ奥行き。面は地形と重ねない）。
-            float reach = AlleyStage.Reach;
-            foreach (float side in new[] { -1f, 1f })
-            {
-                float inner = reach + 0.02f;
-                float outer = Span + 40f;
-                float cx = side * (inner + outer) * 0.5f;
-                decor.Box("StreetBeyond", new Vector3(cx, (AlleyStage.StreetUnder + top) * 0.5f, 0f), new Vector3(outer - inner, top - AlleyStage.StreetUnder, 4f), m.Asphalt);
-                decor.Box("SewerFloorBeyond", new Vector3(cx, (AlleyStage.Floor - 70f) * 0.5f, 0.2f), new Vector3(outer - inner, AlleyStage.Floor + 70f, 4.4f), m.SewerWall);
-            }
         }
 
         // マンホール（2026-12-01 の要望: 降り口のマンホールを精巧に。地面に平らに置き、入るために蓋を少しずらした様子）。地形の穴は幅 1.6m の
-        // 溝なので、路面には丸い穴だけが見えるように、穴の手前と奥を路面の板でふさぎ、丸い鋳鉄の受け枠を路面と同じ高さにはめる。蓋は
-        // 模様（同心円の溝と放射状の突起、真ん中の紋）のある鋳物で、受け枠の右へ少しずらして平らに置く（左の縁が受け枠に掛かる）。
+        // 溝なので、路面には丸い穴だけが見えるように、穴の手前と奥を路面の板でふさぎ（AlleyStructures の路面）、丸い鋳鉄の受け枠を路面と
+        // 同じ高さにはめる。蓋は模様（同心円の溝と放射状の突起、真ん中の紋）のある鋳物で、受け枠の右へ少しずらして平らに置く（左の縁が受け枠に掛かる）。
         // 横に蓋を開けるための鍵（L 字の鉄の棒）。穴の中は丸い縦穴（コンクリートの壁と、足掛けの金物）。
         private static void Manhole(StageDecor decor, Materials m, float x, float top)
         {
@@ -514,13 +394,6 @@ namespace Airerage.Editor.Stages
             worn.SetFloat("_Smoothness", 0.62f);
             Material rust = decor.Lit("ManholeRust", new Color(0.36f, 0.19f, 0.1f));
             Material shaft = decor.Lit("ManholeShaft", new Color(0.2f, 0.2f, 0.21f));
-            // 穴の手前と奥の路面（溝をふさいで丸い穴にする）。
-            foreach (float side in new[] { -1f, 1f })
-            {
-                float near = radius - 0.02f;
-                decor.Box("ManholeSlotCover", new Vector3(x, top + 0.004f, side * (near + 2f) * 0.5f), new Vector3(AlleyStage.Hole + 0.02f, 0.008f, 2f - near), m.Asphalt)
-                    .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            }
             // 受け枠（路面と同じ高さの鋳鉄の輪。内側の段に蓋が載る）と、穴の中の丸い縦穴。
             Mesh frame = ProceduralMesh.Lathe(Stage, "ManholeFrame", new[]
             {
@@ -571,6 +444,47 @@ namespace Airerage.Editor.Stages
             bar.transform.rotation = Quaternion.Euler(0f, -24f, 0f);
             GameObject hook = decor.Box("ManholeKeyHook", new Vector3(x - radius - 0.4f, top + 0.03f, 0.71f), new Vector3(0.05f, 0.05f, 0.22f), m.Steel);
             hook.transform.rotation = Quaternion.Euler(0f, -24f, 0f);
+        }
+
+        // 放流で蓋が噴き上がるマンホール（梯子のない閉じたマンホール）。大雨で下水管の水位が急に上がると、管の中の空気が押されて
+        // マンホールの蓋が浮き上がり・飛ぶことがある（docs/16 6.30）。路面と同じ高さの鋳鉄の受け枠に、模様のある蓋をはめる。
+        // 乱数は引かない（後の飾りの並びを変えない）。
+        private static void BlowoutManhole(StageDecor decor, float top)
+        {
+            float x = AlleyStage.BlowoutX;
+            float radius = AlleyStage.Hole * 0.5f;
+            Material iron = decor.Lit("ManholeIron", new Color(0.17f, 0.16f, 0.15f));
+            Material worn = decor.Lit("ManholeWorn", new Color(0.46f, 0.43f, 0.4f));
+            Mesh frame = ProceduralMesh.Lathe(Stage, "ManholeFrame", new[]
+            {
+                new Vector2(radius + 0.38f, 0.004f), new Vector2(radius + 0.34f, 0.016f), new Vector2(radius + 0.06f, 0.016f), new Vector2(radius, 0.012f),
+                new Vector2(radius, -0.12f),
+            }, 40, false);
+            ProceduralMesh.Place("BlowoutFrame", decor.Root, frame, new Vector3(x, top, 0f), Quaternion.identity, Vector3.one, iron);
+            Mesh lid = ProceduralMesh.Lathe(Stage, "ManholeLid", new[]
+            {
+                new Vector2(0f, 0f), new Vector2(radius - 0.04f, 0f), new Vector2(radius - 0.04f, 0.05f), new Vector2(radius - 0.1f, 0.06f),
+                new Vector2(radius - 0.12f, 0.045f), new Vector2(radius - 0.24f, 0.045f), new Vector2(radius - 0.26f, 0.06f), new Vector2(radius - 0.34f, 0.06f),
+                new Vector2(radius - 0.36f, 0.045f), new Vector2(0.14f, 0.045f), new Vector2(0.12f, 0.065f), new Vector2(0f, 0.065f),
+            }, 40);
+            var lidRoot = new GameObject("BlowoutLid").transform;
+            lidRoot.SetParent(decor.Root, false);
+            // 受け枠の内側の段に載せる（蓋の上の面が路面より 2cm ほど上）。
+            lidRoot.position = new Vector3(x, top - 0.044f, 0f);
+            lidRoot.rotation = Quaternion.Euler(0f, 31f, 0f);
+            ProceduralMesh.Place("Lid", lidRoot, lid, Vector3.zero, Quaternion.identity, Vector3.one, iron);
+            var ribs = new TerrainSculpt.BoxBatch(2);
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * 360f / 16f;
+                Vector3 dir = Quaternion.Euler(0f, a, 0f) * Vector3.right;
+                ribs.Add(dir * ((radius - 0.38f + 0.16f) * 0.5f + 0.1f), new Vector3(radius - 0.5f, 0.018f, 0.045f), 1, a);
+                ribs.Add(dir * (radius - 0.18f), new Vector3(0.09f, 0.016f, 0.05f), 1, a);
+            }
+            ribs.Add(new Vector3(0f, 0.07f, 0f), new Vector3(0.12f, 0.012f, 0.12f), 1);
+            GameObject lidDetail = ribs.Place(decor, Stage, "ManholeLidDetailBlowout", new[] { iron, worn });
+            lidDetail.transform.SetParent(lidRoot, false);
+            lidDetail.transform.localPosition = new Vector3(0f, 0.045f, 0f);
         }
 
         // 下水道の奥の円い横穴（2026-12-01 の 2 回目の要望: 奥の窓を消し、Z 軸の水路の奥に、水路と両脇の道が奥まで続いていく円柱形の道）。

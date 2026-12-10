@@ -67,6 +67,8 @@ Assets/_Project/Meshes/Stages/StormStadium/*.asset filter=lfs diff=lfs merge=lfs
 Assets/_Project/Meshes/Stages/SweetKitchen/*.asset filter=lfs diff=lfs merge=lfs -text
 # 恐怖の館の網（墓場の丘・墓・納骨堂・枯れ木・テラス・鐘楼・納屋・牢屋・棺のふたなど。2026-12-09）
 Assets/_Project/Meshes/Stages/VampireManor/*.asset filter=lfs diff=lfs merge=lfs -text
+# 路地裏の模型の網（通りの路面と断面・居酒屋・アパート・電柱・自販機・たばこ屋など。2026-12-10。前からある路地裏の網は LFS の外のまま）
+Assets/_Project/Meshes/Stages/Alley/AlleyModel*.asset filter=lfs diff=lfs merge=lfs -text
 # 受け取ったアセットの zip（ThirdParty/Inbox。中身を取り出したら消す）
 *.zip   filter=lfs diff=lfs merge=lfs -text
 # 音声・動画
