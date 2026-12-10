@@ -267,6 +267,18 @@ namespace Airerage.Editor.Stages
             /// <summary>ニスを塗った木の板（キッチンのまな板。2026-12-09）。</summary>
             public const string KitchenWood = "kitchen_wood";
 
+            /// <summary>苔むした石積みの壁（恐怖の館の納骨堂・牢屋・館の前のテラスの切石。2026-12-09）。</summary>
+            public const string MossyStoneWall = "mossy_stone_wall";
+
+            /// <summary>重ね葺きの古い屋根板（恐怖の館の納屋と牢屋の屋根。2026-12-09）。</summary>
+            public const string RoofSlates = "roof_slates_02";
+
+            /// <summary>風雨で黒ずんだ古い板（恐怖の館の納屋の壁と床・カカシの柱・昇降台の板・棺のふた。2026-12-09）。</summary>
+            public const string OldPlanks = "old_planks_02";
+
+            /// <summary>黒ずんだレンガの壁（恐怖の館の鐘楼と煙突。2026-12-09）。</summary>
+            public const string DarkBrick = "dark_brick_wall";
+
             /// <summary>
             /// ステンレスのヘアライン仕上げ（キッチンの天板とコンロの台。式から描いた絵。tools/assets/kitchen_textures.py。筋は x の向き）。
             /// </summary>
@@ -298,6 +310,10 @@ namespace Airerage.Editor.Stages
                     case KitchenWood: return 8.01f;
                     case HairlineSteel: return 1.99f;
                     case EngineeredStone: return 1.31f;
+                    case MossyStoneWall: return 14.39f;
+                    case RoofSlates: return 3.9f;
+                    case OldPlanks: return 10.39f;
+                    case DarkBrick: return 10.87f;
                     default: throw new ArgumentException($"地面の写真の絵の明るさが分からない: {id}");
                 }
             }

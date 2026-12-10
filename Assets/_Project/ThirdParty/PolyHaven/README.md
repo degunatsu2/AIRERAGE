@@ -27,6 +27,10 @@ Poly Haven の API（api.polyhaven.com・dl.polyhaven.org）で取得した。
 | `rusty_metal_02/` | 雪原と海の船のマスト・甲板室・見張り台（白い塗装と錆の点。2026-12-09） |
 | `oak_veneer_01/` | キッチンの戸棚の扉と引き出しの面材・側板・棚の板（オークの突板。2026-12-09） |
 | `kitchen_wood/` | キッチンのまな板（ニスを塗った木の板。2026-12-09） |
+| `mossy_stone_wall/` | 恐怖の館の納骨堂・牢屋・テラスの切石と石の床（苔むした石積み。2026-12-09） |
+| `roof_slates_02/` | 恐怖の館の納屋と牢屋の屋根（スレートの瓦。2026-12-09） |
+| `old_planks_02/` | 恐怖の館の納屋の壁と干し草の床・カカシの柱・昇降台の板・空飛ぶ棺（古い板。2026-12-09） |
+| `dark_brick_wall/` | 恐怖の館の鐘楼と煙突（黒ずんだれんが。2026-12-09） |
 
 貼り方は `Editor/Stages/TerrainSculpt`（`ApplyPhotos`・`GroundMaterial`）とシェーダー `Airerage/TerrainRock`（世界の位置から三方向に
 投影し、色は台本のまま絵の明暗と凹凸だけを足す）。

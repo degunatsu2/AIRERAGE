@@ -361,6 +361,11 @@ namespace Airerage.Editor.Stages
         /// <summary>見た目を作る（visual は足場と一緒に動く子。原点が足場の中心）。なければ箱。</summary>
         public Action<StageDecor, Transform, PlatformSpec> Visual;
 
+        /// <summary>
+        /// 刺さる足場の縁の光を Visual が自分の形に合わせて作る（四角い縁を足さない。恐怖の館の空飛ぶ棺のふたの六角形。2026-12-09）。
+        /// </summary>
+        public bool OwnRims;
+
         public PlatformSpec(string name, Vector2 center, Vector2 size, bool attachable)
         {
             Name = name;
@@ -491,6 +496,13 @@ namespace Airerage.Editor.Stages
         public PlatformSpec Looks(Action<StageDecor, Transform, PlatformSpec> visual)
         {
             Visual = visual;
+            return this;
+        }
+
+        /// <summary>縁の光は Looks の見た目が形に合わせて作る（四角い縁を足さない）。</summary>
+        public PlatformSpec WithOwnRims()
+        {
+            OwnRims = true;
             return this;
         }
     }

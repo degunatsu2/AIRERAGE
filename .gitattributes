@@ -65,6 +65,8 @@ Assets/_Project/Meshes/Stages/FrozenWharf/*.asset filter=lfs diff=lfs merge=lfs 
 Assets/_Project/Meshes/Stages/StormStadium/*.asset filter=lfs diff=lfs merge=lfs -text
 # キッチンの網（天板・戸棚・コンロ・棚・ケーキスタンド・まな板・バット・おたま。2026-12-09）
 Assets/_Project/Meshes/Stages/SweetKitchen/*.asset filter=lfs diff=lfs merge=lfs -text
+# 恐怖の館の網（墓場の丘・墓・納骨堂・枯れ木・テラス・鐘楼・納屋・牢屋・棺のふたなど。2026-12-09）
+Assets/_Project/Meshes/Stages/VampireManor/*.asset filter=lfs diff=lfs merge=lfs -text
 # 受け取ったアセットの zip（ThirdParty/Inbox。中身を取り出したら消す）
 *.zip   filter=lfs diff=lfs merge=lfs -text
 # 音声・動画

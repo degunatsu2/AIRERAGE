@@ -79,9 +79,9 @@ namespace Airerage.Editor.Stages
                     // 右のトマト農園（カカシ 2 体と、納屋の屋根）。
                     new TerrainBox("FarmField", 24f, -30f, 48f, 0f),
                     new TerrainBox("ScarecrowPoleA", 30.8f, 0f, 31.2f, 6f),
-                    new TerrainBox("ScarecrowArmsA", 29f, 4.6f, 33f, 5f, attachable: true),
+                    new TerrainBox("ScarecrowArmsA", 29f, 4.6f, 33f, 5f, attachable: true, glow: false),
                     new TerrainBox("ScarecrowPoleB", 40.8f, 0f, 41.2f, 6f),
-                    new TerrainBox("ScarecrowArmsB", 39f, 4.6f, 43f, 5f, attachable: true),
+                    new TerrainBox("ScarecrowArmsB", 39f, 4.6f, 43f, 5f, attachable: true, glow: false),
                     new TerrainBox("BarnRoof", 42f, 12f, 48f, 12.6f, attachable: true),
                     // 上空の牢屋（石の床と天井。ワイヤーはつながらない。左右の格子は周期で開く扉）。
                     new TerrainBox("PrisonFloorWest", -45f, 27f, -35f, 27.6f),
@@ -135,7 +135,7 @@ namespace Airerage.Editor.Stages
                     // 空飛ぶ棺のふた: 鐘楼の高さで、館の上を左右に行き来する（ワイヤーがつながる）。
                     new PlatformSpec("FlyingCoffin", new Vector2(-20f, 26f), new Vector2(4f, 0.5f), true)
                         .Path(14f, (0f, Vector2.zero), (6f, new Vector2(40f, 0f)), (7f, new Vector2(40f, 0f)), (13f, Vector2.zero))
-                        .Eased().Tinted(new Color(0.3f, 0.18f, 0.12f)),
+                        .Eased().Looks(ManorDecor.CoffinLooks).WithOwnRims(),
                     // 牢屋の格子（ユーザーの要望、2026-10-26）: 10 秒ごとに 3 秒だけ、左右が上に開く（0.4 秒で開き、0.8 秒で閉じる）。
                     PrisonBars("PrisonBarsWestOuter", -44.7f), PrisonBars("PrisonBarsWestInner", -35.3f),
                     PrisonBars("PrisonBarsEastInner", 35.3f), PrisonBars("PrisonBarsEastOuter", 44.7f),
@@ -144,7 +144,7 @@ namespace Airerage.Editor.Stages
                     new PlatformSpec("ChainLift", new Vector2(51.5f, 0.5f), new Vector2(3.4f, 0.5f), true)
                         .Path(14f, (0f, Vector2.zero), (1.5f, Vector2.zero), (6.5f, new Vector2(0f, 27.5f)), (8.5f, new Vector2(0f, 27.5f)),
                             (13.5f, Vector2.zero))
-                        .Eased().Looks(ChainLiftLooks),
+                        .Eased().Looks(ManorDecor.ChainLiftLooks),
                 },
                 Coins = new (Vector2, int)[]
                 {
@@ -205,15 +205,7 @@ namespace Airerage.Editor.Stages
         // 牢屋の格子（周期で開く扉。中心 x、牢屋の床の上から天井の下まで）。
         private static PlatformSpec PrisonBars(string name, float x)
         {
-            return PlatformSpec.TimedDoor(name, new Vector2(x, 30.1f), new Vector2(0.6f, 5f), 5.6f, 0.4f, 0.8f, 10f, 3f).Looks(BarsLooks);
-        }
-
-        // 鎖の昇降台: 古い木の板と鉄の縁（上へ伸びる黒い棒〈吊り上げの鎖〉は消した。2026-11-20 の要望）。
-        private static void ChainLiftLooks(StageDecor decor, Transform visual, PlatformSpec spec)
-        {
-            decor.Box("Plank", visual, Vector3.zero, new Vector3(spec.Size.x, spec.Size.y, 4f), decor.Lit("LiftWood", new Color(0.3f, 0.2f, 0.14f)));
-            Material iron = decor.Lit("LiftIron", new Color(0.2f, 0.2f, 0.22f));
-            decor.Box("RimFront", visual, new Vector3(0f, -spec.Size.y * 0.25f, -2.05f), new Vector3(spec.Size.x * 1.02f, spec.Size.y * 0.4f, 0.1f), iron);
+            return PlatformSpec.TimedDoor(name, new Vector2(x, 30.1f), new Vector2(0.6f, 5f), 5.6f, 0.4f, 0.8f, 10f, 3f).Looks(ManorDecor.PortcullisLooks);
         }
 
         // 洞窟の通路の範囲（墓場の丘の下。床 y -5.4、天井 y -1.6、x -48〜-24）。
@@ -288,19 +280,6 @@ namespace Airerage.Editor.Stages
             }
             Cluster(new Vector3(CaveLeft + 3.2f, CaveFloor + 0.05f, 1.1f), 1.25f, 5);
             Cluster(new Vector3(CaveLeft + 5.1f, CaveFloor + 0.05f, 1.3f), 0.6f, 3);
-        }
-
-        // 格子: 黒い鉄の縦の棒と、上下の横の帯。
-        private static void BarsLooks(StageDecor decor, Transform visual, PlatformSpec spec)
-        {
-            Material iron = decor.Lit("PrisonIron", new Color(0.12f, 0.12f, 0.14f));
-            for (int i = 0; i < 3; i++)
-            {
-                decor.Box("Bar", visual, new Vector3(0f, 0f, -1.5f + i * 1.5f), new Vector3(0.18f, spec.Size.y, 0.18f), iron);
-            }
-            decor.Box("BandTop", visual, new Vector3(0f, spec.Size.y * 0.5f - 0.2f, 0f), new Vector3(spec.Size.x, 0.25f, 3.8f), iron);
-            decor.Box("BandBottom", visual, new Vector3(0f, -spec.Size.y * 0.5f + 0.2f, 0f), new Vector3(spec.Size.x, 0.25f, 3.8f), iron);
-            decor.Box("BandMiddle", visual, new Vector3(0f, 0f, -1.9f), new Vector3(spec.Size.x * 0.9f, 0.15f, 0.1f), iron);
         }
 
         private const string PropFolder = "Assets/_Project/Materials/Stages/Manor";
@@ -653,8 +632,6 @@ namespace Airerage.Editor.Stages
                 Gable("ManorDormerRoof", new Vector3(x, 19.4f, front + 0.1f), 2.6f, 1.1f, 2.2f, roof);
             }
             // 煙突（右は足場の煙突と同じ場所。左は奥）。
-            Box("ManorChimney", new Vector3(10f, 22.4f, 3.5f), new Vector3(2f, 3.2f, 3f), stone);
-            Box("ManorChimneyCap", new Vector3(10f, 24.1f, 3.5f), new Vector3(2.4f, 0.3f, 3.2f), accent);
             Box("ManorChimneyBack", new Vector3(-10f, 22.6f, 8.5f), new Vector3(1.6f, 3.6f, 1.6f), stone);
             Box("ManorChimneyBackCap", new Vector3(-10f, 24.5f, 8.5f), new Vector3(2f, 0.3f, 2f), accent);
 
@@ -703,19 +680,32 @@ namespace Airerage.Editor.Stages
                 {
                     float jitter = decor.Range(-0.3f, 0.3f);
                     float px = x + jitter;
-                    decor.Cylinder("TomatoStake", new Vector3(px, 1.15f, z + 0.05f), new Vector3(0.08f, 1.15f, 0.08f), stake);
+                    // 納屋（x 41.5〜48.5、奥行き z 3〜9.6）の中の株は置かない。乱数は同じ順に引く（ほかの飾りの並びを変えない）。
+                    bool inBarn = px > 41.2f;
+                    if (!inBarn)
+                    {
+                        decor.Cylinder("TomatoStake", new Vector3(px, 1.15f, z + 0.05f), new Vector3(0.08f, 1.15f, 0.08f), stake);
+                    }
                     float[] heights = { 0.25f, 0.85f, 1.45f };
                     for (int k = 0; k < heights.Length; k++)
                     {
-                        ThirdPartyProps.Place(decor, ThirdPartyProps.Restaurant, "food_ingredient_lettuce", new Vector3(px + decor.Range(-0.2f, 0.2f), heights[k], z),
-                            0.85f - k * 0.12f, decor.Range(0f, 360f), leafTint, PropFolder);
+                        var at = new Vector3(px + decor.Range(-0.2f, 0.2f), heights[k], z);
+                        float leafYaw = decor.Range(0f, 360f);
+                        if (!inBarn)
+                        {
+                            ThirdPartyProps.Place(decor, ThirdPartyProps.Restaurant, "food_ingredient_lettuce", at, 0.85f - k * 0.12f, leafYaw, leafTint, PropFolder);
+                        }
                     }
                     int fruits = 3 + decor.Random.Next(3);
                     for (int k = 0; k < fruits; k++)
                     {
-                        ThirdPartyProps.Place(decor, ThirdPartyProps.Restaurant, "food_ingredient_tomato",
-                            new Vector3(px + decor.Range(-0.45f, 0.45f), decor.Range(0.45f, 1.6f), z - decor.Range(0.25f, 0.45f)), decor.Range(0.3f, 0.4f),
-                            decor.Range(0f, 360f), fruitTint, PropFolder);
+                        var at = new Vector3(px + decor.Range(-0.45f, 0.45f), decor.Range(0.45f, 1.6f), z - decor.Range(0.25f, 0.45f));
+                        float scale = decor.Range(0.3f, 0.4f);
+                        float fruitYaw = decor.Range(0f, 360f);
+                        if (!inBarn)
+                        {
+                            ThirdPartyProps.Place(decor, ThirdPartyProps.Restaurant, "food_ingredient_tomato", at, scale, fruitYaw, fruitTint, PropFolder);
+                        }
                     }
                 }
             }
@@ -723,9 +713,10 @@ namespace Airerage.Editor.Stages
 
         /// <summary>
         /// ボロボロのカカシ: 十字の柱、縫い目の目と口の麻袋の頭、くたびれたとんがり帽子、継ぎはぎのコートと袖、裾と袖口のぼろぼろの布の切れ端、
-        /// はみ出したわら。crow なら腕にカラスがとまる。
+        /// はみ出したわら。crow なら腕にカラスがとまる。lift は全体を持ち上げる高さ、frame が偽なら十字の柱を作らない
+        /// （遊ぶ面のカカシは ManorDecor が当たりに合わせた角材の十字を作る。2026-12-09）。
         /// </summary>
-        private static void Scarecrow(StageDecor decor, float x, float z, float yaw, bool crow)
+        private static void Scarecrow(StageDecor decor, float x, float z, float yaw, bool crow, float lift = 0f, bool frame = true)
         {
             Material wood = decor.Lit("ScarecrowWood", new Color(0.3f, 0.22f, 0.15f));
             Material sack = decor.Lit("ScarecrowSack", new Color(0.55f, 0.45f, 0.3f));
@@ -736,9 +727,12 @@ namespace Airerage.Editor.Stages
             Material straw = decor.Lit("Straw", new Color(0.75f, 0.62f, 0.3f));
             var root = new GameObject("Scarecrow").transform;
             root.SetParent(decor.Root, false);
-            root.SetPositionAndRotation(new Vector3(x, 0f, z), Quaternion.Euler(0f, yaw, 0f));
-            decor.Cylinder("ScarecrowPost", root, new Vector3(0f, 2.6f, 0f), new Vector3(0.18f, 2.6f, 0.18f), wood);
-            decor.Box("ScarecrowBar", root, new Vector3(0f, 4f, 0f), new Vector3(4.4f, 0.2f, 0.2f), wood);
+            root.SetPositionAndRotation(new Vector3(x, lift, z), Quaternion.Euler(0f, yaw, 0f));
+            if (frame)
+            {
+                decor.Cylinder("ScarecrowPost", root, new Vector3(0f, 2.6f, 0f), new Vector3(0.18f, 2.6f, 0.18f), wood);
+                decor.Box("ScarecrowBar", root, new Vector3(0f, 4f, 0f), new Vector3(4.4f, 0.2f, 0.2f), wood);
+            }
             // 頭（麻袋）と、×の目と縫い目の口。
             decor.Sphere("ScarecrowHead", root, new Vector3(0f, 5.25f, 0f), new Vector3(1.05f, 1.2f, 0.95f), sack);
             foreach (float ex in new[] { -0.22f, 0.22f })
@@ -816,32 +810,45 @@ namespace Airerage.Editor.Stages
             string[] graves = { "gravestone", "grave_A", "grave_B", "gravemarker_A", "gravemarker_B" };
             for (int i = 0; i < 11; i++)
             {
-                Put(graves[i % graves.Length], decor.Range(-46.5f, -26f), 0f, decor.Range(3.2f, 9f), decor.Range(1.05f, 1.35f), decor.Range(-25f, 25f), PropTint);
+                float gx = decor.Range(-46.5f, -26f);
+                float gz = decor.Range(3.2f, 9f);
+                // 納骨堂の部屋（x −35〜−27、z 7.2 まで）と枯れ木の幹（x −45.2 より左、z 4.8 まで）に重なる墓は脇へずらす（乱数の順は同じ）。
+                if (gx > -35f && gx < -27f && gz < 7.2f)
+                {
+                    gx = gx < -31f ? -35.6f : -26.4f;
+                }
+                if (gx < -45.2f && gz < 4.8f)
+                {
+                    gx = -45f + (gz - 3.2f) * 0.1f;
+                    gz = Mathf.Max(gz, 4.9f);
+                }
+                Put(graves[i % graves.Length], gx, 0f, gz, decor.Range(1.05f, 1.35f), decor.Range(-25f, 25f), PropTint);
             }
             // 柵（4m ずつ。ところどころ壊れている）と柱、入口の門。墓場の地面（x -48〜-24）の上に収める（門の右側が地面の外で宙に
             // 浮いていた。2026-11-18 の指摘）。
+            // 2026-12-09: 納骨堂の部屋（奥 z 2.4〜6.8）を作ったので、その前の柵と門を外した（左の柵の終わりの柱は残す）。
             for (int i = 0; i < 4; i++)
             {
                 float x = -45.5f + i * 4f;
-                Put(i == 2 ? "fence_broken" : "fence", x, 0f, 2.6f, 1f, 0f, PropTint);
+                if (i < 3)
+                {
+                    Put(i == 2 ? "fence_broken" : "fence", x, 0f, 2.6f, 1f, 0f, PropTint);
+                }
                 Put("fence_pillar", x - 2f, 0f, 2.6f, 1f, 0f, PropTint);
             }
-            Put("fence_pillar", -31.5f, 0f, 2.6f, 1f, 0f, PropTint);
-            Put("arch_gate", -29.4f, 0f, 2.6f, 1f, 0f, PropTint);
-            Put("fence_pillar", -27.2f, 0f, 2.6f, 1f, 0f, PropTint);
             Put("fence_broken", -25.7f, 0f, 2.6f, 0.72f, 0f, PropTint);
             // 墓場の枯れ木（前は細い箱）と、ランタン、かぼちゃ。
-            Put("tree_dead_large", -43f, 0f, 5f, 2.4f, 30f, PropTint);
+            // 大きな枯れ木は、枝の足場（DeadTreeBranch）とつながる幹を ManorDecor が作る。
             Put("tree_dead_medium", -29f, 0f, 7.5f, 2f, -40f, PropTint);
             Put("post_lantern", -48.4f, 0f, 3.2f, 1.4f, 0f, PropTint);
             Put("lantern_standing", -26.5f, 0f, 3.6f, 1.6f, 0f, PropTint);
-            Put("pumpkin_orange_jackolantern", -31.5f, 0f, 3.4f, 1.2f, 15f, PropTint);
+            Put("pumpkin_orange_jackolantern", -36.4f, 0f, 3.6f, 1.2f, 15f, PropTint);
             Put("skull", -37.5f, 0f, 3.1f, 1.2f, -20f, PropTint);
             // 農園（x 25〜47）の端のかぼちゃ。
             Put("pumpkin_orange_jackolantern", 24.4f, 0f, 4.2f, 1.3f, -10f, PropTint);
-            Put("pumpkin_yellow_jackolantern", 47.6f, 0f, 3.8f, 1.2f, 25f, PropTint);
+            Put("pumpkin_yellow_jackolantern", 47.2f, 0f, 2.6f, 1.2f, 25f, PropTint);
             Put("pumpkin_orange", 27.5f, 0f, 6.5f, 1.1f, 40f, PropTint);
-            Put("pumpkin_orange_small", 44f, 0f, 6.8f, 1.2f, -30f, PropTint);
+            Put("pumpkin_orange_small", 38f, 0f, 9.4f, 1.2f, -30f, PropTint);
             // 奥の森（黒い松と枯れ木）。地面は暗い土の板。
             string[] trees = { "tree_pine_orange_large", "tree_dead_large", "tree_pine_orange_medium", "tree_dead_medium", "tree_pine_yellow_large" };
             for (int i = 0; i < 46; i++)
@@ -861,12 +868,9 @@ namespace Airerage.Editor.Stages
         // 2026-11-18 の要望で空をリアルにした。前の平たい赤い円の位置と大きさのまま）。
         private static void Decorate(StageDecor decor)
         {
-            Material roof = decor.Lit("ManorRoof", new Color(0.18f, 0.12f, 0.2f));
             Material dirt = TerrainSculpt.GroundMaterial(decor, "DirtGround", new Color(0.18f, 0.13f, 0.1f), TerrainSculpt.Photos.Soil,
                 new Color(0.2f, 0.15f, 0.11f), TerrainSculpt.Photos.Soil, 0.25f);
             Material abyss = decor.Lit("Abyss", new Color(0.03f, 0.02f, 0.05f));
-            Material prisonStone = decor.Lit("PrisonStone", new Color(0.2f, 0.18f, 0.22f));
-            Material chain = decor.Lit("Chain", new Color(0.3f, 0.3f, 0.32f));
             Material candle = decor.Unlit("Candle", new Color(1f, 0.6f, 0.25f));
             Material bone = decor.Lit("Bone", new Color(0.85f, 0.82f, 0.72f));
 
@@ -883,9 +887,9 @@ namespace Airerage.Editor.Stages
             decor.Box("FarmBack", new Vector3(36f, -6f, 6f), new Vector3(24f, 12f, 8f), dirt);
             // トマト農園とボロボロのカカシ（前の黒い球と赤い点〈トマトの株と実〉は消した。2026-11-18 の要望）。
             TomatoFarm(decor);
-            Scarecrow(decor, 30.2f, 6.6f, 8f, true);
-            Scarecrow(decor, 42.4f, 6.6f, -12f, false);
-            decor.Box("Barn", new Vector3(45f, 6f, 4f), new Vector3(6f, 12f, 6f), decor.Lit("Barn", new Color(0.4f, 0.1f, 0.1f)));
+            // カカシ（2026-12-09: 遊ぶ面の腕の当たりに合わせ、角材の十字〈ManorDecor〉に服と頭を掛ける）。納屋は ManorDecor が作る。
+            Scarecrow(decor, 31f, 0.9f, 0f, true, 0.72f, false);
+            Scarecrow(decor, 41f, 0.9f, 0f, false, 0.72f, false);
             // 谷の奥は霧で埋める（2026-12-03 の要望: 霧がステージの下で切れて見える。前の暗い箱〈AbyssBack。x ±70・上の面 y −8〉は、
             // 左右の端と上の縁が霧の中に固い線で見えたので消した。下の深い霧 DeepFogLayers が奥の森まで続く）。
             // 丘の下の洞窟（2026-11-20 の要望: 納骨堂の下の通路を洞窟のような見た目に）: 奥のごつごつした岩壁、天井から垂れる鍾乳石と
@@ -896,17 +900,9 @@ namespace Airerage.Editor.Stages
                 decor.Sphere("Candle", new Vector3(x, -4.9f, 1.4f), new Vector3(0.25f, 0.5f, 0.25f), candle);
             }
             decor.Box("Bones", new Vector3(-34f, -5.25f, 1.6f), new Vector3(1.6f, 0.15f, 0.4f), bone);
-            // 上空の牢屋: 奥の石の壁と、天井から垂れた鎖、柱、上の小さな屋根。
-            foreach (float x in new[] { -40f, 40f })
-            {
-                decor.Box("PrisonBack", new Vector3(x, 30.1f, 2.6f), new Vector3(10f, 5.6f, 1f), prisonStone);
-                decor.Box("PrisonCap", new Vector3(x, 33.6f, 0f), new Vector3(9.4f, 0.6f, 4.2f), roof);
-                decor.Box("PrisonBase", new Vector3(x, 26.6f, 0f), new Vector3(9.4f, 0.6f, 4.2f), prisonStone);
-                for (int i = 0; i < 2; i++)
-                {
-                    decor.Box("Chain", new Vector3(x - 2f + i * 4f, 31.5f, 1.8f), new Vector3(0.12f, 2f, 0.12f), chain);
-                }
-            }
+            // 足場と小物の模型（2026-12-09。墓場の丘・墓・納骨堂・枯れ木・テラス・バルコニー・屋根・鐘楼・煙突・畑・カカシの十字・納屋・
+            // 空の牢屋。docs/16 6.29）。
+            ManorDecor.Dress(decor);
         }
     }
 }

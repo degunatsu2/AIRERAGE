@@ -1196,13 +1196,51 @@ namespace Airerage.Runtime.Tests
             Assert.That(InScene<Renderer>(scene).Any(r => r.name == "ManorFacade" || r.name == "TomatoPlant" || r.name == "TomatoFruit"), Is.False,
                 "前の館の箱かトマトの球が残っている");
             Assert.That(decor.GetComponentsInChildren<Transform>().Count(t => t.name == "Prop_food_ingredient_tomato"), Is.GreaterThan(30), "トマトの実が少ない");
+            // カカシ（2026-12-09）: 遊ぶ面の腕の当たり（x 29〜33・39〜43、y 4.6〜5）の角材の十字に服と頭を掛ける。
             Transform[] scarecrows = decor.GetComponentsInChildren<Transform>().Where(t => t.name == "Scarecrow").ToArray();
             Assert.That(scarecrows.Length, Is.EqualTo(2), "カカシが 2 体でない");
-            Assert.That(scarecrows.All(t => t.position.z > 4f && t.GetComponentsInChildren<Renderer>().Count(r => r.name == "ScarecrowRag") >= 7), Is.True,
-                "カカシが奥にいない・ぼろぼろでない");
-            // 門は墓場の地面（x -48〜-24）の上。
-            Renderer gate = decor.GetComponentsInChildren<Transform>().Single(t => t.name == "Prop_arch_gate").GetComponentInChildren<Renderer>();
-            Assert.That(gate.bounds.max.x, Is.LessThan(-24f), "門が墓場の地面の外へはみ出して宙に浮く");
+            Assert.That(scarecrows.All(t => t.GetComponentsInChildren<Renderer>().Count(r => r.name == "ScarecrowRag") >= 7), Is.True, "カカシがぼろぼろでない");
+            Assert.That(scarecrows.Select(t => t.position.x).OrderBy(x => x), Is.EqualTo(new[] { 31f, 41f }).Within(0.01f), "カカシが腕の当たりの上にない");
+            Assert.That(scarecrows.All(t => !t.GetComponentsInChildren<Transform>().Any(c => c.name == "ScarecrowPost" || c.name == "ScarecrowBar")), Is.True,
+                "カカシに前の丸い柱が残っている（十字は ManorDecor の角材）");
+            // 前の門（Prop_arch_gate）は、納骨堂の部屋の鉄の格子の門に置き換えた（2026-12-09）。
+            Assert.That(decor.GetComponentsInChildren<Transform>().Any(t => t.name == "Prop_arch_gate"), Is.False, "前の門が納骨堂に重なっている");
+        }
+
+        [Test]
+        public void Manor_FootholdsAreMasonry_ACrypt_ABarn_StonePrisons_AndACoffin()
+        {
+            // 第 9 弾は恐怖の館。地形の箱の見た目は外し、墓場の丘の土の層・墓・納骨堂・枯れ木・石積みのテラス・鐘楼・煙突・
+            // 腰折れ屋根の納屋・カカシの角材の十字・空の石の牢屋・棺のふた・鎖の昇降台・落とし格子の模型で描く。
+            Scene scene = Open("Assets/_Project/Scenes/Stages/Stage_Manor.unity");
+            Transform decor = scene.GetRootGameObjects().Single(g => g.name == "Decor").transform;
+            Transform models = decor.GetComponentsInChildren<Transform>(true).Single(t => t.name == "ManorModels");
+            foreach (string name in new[] { "ManorGround", "ManorMasonry", "ManorRoundParts", "ManorBarn", "ManorBarnFaces", "ManorChains" })
+            {
+                MeshRenderer renderer = models.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(r => r.name == name);
+                Assert.That(renderer, Is.Not.Null, $"{name} がない");
+                Assert.That(renderer.sharedMaterials.All(m => m == null || m.shader.name == "Airerage/TerrainRock" || m.shader.name == "Airerage/Emissive"
+                    || m.name == "PlatformRimGlow"), Is.True, $"{name} の材質");
+                Assert.That(AssetDatabase.GetAssetPath(renderer.GetComponent<MeshFilter>().sharedMesh), Does.StartWith("Assets/_Project/Meshes/Stages/VampireManor/"));
+            }
+            Assert.That(models.GetComponentsInChildren<Collider>(true), Is.Empty, "模型に当たりがある");
+            Transform terrain = scene.GetRootGameObjects().Single(g => g.name == "Terrain").transform;
+            foreach (Transform box in terrain)
+            {
+                Assert.That(box.GetComponent<MeshRenderer>(), Is.Null, $"地形の {box.name} の見た目が残っている");
+                Assert.That(box.GetComponent<BoxCollider>(), Is.Not.Null, $"地形の {box.name} の当たりがない");
+            }
+            // 動く足場（棺・昇降台・牢屋の格子）も模型。
+            Transform[] all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
+            Assert.That(all.Count(t => t.name == "ManorCoffin"), Is.EqualTo(1), "棺のふたの模型");
+            Assert.That(all.Count(t => t.name == "ManorChainLift"), Is.EqualTo(1), "鎖の昇降台の模型");
+            Assert.That(all.Count(t => t.name == "ManorPortcullis"), Is.EqualTo(4), "牢屋の格子の模型");
+            // 前の箱の飾り（納屋・牢屋の奥の壁と屋根と床・鎖・足場の煙突）は残さない。
+            foreach (string old in new[] { "Barn", "PrisonBack", "PrisonCap", "PrisonBase", "Chain", "ManorChimney", "ManorChimneyCap", "Plank", "RimFront",
+                "BandTop", "BandBottom", "BandMiddle" })
+            {
+                Assert.That(all.Any(t => t.name == old), Is.False, $"前の {old} が残っている");
+            }
         }
 
         [Test]

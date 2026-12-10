@@ -166,8 +166,8 @@ namespace Airerage.Editor.Stages
                     Color color = spec.Color ?? (spec.Attachable ? theme.Attachable : theme.Terrain);
                     decor.Box("Body", visual, Vector3.zero, new Vector3(spec.Size.x, spec.Size.y, 4f), decor.Lit(spec.Name + "Body", color));
                 }
-                // 刺さる足場の縁の光（荷役の網は真ん中のアンカーにつながる網なので、縁は光らせない）。
-                if (spec.Attachable && spec.Kind != StagePlatformKind.Hoist)
+                // 刺さる足場の縁の光（荷役の網は真ん中のアンカーにつながる網なので、縁は光らせない。OwnRims は見た目が形に合わせて作る）。
+                if (spec.Attachable && spec.Kind != StagePlatformKind.Hoist && !spec.OwnRims)
                 {
                     AddGlowRims(decor, visual, spec.Size);
                 }
