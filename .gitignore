@@ -68,3 +68,6 @@ Thumbs.db
 # Unity のテストの実行中にできる一時的なシーン
 /Assets/InitTestScene*.unity
 /Assets/InitTestScene*.unity.meta
+
+# Blender のスクリプト（tools/items など）が作る Python のキャッシュ
+__pycache__/

@@ -27,6 +27,13 @@ namespace Airerage.Runtime.Presentation
     {
         private const float Z = -0.35f;
         private const float DropSize = 1f;
+        // 落ちているアイテムの 3D モデルの大きさ（いちばん長い辺）と、左右に振って見せる角度・速さ、手前へ傾ける角度。
+        private const float DroppedModelSize = 0.85f;
+        private const float DroppedSwayDegrees = 28f;
+        private const float DroppedSwaySpeed = 1.4f;
+        private const float DroppedTiltDegrees = -10f;
+        // 携帯トランポリンの 3D モデルの幅（箱の幅に対して。脚と枠の分だけ少し広い）。
+        private const float TrampolineModelScale = 1.15f;
         private const float CastBarWidth = 90f;
         private const float CastBarHeight = 10f;
 
@@ -94,6 +101,8 @@ namespace Airerage.Runtime.Presentation
             // 身代わり爆弾: あと何回で爆発するかの線（BarrierEdges の順。線と、その下の太く薄い光）。
             public LineRenderer[] Barrier;
             public LineRenderer[] BarrierGlow;
+            // 3D モデル（ItemModels。docs/20 10 章）。モデルがないアイテムは null で、今までの絵で出す。
+            public MeshRenderer Model;
         }
 
         /// <summary>
@@ -249,6 +258,11 @@ namespace Airerage.Runtime.Presentation
                         float fade = item.ExpireTick - _feed.CurrentTick < 60 && Mathf.Repeat(time * 8f, 1f) < 0.5f ? 0.35f : 1f;
                         var tint = shown.Icon.GetComponent<SpriteRenderer>();
                         tint.color = WithAlpha(tint.color, (item.Kind == WorldObjectKind.FrozenWall ? 0.55f : 0.95f) * fade);
+                        if (shown.Model != null)
+                        {
+                            shown.Model.transform.localScale = Vector3.one * item.End.X * 2f * TrampolineModelScale;
+                            SetModelLook(shown, 0f, fade < 1f ? 0.6f : 0f);
+                        }
                         if (item.Kind == WorldObjectKind.Trampoline && item.Damage > shown.Strikes)
                         {
                             shown.Strikes = item.Damage;
@@ -375,12 +389,16 @@ namespace Airerage.Runtime.Presentation
             Color accent = ItemIcons.Accent((ItemId)item.Variant);
             float age = time - shown.CreatedAt;
             var icon = shown.Icon.GetComponent<SpriteRenderer>();
+            float flash = 0f;
+            float dissolve = 0f;
             if (age < SpawnFlashSeconds)
             {
                 float t = age / SpawnFlashSeconds;
                 shown.Glow.transform.localScale = Vector3.one * DropSize * Mathf.Lerp(6f, 2.2f, t);
                 shown.Glow.color = Color.Lerp(new Color(1f, 1f, 1f, 1f), WithAlpha(accent, 0.55f), t);
                 icon.color = new Color(1f, 1f, 1f, t);
+                flash = 1f - t;
+                dissolve = 1f - t;
             }
             else
             {
@@ -390,16 +408,27 @@ namespace Airerage.Runtime.Presentation
             }
             int remaining = item.ExpireTick == int.MaxValue ? int.MaxValue : item.ExpireTick - _feed.CurrentTick;
             shown.Remaining = remaining;
+            if (shown.Model != null)
+            {
+                // 正面が読めるように、回し切らずに左右へゆっくり振る。
+                float sway = DroppedSwayDegrees * Mathf.Sin(time * DroppedSwaySpeed + item.Id);
+                shown.Model.transform.localRotation = Quaternion.Euler(DroppedTiltDegrees, sway, 0f);
+            }
             if (remaining <= ExpiryWarningTicks)
             {
                 bool off = Mathf.Repeat(time * 6f, 1f) < 0.35f;
                 icon.color = new Color(1f, 1f, 1f, off ? 0.25f : 1f);
+                dissolve = Mathf.Max(dissolve, off ? 0.7f : 0f);
                 if (!_expiryGauges.TryGetValue(item.Id, out SlantedRingGauge gauge))
                 {
                     gauge = new SlantedRingGauge(this, $"ItemExpiry{item.Id}", _lineTemplate.sharedMaterial, 20);
                     _expiryGauges[item.Id] = gauge;
                 }
                 gauge.Draw(shown.Root.transform.position, DropSize * 0.85f, 0.08f, Mathf.Clamp01(remaining / (float)ExpiryWarningTicks), accent, Z - 0.05f);
+            }
+            if (shown.Model != null)
+            {
+                SetModelLook(shown, flash, dissolve);
             }
         }
 
@@ -530,6 +559,9 @@ namespace Airerage.Runtime.Presentation
         }
 
         private MaterialPropertyBlock _dollBlock;
+        private MaterialPropertyBlock _modelBlock;
+        private static readonly int FlashId = Shader.PropertyToID("_Flash");
+        private static readonly int DissolveId = Shader.PropertyToID("_Dissolve");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
@@ -674,7 +706,66 @@ namespace Airerage.Runtime.Presentation
                     glowObject.transform.localScale = Vector3.one * Tuning.BallRadius * 4f;
                     break;
             }
-            return new Shown { Kind = item.Kind, Root = root, Icon = iconObject.transform, Glow = glow };
+            var created = new Shown { Kind = item.Kind, Root = root, Icon = iconObject.transform, Glow = glow };
+            AttachModel(created, item, icon);
+            return created;
+        }
+
+        /// <summary>
+        /// 3D モデル（ItemModels）があれば、絵の代わりに出す（docs/20 10 章）。大きさはモデルのいちばん長い辺が、絵の枠（icon の大きさ 1）の何倍か。
+        /// 飛んでいく物は、絵と同じく icon の回転で進む向き（モデルの上）へ向く。携帯トランポリンは箱に合わせて毎フレーム大きさを決める。
+        /// </summary>
+        private void AttachModel(Shown shown, in WorldObject item, SpriteRenderer icon)
+        {
+            ItemId id;
+            float size;
+            Transform parent = shown.Icon;
+            switch (item.Kind)
+            {
+                case WorldObjectKind.DroppedItem:
+                    id = (ItemId)item.Variant;
+                    size = DroppedModelSize;
+                    break;
+                case WorldObjectKind.ItemShot:
+                    id = ItemId.EnergyShot;
+                    size = 1.3f;
+                    break;
+                case WorldObjectKind.ItemBomb:
+                    id = ItemId.GrappleBomb;
+                    size = 1.2f;
+                    break;
+                case WorldObjectKind.ChainHook:
+                    id = ItemId.ChainHook;
+                    size = 1.1f;
+                    break;
+                case WorldObjectKind.SandBall:
+                    id = ItemId.SandstoneBall;
+                    size = 1f;
+                    break;
+                case WorldObjectKind.Trampoline:
+                    id = ItemId.PocketTrampoline;
+                    size = 1f;
+                    parent = shown.Root.transform;
+                    break;
+                default:
+                    return;
+            }
+            MeshRenderer model = ItemModels.Create(id, parent, size);
+            if (model == null)
+            {
+                return;
+            }
+            shown.Model = model;
+            icon.enabled = false;
+        }
+
+        // 3D モデルの見え方（_Flash: 白く光る 0〜1、_Dissolve: 画面の網目で抜く 0〜1）。
+        private void SetModelLook(Shown shown, float flash, float dissolve)
+        {
+            _modelBlock = _modelBlock ?? new MaterialPropertyBlock();
+            _modelBlock.SetFloat(FlashId, flash);
+            _modelBlock.SetFloat(DissolveId, dissolve);
+            shown.Model.SetPropertyBlock(_modelBlock);
         }
 
         private Sprite SpriteOf(ItemId id)

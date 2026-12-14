@@ -5,7 +5,8 @@ using UnityEngine;
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// アイテムの絵（ユーザーの案の見た目。docs/20_item_plan.md）をコードで描いて作る（仮の絵。本番の絵ができたら差し替える）。
+    /// アイテムの絵（ユーザーの案の見た目。docs/20_item_plan.md）。3D モデルから焼いた絵（Resources/ItemIcons。docs/20 10 章）があればそれを使い、
+    /// なければコードで描いて作る（下の仮の絵）。
     /// アイテムごとに 1 枚を作って使い回す（HideAndDontSave。ゲームを終えるまで残す）。
     /// - ブースター: ダッシュの線（左へ流れる 3 本）が付いた文字（Q 水色・E 緑・R 赤。極は金色の文字と、金の縁の線）。
     /// - 光子の盾: エネルギーでできた水色の盾。マガジンマガジン: 雑誌のような本。グリーンバナナ: 緑のバナナ。ダイアモンドアレイ: ダイアの鉄アレイ。
@@ -16,6 +17,9 @@ namespace Airerage.Runtime.Presentation
     public static partial class ItemIcons
     {
         public const int Size = 64;
+
+        /// <summary>3D モデルから焼いた絵の置き場所（Resources の中）。</summary>
+        public const string BakedFolder = "ItemIcons/";
 
         private static readonly Dictionary<ItemId, Texture2D> Cache = new Dictionary<ItemId, Texture2D>();
 
@@ -33,7 +37,12 @@ namespace Airerage.Runtime.Presentation
             {
                 return texture;
             }
-            texture = Draw(id);
+            // 3D モデルから焼いた絵（エディタの ItemIconBaker。docs/20 10 章）があればそれを、なければコードで描いた絵を使う。
+            texture = Resources.Load<Texture2D>(BakedFolder + id);
+            if (texture == null)
+            {
+                texture = Draw(id);
+            }
             Cache[id] = texture;
             return texture;
         }
