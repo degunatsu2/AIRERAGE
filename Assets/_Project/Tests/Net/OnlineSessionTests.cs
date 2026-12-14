@@ -10,6 +10,7 @@ using Airerage.Core.Physics;
 using Airerage.Core.Rollback;
 using Airerage.Core.Simulation;
 using Airerage.Core.Tests.Support;
+using Airerage.Runtime.Flow;
 using NUnit.Framework;
 
 namespace Airerage.Net.Tests
@@ -85,6 +86,67 @@ namespace Airerage.Net.Tests
                 Vector3 spawn = OnlineSession.SpawnPosition(SpawnBase, p, 3);
                 Assert.That(Vector3.Distance(host.World.GetState(p).Position, spawn), Is.GreaterThan(1f), $"プレイヤー {p} が動いていない");
             }
+        }
+
+        [Test]
+        public void AClientWithAnotherBuild_LeavesBeforeJoining_AndTheRoomStaysOpen()
+        {
+            // 版の照合（docs/23 T10-1）: ホストと指紋が違うクライアントは、Welcome でホストの指紋を見て、参加する前に抜ける。
+            OnlineSession host = Host();
+            OnlineSession other = Join(host);
+            other.LocalFingerprint = "0000000000000000";
+            PumpUntil(() => other.State == OnlineSession.SessionState.Ended);
+            Assert.That(other.VersionMismatch, Is.True);
+            Assert.That(other.LocalPlayer, Is.EqualTo(-1));
+            Assert.That(other.Status, Does.Contain(BuildFingerprint.Short(host.LocalFingerprint)), "ホストの版を出す");
+            PumpUntil(() => host.LobbyPlayerCount == 1);
+
+            // 同じ版の人は今までどおり入れる。
+            OnlineSession same = Join(host);
+            PumpUntil(() => same.LocalPlayer == 1 && host.LobbyPlayerCount == 2);
+            Assert.That(same.VersionMismatch, Is.False);
+            Assert.That(same.State, Is.EqualTo(OnlineSession.SessionState.Lobby));
+        }
+
+        [Test]
+        public void AnOldClientThatSendsNoVersion_IsRefused()
+        {
+            // 前の版のクライアント（Welcome を受けたら Version を送らずに Hello を送る）を、通信路を直接使って装う。
+            OnlineSession host = Host();
+            using (TransportLink old = TransportLink.Connect("127.0.0.1", host.Port))
+            {
+                var events = new List<TransportLink.Event>();
+                bool refused = false;
+                bool helloSent = false;
+                var watch = Stopwatch.StartNew();
+                while (!refused)
+                {
+                    Assert.That(watch.ElapsedMilliseconds, Is.LessThan(TimeoutMs), "断られなかった");
+                    PumpFrames(1);
+                    events.Clear();
+                    old.Update(events);
+                    foreach (TransportLink.Event e in events)
+                    {
+                        if (e.Kind != TransportLink.EventKind.Data)
+                        {
+                            continue;
+                        }
+                        if (NetMessages.KindOf(e.Data) == NetKind.Welcome && !helloSent)
+                        {
+                            helloSent = true;
+                            old.Send(0, NetMessages.Hello("OLD"), reliable: true);
+                        }
+                        else if (NetMessages.KindOf(e.Data) == NetKind.Refused)
+                        {
+                            Assert.That(NetMessages.ReadRefused(e.Data, out string by), Is.EqualTo(RefuseReason.VersionMismatch));
+                            Assert.That(by, Is.EqualTo(host.LocalFingerprint));
+                            refused = true;
+                        }
+                    }
+                    Thread.Sleep(1);
+                }
+            }
+            PumpUntil(() => host.LobbyPlayerCount == 1);
         }
 
         [Test]

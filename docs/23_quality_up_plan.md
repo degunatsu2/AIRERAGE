@@ -164,7 +164,24 @@ flowchart TD
 
 ## 6. 進捗と作ったもの
 
-（作るたびに足す）
+### 6.1 T10-1 版の照合（2026-12-14）
+
+- **指紋** `BuildFingerprint`（`Runtime/Flow`）: 試合の結果に関わるコード（`Scripts/` の `Core`・`Net`・`Runtime/Simulation`・`Runtime/Input`・
+  `Runtime/Data`・`Runtime/Flow`・`Editor/Stages` の .cs）の中身から作る SHA-256 の先頭 16 文字。改行は LF に、BOM は除いてから作るので、
+  Windows の checkout の改行では変わらない。画面のコード（`Runtime/UI` など）は入れない（見た目の直しでは版が変わらない）。
+  - エディタではその場でソースから作る（Multiplayer Play Mode の仮想のプレイヤーも同じ値）。ビルドでは、ビルドの前にエディタの
+    `BuildFingerprintWriter` が作って `Resources/Generated/BuildFingerprint.txt` に置いた値を読み、ビルドの後に消す（Git には入れない）。
+    指紋のないビルド（ビルダーを通らない作り方）は、どの版ともつながらない。
+- **接続の最初の照合**（`OnlineSession`・`NetMessages`）:
+  - ホストの `Welcome` にホストの指紋を付ける。クライアントは自分と違えば、参加する前に抜けて「ゲームのバージョンが違います（ホスト: xxxxxxxx、
+    あなた: yyyyyyyy）。全員が同じ版に更新してください」を出す（前の版のホストは指紋を付けないので「前の版」と出す）。
+  - クライアントは `Hello` の前に新しいメッセージ `Version`（`NetKind` 18）で自分の指紋を送る。ホストは違えば `Refused`（理由
+    `VersionMismatch` とホストの指紋）で断る。`Version` を送らずに `Hello` を送ってきた人（前の版のクライアント）も断る。
+  - `Refused` に理由の 1 バイトを足した（前の版の理由のない `Refused` は満員とみなす）。断られた後の「接続が切れました」で理由の表示を
+    上書きしないようにした。
+- テスト: `BuildFingerprintTests`（改行・BOM・画面のコードで変わらず、シミュレーションのコードとファイルの名前で変わる。エディタの値はソースの値）、
+  `NetMessagesTests.VersionMessages_RoundTrip_AndOldMessagesStillRead`、`OnlineSessionTests.AClientWithAnotherBuild_LeavesBeforeJoining_AndTheRoomStaysOpen`・
+  `AnOldClientThatSendsNoVersion_IsRefused`（通信路を直接使って前の版のクライアントを装う）。
 
 ## 7. 出典（全体）
 
@@ -176,4 +193,10 @@ flowchart TD
 
 ## 8. 確認の手順
 
-（作るたびに章を足す）
+### 8.1 版の照合（T10-1）
+
+1. 同じコミットから作ったビルド（または同じコミットのエディタと Multiplayer Play Mode）で、今までどおりネットワーク対戦に入れるか。
+2. 片方だけ古いビルド（itch のアプリで更新していない友達など）でつなぐと、参加する前に「ゲームのバージョンが違います（ホスト: …、あなた: …）」と
+   出て、待機所に入らないか。ホストの待機所に、その人が残らないか。
+3. エディタのホストと、同じコミットから作った友達のビルドがつながるか（エディタはソースから、ビルドはビルドの前に作った指紋を使う。同じソースなら
+   同じ値になるはず。つながらないときは、両方の画面に出る 8 文字を教えてほしい）。

@@ -71,3 +71,7 @@ Thumbs.db
 
 # Blender のスクリプト（tools/items など）が作る Python のキャッシュ
 __pycache__/
+
+# ビルドの前に作るシミュレーションの版の指紋（docs/23 T10-1。BuildFingerprintWriter）
+/Assets/_Project/Resources/Generated/
+/Assets/_Project/Resources/Generated.meta

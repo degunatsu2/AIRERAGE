@@ -5,6 +5,7 @@
         "Airerage.Core",
         "Airerage.Core.Tests",
         "Airerage.Net",
+        "Airerage.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Unity.Networking.Transport"

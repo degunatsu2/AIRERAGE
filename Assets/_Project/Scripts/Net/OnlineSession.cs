@@ -10,6 +10,7 @@ using Airerage.Core.Simulation;
 using Unity.Networking.Transport.Relay;
 using UnityEngine;
 using NVector3 = System.Numerics.Vector3;
+using Airerage.Runtime.Flow;
 using Airerage.Runtime.Settings;
 
 namespace Airerage.Net
@@ -115,6 +116,8 @@ namespace Airerage.Net
         private LobbyItems _clientItems = LobbyItems.Default;
         private readonly Airerage.Core.Items.ItemId[][] _lobbyStartItems = new Airerage.Core.Items.ItemId[MaxPlayers][];
         private readonly bool[] _lobbyItemSelecting = new bool[MaxPlayers];
+        // ホスト: その人の版の指紋（Version のメッセージ）が自分と同じと確かめたか（docs/23 T10-1）。
+        private readonly bool[] _versionOk = new bool[MaxPlayers];
         private Airerage.Core.Items.ItemId[] _localStartItems = new Airerage.Core.Items.ItemId[0];
         private bool _localItemSelecting;
 
@@ -225,6 +228,15 @@ namespace Airerage.Net
         /// </summary>
         public int HostSlot => IsHost ? _hostSlot : _clientHostSlot;
         public SessionState State { get; private set; }
+
+        /// <summary>
+        /// 自分のビルドのシミュレーションの版の指紋（docs/23 T10-1。初めは BuildFingerprint.Value）。ホストとクライアントで違えば、つながる前に
+        /// 断る。テストでは違う版を装うために変える（接続のメッセージが届く前に）。
+        /// </summary>
+        public string LocalFingerprint { get; set; } = BuildFingerprint.Value;
+
+        /// <summary>クライアント: ホストと版が違うので抜けたか（State は Ended。Status に両方の版）。</summary>
+        public bool VersionMismatch { get; private set; }
 
         /// <summary>自分のプレイヤーの番号（クライアントは Welcome が届くまで -1）。</summary>
         public int LocalPlayer { get; private set; } = -1;
@@ -1262,6 +1274,7 @@ namespace Airerage.Net
             var announced = (bool[])_lateAnnounced.Clone();
             var startItems = (Airerage.Core.Items.ItemId[][])_lobbyStartItems.Clone();
             var selecting = (bool[])_lobbyItemSelecting.Clone();
+            var versions = (bool[])_versionOk.Clone();
             int hostFrom = _hostSlot;
             for (int next = 0; next < MaxPlayers; next++)
             {
@@ -1278,13 +1291,14 @@ namespace Airerage.Net
                 _lateAnnounced[next] = filled && announced[from];
                 _lobbyStartItems[next] = filled ? startItems[from] : null;
                 _lobbyItemSelecting[next] = filled && selecting[from];
+                _versionOk[next] = filled && versions[from];
                 if (filled && from == hostFrom)
                 {
                     _hostSlot = next;
                 }
                 else if (filled && from != next)
                 {
-                    _link.Send(_playerPeer[next], NetMessages.Welcome(next), reliable: true);
+                    _link.Send(_playerPeer[next], NetMessages.Welcome(next, LocalFingerprint), reliable: true);
                 }
             }
             LocalPlayer = _hostSlot;
@@ -2042,23 +2056,37 @@ namespace Airerage.Net
                     _lateAnnounced[player] = false;
                     _lobbyStartItems[player] = null;
                     _lobbyItemSelecting[player] = false;
+                    _versionOk[player] = false;
                     // 途中から入った人は、観戦の列に入れる（2026-11-03 のユーザーの要望。待機所に戻ってから、見出しを選んで参加する）。
                     _lobbySpectators[player] = late;
                     if (_teamMode && !late)
                     {
                         _lobbyTeams[player] = SmallestTeam();
                     }
-                    _link.Send(e.Peer, NetMessages.Welcome(player), reliable: true);
+                    _link.Send(e.Peer, NetMessages.Welcome(player, LocalFingerprint), reliable: true);
                     Status = PlayersLabel();
                     BroadcastLobby();
                     break;
 
                 case TransportLink.EventKind.Disconnected:
+                    ReleasePeer(e.Peer);
+                    break;
+
+                case TransportLink.EventKind.Data:
+                    HandleHostData(e);
+                    break;
+            }
+        }
+
+        // ホスト: 接続 peer の人が抜けた（接続が切れたか、版が違うので断った）。その人の席を空け、試合中なら外して続ける。
+        private void ReleasePeer(int peer)
+        {
                     for (int p = 0; p < MaxPlayers; p++)
                     {
-                        if (_playerPeer[p] == e.Peer)
+                        if (_playerPeer[p] == peer)
                         {
                             _playerPeer[p] = -1;
+                            _versionOk[p] = false;
                             _lobbyNames[p] = string.Empty;
                             _lobbyCharacters[p] = 0;
                             _lobbyStagePools[p] = ulong.MaxValue;
@@ -2091,12 +2119,16 @@ namespace Airerage.Net
                             }
                         }
                     }
-                    break;
+        }
 
-                case TransportLink.EventKind.Data:
-                    HandleHostData(e);
-                    break;
-            }
+        // ホスト: 版の違う人（指紋が違うか、指紋を送らずに Hello を送ってきた前の版の人）を、理由とホストの指紋をつけて断る。
+        private void RefuseVersion(int peer, int player, string theirs)
+        {
+            Debug.LogWarning($"OnlineSession: プレイヤー {player + 1} の版が違うので断りました（ホスト {BuildFingerprint.Short(LocalFingerprint)}、"
+                + $"相手 {BuildFingerprint.Short(theirs)}）");
+            _link.Send(peer, NetMessages.Refused(RefuseReason.VersionMismatch, LocalFingerprint), reliable: true);
+            _link.Disconnect(peer);
+            ReleasePeer(peer);
         }
 
         private void HandleHostData(TransportLink.Event e)
@@ -2132,8 +2164,30 @@ namespace Airerage.Net
                     }
                     break;
 
+                case NetKind.Version:
+                    int versioned = PlayerOfPeer(e.Peer);
+                    if (versioned >= 0)
+                    {
+                        string theirs = NetMessages.ReadVersion(e.Data);
+                        if (theirs == LocalFingerprint)
+                        {
+                            _versionOk[versioned] = true;
+                        }
+                        else
+                        {
+                            RefuseVersion(e.Peer, versioned, theirs);
+                        }
+                    }
+                    break;
+
                 case NetKind.Hello:
                     int sender = PlayerOfPeer(e.Peer);
+                    if (sender >= 0 && !_versionOk[sender])
+                    {
+                        // 指紋を送らない前の版の人（今の版は Hello の前に Version を送る。確実に届ける経路は順番どおりに届く）。
+                        RefuseVersion(e.Peer, sender, string.Empty);
+                        break;
+                    }
                     if (sender >= 0)
                     {
                         _lobbyNames[sender] = SanitizeName(NetMessages.ReadHello(e.Data));
@@ -2246,6 +2300,11 @@ namespace Airerage.Net
                     break;
 
                 case TransportLink.EventKind.Disconnected:
+                    if (State == SessionState.Ended)
+                    {
+                        // 断られた・版が違うので抜けた（その理由の表示を残す）。
+                        break;
+                    }
                     State = SessionState.Ended;
                     Status = Loc.T("Disconnected from the host", "ホストとの接続が切れました");
                     break;
@@ -2254,8 +2313,17 @@ namespace Airerage.Net
                     switch (NetMessages.KindOf(e.Data))
                     {
                         case NetKind.Welcome:
-                            LocalPlayer = NetMessages.ReadWelcome(e.Data);
+                            int welcomed = NetMessages.ReadWelcome(e.Data, out string hostFingerprint);
+                            if (hostFingerprint != LocalFingerprint)
+                            {
+                                // ホストの版が違う（前の版のホストは指紋を付けない）。試合の途中でずれないように、つながる前に抜ける（docs/23 T10-1）。
+                                LeaveForVersion(hostFingerprint);
+                                break;
+                            }
+                            LocalPlayer = welcomed;
                             State = SessionState.Lobby;
+                            // 版の指紋を Hello の前に送る（ホストが照らし合わせる）。
+                            _link.Send(0, NetMessages.Version(LocalFingerprint), reliable: true);
                             // 名前がなくても送る（途中から入ったとき、ホストがこれを受けて全員に知らせる）。
                             _link.Send(0, NetMessages.Hello(_localName), reliable: true);
                             if (_localCharacter != 0)
@@ -2300,6 +2368,11 @@ namespace Airerage.Net
                             }
                             break;
                         case NetKind.Refused:
+                            if (NetMessages.ReadRefused(e.Data, out string refusedBy) == RefuseReason.VersionMismatch)
+                            {
+                                LeaveForVersion(refusedBy);
+                                break;
+                            }
                             State = SessionState.Ended;
                             Status = Loc.T("The host refused (the room is full)", "ホストに断られました（満員）");
                             break;
@@ -2449,6 +2522,19 @@ namespace Airerage.Net
             _departFrom[player] = fromTick;
             _departed[player] = true;
             Status = Loc.T($"Player {player + 1} left. The match goes on", $"プレイヤー {player + 1} が抜けました。試合は続きます");
+        }
+
+        // クライアント: ホストと版が違うので抜ける（どちらの版かを出す。hostFingerprint が空ならホストが前の版）。
+        private void LeaveForVersion(string hostFingerprint)
+        {
+            VersionMismatch = true;
+            State = SessionState.Ended;
+            string host = string.IsNullOrEmpty(hostFingerprint) ? Loc.T("older", "前の版") : BuildFingerprint.Short(hostFingerprint);
+            string mine = BuildFingerprint.Short(LocalFingerprint);
+            Status = Loc.T($"Version mismatch (host: {host}, you: {mine}). Everyone needs the same build: update the game",
+                $"ゲームのバージョンが違います（ホスト: {host}、あなた: {mine}）。全員が同じ版に更新してください");
+            Debug.LogWarning($"OnlineSession: ホストと版が違うので抜けます（ホスト {host}、自分 {mine}）");
+            _link.Disconnect(0);
         }
 
         private void DisconnectAll()

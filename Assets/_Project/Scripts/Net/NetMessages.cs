@@ -77,6 +77,22 @@ namespace Airerage.Net
         /// （最大 3 つ。ItemId。ユーザーの要望、2026-11-05。docs/20_item_plan.md）。変えるたびに送る。
         /// </summary>
         Items = 17,
+
+        /// <summary>
+        /// クライアント → ホスト: 自分のビルドのシミュレーションの版の指紋（BuildFingerprint。docs/23 T10-1）。Welcome を受けたらすぐ、Hello の
+        /// 前に送る。ホストは自分の指紋と違えば断る（Refused の理由 VersionMismatch）。これを送らずに Hello を送ってきた人（前の版）も断る。
+        /// </summary>
+        Version = 18,
+    }
+
+    /// <summary>ホストが参加を断った理由（Refused のメッセージの 2 バイト目。前の版の Refused は理由なしで、満員とみなす）。</summary>
+    public enum RefuseReason : byte
+    {
+        /// <summary>満員か、受け付けていない段階。</summary>
+        Full = 0,
+
+        /// <summary>シミュレーションの版（BuildFingerprint）が違う。ホストの指紋つき。</summary>
+        VersionMismatch = 1,
     }
 
     /// <summary>
@@ -228,20 +244,64 @@ namespace Airerage.Net
             return (NetKind)data[0];
         }
 
-        public static byte[] Welcome(int player)
+        /// <summary>あなたの番号と、ホストのビルドの指紋（docs/23 T10-1。前の版のホストは指紋を付けない）。</summary>
+        public static byte[] Welcome(int player, string hostFingerprint = "")
         {
-            return new[] { (byte)NetKind.Welcome, (byte)player };
+            return WithText(new[] { (byte)NetKind.Welcome, (byte)player }, hostFingerprint);
         }
 
         public static int ReadWelcome(byte[] data)
         {
+            return ReadWelcome(data, out _);
+        }
+
+        /// <param name="hostFingerprint">ホストのビルドの指紋（前の版のホストなら空）。</param>
+        public static int ReadWelcome(byte[] data, out string hostFingerprint)
+        {
             Expect(data, NetKind.Welcome, 2);
+            hostFingerprint = Encoding.UTF8.GetString(data, 2, data.Length - 2);
             return data[1];
         }
 
-        public static byte[] Refused()
+        /// <summary>参加を断る（理由と、版が違うときはホストの指紋）。</summary>
+        public static byte[] Refused(RefuseReason reason = RefuseReason.Full, string hostFingerprint = "")
         {
-            return new[] { (byte)NetKind.Refused };
+            return WithText(new[] { (byte)NetKind.Refused, (byte)reason }, hostFingerprint);
+        }
+
+        /// <summary>断られた理由（前の版のホストの、理由のない Refused は Full）。</summary>
+        public static RefuseReason ReadRefused(byte[] data, out string hostFingerprint)
+        {
+            Expect(data, NetKind.Refused, 1);
+            if (data.Length < 2)
+            {
+                hostFingerprint = string.Empty;
+                return RefuseReason.Full;
+            }
+            hostFingerprint = Encoding.UTF8.GetString(data, 2, data.Length - 2);
+            return data[1] == (byte)RefuseReason.VersionMismatch ? RefuseReason.VersionMismatch : RefuseReason.Full;
+        }
+
+        /// <summary>自分のビルドの指紋（クライアント → ホスト）。</summary>
+        public static byte[] Version(string fingerprint)
+        {
+            return WithText(new[] { (byte)NetKind.Version }, fingerprint);
+        }
+
+        public static string ReadVersion(byte[] data)
+        {
+            Expect(data, NetKind.Version, 1);
+            return Encoding.UTF8.GetString(data, 1, data.Length - 1);
+        }
+
+        // head の後に text の UTF-8 を付ける。
+        private static byte[] WithText(byte[] head, string text)
+        {
+            byte[] body = Encoding.UTF8.GetBytes(text ?? string.Empty);
+            var data = new byte[head.Length + body.Length];
+            Array.Copy(head, data, head.Length);
+            Array.Copy(body, 0, data, head.Length, body.Length);
+            return data;
         }
 
         /// <summary>プレイヤーネーム（UTF-8）。</summary>

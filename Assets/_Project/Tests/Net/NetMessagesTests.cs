@@ -16,6 +16,27 @@ namespace Airerage.Net.Tests
         }
 
         [Test]
+        public void VersionMessages_RoundTrip_AndOldMessagesStillRead()
+        {
+            // 版の照合（docs/23 T10-1）: Welcome にホストの指紋、Refused に理由とホストの指紋、Version に自分の指紋。
+            Assert.That(NetMessages.ReadWelcome(NetMessages.Welcome(2, "abc123"), out string host), Is.EqualTo(2));
+            Assert.That(host, Is.EqualTo("abc123"));
+            Assert.That(NetMessages.ReadWelcome(new[] { (byte)NetKind.Welcome, (byte)5 }, out string old), Is.EqualTo(5));
+            Assert.That(old, Is.Empty, "前の版のホストの Welcome は指紋なし");
+
+            Assert.That(NetMessages.ReadRefused(NetMessages.Refused(RefuseReason.VersionMismatch, "ff00"), out string by),
+                Is.EqualTo(RefuseReason.VersionMismatch));
+            Assert.That(by, Is.EqualTo("ff00"));
+            Assert.That(NetMessages.ReadRefused(NetMessages.Refused(), out _), Is.EqualTo(RefuseReason.Full));
+            Assert.That(NetMessages.ReadRefused(new[] { (byte)NetKind.Refused }, out _), Is.EqualTo(RefuseReason.Full), "前の版の Refused は満員");
+
+            byte[] version = NetMessages.Version("0123456789abcdef");
+            Assert.That(NetMessages.KindOf(version), Is.EqualTo(NetKind.Version));
+            Assert.That(NetMessages.ReadVersion(version), Is.EqualTo("0123456789abcdef"));
+            Assert.Throws<FormatException>(() => NetMessages.ReadVersion(NetMessages.Hello("x")));
+        }
+
+        [Test]
         public void Start_RoundTripsCountAndConfig()
         {
             byte[] data = NetMessages.Start(4, 7, "{\"a\":\"ワイヤー\"}");
