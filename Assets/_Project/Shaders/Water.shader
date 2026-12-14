@@ -2,7 +2,8 @@
 // _Mode 0（水の断面。キャラクターの手前の縦の面）: 揺れる水面の線と白い泡の線、すぐ下の明るい帯、浅い所の明るい青緑から深い所の
 //   紺へのグラデーション、水面の近くで揺らめく光の網（コースティクス）、斜めに差し込む光の筋、漂う細かい粒。水面より上は描かない。
 // _Mode 1（水面。上から見える面）: 2 つの向きへ流れるさざ波から面の向きを作り、見る角度で空の色を映し（フレネル）、太陽のきらめきと
-//   ところどころの白波。横の面（箱の側面）は深い色。
+//   ところどころの白波。横の面（箱の側面）は深い色。_SurfaceWave が 1 なら、水面の高さ（_SurfaceY）の頂点を断面の水面の線と
+//   同じ波（WaveAt）で上下させる（2026-12-14 の要望: 断面だけ波打って水面が平らだと、角に隙間が見える。横に細かく分けた板と使う）。
 // 半透明か不透明かは材質ごとに _SrcBlend・_DstBlend・_ZWrite で決める（StageSceneBuilder・StageDressing）。
 Shader "Airerage/Water"
 {
@@ -24,6 +25,7 @@ Shader "Airerage/Water"
         _HorizonColor ("Reflected horizon", Color) = (0.85, 0.9, 0.96, 1)
         _Glint ("Sun glints", Range(0, 4)) = 1
         _RippleScale ("Ripple scale (per meter)", Float) = 0.35
+        _SurfaceWave ("Surface follows the waves (1 = on)", Float) = 0
         [HideInInspector] _SrcBlend ("Src blend", Float) = 5
         [HideInInspector] _DstBlend ("Dst blend", Float) = 10
         [HideInInspector] _ZWrite ("Z write", Float) = 0
@@ -65,6 +67,7 @@ Shader "Airerage/Water"
                 half4 _HorizonColor;
                 half _Glint;
                 float _RippleScale;
+                float _SurfaceWave;
                 float _SrcBlend;
                 float _DstBlend;
                 float _ZWrite;
@@ -139,11 +142,16 @@ Shader "Airerage/Water"
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionCS = position.positionCS;
-                output.positionWS = position.positionWS;
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                // 水面の頂点を、断面の水面の線と同じ波で上下させる（角に隙間を出さない）。
+                if (_Mode > 0.5 && _SurfaceWave > 0.5 && abs(positionWS.y - _SurfaceY) < 0.05)
+                {
+                    positionWS.y += WaveAt(positionWS.x, _Time.y);
+                }
+                output.positionCS = TransformWorldToHClip(positionWS);
+                output.positionWS = positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.fogFactor = ComputeFogFactor(position.positionCS.z);
+                output.fogFactor = ComputeFogFactor(output.positionCS.z);
                 return output;
             }
 

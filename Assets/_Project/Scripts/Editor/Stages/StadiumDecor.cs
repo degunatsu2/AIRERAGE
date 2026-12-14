@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Airerage.Runtime.Presentation;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -129,6 +131,7 @@ namespace Airerage.Editor.Stages
             Place(steel, decor, root, "StadiumSteelwork", parts);
             Place(board, decor, root, "StadiumScoreboard", parts);
             round.Place(Stage, "StadiumRoundParts", root, parts);
+            ScoreboardPanel(decor, root);
             return fans;
         }
 
@@ -674,21 +677,7 @@ namespace Airerage.Editor.Stages
             // 大会の名前（黄色）と区切りの線。
             DotText(b, LedAmber, new Vector3(-((13 * 6 - 1) * 0.075f) * 0.5f, 32.0f, Face), right, outward, 0.075f, "STORM STADIUM");
             Box(b, -7.5f, 7.5f, 31.86f, 31.9f, Face - 0.008f, Face, LedCyan);
-            // 左: 種目と決勝、順位・国・記録の表（1 位の行は青く光る帯）。
-            DotText(b, LedWhite, new Vector3(-7.45f, 31.3f, Face), right, outward, 0.055f, "110M HURDLES");
-            DotText(b, LedAmber, new Vector3(-3.2f, 31.3f, Face), right, outward, 0.055f, "FINAL");
-            Box(b, -7.55f, -1.4f, 30.55f, 31.12f, Face - 0.004f, Face, LedBlueDim);
-            (string rank, int part, string nation, string time)[] rows =
-            {
-                ("1", LedGold, "JPN", "12.97"), ("2", LedSilver, "USA", "13.04"), ("3", LedBronze, "JAM", "13.11"), ("4", LedWhite, "FRA", "13.20"),
-            };
-            for (int i = 0; i < rows.Length; i++)
-            {
-                float y = 30.65f - i * 0.6f;
-                DotText(b, rows[i].part, new Vector3(-7.45f, y, Face), right, outward, 0.055f, rows[i].rank);
-                DotText(b, LedWhite, new Vector3(-6.8f, y, Face), right, outward, 0.055f, rows[i].nation);
-                DotText(b, LedAmber, new Vector3(-3.2f, y, Face), right, outward, 0.055f, rows[i].time);
-            }
+            // 左: 順位の表は LED の面（ScoreboardPanel。試合中は各プレイヤーの順位と確定コイン、試合がないときは大会の記録の表）。
             // 右: 中継の画面（空・観客席・芝生・トラックとレーンの線・ハードルを越える選手）と LIVE の札。
             const float VX0 = 0.4f;
             const float VX1 = 7.45f;
@@ -754,6 +743,79 @@ namespace Airerage.Editor.Stages
             }
         }
 
+        // 得点板の左の LED の表（2026-12-14 のユーザーの要望: 電光掲示板に各プレイヤーの今の順位とバンクコインの今の数）。面は
+        // Airerage/LedMatrix の板（LED 1 つ = 絵の 1 画素）で、試合中は StadiumScoreboardView が試合の状態から描き直す。試合がない
+        // ときの大会の記録の表は絵に焼いて材質に入れておく（メニューの背景と、エディタの撮影でも見える）。前の焼き込みの表
+        // （「110M HURDLES FINAL」と 4 行の国と記録）の場所に置く。
+        private const float LedPanelLeft = -7.65f;
+        private const float LedPanelBottom = 28.36f;
+        private const float LedPitch = 0.039f;
+        private const string LedAttractPath = "Assets/_Project/Textures/Procedural/StadiumScoreboardAttract.png";
+
+        private static void ScoreboardPanel(StageDecor decor, Transform root)
+        {
+            Texture2D attract = WriteLedImage(LedAttractPath, StadiumScoreboardView.RenderAttract());
+            Material material = SandboxWireSceneBuilder.LoadOrCreateShaderMaterial("StadiumScoreboardLed", "Airerage/LedMatrix", m =>
+            {
+                m.SetTexture("_MainTex", attract);
+                m.SetVector("_Grid", new Vector4(StadiumScoreboardView.Columns, StadiumScoreboardView.Rows, 0f, 0f));
+                m.SetFloat("_Intensity", 2.4f);
+                m.SetFloat("_DotSize", 0.78f);
+            }, decor.Folder);
+            GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(panel.GetComponent<Collider>());
+            panel.name = "ScoreboardLedPanel";
+            panel.transform.SetParent(root, false);
+            float width = StadiumScoreboardView.Columns * LedPitch;
+            float height = StadiumScoreboardView.Rows * LedPitch;
+            panel.transform.position = new Vector3(LedPanelLeft + width * 0.5f, LedPanelBottom + height * 0.5f, -1.974f);
+            panel.transform.localScale = new Vector3(width, height, 1f);
+            var renderer = panel.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            panel.AddComponent<StadiumScoreboardView>().Configure(renderer);
+        }
+
+        // LED の色の絵を PNG に書いて取り込む（点で拾う・縮小しない・圧縮しない）。中身が同じなら書き直さない。
+        private static Texture2D WriteLedImage(string path, Color32[] pixels)
+        {
+            var image = new Texture2D(StadiumScoreboardView.Columns, StadiumScoreboardView.Rows, TextureFormat.RGBA32, false);
+            byte[] png;
+            try
+            {
+                image.SetPixels32(pixels);
+                image.Apply(false);
+                png = image.EncodeToPNG();
+            }
+            finally
+            {
+                Object.DestroyImmediate(image);
+            }
+            if (!System.IO.File.Exists(path) || !System.Linq.Enumerable.SequenceEqual(System.IO.File.ReadAllBytes(path), png))
+            {
+                System.IO.File.WriteAllBytes(path, png);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            }
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer == null)
+            {
+                throw new InvalidOperationException($"得点板の LED の絵を取り込めない: {path}");
+            }
+            if (importer.filterMode != FilterMode.Point || importer.mipmapEnabled || importer.textureCompression != TextureImporterCompression.Uncompressed
+                || importer.npotScale != TextureImporterNPOTScale.None || importer.wrapMode != TextureWrapMode.Clamp || !importer.sRGBTexture)
+            {
+                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = false;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.sRGBTexture = true;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
         // 4 本の主材と水平材・斜めの材の格子の塔（0.8m 角）。
         private static void LatticeTower(TerrainSculpt.BoxBatch b, float x, float z, float y0, float y1)
         {
@@ -790,39 +852,7 @@ namespace Airerage.Editor.Stages
 
         // ---- 字 ----
 
-        // 5×7 の LED の点の字（得点板とリボンボード）。上の行から。
-        private static readonly Dictionary<char, string[]> Font = new Dictionary<char, string[]>
-        {
-            { '0', new[] { " ### ", "#   #", "#  ##", "# # #", "##  #", "#   #", " ### " } },
-            { '1', new[] { "  #  ", " ##  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### " } },
-            { '2', new[] { " ### ", "#   #", "    #", "   # ", "  #  ", " #   ", "#####" } },
-            { '3', new[] { "#####", "   # ", "  #  ", "   # ", "    #", "#   #", " ### " } },
-            { '4', new[] { "   # ", "  ## ", " # # ", "#  # ", "#####", "   # ", "   # " } },
-            { '5', new[] { "#####", "#    ", "#### ", "    #", "    #", "#   #", " ### " } },
-            { '6', new[] { "  ## ", " #   ", "#    ", "#### ", "#   #", "#   #", " ### " } },
-            { '7', new[] { "#####", "    #", "   # ", "  #  ", " #   ", " #   ", " #   " } },
-            { '8', new[] { " ### ", "#   #", "#   #", " ### ", "#   #", "#   #", " ### " } },
-            { '9', new[] { " ### ", "#   #", "#   #", " ####", "    #", "   # ", " ##  " } },
-            { 'A', new[] { " ### ", "#   #", "#   #", "#####", "#   #", "#   #", "#   #" } },
-            { 'D', new[] { "###  ", "#  # ", "#   #", "#   #", "#   #", "#  # ", "###  " } },
-            { 'E', new[] { "#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#####" } },
-            { 'F', new[] { "#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#    " } },
-            { 'G', new[] { " ### ", "#   #", "#    ", "# ###", "#   #", "#   #", " ####" } },
-            { 'H', new[] { "#   #", "#   #", "#   #", "#####", "#   #", "#   #", "#   #" } },
-            { 'I', new[] { " ### ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### " } },
-            { 'J', new[] { "  ###", "   # ", "   # ", "   # ", "   # ", "#  # ", " ##  " } },
-            { 'L', new[] { "#    ", "#    ", "#    ", "#    ", "#    ", "#    ", "#####" } },
-            { 'M', new[] { "#   #", "## ##", "# # #", "# # #", "#   #", "#   #", "#   #" } },
-            { 'N', new[] { "#   #", "#   #", "##  #", "# # #", "#  ##", "#   #", "#   #" } },
-            { 'O', new[] { " ### ", "#   #", "#   #", "#   #", "#   #", "#   #", " ### " } },
-            { 'P', new[] { "#### ", "#   #", "#   #", "#### ", "#    ", "#    ", "#    " } },
-            { 'R', new[] { "#### ", "#   #", "#   #", "#### ", "# #  ", "#  # ", "#   #" } },
-            { 'S', new[] { " ####", "#    ", "#    ", " ### ", "    #", "    #", "#### " } },
-            { 'T', new[] { "#####", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  " } },
-            { 'U', new[] { "#   #", "#   #", "#   #", "#   #", "#   #", "#   #", " ### " } },
-            { 'V', new[] { "#   #", "#   #", "#   #", "#   #", "#   #", " # # ", "  #  " } },
-            { '.', new[] { "     ", "     ", "     ", "     ", "     ", " ##  ", " ##  " } },
-        };
+        // 5×7 の LED の点の字は LedFont（試合中に描き直す得点板 StadiumScoreboardView と同じ字）。
 
         // 点の字を面に並べる（origin は 1 文字目の左下、right は読む向き、outward は面の外。点は面から少し出る）。
         private static void DotText(TerrainSculpt.BoxBatch b, int part, Vector3 origin, Vector3 right, Vector3 outward, float pitch, string text)
@@ -831,7 +861,7 @@ namespace Airerage.Editor.Stages
             float dot = pitch * 0.78f;
             for (int i = 0; i < text.Length; i++)
             {
-                if (!Font.TryGetValue(text[i], out string[] glyph))
+                if (!LedFont.TryGet(text[i], out string[] glyph))
                 {
                     if (text[i] != ' ')
                     {

@@ -63,6 +63,27 @@ namespace Airerage.PlayMode.Tests
         }
 
         [UnityTest]
+        public IEnumerator Stadium_Scoreboard_ShowsEachPlayersRankAndBank()
+        {
+            // 得点板の左の LED の表（2026-12-14 の要望）: 試合中は全員の行（順位・名前・確定コイン）。確定コインが増えると数え上げ、
+            // 最も多い人の行は青い帯で 1 位の金の字。
+            yield return StartTraining("Stage_Stadium");
+            var runner = UnityEngine.Object.FindFirstObjectByType<SimulationRunner>();
+            StadiumScoreboardView board = UnityEngine.Object.FindFirstObjectByType<StadiumScoreboardView>();
+            Assert.That(board, Is.Not.Null, "得点板の LED の表がない");
+            yield return WaitFor(() => board.ShowingMatch, 2f, "試合中なのに大会の記録の表のまま");
+            Assert.That(board.Lines.Count, Is.EqualTo(((ISimulationFeed)runner).CharacterCount), "全員の行がない");
+            CharacterState state = runner.PlayerState;
+            state.Coins.Banked = 345;
+            runner.SetPlayerState(state);
+            yield return WaitFor(() => board.Lines.Count > 0 && board.Lines[0].Value == "345", 2f, "確定コインが表に出ない");
+            StadiumScoreboardView.Line top = board.Lines[0];
+            Assert.That(top.Rank, Is.EqualTo("1"), "確定コインが最も多い人が 1 位でない");
+            Assert.That(top.RankColor, Is.EqualTo(StadiumScoreboardView.Gold), "1 位の字が金でない");
+            Assert.That(top.Band, Is.True, "1 位の行に帯がない");
+        }
+
+        [UnityTest]
         public IEnumerator Manor_DemonHand_GripsAndSucksYouIn_ThenYouAppearInThePrison()
         {
             yield return StartTraining("Stage_Manor");

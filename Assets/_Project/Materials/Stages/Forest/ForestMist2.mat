@@ -28,6 +28,7 @@ Material:
     - _BottomFade: 0.05
     - _Density: 0.42
     - _EdgeFade: 0.08
+    - _Fill: 0
     - _NoiseScale: 0.04
     - _Seed: 12
     - _TopFade: 0.8

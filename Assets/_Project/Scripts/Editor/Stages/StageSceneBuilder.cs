@@ -820,9 +820,15 @@ namespace Airerage.Editor.Stages
                     // 水面の線の揺れの分だけ上まで（シェーダーが水面より上を描かない）。
                     GameObject front = decor.Quad("Front", parent, new Vector3(0f, size.y * 0.5f - depth * 0.5f + 0.3f, frontZ), new Vector2(size.x, depth + 0.6f),
                         decor.Water($"Water{zone.Name}", shallow, deep, true, surfaceY, false));
+                    Material surfaceMaterial = decor.Water($"Water{zone.Name}Surface", shallow, deep, false, surfaceY, false);
                     GameObject surface = decor.Quad("Surface", parent, new Vector3(0f, size.y * 0.5f, (surfaceNear + surfaceFar) * 0.5f),
-                        new Vector2(size.x, surfaceFar - surfaceNear), decor.Water($"Water{zone.Name}Surface", shallow, deep, false, surfaceY, false));
+                        new Vector2(size.x, surfaceFar - surfaceNear), surfaceMaterial);
                     surface.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    // 水面も手前の面の水面の線と同じ波で上下させる（2026-12-14 の要望: 屋敷の池で、手前の面だけ波打ち、平らな水面との角に
+                    // 隙間が見えた）。板は横に細かく分けた網（WaterSurfaceStrip）、上下はシェーダー（Airerage/Water の _SurfaceWave）。
+                    surface.GetComponent<MeshFilter>().sharedMesh = WaterSurfaceStrip();
+                    surfaceMaterial.SetFloat("_SurfaceWave", 1f);
+                    EditorUtility.SetDirty(surfaceMaterial);
                     return front;
                 }
                 case StageZoneKind.Blizzard:
@@ -2808,6 +2814,46 @@ namespace Airerage.Editor.Stages
         {
             color.a = alpha;
             return color;
+        }
+
+        /// <summary>水面の板を横に分ける数（幅 1 の板。100m の水でも 0.3m おき。波の短い成分〈約 2.3m〉を 7 点以上で描く）。</summary>
+        internal const int WaterStripSegments = 320;
+
+        /// <summary>
+        /// 水面の網: Unity の板（Quad）と同じ形（xy の 1 × 1、面は −z 向き）を、横に WaterStripSegments 本に分けたもの。シェーダーが
+        /// 頂点を波で上下させるので、境界の箱に波の分の厚みを持たせる（板の奥行き z が水面の上下になる）。
+        /// </summary>
+        internal static Mesh WaterSurfaceStrip()
+        {
+            Mesh mesh = TerrainSculpt.LoadOrCreateMesh("Shared", "WaterSurfaceStrip");
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            for (int i = 0; i <= WaterStripSegments; i++)
+            {
+                float u = i / (float)WaterStripSegments;
+                foreach (float v in new[] { 0f, 1f })
+                {
+                    vertices.Add(new Vector3(u - 0.5f, v - 0.5f, 0f));
+                    normals.Add(Vector3.back);
+                    uvs.Add(new Vector2(u, v));
+                }
+                if (i > 0)
+                {
+                    int a = (i - 1) * 2;
+                    // Unity の板と同じ巻き方（−z から見て表）。
+                    triangles.AddRange(new[] { a, a + 1, a + 3, a, a + 3, a + 2 });
+                }
+            }
+            mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(1f, 1f, 1f));
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
     }
 

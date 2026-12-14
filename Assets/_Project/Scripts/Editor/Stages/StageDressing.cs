@@ -221,8 +221,9 @@ namespace Airerage.Editor.Stages
             {
                 throw new InvalidOperationException("ステージのシーンに地形（Terrain）がない");
             }
-            Material plain = BlockMaterial(look, folder, false);
-            Material attachable = BlockMaterial(look, folder, true);
+            // 材質は使う箱があるときだけ作る（地形の箱をすべて模型にしたステージで、使わない材質を作り直さない。2026-12-14）。
+            Material plain = null;
+            Material attachable = null;
             var visuals = new GameObject("TerrainVisuals").transform;
             var random = new Random(look.Seed);
             foreach (Transform box in terrain.transform)
@@ -244,6 +245,14 @@ namespace Airerage.Editor.Stages
                 go.transform.SetParent(visuals, false);
                 go.transform.position = bounds.center;
                 var renderer = go.GetComponent<MeshRenderer>();
+                if (canAttach)
+                {
+                    attachable = attachable != null ? attachable : BlockMaterial(look, folder, true);
+                }
+                else
+                {
+                    plain = plain != null ? plain : BlockMaterial(look, folder, false);
+                }
                 renderer.sharedMaterial = canAttach ? attachable : plain;
                 renderer.shadowCastingMode = ShadowCastingMode.On;
                 bool small = bounds.size.x <= BreathMaxWidth && bounds.size.y <= BreathMaxHeight;

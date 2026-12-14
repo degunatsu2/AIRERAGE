@@ -36,6 +36,7 @@ Material:
     - _RippleScale: 0.35
     - _Shafts: 0.9
     - _SrcBlend: 1
+    - _SurfaceWave: 0
     - _SurfaceY: 36.5
     - _WaveHeight: 0.16
     - _ZWrite: 1

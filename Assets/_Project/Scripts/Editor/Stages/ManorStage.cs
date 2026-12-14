@@ -78,10 +78,21 @@ namespace Airerage.Editor.Stages
                     new TerrainBox("Chimney", 9f, 20.8f, 11f, 24f),
                     // 右のトマト農園（カカシ 2 体と、納屋の屋根）。
                     new TerrainBox("FarmField", 24f, -30f, 48f, 0f),
-                    new TerrainBox("ScarecrowPoleA", 30.8f, 0f, 31.2f, 6f),
-                    new TerrainBox("ScarecrowArmsA", 29f, 4.6f, 33f, 5f, attachable: true, glow: false),
-                    new TerrainBox("ScarecrowPoleB", 40.8f, 0f, 41.2f, 6f),
-                    new TerrainBox("ScarecrowArmsB", 39f, 4.6f, 43f, 5f, attachable: true, glow: false),
+                    // カカシの当たりは見た目どおり（2026-12-14 のユーザーの要望: 前の細い柱 y 0〜6 と腕だけでは、頭とコートの上に乗れず、
+                    // 頭の中に柱の頂が隠れていた）。柱（コートの裾まで）・コートの胴・袖（ワイヤーがつながる）・麻袋の頭・帽子のつば・帽子の山。
+                    // 寸法は ManorStage.Scarecrow（持ち上げ 0.72）と ManorDecor.ScarecrowFrames の模型から。折れた帽子の先と布の切れ端は当たりなし。
+                    new TerrainBox("ScarecrowPoleA", 30.83f, 0f, 31.17f, 3.2f),
+                    new TerrainBox("ScarecrowCoatA", 30.25f, 3.2f, 31.75f, 5.15f),
+                    new TerrainBox("ScarecrowArmsA", 28.95f, 4.45f, 33.05f, 5f, attachable: true, glow: false),
+                    new TerrainBox("ScarecrowHeadA", 30.48f, 5.15f, 31.52f, 6.45f),
+                    new TerrainBox("ScarecrowBrimA", 30.2f, 6.45f, 31.9f, 6.6f),
+                    new TerrainBox("ScarecrowCrownA", 30.68f, 6.6f, 31.5f, 7.2f),
+                    new TerrainBox("ScarecrowPoleB", 40.83f, 0f, 41.17f, 3.2f),
+                    new TerrainBox("ScarecrowCoatB", 40.25f, 3.2f, 41.75f, 5.15f),
+                    new TerrainBox("ScarecrowArmsB", 38.95f, 4.45f, 43.05f, 5f, attachable: true, glow: false),
+                    new TerrainBox("ScarecrowHeadB", 40.48f, 5.15f, 41.52f, 6.45f),
+                    new TerrainBox("ScarecrowBrimB", 40.2f, 6.45f, 41.9f, 6.6f),
+                    new TerrainBox("ScarecrowCrownB", 40.68f, 6.6f, 41.5f, 7.2f),
                     new TerrainBox("BarnRoof", 42f, 12f, 48f, 12.6f, attachable: true),
                     // 上空の牢屋（石の床と天井。ワイヤーはつながらない。左右の格子は周期で開く扉）。
                     new TerrainBox("PrisonFloorWest", -45f, 27f, -35f, 27.6f),
@@ -718,7 +729,6 @@ namespace Airerage.Editor.Stages
         /// </summary>
         private static void Scarecrow(StageDecor decor, float x, float z, float yaw, bool crow, float lift = 0f, bool frame = true)
         {
-            Material wood = decor.Lit("ScarecrowWood", new Color(0.3f, 0.22f, 0.15f));
             Material sack = decor.Lit("ScarecrowSack", new Color(0.55f, 0.45f, 0.3f));
             Material stitch = decor.Lit("ScarecrowStitch", new Color(0.08f, 0.06f, 0.05f));
             Material coat = decor.Lit("ScarecrowCoat", new Color(0.27f, 0.16f, 0.2f));
@@ -730,6 +740,7 @@ namespace Airerage.Editor.Stages
             root.SetPositionAndRotation(new Vector3(x, lift, z), Quaternion.Euler(0f, yaw, 0f));
             if (frame)
             {
+                Material wood = decor.Lit("ScarecrowWood", new Color(0.3f, 0.22f, 0.15f));
                 decor.Cylinder("ScarecrowPost", root, new Vector3(0f, 2.6f, 0f), new Vector3(0.18f, 2.6f, 0.18f), wood);
                 decor.Box("ScarecrowBar", root, new Vector3(0f, 4f, 0f), new Vector3(4.4f, 0.2f, 0.2f), wood);
             }
