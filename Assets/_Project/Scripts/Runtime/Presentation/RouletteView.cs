@@ -191,7 +191,7 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint)
+            if (Event.current.type != EventType.Repaint || OffscreenView.Skips(_camera))
             {
                 return;
             }

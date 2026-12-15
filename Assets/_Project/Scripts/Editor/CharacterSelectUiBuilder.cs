@@ -1,4 +1,5 @@
 using Airerage.Runtime.Data;
+using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -61,7 +62,7 @@ namespace Airerage.Editor
             text.resizeTextMaxSize = maxSize;
         }
 
-        public static CharacterSelectScreen Create(Transform canvas)
+        public static CharacterSelectScreen Create(Transform canvas, SkillPreview preview = null)
         {
             CharacterRoster roster = SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig());
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "CharacterSelect");
@@ -183,6 +184,22 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillKeys", showcase.SkillKeys);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillNames", showcase.SkillNames);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillRows", showcase.SkillRows);
+            SandboxWireSceneBuilder.SetReference(screen, "_showSkillGroup", showcase.SkillGroup);
+            // 技の見本（docs/23 T10-13）。部品がなければ（見本の部屋を作らないシーン）画面の枠も出さない。
+            SandboxWireSceneBuilder.SetReference(screen, "_previewFrame", details.PreviewFrame);
+            SandboxWireSceneBuilder.SetReference(screen, "_previewImage", details.PreviewImage);
+            SandboxWireSceneBuilder.SetReference(screen, "_previewCaption", details.PreviewCaption);
+            SandboxWireSceneBuilder.SetReference(screen, "_previewBar", details.PreviewBar);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_previewKeys", details.PreviewKeys);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_skillColumns", details.Columns);
+            if (preview != null)
+            {
+                SandboxWireSceneBuilder.SetReference(screen, "_preview", preview);
+            }
+            for (int i = 0; i < details.Columns.Length; i++)
+            {
+                ((SlantedPlate)details.Columns[i]).gameObject.AddComponent<SkillPreviewColumn>().Configure(screen, i);
+            }
             SandboxOnlineSceneBuilder.SetColors(screen, "_colors", colors);
             // 選んだとき・決めたときの演出（D-89。ユーザーの決定、2026-11-07）。
             panel.gameObject.AddComponent<CharacterSelectMotion>();
@@ -274,6 +291,7 @@ namespace Airerage.Editor
             public Object[] SkillKeys;
             public Object[] SkillNames;
             public Object[] SkillRows;
+            public CanvasGroup SkillGroup;
         }
 
         // 右の大きな表示（右の真ん中を基準に。原点はその左下）: 右の縦の線（RightAxis）に右寄せで、上から名前（白にキャラクターの色の縁取り）と
@@ -339,6 +357,9 @@ namespace Airerage.Editor
             skillsRect.anchorMin = Vector2.zero;
             skillsRect.anchorMax = Vector2.one;
             skillsRect.offsetMin = skillsRect.offsetMax = Vector2.zero;
+            // 技の説明を出している間は薄くする（説明の見本の画面と重なるため。docs/23 T10-13）。
+            parts.SkillGroup = skills.AddComponent<CanvasGroup>();
+            parts.SkillGroup.blocksRaycasts = false;
             for (int k = 0; k < count; k++)
             {
                 var row = new GameObject($"Skill{keys[k]}", typeof(RectTransform));
@@ -450,7 +471,18 @@ namespace Airerage.Editor
             public Object[] SkillNames;
             public Object[] Descriptions;
             public Object[] Cooldowns;
+            public Object[] Columns;
+            public RectTransform PreviewFrame;
+            public RawImage PreviewImage;
+            public Text PreviewCaption;
+            public RectTransform PreviewBar;
+            public Object[] PreviewKeys;
         }
+
+        // 技の見本の画面（16:9）の大きさと置き場所（技の説明の右下から。下の端は Q・E・R の列の上。上は説明の上の端から少し出る）。
+        private static readonly Vector2 PreviewSize = new Vector2(544f, 306f);
+        private const float PreviewRight = 40f;
+        private const float PreviewBottom = 268f;
 
         // 下からせり出す技の説明（高さ 450。画面の下に置き、ふだんは隠す）。左にロゴ、その右に名前とハッシュタグ、その下に Q・E・R の 3 列。
         private static CharacterDetailsParts CreateDetails(RectTransform panel)
@@ -492,8 +524,10 @@ namespace Airerage.Editor
                 TextAnchor.LowerLeft, new Vector2(0f, 0f), Vector2.zero, new Vector2(500f, 84f), Color.white);
             Text tags = AccentTint.Mark(MenuUiBuilder.CreateText(header.transform, "Tags", string.Empty, 30, FontStyle.Bold,
                 TextAnchor.LowerLeft, new Vector2(0f, 0f), Vector2.zero, new Vector2(500f, 52f), MenuUiBuilder.Accent));
+            // 閉じ方は、右上の見本の画面の左に出す（docs/23 T10-13）。
             MenuUiBuilder.Prompt(MenuUiBuilder.Localize(MenuUiBuilder.CreateText(info, "Close", "F1 / SELECT: CLOSE", 18, FontStyle.Bold, TextAnchor.UpperRight,
-                new Vector2(1f, 1f), new Vector2(-40f, -16f), new Vector2(400f, 28f), new Color(1f, 1f, 1f, 0.6f)), "F1 ／ SELECT: 閉じる"));
+                new Vector2(1f, 1f), new Vector2(-PreviewRight - PreviewSize.x - 28f, -16f), new Vector2(400f, 28f), new Color(1f, 1f, 1f, 0.6f)),
+                "F1 ／ SELECT: 閉じる"));
 
             var skills = new GameObject("Skills", typeof(RectTransform));
             skills.transform.SetParent(info, false);
@@ -508,8 +542,9 @@ namespace Airerage.Editor
             var parts = new CharacterDetailsParts
             {
                 Root = info, Logo = logo, Name = name, Tags = tags,
-                SkillNames = new Object[count], Descriptions = new Object[count], Cooldowns = new Object[count],
+                SkillNames = new Object[count], Descriptions = new Object[count], Cooldowns = new Object[count], Columns = new Object[count],
             };
+            CreatePreviewMonitor(info, parts, keys);
             for (int i = 0; i < count; i++)
             {
                 RectTransform column = MenuUiBuilder.CreateFull(skills.transform, $"Skill{keys[i]}");
@@ -518,8 +553,10 @@ namespace Airerage.Editor
                 column.offsetMin = Vector2.zero;
                 column.offsetMax = new Vector2(-30f, 0f);
                 var plate = column.gameObject.AddComponent<SlantedPlate>();
-                plate.Configure(0.06f, 2f, new Color(0.03f, 0.05f, 0.09f, 0.7f), new Color(1f, 1f, 1f, 0.25f));
-                plate.raycastTarget = false;
+                plate.Configure(0.06f, 2f, new Color(0.03f, 0.05f, 0.09f, 0.7f), CharacterSelectScreen.ColumnBorderIdle);
+                // クリックすると、この技から見本を見せ直す（SkillPreviewColumn。docs/23 T10-13）。
+                plate.raycastTarget = true;
+                parts.Columns[i] = plate;
                 AccentTint.Mark(MenuUiBuilder.CreateText(column, "Key", keys[i], 36, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
                     new Vector2(0f, 1f), new Vector2(26f, -12f), new Vector2(50f, 48f), MenuUiBuilder.Accent));
                 Text skillName = MenuUiBuilder.CreateText(column, "Name", string.Empty, 32, FontStyle.Bold, TextAnchor.MiddleLeft,
@@ -544,6 +581,61 @@ namespace Airerage.Editor
             }
             info.gameObject.SetActive(false);
             return parts;
+        }
+
+        // 技の見本の画面（docs/23 T10-13）: 暗い枠に見本の絵、上の帯に見せている技のキーと名前と Q・E・R の印、下の辺に進み具合の線。
+        private static void CreatePreviewMonitor(RectTransform info, CharacterDetailsParts parts, string[] keys)
+        {
+            var go = new GameObject("Preview", typeof(RectTransform));
+            go.transform.SetParent(info, false);
+            var frame = (RectTransform)go.transform;
+            frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(1f, 0f);
+            frame.anchoredPosition = new Vector2(-PreviewRight, PreviewBottom);
+            frame.sizeDelta = PreviewSize;
+            Image border = MenuUiBuilder.CreateFill(frame, "Border", new Color(1f, 1f, 1f, 0.3f), Vector2.zero, Vector2.one);
+            border.rectTransform.offsetMin = new Vector2(-3f, -3f);
+            border.rectTransform.offsetMax = new Vector2(3f, 3f);
+            MenuUiBuilder.CreateFill(frame, "Back", new Color(0.035f, 0.045f, 0.07f, 1f), Vector2.zero, Vector2.one);
+            RectTransform imageRect = MenuUiBuilder.CreateFull(frame, "Image");
+            var image = imageRect.gameObject.AddComponent<RawImage>();
+            image.raycastTarget = false;
+            // 上の辺の線（画面のイメージカラー。説明の上の線と同じ）。
+            Image edge = AccentTint.Mark(MenuUiBuilder.CreateFill(frame, "Edge", MenuUiBuilder.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f)));
+            edge.rectTransform.offsetMin = new Vector2(-3f, 0f);
+            edge.rectTransform.offsetMax = new Vector2(3f, 4f);
+
+            Image band = MenuUiBuilder.CreateFill(frame, "CaptionBand", new Color(0f, 0f, 0f, 0.55f), new Vector2(0f, 1f), new Vector2(1f, 1f));
+            band.rectTransform.offsetMin = new Vector2(0f, -40f);
+            Text caption = MenuUiBuilder.CreateText(frame, "Caption", string.Empty, 22, FontStyle.Bold, TextAnchor.MiddleLeft,
+                new Vector2(0f, 1f), new Vector2(16f, -6f), new Vector2(PreviewSize.x - 150f, 30f), Color.white);
+            caption.horizontalOverflow = HorizontalWrapMode.Wrap;
+            caption.resizeTextForBestFit = true;
+            caption.resizeTextMinSize = 14;
+            caption.resizeTextMaxSize = 22;
+            parts.PreviewKeys = new Object[keys.Length];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var keyGo = new GameObject($"Key{keys[i]}", typeof(RectTransform));
+                keyGo.transform.SetParent(frame, false);
+                var keyRect = (RectTransform)keyGo.transform;
+                keyRect.anchorMin = keyRect.anchorMax = keyRect.pivot = new Vector2(1f, 1f);
+                keyRect.anchoredPosition = new Vector2(-12f - (keys.Length - 1 - i) * 38f, -6f);
+                keyRect.sizeDelta = new Vector2(30f, 28f);
+                var keyBox = keyGo.AddComponent<SlantedPlate>();
+                keyBox.Configure(0.3f, 0f, new Color(1f, 1f, 1f, 0.18f), Color.clear);
+                keyBox.raycastTarget = false;
+                MenuUiBuilder.CreateText(keyGo.transform, "Letter", keys[i], 18, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
+                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 28f), MenuUiBuilder.Ink, false);
+                parts.PreviewKeys[i] = keyBox;
+            }
+            Image track = MenuUiBuilder.CreateFill(frame, "Track", new Color(1f, 1f, 1f, 0.15f), Vector2.zero, new Vector2(1f, 0f));
+            track.rectTransform.offsetMax = new Vector2(0f, 5f);
+            Image bar = AccentTint.Mark(MenuUiBuilder.CreateFill(track.rectTransform, "Bar", MenuUiBuilder.Accent, Vector2.zero, new Vector2(0f, 1f)));
+            parts.PreviewFrame = frame;
+            parts.PreviewImage = image;
+            parts.PreviewCaption = caption;
+            parts.PreviewBar = bar.rectTransform;
+            frame.gameObject.SetActive(false);
         }
 
         // 長い名前は枠に収まるまで小さくする（最小 min。1 行で収まる大きさを先に選ぶ）。

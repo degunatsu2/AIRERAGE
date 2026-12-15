@@ -174,7 +174,7 @@ namespace Airerage.Runtime.Presentation
         {
             _center = center;
             _startedAt = Time.time;
-            if (_shockwave)
+            if (_shockwave && !OffscreenView.Skips(_camera))
             {
                 ScreenShockwaves.Play(center, _shockwaveScale);
             }
@@ -453,7 +453,7 @@ namespace Airerage.Runtime.Presentation
         private void OnGUI()
         {
             float age = Time.time - _startedAt;
-            if (age < 0f || age >= Mathf.Max(_duration, LabelDuration))
+            if (age < 0f || age >= Mathf.Max(_duration, LabelDuration) || OffscreenView.Skips(_camera))
             {
                 return;
             }

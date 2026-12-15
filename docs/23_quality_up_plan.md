@@ -105,7 +105,7 @@ flowchart TD
     P1[T10-9 試合の記録 v3<br/>確定した入力・ルール・版] --> P2[T10-10 V-4 リプレイの保存・再生・編集]
     P2 --> P3[T10-11 V-2 ハイライト・V-1 最後の撃破のスロー]
     P2 --> P4[T10-12 O-4 リプレイの共有]
-    P2 --> P5[T10-13 A-2 キャラクターの動画]
+    P2 --> P5[T10-13 A-2 キャラクターの技の見本<br/>ゲームの中で再生]
   end
   subgraph S3[3. 試合の見せ方と成績]
     M1[T10-14 U-3 成績と称号<br/>状態の中で数える] --> M2[T10-15 U-4 自分の戦績]
@@ -697,6 +697,59 @@ flowchart TD
   16:10 でも帯にかからない〉）。受け取り終えた知らせは受け取る側の次の Update で通信路から出る（画面は開いている間ずっと Update する）。
   ⚠️ 本当の Relay で 2 台の PC の間で送る・受け取るのは 8.12 の手順で確かめる。
 
+### 6.13 T10-13 キャラクターの技の見本（A-2。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **League of Legends のチャンピオン選択の技の見本**: 選ぶ画面で技の絵にカーソルを合わせると、その技を使っている短い動画が出る
+    （2024 年に入った。前はゲームの外のサイトの動画だった）。→ 説明の文の隣で、選んでいる技の動きを見せる。
+  - **大乱闘スマッシュブラザーズ SPECIAL の「テクニック」の動画**: 技・操作ごとに数秒の短い動きをくり返し見せる。文で読むより早く分かる。
+    → 1 つの見本は 2〜6 秒ほどにして、Q → E → R とくり返す。
+  - **Dota 2 の技の動画（技の説明の中の短い mp4）**: 技の説明のそばの小さな画面で、1 つの技の使い方を見せる。動画は技の数値の変更で古くなる。
+  - **VALORANT**: 公式の技の説明は文と絵だけで、技の動画は出していない（2024 年の画面の作り直しの案の中で、ファンの案として出たもの）。
+  - **鉄拳 8・ストリートファイター 6 の技表（コマンドリスト）の実演**: 録画の動画ではなく、ゲームの中でキャラクターがその技を実際に
+    出して見せる（鉄拳 8 は技表を開いたまま技の実演が流れる）。→ **AIRERAGE も録画やリプレイのファイルを作らず、試合と同じ
+    シミュレーションを技のデータから作った台本の入力で動かす**（技の値を変えても見本が古くならない。新しいキャラクターも、技の効果の種類が
+    今までの種類ならそのまま動く）。リプレイの形式（T10-9）は試合の設定ごと保存するので、技の値の変更で再生がずれる。見本には向かない。
+- 作ったもの:
+  - **台本と小さな部屋（Core の `Core/Preview/SkillDemo.cs`）**: 床・左右の壁（つなげる）・天井（つなげない）の部屋に、演じる人（0）と
+    的（1。何もしない。STANDARD）の 2 人だけのワールド（`SimWorld`）。台本は技の効果の種類（`SkillEffect`）と技のデータ（長押し・照準・
+    続けて使える回数・判定と動き）から決め、キャラクターごとのコードは書かない。2 つの段の技（地雷を撃ってからもう一度 E で爆発、
+    フラックを構えてから撃つ、ポータルを 2 つ置いてからビーム、インバータの鞭をつないでから雷の波動 など）は、続きの操作まで入れる。
+    照準の方向に出す技は長押しの矢印（`AttackData.AimHold`）を見せてから離す。必殺技はゲージを満たしてから出す。届く距離の短い技
+    （地雷・ミサイル・フラック・THIEF の Q など）は立ち位置を変える（`Layout`）。弾道の狙いは CPU と同じ計算（`CpuSkills.SolveBallistic`）。
+    台本が終わってから 70 ティック見せ続ける（吹き飛んだ的や残った物）。台本は 10 秒で打ち切る。表示だけのワールドで、試合の状態・通信・
+    記録には一切触れない。
+  - **見せる部品（`Runtime/Simulation/SkillPreview.cs`。シーンは `Editor/SkillPreviewBuilder.cs`）**: 試合のステージから遠く離れた所
+    （y −2000）に置いた部屋とカメラを、絵（RenderTexture 960×540）に写す。キャラクター・ワイヤー・技の表示（置かれた物・投射物・
+    オーラ・ルーレット・ポータルなど）は試合と同じ部品（`SandboxWireSceneBuilder.CreateSkillEffects` を試合の HUD と分けた）を使い、
+    `ISimulationFeed` で見本のワールドを読ませる。カメラは 2 人と置かれた物が入るように寄せる。見本の部屋の外のシーンの参照は
+    メニューのカメラ以外を外す（`RetargetSceneReferences`）。画面の上に描く部品（OnGUI）と全画面の空気の波は、絵に写すカメラでは
+    描かない（`OffscreenView.Skips`。メニューの上に試合の文字が出ないように）。霧は見本のカメラでだけ切る。
+  - **画面（`CharacterSelectScreen`。シーンは `CharacterSelectUiBuilder`）**: F1 ／ Select の技の説明を開くと、右下に見本の画面
+    （544×306）。上の帯に「Q  技の名前」と Q・E・R の印（いま見せている技が画面の色）、下に進み具合の棒。見せている技の説明の札の縁が
+    画面の色になる。札をクリックすると、その技から見せ直す（`SkillPreviewColumn`）。右の大きな表示の技の行は、説明を開いている間は
+    薄くする（重ならないように）。カーソルを別のキャラクターに動かすとそのキャラクターの Q から。説明を閉じる・画面を出ると止まる。
+    閉じる案内（F1 ／ SELECT: 閉じる）は見本の画面の左へ動かした。
+- ロールバックへの影響: ない（2 章の C。メニューの中の別のワールドだけで動き、試合の状態の形式〈版 41〉・記録の形式〈版 4〉・通信は
+  変えていない）。
+- 守ったこと: 見本を作れない技（値が壊れているなど）は見本を出さずにログに理由を出し、説明はそのまま使える。見本のワールドは
+  試合とは別の物で、メニューから試合に進むと止まる。1 コマに進めるのは 4 ティックまで（重い PC でもメニューが止まらない）。
+- 仮に決めたこと【仮】（変えてよい）: 見本の画面の大きさ 544×306・絵 960×540、技と技の間 0.5 秒、カメラの距離 10〜18m、的は STANDARD、
+  部屋の幅 26m・高さ 9m、立ち位置、長押しの狙い 26 ティック、くり返しの順 Q → E → R。
+- テスト: `SkillDemoTests`（EditMode・dotnet。26 件: 8 体 × Q・E・R の見本で技が出る・終わる・演じる人が撃破されず部屋から出ない・
+  当てる技は的に当たる／同じ見本は何度でも・どこに置いても同じ／通常攻撃は断る）、PlayMode の `SkillPreviewTests`（本当のメニュー:
+  説明を開くと見本が再生される・絵に写すカメラ・Q から E へ進む・札で R から見せ直す・キャラクターを替えると Q から・閉じると止まる・
+  見本の部品がメニューのほかの物を参照しない）、画像を撮る `SkillPreviewSnapshotTests`（名前で選んだときだけ。8 体 × Q・E・R の
+  当たった直後〈当たらない技は半分〉と 8 割）。
+- 確かめたこと: ✅ 自動テスト済み（dotnet。901 件成功）／ ✅ Unity のバッチモードで確認済み（EditMode の `SkillDemoTests` 26 件、
+  PlayMode の `SkillPreviewTests` と影響のある 28 件〈ゲームの流れ・ローカル対戦・メニューの動き・ネットワーク対戦の画面・オプション・
+  結果・シングル・タイムアタック〉、メニューの画像〈説明の右下に見本の画面・技の名前・Q・E・R の印。下の技の札は隠れる〉、
+  仮想の画面で撮った 8 体 × Q・E・R の見本の画像〈部屋・2 人・技の表示が写り、当てる技は的に当たる〉）。
+  グラフィックスのない実行（`-nographics`）では、線を描くときに Unity が落ちるので絵に写すカメラを止める（見本のワールドは動く）。
+  クラウドの仮想の画面（OpenGL）では、絵に写すときに Unity の内部の確認のメッセージ（MSAA の解決）が出るので、画像を撮るテストだけ
+  そのメッセージを失敗にしない（Windows の DirectX では出ない）。
+  ⚠️ 本当の画面での見え方と動きの速さは 8.13 の手順で確かめる。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -795,6 +848,17 @@ flowchart TD
 - [TEKKEN 8 のパッチノート 1.10.01（更新とリプレイ）](https://bandainamcoent.com/news/tekken-8-patch-notes-v1-10-01)
 - [StarCraft II 2.0.10 のリプレイの更新（Blizzard）](https://news.blizzard.com/en-us/article/10495761/update-der-replay-funktion-in-2-0-10)
 - [前の版のリプレイが見られない（StarCraft II のフォーラム）](https://us.forums.blizzard.com/en/sc2/t/previous-version-of-the-game-replay-cannot-be-watched/28344)
+
+- [チャンピオン選択に技の見本が入る（esports-news）](https://esports-news.co.uk/?p=89525)
+- [A preview of abilities will appear in the selection of champions（bo3.gg）](https://bo3.gg/lol/news/a-preview-of-abilities-will-appear-in-the-selection-of-champions)
+- [Move List（SmashWiki）](https://www.ssbwiki.com/Move_List)
+- [Techniques（SSBU。SmashWiki）](https://www.ssbwiki.com/Techniques_(SSBU))
+- [Frost Avalanche の技の動画（Dota 2。Liquipedia）](https://liquipedia.net/commons/File:Frost_Avalanche_Preview_13.mp4)
+- [VALORANT の技の動画の案（ファンの案。Dot Esports）](https://dotesports.com/?p=433673)
+- [Preview the future of VALORANT's interface（VALORANT）](https://playvalorant.com/en-gb/news/game-updates/preview-the-future-of-valorant-s-interface/)
+- [Tekken 8 の試遊の記事（Siliconera）](https://www.siliconera.com/preview-tekken-8-excels-at-creating-tense-matches/)
+- [Tekken 8 hands-on preview（GameSpot）](https://gamespot.com/articles/tekken-8-hands-on-preview-shows-evolved-core-fighting-systems-that-bring-the-heat/1100-6512772/)
+- [Street Fighter 6 の技表の見方（WePC）](https://www.wepc.com/games/street-fighter-6-how-to-find-moves-list/)
 
 ## 8. 確認の手順
 
@@ -948,3 +1012,14 @@ flowchart TD
    入れると INBOX に出るか。
 7. 送っている途中で送る側が画面を閉じる（BACK）と、受け取る側に「送る人が画面を閉じた」旨の理由が出て、壊れたファイルが残らないか。
 8. 間違ったコード・空のコードで RECEIVE を押すと、理由が出るか（止まらないか）。
+
+### 8.13 キャラクターの技の見本（T10-13）
+
+1. TRAINING（ほかのモードでも）のキャラクター選択で F1 ／ Select を押すと、右下に見本の画面が出て、Q → E → R の技を順にくり返し
+   見せるか。上の帯の技の名前と Q・E・R の印、下の棒、見せている技の札の縁の色が合っているか。
+2. 説明の札（Q・E・R）をクリックすると、その技から見せ直すか。
+3. カーソルを別のキャラクターに動かすと、そのキャラクターの Q から見せ直すか。RANDOM では見本が出ないか。
+4. 8 体の 24 の技が、それぞれ技らしく見えるか（技が出る・的に当たる技は当たる・置く物や長押しの矢印が見える）。カメラが寄りすぎ・
+   引きすぎていないか。部屋の明るさ・色が見やすいか。
+5. メニューの画面の上に、試合の表示（キャラクターの頭上の文字・円形のゲージ・COMBO など）や空気の波が出ていないか。
+6. 説明を閉じる・キャラクターを決めて次の画面へ進むと見本が止まり、試合に影響しないか（試合の始まり・重さが今までと同じか）。

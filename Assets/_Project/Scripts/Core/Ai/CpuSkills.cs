@@ -335,7 +335,7 @@ namespace Airerage.Core.Ai
         }
 
         // 速さ speed・重力 gravity で origin から target に当たる、低い弾道の向き（長さ 1）。届かなければ false。
-        private static bool SolveBallistic(Vector2 origin, Vector2 target, float speed, float gravity, out Vector2 aim)
+        internal static bool SolveBallistic(Vector2 origin, Vector2 target, float speed, float gravity, out Vector2 aim)
         {
             aim = Vector2.Zero;
             float dx = target.X - origin.X;

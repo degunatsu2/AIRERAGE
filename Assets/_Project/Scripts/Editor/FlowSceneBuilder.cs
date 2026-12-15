@@ -502,7 +502,9 @@ namespace Airerage.Editor
             MenuUiBuilder.CreateHint(main, "↑↓: select     Enter / A: OK     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
             main.gameObject.SetActive(false);
 
-            CharacterSelectScreen characterSelect = CharacterSelectUiBuilder.Create(canvas.transform);
+            // 技の説明（F1）の技の見本（docs/23 T10-13）: 画面の外の部屋で、試合と同じ表示を絵に写す。的は STANDARD。
+            SkillPreview skillPreview = SkillPreviewBuilder.Create(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig());
+            CharacterSelectScreen characterSelect = CharacterSelectUiBuilder.Create(canvas.transform, skillPreview);
             StageSelectScreen stageSelect = CreateStageSelect(canvas.transform);
             OptionsScreen options = OptionsUiBuilder.Create(canvas.transform, LoadInputActions());
             ItemSelectScreen itemSelect = ItemSelectUiBuilder.Create(canvas.transform, LoadInputActions());

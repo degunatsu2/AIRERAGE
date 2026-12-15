@@ -132,7 +132,7 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
-            if (!IsShowing || _camera == null)
+            if (!IsShowing || _camera == null || OffscreenView.Skips(_camera))
             {
                 return;
             }

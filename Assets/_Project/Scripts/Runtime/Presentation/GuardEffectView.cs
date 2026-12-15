@@ -162,7 +162,7 @@ namespace Airerage.Runtime.Presentation
         private void OnGUI()
         {
             bool parry = ShowingParry;
-            if ((!ShowingGuard && !parry) || _camera == null)
+            if ((!ShowingGuard && !parry) || _camera == null || OffscreenView.Skips(_camera))
             {
                 return;
             }

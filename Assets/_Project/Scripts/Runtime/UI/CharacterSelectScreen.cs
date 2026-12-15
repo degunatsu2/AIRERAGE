@@ -7,6 +7,7 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -130,6 +131,22 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text[] _showSkillNames = new Text[0];
         [Tooltip("Q・E・R の技の札（メインメニューの札と同じ演出。いつも選んだ見た目で、キャラクターが変わると演出をやり直す）")]
         [SerializeField] private MenuOption[] _showSkillRows = new MenuOption[0];
+        [Tooltip("右の技の名前の札の束（技の説明を出している間は薄くする。見本の画面と重なるため）")]
+        [SerializeField] private CanvasGroup _showSkillGroup;
+        [Header("技の見本（docs/23 T10-13、A-2）")]
+        [Tooltip("技の動きの見本を絵に写す部品（メニューのシーンの画面の外の部屋）")]
+        [SerializeField] private SkillPreview _preview;
+        [Tooltip("見本の画面（技の説明の右上）")]
+        [SerializeField] private RectTransform _previewFrame;
+        [SerializeField] private RawImage _previewImage;
+        [Tooltip("見本で見せている技のキーと名前")]
+        [SerializeField] private Text _previewCaption;
+        [Tooltip("見本の進み具合の線（横に伸びる）")]
+        [SerializeField] private RectTransform _previewBar;
+        [Tooltip("Q・E・R の印（見せている技だけ光る）")]
+        [SerializeField] private Graphic[] _previewKeys = new Graphic[0];
+        [Tooltip("技の説明の Q・E・R の列（見せている技の列の縁を光らせる）")]
+        [SerializeField] private SlantedPlate[] _skillColumns = new SlantedPlate[0];
 
         /// <summary>左の設定の行の下の知らせ（チーム対戦でチームが 1 つしかないときの注意だけ。テスト用）。</summary>
         public string ShownMessage => _message != null ? _message.text : string.Empty;
@@ -139,6 +156,11 @@ namespace Airerage.Runtime.UI
         private static readonly Color EmptyFill = new Color(0.03f, 0.05f, 0.09f, 0.45f);
         private static readonly Color JoinedFill = new Color(0.03f, 0.05f, 0.09f, 0.85f);
         private static readonly Color EmptyBorder = new Color(1f, 1f, 1f, 0.2f);
+        // 技の見本: 見せていない技の印と、技の説明の列の縁（CharacterSelectUiBuilder と同じ色）。
+        private static readonly Color PreviewKeyIdle = new Color(1f, 1f, 1f, 0.18f);
+        public static readonly Color ColumnBorderIdle = new Color(1f, 1f, 1f, 0.25f);
+        /// <summary>技のキー（SkillSlots と同じ順）。</summary>
+        public static readonly string[] SkillKeys = { "Q", "E", "R" };
 
         private Slot[] _slots = NewSlots();
         private int _activeFromFrame = int.MaxValue;
@@ -151,6 +173,8 @@ namespace Airerage.Runtime.UI
         private GameLanguage _language = GameLanguage.Japanese;
         private int _detailsSlot = -1;
         private float _detailsOpen;
+        // 技の説明に出しているキャラクター（引っ込めている途中も、出していたキャラクター）。
+        private int _detailsCharacter = -1;
         // 決定の演出の待ち（トレーニング・シングルモードの決定、ローカル対戦の全員 READY。D-89）。
         private float _confirmAt = -1f;
         private float _allReadySince = -1f;
@@ -792,7 +816,13 @@ namespace Airerage.Runtime.UI
             _activeFromFrame = int.MaxValue;
             _detailsSlot = -1;
             _detailsOpen = 0f;
+            StopPreview();
             gameObject.SetActive(false);
+        }
+
+        private void OnDisable()
+        {
+            StopPreview();
         }
 
         /// <summary>技の説明を出すか引っ込める（slot の人のカーソルのキャラクター。同じ人がもう一度押したら引っ込める）。</summary>
@@ -1678,12 +1708,15 @@ namespace Airerage.Runtime.UI
             {
                 // ローカル対戦は、番が移ったら番の人のキャラクターの説明に変える。
                 int shown = Mode == SelectMode.Local && FocusSlot >= 0 ? FocusSlot : _detailsSlot;
-                ShowDetails(_slots[shown].Character);
+                _detailsCharacter = _slots[shown].Character;
+                ShowDetails(_detailsCharacter);
             }
             float eased = 1f - (1f - _detailsOpen) * (1f - _detailsOpen);
             float height = _details.rect.height;
             _details.anchoredPosition = new Vector2(0f, Mathf.Lerp(-height - 20f, 0f, eased));
             _details.gameObject.SetActive(_detailsOpen > 0f);
+            // 引っ込めている間も、引っ込めきるまでは同じ見本を流す。
+            UpdatePreview(_detailsOpen > 0f ? _detailsCharacter : -1, eased);
             if (_hint != null)
             {
                 // 技の説明を出している間は、下の操作の案内を隠す（説明に重なるため。説明の右上に閉じ方を出す）。
@@ -1732,6 +1765,121 @@ namespace Airerage.Runtime.UI
                 // 説明は句読点を行の頭に置かずに折り返す（LineBreakText）。
                 LineBreakText.Set(_skillDescriptions[i], text != null ? text.DescriptionIn(_language) : string.Empty);
                 _skillCooldowns[i].text = CooldownText(combat, slot, text != null ? text.CooldownNoteIn(_language) : string.Empty, _language);
+            }
+        }
+
+        /// <summary>技の見本で見せているキャラクター（見せていなければ null。テスト用）。</summary>
+        public SkillPreview Preview => _preview;
+
+        /// <summary>技の説明の slot 番目（Q が 0）の技から見本を見せ直す（列をクリックしたとき。続けて Q → E → R をくり返す）。</summary>
+        public void PreviewSkill(int slot)
+        {
+            if (_preview == null || !_preview.Playing || slot < 0 || slot >= SkillSlots.Length)
+            {
+                return;
+            }
+            _preview.Play(_preview.Character, slot);
+            UiSounds.Find().Play(SoundId.UiMove);
+        }
+
+        // 技の説明に、キャラクター index の技の見本を出す（index が負・RANDOM なら止める）。open は説明のせり出し具合（右の技の札を薄くする）。
+        private void UpdatePreview(int index, float open)
+        {
+            if (_showSkillGroup != null)
+            {
+                _showSkillGroup.alpha = 1f - open;
+            }
+            if (_preview == null)
+            {
+                if (_previewFrame != null)
+                {
+                    _previewFrame.gameObject.SetActive(false);
+                }
+                return;
+            }
+            CharacterConfigAsset character = index >= 0 && index != RandomIndex ? _roster.Get(index) : null;
+            if (character == null)
+            {
+                StopPreview();
+                return;
+            }
+            if (!Application.isPlaying)
+            {
+                // エディタの画像（UiSnapshot）: 見本は動かさず、画面の枠と技の名前だけ出す（配置の確認）。
+                if (_previewFrame != null)
+                {
+                    _previewFrame.gameObject.SetActive(true);
+                }
+                if (_previewImage != null)
+                {
+                    _previewImage.enabled = false;
+                }
+                if (_previewCaption != null && _skillNames.Length > 0)
+                {
+                    _previewCaption.text = $"{SkillKeys[0]}  {_skillNames[0].text}";
+                }
+                return;
+            }
+            if (_preview.Character != character)
+            {
+                _preview.Play(character);
+            }
+            if (!_preview.Playing)
+            {
+                // 見本を作れなかった（ログに出してある）: 説明だけを出す。
+                StopPreview();
+                return;
+            }
+            if (_previewFrame != null)
+            {
+                _previewFrame.gameObject.SetActive(true);
+            }
+            if (_previewImage != null)
+            {
+                _previewImage.texture = _preview.Texture;
+                _previewImage.enabled = _preview.Texture != null;
+            }
+            int current = _preview.SlotIndex;
+            if (_previewCaption != null && current < _skillNames.Length)
+            {
+                _previewCaption.text = $"{SkillKeys[current]}  {_skillNames[current].text}";
+            }
+            if (_previewBar != null)
+            {
+                _previewBar.anchorMax = new Vector2(Mathf.Clamp01(_preview.Progress), _previewBar.anchorMax.y);
+            }
+            for (int i = 0; i < _previewKeys.Length; i++)
+            {
+                if (_previewKeys[i] != null)
+                {
+                    _previewKeys[i].color = i == current ? Accent : PreviewKeyIdle;
+                }
+            }
+            for (int i = 0; i < _skillColumns.Length; i++)
+            {
+                if (_skillColumns[i] != null)
+                {
+                    _skillColumns[i].BorderColor = i == current ? Accent : ColumnBorderIdle;
+                }
+            }
+        }
+
+        private void StopPreview()
+        {
+            if (_preview != null && _preview.Playing)
+            {
+                _preview.Stop();
+            }
+            if (_previewFrame != null && _previewFrame.gameObject.activeSelf)
+            {
+                _previewFrame.gameObject.SetActive(false);
+            }
+            for (int i = 0; i < _skillColumns.Length; i++)
+            {
+                if (_skillColumns[i] != null)
+                {
+                    _skillColumns[i].BorderColor = ColumnBorderIdle;
+                }
             }
         }
 

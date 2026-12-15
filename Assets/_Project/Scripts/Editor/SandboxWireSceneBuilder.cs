@@ -602,11 +602,41 @@ namespace Airerage.Editor
         /// </summary>
         internal static void CreateSkillHud(MonoBehaviour source, GameAudio audio, int players = 0)
         {
+            CreateSkillEffects(source, audio, holdDeposit: true, items: true);
+            var root = new GameObject("SkillHud");
+            var hud = root.AddComponent<SkillHud>();
+            SetReference(hud, "_source", source);
+            SetReference(hud, "_audio", audio);
+            SetReference(hud, "_camera", Object.FindFirstObjectByType<Camera>());
+            var flash = root.AddComponent<SuperFlashHud>();
+            SetReference(flash, "_source", source);
+            SetReference(flash, "_camera", Object.FindFirstObjectByType<Camera>());
+            for (int player = 0; player < players; player++)
+            {
+                SkillHud playerHud = player == 0 ? hud : new GameObject($"SkillHudP{player + 1}").AddComponent<SkillHud>();
+                SetReference(playerHud, "_source", source);
+                SetReference(playerHud, "_audio", audio);
+                SetReference(playerHud, "_camera", Object.FindFirstObjectByType<Camera>());
+                SetInt(playerHud, "_player", player);
+            }
+        }
+
+        /// <summary>
+        /// 技の効果の表示（画面の札・暗転のほか）: 置かれた物と投射物、ためる技のオーラ、SPACE TRAVELER・PASTRY CHEF・SOLDERER・THIEF・
+        /// JUGGERNAUT の技、照準の矢印、行動の速さのオーラ、ルーレット。holdDeposit なら長押しで預ける枚数、items ならアイテムの表示も。
+        /// キャラクター選択の技の見本（SkillPreviewBuilder。docs/23 T10-13）も、試合と同じこの部品を使う。
+        /// </summary>
+        internal static void CreateSkillEffects(MonoBehaviour source, GameAudio audio, bool holdDeposit, bool items)
+        {
             CreateWorldObjectsView(source, audio);
-            var hold = new GameObject("HoldDepositHud").AddComponent<HoldDepositHud>();
-            SetReference(hold, "_source", source);
-            SetReference(hold, "_camera", Object.FindFirstObjectByType<Camera>());
+            if (holdDeposit)
+            {
+                var hold = new GameObject("HoldDepositHud").AddComponent<HoldDepositHud>();
+                SetReference(hold, "_source", source);
+                SetReference(hold, "_camera", Object.FindFirstObjectByType<Camera>());
+            }
             CreateChargeAura(source, audio);
+
             var space = new GameObject("SpaceEffects").AddComponent<SpaceEffectsView>();
             LineRenderer spaceLine = CreateIndicatorLine(space.transform, "SpaceLineTemplate", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"), 0.08f);
             spaceLine.gameObject.SetActive(false);
@@ -633,16 +663,19 @@ namespace Airerage.Editor
             SetReference(electric, "_lineTemplate", electricLine);
             CreateThiefEffects(source, audio);
             CreateJuggernautEffects(source, audio);
-            // アイテム（落ちているアイテム・光弾・砂岩ボール・刀・風・羽・詠唱のゲージ。docs/20_item_plan.md）。
-            var items = new GameObject("ItemEffects").AddComponent<ItemEffectsView>();
-            LineRenderer itemLine = CreateIndicatorLine(items.transform, "ItemLineTemplate", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"), 0.08f);
-            itemLine.gameObject.SetActive(false);
-            SetReference(items, "_source", source);
-            SetReference(items, "_camera", Object.FindFirstObjectByType<Camera>());
-            SetReference(items, "_lineTemplate", itemLine);
-            if (audio != null)
+            if (items)
             {
-                SetReference(items, "_audio", audio);
+                // アイテム（落ちているアイテム・光弾・砂岩ボール・刀・風・羽・詠唱のゲージ。docs/20_item_plan.md）。
+                var itemView = new GameObject("ItemEffects").AddComponent<ItemEffectsView>();
+                LineRenderer itemLine = CreateIndicatorLine(itemView.transform, "ItemLineTemplate", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"), 0.08f);
+                itemLine.gameObject.SetActive(false);
+                SetReference(itemView, "_source", source);
+                SetReference(itemView, "_camera", Object.FindFirstObjectByType<Camera>());
+                SetReference(itemView, "_lineTemplate", itemLine);
+                if (audio != null)
+                {
+                    SetReference(itemView, "_audio", audio);
+                }
             }
             // 照準の方向の技を長押しで狙っている間の矢印（水色。ユーザーの要望、2026-10-29）。
             var aimArrow = new GameObject("SkillAim").AddComponent<SkillAimView>();
@@ -659,22 +692,9 @@ namespace Airerage.Editor
             var roulette = new GameObject("RouletteView").AddComponent<RouletteView>();
             SetReference(roulette, "_source", source);
             SetReference(roulette, "_camera", Object.FindFirstObjectByType<Camera>());
-            SetReference(roulette, "_audio", audio);
-            var root = new GameObject("SkillHud");
-            var hud = root.AddComponent<SkillHud>();
-            SetReference(hud, "_source", source);
-            SetReference(hud, "_audio", audio);
-            SetReference(hud, "_camera", Object.FindFirstObjectByType<Camera>());
-            var flash = root.AddComponent<SuperFlashHud>();
-            SetReference(flash, "_source", source);
-            SetReference(flash, "_camera", Object.FindFirstObjectByType<Camera>());
-            for (int player = 0; player < players; player++)
+            if (audio != null)
             {
-                SkillHud playerHud = player == 0 ? hud : new GameObject($"SkillHudP{player + 1}").AddComponent<SkillHud>();
-                SetReference(playerHud, "_source", source);
-                SetReference(playerHud, "_audio", audio);
-                SetReference(playerHud, "_camera", Object.FindFirstObjectByType<Camera>());
-                SetInt(playerHud, "_player", player);
+                SetReference(roulette, "_audio", audio);
             }
         }
 
@@ -849,7 +869,10 @@ namespace Airerage.Editor
             SetReference(view, "_source", source);
             SetReference(view, "_lineTemplate", line);
             SetReference(view, "_burstTemplate", burst);
-            SetReference(view, "_audio", audio);
+            if (audio != null)
+            {
+                SetReference(view, "_audio", audio);
+            }
         }
 
         /// <summary>
@@ -990,7 +1013,10 @@ namespace Airerage.Editor
             explosion.gameObject.SetActive(false);
             SetReference(view, "_explosionTemplate", explosion);
             SetReference(view, "_camera", Object.FindFirstObjectByType<Camera>());
-            SetReference(view, "_audio", audio);
+            if (audio != null)
+            {
+                SetReference(view, "_audio", audio);
+            }
         }
 
         /// <summary>
