@@ -54,8 +54,7 @@ namespace Airerage.PlayMode.Tests
             var menu = UnityEngine.Object.FindFirstObjectByType<MenuScreens>();
             menu.ContinueFromTitle();
             yield return null;
-            menu.Network.Button.onClick.Invoke();
-            yield return null;
+            yield return MenuNavigation.OpenOnline(menu);
             var online = UnityEngine.Object.FindFirstObjectByType<OnlineMenu>();
             var connection = UnityEngine.Object.FindFirstObjectByType<OnlineConnection>();
             var relay = new FakeRelay();

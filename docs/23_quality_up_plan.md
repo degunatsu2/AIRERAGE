@@ -639,6 +639,64 @@ flowchart TD
   ミッション・タイムアタック・リプレイの記録と再生・ゲームの流れ・ネットワーク対戦・開始の演出・参加コード〉）。再戦した直後は前の試合の
   結果の画面が 1 フレーム残るので、テストは新しい試合が始まるのを待つ。⚠️ 見た目と音（カメラ・スロー・帯・白い光）は 8.11 の手順で確かめる。
 
+### 6.12 T10-12 リプレイの共有（O-4。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **Overwatch のリプレイの共有**: 試合の記録に 6 文字のコードを付けて、友だちがコードを入れると見られる。コードは次の更新（パッチ）まで
+    使える（版が変わると再生できない）。最近の試合の一覧と、残す印（10 個まで）。→ 「コードを入れるだけ」で受け取れる形にする。版の違う
+    記録は T10-10 と同じく警告して再生し、ずれたら知らせる。
+  - **ストリートファイター 6 のリプレイ ID**: 試合ごとの ID を Buckler's Boot Camp（公式のサイト）やゲームの中で入れると、その試合を見られる。
+    記録は運営のサーバーに置く。→ AIRERAGE には記録を置くサーバーがない（友だちの間のゲームで、サーバーの費用もかけない）ので、
+    **送る人の PC から直接**届ける。代わりに「送る人が画面を開いている間だけ使えるコード」にする。
+  - **Rocket League の .replay**: 記録はファイル（Demos のフォルダ）で、ファイルを渡し合う人が多い（解析の道具 rrrocket もある）。
+    → 受け取ったリプレイは Received のフォルダのファイルにして、OPEN FOLDER でフォルダを開ける。.airreplay のファイルを直接入れても
+    INBOX に出る（Discord などで渡すのにも使える）。
+  - **鉄拳 8・StarCraft II**: 更新で前の版のリプレイが見られなくなる（StarCraft II は昔の版の記録を見るために、その版を読み込む仕組みがある）。
+    → 送る前に版を合わせる必要はない（受け取ったファイルは残し、再生のときに T10-10 の版の判定で知らせる）。
+  - **Unity Relay と Unity Transport の大きさの上限**: 信頼できる送り方の 1 つのメッセージは 64KB 前後まで（分けて送る仕組みの上限）で、
+    大きいファイルは自分で分けて送る必要がある。→ 6000 バイトずつに分けて、届いた返事を待ちながら 4 つまで先に送る（遅い回線でも
+    送る側の待ち行列があふれない）。
+- 作ったもの:
+  - **送り方の決まり（Core の `Core/Replay/ReplayShare.cs`）**: メッセージは「ARSH」・版（1）・種類（申し出 Offer・かけら Chunk・届いた Ack・
+    終わり Done・断り Refuse）。申し出に大きさ・かけらの数・SHA-256・送る人の名前（16 文字まで。制御文字と山かっこを除く）。
+    `ReplayShareSender` は受け取る人ごとに 4 つ先まで送り、`ReplayShareReceiver` は順に受け取ってハッシュを確かめ、試合の記録として
+    読めるか（`MatchRecording.Read`。T10-9 で固くした）を確かめてから保存させる。8MB を超える申し出・版の違う相手・壊れたメッセージ・
+    順番の違うかけら・ハッシュの違い・記録として読めない中身は、受け取らずに理由を出す（`ReplayShareProblem`）。通信をしない純 C#。
+  - **つなぎ方（`Net/ReplayShareSession.cs`）**: 送る人は Relay の割り当て（受け取る人 8 人まで）を作り、参加コード（ネットワーク対戦と
+    同じ Relay の参加コード）を共有コードにする。受け取る人はそのコードでつなぎ、受け取って保存してから「保存できた」を返す（送る人の
+    「送り終えた人」の数は、保存まで済んだ人だけ）。つながるまで 15 秒・途中で何も届かないまま 20 秒で時間切れ。テストでは同じ PC の中で
+    つなぐ `LoopbackShareLinks` を使う（Relay の代わり）。ネットワーク対戦の接続（`OnlineConnection`）とは別の通信路。
+  - **保存（`ReplayStore.SaveReceived`）**: Received のフォルダに「日時_from-送った人.airreplay」で、一時ファイルに書いてから移す。
+    同じ中身のファイルがあれば書かずにそのパスを返す（同じリプレイを何度受け取っても増えない）。上書きはしない。
+  - **画面（`Net/ReplayShareScreen.cs`。シーンは `Editor/ReplayShareUiBuilder.cs`）**: NETWORK の下の REPLAY SHARE（左の絵は 3 つの点を
+    つなぐ線で、選ぶと点が流れる `MenuIcon.Shape.Share`）。ネットワーク対戦の接続の画面と同じ全面の白い背景で、左に SEND A REPLAY・
+    コードの欄・RECEIVE・WATCH・OPEN FOLDER・BACK、右に共有コード（大きく）・送っているリプレイ・受け取りの進み具合・今の様子
+    （送り終えた人の数、だれのリプレイを受け取ったか、うまくいかない理由）。SEND はリプレイの一覧を「送るリプレイを選ぶ形」
+    （`ReplayListScreen.ShowPicker`。残す・消すはできず、Enter ／ A で選ぶ）で出し、選ぶとすぐ共有コードを作る。受け取ったら WATCH で
+    一覧の INBOX のタブのその行へ（そこから再生）、戻ると共有の画面。画面を閉じるとコードも閉じる。
+  - **一覧（`ReplayListScreen`）**: 4 つ目のタブ INBOX（受け取ったリプレイ。RECEIVED では白い背景の帯にかかるので短い名前）。
+    行の説明に「友だちから受け取ったリプレイ。」。空のときは受け取り方を出す。
+  - NETWORK の下のページの項目が 2 つ（ONLINE MATCH・REPLAY SHARE）になったので、メインメニューの NETWORK で下のページが出るように
+    なった（T10-2 の決まり。今までは項目が 1 つで、NETWORK から直接ネットワーク対戦の接続の画面だった）。
+- ロールバックへの影響: ない（2 章の C。試合の外のメニューだけで動き、保存した記録のファイルを送るだけ。試合の通信・状態の形式（版 41）・
+  記録の形式（版 4）は変えていない）。
+- 守ったこと（受け取ったファイルは信用しない）: 大きさを申し出の時点で 8MB までに限る・かけらの数と順番と大きさを確かめる・SHA-256 と
+  記録としての読み込み（大きさの上限つき）を通ったものだけを保存・名前は使える文字だけ・保存は Received の中だけで上書きしない・
+  同じ中身は増やさない・試合の設定は読むときに `ReplaySetup.Validate` で確かめる（T10-9）。例外は握りつぶさず理由を画面とログへ出す。
+- 仮に決めたこと【仮】（変えてよい）: コードは送る人が画面を開いている間だけ使える（サーバーがないため）、同時に受け取れるのは 8 人、
+  ファイルの大きさの上限 8MB（CPU 4 体の 3 分の試合の記録が 16KB ほどなので、8 人・1 時間〈記録の長さの上限〉でも 1MB に届かない見込み）、時間切れ 15 秒・20 秒、タブの名前 INBOX。
+- テスト: `ReplayShareTests`（Core。10 件: 何かけらにも分けて送り、4 つ先までしか送らない／何人かに順に送る／送る側の待ち行列がいっぱいでも
+  失わない／かけらが壊れたらハッシュで断る／記録でない中身を断る／大きすぎる申し出を断る／壊れたメッセージと版の違い／名前の掃除／
+  途中で切れたとき／空・大きすぎるファイル）、PlayMode の `ReplayShareFlowTests`（本当のメニューと Unity Transport: NETWORK の下のページに
+  ONLINE MATCH と REPLAY SHARE → SEND で選ぶ一覧 → 共有コード → 友だちが受け取ると中身が同じ・送り終えた人が 1 → もう一度受け取っても
+  増えない → 友だちのコード（小文字で入れても）で受け取る → WATCH で INBOX のその行 → 戻ると共有の画面 → BACK で NETWORK の下のページ）。
+  NETWORK から直接接続の画面を開いていたテスト 4 本は、下のページの ONLINE MATCH を通るように直した（`MenuNavigation.OpenOnline`）。
+- 確かめたこと: ✅ 自動テスト済み（dotnet。875 件成功）／ ✅ Unity のバッチモードで確認済み（EditMode の `ReplayShareTests`・
+  `MatchRecordingTests` 22 件、PlayMode の `ReplayShareFlowTests` と影響のある 17 件〈メニューの動き・ネットワーク対戦の画面・参加コード・
+  リプレイの再生・ゲームの流れ・観戦〉、メニューの画像〈INBOX のタブが白い背景の帯にかからない・選ぶ形の一覧・共有の画面の右の列が
+  16:10 でも帯にかからない〉）。受け取り終えた知らせは受け取る側の次の Update で通信路から出る（画面は開いている間ずっと Update する）。
+  ⚠️ 本当の Relay で 2 台の PC の間で送る・受け取るのは 8.12 の手順で確かめる。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -727,6 +785,16 @@ flowchart TD
 - [Slow-mo tips and tricks（Game Developer）](https://gamedeveloper.com/design/slow-mo-tips-and-tricks)
 - [A matter of slow death: kill cams, X-ray, bullet time（GameSkinny）](https://www.gameskinny.com/opinion/a-matter-of-slow-death-kill-cams-x-ray-bullet-time/)
 - [Killing Floor 2 の ZED Time の起こり方（PCGamesN）](https://www.pcgamesn.com/killing-floor-2/killing-floor-2-zed-time-trigger)
+
+- [Overwatch のパッチノート（2020 年 3 月。リプレイの共有のコード）](https://overwatch.blizzard.com/en-us/news/patch-notes/live/2020/03)
+- [Replay sharing feedback（Overwatch の開発者の投稿。devtrackers）](https://devtrackers.gg/overwatch/p/7cefc0d2-replay-sharing-feedback)
+- [対戦記録（Battle Records。SF6 Scouter）](https://sf6scouter.featurebase.app/help/articles/2798716-dui-zhan-ji-lu-battle-records)
+- [rrrocket（Rocket League のリプレイのファイルの解析）](https://www.github.com/nickbabcock/rrrocket)
+- [Max payload size（Unity Transport。Unity Discussions）](https://discussions.unity.com/t/max-payload-size-unity-transport/886535/2)
+- [FragmentationUtility.Parameters.PayloadCapacity（Unity Transport のマニュアル）](https://docs.unity3d.com/Packages/com.unity.transport@2.1/api/Unity.Networking.Transport.Utilities.FragmentationUtility.Parameters.PayloadCapacity.html)
+- [TEKKEN 8 のパッチノート 1.10.01（更新とリプレイ）](https://bandainamcoent.com/news/tekken-8-patch-notes-v1-10-01)
+- [StarCraft II 2.0.10 のリプレイの更新（Blizzard）](https://news.blizzard.com/en-us/article/10495761/update-der-replay-funktion-in-2-0-10)
+- [前の版のリプレイが見られない（StarCraft II のフォーラム）](https://us.forums.blizzard.com/en/sc2/t/previous-version-of-the-game-replay-cannot-be-watched/28344)
 
 ## 8. 確認の手順
 
@@ -865,3 +933,18 @@ flowchart TD
 8. オプションの ACCESSIBILITY で光を弱くすると、リプレイの白い光も弱くなるか。
 9. タイムアタックでは出ないか（クリアの演出のまま）。
 
+### 8.12 リプレイの共有（T10-12）
+
+1. メインメニューの NETWORK で、下のページ（ONLINE MATCH・REPLAY SHARE）が出るか。ONLINE MATCH から今までの接続の画面に入れて、
+   BACK で下のページに戻るか。
+2. REPLAY SHARE の画面の見た目（白い背景・左のボタン・右の大きな共有コード）が崩れていないか。左の絵の点が流れるか。
+3. SEND A REPLAY → 一覧が「送るリプレイを選ぶ形」（右下の案内が「このリプレイを送る」、S ／ Y と Del ／ X が効かない）で出て、
+   選ぶと共有の画面に戻って、6 文字ほどの共有コードが大きく出るか（Relay なのでインターネットにつながっていること）。
+4. 別の PC（友だち）の REPLAY SHARE でそのコードを入れて RECEIVE を押すと、進み具合の棒が伸びて「○○ のリプレイを受け取りました」と
+   出るか。送った側に「送り終えた人: 1」が出るか。2 人目も同じコードで受け取れるか。
+5. 受け取った側で WATCH を押すと、REPLAYS の INBOX のタブのその行が選ばれて出るか。再生できるか（版が違えば警告が出るか）。
+   戻ると REPLAY SHARE の画面に戻るか。
+6. 同じリプレイをもう一度受け取っても INBOX が増えないか。OPEN FOLDER で Received のフォルダが開くか。そのフォルダに .airreplay を
+   入れると INBOX に出るか。
+7. 送っている途中で送る側が画面を閉じる（BACK）と、受け取る側に「送る人が画面を閉じた」旨の理由が出て、壊れたファイルが残らないか。
+8. 間違ったコード・空のコードで RECEIVE を押すと、理由が出るか（止まらないか）。

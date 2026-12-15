@@ -207,7 +207,8 @@ namespace Airerage.Editor
 
         /// <summary>
         /// リプレイの一覧（docs/23 T10-10）: 一時的な置き場所に、CPU 4 体のシングルの記録・その切り抜き・壊れたファイルを置いて、RECENT と
-        /// SAVED のタブを撮る（行の並び・右の見出しと説明・再生できない行の理由）。
+        /// SAVED のタブを撮る（行の並び・右の見出しと説明・再生できない行の理由）。リプレイの共有（T10-12）の INBOX のタブ・送るリプレイを選ぶ
+        /// 一覧・共有の画面も撮る。
         /// </summary>
         public static void CaptureReplays()
         {
@@ -246,6 +247,28 @@ namespace Airerage.Editor
                 CaptureAll(screens, "Replays_Saved");
                 list.SwitchTab(2);
                 CaptureAll(screens, "Replays_TimeAttack");
+                // 友だちから受け取ったリプレイ（docs/23 T10-12）: INBOX のタブと、送るリプレイを選ぶ一覧。
+                store.SaveReceived(recording.Clip(0, 1200).ToBytes(), "FRIEND", new DateTime(2026, 12, 15, 10, 5, 0, DateTimeKind.Utc));
+                list.SwitchTab(3);
+                CaptureAll(screens, "Replays_Inbox");
+                list.ShowPicker(recent);
+                CaptureAll(screens, "Replays_Pick");
+                list.Hide();
+
+                // リプレイの共有の画面: 開いたところと、共有コードを出して友だちに送っているところ（実行中の文の代わりに子の文を書く）。
+                var share = (Airerage.Net.ReplayShareScreen)screens.ReplayShare;
+                ShowOnly(screens, share.transform);
+                share.Store = store;
+                share.Open();
+                CaptureAll(screens, "ReplayShare_Open");
+                share.transform.Find("CodeText").GetComponent<Text>().text = "K7Q2ZP";
+                share.transform.Find("Replay").GetComponent<Text>().text = "12/15 09:30  ATHLETIC  VS CPU  1:35";
+                share.transform.Find("Status").GetComponent<Text>().text =
+                    "共有コードを友だちに伝えてください。この画面を開いている間、何人でも受け取れます。\n送り終えた人: 2";
+                Transform frame = share.transform.Find("ProgressFrame");
+                frame.gameObject.SetActive(true);
+                ((RectTransform)frame.Find("Fill")).anchorMax = new Vector2(0.62f, 1f);
+                CaptureAll(screens, "ReplayShare_Sending");
             }
             finally
             {

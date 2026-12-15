@@ -527,6 +527,9 @@ namespace Airerage.Editor
             Airerage.Net.OnlineMenu online = OnlineMenuUiBuilder.Create(canvas.transform, screens, characterSelect, stageSelect, LoadOrCreateStages(),
                 itemSelect);
             SandboxWireSceneBuilder.SetReference(screens, "_online", online);
+            // リプレイの共有（docs/23 T10-12。NETWORK の下の REPLAY SHARE）。
+            Airerage.Net.ReplayShareScreen share = ReplayShareUiBuilder.Create(canvas.transform);
+            SandboxWireSceneBuilder.SetReference(screens, "_replayShare", share);
             // 終了の確認（いちばん手前に出すため、ほかの画面の後に作る）。
             QuitConfirmDialog quitDialog = MenuUiBuilder.CreateQuitDialog(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_quitDialog", quitDialog);
@@ -595,6 +598,9 @@ namespace Airerage.Editor
         {
             new SubMenuEntry(SubMenuScreen.OnlineMatch, "ONLINE MATCH", MenuIcon.Shape.Signal, "JOIN CODE / LAN", "参加コード・LAN",
                 "Online with a join code, or on your LAN. Up to 8 players.", "参加コードかLANで、最大8人で対戦する。"),
+            new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, "SEND / RECEIVE", "送る・受け取る",
+                "Send a replay to friends with a share code, or receive theirs. Received replays go to the INBOX tab of REPLAYS.",
+                "共有コードでリプレイを友だちに送る・受け取る。受け取ったリプレイは REPLAYS の INBOX に入る。"),
         };
 
         // メインメニューの下のページ（docs/23 T10-2）: メインメニューと同じ白い背景・左上の見出し・斜めの札（››› と札の右の小さな説明・左の絵・

@@ -65,9 +65,13 @@ namespace Airerage.Runtime.UI
         [SerializeField] private SubMenuScreen _networkMenu;
         [Tooltip("リプレイの一覧（docs/23 T10-10。SINGLE の下の REPLAYS。なくてもよい）")]
         [SerializeField] private ReplayListScreen _replays;
+        [Tooltip("リプレイの共有の画面（IReplayShareMenu。docs/23 T10-12。NETWORK の下の REPLAY SHARE。なくてもよい）")]
+        [SerializeField] private MonoBehaviour _replayShare;
 
         private GameFlow _flow;
         private IDisposable _anyButton;
+        // リプレイの一覧を、リプレイの共有の画面から開いたか（戻る先。docs/23 T10-12）。
+        private bool _replaysFromShare;
         private float _shownAt;
         private int _selectAtFrame = -1;
         private MenuOption _focus;
@@ -180,8 +184,42 @@ namespace Airerage.Runtime.UI
             }
             if (_replays != null)
             {
-                _replays.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_singleMenu, SubMenuScreen.Replays));
+                // 一覧から戻る: 共有の画面から開いた（送るリプレイを選ぶ・受け取ったリプレイを見る）ならそこへ、ほかは SINGLE の下のページへ。
+                _replays.Cancelled += () => Go(TransitionKind.Gust, -1, null, () =>
+                {
+                    if (_replaysFromShare && ReplayShare != null)
+                    {
+                        HideAll();
+                        ReplayShare.Open();
+                    }
+                    else
+                    {
+                        ShowPage(_singleMenu, SubMenuScreen.Replays);
+                    }
+                });
                 _replays.PlayRequested += (entry, stage) => Run(flow => flow.StartReplay(stage, entry.Path));
+                _replays.Picked += entry => Go(TransitionKind.Gust, 1, null, () =>
+                {
+                    HideAll();
+                    ReplayShare?.Send(entry.Path);
+                });
+            }
+            if (ReplayShare != null)
+            {
+                // リプレイの共有（docs/23 T10-12）: 戻る → NETWORK の下のページ、SEND → 送るリプレイを選ぶ一覧、受け取ったリプレイを見る → 一覧。
+                ReplayShare.BackRequested += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, SubMenuScreen.ReplayShare));
+                ReplayShare.PickRequested += () => Go(TransitionKind.Gust, 1, null, () =>
+                {
+                    HideAll();
+                    _replaysFromShare = true;
+                    _replays?.ShowPicker();
+                });
+                ReplayShare.WatchRequested += path => Go(TransitionKind.Gust, 1, null, () =>
+                {
+                    HideAll();
+                    _replaysFromShare = true;
+                    _replays?.Show(path);
+                });
             }
             if (_networkMenu != null)
             {
@@ -571,6 +609,14 @@ namespace Airerage.Runtime.UI
                 case SubMenuScreen.OnlineMatch:
                     OpenOnline(_networkMenu.Option(key));
                     break;
+                case SubMenuScreen.ReplayShare when ReplayShare != null:
+                    Go(TransitionKind.Gust, 1, _networkMenu.Option(key), () =>
+                    {
+                        HideAll();
+                        _flow?.MarkTitlePassed();
+                        ReplayShare.Open();
+                    });
+                    break;
                 default:
                     Debug.LogError($"{name}: NETWORK の下の項目 {key} の行き先がありません", this);
                     break;
@@ -667,6 +713,9 @@ namespace Airerage.Runtime.UI
         }
 
         private IOnlineMenu Online => _online as IOnlineMenu;
+
+        /// <summary>リプレイの共有の画面（なければ null。docs/23 T10-12）。</summary>
+        public IReplayShareMenu ReplayShare => _replayShare as IReplayShareMenu;
 
         /// <summary>
         /// ネットワーク対戦のメニューから、メインメニューの NETWORK へ戻る。ほかの画面から戻るときと同じ逆向きの風で切り替える（hideOnline は
@@ -804,6 +853,11 @@ namespace Airerage.Runtime.UI
             if (_replays != null)
             {
                 _replays.Hide();
+            }
+            _replaysFromShare = false;
+            if (ReplayShare != null && ReplayShare.IsShowing)
+            {
+                ReplayShare.Close();
             }
             if (_itemSelect != null && _itemsFromOptions)
             {

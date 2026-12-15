@@ -57,8 +57,7 @@ namespace Airerage.PlayMode.Tests
                 var menu = UnityEngine.Object.FindFirstObjectByType<MenuScreens>();
                 menu.ContinueFromTitle();
                 yield return null;
-                menu.Network.Button.onClick.Invoke();
-                yield return null;
+                yield return MenuNavigation.OpenOnline(menu);
                 var online = UnityEngine.Object.FindFirstObjectByType<OnlineMenu>();
                 Assert.That(online, Is.Not.Null, "メニューにネットワーク対戦のメニューがない");
                 Assert.That(online.IsOpen && online.ShownPanel == "Connect", Is.True, "NETWORK VS で接続の画面を出さない");

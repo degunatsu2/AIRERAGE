@@ -21,12 +21,13 @@ namespace Airerage.Runtime.UI
 {
     /// <summary>
     /// リプレイの一覧（docs/23_quality_up_plan.md T10-10。SINGLE の下の REPLAYS）。
-    /// - 上のタブ: RECENT（自動で残した最近の 20 試合）・SAVED（自分で残したリプレイと切り抜き）・TIME ATTACK（自己ベストの走り）。
-    ///   ← → ／ LB RB とクリックで切り替える。
+    /// - 上のタブ: RECENT（自動で残した最近の 20 試合）・SAVED（自分で残したリプレイと切り抜き）・TIME ATTACK（自己ベストの走り）・
+    ///   RECEIVED（友だちから受け取ったリプレイ。T10-12）。← → ／ LB RB とクリックで切り替える。
     /// - 左の行（新しい順）: 日時とステージ、札の右にモードと長さ。右にステージの名前の見出しと、人・キャラクター・ルール・再生できるかの説明。
     ///   カーソルの行のステージを、メニューの背景に映す（ステージ選択と同じ）。
     /// - Enter ／ A で再生、S ／ Y で SAVED に残す（自動で消されなくなる）、Del ／ X を 2 回で消す（間違えて消さないように）。
     ///   読めない・この版で再生できない記録も出して、理由を見せる（消せる）。
+    /// - 送るリプレイを選ぶ形（ShowPicker。NETWORK の下の REPLAY SHARE から。T10-12）: Enter ／ A で Picked、残す・消すはしない。
     /// 手本: SC2・Smash Bros.・Street Fighter 6 のリプレイの一覧（日時・ステージ・キャラクター・長さを 1 行に、詳しくは選んだときに）。
     /// </summary>
     public sealed class ReplayListScreen : MonoBehaviour
@@ -37,8 +38,19 @@ namespace Airerage.Runtime.UI
         /// <summary>行の間隔。</summary>
         public const float RowStep = 78f;
 
-        /// <summary>タブの置き場所のフォルダ（RECENT・SAVED・TIME ATTACK の順）。</summary>
-        public static readonly string[] TabKinds = { ReplayStore.RecentFolder, ReplayStore.SavedFolder, ReplayStore.TimeAttackFolder };
+        /// <summary>タブの置き場所のフォルダ（RECENT・SAVED・TIME ATTACK・INBOX の順）。</summary>
+        public static readonly string[] TabKinds =
+        {
+            ReplayStore.RecentFolder, ReplayStore.SavedFolder, ReplayStore.TimeAttackFolder, ReplayStore.ReceivedFolder,
+        };
+
+        // 操作の説明（ふだん・送るリプレイを選ぶとき）。
+        public const string HintEnglish =
+            "↑↓: select     ← → / LB RB: tab     Enter / A: play     S / Y: keep     Del / X: delete     Esc / B: back";
+        public const string HintJapanese =
+            "↑↓:選択　　← → ／ LB RB: タブ　　Enter ／ A: 再生　　S ／ Y: 残す　　Del ／ X: 消す　　Esc ／ B: 戻る";
+        private const string PickHintEnglish = "↑↓: select     ← → / LB RB: tab     Enter / A: send this replay     Esc / B: back";
+        private const string PickHintJapanese = "↑↓:選択　　← → ／ LB RB: タブ　　Enter ／ A: このリプレイを送る　　Esc ／ B: 戻る";
 
         // 消すときに、もう一度押すのを待つ秒数。
         private const float DeleteConfirmSeconds = 3f;
@@ -47,7 +59,7 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MenuOption _template;
         [Tooltip("行を並べるスクロールの中身")]
         [SerializeField] private RectTransform _content;
-        [Tooltip("タブの名前（RECENT・SAVED・TIME ATTACK の順。押すと切り替える）")]
+        [Tooltip("タブの名前（RECENT・SAVED・TIME ATTACK・RECEIVED の順。押すと切り替える）")]
         [SerializeField] private Text[] _tabs = new Text[0];
         [Tooltip("今のタブの下の線")]
         [SerializeField] private RectTransform _tabLine;
@@ -61,6 +73,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text _note;
         [Tooltip("キャラクターの一覧（説明のキャラクターの名前）")]
         [SerializeField] private CharacterRoster _roster;
+        [Tooltip("操作の説明（送るリプレイを選ぶときに書き換える。なくてもよい）")]
+        [SerializeField] private Text _hint;
 
         private readonly List<MenuOption> _rows = new List<MenuOption>();
         private readonly List<ReplayEntry> _entries = new List<ReplayEntry>();
@@ -73,9 +87,16 @@ namespace Airerage.Runtime.UI
         private float _armedAt;
         private int _shownAtFrame = -1;
         private Color _tabColor = Color.black;
+        private bool _picking;
 
         /// <summary>再生を選んだ（行とステージ）。</summary>
         public event Action<ReplayEntry, StageDefinition> PlayRequested;
+
+        /// <summary>送るリプレイを選んだ（ShowPicker で出したとき。T10-12）。</summary>
+        public event Action<ReplayEntry> Picked;
+
+        /// <summary>送るリプレイを選ぶ形で出しているか。</summary>
+        public bool Picking => _picking;
 
         /// <summary>戻る操作をした。</summary>
         public event Action Cancelled;
@@ -89,7 +110,7 @@ namespace Airerage.Runtime.UI
             set => _store = value;
         }
 
-        /// <summary>今のタブ（0 RECENT・1 SAVED・2 TIME ATTACK）。</summary>
+        /// <summary>今のタブ（0 RECENT・1 SAVED・2 TIME ATTACK・3 INBOX）。</summary>
         public int Tab => _tab;
 
         /// <summary>今のタブの行（新しい順。テスト用）。</summary>
@@ -131,6 +152,22 @@ namespace Airerage.Runtime.UI
         /// <summary>出す。focusPath のファイルがあれば、そのタブとその行を選ぶ（再生から戻ったとき）。</summary>
         public void Show(string focusPath = null)
         {
+            Open(focusPath, false);
+        }
+
+        /// <summary>送るリプレイを選ぶ形で出す（Enter ／ A で Picked。残す・消すはしない。T10-12）。</summary>
+        public void ShowPicker(string focusPath = null)
+        {
+            Open(focusPath, true);
+        }
+
+        private void Open(string focusPath, bool picking)
+        {
+            _picking = picking;
+            if (_hint != null)
+            {
+                LocalizedText.Attach(_hint, picking ? PickHintEnglish : HintEnglish, picking ? PickHintJapanese : HintJapanese);
+            }
             gameObject.SetActive(true);
             _flow = _flow != null ? _flow : FindFirstObjectByType<GameFlow>();
             string kind = Store.KindOf(focusPath);
@@ -146,7 +183,7 @@ namespace Airerage.Runtime.UI
             gameObject.SetActive(false);
         }
 
-        /// <summary>タブ tab（0〜2）に切り替える。</summary>
+        /// <summary>タブ tab（0〜3）に切り替える。</summary>
         public void SwitchTab(int tab)
         {
             tab = Mathf.Clamp(tab, 0, TabKinds.Length - 1);
@@ -319,9 +356,9 @@ namespace Airerage.Runtime.UI
             _selected = index;
             if (index < 0 || index >= _entries.Count)
             {
-                _heading?.Show("REPLAYS", MenuAccents.Single);
-                _description?.Show(EmptyText(), MenuAccents.Single);
-                SetNote(string.Empty);
+                _heading?.Show(_picking ? "REPLAY SHARE" : "REPLAYS", _picking ? MenuAccents.Network : MenuAccents.Single);
+                _description?.Show(EmptyText(), _picking ? MenuAccents.Network : MenuAccents.Single);
+                SetNote(DefaultNote());
                 return;
             }
             ReplayEntry entry = _entries[index];
@@ -334,7 +371,13 @@ namespace Airerage.Runtime.UI
             {
                 _flow.PreviewStage(stage);
             }
-            SetNote(string.Empty);
+            SetNote(DefaultNote());
+        }
+
+        // 案内の初めの文（送るリプレイを選ぶときは、そう書く）。
+        private string DefaultNote()
+        {
+            return _picking ? Loc.T("CHOOSE A REPLAY TO SEND", "送るリプレイを選んでください") : string.Empty;
         }
 
         private string EmptyText()
@@ -347,6 +390,9 @@ namespace Airerage.Runtime.UI
                 case ReplayStore.TimeAttackFolder:
                     return Loc.T("No time attack runs. Your best run on each stage and character is kept here.",
                         "タイムアタックの走りはありません。ステージとキャラクターごとに、自己ベストの走りがここに残ります。");
+                case ReplayStore.ReceivedFolder:
+                    return Loc.T("No received replays. Enter a friend's share code in NETWORK > REPLAY SHARE, or put .airreplay files in the Received folder (REPLAY SHARE > OPEN FOLDER).",
+                        "受け取ったリプレイはありません。NETWORK ＞ REPLAY SHARE で友だちの共有コードを入れるか、REPLAY SHARE の OPEN FOLDER で開く Received のフォルダに .airreplay のファイルを入れると、ここに入ります。");
                 default:
                     return Loc.T("No replays yet. Your last 20 matches are kept here automatically.",
                         "リプレイはまだありません。試合をすると、最近の 20 試合が自動でここに残ります。");
@@ -386,6 +432,10 @@ namespace Airerage.Runtime.UI
                 }
             }
             text.Append('\n').Append(RulesText(setup.Match));
+            if (entry.Kind == ReplayStore.ReceivedFolder)
+            {
+                text.Append('\n').Append(Loc.T("Received from a friend.", "友だちから受け取ったリプレイ。"));
+            }
             if (!entry.Playable)
             {
                 text.Append("\n× ").Append(entry.Problem);
@@ -436,7 +486,7 @@ namespace Airerage.Runtime.UI
             }
         }
 
-        // 再生する（再生できなければ理由を出す）。
+        // 再生する（再生できなければ理由を出す）。送るリプレイを選ぶ形なら、選んだと知らせる。
         private void Play(int index)
         {
             if (index < 0 || index >= _entries.Count)
@@ -444,6 +494,17 @@ namespace Airerage.Runtime.UI
                 return;
             }
             ReplayEntry entry = _entries[index];
+            if (_picking)
+            {
+                // この版で再生できない記録も送れる（相手の版なら見られることがある）。読めない（壊れた）ファイルは送らない。
+                if (entry.Recording == null)
+                {
+                    SetNote(Loc.T("This file cannot be read, so it cannot be sent.", "このファイルは読めないので、送れません。"));
+                    return;
+                }
+                Picked?.Invoke(entry);
+                return;
+            }
             if (!entry.Playable || _stages[index] == null)
             {
                 SetNote(entry.Problem ?? Loc.T("This replay cannot be played.", "このリプレイは再生できません。"));
@@ -524,11 +585,11 @@ namespace Airerage.Runtime.UI
             {
                 SwitchTab(_tab + 1);
             }
-            if (Pressed(Key.S) || (pad != null && pad.buttonNorth.wasPressedThisFrame))
+            if (!_picking && (Pressed(Key.S) || (pad != null && pad.buttonNorth.wasPressedThisFrame)))
             {
                 KeepSelected();
             }
-            if (Pressed(Key.Delete) || (pad != null && pad.buttonWest.wasPressedThisFrame))
+            if (!_picking && (Pressed(Key.Delete) || (pad != null && pad.buttonWest.wasPressedThisFrame)))
             {
                 DeleteSelected();
             }

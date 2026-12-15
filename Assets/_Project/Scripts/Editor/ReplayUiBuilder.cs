@@ -23,14 +23,15 @@ namespace Airerage.Editor
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Single);
 
             // タブ（押すと切り替える。← → ／ LB RB でも）。今のタブの下に線。
-            // TIME ATTACK が白い背景の帯（上ほど右へ寄る斜めの帯）にかからないように、字を小さめにして左へ詰める。
-            string[] tabNames = { "RECENT", "SAVED", "TIME ATTACK" };
-            float[] tabX = { 100f, 240f, 364f };
-            float[] tabWidth = { 130f, 115f, 200f };
+            // いちばん右のタブが白い背景の帯（上ほど右へ寄る斜めの帯。タブの高さで x 約 586）にかからないように、字を小さめにして左へ詰める。
+            // 受け取ったリプレイ（docs/23 T10-12）は短い INBOX（Orbitron 21px で幅 73。RECEIVED では 126 で帯にかかる）。
+            string[] tabNames = { "RECENT", "SAVED", "TIME ATTACK", "INBOX" };
+            float[] tabX = { 96f, 212f, 318f, 497f };
+            float[] tabWidth = { 106f, 96f, 170f, 80f };
             var tabs = new Object[tabNames.Length];
             for (int i = 0; i < tabNames.Length; i++)
             {
-                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{tabNames[i].Replace(" ", string.Empty)}", tabNames[i], 24, FontStyle.BoldAndItalic,
+                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{tabNames[i].Replace(" ", string.Empty)}", tabNames[i], 21, FontStyle.BoldAndItalic,
                     TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(tabX[i], -160f), new Vector2(tabWidth[i], 44f), MenuUiBuilder.Ink, false);
                 tab.raycastTarget = true;
                 Button button = tab.gameObject.AddComponent<Button>();
@@ -68,9 +69,8 @@ namespace Airerage.Editor
                 TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(110f, scrollPosition.y - scrollSize.y - 30f), new Vector2(900f, 40f),
                 MenuUiBuilder.Accent));
             note.font = GameFonts.JapaneseBold;
-            MenuUiBuilder.CreateHint(panel,
-                "↑↓: select     ← → / LB RB: tab     Enter / A: play     S / Y: keep     Del / X: delete     Esc / B: back",
-                "↑↓:選択　　← → ／ LB RB: タブ　　Enter ／ A: 再生　　S ／ Y: 残す　　Del ／ X: 消す　　Esc ／ B: 戻る");
+            // 操作の説明（送るリプレイを選ぶとき〈REPLAY SHARE から〉は、画面が文を差し替える）。
+            Text hint = MenuUiBuilder.CreateHint(panel, ReplayListScreen.HintEnglish, ReplayListScreen.HintJapanese);
 
             var screen = panel.gameObject.AddComponent<ReplayListScreen>();
             SandboxWireSceneBuilder.SetReference(screen, "_template", template);
@@ -81,6 +81,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(screen, "_description", description);
             SandboxWireSceneBuilder.SetReference(screen, "_panel", side);
             SandboxWireSceneBuilder.SetReference(screen, "_note", note);
+            SandboxWireSceneBuilder.SetReference(screen, "_hint", hint);
             SandboxWireSceneBuilder.SetReference(screen, "_roster", roster);
             panel.gameObject.SetActive(false);
             return screen;

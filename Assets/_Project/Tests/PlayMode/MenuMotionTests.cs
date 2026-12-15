@@ -547,6 +547,7 @@ namespace Airerage.PlayMode.Tests
 
         /// <summary>
         /// NETWORK からメインメニューへ戻るときも、ほかの画面と同じ逆向きの風で切り替わる（出ていく接続の画面の写しが動く。2026-11-08 の指摘）。
+        /// NETWORK の下のページ（docs/23 T10-2）がある今は、接続の画面の BACK でそのページへ戻る。
         /// </summary>
         [UnityTest]
         public IEnumerator Network_BackToMain_UsesTheBackTransition()
@@ -560,13 +561,11 @@ namespace Airerage.PlayMode.Tests
             menu.ContinueFromTitle();
             transition.Complete();
             yield return null;
-            menu.Network.Button.onClick.Invoke();
-            transition.Complete();
-            yield return null;
+            yield return MenuNavigation.OpenOnline(menu);
             var online = Object.FindFirstObjectByType<Airerage.Net.OnlineMenu>();
             Assert.That(online.IsOpen, Is.True, "前提: ネットワーク対戦の画面が開いている");
             online.BackButton.Button.onClick.Invoke();
-            Assert.That(menu.ShowingMain, Is.True, "BACK でメインメニューへ戻らない");
+            Assert.That(menu.ShowingNetworkMenu, Is.True, "BACK で NETWORK の下のページへ戻らない");
             Assert.That(online.IsOpen, Is.False, "BACK でネットワーク対戦の画面が閉じない");
             Assert.That(transition.Running, Is.True, "メインメニューへ戻るときに画面の切り替えが動かない");
             Assert.That(transition.LastKind, Is.EqualTo(TransitionKind.Gust), "戻るときに風でない");
@@ -626,9 +625,7 @@ namespace Airerage.PlayMode.Tests
                 }
                 Assert.That(guard.LegacyWrites, Is.EqualTo(writes), "入力欄のない画面で、戻ってから IME を切り替えている");
                 Assert.That(guard.Busy, Is.Null, "IME の操作の途中のまま");
-                menu.Network.Button.onClick.Invoke();
-                menu.Transition.Complete();
-                yield return null;
+                yield return MenuNavigation.OpenOnline(menu);
                 var online = Object.FindFirstObjectByType<Airerage.Net.OnlineMenu>();
                 UnityEngine.UI.InputField field = online.NameField;
                 EventSystem.current.SetSelectedGameObject(field.gameObject);
@@ -653,7 +650,7 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>
-        /// NETWORK を開いてすぐ（切り替えの途中）に戻っても、出ていく接続の画面の白い背景がフェードアウトする（2026-11-16 の指摘: 前の
+        /// NETWORK の接続の画面を開いてすぐ（切り替えの途中）に戻っても、出ていく接続の画面の白い背景がフェードアウトする（2026-11-16 の指摘: 前の
         /// 切り替えを早送りした同じフレームに写すと、消す予約の入った無効の CanvasGroup まで写り、濃さが効かずに白い背景が残った）。
         /// </summary>
         [UnityTest]
@@ -669,14 +666,19 @@ namespace Airerage.PlayMode.Tests
             transition.Complete();
             yield return null;
             var online = Object.FindFirstObjectByType<Airerage.Net.OnlineMenu>();
+            // NETWORK の下のページ（docs/23 T10-2）があれば、まずそこへ。接続の画面はそのページの ONLINE MATCH から開く。
+            menu.Network.Button.onClick.Invoke();
+            transition.Complete();
+            yield return null;
+            Assert.That(menu.ShowingNetworkMenu, Is.True, "前提: NETWORK の下のページが出る");
             foreach (int frames in new[] { 1, 3 })
             {
-                menu.Network.Button.onClick.Invoke();
+                menu.NetworkMenu.Option(SubMenuScreen.OnlineMatch).Button.onClick.Invoke();
                 for (int f = 0; f < frames; f++)
                 {
                     yield return null;
                 }
-                Assert.That(transition.Running, Is.True, "前提: メイン → ネットワークの切り替えの途中");
+                Assert.That(transition.Running, Is.True, "前提: ネットワークの接続の画面への切り替えの途中");
                 online.BackButton.Button.onClick.Invoke();
                 GameObject ghost = GameObject.Find("OnlineConnect (Transition)");
                 Assert.That(ghost, Is.Not.Null, "出ていく接続の画面の写しがない");

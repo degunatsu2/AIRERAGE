@@ -13,6 +13,7 @@ namespace Airerage.Runtime.Profile
     /// - Recent: 自動で残す最近の試合（新しい順に RecentLimit 個まで。古い物から消す。保存したい試合は T10-10 のリプレイの一覧の KEEP で Saved へ写す。切り抜きも Saved へ）。
     /// - Saved: 自分で残したリプレイ（自動では消さない）。
     /// - TimeAttack: タイムアタックの自己ベストの走り（ステージ × キャラクターごとに 1 つ。ゴースト・ランキングの確かめに使う）。
+    /// - Received: 友だちから受け取ったリプレイ（T10-12。共有のコードで受け取った物と、自分でこのフォルダに入れたファイル。自動では消さない）。
     /// 書くときは一時ファイルに書いてから置き換える（書いている途中で落ちても前のファイルが残る）。書けなくてもゲームは止めない（エラーに出す）。
     /// </summary>
     public sealed class ReplayStore
@@ -26,6 +27,10 @@ namespace Airerage.Runtime.Profile
         public const string RecentFolder = "Recent";
         public const string SavedFolder = "Saved";
         public const string TimeAttackFolder = "TimeAttack";
+        public const string ReceivedFolder = "Received";
+
+        /// <summary>置き場所のフォルダ（KindOf が見分ける順）。</summary>
+        public static readonly string[] Kinds = { RecentFolder, SavedFolder, TimeAttackFolder, ReceivedFolder };
 
         private readonly string _root;
 
@@ -128,7 +133,7 @@ namespace Airerage.Runtime.Profile
             }
         }
 
-        /// <summary>path が置き場所のどのフォルダのファイルか（RecentFolder・SavedFolder・TimeAttackFolder。外なら null）。</summary>
+        /// <summary>path が置き場所のどのフォルダのファイルか（RecentFolder・SavedFolder・TimeAttackFolder・ReceivedFolder。外なら null）。</summary>
         public string KindOf(string path)
         {
             if (string.IsNullOrEmpty(path))
@@ -144,7 +149,7 @@ namespace Airerage.Runtime.Profile
             {
                 return null;
             }
-            foreach (string kind in new[] { RecentFolder, SavedFolder, TimeAttackFolder })
+            foreach (string kind in Kinds)
             {
                 if (string.Equals(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                         Path.GetFullPath(FolderOf(kind)).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.Ordinal))
@@ -155,10 +160,79 @@ namespace Airerage.Runtime.Profile
             return null;
         }
 
+        /// <summary>
+        /// 友だちから受け取ったリプレイ（共有のコードで届いて、ハッシュと試合の記録として読めるかを確かめた中身。docs/23 T10-12）を Received に
+        /// 保存する。中身はそのまま書く（書き直さない）。同じ中身のファイルがもうあれば、書かずにそのパスを返す（同じリプレイを 2 回受け取っても
+        /// 増えない）。名前は日時と送った人の名前（ファイルの名前に使える文字だけ）。保存したファイルのパス（保存できなければ null）。
+        /// </summary>
+        public string SaveReceived(byte[] file, string senderName, DateTime utcNow)
+        {
+            if (file == null || file.Length == 0)
+            {
+                throw new ArgumentException("受け取ったリプレイが空です", nameof(file));
+            }
+            string existing = FindSame(ReceivedFolder, file);
+            if (existing != null)
+            {
+                return existing;
+            }
+            string stamp = utcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+            string path = UniquePath(ReceivedFolder, $"{stamp}_from-{Safe(senderName)}");
+            string temp = path + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(temp, file);
+                File.Move(temp, path);
+                return path;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogError($"リプレイ: 受け取ったリプレイを {path} に保存できませんでした: {exception}");
+                return null;
+            }
+        }
+
+        /// <summary>kind のフォルダに、中身が file と同じファイルがあればそのパス（なければ null。読めないファイルは飛ばす）。</summary>
+        private string FindSame(string kind, byte[] file)
+        {
+            foreach (string path in List(kind))
+            {
+                try
+                {
+                    if (new FileInfo(path).Length != file.Length)
+                    {
+                        continue;
+                    }
+                    byte[] other = File.ReadAllBytes(path);
+                    bool same = true;
+                    for (int i = 0; i < other.Length && same; i++)
+                    {
+                        same = other[i] == file[i];
+                    }
+                    if (same)
+                    {
+                        return path;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    Debug.LogWarning($"リプレイ: {path} を比べられませんでした: {exception.Message}");
+                }
+            }
+            return null;
+        }
+
         // Saved の中の、まだない名前のパス（name、重なれば name_2、name_3 ……）。
         private string UniqueSavedPath(string name)
         {
-            string folder = FolderOf(SavedFolder);
+            return UniquePath(SavedFolder, name);
+        }
+
+        // kind の中の、まだない名前のパス（name、重なれば name_2、name_3 ……）。
+        private string UniquePath(string kind, string name)
+        {
+            string folder = FolderOf(kind);
             string path = Path.Combine(folder, name + Extension);
             for (int i = 2; File.Exists(path); i++)
             {

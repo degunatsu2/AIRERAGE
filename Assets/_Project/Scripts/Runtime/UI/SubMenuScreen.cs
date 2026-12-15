@@ -25,6 +25,9 @@ namespace Airerage.Runtime.UI
         /// <summary>NETWORK の下: 参加コード・LAN の接続の画面（今のネットワーク対戦のメニュー）。</summary>
         public const string OnlineMatch = "ONLINE_MATCH";
 
+        /// <summary>NETWORK の下: リプレイの共有（共有コードで友だちと送り合う。docs/23 T10-12）。</summary>
+        public const string ReplayShare = "REPLAY_SHARE";
+
         [Tooltip("項目の鍵（_options と同じ順）")]
         [SerializeField] private string[] _keys = new string[0];
         [SerializeField] private MenuOption[] _options = new MenuOption[0];

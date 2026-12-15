@@ -136,9 +136,7 @@ namespace Airerage.PlayMode.Tests
             menu.ContinueFromTitle();
             menu.Transition.Complete();
             yield return null;
-            menu.Network.Button.onClick.Invoke();
-            menu.Transition.Complete();
-            yield return null;
+            yield return MenuNavigation.OpenOnline(menu);
             var online = Object.FindFirstObjectByType<Airerage.Net.OnlineMenu>();
             online.PortField.text = "0";
             online.NameField.text = "DEGU";

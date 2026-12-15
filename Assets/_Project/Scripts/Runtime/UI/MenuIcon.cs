@@ -33,6 +33,9 @@ namespace Airerage.Runtime.UI
 
             /// <summary>フィルムと再生の三角（SINGLE の下の REPLAYS。docs/23 T10-10）。</summary>
             Film,
+
+            /// <summary>共有の印（3 つの点を線でつなぐ。NETWORK の下の REPLAY SHARE。docs/23 T10-12）。</summary>
+            Share,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -283,6 +286,25 @@ namespace Airerage.Runtime.UI
                     float pulse = _selected ? 1f + 0.12f * Mathf.Sin(t * 6f) : 1f;
                     Quad(vh, P(new Vector2(-3f, -3.6f) * pulse), P(new Vector2(-3f, 3.6f) * pulse), P(new Vector2(4.2f, 0f) * pulse),
                         P(new Vector2(4.2f, 0f) * pulse));
+                    break;
+                }
+                case Shape.Share:
+                {
+                    // 左の点から右上・右下の点へ線を引いた共有の印。選ぶと、左の点から右の 2 つへ小さな光の粒が流れる（送る様子）。
+                    var from = new Vector2(-7.5f, 0f);
+                    var up = new Vector2(7f, 7f);
+                    var down = new Vector2(7f, -7f);
+                    Line(vh, from, up, w);
+                    Line(vh, from, down, w);
+                    Disc(vh, from, 3.6f, 16);
+                    Disc(vh, up, 3.6f, 16);
+                    Disc(vh, down, 3.6f, 16);
+                    if (_selected)
+                    {
+                        float k = Mathf.Repeat(t * 1.4f, 1f);
+                        Disc(vh, Vector2.Lerp(from, up, k), 1.5f, 10);
+                        Disc(vh, Vector2.Lerp(from, down, k), 1.5f, 10);
+                    }
                     break;
                 }
             }
