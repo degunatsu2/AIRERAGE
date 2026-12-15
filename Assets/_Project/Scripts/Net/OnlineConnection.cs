@@ -309,6 +309,8 @@ namespace Airerage.Net
                 if (_session.IsHost)
                 {
                     _session.Items = new LobbyItems(Airerage.Core.Items.ItemMode.Default, items.StartCount, items.DropRate, items.DropPool);
+                    // 試合のルール（docs/23 6.5）の初めの値は、オプションの RULES で選んでいるプリセット（待機所でホストが変えられる）。
+                    _session.Rules = LobbyRules.From(RuleSettings.Load());
                 }
                 Message = string.Empty;
                 KeepRunningInBackground(true);

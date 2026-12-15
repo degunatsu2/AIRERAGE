@@ -73,14 +73,14 @@ MAIN MENU
 │                 TIME ATTACK（M-4）
 │                 TUTORIAL（A-1）
 │                 REPLAYS（V-4。保存したリプレイ）
-├─ LOCAL（今のまま。カスタムルール M-1 は待機の画面から）
+├─ LOCAL（今のまま。カスタムルール M-1 は OPTIONS の RULES のプリセットを使う。ネットワーク対戦は待機所でホストが選ぶ）
 ├─ NETWORK ────── ONLINE MATCH（今の接続の画面: 参加コード・LAN）
 │                 QUICK MATCH（O-2）・ROOM LIST（O-1）
 │                 RANKING（M-4 のクリアタイム・O-3 のランク）
 │                 PROFILE（U-4 戦績・L-1 実績・L-2 称号と札・L-3 熟練度）
 │                 MISSIONS & SHOP（L-4・V-14 の色・L-5 で聞ける曲）
 ├─ TRAINING（今のまま。A-3 の機能は練習場の中）
-├─ OPTIONS（A-5〜A-7・U-8 は GENERAL に、SOUND TEST L-5 もここ）
+├─ OPTIONS（RULES に M-1・M-2、ACCESSIBILITY に A-5〜A-7・U-8、SOUND TEST L-5 もここ）
 └─ QUIT
 ```
 
@@ -271,6 +271,55 @@ flowchart TD
   補正の色の色差の最小〈Python と同じ式を C# で〉、今の色が 2 型で見分けにくいこと）、`OptionsTests.Accessibility_RowsAreSaved_AndPromptsFollowTheDevice`
   （PlayMode。ページの値の変更・保存・描く処理の値・右下の説明がゲームパッドのボタンだけになる・RESET）。
 
+### 6.5 T10-5 カスタムルールとステージの危険の ON/OFF（M-1・M-2。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **スマブラ SP**: 「ルール」の画面で時間・ストック・アイテム・ステージギミックなどを変え、名前を付けたプリセットとして保存して選ぶ（30 個まで）。
+    大会のルールでは**ステージギミックを切る**のがふつう（危険で試合が決まらないように）。
+  - **Brawlhalla のカスタムの部屋**: 部屋の主（ホスト）が Game Rules（形式・時間・ストック・ダメージの倍率・ギミック）を決め、入った人には
+    決まったルールが見える。大会用の決まったプリセットは変えられない。
+  - 取り出した原則: **今の遊び方を「STANDARD」として固定**し、変えたいときは別のプリセットに保存する（いつもの遊び方が壊れない）。**変えた所が
+    一目で分かる**（値に印）。ネットワーク対戦は**ホストが決めて全員に見せる**。危険を切っても、動きのギミック（足場・風・ジャンプ台・水）は残す
+    （ステージの個性は残す）。
+- **`CustomRules`**（`Core/Match`）: 8 つの項目を「選び方の番号」で持つ。初めの値（`Standard`）は今の遊び方と同じ値。`ApplyTo` で `MatchRules` に入れる。
+
+  | 項目 | 選び方 | 入れる `MatchRules` の値 |
+  |---|---|---|
+  | TIME LIMIT | 2・**3**・4・5・7・10 分 | `DurationTicks`（時間の制限なしの試合〈ネットワーク対戦の TIME LIMIT: OFF〉は制限なしのまま） |
+  | RESPAWN TIME | 2・**3**・5 秒 | `RespawnDelayTicks` |
+  | COIN RESPAWN | FAST 6・**NORMAL 10**・SLOW 15 秒 | `CoinSpawnIntervalTicks` |
+  | KO REWARD | OFF・LOW・**NORMAL**・HIGH | `KoRewardBase` 0・10・**20**・40、`KoRewardPerRank` 0・5・**10**・20、`KoRewardMaxBonus` 0・15・**30**・60 |
+  | HIT DROP | OFF・LOW・**NORMAL**・HIGH | `HitDropPercent` 0・5・**10**・20%、`HitDropMax` 0・5・**10**・20 枚 |
+  | CATCH-UP | OFF・LOW・**NORMAL**・HIGH | 2・3・4 位以下の毎秒のゲージ（0.1% 単位）: 0/0/0・3/5/10・**5/10/20**・10/20/40 |
+  | WANTED | **ON**・OFF | OFF は `WantedHeldCoins` を `int.MaxValue`（だれも WANTED にならない） |
+  | STAGE HAZARDS | **ON**・OFF | 新しい `MatchRules.StageHazards`（M-2） |
+
+  （太字が STANDARD。）値は試合の開始のメッセージの `MatchRules` で全員へ届く（今までの仕組みのまま。新しい通信の形は待機所の表示だけ）。
+- **M-2 ステージの危険の ON/OFF** `StageHazardRules`（`Core/Simulation`）: `StageHazards` が OFF の試合では、`SimWorld` を作るときに危険を
+  ワールドに入れない（全員が同じルールで同じように除くので決定論は保つ）。
+  - 除く: 危険（溶岩の噴泉・落雷・つらら・噴石・オーブンの炎・プラズマ球・レーザーの網など `Hazard`）、吹雪、悪魔の手、周期で満ちる水と激流（下水道の放流）。
+  - 除く仕掛け: 赤外線とミサイル、ピッチャーマシン、ドーナツフライヤー、カワウソ・鹿・ペンギン・ビーチボール・鯉。
+  - 残す: 足場・風・ジャンプ台・発射台・加速リング・コイルガン・梯子・ワープ・いつもある水（海・池）。アオサギ（足のアンカー）・鬼火の輪
+    （コインをくれる）・木人（攻撃したときだけ動く）。THIEF はワールドにないギミックは奪えない。
+  - 見た目と音: `StageHazardVisibility`（`Runtime/Presentation`）が、試合のワールドを作ったときに、除いた危険の置き場の子を隠し、描画と見た目の
+    部品を止める（置き場の物体そのものは消さない。ステージのギミックを集める処理が動いていない物体を数えないので）。危険を入れる試合では元に戻す。
+    危険の音はワールドにある危険だけを鳴らすので、除けば鳴らない。
+- **オプションの RULES のページ**（`OptionsScreen.PageKind.Rules`。ITEMS と ACCESSIBILITY の間。GENERAL から左 2 回）: PRESET（STANDARD ／
+  CUSTOM 1〜3）、8 つの値、RESET PRESET。STANDARD の値は変えられず、変えようとすると「PRESET で CUSTOM 1〜3 を選んでください」と案内する。
+  STANDARD と違う値には「*」、PRESET には変えた項目の数（`CUSTOM 1 (2)`）。保存は `RuleSettings`（`Runtime/Settings`。PlayerPrefs の
+  `Rules.Preset` と `Rules.Custom1〜3` の JSON。読めない値は STANDARD の値に戻して警告を出す）。
+- 当てる所: ローカル対戦とシングルモード（`LocalMatchRunner.StartMatch`）、ネットワーク対戦（ホストの部屋の初めの値がオプションのプリセット。
+  待機所の **RULES** の項目〈だれでも見える・変えられるのはホスト〉でプリセットを回す。`OnlineSession.Rules`、ロビーのメッセージの最後に
+  プリセットの番号と 8 バイト `LobbyRules`。試合の開始のときにホストが入れる）。トレーニングは今のまま。
+- 版の指紋に入る Core・Net を変えたので、この版から版の指紋が変わる（状態の形式は変えていない。`MatchRules` の新しい値は開始のメッセージの JSON に乗る）。
+- テスト: `CustomRulesTests`（dotnet。STANDARD は今のルールのまま、全部の項目が入る、時間の制限なしはそのまま、回る、バイトの往復と壊れた値、
+  保存した範囲の外の値、危険を切ると危険と仕掛けだけ除く、友好的な仕掛けは残す、危険を切っても決定論）、`NetMessagesTests.Lobby_CarriesTheMatchRules`、
+  `OnlineSessionTests.ClientsSeeTheHostsCustomRules_AndPlayTheMatchWithThem`（ホストのプリセットがクライアントに見え、試合の値になり、ずれない）、
+  `OptionsTests.Rules_CustomPreset_IsSaved_AndReachesTheLocalMatch`（PlayMode。STANDARD は変わらず案内、CUSTOM 1 の保存、火口のシングルモードの
+  試合に制限時間と危険の OFF が入り、危険の見た目が止まる）。
+  - 結果: ✅ dotnet 807 件すべて成功、✅ Unity のバッチモードの EditMode（Net・指紋など）75 件と PlayMode（オプション・ネットワーク・シングル・
+    ローカル・流れ・結果・ギミック）25 件が成功（待機所の項目の短い表記の一覧に `RULES: ` を足した）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -292,6 +341,10 @@ flowchart TD
 - [Handling input changes（ChromeOS.dev）](https://chromeos.dev/en/games/handling-input-changes)
 - [Secretly console-first: a better approach to multi-platform game UI design（Game Developer）](https://www.gamedeveloper.com/design/secretly-console-first-a-better-approach-to-multi-platform-game-ui-design)
 - [Input prompts（Inglo Games）](https://inglo-games.github.io/2025/06/03/input-prompts.html)
+- [Tournament rulesets（SSBU）（SmashWiki。ステージギミックを切る・ルールのプリセット）](https://www.ssbwiki.com/Tournament_rulesets_(SSBU))
+- [Super Smash Bros. Ultimate tournament rules（esports.net）](https://www.esports.net/news/super-smash-bros/ultimate-tournament-rules/)
+- [Custom Online（Brawlhalla Wiki。ホストが決める Game Rules と Lobby Settings）](https://brawlhalla.wiki.gg/wiki/Custom_Online)
+- [Brawlhalla online tournament rules（Brawlhalla）](https://www.brawlhalla.com/online-tournament-rules)
 
 ## 8. 確認の手順
 
@@ -324,3 +377,16 @@ flowchart TD
    お知らせの札がタイマーや右上の札と重ならないか。キャラクターと重なったときに透けるか。ローカル対戦（4 人）で技の札が隣の人の場所にはみ出さないか。
 5. BUTTON PROMPTS が AUTO のまま、ゲームパッドのボタンを押すと右下の操作の説明が「A: 決定」のようにゲームパッドだけになり、キーボードを押すと
    「Enter: 決定」に戻るか（スティックを倒しただけでは変わらない）。トレーニングの下の技の札のキーも Q ／ LT が切り替わるか。
+
+### 8.5 カスタムルールとステージの危険の ON/OFF（T10-5）
+
+1. オプションの PAGE で左を 2 回押すと RULES のページになるか。PRESET が STANDARD のまま値を左右に動かすと、値は変わらず下に案内が出るか。
+2. PRESET を CUSTOM 1 にして、TIME LIMIT を 2:00、STAGE HAZARDS を OFF にすると、値に「*」、PRESET に「CUSTOM 1 (2)」と出るか。オプションを
+   閉じて開き直しても残っているか。RESET PRESET で STANDARD の値に戻るか。
+3. CUSTOM 1（STAGE HAZARDS: OFF）で、火口（VOLCANO CRATER）・研究所・キッチン・下水道（BACK ALLEY）・森・からくり屋敷のどれかでシングルモードか
+   ローカル対戦をすると、溶岩の噴泉・赤外線・オーブンの炎・放流・動物・鯉などが出ず、触れても何も起きないか。足場・風・ジャンプ台・水・コイルガン・
+   梯子・アオサギ・鬼火の輪・木人は今までどおりか。制限時間が 2:00 か。
+4. 続けて REMATCH ではなく、オプションで STANDARD に戻してから同じステージで遊ぶと、危険が元どおり出るか。
+5. ネットワーク対戦（Multiplayer Play Mode で 2 人）: ホストの待機所に「RULES: STANDARD」が出て、決定で CUSTOM 1〜3 と回るか。クライアントの
+   待機所にも同じ名前が出て、クライアントは押せない（HOST）か。CUSTOM で始めた試合で、両方の画面で危険が出ず（OFF のとき）、制限時間が同じか。
+   TIME LIMIT: OFF のときは CUSTOM の制限時間でも制限なしか。

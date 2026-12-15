@@ -37,6 +37,33 @@ namespace Airerage.Net.Tests
         }
 
         [Test]
+        public void Lobby_CarriesTheMatchRules()
+        {
+            // 待機所の試合のルール（docs/23 6.5）: プリセットの番号と CUSTOM の値がアイテムのルールの後ろに乗る。
+            var custom = new Airerage.Core.Match.CustomRules { Time = 4, Respawn = 0, KoReward = 3, Hazards = false };
+            var slots = new[] { new LobbySlot(true, "HOST", 2, false, 0, false, false, false), new LobbySlot(true, "名前", 1, true, 0, false, false, false) };
+            byte[] data = NetMessages.Lobby(slots, LobbyPhase.Waiting, 3, false, 0, false, LobbyItems.Default, new LobbyRules(2, custom));
+            LobbySlot[] read = NetMessages.ReadLobby(data, out LobbyPhase phase, out int stage, out _, out _, out _, out LobbyItems items, out LobbyRules rules);
+            Assert.That(read.Length, Is.EqualTo(2));
+            Assert.That(read[1].Name, Is.EqualTo("名前"));
+            Assert.That(stage, Is.EqualTo(3));
+            Assert.That(items, Is.EqualTo(LobbyItems.Default));
+            Assert.That(rules.Preset, Is.EqualTo(2));
+            Assert.That(rules.Values, Is.EqualTo(custom));
+
+            // 送らなければ STANDARD。STANDARD はどんな値を渡しても今の遊び方の値。
+            NetMessages.ReadLobby(NetMessages.Lobby(slots), out _, out _, out _, out _, out _, out _, out LobbyRules standard);
+            Assert.That(standard, Is.EqualTo(LobbyRules.Standard));
+            Assert.That(new LobbyRules(0, custom).Values, Is.EqualTo(Airerage.Core.Match.CustomRules.Standard));
+
+            // 途中で切れたルール・範囲の外のプリセットは読めない。
+            Assert.Throws<FormatException>(() => NetMessages.ReadLobby(data.AsSpan(0, data.Length - 1).ToArray()));
+            byte[] broken = (byte[])data.Clone();
+            broken[data.Length - 9] = 9;
+            Assert.Throws<FormatException>(() => NetMessages.ReadLobby(broken));
+        }
+
+        [Test]
         public void Start_RoundTripsCountAndConfig()
         {
             byte[] data = NetMessages.Start(4, 7, "{\"a\":\"ワイヤー\"}");

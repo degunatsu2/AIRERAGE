@@ -150,6 +150,60 @@ namespace Airerage.Net
     }
 
     /// <summary>
+    /// 待機所でホストが決める試合のルール（カスタムルールのプリセット。M-1・M-2。docs/23_quality_up_plan.md 6.5）。ロビーのメッセージで
+    /// 全員へ送り（待機所に出す）、試合の開始のときにホストが MatchRules に入れる（値は今までどおり開始のメッセージの MatchRules で届く）。
+    /// </summary>
+    public readonly struct LobbyRules : IEquatable<LobbyRules>
+    {
+        /// <summary>プリセットの番号（0 が STANDARD、1〜3 が CUSTOM 1〜3。RuleSettings）。</summary>
+        public readonly int Preset;
+
+        private readonly Airerage.Core.Match.CustomRules _values;
+
+        public LobbyRules(int preset, Airerage.Core.Match.CustomRules values)
+        {
+            Preset = Math.Max(0, Math.Min(Airerage.Runtime.Settings.RuleSettings.PresetCount - 1, preset));
+            _values = Preset == 0 || values == null ? Airerage.Core.Match.CustomRules.Standard : values.Normalized();
+        }
+
+        /// <summary>今の遊び方（STANDARD）。</summary>
+        public static LobbyRules Standard => new LobbyRules(0, null);
+
+        /// <summary>オプションの RULES で選んでいるプリセット。</summary>
+        public static LobbyRules From(Airerage.Runtime.Settings.RuleSettings settings)
+        {
+            return settings == null ? Standard : new LobbyRules(settings.Preset, settings.Active);
+        }
+
+        /// <summary>ルールの値（写し。STANDARD なら今の遊び方の値）。</summary>
+        public Airerage.Core.Match.CustomRules Values => (_values ?? Airerage.Core.Match.CustomRules.Standard).Clone();
+
+        /// <summary>試合のルールに入れる（STANDARD なら何もしない）。</summary>
+        public void ApplyTo(Airerage.Core.Match.MatchRules rules)
+        {
+            if (Preset != 0)
+            {
+                Values.ApplyTo(rules);
+            }
+        }
+
+        public bool Equals(LobbyRules other)
+        {
+            return Preset == other.Preset && Values.Equals(other.Values);
+        }
+
+        public override bool Equals(object obj)
+        {
+            return obj is LobbyRules other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Preset, Values);
+        }
+    }
+
+    /// <summary>
     /// ロビーの段階（docs/15 T6-7）: 待機所 → 全員が準備完了でキャラクター選択 → 全員が決定でステージ選択（ホストが選ぶ）→ 試合。
     /// 段階はホストが決めて、ロビーのメッセージで全員へ送る。
     /// </summary>
@@ -358,12 +412,14 @@ namespace Airerage.Net
         /// <summary>
         /// ロビーの顔ぶれと段階（段階、ホストが選んでいるステージの番号、チーム対戦か、ホストの番号、番号の順に つながっているか・
         /// キャラクターの番号・準備完了か・チームの番号・観戦か・途中から入ったか・アイテムを選んでいるか・プレイヤーネームの UTF-8、
-        /// 最後にアイテムのルール（モード・初期アイテム数・ドロップ頻度・ドロップするアイテムのビット 4 バイト））。
+        /// アイテムのルール（モード・初期アイテム数・ドロップ頻度・ドロップするアイテムのビット 8 バイト）、最後に試合のルール（プリセットの
+        /// 番号と CustomRules の 8 バイト。docs/23 6.5））。
         /// </summary>
         public static byte[] Lobby(IReadOnlyList<LobbySlot> slots, LobbyPhase phase = LobbyPhase.Waiting, int stage = 0, bool teamMode = false,
-            int hostSlot = 0, bool matchRunning = false, LobbyItems? items = null)
+            int hostSlot = 0, bool matchRunning = false, LobbyItems? items = null, LobbyRules? matchRules = null)
         {
             LobbyItems rules = items ?? LobbyItems.Default;
+            LobbyRules custom = matchRules ?? LobbyRules.Standard;
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream))
             {
@@ -391,6 +447,8 @@ namespace Airerage.Net
                 writer.Write((byte)rules.StartCount);
                 writer.Write((byte)rules.DropRate);
                 writer.Write(rules.Pool);
+                writer.Write((byte)custom.Preset);
+                writer.Write(custom.Values.ToBytes());
                 writer.Flush();
                 return stream.ToArray();
             }
@@ -424,6 +482,12 @@ namespace Airerage.Net
 
         public static LobbySlot[] ReadLobby(byte[] data, out LobbyPhase phase, out int stage, out bool teamMode, out int hostSlot,
             out bool matchRunning, out LobbyItems items)
+        {
+            return ReadLobby(data, out phase, out stage, out teamMode, out hostSlot, out matchRunning, out items, out _);
+        }
+
+        public static LobbySlot[] ReadLobby(byte[] data, out LobbyPhase phase, out int stage, out bool teamMode, out int hostSlot,
+            out bool matchRunning, out LobbyItems items, out LobbyRules matchRules)
         {
             const int header = 7;
             const int slotHeader = 8;
@@ -477,6 +541,16 @@ namespace Airerage.Net
                 pool |= (ulong)data[offset + 3 + b] << (8 * b);
             }
             items = new LobbyItems((Airerage.Core.Items.ItemMode)data[offset], data[offset + 1], data[offset + 2], pool);
+            offset += itemBytes;
+            if (offset + 1 + Airerage.Core.Match.CustomRules.RowCount > data.Length)
+            {
+                throw new FormatException($"ロビーのメッセージの試合のルールが途中で切れています（{data.Length} バイト）");
+            }
+            if (data[offset] >= Airerage.Runtime.Settings.RuleSettings.PresetCount)
+            {
+                throw new FormatException($"ルールのプリセットの番号が不正です（{data[offset]}）");
+            }
+            matchRules = new LobbyRules(data[offset], Airerage.Core.Match.CustomRules.FromBytes(data, offset + 1));
             return slots;
         }
 

@@ -59,6 +59,13 @@ namespace Airerage.Core.Simulation
             IReadOnlyList<CoinSpawnPoint> coinSpawns = null, IReadOnlyList<BankSpot> bankSpots = null,
             IReadOnlyList<StagePlatform> platforms = null, IReadOnlyList<StageTrap> traps = null)
         {
+            rules = rules ?? MatchRules.FreePlay();
+            // ステージの危険を切った試合（M-2）は、危険と攻撃してくる仕掛けを入れない（全員が同じルールで同じように除く）。
+            if (!rules.StageHazards)
+            {
+                zones = StageHazardRules.Keep(zones, false);
+                traps = traps != null ? StageHazardRules.Keep(traps, false) : null;
+            }
             if (platforms != null)
             {
                 _platforms.AddRange(platforms);
@@ -88,7 +95,7 @@ namespace Airerage.Core.Simulation
                 spawnPoints.Sort((a, b) => a.CompareTo(b));
             }
             CoinSpawns = spawnPoints;
-            Rules = rules ?? MatchRules.FreePlay();
+            Rules = rules;
             Rules.Validate().ThrowIfInvalid();
             var sorted = new List<StageZone>();
             if (zones != null)

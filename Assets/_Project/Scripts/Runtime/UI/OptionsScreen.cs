@@ -24,6 +24,10 @@ namespace Airerage.Runtime.UI
     ///   （DEFAULT ／ ITEM DROP ／ PRE-ITEM）、初期アイテム数（1〜3）、ドロップ頻度（少・中・多）と、START ITEMS（初期アイテムを選ぶ画面へ。
     ///   StartItemsRequested）・DROP ITEMS（ドロップするアイテムを選ぶ画面へ。DropItemsRequested）。初期アイテムとドロップするアイテムは
     ///   ネットワーク対戦の待機所の初めの値にもなる。保存は ItemSettings。
+    /// - RULES（docs/23 6.5。M-1・M-2）: 試合のルールのプリセット（PRESET: STANDARD ／ CUSTOM 1〜3）と、CUSTOM の値（制限時間・復帰までの
+    ///   時間・コインの出直し・撃破報酬・被弾ドロップ・逆転の恩恵・WANTED・ステージの危険）、RESET PRESET（選んでいる CUSTOM を STANDARD の
+    ///   値に戻す）。STANDARD は今の遊び方で変えられない。ローカル対戦・シングルモードと、ネットワーク対戦のホストの部屋の初めの値になる
+    ///   （トレーニングは今のまま）。保存は RuleSettings。
     /// - ACCESSIBILITY（docs/23 T10-4）: 色覚の補正（COLOR VISION: OFF ／ RED-GREEN ／ BLUE-YELLOW。A-5）、画面の揺れと光の点滅の強さ
     ///   （SCREEN SHAKE・FLASH: 0〜100%。A-6）、試合の表示の大きさ（HUD SIZE: 100〜150%。A-7）、操作の説明の機器（BUTTON PROMPTS: AUTO ／
     ///   KEYBOARD ／ GAMEPAD。U-8）、RESET ACCESSIBILITY。保存は AccessibilitySettings（GENERAL の RESET では戻らない）。
@@ -68,8 +72,15 @@ namespace Airerage.Runtime.UI
             General,
             Controls,
             Items,
+            Rules,
             Access,
         }
+
+        /// <summary>RULES のページの値の項目の名前（CustomRules の項目の順。docs/23 6.5）。</summary>
+        public static readonly string[] RuleLabels =
+        {
+            "TIME LIMIT", "RESPAWN TIME", "COIN RESPAWN", "KO REWARD", "HIT DROP", "CATCH-UP", "WANTED", "STAGE HAZARDS",
+        };
 
         /// <summary>LANGUAGE の値の文字。</summary>
         public const string JapaneseLabel = "日本語";
@@ -102,6 +113,13 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text[] _itemValues = new Text[0];
         [SerializeField] private MenuOption _startItems;
         [SerializeField] private MenuOption _dropItems;
+        [Tooltip("RULES のページ、プリセットの項目とその値の文字、値を変える項目（RuleLabels の順）とその値の文字、CUSTOM を戻す項目（docs/23 6.5）")]
+        [SerializeField] private GameObject _rulesPage;
+        [SerializeField] private MenuOption _rulePreset;
+        [SerializeField] private Text _rulePresetValue;
+        [SerializeField] private MenuOption[] _ruleRows = new MenuOption[0];
+        [SerializeField] private Text[] _ruleValues = new Text[0];
+        [SerializeField] private MenuOption _resetRules;
         [Tooltip("ACCESSIBILITY のページ、値を変える項目（AccessRow の順）とその値の文字、初めの値に戻す項目（docs/23 T10-4）")]
         [SerializeField] private GameObject _accessPage;
         [SerializeField] private MenuOption[] _accessRows = new MenuOption[0];
@@ -115,6 +133,7 @@ namespace Airerage.Runtime.UI
         private GameSettings _settings;
         private ItemSettings _items;
         private AccessibilitySettings _access;
+        private RuleSettings _rules;
         private int _resolutionIndex;
         private PageKind _pageKind;
         private InputActionMap _map;
@@ -151,6 +170,9 @@ namespace Airerage.Runtime.UI
         /// <summary>今の設定（テスト用）。</summary>
         public GameSettings Settings => _settings;
 
+        /// <summary>今の試合のルールの設定（テスト用）。</summary>
+        public RuleSettings Rules => _rules;
+
         /// <summary>今の遊びやすさの設定（テスト用）。</summary>
         public AccessibilitySettings Access => _access;
 
@@ -171,6 +193,11 @@ namespace Airerage.Runtime.UI
         public MenuOption AccessRowOption(AccessRow row) => _accessRows[(int)row];
         public string AccessValue(AccessRow row) => _accessValues[(int)row].text;
         public MenuOption ResetAccess => _resetAccess;
+        public MenuOption RulePreset => _rulePreset;
+        public string RulePresetValue => _rulePresetValue.text;
+        public MenuOption RuleRow(int row) => _ruleRows[row];
+        public string RuleValue(int row) => _ruleValues[row].text;
+        public MenuOption ResetRules => _resetRules;
         public MenuOption StartItems => _startItems;
         public MenuOption DropItems => _dropItems;
         public string PromptText => _prompt != null ? _prompt.text : string.Empty;
@@ -194,7 +221,9 @@ namespace Airerage.Runtime.UI
                 || _padCells.Length != actions || _resetControls == null || _back == null || _itemsPage == null
                 || _itemRows.Length != Enum.GetValues(typeof(ItemRow)).Length || _itemValues.Length != _itemRows.Length
                 || _startItems == null || _dropItems == null || _accessPage == null
-                || _accessRows.Length != Enum.GetValues(typeof(AccessRow)).Length || _accessValues.Length != _accessRows.Length || _resetAccess == null)
+                || _accessRows.Length != Enum.GetValues(typeof(AccessRow)).Length || _accessValues.Length != _accessRows.Length || _resetAccess == null
+                || _rulesPage == null || _rulePreset == null || _rulePresetValue == null || _ruleRows.Length != Airerage.Core.Match.CustomRules.RowCount
+                || _ruleValues.Length != _ruleRows.Length || _resetRules == null)
             {
                 Debug.LogError($"{name}: オプションの画面の項目が設定されていません", this);
                 enabled = false;
@@ -256,6 +285,15 @@ namespace Airerage.Runtime.UI
                 _accessRows[i].Clicked.AddListener(() => StepAccess(row, 1, wrap: true, quiet: true));
             }
             _resetAccess.Clicked.AddListener(ResetAccessSettings);
+            Stepper(_rulePreset).Stepped += delta => StepRulePreset(delta);
+            _rulePreset.Clicked.AddListener(() => StepRulePreset(1, quiet: true));
+            for (int i = 0; i < _ruleRows.Length; i++)
+            {
+                int row = i;
+                Stepper(_ruleRows[i]).Stepped += delta => StepRule(row, delta);
+                _ruleRows[i].Clicked.AddListener(() => StepRule(row, 1, quiet: true));
+            }
+            _resetRules.Clicked.AddListener(ResetRulePreset);
             if (_randomStages != null)
             {
                 _randomStages.Clicked.AddListener(() =>
@@ -318,6 +356,12 @@ namespace Airerage.Runtime.UI
             }
             yield return _startItems;
             yield return _dropItems;
+            yield return _rulePreset;
+            foreach (MenuOption row in _ruleRows)
+            {
+                yield return row;
+            }
+            yield return _resetRules;
             foreach (MenuOption row in _accessRows)
             {
                 yield return row;
@@ -365,6 +409,7 @@ namespace Airerage.Runtime.UI
             _settings = GameSettings.Load();
             _items = ItemSettings.Load();
             _access = AccessibilitySettings.Load();
+            _rules = RuleSettings.Load();
             BindingSettings.Apply(_inputActions, _settings.BindingOverrides);
             BuildResolutions();
             SetPrompt(string.Empty);
@@ -417,6 +462,7 @@ namespace Airerage.Runtime.UI
             _generalPage.SetActive(page == PageKind.General);
             _controlsPage.SetActive(page == PageKind.Controls);
             _itemsPage.SetActive(page == PageKind.Items);
+            _rulesPage.SetActive(page == PageKind.Rules);
             _accessPage.SetActive(page == PageKind.Access);
             _pageValue.text = PageLabel(page);
             SetPrompt(string.Empty);
@@ -424,6 +470,7 @@ namespace Airerage.Runtime.UI
             RefreshGeneral();
             RefreshBindings();
             RefreshItems();
+            RefreshRules();
             RefreshAccess();
             _page.SelectQuietly();
         }
@@ -437,6 +484,8 @@ namespace Airerage.Runtime.UI
                     return "CONTROLS";
                 case PageKind.Items:
                     return "ITEMS";
+                case PageKind.Rules:
+                    return "RULES";
                 case PageKind.Access:
                     return "ACCESSIBILITY";
                 default:
@@ -448,6 +497,21 @@ namespace Airerage.Runtime.UI
         private void BuildNavigation()
         {
             var column = new List<Selectable> { _page.Button };
+            if (_pageKind == PageKind.Rules)
+            {
+                column.Add(_rulePreset.Button);
+                foreach (MenuOption row in _ruleRows)
+                {
+                    column.Add(row.Button);
+                }
+                column.Add(_resetRules.Button);
+                column.Add(_back.Button);
+                for (int i = 0; i < column.Count; i++)
+                {
+                    Link(column[i], column[(i + column.Count - 1) % column.Count], column[(i + 1) % column.Count], null, null);
+                }
+                return;
+            }
             if (_pageKind == PageKind.Access)
             {
                 foreach (MenuOption row in _accessRows)
@@ -676,6 +740,79 @@ namespace Airerage.Runtime.UI
             _accessValues[(int)AccessRow.Flash].text = $"{_access.Flash * 100 / AccessibilitySettings.MaxLevel}%";
             _accessValues[(int)AccessRow.HudSize].text = $"{Mathf.RoundToInt(_access.HudScale * 100f)}%";
             _accessValues[(int)AccessRow.Prompts].text = PromptLabel(_access.Prompts);
+        }
+
+        /// <summary>RULES の PRESET を delta だけ変える（端から反対の端へ回る）。すぐに保存する。</summary>
+        public void StepRulePreset(int delta, bool quiet = false)
+        {
+            if (_rules == null || delta == 0)
+            {
+                return;
+            }
+            _rules.StepPreset(delta);
+            if (!quiet)
+            {
+                UiSounds.Find().Play(SoundId.UiMove);
+            }
+            SetPrompt(string.Empty);
+            RefreshRules();
+        }
+
+        /// <summary>
+        /// RULES の値の項目 row（CustomRules の項目の番号）を delta だけ変える（端から反対の端へ回る）。STANDARD は変えられないので、
+        /// CUSTOM を選ぶように案内する。すぐに保存する。
+        /// </summary>
+        public void StepRule(int row, int delta, bool quiet = false)
+        {
+            if (_rules == null || delta == 0)
+            {
+                return;
+            }
+            if (!_rules.StepRow(row, delta))
+            {
+                SetPrompt(Loc.T("STANDARD CAN'T BE CHANGED. PICK CUSTOM 1-3 IN PRESET", "STANDARD は変えられません。PRESET で CUSTOM 1〜3 を選んでください"));
+                return;
+            }
+            if (!quiet)
+            {
+                UiSounds.Find().Play(SoundId.UiMove);
+            }
+            RefreshRules();
+        }
+
+        private void ResetRulePreset()
+        {
+            if (_rules == null)
+            {
+                return;
+            }
+            if (_rules.IsStandard)
+            {
+                SetPrompt(Loc.T("STANDARD ALREADY USES THE DEFAULT RULES", "STANDARD はいつもの値のままです"));
+                return;
+            }
+            _rules.ResetPreset();
+            RefreshRules();
+            SetPrompt(Loc.T($"{RuleSettings.NameOf(_rules.Preset)} RESET TO THE STANDARD RULES",
+                $"{RuleSettings.NameOf(_rules.Preset)} を STANDARD の値に戻しました"));
+        }
+
+        private void RefreshRules()
+        {
+            if (_rules == null)
+            {
+                return;
+            }
+            Airerage.Core.Match.CustomRules values = _rules.Active;
+            Airerage.Core.Match.CustomRules standard = Airerage.Core.Match.CustomRules.Standard;
+            int changed = values.ChangedCount();
+            _rulePresetValue.text = changed > 0 ? $"{RuleSettings.NameOf(_rules.Preset)} ({changed})" : RuleSettings.NameOf(_rules.Preset);
+            for (int row = 0; row < _ruleRows.Length; row++)
+            {
+                string label = values.Label(row);
+                // STANDARD と違う値には印（*）を付ける（どこを変えたかが一目で分かるように）。
+                _ruleValues[row].text = label == standard.Label(row) ? label : $"* {label}";
+            }
         }
 
         /// <summary>COLOR VISION の値の文字。</summary>

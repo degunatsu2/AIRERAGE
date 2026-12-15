@@ -440,6 +440,34 @@ namespace Airerage.Net.Tests
         }
 
         [Test]
+        public void ClientsSeeTheHostsCustomRules_AndPlayTheMatchWithThem()
+        {
+            // 待機所の試合のルール（docs/23 6.5）: ホストが決めたプリセットがクライアントの待機所に届き、試合のルールに入る。
+            // 時間の制限なし（TIME LIMIT: OFF）の試合は、CUSTOM の制限時間でも制限なしのまま。
+            OnlineSession host = Host();
+            OnlineSession client = Join(host);
+            PumpUntil(() => client.LocalPlayer >= 0);
+            var custom = new CustomRules { Respawn = 0, KoReward = 0, Hazards = false, Wanted = false };
+            host.Rules = new LobbyRules(1, custom);
+            PumpUntil(() => client.Rules.Preset == 1);
+            Assert.That(client.Rules.Values, Is.EqualTo(custom));
+            Assert.Throws<InvalidOperationException>(() => client.Rules = LobbyRules.Standard, "クライアントはルールを決められない");
+
+            host.StartMatch(new MatchRules { CountdownTicks = 30, DurationTicks = 0 });
+            PumpUntil(() => client.State == OnlineSession.SessionState.Running);
+            foreach (OnlineSession session in new[] { host, client })
+            {
+                MatchRules rules = session.World.Rules;
+                Assert.That(rules.DurationTicks, Is.EqualTo(0), "時間の制限なしの試合に制限時間が入った");
+                Assert.That(rules.RespawnDelayTicks, Is.EqualTo(2 * 60));
+                Assert.That(rules.KoRewardBase, Is.EqualTo(0));
+                Assert.That(rules.StageHazards, Is.False);
+            }
+            PumpFrames(30);
+            Assert.That(host.Desyncs, Is.Empty);
+        }
+
+        [Test]
         public void Restart_StartsANewMatch_ForEveryone_AndStaysInSync()
         {
             // 遅延と欠落があっても、前の試合の入力やチェックサムが新しい試合に混ざらない（試合の番号で分ける）。

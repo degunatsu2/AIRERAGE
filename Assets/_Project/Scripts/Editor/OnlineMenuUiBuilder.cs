@@ -154,6 +154,8 @@ namespace Airerage.Editor
             MenuOption itemPick = WaitingItem(waiting, "ItemPick", "CUSTOM (0/3)", ref rowY, row, "PICK ITEMS", "初期アイテム選択");
             MenuOption dropRate = WaitingItem(waiting, "DropRate", "DROP: MID", ref rowY, row, "DROP RATE", "ドロップ頻度");
             MenuOption dropPool = WaitingItem(waiting, "DropPool", "CUSTOM (40/40)", ref rowY, row, "DROP POOL", "ドロップ選択");
+            // 試合のルールのプリセット（docs/23_quality_up_plan.md 6.5。オプションの RULES と同じ設定。ホストが選ぶ）。
+            MenuOption rules = WaitingItem(waiting, "Rules", "RULES: STANDARD", ref rowY, row, "RULE SET", "ルール");
             MenuOption timeLimit = WaitingItem(waiting, "TimeLimit", "TIME LIMIT: ON", ref rowY, row, "TIMER", "制限時間");
             MenuOption copyCode = WaitingItem(waiting, "CopyCode", "COPY JOIN CODE", ref rowY, row, "CLIPBOARD", "コピー");
             MenuOption leave = WaitingItem(waiting, "Leave", "LEAVE", ref rowY, row, "EXIT ROOM", "退室");
@@ -208,6 +210,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(menu, "_split", split);
             SandboxWireSceneBuilder.SetReference(menu, "_shuffle", shuffle);
             SandboxWireSceneBuilder.SetReference(menu, "_timeLimit", timeLimit);
+            SandboxWireSceneBuilder.SetReference(menu, "_rules", rules);
             SandboxWireSceneBuilder.SetReference(menu, "_itemMode", itemMode);
             SandboxWireSceneBuilder.SetReference(menu, "_itemCount", itemCount);
             SandboxWireSceneBuilder.SetReference(menu, "_itemPick", itemPick);

@@ -367,10 +367,15 @@ namespace Airerage.Runtime.Simulation
                 rules.DurationTicks = 0;
             }
             rules.Seed = Environment.TickCount;
+            // 試合のルール（カスタムルール・ステージの危険。docs/23_quality_up_plan.md 6.5）はオプションの RULES のプリセット
+            // （STANDARD なら何もしない）。
+            Airerage.Runtime.Settings.RuleSettings.Load().ApplyTo(rules);
             // アイテムのモードはオプションの ITEMS で決める（ユーザーの要望、2026-11-05。docs/20_item_plan.md）。
             Airerage.Runtime.Settings.ItemSettings items = Airerage.Runtime.Settings.ItemSettings.Load();
             items.ApplyTo(rules);
             _world = new SimWorld(_terrain, _bounds, _zones, rules, _coinSpawns, _bankSpots, _platforms, _traps);
+            // ステージの危険を切った試合は、入れなかった危険の見た目と音も隠す（docs/23 6.5）。
+            Airerage.Runtime.Presentation.StageHazardVisibility.Apply(rules.StageHazards);
             int count = _players.Count;
             for (int p = 0; p < count; p++)
             {

@@ -33,6 +33,10 @@ namespace Airerage.Editor
 
         private static readonly string[] ItemLabels = { "ITEM MODE", "START ITEM COUNT", "DROP RATE" };
 
+        // RULES の行の間隔と札の高さ（PRESET・8 つの値・RESET PRESET の 10 行が BACK に重ならないように。docs/23 6.5）。
+        private const float RuleStep = 56f;
+        private const float RuleHeight = 50f;
+
         // ACCESSIBILITY の項目（OptionsScreen.AccessRow の順。docs/23 T10-4）。
         private static readonly string[] AccessLabels = { "COLOR VISION", "SCREEN SHAKE", "FLASH", "HUD SIZE", "BUTTON PROMPTS" };
 
@@ -125,6 +129,27 @@ namespace Airerage.Editor
                 new Vector2(Left, -235f - (ItemLabels.Length + 1) * GeneralStep - 8f), new Vector2(Width, RowHeight));
             itemsPage.gameObject.SetActive(false);
 
+            // RULES: 試合のルールのプリセットと CUSTOM の値（docs/23 6.5。M-1・M-2）。
+            RectTransform rulesPage = MenuUiBuilder.CreateFull(panel, "Rules");
+            MenuOption rulePreset = MenuUiBuilder.CreateMenuItem(rulesPage, "Preset", "PRESET", anchor, new Vector2(Left, -235f),
+                new Vector2(Width, RuleHeight));
+            rulePreset.gameObject.AddComponent<OptionStepper>();
+            Text rulePresetValue = Value(rulePreset, "STANDARD");
+            var ruleRows = new Object[OptionsScreen.RuleLabels.Length];
+            var ruleValues = new Object[OptionsScreen.RuleLabels.Length];
+            for (int i = 0; i < OptionsScreen.RuleLabels.Length; i++)
+            {
+                string label = OptionsScreen.RuleLabels[i];
+                MenuOption row = MenuUiBuilder.CreateMenuItem(rulesPage, label.Replace(" ", string.Empty).Replace("-", string.Empty), label, anchor,
+                    new Vector2(Left, -235f - (i + 1) * RuleStep), new Vector2(Width, RuleHeight));
+                row.gameObject.AddComponent<OptionStepper>();
+                ruleRows[i] = row;
+                ruleValues[i] = Value(row, string.Empty);
+            }
+            MenuOption resetRules = MenuUiBuilder.CreateMenuItem(rulesPage, "ResetPreset", "RESET PRESET", anchor,
+                new Vector2(Left, -235f - (OptionsScreen.RuleLabels.Length + 1) * RuleStep - 6f), new Vector2(Width, RuleHeight));
+            rulesPage.gameObject.SetActive(false);
+
             // ACCESSIBILITY: 色覚の補正・画面の揺れ・光の点滅・試合の表示の大きさ・操作の説明の機器（docs/23 T10-4）。
             RectTransform accessPage = MenuUiBuilder.CreateFull(panel, "Accessibility");
             var accessRows = new Object[AccessLabels.Length];
@@ -176,6 +201,12 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_itemValues", itemValues);
             SandboxWireSceneBuilder.SetReference(screen, "_startItems", startItems);
             SandboxWireSceneBuilder.SetReference(screen, "_dropItems", dropItems);
+            SandboxWireSceneBuilder.SetReference(screen, "_rulesPage", rulesPage.gameObject);
+            SandboxWireSceneBuilder.SetReference(screen, "_rulePreset", rulePreset);
+            SandboxWireSceneBuilder.SetReference(screen, "_rulePresetValue", rulePresetValue);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_ruleRows", ruleRows);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_ruleValues", ruleValues);
+            SandboxWireSceneBuilder.SetReference(screen, "_resetRules", resetRules);
             SandboxWireSceneBuilder.SetReference(screen, "_accessPage", accessPage.gameObject);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_accessRows", accessRows);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_accessValues", accessValues);

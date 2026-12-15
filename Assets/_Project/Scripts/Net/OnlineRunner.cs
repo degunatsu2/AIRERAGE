@@ -110,6 +110,8 @@ namespace Airerage.Net
         private GameFlow _flow;
         private GUIStyle _footer;
         private OnlineConnection _connection;
+        // ステージの危険の見た目を合わせた試合のワールド（StageHazardVisibility）。
+        private SimWorld _hazardWorld;
 
         /// <summary>今のセッション（始めていなければ null）。</summary>
         public OnlineSession Session => _session;
@@ -487,6 +489,12 @@ namespace Airerage.Net
                 _session.Update(Time.deltaTime, ConsumeLocalInput);
             }
             UpdateSmoothing(Time.deltaTime);
+            if (Running && _session.World != _hazardWorld)
+            {
+                // 新しい試合のワールド: ステージの危険を切った試合は、入れなかった危険の見た目と音も隠す（docs/23 6.5。観戦も同じ）。
+                _hazardWorld = _session.World;
+                StageHazardVisibility.Apply(_hazardWorld.Rules.StageHazards);
+            }
             UpdateViews();
             if (Running && _session.World.Tick != _notifiedTick)
             {

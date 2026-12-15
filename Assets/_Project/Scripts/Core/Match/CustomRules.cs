@@ -1,0 +1,225 @@
+using System;
+
+namespace Airerage.Core.Match
+{
+    /// <summary>
+    /// カスタムルール（M-1）とステージの危険の ON/OFF（M-2）の 1 組（docs/23_quality_up_plan.md 6.5）。どの項目も、決まった選び方の
+    /// 番号（Options の番号）だけを持ち、ApplyTo で試合のルール（MatchRules）に入れる。初めの値（Standard）は今の遊び方と同じ値。
+    /// ルールの値は、ネットワーク対戦では今までどおりホストが試合の開始のメッセージ（MatchRules）で全員へ送る（全員が同じ値で進める）。
+    /// </summary>
+    [Serializable]
+    public sealed class CustomRules : IEquatable<CustomRules>
+    {
+        /// <summary>項目の数（Value・Step・Label の番号）。</summary>
+        public const int RowCount = 8;
+
+        /// <summary>制限時間の選び方（分）。</summary>
+        public static readonly int[] TimeMinutes = { 2, 3, 4, 5, 7, 10 };
+
+        /// <summary>撃破されてから復帰するまでの選び方（秒）。</summary>
+        public static readonly int[] RespawnSeconds = { 2, 3, 5 };
+
+        /// <summary>コインが拾われてから同じ地点にまた出るまでの選び方（秒。FAST・NORMAL・SLOW）。</summary>
+        public static readonly int[] CoinRespawnSeconds = { 6, 10, 15 };
+
+        /// <summary>撃破報酬の強さ（OFF・LOW・NORMAL・HIGH）: 基本の枚数・1 つ上の順位ごとの上乗せ・上乗せの上限。</summary>
+        public static readonly int[] KoBase = { 0, 10, 20, 40 };
+        public static readonly int[] KoPerRank = { 0, 5, 10, 20 };
+        public static readonly int[] KoMaxBonus = { 0, 15, 30, 60 };
+
+        /// <summary>被弾ドロップの強さ（OFF・LOW・NORMAL・HIGH）: 所持の割合（%）と上限（枚）。</summary>
+        public static readonly int[] DropPercent = { 0, 5, 10, 20 };
+        public static readonly int[] DropMax = { 0, 5, 10, 20 };
+
+        /// <summary>逆転の恩恵の強さ（OFF・LOW・NORMAL・HIGH）: 2 位・3 位・4 位以下が毎秒得るゲージ（0.1% 単位）。</summary>
+        public static readonly int[] CatchUp2 = { 0, 3, 5, 10 };
+        public static readonly int[] CatchUp3 = { 0, 5, 10, 20 };
+        public static readonly int[] CatchUp4 = { 0, 10, 20, 40 };
+
+        private static readonly string[] Levels = { "OFF", "LOW", "NORMAL", "HIGH" };
+        private static readonly string[] CoinPaces = { "FAST", "NORMAL", "SLOW" };
+
+        /// <summary>制限時間（TimeMinutes の番号。1 = 3 分）。</summary>
+        public int Time = 1;
+
+        /// <summary>復帰までの時間（RespawnSeconds の番号。1 = 3 秒）。</summary>
+        public int Respawn = 1;
+
+        /// <summary>コインの出直し（CoinRespawnSeconds の番号。1 = 10 秒）。</summary>
+        public int CoinRespawn = 1;
+
+        /// <summary>撃破報酬（0 OFF・1 LOW・2 NORMAL・3 HIGH）。</summary>
+        public int KoReward = 2;
+
+        /// <summary>被弾ドロップ（0 OFF・1 LOW・2 NORMAL・3 HIGH）。</summary>
+        public int HitDrop = 2;
+
+        /// <summary>逆転の恩恵（0 OFF・1 LOW・2 NORMAL・3 HIGH）。</summary>
+        public int CatchUp = 2;
+
+        /// <summary>WANTED（所持 100 枚以上で被弾ドロップ 2 倍）を使うか。</summary>
+        public bool Wanted = true;
+
+        /// <summary>ステージの危険（M-2。StageHazardRules）を効かせるか。</summary>
+        public bool Hazards = true;
+
+        /// <summary>今の遊び方と同じ値（STANDARD）。</summary>
+        public static CustomRules Standard => new CustomRules();
+
+        /// <summary>同じ値の写し。</summary>
+        public CustomRules Clone()
+        {
+            return (CustomRules)MemberwiseClone();
+        }
+
+        /// <summary>範囲の外の番号を直す（保存したファイルを手で書き換えた・前の版の値など）。</summary>
+        public CustomRules Normalized()
+        {
+            CustomRules copy = Clone();
+            copy.Time = Clamp(Time, TimeMinutes.Length);
+            copy.Respawn = Clamp(Respawn, RespawnSeconds.Length);
+            copy.CoinRespawn = Clamp(CoinRespawn, CoinRespawnSeconds.Length);
+            copy.KoReward = Clamp(KoReward, KoBase.Length);
+            copy.HitDrop = Clamp(HitDrop, DropPercent.Length);
+            copy.CatchUp = Clamp(CatchUp, CatchUp2.Length);
+            return copy;
+        }
+
+        /// <summary>
+        /// 試合のルールに入れる。時間の制限がない試合（rules.DurationTicks が 0。ネットワーク対戦の TIME LIMIT: OFF など）は、制限時間を入れない。
+        /// </summary>
+        public void ApplyTo(MatchRules rules)
+        {
+            if (rules == null)
+            {
+                throw new ArgumentNullException(nameof(rules));
+            }
+            CustomRules r = Normalized();
+            if (rules.DurationTicks > 0)
+            {
+                rules.DurationTicks = TimeMinutes[r.Time] * 60 * Common.SimTime.TicksPerSecond;
+            }
+            rules.RespawnDelayTicks = RespawnSeconds[r.Respawn] * Common.SimTime.TicksPerSecond;
+            rules.CoinSpawnIntervalTicks = CoinRespawnSeconds[r.CoinRespawn] * Common.SimTime.TicksPerSecond;
+            rules.KoRewardBase = KoBase[r.KoReward];
+            rules.KoRewardPerRank = KoPerRank[r.KoReward];
+            rules.KoRewardMaxBonus = KoMaxBonus[r.KoReward];
+            rules.HitDropPercent = DropPercent[r.HitDrop];
+            rules.HitDropMax = DropMax[r.HitDrop];
+            rules.CatchUpGaugeRank2 = CatchUp2[r.CatchUp];
+            rules.CatchUpGaugeRank3 = CatchUp3[r.CatchUp];
+            rules.CatchUpGaugeRank4 = CatchUp4[r.CatchUp];
+            rules.WantedHeldCoins = r.Wanted ? new MatchRules().WantedHeldCoins : int.MaxValue;
+            rules.StageHazards = r.Hazards;
+        }
+
+        /// <summary>項目 row（0〜RowCount-1）の番号を delta だけ変える（端から反対の端へ回る）。</summary>
+        public void Step(int row, int delta)
+        {
+            switch (row)
+            {
+                case 0: Time = Cycle(Time, delta, TimeMinutes.Length); break;
+                case 1: Respawn = Cycle(Respawn, delta, RespawnSeconds.Length); break;
+                case 2: CoinRespawn = Cycle(CoinRespawn, delta, CoinRespawnSeconds.Length); break;
+                case 3: KoReward = Cycle(KoReward, delta, KoBase.Length); break;
+                case 4: HitDrop = Cycle(HitDrop, delta, DropPercent.Length); break;
+                case 5: CatchUp = Cycle(CatchUp, delta, CatchUp2.Length); break;
+                case 6: Wanted = delta % 2 == 0 ? Wanted : !Wanted; break;
+                case 7: Hazards = delta % 2 == 0 ? Hazards : !Hazards; break;
+                default: throw new ArgumentOutOfRangeException(nameof(row), row, "ルールの項目の番号が範囲の外です");
+            }
+        }
+
+        /// <summary>項目 row の値の文字（英字。画面とネットワーク対戦の待機所に出す）。</summary>
+        public string Label(int row)
+        {
+            CustomRules r = Normalized();
+            switch (row)
+            {
+                case 0: return $"{TimeMinutes[r.Time]}:00";
+                case 1: return $"{RespawnSeconds[r.Respawn]}s";
+                case 2: return CoinPaces[r.CoinRespawn];
+                case 3: return Levels[r.KoReward];
+                case 4: return Levels[r.HitDrop];
+                case 5: return Levels[r.CatchUp];
+                case 6: return r.Wanted ? "ON" : "OFF";
+                case 7: return r.Hazards ? "ON" : "OFF";
+                default: throw new ArgumentOutOfRangeException(nameof(row), row, "ルールの項目の番号が範囲の外です");
+            }
+        }
+
+        /// <summary>今の遊び方（Standard）と違う項目の数。</summary>
+        public int ChangedCount()
+        {
+            CustomRules standard = Standard;
+            int changed = 0;
+            for (int row = 0; row < RowCount; row++)
+            {
+                changed += Label(row) == standard.Label(row) ? 0 : 1;
+            }
+            return changed;
+        }
+
+        /// <summary>ネットワーク対戦の待機所で送る形（8 バイト）。</summary>
+        public byte[] ToBytes()
+        {
+            CustomRules r = Normalized();
+            return new[]
+            {
+                (byte)r.Time, (byte)r.Respawn, (byte)r.CoinRespawn, (byte)r.KoReward, (byte)r.HitDrop, (byte)r.CatchUp,
+                (byte)(r.Wanted ? 1 : 0), (byte)(r.Hazards ? 1 : 0),
+            };
+        }
+
+        /// <summary>ToBytes の形から読む（範囲の外の番号は FormatException。違うビルドどうしなど）。</summary>
+        public static CustomRules FromBytes(byte[] data, int offset)
+        {
+            if (data == null || offset < 0 || offset + RowCount > data.Length)
+            {
+                throw new FormatException("ルールのメッセージが途中で切れています");
+            }
+            var rules = new CustomRules
+            {
+                Time = data[offset],
+                Respawn = data[offset + 1],
+                CoinRespawn = data[offset + 2],
+                KoReward = data[offset + 3],
+                HitDrop = data[offset + 4],
+                CatchUp = data[offset + 5],
+                Wanted = data[offset + 6] != 0,
+                Hazards = data[offset + 7] != 0,
+            };
+            if (!rules.Equals(rules.Normalized()) || data[offset + 6] > 1 || data[offset + 7] > 1)
+            {
+                throw new FormatException("ルールのメッセージの値が範囲の外です");
+            }
+            return rules;
+        }
+
+        public bool Equals(CustomRules other)
+        {
+            return other != null && Time == other.Time && Respawn == other.Respawn && CoinRespawn == other.CoinRespawn && KoReward == other.KoReward
+                && HitDrop == other.HitDrop && CatchUp == other.CatchUp && Wanted == other.Wanted && Hazards == other.Hazards;
+        }
+
+        public override bool Equals(object obj)
+        {
+            return Equals(obj as CustomRules);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(HashCode.Combine(Time, Respawn, CoinRespawn, KoReward), HashCode.Combine(HitDrop, CatchUp, Wanted, Hazards));
+        }
+
+        private static int Clamp(int value, int count)
+        {
+            return Math.Max(0, Math.Min(count - 1, value));
+        }
+
+        private static int Cycle(int value, int delta, int count)
+        {
+            return ((Clamp(value, count) + delta) % count + count) % count;
+        }
+    }
+}

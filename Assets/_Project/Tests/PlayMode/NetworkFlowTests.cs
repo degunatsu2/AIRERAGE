@@ -267,7 +267,7 @@ namespace Airerage.PlayMode.Tests
         private static void AssertWaitingButtonsFit(OnlineMenu online, string when)
         {
             string[] allowed = { "READY", "CANCEL READY", "MY TEAM: ", "MODE: ", "SPLIT: ", "RANDOM SPLIT", "ITEM: ", "QTY: ", "CUSTOM (", "DROP: ",
-                "TIME LIMIT: ", "COPY JOIN CODE", "CODE COPIED!", "LEAVE" };
+                "TIME LIMIT: ", "RULES: ", "COPY JOIN CODE", "CODE COPIED!", "LEAVE" };
             int shown = 0;
             foreach (MenuOption option in online.WaitingButtons)
             {

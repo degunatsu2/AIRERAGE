@@ -114,6 +114,8 @@ namespace Airerage.Net
         // アイテムを選ぶ画面を開いているか。クライアント: ホストから届いたアイテムのルール。自分の値（docs/20_item_plan.md）。
         private LobbyItems _items = LobbyItems.Default;
         private LobbyItems _clientItems = LobbyItems.Default;
+        private LobbyRules _rules = LobbyRules.Standard;
+        private LobbyRules _clientRules = LobbyRules.Standard;
         private readonly Airerage.Core.Items.ItemId[][] _lobbyStartItems = new Airerage.Core.Items.ItemId[MaxPlayers][];
         private readonly bool[] _lobbyItemSelecting = new bool[MaxPlayers];
         // ホスト: その人の版の指紋（Version のメッセージ）が自分と同じと確かめたか（docs/23 T10-1）。
@@ -442,6 +444,31 @@ namespace Airerage.Net
                     return;
                 }
                 _items = value;
+                if (State == SessionState.Lobby)
+                {
+                    BroadcastLobby();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 試合のルール（カスタムルールのプリセット。M-1・M-2。docs/23_quality_up_plan.md 6.5）。待機所でホストが決める（クライアントは
+        /// ホストから最後に届いた値）。変えたら全員へ送る。試合の開始のときにホストが MatchRules に入れる。
+        /// </summary>
+        public LobbyRules Rules
+        {
+            get => IsHost ? _rules : _clientRules;
+            set
+            {
+                if (!IsHost)
+                {
+                    throw new InvalidOperationException("試合のルールを決められるのはホストだけです");
+                }
+                if (value.Equals(_rules))
+                {
+                    return;
+                }
+                _rules = value;
                 if (State == SessionState.Lobby)
                 {
                     BroadcastLobby();
@@ -1341,7 +1368,7 @@ namespace Airerage.Net
             {
                 return;
             }
-            byte[] message = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning, _items);
+            byte[] message = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning, _items, _rules);
             for (int p = 0; p < MaxPlayers; p++)
             {
                 if (_playerPeer[p] >= 0 && (!matchRunning || _lobbyLate[p]))
@@ -1390,7 +1417,7 @@ namespace Airerage.Net
             }
             // 待っていた人へ、待つ印を外した待機所の様子を、開始のメッセージより先に送る（試合中の人へはロビーのメッセージを送らない。
             // 受けると試合を抜けるので）。
-            byte[] lobby = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning: false, items: _items);
+            byte[] lobby = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning: false, items: _items, matchRules: _rules);
             foreach (int peer in joining)
             {
                 _link.Send(peer, lobby, reliable: true);
@@ -1403,6 +1430,8 @@ namespace Airerage.Net
             rules = (rules ?? MatchRules.FreePlay()).Clone();
             // アイテムのルールは待機所でホストが決めたもの（docs/20_item_plan.md）。
             _items.ApplyTo(rules);
+            // 試合のルール（カスタムルール・ステージの危険。docs/23 6.5）も待機所でホストが決めたもの（STANDARD なら何もしない）。
+            _rules.ApplyTo(rules);
             rules.Validate().ThrowIfInvalid();
             int match = (MatchNumber + 1) & 0xFF;
             // ホストも送ったものと同じ JSON から作った値を使う（全員が同じ値になり、試合中にアセットを編集しても影響しない）。
@@ -2343,8 +2372,9 @@ namespace Airerage.Net
                             break;
                         case NetKind.Lobby:
                             LobbySlot[] roster = NetMessages.ReadLobby(e.Data, out LobbyPhase phase, out int stage, out bool teamMode, out int hostSlot,
-                                out bool matchRunning, out LobbyItems lobbyItems);
+                                out bool matchRunning, out LobbyItems lobbyItems, out LobbyRules lobbyRules);
                             _clientItems = lobbyItems;
+                            _clientRules = lobbyRules;
                             _clientHostSlot = hostSlot;
                             _clientMatchRunning = matchRunning;
                             _clientRoster = EmptyRoster();

@@ -173,6 +173,12 @@ namespace Airerage.Core.Match
         /// <summary>アイテムドロップ: 落ちてくるアイテム（ItemCatalog.Bit のビット。0 なら落ちてこない）。</summary>
         public long ItemDropPool = (long)Items.ItemCatalog.AllMask;
 
+        /// <summary>
+        /// ステージの危険（M-2。溶岩・落雷・つらら・吹雪・悪魔の手・放流・攻撃してくる仕掛けと動物）を効かせるか（docs/23 6.5）。false なら、
+        /// SimWorld が作るときにステージの危険を除く（StageHazardRules）。足場・風・ジャンプ台・水などの移動のギミックはそのまま。
+        /// </summary>
+        public bool StageHazards = true;
+
         /// <summary>時間の制限もカウントダウンもない（検証用のシーン、入力の記録の再生）。撃破と復帰のルールは同じ。</summary>
         public static MatchRules FreePlay()
         {

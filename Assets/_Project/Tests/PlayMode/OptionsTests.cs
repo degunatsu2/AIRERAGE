@@ -4,6 +4,7 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Input;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -32,6 +33,7 @@ namespace Airerage.PlayMode.Tests
             GameSettings.DeleteSaved();
             ItemSettings.DeleteSaved();
             AccessibilitySettings.DeleteSaved();
+            RuleSettings.DeleteSaved();
             _savedBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
             _savedBackground = InputSystem.settings.backgroundBehavior;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
@@ -44,6 +46,7 @@ namespace Airerage.PlayMode.Tests
             GameSettings.DeleteSaved();
             ItemSettings.DeleteSaved();
             AccessibilitySettings.DeleteSaved();
+            RuleSettings.DeleteSaved();
             InputPrompts.LastUsed = PromptDevice.Keyboard;
             AudioListener.volume = 1f;
             InputSystem.settings.editorInputBehaviorInPlayMode = _savedBehavior;
@@ -166,6 +169,82 @@ namespace Airerage.PlayMode.Tests
             Assert.That(AccessibilitySettings.Load().Prompts, Is.EqualTo(PromptDevice.Auto));
         }
 
+        // 試合のルール（docs/23 6.5。M-1・M-2）: RULES のページで STANDARD は変えられず（案内が出る）、CUSTOM 1 を選ぶと値が左右で変わって
+        // すぐ保存され、ローカル対戦（シングルモード）の試合のルールに入る。ステージの危険を切ると、危険は試合のワールドに入らず、
+        // 見た目（StageZoneView）も止まる。RESET PRESET で STANDARD の値に戻る。
+        [UnityTest]
+        public IEnumerator Rules_CustomPreset_IsSaved_AndReachesTheLocalMatch()
+        {
+            MenuScreens menu = null;
+            yield return OpenOptions(m => menu = m);
+            OptionsScreen options = menu.OptionsScreen;
+            Move(options.Page.gameObject, MoveDirection.Left);
+            Move(options.Page.gameObject, MoveDirection.Left);
+            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Rules), "ACCESSIBILITY の左が RULES でない");
+            Assert.That(options.RulePresetValue, Is.EqualTo("STANDARD"));
+            Assert.That(options.RuleValue(0), Is.EqualTo("3:00"));
+
+            Move(options.RuleRow(0).gameObject, MoveDirection.Right);
+            Assert.That(options.RuleValue(0), Is.EqualTo("3:00"), "STANDARD の値が変わった");
+            Assert.That(options.PromptText, Does.Contain("STANDARD"), "STANDARD を変えようとしたときの案内が出ない");
+
+            Move(options.RulePreset.gameObject, MoveDirection.Right);
+            Assert.That(options.RulePresetValue, Is.EqualTo("CUSTOM 1"));
+            Move(options.RuleRow(0).gameObject, MoveDirection.Right);
+            Move(options.RuleRow(0).gameObject, MoveDirection.Right);
+            Move(options.RuleRow(7).gameObject, MoveDirection.Right);
+            Assert.That(options.RuleValue(0), Is.EqualTo("* 5:00"), "変えた値に印が付かない");
+            Assert.That(options.RuleValue(7), Is.EqualTo("* OFF"));
+            Assert.That(options.RulePresetValue, Is.EqualTo("CUSTOM 1 (2)"), "変えた項目の数が出ない");
+            RuleSettings saved = RuleSettings.Load();
+            Assert.That(saved.Preset, Is.EqualTo(1), "プリセットが保存されない");
+            Assert.That(saved.Active.Time, Is.EqualTo(3), "制限時間が保存されない");
+            Assert.That(saved.Active.Hazards, Is.False, "ステージの危険が保存されない");
+
+            options.Back.Button.onClick.Invoke();
+            yield return null;
+            var flow = UnityEngine.Object.FindFirstObjectByType<GameFlow>();
+            StageDefinition volcano = null;
+            foreach (StageDefinition stage in flow.Stages.Stages)
+            {
+                volcano = stage.SceneName == "Stage_Volcano" ? stage : volcano;
+            }
+            Assert.That(volcano, Is.Not.Null, "火口のステージがない");
+            var players = new[]
+            {
+                LocalPlayerSetup.Cpu(0, Airerage.Core.Ai.CpuLevel.Easy), LocalPlayerSetup.Cpu(1, Airerage.Core.Ai.CpuLevel.Easy),
+            };
+            flow.StartLocal(volcano, players, timed: true, single: true);
+            LocalMatchRunner runner = null;
+            yield return WaitFor(() =>
+            {
+                runner = UnityEngine.Object.FindFirstObjectByType<LocalMatchRunner>();
+                return flow.Current == GameFlow.FlowScreen.Local && !flow.IsLoading && runner != null && runner.World != null;
+            }, 20f, "ローカル対戦にならない");
+            Airerage.Core.Match.MatchRules rules = runner.World.Rules;
+            Assert.That(rules.DurationTicks, Is.EqualTo(5 * 60 * 60), "CUSTOM 1 の制限時間が試合に入らない");
+            Assert.That(rules.StageHazards, Is.False, "ステージの危険の OFF が試合に入らない");
+            foreach (Airerage.Core.Simulation.StageZone zone in runner.World.Zones)
+            {
+                Assert.That(Airerage.Core.Simulation.StageHazardRules.IsHazard(zone), Is.False, $"危険（{zone.Kind}）が試合のワールドに残っている");
+            }
+            int hiddenViews = 0;
+            foreach (Airerage.Runtime.Presentation.StageZoneView view in UnityEngine.Object.FindObjectsByType<Airerage.Runtime.Presentation.StageZoneView>(
+                         FindObjectsSortMode.None))
+            {
+                if (!view.IsCopy && Airerage.Core.Simulation.StageHazardRules.IsHazard(view.GetComponent<StageZoneAuthoring>().ToZone()))
+                {
+                    Assert.That(view.enabled, Is.False, $"危険の見た目（{view.name}）が止まっていない");
+                    hiddenViews++;
+                }
+            }
+            Assert.That(hiddenViews, Is.GreaterThan(0), "火口に危険の見た目が見つからない");
+
+            RuleSettings settings = RuleSettings.Load();
+            settings.ResetPreset();
+            Assert.That(RuleSettings.Load().Active, Is.EqualTo(Airerage.Core.Match.CustomRules.Standard), "RESET PRESET で戻らない");
+        }
+
         // アイテムのモード（docs/20_item_plan.md）: ITEMS のページで値が変わって保存され、START ITEMS で選んだアイテムの左に Z・X・C、
         // 上限まで、もう一度で外れ、カーソルで効果のポップアップ。DROP ITEMS でチェックを外せ、すべて外すと閉じられない。閉じると ITEMS へ戻る。
         [UnityTest]
@@ -174,11 +253,13 @@ namespace Airerage.PlayMode.Tests
             MenuScreens menu = null;
             yield return OpenOptions(m => menu = m);
             OptionsScreen options = menu.OptionsScreen;
-            // GENERAL の左は ACCESSIBILITY（いちばん後ろのページ）、その左が ITEMS。
+            // GENERAL の左は ACCESSIBILITY（いちばん後ろのページ）、その左が RULES、その左が ITEMS。
             Move(options.Page.gameObject, MoveDirection.Left);
             Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Access), "左で ACCESSIBILITY のページにならない");
             Move(options.Page.gameObject, MoveDirection.Left);
-            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Items), "もう一度の左で ITEMS のページにならない");
+            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Rules), "もう一度の左で RULES のページにならない");
+            Move(options.Page.gameObject, MoveDirection.Left);
+            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Items), "3 回目の左で ITEMS のページにならない");
             Move(options.ItemRowOption(OptionsScreen.ItemRow.Mode).gameObject, MoveDirection.Right);
             Move(options.ItemRowOption(OptionsScreen.ItemRow.Mode).gameObject, MoveDirection.Right);
             Move(options.ItemRowOption(OptionsScreen.ItemRow.StartCount).gameObject, MoveDirection.Left);

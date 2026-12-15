@@ -85,6 +85,8 @@ namespace Airerage.Net
         [SerializeField] private MenuOption _split;
         [SerializeField] private MenuOption _shuffle;
         [SerializeField] private MenuOption _timeLimit;
+        [Tooltip("試合のルールのプリセット（STANDARD ／ CUSTOM 1〜3。ホストが決める。docs/23_quality_up_plan.md 6.5）")]
+        [SerializeField] private MenuOption _rules;
         [Tooltip("アイテムのルール（ホストが決める。docs/20_item_plan.md）: モード、初期アイテム数・初期アイテム選択（プリアイテム）、ドロップ頻度・ドロップアイテム選択（アイテムドロップ）")]
         [SerializeField] private MenuOption _itemMode;
         [SerializeField] private MenuOption _itemCount;
@@ -220,7 +222,7 @@ namespace Airerage.Net
             if (_menu == null || _characterSelect == null || _stageSelect == null || _stages == null || _connectPanel == null
                 || _name == null || _code == null || _address == null || _port == null || _hostOnline == null || _joinOnline == null
                 || _host == null || _join == null || _back == null
-                || _waitingPanel == null || _ready == null || _timeLimit == null || _copyCode == null || _leave == null
+                || _waitingPanel == null || _ready == null || _timeLimit == null || _rules == null || _copyCode == null || _leave == null
                 || _team == null || _mode == null || _split == null || _shuffle == null
                 || _slotPlates.Length != OnlineSession.MaxPlayers || _slotNames.Length != OnlineSession.MaxPlayers
                 || _slotStates.Length != OnlineSession.MaxPlayers || _slotButtons.Length != OnlineSession.MaxPlayers
@@ -268,6 +270,16 @@ namespace Airerage.Net
                 if (Connection != null)
                 {
                     Connection.Timed = !Connection.Timed;
+                }
+            });
+            _rules.Clicked.AddListener(() =>
+            {
+                if (Session != null && Session.IsHost)
+                {
+                    // オプションの RULES と同じ設定を回す（選んだプリセットは保存され、次に部屋を作るときの初めの値にもなる）。
+                    RuleSettings settings = RuleSettings.Load();
+                    settings.StepPreset(1);
+                    Session.Rules = LobbyRules.From(settings);
                 }
             });
             _copyCode.Clicked.AddListener(() =>
@@ -388,7 +400,7 @@ namespace Airerage.Net
         // 待機所の右の列の項目（上からの順）。
         private MenuOption[] WaitingOptions()
         {
-            return new[] { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _timeLimit, _copyCode, _leave };
+            return new[] { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _rules, _timeLimit, _copyCode, _leave };
         }
 
         // アイテムの項目と、アイテムを選ぶ画面の操作をつなぐ（docs/20_item_plan.md）。
@@ -889,6 +901,8 @@ namespace Airerage.Net
             _split.gameObject.SetActive(waiting && session.IsHost && team);
             _shuffle.gameObject.SetActive(waiting && session.IsHost && team);
             _timeLimit.gameObject.SetActive(waiting && session.IsHost);
+            // 試合のルール（docs/23 6.5）: だれでも見える（決めるのはホスト）。
+            _rules.gameObject.SetActive(waiting);
             _copyCode.gameObject.SetActive(session.JoinCode.Length > 0);
             // 出ている項目だけを上から詰めて並べる（項目の位置は MenuOption が覚えているので、作り直さずに y だけ変える）。項目が多いときは、
             // 下の文に重ならないように、項目を低くして詰める（アイテムの項目を足して、最大 13。2026-11-05）。
@@ -1163,6 +1177,11 @@ namespace Airerage.Net
                 }
             }
             _timeLimit.SetLabel($"TIME LIMIT: {(Connection.Timed ? "ON" : "OFF")}");
+            _rules.SetLabel(RulesLabel(session.Rules));
+            if (_rules.Button.interactable != session.IsHost)
+            {
+                _rules.SetAvailable(session.IsHost, "HOST");
+            }
             RefreshItemOptions(session);
             if (session.JoinCode.Length > 0)
             {
@@ -1210,6 +1229,16 @@ namespace Airerage.Net
         public const string ReadySubJapanese = "準備完了";
         public const string CancelReadySubEnglish = "UNDO";
         public const string CancelReadySubJapanese = "取り消し";
+
+        /// <summary>
+        /// 待機所の試合のルールの項目の名前（RULES: STANDARD、CUSTOM なら今の遊び方と違う項目の数。例: RULES: CUSTOM 1 (3)）。
+        /// </summary>
+        public static string RulesLabel(LobbyRules rules)
+        {
+            string name = RuleSettings.NameOf(rules.Preset);
+            int changed = rules.Preset == 0 ? 0 : rules.Values.ChangedCount();
+            return changed > 0 ? $"RULES: {name} ({changed})" : $"RULES: {name}";
+        }
 
         /// <summary>待機所のアイテムのモードの短い名前（NONE ／ DROP ／ PRESET。2026-11-09）。</summary>
         public static string ItemModeLabel(Airerage.Core.Items.ItemMode mode)
