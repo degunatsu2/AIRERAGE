@@ -200,6 +200,24 @@ flowchart TD
   `QuitDialogTests`・`ResultsFlowTests`・`LocalVsTests`）がそのまま通る（項目が 1 つのうちは操作が変わらないこと）。ページが出るときのテストは、
   2 つ目の項目（T10-8 の TIME ATTACK）と一緒に足す。
 
+### 6.3 T10-3 プロフィールの保存（2026-12-15）
+
+- 調べたこと: セーブが消える原因の多くは、書いている途中で落ちること・壊れたファイルを黙って上書きすること・版を上げたときの読み違い。
+  対策は「一時ファイルに書いてから置き換える（`File.Replace` で前のファイルを .bak に残す）」「読めなければ前の版から読む」「形式の版を書いて、
+  古い形式を直してから読む」（出典は 7 章）。
+- **`PlayerProfile`**（`Runtime/Profile`。D-106【仮】）: 形式の版、作った日時、ポイント（L-4）、持っているコレクションの鍵（L-4・V-14・L-2・L-5）。
+  値を変えるのはクラスのメソッドだけ（`AddPoints`・`Grant`・`TrySpend`。ポイントが負になる・同じ物を 2 回買う・上限を超えて負に戻る、を防ぐ）。
+  戦績（U-4）・タイムアタックの記録（M-4）・実績（L-1）・熟練度（L-3）は、その項目を作るときに足す（`JsonUtility` はファイルにない項目を初めの値の
+  まま読むので、足しても前のファイルを読める）。
+- **`ProfileStore`**: `persistentDataPath/Profile/profile.json`（Windows では AppData\LocalLow の中。itch のアプリの更新でも消えない）。
+  - 書くときは `profile.json.tmp` に書いてから置き換え、前のファイルを `profile.json.bak` に残す。
+  - 読めないファイルは消さずに `profile.bad-日時.json` へ移し、`.bak` から読む（警告）。どちらも読めなければ新しく作る（エラー）。
+  - この版より新しいビルドが書いたファイル（形式の版が大きい）は、読めても保存しない（新しい版の項目を消さないように）。
+  - 手で書き換えた値（負のポイント・重なった持ち物）は読むときに正す。
+  - シミュレーションは読まない（試合の結果に関わらない）。`Runtime/Profile` は版の指紋（T10-1）に入れない。
+- テスト: `ProfileStoreTests`（7 件。ファイルがなければ新しく・保存して読み直す・切れたファイルは残して前の版から・どれも読めなければ新しく・
+  新しい版のファイルは上書きしない・手で書き換えた値を正す・ポイントの規則）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -207,6 +225,9 @@ flowchart TD
 - [BLAZBLUE CENTRALFICTION マニュアル（Game Mode）](https://www.blazblue.jp/tag/manual-ps4/en/game_mode)
 - [BlazBlue: Central Fiction video shows its new arcade mode and other features（Siliconera）](https://www.siliconera.com/blazblue-central-fiction-video-shows-its-new-arcade-mode-and-other-features/)
 - [BlazBlue Central Fiction modes detailed in new trailer（KeenGamer）](https://www.keengamer.com/articles/news/blazblue-central-fiction-modes-detailed-in-new-trailer/)
+- [【Unity】「セーブが消えた」を防ぐ: 安全な書き込み・バックアップ・バージョン移行（uhiyama-lab）](https://uhiyama-lab.com/ja/notes/unity/unity-save-data-versioning-migration/)
+- [How to prevent save file corruption bugs in your game（Bugnet）](https://bugnet.io/blog/how-to-prevent-save-file-corruption-bugs-in-your-game)
+- [Testing Game Save Systems: Corruption, Migration, and Edge Cases（HelpMeTest）](https://helpmetest.com/blog/game-save-system-testing/)
 
 ## 8. 確認の手順
 
