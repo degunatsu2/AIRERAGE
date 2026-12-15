@@ -76,10 +76,11 @@ namespace Airerage.Runtime.UI
             Access,
         }
 
-        /// <summary>RULES のページの値の項目の名前（CustomRules の項目の順。docs/23 6.5）。</summary>
+        /// <summary>RULES のページの値の項目の名前（CustomRules の項目の順。docs/23 6.5・6.6）。</summary>
         public static readonly string[] RuleLabels =
         {
-            "TIME LIMIT", "RESPAWN TIME", "COIN RESPAWN", "KO REWARD", "HIT DROP", "CATCH-UP", "WANTED", "STAGE HAZARDS",
+            "TIME LIMIT", "RESPAWN TIME", "COIN RESPAWN", "KO REWARD", "HIT DROP", "CATCH-UP", "WANTED", "STAGE HAZARDS", "COIN CHAIN",
+            "KO CHARGE",
         };
 
         /// <summary>LANGUAGE の値の文字。</summary>

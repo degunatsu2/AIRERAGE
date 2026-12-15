@@ -124,13 +124,18 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
+            _directing = false;
+            if (_camera == null)
+            {
+                // 演出の途中でシーンを閉じた（カメラが先に壊された）。戻す相手がいない。
+                return;
+            }
             _camera.transform.SetPositionAndRotation(_homePosition, _homeRotation);
             _camera.fieldOfView = _homeFov;
             if (_brain != null)
             {
                 _brain.enabled = true;
             }
-            _directing = false;
         }
 
         // 基準の秒 t のカメラ。

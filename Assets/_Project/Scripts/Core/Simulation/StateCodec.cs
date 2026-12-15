@@ -19,7 +19,7 @@ namespace Airerage.Core.Simulation
     public static class StateCodec
     {
         /// <summary>バイト列の形式の版。</summary>
-        public const int FormatVersion = 39;
+        public const int FormatVersion = 40;
 
         /// <summary>FNV-1a 64bit の初期値。</summary>
         public const ulong FnvOffsetBasis = 14695981039346656037UL;
@@ -333,6 +333,8 @@ namespace Airerage.Core.Simulation
             writer.Write(action.Advance);
             writer.Write(action.LastHitTicks);
             writer.Write(action.Recast);
+            writer.Write(action.KoCharge);
+            writer.Write(action.KoCharging);
 
             CombatState combat = state.Combat;
             writer.Write(combat.HitstopTicksLeft);
@@ -456,6 +458,8 @@ namespace Airerage.Core.Simulation
             writer.Write(state.TorrentHoldTicks);
             writer.Write(state.Coins.Held);
             writer.Write(state.Coins.Banked);
+            writer.Write(state.CoinChain);
+            writer.Write(state.CoinChainTick);
             Write(writer, state.Items);
         }
 
@@ -608,6 +612,8 @@ namespace Airerage.Core.Simulation
                 Advance = reader.ReadInt32(),
                 LastHitTicks = reader.ReadInt32(),
                 Recast = reader.ReadBoolean(),
+                KoCharge = reader.ReadInt32(),
+                KoCharging = reader.ReadBoolean(),
             };
             state.Combat = new CombatState
             {
@@ -728,6 +734,8 @@ namespace Airerage.Core.Simulation
             state.OnLadder = reader.ReadBoolean();
             state.TorrentHoldTicks = reader.ReadInt32();
             state.Coins = new CoinPurse { Held = reader.ReadInt32(), Banked = reader.ReadInt32() };
+            state.CoinChain = reader.ReadInt32();
+            state.CoinChainTick = reader.ReadInt32();
             state.Items = ReadItemBag(reader);
             return state;
         }

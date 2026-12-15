@@ -19,6 +19,8 @@ namespace Airerage.Runtime.Presentation
     /// 撃破ドロップのかたまり（D-49。ステージのどこかに固まって落ちる）: 画面の中なら上に「n COINS」、外なら誘導表示の札（左に
     /// コインの山、右に「COIN n」。縁と斜めの線は金色）。近くの撃破ドロップのコインを1つのかたまりとして数える。
     /// 誘導表示の札は EdgeGuideLayer が描く。
+    /// コインの連鎖（S-3。docs/23 6.6）: 続けて拾った 2 枚目からは「+n」の下に「CHAIN ×k」（連鎖が長いほど金 → 橙 → 赤みの色）。連鎖が
+    /// 続いている間は、頭の上の所持コインの数の下に、次をつなげられる残りの時間の細い線を出す。
     /// </summary>
     public sealed class CoinHud : MonoBehaviour
     {
@@ -36,6 +38,7 @@ namespace Airerage.Runtime.Presentation
 
         private readonly List<Popup> _popups = new List<Popup>();
         private int[] _shownHeld = new int[0];
+        private int[] _shownChainTick = new int[0];
         private ISimulationFeed _feed;
         private readonly List<Cluster> _clusters = new List<Cluster>();
         private Texture2D _dot;
@@ -49,6 +52,9 @@ namespace Airerage.Runtime.Presentation
         /// <summary>今浮かんでいる「+n」の数と、最後に出した枚数（テスト用）。</summary>
         public int PopupCount => _popups.Count;
         public int LastPopupAmount { get; private set; }
+
+        /// <summary>最後に「CHAIN ×k」を出した k（出していなければ 0。テスト用）。</summary>
+        public int LastPopupChain { get; private set; }
 
         /// <summary>100 枚のコインが出ているか、画面の外にあって端に矢印を出しているか、「JACKPOT」を出しているか（テスト用）。</summary>
         public bool JackpotPresent { get; private set; }
@@ -76,7 +82,15 @@ namespace Airerage.Runtime.Presentation
         {
             public Vector3 Position;
             public int Amount;
+            public int Chain;
             public float StartedAt;
+        }
+
+        /// <summary>連鎖の数 chain の色（2 で金、長くなるほど橙から赤みへ）。</summary>
+        public static Color ChainColor(int chain)
+        {
+            float t = Mathf.Clamp01((chain - 2) / 5f);
+            return Color.Lerp(new Color(1f, 0.85f, 0.25f), new Color(1f, 0.35f, 0.3f), t);
         }
 
         private void Awake()
@@ -118,26 +132,33 @@ namespace Airerage.Runtime.Presentation
             if (_shownHeld.Length != count)
             {
                 _shownHeld = new int[count];
+                _shownChainTick = new int[count];
                 for (int i = 0; i < count; i++)
                 {
                     _shownHeld[i] = _feed.GetState(i).Coins.Held;
+                    _shownChainTick[i] = _feed.GetState(i).CoinChainTick;
                 }
             }
             for (int i = 0; i < count; i++)
             {
                 CharacterState state = _feed.GetState(i);
                 int held = state.Coins.Held;
+                // 連鎖でつないで拾ったか（連鎖の最後のティックが変わり、2 枚目以上）。
+                bool chained = state.CoinChainTick != _shownChainTick[i] && state.CoinChain >= 2;
                 if (held > _shownHeld[i])
                 {
                     LastPopupAmount = held - _shownHeld[i];
+                    LastPopupChain = chained ? state.CoinChain : 0;
                     _popups.Add(new Popup
                     {
                         Position = new Vector3(state.Position.X, state.Position.Y + 1.2f, 0f),
                         Amount = LastPopupAmount,
+                        Chain = LastPopupChain,
                         StartedAt = Time.time,
                     });
                 }
                 _shownHeld[i] = held;
+                _shownChainTick[i] = state.CoinChainTick;
             }
             _popups.RemoveAll(p => Time.time - p.StartedAt > _popupSeconds);
             UpdateJackpot();
@@ -254,6 +275,7 @@ namespace Airerage.Runtime.Presentation
                 GUI.color = HudFade.Apply(_color);
                 GUI.DrawTexture(new Rect(screen.x - 26f, screen.y - 8f, 16f, 16f), _dot);
                 Shadowed(new Rect(screen.x - 6f, screen.y - 14f, 80f, 28f), state.Coins.Held.ToString(), _count, Color.white);
+                DrawChainTimer(state, screen);
             }
             foreach (Popup popup in _popups)
             {
@@ -265,6 +287,12 @@ namespace Airerage.Runtime.Presentation
                 Color color = _color;
                 color.a = 1f - t * t;
                 Shadowed(new Rect(screen.x - 80f, screen.y - 20f, 160f, 40f), $"+{popup.Amount}", _popup, color);
+                if (popup.Chain >= 2)
+                {
+                    Color chain = ChainColor(popup.Chain);
+                    chain.a = color.a;
+                    Shadowed(new Rect(screen.x - 90f, screen.y + 14f, 180f, 30f), $"CHAIN \u00d7{popup.Chain}", _count, chain);
+                }
             }
             DrawJackpot();
             foreach (Cluster cluster in _clusters)
@@ -275,6 +303,22 @@ namespace Airerage.Runtime.Presentation
                 }
             }
             GUI.color = previous;
+        }
+
+        // 連鎖が続いている間（2 枚目から）、所持コインの数の下に、次をつなげられる残りの時間の線を出す（短くなっていく）。
+        private void DrawChainTimer(in CharacterState state, Vector2 screen)
+        {
+            MatchRules rules = _feed.Rules;
+            if (rules == null || state.CoinChain < 2 || !FieldCoinRules.ChainAlive(state, rules, _feed.CurrentTick))
+            {
+                return;
+            }
+            float left = 1f - (_feed.CurrentTick - state.CoinChainTick) / (float)rules.CoinChainWindowTicks;
+            const float width = 54f;
+            GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.55f));
+            GUI.DrawTexture(new Rect(screen.x - 27f, screen.y + 13f, width, 4f), Texture2D.whiteTexture);
+            GUI.color = HudFade.Apply(ChainColor(state.CoinChain));
+            GUI.DrawTexture(new Rect(screen.x - 27f, screen.y + 13f, width * Mathf.Clamp01(left), 4f), Texture2D.whiteTexture);
         }
 
         // 予告の間は、出る地点の上に「100 IN n」（画面の外の札は EdgeGuideLayer、画面のお知らせは NoticeHud が描く）。

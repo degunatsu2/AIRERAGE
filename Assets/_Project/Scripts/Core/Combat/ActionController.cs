@@ -89,7 +89,12 @@ namespace Airerage.Core.Combat
                     break;
 
                 case ActionKind.Attack:
-                    AdvanceAttack(ref state, config);
+                    if (HoldKoCharge(ref state, input, combat))
+                    {
+                        // 撃破技をためている（判定の 1 ティック前で止まっている。S-8）。
+                        return;
+                    }
+                    AdvanceAttack(ref state, config, input);
                     UpdateSustain(ref state, input, combat);
                     if (EndOnHit(ref state, config))
                     {
@@ -477,6 +482,11 @@ namespace Airerage.Core.Combat
                 ApplyRun(ref state, config.Skills.Run, scale);
                 return;
             }
+            if (state.Action.KoCharging)
+            {
+                // 撃破技をためている間は、技の動きを止める（慣性と重力のまま。S-8）。
+                return;
+            }
             if (state.Action.Recast && state.Action.Ticks < config.Skills.SpeedBoost.GustWindupTicks)
             {
                 // 突風の溜め: ほとんど止まる（撃つと反動で下がる。SkillRules）。
@@ -608,8 +618,24 @@ namespace Airerage.Core.Combat
             }
         }
 
+        // 撃破技の溜め（S-8。CombatTuning.KoChargeMaxTicks）: 撃破技の判定が出る 1 ティック前で、攻撃ボタンを押している間は進めずにためる
+        // （最長まで。ためた長さは ActionState.KoCharge）。ためていたら true（このティックは攻撃を進めず、キャンセルも調べない）。
+        private static bool HoldKoCharge(ref CharacterState state, in InputFrame input, CombatTuning combat)
+        {
+            state.Action.KoCharging = false;
+            if (state.Action.Attack != combat.KoAttack || state.Action.Recast || state.Action.KoCharge >= combat.KoChargeMaxTicks
+                || !input.IsHeld(InputButtons.Attack) || state.Action.Ticks != combat.KoChargeTick())
+            {
+                return false;
+            }
+            state.Action.KoCharge++;
+            state.Action.KoCharging = true;
+            state.Action.Advance = 0;
+            return true;
+        }
+
         // 攻撃のフレームを進める（行動の速さの強化の間は速く。1 ティックに 2 つまで。遅くなっている間は、ときどき進めない。SpeedBoosts）。
-        private static void AdvanceAttack(ref CharacterState state, CharacterConfig config)
+        private static void AdvanceAttack(ref CharacterState state, CharacterConfig config, in InputFrame input)
         {
             int advance = 1;
             int percent = SpeedBoosts.PercentOf(state, config);
@@ -623,6 +649,15 @@ namespace Airerage.Core.Combat
                 }
             }
             int before = state.Action.Ticks;
+            if (advance > 1 && state.Action.Attack == config.Combat.KoAttack && state.Action.KoCharge == 0 && input.IsHeld(InputButtons.Attack))
+            {
+                // 速く進めても、ためる所（撃破技の溜め）は飛ばさない。
+                int pause = config.Combat.KoChargeTick();
+                if (before < pause && before + advance > pause)
+                {
+                    advance = pause - before;
+                }
+            }
             state.Action.Ticks += advance;
             state.Action.Advance = advance;
             int rehit = config.Combat.Get(state.Action.Attack).RehitTicks;

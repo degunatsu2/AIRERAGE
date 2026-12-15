@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Airerage.Core.Tests.Match
 {
-    /// <summary>カスタムルール（M-1）とステージの危険の ON/OFF（M-2。docs/23_quality_up_plan.md 6.5）。</summary>
+    /// <summary>カスタムルール（M-1）とステージの危険の ON/OFF（M-2。docs/23_quality_up_plan.md 6.5）、連鎖と溜めの ON/OFF（6.6）。</summary>
     public class CustomRulesTests
     {
         [Test]
@@ -32,13 +32,19 @@ namespace Airerage.Core.Tests.Match
             Assert.That(rules.CatchUpGaugeRank4, Is.EqualTo(expected.CatchUpGaugeRank4));
             Assert.That(rules.WantedHeldCoins, Is.EqualTo(expected.WantedHeldCoins));
             Assert.That(rules.StageHazards, Is.True);
+            Assert.That(rules.CoinChain, Is.True);
+            Assert.That(rules.KoCharge, Is.True);
             Assert.That(CustomRules.Standard.ChangedCount(), Is.EqualTo(0));
         }
 
         [Test]
         public void ApplyTo_SetsEveryRow_AndKeepsTheRulesValid()
         {
-            var custom = new CustomRules { Time = 5, Respawn = 0, CoinRespawn = 2, KoReward = 0, HitDrop = 3, CatchUp = 0, Wanted = false, Hazards = false };
+            var custom = new CustomRules
+            {
+                Time = 5, Respawn = 0, CoinRespawn = 2, KoReward = 0, HitDrop = 3, CatchUp = 0, Wanted = false, Hazards = false, CoinChain = false,
+                KoCharge = false,
+            };
             var rules = new MatchRules();
             custom.ApplyTo(rules);
 
@@ -51,6 +57,8 @@ namespace Airerage.Core.Tests.Match
             Assert.That(rules.CatchUpGaugeRank4, Is.EqualTo(0));
             Assert.That(CatchUpRules.IsWanted(rules, 100000), Is.False, "WANTED を切ったら、どれだけ持っていても WANTED にならない");
             Assert.That(rules.StageHazards, Is.False);
+            Assert.That(rules.CoinChain, Is.False);
+            Assert.That(rules.KoCharge, Is.False);
             Assert.That(rules.Validate().Errors, Is.Empty);
             Assert.That(custom.ChangedCount(), Is.EqualTo(CustomRules.RowCount));
         }
@@ -78,14 +86,19 @@ namespace Airerage.Core.Tests.Match
             Assert.That(rules.Label(3), Is.EqualTo("OFF"));
             rules.Step(7, 1);
             Assert.That(rules.Label(7), Is.EqualTo("OFF"));
+            rules.Step(9, -1);
+            Assert.That(rules.Label(9), Is.EqualTo("OFF"));
+            rules.Step(9, 2);
+            Assert.That(rules.Label(9), Is.EqualTo("OFF"), "2 つ進めたら同じ");
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.Step(CustomRules.RowCount, 1));
         }
 
         [Test]
         public void Bytes_RoundTrip_AndRejectBrokenValues()
         {
-            var custom = new CustomRules { Time = 4, Respawn = 2, CoinRespawn = 0, KoReward = 3, HitDrop = 1, CatchUp = 0, Wanted = false, Hazards = false };
+            var custom = new CustomRules { Time = 4, Respawn = 2, CoinRespawn = 0, KoReward = 3, HitDrop = 1, CatchUp = 0, Wanted = false, Hazards = false, CoinChain = false };
             byte[] data = custom.ToBytes();
+            Assert.That(data, Has.Length.EqualTo(CustomRules.RowCount));
             var padded = new byte[data.Length + 3];
             Array.Copy(data, 0, padded, 3, data.Length);
 
@@ -97,6 +110,9 @@ namespace Airerage.Core.Tests.Match
             broken = custom.ToBytes();
             broken[7] = 2;
             Assert.Throws<FormatException>(() => CustomRules.FromBytes(broken, 0), "ON/OFF に 0・1 以外");
+            broken = custom.ToBytes();
+            broken[9] = 5;
+            Assert.Throws<FormatException>(() => CustomRules.FromBytes(broken, 0), "KO CHARGE に 0・1 以外");
         }
 
         [Test]

@@ -15,7 +15,7 @@ namespace Airerage.Core.Tests.Replay
     public class StateCodecTests
     {
         // Checksum_IsStableAcrossRunsAndMachines の期待値（形式の版 39。2026-12-01、クラウドの Linux / .NET 8 で計算）。
-        private const string ExpectedChecksum = "dbc9caa9b299b24c";
+        private const string ExpectedChecksum = "5ff852a7dd0bbfe4";
 
         [Test]
         public void EveryField_RoundTripsAndChangesTheChecksum()

@@ -413,7 +413,7 @@ namespace Airerage.Net
         /// ロビーの顔ぶれと段階（段階、ホストが選んでいるステージの番号、チーム対戦か、ホストの番号、番号の順に つながっているか・
         /// キャラクターの番号・準備完了か・チームの番号・観戦か・途中から入ったか・アイテムを選んでいるか・プレイヤーネームの UTF-8、
         /// アイテムのルール（モード・初期アイテム数・ドロップ頻度・ドロップするアイテムのビット 8 バイト）、最後に試合のルール（プリセットの
-        /// 番号と CustomRules の 8 バイト。docs/23 6.5））。
+        /// 番号と CustomRules の RowCount バイト。docs/23 6.5））。
         /// </summary>
         public static byte[] Lobby(IReadOnlyList<LobbySlot> slots, LobbyPhase phase = LobbyPhase.Waiting, int stage = 0, bool teamMode = false,
             int hostSlot = 0, bool matchRunning = false, LobbyItems? items = null, LobbyRules? matchRules = null)

@@ -15,6 +15,8 @@ namespace Airerage.Runtime.Presentation
     /// - ためている間は、技が出る側（向いている方向）の前に、段階の色の矢印「>>」を出す（ユーザーの要望、2026-10-16）。
     /// - ためた技が当たった瞬間（ActionState.Connected）に、段階の色の大きな光を出す（段階が高いほど大きく、重い音）。
     ///   最後の段階（虹）で当てたときの JACKPOT の演出は、当たった側の CharacterView と CombatSoundEvents が出す。
+    /// - 撃破技の溜め（S-8。ActionState.KoCharge。docs/23 6.6）も同じオーラで見せる: ためた長さの 1/4 ごとに白 → 緑 → 青 → 紫、最後まで
+    ///   ためたら虹（威力 +40% で FATAL になりやすい）。段階が上がるたびに光って音が鳴る。当たったときは、いつもの命中・FATAL の演出に任せる。
     /// 見た目の動きは表示の時間で決める。状態を読むだけで、書き換えない。
     /// </summary>
     public sealed class ChargeAuraView : MonoBehaviour
@@ -40,6 +42,9 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private BurstEffectView _burstTemplate;
         [Tooltip("段階が上がった・当たった瞬間の音（なくてもよい）")]
         [SerializeField] private GameAudio _audio;
+
+        /// <summary>撃破技の溜めの、最後までためたときの段階（虹）。その前は 0〜3。</summary>
+        public const int KoTopLevel = 4;
 
         private readonly List<Aura> _auras = new List<Aura>();
         private ISimulationFeed _feed;
@@ -117,6 +122,20 @@ namespace Airerage.Runtime.Presentation
             return -1;
         }
 
+        /// <summary>
+        /// state の撃破技の溜め（S-8）の段階（ためた長さの 1/4 ごとに 0〜3、最後までためたら KoTopLevel）。ためていなければ -1。
+        /// ためて出した後も、その攻撃の間は同じ段階。
+        /// </summary>
+        public static int KoChargeLevelOf(in CharacterState state, CombatTuning combat)
+        {
+            if (state.Combat.IsWaitingToRespawn || state.Action.Kind != ActionKind.Attack || state.Action.Attack != combat.KoAttack
+                || state.Action.KoCharge <= 0 || combat.KoChargeMaxTicks <= 0)
+            {
+                return -1;
+            }
+            return state.Action.KoCharge >= combat.KoChargeMaxTicks ? KoTopLevel : state.Action.KoCharge * KoTopLevel / combat.KoChargeMaxTicks;
+        }
+
         /// <summary>段階 level の色（最後の段階は虹色なので、ここでは白）。</summary>
         public static Color LevelColor(int level)
         {
@@ -155,16 +174,25 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 CharacterState state = _feed.GetState(i);
-                int level = ChargeLevelOf(state, _feed.GetConfig(i).Combat, out AttackData attack);
+                CombatTuning combat = _feed.GetConfig(i).Combat;
+                int level = ChargeLevelOf(state, combat, out AttackData attack);
+                bool ko = false;
+                if (level < 0)
+                {
+                    level = KoChargeLevelOf(state, combat);
+                    attack = combat.Get(combat.KoAttack);
+                    ko = level >= 0;
+                }
                 if (level < 0)
                 {
                     Hide(aura);
                     continue;
                 }
-                bool top = attack.IsTopChargeLevel(level);
+                bool top = ko ? level == KoTopLevel : attack.IsTopChargeLevel(level);
+                bool charging = state.Combat.Holding || state.Action.KoCharging;
                 var center = new Vector3(state.Position.X, state.Position.Y, 0f);
                 Color color = LevelColor(level);
-                if (state.Combat.Holding && aura.Level >= 0 && level > aura.Level)
+                if (charging && aura.Level >= 0 && level > aura.Level)
                 {
                     // 段階が上がった。
                     aura.Burst.Configure(color, top, 0.3f, 0.3f, 1.8f + 0.25f * level, 8, 1.2f + 0.2f * level, 0.1f, string.Empty, 0, 0f);
@@ -176,9 +204,12 @@ namespace Airerage.Runtime.Presentation
                 }
                 aura.Level = level;
                 aura.Rainbow = top;
-                UpdateHit(aura, state, center, color, level, top);
+                if (!ko)
+                {
+                    UpdateHit(aura, state, center, color, level, top);
+                }
                 Draw(aura, center, color, level, top);
-                DrawArrows(aura, state, attack, center, color, top);
+                DrawArrows(aura, state, attack, center, color, top, charging);
             }
         }
 
@@ -236,9 +267,8 @@ namespace Airerage.Runtime.Presentation
         }
 
         // ためている間、技が出る側（判定の位置）に、前へ流れる矢印を 2 つ出す。
-        private void DrawArrows(Aura aura, in CharacterState state, AttackData attack, Vector3 center, Color color, bool top)
+        private void DrawArrows(Aura aura, in CharacterState state, AttackData attack, Vector3 center, Color color, bool top, bool show)
         {
-            bool show = state.Combat.Holding;
             aura.ArrowFacing = show ? state.Facing : 0;
             float offset = attack.Hits.Length > 0 ? attack.Hits[0].OffsetX : 1.5f;
             float slide = Mathf.Repeat(Time.time * 2.5f, 1f) * 0.35f;

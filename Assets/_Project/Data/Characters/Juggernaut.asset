@@ -508,6 +508,9 @@ MonoBehaviour:
       KoKnockbackBase: 0.5
       KoKnockbackPerSpeed: 0.3
       FatalStrikeSpeed: 14
+      KoChargeMaxTicks: 60
+      KoChargeBonusPercent: 40
+      KoChargeFatalDropPercent: 50
       CriticalCenterRadius: 0.3
       FatalHitstopMultiplier: 2
       BounceMinSpeed: 10

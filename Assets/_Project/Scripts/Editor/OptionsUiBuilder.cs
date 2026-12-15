@@ -33,9 +33,9 @@ namespace Airerage.Editor
 
         private static readonly string[] ItemLabels = { "ITEM MODE", "START ITEM COUNT", "DROP RATE" };
 
-        // RULES の行の間隔と札の高さ（PRESET・8 つの値・RESET PRESET の 10 行が BACK に重ならないように。docs/23 6.5）。
-        private const float RuleStep = 56f;
-        private const float RuleHeight = 50f;
+        // RULES の行の間隔と札の高さ（PRESET・10 の値・RESET PRESET の 12 行が BACK に重ならないように。docs/23 6.5・6.6）。
+        private const float RuleStep = 46f;
+        private const float RuleHeight = 42f;
 
         // ACCESSIBILITY の項目（OptionsScreen.AccessRow の順。docs/23 T10-4）。
         private static readonly string[] AccessLabels = { "COLOR VISION", "SCREEN SHAKE", "FLASH", "HUD SIZE", "BUTTON PROMPTS" };

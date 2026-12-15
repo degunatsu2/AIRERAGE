@@ -115,6 +115,12 @@ namespace Airerage.Core.Combat
         /// <summary>効果中にもう一度出した技か（ウインドクロークを解いて突風を撃つ。溜めと反動がある。SpeedBoostTuning）。</summary>
         public bool Recast;
 
+        /// <summary>撃破技をためた長さ（ティック。S-8。CombatTuning.KoChargeMaxTicks まで。AttackPower が威力と FATAL に使う）。</summary>
+        public int KoCharge;
+
+        /// <summary>このティックに撃破技をためていたか（判定の 1 ティック前で止まっている。技の動きを止め、表示が光らせる）。</summary>
+        public bool KoCharging;
+
         public bool IsFree => Kind == ActionKind.Free;
 
         public bool Equals(ActionState other)
@@ -124,7 +130,7 @@ namespace Airerage.Core.Combat
                 && Connected == other.Connected && CancelFromTick == other.CancelFromTick
                 && EffectDone == other.EffectDone && Charge == other.Charge && Aim.Equals(other.Aim) && RunSpeed.Equals(other.RunSpeed)
                 && TurnTicksLeft == other.TurnTicksLeft && TickRemainder == other.TickRemainder && Advance == other.Advance
-                && LastHitTicks == other.LastHitTicks && Recast == other.Recast;
+                && LastHitTicks == other.LastHitTicks && Recast == other.Recast && KoCharge == other.KoCharge && KoCharging == other.KoCharging;
         }
 
         public override bool Equals(object obj)
@@ -135,7 +141,7 @@ namespace Airerage.Core.Combat
         public override int GetHashCode()
         {
             return HashCode.Combine(HashCode.Combine(Kind, Attack, Ticks, Duration, HitMask, StrikeSpeed, Connected, CancelFromTick),
-                EffectDone, Charge, Aim, RunSpeed, TurnTicksLeft, TickRemainder, HashCode.Combine(Advance, LastHitTicks, Recast));
+                EffectDone, Charge, Aim, RunSpeed, TurnTicksLeft, TickRemainder, HashCode.Combine(Advance, LastHitTicks, Recast, KoCharge, KoCharging));
         }
 
         public override string ToString()

@@ -320,6 +320,46 @@ flowchart TD
   - 結果: ✅ dotnet 807 件すべて成功、✅ Unity のバッチモードの EditMode（Net・指紋など）75 件と PlayMode（オプション・ネットワーク・シングル・
     ローカル・流れ・結果・ギミック）25 件が成功（待機所の項目の短い表記の一覧に `RULES: ` を足した）。
 
+### 6.6 T10-6 コインの連鎖と撃破技の溜め（S-3・S-8。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **スマブラのスマッシュ攻撃の溜め**: ボタンを押し続けると、技ごとに決まった所で止まって最長 60 フレーム（1 秒）ためられ、最後までためると
+    威力が 1.4 倍（Brawl・for・SP。DX は約 1.367 倍）。ためている間は光って揺れ、無防備になる（読まれると打たれる）。ためる所は判定の前。
+  - **コインを続けて拾う音**: 続けて拾うたびに音の高さが上がり、少し間があくと元に戻る（マリオのコインは高い価値ほど高い音、Godot・Roblox の
+    作り方の記事は「1 枚ごとに半音か音階で上げ、1 オクターブで止める」「1〜数秒あいたら戻す」）。拾う道筋がそのまま音階になって気持ちよい。
+  - 取り出した原則: 溜めは**判定の直前で止めて**、離せばすぐ出る（いつもの発生を変えない。軽く押しただけなら今までどおり）。溜めの**強さは段階で
+    見える**（色と音）。連鎖は**ボーナスに上限**を付け、**固まって出るコイン（ホットエリア・ドロップ・100 枚）は数えない**（一度に大きくなりすぎない）。
+- **S-3 コインの連鎖**（`FieldCoinRules`。`MatchRules.CoinChain`・`CoinChainWindowTicks` 3 秒・`CoinChainMaxBonus` 5【仮】）:
+  ステージに浮かんでいるコイン（ふつうの出現地点のコイン `FieldCoinRules.IsStageCoin`）を、前に拾ってから 3 秒以内に続けて拾うと、2 枚目から
+  +1・+2…（+5 まで）のボーナスのコイン。ボーナスは台帳の新しい取引 `CoinEventKind.ChainBonus`（拾ったコインの番号で 1 回だけ。総量に「生成」として
+  数える）。連鎖の数と最後に拾ったティックは `CharacterState.CoinChain`・`CoinChainTick`（状態の形式は版 40）。
+  - 表示（`CoinHud`）: 2 枚目からは「+n」の下に「CHAIN ×k」（金 → 橙 → 赤み）。連鎖が続いている間は、頭の上の所持コインの数の下に、次を
+    つなげられる残りの時間の細い線。音（`CombatSoundEvents.ChainPitch`）: つなぐたびに長音階で 1 つずつ高く、8 枚目からは 1 オクターブ上
+    （`GameAudio.PlayPitched`）。
+- **S-8 撃破技の溜め**（`CombatTuning.KoChargeMaxTicks` 60・`KoChargeBonusPercent` 40・`KoChargeFatalDropPercent` 50【仮】。`MatchRules.KoCharge`）:
+  撃破技を出して攻撃ボタンを押し続けると、判定（技の効果）が出る 1 ティック前で止まってためる（`ActionController` の `HoldKoCharge`。最長 1 秒、
+  離すとすぐ出る）。ためている間は技の動きを止め、慣性と重力のまま（`ActionController.ApplyMotion`）。攻撃されたら、ためた分は消える。
+  - 強さ（`AttackPower.Of`。`PowerSource.KoCharge`）: ためた長さに比例して威力と吹き飛びに +40% まで。打つ直前の速さで強くなる撃破技（STANDARD）は
+    FATAL になる速さが最大で半分（14 → 7 m/s）まで下がり、ほかの撃破技は最後までためると FATAL。
+  - ためられる撃破技: 判定のある撃破技（STANDARD・RISK TAKER・STORM RUNNER・SPACE TRAVELER・SOLDERER・THIEF）。JUGGERNAUT の地上技（押し続けて
+    回る技）と PASTRY CHEF のスケール（判定のない技）は、その技の決まりのまま（`CombatTuning.KoChargeTick` が -1）。行動の速さの強化で
+    フレームを飛ばしても、ためる所は飛ばさない。CPU はためない（攻撃を続けて押さない）。
+  - 状態: `ActionState.KoCharge`（ためた長さ）・`KoCharging`（このティックにためていたか）。
+  - 表示と音（`ChargeAuraView`）: ALL IN と同じオーラで、ためた長さの 1/4 ごとに白 → 緑 → 青 → 紫、最後までためたら虹。段階が上がるたびに光と
+    音（`ChargeUp`、最後は `ChargeMax`）。技の出る側に流れる矢印。当たったときは、いつもの命中・FATAL の演出。
+- **カスタムルール**（T10-5 の RULES）に **COIN CHAIN**・**KO CHARGE**（ON ／ OFF）を足した（`CustomRules.RowCount` 10。待機所のルールのメッセージも
+  10 バイト）。OFF の試合は、`SimWorld` が全員の調整値の溜めの長さを 0 にした写しを使う（もとの調整値は書き換えない）。
+- ついでに直した不具合: 金庫の鍵（アイテム。拠点で確定した枚数の 10% のボーナス）が、台帳に「報酬の種類ではない」と断られて一度も足されていなかった
+  （`CoinLedger.Reward` が `ItemBonus` を受け付けるようにした）。
+- テスト: `CoinChainTests`（2 枚目から +1…+5、3 秒を過ぎたら数え直す、OFF ならボーナスなし、ステージのコインだけ数える、同じ入力で同じ結果、
+  金庫の鍵のボーナスが確定する）、`KoChargeTests`（判定の前で止まって最長までためる、離すとすぐ出る、軽く押すといつもの発生、ふつうの攻撃は
+  ためない、威力と FATAL の速さ、速さで強くならない撃破技は最後までためて FATAL、ためられる技、ルールを切ると止まらない、同じ入力で同じ結果）、
+  `CustomRulesTests`（10 の項目）。コインを続けて拾う前からのテスト（`FieldCoinTests`・オールインのフィーバー）は連鎖を切って調べる。
+- ついでに直した不具合（2 つ目）: 試合の開始の演出の途中でシーンを閉じると、カメラが先に壊されて `MatchIntroCamera` が例外を出していた
+  （オプションの PlayMode のテストで見つかった。戻すカメラがなければ何もしない）。
+- 結果: ✅ dotnet 822 件、✅ Unity の EditMode 87 件（`NetMessagesTests`・`OnlineSessionTests`・`CoinChainTests`・`KoChargeTests`・`CustomRulesTests`・
+  `FieldCoinTests`）、✅ PlayMode（オプション・シングル・ローカル・ネットワーク・トレーニングの流れ）。オーラ・音・表示の見え方は ⚠️ 未検証（8.6）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -345,6 +385,12 @@ flowchart TD
 - [Super Smash Bros. Ultimate tournament rules（esports.net）](https://www.esports.net/news/super-smash-bros/ultimate-tournament-rules/)
 - [Custom Online（Brawlhalla Wiki。ホストが決める Game Rules と Lobby Settings）](https://brawlhalla.wiki.gg/wiki/Custom_Online)
 - [Brawlhalla online tournament rules（Brawlhalla）](https://www.brawlhalla.com/online-tournament-rules)
+- [Smash attack（SmashWiki。最長 60 フレームの溜めと 1.4 倍）](https://www.ssbwiki.com/Smash_attack)
+- [Charge（SmashWiki）](https://www.ssbwiki.com/Charge)
+- [Coin (sound effect)（Super Mario Wiki）](https://www.mariowiki.com/Coin_(sound_effect))
+- ["Coin" sound effect should get a bit faster if you collect multiple in a straight row（Roblox DevForum）](https://devforum.roblox.com/t/coin-sound-effect-should-get-a-bit-faster-if-you-collect-multiple-in-a-straight-row/2128658)
+- [Coin pickups in Godot 4: rising pitch combo sounds（Procedural Pixel Works）](https://www.getly.store/store/procedural-pixel-works-mwgcav1z/posts/coin-pickups-in-godot-4-bobbing-magnet-pull-collect-burst-and-rising-pitch-combo-sounds)
+- [Coin pickup sound effect（Godot 4。vinzius）](https://www.vinzius.com/snippets/coin-pickup-sound-effect-godot-4/)
 
 ## 8. 確認の手順
 
@@ -390,3 +436,15 @@ flowchart TD
 5. ネットワーク対戦（Multiplayer Play Mode で 2 人）: ホストの待機所に「RULES: STANDARD」が出て、決定で CUSTOM 1〜3 と回るか。クライアントの
    待機所にも同じ名前が出て、クライアントは押せない（HOST）か。CUSTOM で始めた試合で、両方の画面で危険が出ず（OFF のとき）、制限時間が同じか。
    TIME LIMIT: OFF のときは CUSTOM の制限時間でも制限なしか。
+
+### 8.6 コインの連鎖と撃破技の溜め（T10-6）
+
+1. 浮かんでいるコインを 3 秒以内に続けて拾うと、2 枚目から「+2」「+3」…と増え、下に「CHAIN ×2」「×3」…が出るか（+5 で止まる）。頭の上の
+   所持コインの数の下に短くなっていく線が出て、消えた後に拾うと「+1」に戻るか。拾う音がド・レ・ミ…と上がり、間があくと元の高さに戻るか。
+2. ホットエリアのコイン・撃破や被弾で落ちたコイン・100 枚のコインでは「CHAIN」が出ないか。
+3. 撃破技（STANDARD なら空中で下＋攻撃）を押し続けると、出る直前で止まり、オーラが白 → 緑 → 青 → 紫 → 虹と変わって音が鳴るか。離すとすぐ出るか。
+   1 秒で虹になり、押したままでも出るか。軽く押したときは今までどおりの速さで出るか。
+4. 最後までためて当てると FATAL が出やすいか（STANDARD は遅い速さでも FATAL、ほかのキャラクターは虹まで溜めて当てれば FATAL）。ためている間に
+   攻撃されると、ためたのが消えるか。JUGGERNAUT・PASTRY CHEF の撃破技は今までどおりか。
+5. オプションの RULES で CUSTOM にして COIN CHAIN・KO CHARGE を OFF にすると、連鎖のボーナスが付かず、撃破技を押し続けても止まらないか。
+6. 金庫の鍵（アイテム）を持って拠点に触れると、確定コインが 10% 多く増えるか（今までは増えていなかった）。

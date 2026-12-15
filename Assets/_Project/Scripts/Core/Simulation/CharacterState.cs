@@ -71,6 +71,13 @@ namespace Airerage.Core.Simulation
         /// <summary>コイン（所持と確定。docs/12 T4-3）。増減は CoinLedger だけが行う。</summary>
         public CoinPurse Coins;
 
+        /// <summary>
+        /// コインの連鎖（S-3。docs/23 T10-6）: MatchRules.CoinChainWindowTicks の間をあけずに続けて拾ったステージのコインの数（最後に拾ったのが
+        /// CoinChainTick）。2 枚目からボーナスが付く（FieldCoinRules）。間があいたら、次に拾ったときに 1 から数え直す。
+        /// </summary>
+        public int CoinChain;
+        public int CoinChainTick;
+
         /// <summary>アイテムバッグと、使っているアクティブアイテム（docs/20_item_plan.md）。</summary>
         public Items.ItemBag Items;
 
@@ -106,6 +113,8 @@ namespace Airerage.Core.Simulation
                 && OnLadder == other.OnLadder
                 && TorrentHoldTicks == other.TorrentHoldTicks
                 && Coins.Equals(other.Coins)
+                && CoinChain == other.CoinChain
+                && CoinChainTick == other.CoinChainTick
                 && Items.Equals(other.Items);
         }
 
@@ -138,6 +147,8 @@ namespace Airerage.Core.Simulation
             hash.Add(OnLadder);
             hash.Add(TorrentHoldTicks);
             hash.Add(Coins);
+            hash.Add(CoinChain);
+            hash.Add(CoinChainTick);
             hash.Add(Items);
             return hash.ToHashCode();
         }

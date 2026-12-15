@@ -706,6 +706,17 @@ namespace Airerage.Core.Combat
         public float FatalStrikeSpeed = 14f;
 
         /// <summary>
+        /// 撃破技の溜め（S-8。docs/23 T10-6）: 撃破技を出して攻撃ボタンを押し続けると、判定が出る 1 ティック前で止まってためる（最長
+        /// KoChargeMaxTicks。0 ならためられない。MatchRules.KoCharge が OFF の試合は SimWorld が 0 にする）。ためた長さに比例して、威力と
+        /// 吹き飛びに KoChargeBonusPercent（%）まで上乗せする。打つ直前の速さで強くなる撃破技（SpeedScaled）は FATAL になる速さが最大
+        /// KoChargeFatalDropPercent（%）下がり、ほかの撃破技は最後までためると FATAL。ためている間は技の動きを止め（慣性と重力のまま）、光って
+        /// 目立つ（その間に攻撃されたら、ためた分は消える）。スマブラのスマッシュ攻撃の溜め（最長 1 秒・最後までためると 1.4 倍）を手本にした【仮】。
+        /// </summary>
+        public int KoChargeMaxTicks = 60;
+        public int KoChargeBonusPercent = 40;
+        public int KoChargeFatalDropPercent = 50;
+
+        /// <summary>
         /// クリティカル判定（AttackHit.Critical）で、相手の体の中心とみなす範囲の半径（m）。体の中心からこの距離までが箱に入れば当たる
         /// 【仮】（SOLDERER の指先。2026-10-21）。
         /// </summary>
@@ -894,6 +905,42 @@ namespace Airerage.Core.Combat
             combat.Gauge = Math.Min(MaxGauge, combat.Gauge + amount);
         }
 
+        /// <summary>
+        /// 撃破技の溜めで止まる ActionState.Ticks（判定か技の効果が出る 1 ティック前）。ためられない撃破技（長押しで待つ技・押し続ける技・
+        /// 走る技・判定のない技）と、溜めを切っているときは -1。
+        /// </summary>
+        public int KoChargeTick()
+        {
+            AttackData ko = Get(KoAttack);
+            if (KoChargeMaxTicks <= 0 || ko == null || ko.HoldsBeforeFiring || ko.HeldSustain || ko.Run || ko.Hits == null || ko.Hits.Length == 0)
+            {
+                return -1;
+            }
+            int release = ko.FirstHitTick;
+            if (ko.Effect != SkillEffect.None)
+            {
+                release = Math.Min(release, ko.EffectTick);
+            }
+            return Math.Max(0, release - 1);
+        }
+
+        /// <summary>撃破技を charge ティックためたときの、威力と吹き飛びの上乗せ（%。整数で切り捨て）。</summary>
+        public int KoChargeBonus(int charge)
+        {
+            return KoChargeMaxTicks <= 0 ? 0 : KoChargeBonusPercent * Math.Min(charge, KoChargeMaxTicks) / KoChargeMaxTicks;
+        }
+
+        /// <summary>撃破技を charge ティックためたときの、FATAL になる速さ（m/s。SpeedScaled の撃破技）。</summary>
+        public float FatalStrikeSpeedAfter(int charge)
+        {
+            if (KoChargeMaxTicks <= 0 || charge <= 0)
+            {
+                return FatalStrikeSpeed;
+            }
+            int drop = KoChargeFatalDropPercent * Math.Min(charge, KoChargeMaxTicks) / KoChargeMaxTicks;
+            return FatalStrikeSpeed * (100 - drop) / 100f;
+        }
+
         /// <summary>撃破技の倍率（吹き飛びと威力。打つ直前の速さ speed から）。</summary>
         public float KoKnockbackScale(float speed)
         {
@@ -925,6 +972,9 @@ namespace Airerage.Core.Combat
             v.NonNegative(nameof(KoKnockbackBase), KoKnockbackBase);
             v.NonNegative(nameof(KoKnockbackPerSpeed), KoKnockbackPerSpeed);
             v.NonNegative(nameof(FatalStrikeSpeed), FatalStrikeSpeed);
+            v.NonNegative(nameof(KoChargeMaxTicks), KoChargeMaxTicks);
+            v.NonNegative(nameof(KoChargeBonusPercent), KoChargeBonusPercent);
+            v.InRange(nameof(KoChargeFatalDropPercent), KoChargeFatalDropPercent, 0f, 100f);
             v.Positive(nameof(FatalHitstopMultiplier), FatalHitstopMultiplier);
             v.NonNegative(nameof(BounceMinSpeed), BounceMinSpeed);
             v.InRange(nameof(BounceRestitution), BounceRestitution, 0f, 1f);

@@ -201,7 +201,8 @@ namespace Airerage.Core.Economy
         public bool Reward(CoinEventId id, List<CharacterState> states, int character, int amount)
         {
             if (id.Kind != CoinEventKind.DamageReward && id.Kind != CoinEventKind.KoReward && id.Kind != CoinEventKind.CoinBonus
-                && id.Kind != CoinEventKind.Heist && id.Kind != CoinEventKind.WispGift)
+                && id.Kind != CoinEventKind.Heist && id.Kind != CoinEventKind.WispGift && id.Kind != CoinEventKind.ItemBonus
+                && id.Kind != CoinEventKind.ChainBonus)
             {
                 return Reject(id, "報酬の種類ではない");
             }

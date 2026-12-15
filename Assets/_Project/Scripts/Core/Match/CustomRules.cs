@@ -3,7 +3,7 @@ using System;
 namespace Airerage.Core.Match
 {
     /// <summary>
-    /// カスタムルール（M-1）とステージの危険の ON/OFF（M-2）の 1 組（docs/23_quality_up_plan.md 6.5）。どの項目も、決まった選び方の
+    /// カスタムルール（M-1）とステージの危険の ON/OFF（M-2）、コインの連鎖（S-3）と撃破技の溜め（S-8）の ON/OFF の 1 組（docs/23_quality_up_plan.md 6.5）。どの項目も、決まった選び方の
     /// 番号（Options の番号）だけを持ち、ApplyTo で試合のルール（MatchRules）に入れる。初めの値（Standard）は今の遊び方と同じ値。
     /// ルールの値は、ネットワーク対戦では今までどおりホストが試合の開始のメッセージ（MatchRules）で全員へ送る（全員が同じ値で進める）。
     /// </summary>
@@ -11,7 +11,7 @@ namespace Airerage.Core.Match
     public sealed class CustomRules : IEquatable<CustomRules>
     {
         /// <summary>項目の数（Value・Step・Label の番号）。</summary>
-        public const int RowCount = 8;
+        public const int RowCount = 10;
 
         /// <summary>制限時間の選び方（分）。</summary>
         public static readonly int[] TimeMinutes = { 2, 3, 4, 5, 7, 10 };
@@ -63,6 +63,12 @@ namespace Airerage.Core.Match
         /// <summary>ステージの危険（M-2。StageHazardRules）を効かせるか。</summary>
         public bool Hazards = true;
 
+        /// <summary>コインの連鎖（S-3。MatchRules.CoinChain）を使うか。</summary>
+        public bool CoinChain = true;
+
+        /// <summary>撃破技の溜め（S-8。MatchRules.KoCharge）を使えるか。</summary>
+        public bool KoCharge = true;
+
         /// <summary>今の遊び方と同じ値（STANDARD）。</summary>
         public static CustomRules Standard => new CustomRules();
 
@@ -111,6 +117,8 @@ namespace Airerage.Core.Match
             rules.CatchUpGaugeRank4 = CatchUp4[r.CatchUp];
             rules.WantedHeldCoins = r.Wanted ? new MatchRules().WantedHeldCoins : int.MaxValue;
             rules.StageHazards = r.Hazards;
+            rules.CoinChain = r.CoinChain;
+            rules.KoCharge = r.KoCharge;
         }
 
         /// <summary>項目 row（0〜RowCount-1）の番号を delta だけ変える（端から反対の端へ回る）。</summary>
@@ -126,6 +134,8 @@ namespace Airerage.Core.Match
                 case 5: CatchUp = Cycle(CatchUp, delta, CatchUp2.Length); break;
                 case 6: Wanted = delta % 2 == 0 ? Wanted : !Wanted; break;
                 case 7: Hazards = delta % 2 == 0 ? Hazards : !Hazards; break;
+                case 8: CoinChain = delta % 2 == 0 ? CoinChain : !CoinChain; break;
+                case 9: KoCharge = delta % 2 == 0 ? KoCharge : !KoCharge; break;
                 default: throw new ArgumentOutOfRangeException(nameof(row), row, "ルールの項目の番号が範囲の外です");
             }
         }
@@ -144,6 +154,8 @@ namespace Airerage.Core.Match
                 case 5: return Levels[r.CatchUp];
                 case 6: return r.Wanted ? "ON" : "OFF";
                 case 7: return r.Hazards ? "ON" : "OFF";
+                case 8: return r.CoinChain ? "ON" : "OFF";
+                case 9: return r.KoCharge ? "ON" : "OFF";
                 default: throw new ArgumentOutOfRangeException(nameof(row), row, "ルールの項目の番号が範囲の外です");
             }
         }
@@ -160,14 +172,14 @@ namespace Airerage.Core.Match
             return changed;
         }
 
-        /// <summary>ネットワーク対戦の待機所で送る形（8 バイト）。</summary>
+        /// <summary>ネットワーク対戦の待機所で送る形（RowCount バイト。項目の順）。</summary>
         public byte[] ToBytes()
         {
             CustomRules r = Normalized();
             return new[]
             {
                 (byte)r.Time, (byte)r.Respawn, (byte)r.CoinRespawn, (byte)r.KoReward, (byte)r.HitDrop, (byte)r.CatchUp,
-                (byte)(r.Wanted ? 1 : 0), (byte)(r.Hazards ? 1 : 0),
+                (byte)(r.Wanted ? 1 : 0), (byte)(r.Hazards ? 1 : 0), (byte)(r.CoinChain ? 1 : 0), (byte)(r.KoCharge ? 1 : 0),
             };
         }
 
@@ -188,8 +200,11 @@ namespace Airerage.Core.Match
                 CatchUp = data[offset + 5],
                 Wanted = data[offset + 6] != 0,
                 Hazards = data[offset + 7] != 0,
+                CoinChain = data[offset + 8] != 0,
+                KoCharge = data[offset + 9] != 0,
             };
-            if (!rules.Equals(rules.Normalized()) || data[offset + 6] > 1 || data[offset + 7] > 1)
+            bool flagsValid = data[offset + 6] <= 1 && data[offset + 7] <= 1 && data[offset + 8] <= 1 && data[offset + 9] <= 1;
+            if (!rules.Equals(rules.Normalized()) || !flagsValid)
             {
                 throw new FormatException("ルールのメッセージの値が範囲の外です");
             }
@@ -199,7 +214,8 @@ namespace Airerage.Core.Match
         public bool Equals(CustomRules other)
         {
             return other != null && Time == other.Time && Respawn == other.Respawn && CoinRespawn == other.CoinRespawn && KoReward == other.KoReward
-                && HitDrop == other.HitDrop && CatchUp == other.CatchUp && Wanted == other.Wanted && Hazards == other.Hazards;
+                && HitDrop == other.HitDrop && CatchUp == other.CatchUp && Wanted == other.Wanted && Hazards == other.Hazards
+                && CoinChain == other.CoinChain && KoCharge == other.KoCharge;
         }
 
         public override bool Equals(object obj)
@@ -209,7 +225,8 @@ namespace Airerage.Core.Match
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(HashCode.Combine(Time, Respawn, CoinRespawn, KoReward), HashCode.Combine(HitDrop, CatchUp, Wanted, Hazards));
+            return HashCode.Combine(HashCode.Combine(Time, Respawn, CoinRespawn, KoReward), HashCode.Combine(HitDrop, CatchUp, Wanted, Hazards),
+                HashCode.Combine(CoinChain, KoCharge));
         }
 
         private static int Clamp(int value, int count)

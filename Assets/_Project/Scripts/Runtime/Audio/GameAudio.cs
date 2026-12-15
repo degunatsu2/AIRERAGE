@@ -217,13 +217,19 @@ namespace Airerage.Runtime.Audio
         /// <summary>効果音を鳴らす。pitchJitter は音の高さの揺らぎ（0.05 なら ±5%。同じ音の連続を単調にしない）。</summary>
         public void Play(SoundId id, float volume = 1f, float pitchJitter = 0f)
         {
+            PlayPitched(id, volume, 1f + pitchJitter * (float)(_pitchRandom.NextDouble() * 2.0 - 1.0));
+        }
+
+        /// <summary>効果音を、音の高さ pitch（1 で元の高さ。2 で 1 オクターブ上）で鳴らす（コインの連鎖の音階など）。</summary>
+        public void PlayPitched(SoundId id, float volume, float pitch)
+        {
             if (_se == null || !_clips.TryGetValue(id, out AudioClip clip))
             {
                 return;
             }
             AudioSource source = _se[_nextSe];
             _nextSe = (_nextSe + 1) % _se.Length;
-            source.pitch = 1f + pitchJitter * (float)(_pitchRandom.NextDouble() * 2.0 - 1.0);
+            source.pitch = pitch;
             source.PlayOneShot(clip, _seVolume * _seScale * volume);
 
             _history.Add(id);

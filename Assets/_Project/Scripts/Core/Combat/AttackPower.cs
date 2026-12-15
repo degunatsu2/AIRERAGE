@@ -48,6 +48,9 @@ namespace Airerage.Core.Combat
 
         /// <summary>上乗せ（威力）: 持っているアイテム（ダイアモンドアレイ。直接攻撃の技とアイテム。docs/20_item_plan.md）。</summary>
         Item = 1 << 10,
+
+        /// <summary>上乗せ（威力と吹き飛び）: 撃破技をためた長さ（S-8。CombatTuning.KoChargeMaxTicks）。</summary>
+        KoCharge = 1 << 11,
     }
 
     /// <summary>
@@ -174,7 +177,8 @@ namespace Airerage.Core.Combat
             else if (attack.SpeedScaled)
             {
                 multiplier *= combat.KoKnockbackScale(attacker.Action.StrikeSpeed);
-                fatal = attacker.Action.StrikeSpeed >= combat.FatalStrikeSpeed;
+                // ためた撃破技は、FATAL になる速さが下がる（S-8）。
+                fatal = attacker.Action.StrikeSpeed >= combat.FatalStrikeSpeedAfter(attacker.Action.KoCharge);
                 sources |= PowerSource.KoSpeed;
             }
 
@@ -191,6 +195,15 @@ namespace Airerage.Core.Combat
                 // 直接攻撃の技の威力（アイテムのダイアモンドアレイ。ItemRules.ConfigFor が調整値に入れる）。
                 damageBonus += combat.SkillDamageBonusPercent;
                 sources |= PowerSource.Item;
+            }
+            if (attacker.Action.KoCharge > 0 && attacker.Action.Attack == combat.KoAttack)
+            {
+                // 撃破技の溜め（S-8）: ためた長さに比例して威力と吹き飛びを上乗せし、速さで強くならない撃破技は最後までためると FATAL。
+                int bonus = combat.KoChargeBonus(attacker.Action.KoCharge);
+                damageBonus += bonus;
+                knockbackBonus += bonus;
+                fatal |= !attack.SpeedScaled && attacker.Action.KoCharge >= combat.KoChargeMaxTicks;
+                sources |= PowerSource.KoCharge;
             }
             int level = attack.ChargeLevelOf(attacker.Action.Charge);
             if (level >= 0)

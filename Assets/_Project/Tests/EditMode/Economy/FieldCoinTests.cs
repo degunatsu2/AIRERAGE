@@ -17,9 +17,10 @@ namespace Airerage.Core.Tests.Economy
         private static readonly CoinSpawnPoint Near = new CoinSpawnPoint(new Vector2(0f, 1f), 5);
         private static readonly CoinSpawnPoint Far = new CoinSpawnPoint(new Vector2(20f, 8f), 10);
 
+        // コインの連鎖（S-3）はここでは切る（拾った枚数だけを調べる）。連鎖は CoinChainTests。
         private static MatchRules Rules(int countdown = 0, int interval = 120)
         {
-            return new MatchRules { CountdownTicks = countdown, DurationTicks = 0, CoinSpawnIntervalTicks = interval };
+            return new MatchRules { CountdownTicks = countdown, DurationTicks = 0, CoinSpawnIntervalTicks = interval, CoinChain = false };
         }
 
         private static SimWorld World(MatchRules rules, params CoinSpawnPoint[] spawns)

@@ -179,6 +179,18 @@ namespace Airerage.Core.Match
         /// </summary>
         public bool StageHazards = true;
 
+        /// <summary>
+        /// コインの連鎖（S-3。docs/23 6.6）: ステージに浮かんでいるコイン（ふつうの出現地点のコイン）を、前に拾ってから CoinChainWindowTicks
+        /// 以内に続けて拾うと、2 枚目から 1 枚ごとに +1・+2…（CoinChainMaxBonus まで）のボーナスのコインが付く（FieldCoinRules。取引は
+        /// CoinEventKind.ChainBonus）。ドロップ・ホットエリア・100 枚のコインは数えない（固まって出るので、ボーナスが大きくなりすぎる）【仮】。
+        /// </summary>
+        public bool CoinChain = true;
+        public int CoinChainWindowTicks = 3 * SimTime.TicksPerSecond;
+        public int CoinChainMaxBonus = 5;
+
+        /// <summary>撃破技の溜め（S-8。CombatTuning.KoChargeMaxTicks）を使えるか。false なら、SimWorld が全員の溜めの長さを 0 にする。</summary>
+        public bool KoCharge = true;
+
         /// <summary>時間の制限もカウントダウンもない（検証用のシーン、入力の記録の再生）。撃破と復帰のルールは同じ。</summary>
         public static MatchRules FreePlay()
         {
@@ -236,6 +248,8 @@ namespace Airerage.Core.Match
             v.NonNegative(nameof(InvincibleTicks), InvincibleTicks);
             v.Positive(nameof(CoinSpawnIntervalTicks), CoinSpawnIntervalTicks);
             v.Positive(nameof(CoinPickupRadius), CoinPickupRadius);
+            v.Positive(nameof(CoinChainWindowTicks), CoinChainWindowTicks);
+            v.NonNegative(nameof(CoinChainMaxBonus), CoinChainMaxBonus);
             v.NonNegative(nameof(JackpotTicksBeforeEnd), JackpotTicksBeforeEnd);
             v.NonNegative(nameof(JackpotNoticeTicks), JackpotNoticeTicks);
             v.InRange(nameof(HitDropPercent), HitDropPercent, 0f, 100f);

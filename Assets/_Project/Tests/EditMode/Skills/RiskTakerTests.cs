@@ -246,7 +246,8 @@ namespace Airerage.Core.Tests.Skills
         [Test]
         public void Fever_BoostsPickedUpCoins_AndKeepsTheFraction()
         {
-            var rules = new MatchRules { CountdownTicks = 0, DurationTicks = 0, CoinSpawnIntervalTicks = 30 };
+            // コインの連鎖（S-3）は切る（効率のボーナスだけを調べる）。
+            var rules = new MatchRules { CountdownTicks = 0, DurationTicks = 0, CoinSpawnIntervalTicks = 30, CoinChain = false };
             var spawns = new[]
             {
                 new CoinSpawnPoint(new Vector2(20f, 1f), 5),

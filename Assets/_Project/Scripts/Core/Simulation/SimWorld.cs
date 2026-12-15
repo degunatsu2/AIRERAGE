@@ -22,6 +22,9 @@ namespace Airerage.Core.Simulation
         private readonly HitResolver _hits = new HitResolver();
         private readonly List<CharacterState> _states = new List<CharacterState>();
         private readonly List<CharacterConfig> _configs = new List<CharacterConfig>();
+
+        // 試合のルールで変えた調整値の写し（もとの調整値ごとに 1 つ。Ruled）。
+        private readonly Dictionary<CharacterConfig, CharacterConfig> _ruledConfigs = new Dictionary<CharacterConfig, CharacterConfig>();
         private readonly List<CharacterState> _spawns = new List<CharacterState>();
         private readonly CoinField _coins = new CoinField();
         private readonly List<KnockoutRecord> _knockouts = new List<KnockoutRecord>();
@@ -198,6 +201,7 @@ namespace Airerage.Core.Simulation
         public int AddCharacter(CharacterConfig config, Vector3 spawnPosition, int facing = 1)
         {
             ValidateConfig(config);
+            config = Ruled(config);
             _configs.Add(config);
             _tickConfigs.Add(config);
             CharacterState spawn = CharacterState.Spawn(spawnPosition, facing);
@@ -315,8 +319,27 @@ namespace Airerage.Core.Simulation
         public void SetConfig(int index, CharacterConfig config)
         {
             ValidateConfig(config);
+            config = Ruled(config);
             _configs[index] = config;
             RefreshConfig(index);
+        }
+
+        // 試合のルールで変える調整値（撃破技の溜めを切った試合〈MatchRules.KoCharge が false〉は、溜めの長さを 0 にした写し。S-8）。
+        // 同じ調整値には同じ写しを使う（THIEF がコピーする Q の元も、この写し）。
+        private CharacterConfig Ruled(CharacterConfig config)
+        {
+            if (Rules.KoCharge || config.Combat.KoChargeMaxTicks == 0)
+            {
+                return config;
+            }
+            if (!_ruledConfigs.TryGetValue(config, out CharacterConfig ruled))
+            {
+                CombatTuning combat = config.Combat.Clone();
+                combat.KoChargeMaxTicks = 0;
+                ruled = new CharacterConfig { Movement = config.Movement, Wire = config.Wire, Combat = combat, Skills = config.Skills };
+                _ruledConfigs[config] = ruled;
+            }
+            return ruled;
         }
 
         private void RefreshConfigs()

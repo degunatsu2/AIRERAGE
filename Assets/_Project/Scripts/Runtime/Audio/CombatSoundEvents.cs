@@ -94,6 +94,16 @@ namespace Airerage.Runtime.Audio
             return false;
         }
 
+        // 長音階の半音の数（ド・レ・ミ・ファ・ソ・ラ・シ・ド）。
+        private static readonly int[] ChainScale = { 0, 2, 4, 5, 7, 9, 11, 12 };
+
+        /// <summary>コインの連鎖の chain 枚目の音の高さ（1 枚目が元の高さ、8 枚目からは 1 オクターブ上）。</summary>
+        public static float ChainPitch(int chain)
+        {
+            int step = ChainScale[Mathf.Clamp(chain - 1, 0, ChainScale.Length - 1)];
+            return Mathf.Pow(2f, step / 12f);
+        }
+
         // 鬼火の輪からもらったとみなすティック数（1 回の通知で何ティックか進むことがあるので、少し余裕を持つ）。
         private const int WispGiftWindowTicks = 6;
 
@@ -117,7 +127,15 @@ namespace Airerage.Runtime.Audio
             }
             else if (now.Coins.Held > before.Coins.Held && !wispGift)
             {
-                _audio.Play(SoundId.CoinPickup, 0.8f, 0.04f);
+                if (now.CoinChainTick != before.CoinChainTick && now.CoinChain >= 2)
+                {
+                    // コインの連鎖（S-3）: つなぐたびに長音階で 1 つずつ上がる（1 オクターブ上で止まる）。
+                    _audio.PlayPitched(SoundId.CoinPickup, 0.8f, ChainPitch(now.CoinChain));
+                }
+                else
+                {
+                    _audio.Play(SoundId.CoinPickup, 0.8f, 0.04f);
+                }
             }
             if (n.JustGuardCount > b.JustGuardCount)
             {
