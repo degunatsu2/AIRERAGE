@@ -84,6 +84,9 @@ namespace Airerage.Core.Rollback
             _pending[tick] = copy;
         }
 
+        /// <summary>最後に Step で使った全員の入力（まだ進めていなければ空。試合の記録 docs/23 T10-9 に使う。写さずに読む）。</summary>
+        public IReadOnlyList<PlayerInput> LastInputs { get; private set; } = Array.Empty<PlayerInput>();
+
         /// <summary>次のティックの入力が届いていれば、1 ティック進めて true。届いていなければ何もせず false。</summary>
         public bool Step()
         {
@@ -94,6 +97,7 @@ namespace Airerage.Core.Rollback
             }
             _pending.Remove(tick);
             _world.Step(inputs);
+            LastInputs = inputs;
             return true;
         }
     }

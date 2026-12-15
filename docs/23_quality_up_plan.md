@@ -463,6 +463,67 @@ flowchart TD
   `SingleModeTests`（SINGLE の下のページから VS CPU）。
 - 結果: ✅ 自動テスト済み（dotnet。843 件すべて成功）。✅ Unity のバッチモードで確認済み（クラウド。EditMode 49/49: `TimeAttackRulesTests` 7 件〈コインが出直さない・クリアと終わり・数えるのは普通の地点だけ・コインのないステージ・同じ入力で同じ結果・コインの試合は今までどおり・巻き戻しで ClearTick を保つ〉と `ProfileStoreTests` の 3 件〈速い記録だけ残す・保存と手で書き換えた一覧の直し・時間の書き方〉、PlayMode 19/19: `TimeAttackTests`〈メニューから全部集めて記録・保存・RETRY・Backspace・キャラクター選択へ戻る〉、`SingleModeTests` ほか）。シーン（Menu・Match_Local・Match_Online）はビルダーで作り直した。⚠️ 未検証: 見た目・音・操作感（8.8 の手順）
 
+### 6.9 T10-9 試合の記録 v3（確定した入力・ルール・版。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **決定論のリプレイ（Riot の決定論の連載・Gaffer On Games・Factorio）**: 同じ入力から同じ結果を出すゲームは、試合の始まりの条件と
+    全員の入力だけを残せば試合を作り直せる（記録はとても小さい）。ただし、シミュレーションのコードが 1 か所でも変わると同じ入力から別の
+    結果になり、記録は役に立たなくなる。Factorio は「リプレイはまったく同じ版でしか再生できない」と割り切り、StarCraft II は版が上がるたびに
+    古いリプレイが再生できなくなる問題を抱えている（古い版の実行ファイルを残して再生する）。→ 記録には版の指紋と状態の形式の版を入れ、
+    違う版では再生を断る（黙ってずれた試合を見せない）。
+  - **ずれの検出（Riot・Factorio の desync・GDC 2024 のクロスプラットフォームの決定論）**: 入力だけでは、ずれたことに気づけない。一定の
+    間隔で状態のチェックサムを記録して、再生しながら比べると、どこからずれたかが分かる。
+  - **巻き戻しと早送り（USPTO の特許 6699127・GDC の Overwatch のリプレイの講演）**: 入力だけの記録は「始めから進める」しかできないので、
+    途中へ飛ぶには一定の間隔で状態の写し（キーフレーム）を取り、いちばん近い写しから進める。Overwatch は試合中の状態の差分を保存して
+    巻き戻している。→ 再生する側で、進めながら 5 秒ごとに状態の写しを取る（ファイルには入れない。ファイルを小さく保つ）。
+  - **何を記録するか（ロールバックの対戦）**: 予測した入力は外れることがあるので、全員の入力がそろって確定したティックの入力だけを残す。
+- 形式（Core。`Core/Replay/MatchRecording.cs`。形式の版 3）:
+  - 頭に「AIRREPLY」と形式の版（圧縮しない。版が違えば中身を読む前に断れる）。続きは Deflate で圧縮した本体: 状態の形式の版（今は 41）・
+    ティックの速さ・**版の指紋**（`BuildFingerprint`。T10-1 と同じ）・**試合の設定**（`ReplaySetup` の JSON）・人数・始まりのティック・
+    ティック数・人ごとの入力（同じ入力が続く所は回数でまとめる）・**チェックサム**（60 ティックごと）・終わりの印・本体の FNV-1a のハッシュ。
+  - 壊れたファイル・別の物・新しい版・古い状態の形式は、それぞれ理由つきの例外（`MatchRecordingException.Problem`: NotARecording ／
+    NewerFormat ／ OlderFormat ／ Corrupt）。展開は 64MB まで（壊れたファイルで止まらない）。長さは 1 時間まで。
+  - 4 人・15 秒の試合で 40KB より小さい（テストで確かめる）。
+- 記録する物（`Core/Replay/MatchRecorder.cs`）と再生（`Core/Replay/MatchPlayback.cs`）:
+  - 記録はティックの順に、そのティックの全員の入力を足す（飛ばしたティック・2 回目のティックは例外）。60 ティックごとにワールドの
+    チェックサムを足す。**記録はシミュレーションに書き込まない**（読むだけ）。
+  - 再生は `SimWorld` を設定から作り直し、入力を 1 ティックずつ与えてチェックサムを比べる（`DivergedAt`）。300 ティックごとに状態の写しを取り、
+    `SeekTo` で前後へ飛ぶ（前へ戻るときと、先の写しがあるときは、いちばん近い写しから進める）。
+- 試合の設定（`Runtime/Simulation/ReplaySetup.cs`）: モード（LOCAL ／ SINGLE ／ TIME ATTACK ／ ONLINE）・ステージのシーンと番号・
+  ルール（`MatchRules` 全部）・キャラクターの調整値（使う分だけ）と人ごとの選び・名前・出現位置・向き・チーム・持って始めるアイテム・
+  CPU の強さ・拠点なし・日時。読み込みでは数・範囲・調整値・ルールを検査する（`Validate`）。
+  - **ローカルの試合は、設定を JSON にして読み直した物からワールドを作る**（`MatchWorldFactory.FromStored`）。記録と試合が同じ設定から
+    できていることが作り方で保証される（書き忘れた値があっても、記録と試合がずれるのではなく、試合の方もその値で動く）。
+  - ステージの地形・ギミック・コインの地点などはシーンから読む（`MatchStage.FromScene`）。記録には入れない（版の指紋が同じならシーンも同じ）。
+- いつ・どこに残すか（`Runtime/Simulation/ReplayCapture.cs`・`Runtime/Profile/ReplayStore.cs`）:
+  - ローカル・シングル: 全員の入力（CPU の入力も。CPU は `CpuPlayer.Think` が決めた入力を、人と同じに記録する）。
+  - ネットワーク対戦: 全員の入力が確定したティックだけ（`RollbackSession.TickConfirmed`）。チェックサムは確定したティックの物
+    （`TryGetConfirmedChecksum`）。観戦の人はホストから届いた確定した入力（`SpectatorSession.LastInputs`）。だれの PC でも同じ記録になる。
+  - 試合が終わってから 2 秒（`TailTicks` 120）記録を続けたら（結果の前の決着の場面まで）、**最近の試合**（`Replays/Recent`。新しい順に
+    20 個まで。古い物から消す）に保存する。終わる前に抜けた試合は、30 秒以上なら保存する。再戦・メニューへ戻る・ゲームを終えるときにも
+    途中までを保存する。
+  - タイムアタックは最近の試合に入れず、自己ベストを更新した走りだけ `Replays/TimeAttack/{ステージ}__{キャラクター}` に残す（やり直しの
+    たびに増えない。ゴーストとランキングの材料）。
+  - 保存に失敗しても（ディスクがいっぱい・書けない）ログに書くだけで、試合は止めない。書き込みは一時ファイルに書いてから入れ替える
+    （途中で止まっても壊れたファイルを残さない）。
+  - 保存先: Windows では `%USERPROFILE%\AppData\LocalLow\<会社名>\AIRERAGE\Replays\`（Unity の `persistentDataPath`）。
+- ロールバックへの影響: ない。記録は確定した入力を読むだけで、送る物・状態・チェックサムは変えていない（状態の形式は版 41 のまま）。
+  ネットワークのメッセージも変えていない。
+- 仮に決めたこと【仮】（変えてよい）: チェックサムの間隔 60 ティック、再生の状態の写しの間隔 300 ティック、終わりの後の 2 秒、
+  最近の試合 20 個、途中で抜けた試合は 30 秒から残す、長さの上限 1 時間。
+- テスト: `MatchRecordingTests`（Core。HELL の CPU 4 体の 15 秒の試合を記録 → 書き出し → 読み込み → 再生してチェックサムがすべて合う・
+  40KB より小さい／入力を書き換えるとずれたティックが分かる／前後へ飛んでも同じ状態／壊れたファイル・別の物・新しい版・古い状態の形式を
+  理由つきで断る／記録の上限と順番／ストリーム）、`OnlineSessionTests`（3 人のネットワーク対戦〈遅延・ゆらぎ・欠落あり〉で、全員の記録の
+  入力とチェックサムが同じで、記録から試合を作り直すと終わりまでずれない）、PlayMode の `ReplayRecordingTests`（CPU 4 体のシングルの試合を
+  記録し、記録から作り直したワールドが試合と同じチェックサムと状態になる・メニューへ戻ると最近の試合に残る・短すぎる試合は残さない）、
+  `TimeAttackTests`（自己ベストの走りを残し、最近の試合には入れない）。
+- 結果: ✅ 自動テスト済み（dotnet。850 件すべて成功。`MatchRecordingTests` 7 件を含む）。✅ Unity のバッチモードで確認済み（クラウド。
+  EditMode 78/78: `MatchRecordingTests`・`OnlineSessionTests`〈3 人のネットワーク対戦の記録が全員で同じで、記録から終わりまでずれずに作り直せる〉・
+  `ProfileStoreTests`・`StateCodecTests`・`InputRecordingTests`・`TimeAttackRulesTests`、PlayMode 14/14: `ReplayRecordingTests`〈CPU 4 体の
+  シングルの試合を記録して作り直すと同じチェックサムと状態〉・`TimeAttackTests`・`SingleModeTests`・`LocalVsTests`・`MissionModeTests`・
+  `ResultsFlowTests`・`NetworkFlowTests`・`GameFlowTests`）。シーンはビルダーで作り直したが、並びと ID だけの差だったので戻した。
+  ⚠️ 未検証: 手もとの PC でファイルができるか・重さ（8.9 の手順）
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -511,6 +572,19 @@ flowchart TD
 - [In-game timer and load removal（speedrun.com）](https://www.speedrun.com/post/zslbd)
 - [Time Trial（TV Tropes）](https://tvtropes.org/pmwiki/pmwiki.php/Main/TimeTrial)
 - [Racing Ghost（TV Tropes）](https://tvtropes.org/pmwiki/pmwiki.php/Main/RacingGhost)
+
+- [Determinism in League of Legends: Introduction（Riot Games Technology）](https://technology.riotgames.com/node/67)
+- [Determinism in League of Legends: Implementation（Riot Games Technology）](https://technology.riotgames.com/node/84)
+- [Deterministic Lockstep（Gaffer On Games）](https://gafferongames.com/post/deterministic_lockstep/)
+- [Floating Point Determinism（Gaffer On Games）](https://gafferongames.com/post/floating_point_determinism)
+- [Desynchronization（Factorio Wiki）](https://wiki.factorio.com/Desynchronization)
+- [Replays only work on the exact same version（Factorio Forums）](https://forums.factorio.com/viewtopic.php?p=509526)
+- [StarCraft II 2.0.10 のリプレイの機能の更新（Blizzard News）](https://news.blizzard.com/en-us/article/10495761)
+- [Old 5.0.12 version replays are broken after 5.0.13 patch（Blizzard Forums）](https://us.forums.blizzard.com/en/sc2/t/old-5012-version-replays-are-broken-after-5013-patch/28404)
+- [Replay Technology in Overwatch（GDC Vault）](https://www.gdcvault.com/play/1024053)
+- [Overwatch のリプレイ（Blizzard）](https://overwatch.blizzard.com/en-us/news/23000187)
+- [US Patent 6699127: Real-time replay system for video games（キーフレームと入力の記録）](https://patents.google.com/patent/US6699127)
+- [Cross-Platform Determinism（GDC 2024 の資料）](https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Pollard_Bradley_CrossPlatformDeterminism+2024-03-26+09.34.19.pdf)
 
 ## 8. 確認の手順
 
@@ -605,3 +679,13 @@ flowchart TD
    SINGLE のページの TIME ATTACK に戻るか。
 8. ゲームを終えてもう一度起動しても、ステージ選択の自己ベストが残っているか（プロフィールのファイル）。
 
+### 8.9 試合の記録（T10-9）
+
+1. シングル（VS CPU）・ローカル対戦・ネットワーク対戦を最後まで遊んだ後、`%USERPROFILE%\AppData\LocalLow\` の下の AIRERAGE の
+   `Replays\Recent` に「日時_single_ステージ.airreplay」などのファイルができるか（試合ごとに 1 つ。数十 KB ほど）。
+2. 30 秒より短い試合を一時停止からメニューへ戻ったときは、ファイルが増えないか。30 秒より長い試合を途中でやめたときは増えるか。
+3. 試合を 21 回以上すると、古いファイルから消えて 20 個に保たれるか。
+4. タイムアタックで自己ベストを更新したときだけ `Replays\TimeAttack` に「ステージ__キャラクター.airreplay」ができ、遅い走りでは変わらないか。
+   Recent には増えないか。
+5. 記録を残すようになっても、試合の重さ（カクつき）・試合の終わりからメニューへの戻りの速さが変わらないか。
+   （記録の再生は T10-10 で作る。それまではファイルができるかだけを確かめる。）

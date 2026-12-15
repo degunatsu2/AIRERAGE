@@ -89,6 +89,7 @@ namespace Airerage.PlayMode.Tests
                 }, 20f, "試合にならない");
                 Assert.That(flow.LocalTimeAttack, Is.True);
                 runner.RecordStore = new ProfileStore(_folder);
+                runner.ReplayStorage = new ReplayStore(Path.Combine(_folder, "Replays"));
                 SimWorld world = runner.World;
                 MatchRules rules = world.Rules;
                 Assert.That(rules.IsTimeAttack, Is.True, "タイムアタックのルールでない");
@@ -165,6 +166,10 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(run.Best.Ticks, Is.EqualTo(firstClear));
                 Assert.That(run.Collected, Is.EqualTo(0));
                 Assert.That(runner.World.Match.ClearTick, Is.EqualTo(-1));
+                // 自己ベストを更新した走りは、リプレイ（試合の記録。docs/23 T10-9）としても残す（最近の試合には入れない）。
+                var replays = new ReplayStore(Path.Combine(_folder, "Replays"));
+                Assert.That(File.Exists(replays.TimeAttackPath(stageKey, characterKey)), Is.True, "自己ベストの走りのリプレイを残していない");
+                Assert.That(replays.List(ReplayStore.RecentFolder), Is.Empty, "タイムアタックを最近の試合に入れた");
                 yield return null;
                 Assert.That(hud.BestText, Does.Contain(TimeAttackRecord.Format(firstClear)), "札に自己ベストを出さない");
 

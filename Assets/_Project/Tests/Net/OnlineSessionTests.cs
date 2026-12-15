@@ -10,7 +10,10 @@ using Airerage.Core.Physics;
 using Airerage.Core.Rollback;
 using Airerage.Core.Simulation;
 using Airerage.Core.Tests.Support;
+using Airerage.Core.Replay;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Profile;
+using Airerage.Runtime.Simulation;
 using NUnit.Framework;
 
 namespace Airerage.Net.Tests
@@ -29,6 +32,8 @@ namespace Airerage.Net.Tests
         private BoxTerrain _terrain;
         private OnlineStage _stage;
         private Func<int, int, PlayerInput> _input;
+        // 試合の記録（docs/23 T10-9）の置き場所（ゲームのフォルダに書かないように、テストごとの一時的なフォルダ）。
+        private string _replayRoot;
 
         [SetUp]
         public void SetUp()
@@ -36,6 +41,7 @@ namespace Airerage.Net.Tests
             _terrain = TestArenas.Playground();
             _stage = null;
             _input = Scripted;
+            _replayRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "airerage-replays-" + Guid.NewGuid().ToString("N"));
         }
 
         [TearDown]
@@ -46,6 +52,93 @@ namespace Airerage.Net.Tests
                 session.Dispose();
             }
             _sessions.Clear();
+            if (System.IO.Directory.Exists(_replayRoot))
+            {
+                System.IO.Directory.Delete(_replayRoot, true);
+            }
+        }
+
+        [Test]
+        public void EveryPlayer_RecordsTheSameConfirmedInputs_AndTheRecordingReplaysTheMatch()
+        {
+            // 試合の記録（docs/23 T10-9）: 3 人の本当の通信（遅延と欠落あり。巻き戻しが起きる）で短い試合を最後まで進めると、全員が
+            // 確定した同じ入力と同じチェックサムを記録して、試合が終わってから 2 秒で保存する。保存した記録を、記録の始めの設定から作った
+            // 別のワールドで再生すると、チェックサムがすべて合う（予測の入力が混ざっていない）。
+            BoxTerrain floor = new BoxTerrain().AddBox(-16f, -1f, 16f, 0f, true).AddBox(-16f, 9f, 16f, 10f, true);
+            StageZone[] zones = { new StageZone(StageZoneKind.JumpPad, -2f, 0f, 2f, 0.4f, System.Numerics.Vector2.UnitY, 22f) };
+            CoinSpawnPoint[] coins = { new CoinSpawnPoint(new System.Numerics.Vector2(-3f, 1f), 3), new CoinSpawnPoint(new System.Numerics.Vector2(3f, 1f), 1) };
+            BankSpot[] banks = { new BankSpot(new System.Numerics.Vector2(0f, 1.5f), true) };
+            Vector3[] spawns = { new Vector3(-6f, 1f, 0f), new Vector3(6f, 1f, 0f), new Vector3(0f, 1f, 0f) };
+            _stage = new OnlineStage(floor, spawns, new StageBounds(-20f, -10f, 20f, 14f), zones, coins, banks);
+            _input = (player, tick) =>
+            {
+                PlayerInput input = Scripted(player, tick);
+                return (tick + player * 11) % 40 < 2 ? PlayerInput.FromAxes(input.Move.X, 0f, input.Buttons | InputButtons.Attack) : input;
+            };
+            var rules = new MatchRules { CountdownTicks = 30, DurationTicks = 420, OvertimeTicks = 60, Seed = 11 };
+            int end = rules.CountdownTicks + rules.DurationTicks + rules.OvertimeTicks + ReplayCapture.TailTicks + 60;
+
+            OnlineSession host = Host();
+            var clients = new List<OnlineSession> { Join(host), Join(host) };
+            PumpUntil(() => clients.TrueForAll(c => c.LocalPlayer >= 0));
+            foreach (OnlineSession session in _sessions)
+            {
+                session.Link.SetSimulatedConditions(25, 3, 2);
+            }
+            host.StartMatch(rules);
+            PumpUntil(() => clients.TrueForAll(c => c.State == OnlineSession.SessionState.Running));
+            foreach (OnlineSession session in _sessions)
+            {
+                session.TickLimit = end;
+            }
+            PumpUntil(() => _sessions.TrueForAll(s => s.Session.CurrentTick == end && s.Session.ConfirmedTick >= end - 1));
+            PumpFrames(2);
+            Assert.That(host.Desyncs, Is.Empty);
+
+            var recordings = new List<MatchRecording>();
+            foreach (OnlineSession session in _sessions)
+            {
+                ReplayCapture capture = session.Capture;
+                Assert.That(capture, Is.Not.Null, $"プレイヤー {session.LocalPlayer}: 記録していない");
+                Assert.That(capture.EndedAt, Is.GreaterThan(0), $"プレイヤー {session.LocalPlayer}: 試合の終わりを見ていない");
+                Assert.That(capture.Saved, Is.True, $"プレイヤー {session.LocalPlayer}: 終わってから 2 秒で保存していない");
+                Assert.That(capture.SavedPath, Does.StartWith(_replayRoot));
+                recordings.Add(ReplayStore.Load(capture.SavedPath));
+            }
+            MatchRecording first = recordings[0];
+            Assert.That(first.PlayerCount, Is.EqualTo(3));
+            Assert.That(first.TickCount, Is.GreaterThanOrEqualTo(rules.CountdownTicks + rules.DurationTicks + ReplayCapture.TailTicks));
+            Assert.That(first.Build, Is.EqualTo(BuildFingerprint.Value));
+            for (int r = 1; r < recordings.Count; r++)
+            {
+                MatchRecording other = recordings[r];
+                int ticks = Math.Min(first.TickCount, other.TickCount);
+                for (int t = 0; t < ticks; t++)
+                {
+                    for (int p = 0; p < 3; p++)
+                    {
+                        Assert.That(other.InputAt(t, p), Is.EqualTo(first.InputAt(t, p)), $"記録 {r} のティック {t} のプレイヤー {p} の入力が違う");
+                    }
+                }
+                for (int c = 0; c < other.CheckpointCount; c++)
+                {
+                    KeyValuePair<int, ulong> point = other.CheckpointAt(c);
+                    if (first.TryGetCheckpoint(point.Key, out ulong expected))
+                    {
+                        Assert.That(point.Value, Is.EqualTo(expected), $"記録 {r} のティック {point.Key} のチェックサムが違う");
+                    }
+                }
+            }
+
+            ReplaySetup setup = ReplaySetup.FromJson(first.Setup);
+            Assert.That(setup.Mode, Is.EqualTo(ReplaySetup.Modes.Online));
+            Assert.That(setup.PlayerCount, Is.EqualTo(3));
+            Assert.That(setup.Match.Seed, Is.EqualTo(11));
+            var stage = new MatchStage(_stage.Terrain, _stage.Bounds, _stage.Zones, _stage.CoinSpawns, _stage.BankSpots, _stage.Platforms, _stage.Traps);
+            var playback = new MatchPlayback(first, MatchWorldFactory.Create(stage, setup));
+            Assert.That(playback.RunToEnd(), Is.True, $"再生のチェックサムが {playback.DivergedAt} ティックで違った");
+            Assert.That(playback.VerifiedCheckpoints, Is.GreaterThanOrEqualTo(first.TickCount / 60 - 1), "確定したチェックサムを残していない");
+            Assert.That(playback.World.Phase, Is.EqualTo(MatchPhase.Finished), "再生した試合が終わっていない");
         }
 
         [Test]
@@ -1333,6 +1426,7 @@ namespace Airerage.Net.Tests
             OnlineSession host = _stage != null
                 ? OnlineSession.Host(0, _stage, config ?? new CharacterConfig(), new RollbackSettings())
                 : OnlineSession.Host(0, _terrain, SpawnBase, config ?? new CharacterConfig(), new RollbackSettings());
+            host.ReplayStorage = new ReplayStore(System.IO.Path.Combine(_replayRoot, "host"));
             _sessions.Add(host);
             return host;
         }
@@ -1342,6 +1436,7 @@ namespace Airerage.Net.Tests
             OnlineSession client = _stage != null
                 ? OnlineSession.Join("127.0.0.1", host.Port, _stage, new RollbackSettings())
                 : OnlineSession.Join("127.0.0.1", host.Port, _terrain, SpawnBase, new RollbackSettings());
+            client.ReplayStorage = new ReplayStore(System.IO.Path.Combine(_replayRoot, "client" + _sessions.Count));
             _sessions.Add(client);
             return client;
         }

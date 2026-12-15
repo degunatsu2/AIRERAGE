@@ -283,7 +283,10 @@ namespace Airerage.Net
             if (_session.HasPendingStart && _flow.Current != GameFlow.FlowScreen.OnlineMatch)
             {
                 // 開始のメッセージのステージと、試合の仕組みを読み込む（読み込んだ OnlineRunner が BeginPending で始める）。
-                _flow.StartOnlineMatch(_flow.Stages.Get(_session.PendingStage));
+                StageDefinition stage = _flow.Stages.Get(_session.PendingStage);
+                // 試合の記録（docs/23 T10-9）にステージのシーンの名前を入れる。
+                _session.StageSceneName = stage != null ? stage.SceneName : string.Empty;
+                _flow.StartOnlineMatch(stage);
             }
             else if (_session.State == OnlineSession.SessionState.Lobby && _flow.Current == GameFlow.FlowScreen.OnlineMatch)
             {

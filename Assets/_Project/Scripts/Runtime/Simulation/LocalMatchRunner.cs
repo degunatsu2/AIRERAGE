@@ -87,6 +87,10 @@ namespace Airerage.Runtime.Simulation
         private string _stageKey = string.Empty;
         private Airerage.Runtime.Profile.TimeAttackRecord _best;
         private Airerage.Runtime.Profile.ProfileStore _records;
+        // 試合の記録（docs/23 T10-9）: ステージの物（ワールドを作り直すのに使う）、今の試合の記録係、保存する所。
+        private MatchStage _stage;
+        private ReplayCapture _capture;
+        private Airerage.Runtime.Profile.ReplayStore _replays;
         private float _accumulator;
         private bool _inputBlocked;
 
@@ -104,6 +108,19 @@ namespace Airerage.Runtime.Simulation
 
         /// <summary>今のタイムアタックの挑戦（タイムアタックでなければ null。ITimeAttackFeed）。</summary>
         public TimeAttackRun TimeAttack => _timeAttack ? _run : null;
+
+        /// <summary>今の試合の記録係（docs/23 T10-9。テスト用）。</summary>
+        public ReplayCapture Capture => _capture;
+
+        /// <summary>試合のステージの物（docs/23 T10-9。記録からワールドを作り直すとき。テスト用）。</summary>
+        public MatchStage Stage => _stage;
+
+        /// <summary>試合の記録を保存する所（初めは ReplayStore.Default。テストで一時的なフォルダにする）。</summary>
+        public Airerage.Runtime.Profile.ReplayStore ReplayStorage
+        {
+            get => _replays ?? (_replays = Airerage.Runtime.Profile.ReplayStore.Default);
+            set => _replays = value;
+        }
 
         /// <summary>タイムアタックの記録を保存する所（初めは ProfileStore.Default。テストで一時的なフォルダにする）。</summary>
         public Airerage.Runtime.Profile.ProfileStore RecordStore
@@ -242,6 +259,7 @@ namespace Airerage.Runtime.Simulation
             _bankSpots = BankSpotAuthoring.Collect(errors);
             _platforms = StagePlatformAuthoring.Collect(errors);
             _traps = StageTrapAuthoring.Collect(errors);
+            _stage = new MatchStage(_terrain, _bounds, _zones, _coinSpawns, _bankSpots, _platforms, _traps);
             foreach (string error in errors)
             {
                 Debug.LogError(error, this);
@@ -273,10 +291,10 @@ namespace Airerage.Runtime.Simulation
                 {
                     _players.RemoveRange(1, _players.Count - 1);
                 }
-                if (string.IsNullOrEmpty(_stageKey))
-                {
-                    _stageKey = gameObject.scene.name;
-                }
+            }
+            if (string.IsNullOrEmpty(_stageKey))
+            {
+                _stageKey = gameObject.scene.name;
             }
             foreach (LocalPlayerSetup player in _players)
             {
@@ -312,6 +330,8 @@ namespace Airerage.Runtime.Simulation
 
         private void OnDestroy()
         {
+            // 抜けたときも、終わった試合（と 30 秒以上の試合）の記録は残す（docs/23 T10-9）。
+            FinishCapture();
             foreach (InputSystemAdapter input in _inputs)
             {
                 input.Dispose();
@@ -431,6 +451,61 @@ namespace Airerage.Runtime.Simulation
             }
         }
 
+        // 試合の記録（docs/23 T10-9）: ローカルの試合の入力はいつも確定しているので、毎ティックの全員の入力（CPU の入力も）を加える。
+        // 終わってから ReplayCapture.TailTicks 記録したら保存する。
+        private void RecordTick(int tick)
+        {
+            if (_capture == null || !_capture.WantsInputs)
+            {
+                return;
+            }
+            _capture.Record(tick, _tickInputs);
+            if (_capture.WantsCheckpoint)
+            {
+                _capture.Checkpoint(_world.Checksum());
+            }
+            _capture.ObserveEnd(_world.Rules, _world.Match);
+            if (_capture.IsComplete)
+            {
+                FinishCapture();
+            }
+        }
+
+        // 今の試合の記録を残す（同じ記録は 2 回残さない）。対戦は終わった試合と 30 秒以上の試合を最近の試合へ。タイムアタックは
+        // 自己ベストを更新した走りだけを TimeAttack へ（何度もやり直すので、最近の試合には入れない）。残せなくてもゲームは止めない。
+        private void FinishCapture()
+        {
+            if (_capture == null || _capture.Saved || _capture.TickCount == 0)
+            {
+                return;
+            }
+            try
+            {
+                if (_world != null && _world.Tick == _capture.NextTick)
+                {
+                    // 最後に記録したティックのすぐ後のワールドなら、終わりのチェックサムも残す（同じティックに 2 回は残さない）。
+                    _capture.Checkpoint(_world.Checksum());
+                }
+                if (_capture.Setup.Mode == ReplaySetup.Modes.TimeAttack)
+                {
+                    if (_run != null && _run.Cleared && _run.NewRecord)
+                    {
+                        _capture.MarkSaved(ReplayStorage.SaveTimeAttackBest(_capture.ToRecording(), _stageKey, CharacterKey));
+                    }
+                    return;
+                }
+                if (_capture.EndedAt >= 0 || _capture.IsComplete || _capture.LongEnoughToKeep)
+                {
+                    _capture.MarkSaved(ReplayStorage.SaveRecent(_capture.ToRecording(), DateTime.UtcNow, _capture.Setup.Mode, _capture.Setup.StageScene));
+                }
+            }
+            catch (Exception exception) when (exception is ArgumentException || exception is InvalidOperationException || exception is System.IO.IOException)
+            {
+                Debug.LogError($"{name}: 試合の記録を残せませんでした（ゲームは続けます）: {exception}", this);
+                _capture.MarkSaved(null);
+            }
+        }
+
         // 新しい試合のワールドを作る（試合ごとに乱数の種を変える。100 枚のコインの場所など）。
         private void StartMatch()
         {
@@ -462,30 +537,42 @@ namespace Airerage.Runtime.Simulation
                 // アイテムのモードはオプションの ITEMS で決める（ユーザーの要望、2026-11-05。docs/20_item_plan.md）。
                 items.ApplyTo(rules);
             }
-            // タイムアタックには拠点を置かない。
-            List<BankSpot> bankSpots = _timeAttack ? new List<BankSpot>() : _bankSpots;
-            _world = new SimWorld(_terrain, _bounds, _zones, rules, _coinSpawns, bankSpots, _platforms, _traps);
-            _run = _timeAttack ? new TimeAttackRun(_attempt, TimeAttackRules.TotalSpots(_coinSpawns), _best) : null;
+            // 前の試合の記録を残してから始める（再戦・やり直し）。
+            FinishCapture();
             // ステージの危険を切った試合は、入れなかった危険の見た目と音も隠す（docs/23 6.5）。
             Airerage.Runtime.Presentation.StageHazardVisibility.Apply(rules.StageHazards);
             int count = _players.Count;
+            // 試合の始めの設定（docs/23 T10-9）。ワールドはこの設定を JSON にして読み直した値で作るので、試合の記録から同じワールドを作り直せる。
+            // タイムアタックには拠点を置かない。
+            var setup = new ReplaySetup
+            {
+                Mode = _timeAttack ? ReplaySetup.Modes.TimeAttack : _flow != null && _flow.LocalSingle ? ReplaySetup.Modes.Single : ReplaySetup.Modes.Local,
+                StageScene = _stageKey,
+                Stage = _flow != null && _flow.Stages != null && _flow.TargetStage != null ? _flow.Stages.IndexOf(_flow.TargetStage) : -1,
+                Match = rules,
+                NoBank = _timeAttack,
+                Viewer = 0,
+                Date = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+            };
             for (int p = 0; p < count; p++)
             {
                 Vector3 spawn = SpawnPosition(p, count);
-                _world.AddCharacter(_roster.Get(_players[p].Character).Config, spawn.ToNumerics(), SpawnFacing(spawn, count));
-                if (_players[p].Team != 0)
-                {
-                    // チーム対戦（docs/19 T9-6）: 試合の前にチームを決める。
-                    _world.SetTeam(p, _players[p].Team);
-                }
+                IReadOnlyList<Airerage.Core.Items.ItemId> startItems = null;
                 if (rules.ItemMode == Airerage.Core.Items.ItemMode.PreItem)
                 {
                     // プリアイテム: 人はオプションの初期アイテム、CPU はランダムな違うアイテム（数は初期アイテム数）。
-                    _world.SetItems(p, _players[p].IsCpu
+                    startItems = _players[p].IsCpu
                         ? Airerage.Runtime.Settings.ItemSettings.RandomItems(rules.StartItemCount, new System.Random(rules.Seed + 97 * (p + 1)))
-                        : items.StartItemsUpTo(rules.StartItemCount));
+                        : items.StartItemsUpTo(rules.StartItemCount);
                 }
+                CharacterConfigAsset character = _roster.Get(_players[p].Character);
+                // チーム対戦（docs/19 T9-6）: 試合の前にチームを決める。
+                setup.AddPlayer(character.Config, _players[p].Character, character.name, _players[p].DeviceName, spawn.ToNumerics(), SpawnFacing(spawn, count),
+                    _players[p].Team, startItems, _players[p].IsCpu ? (int)_players[p].CpuLevel : -1);
             }
+            _world = MatchWorldFactory.FromStored(_stage, setup, out string setupJson, out ReplaySetup stored);
+            _capture = new ReplayCapture(setupJson, stored, _world.Tick, BuildFingerprint.Value);
+            _run = _timeAttack ? new TimeAttackRun(_attempt, TimeAttackRules.TotalSpots(_coinSpawns), _best) : null;
             _tickInputs = new SimInput[count];
             _previous = new CharacterState[count];
             _cpus = new CpuPlayer[count];
@@ -573,6 +660,7 @@ namespace Airerage.Runtime.Simulation
                     _tickInputs[p] = _cpus[p].Think(_world);
                 }
             }
+            int tick = _world.Tick;
             _world.Step(_tickInputs);
             if (_run != null)
             {
@@ -582,6 +670,7 @@ namespace Airerage.Runtime.Simulation
                     SaveRun();
                 }
             }
+            RecordTick(tick);
             Ticked?.Invoke();
         }
 

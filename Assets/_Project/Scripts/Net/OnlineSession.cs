@@ -11,7 +11,9 @@ using Unity.Networking.Transport.Relay;
 using UnityEngine;
 using NVector3 = System.Numerics.Vector3;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Profile;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.Simulation;
 
 namespace Airerage.Net
 {
@@ -895,6 +897,23 @@ namespace Airerage.Net
         /// <summary>今のステージの番号（StageCatalog の番号。ステージを選ぶ流れでなければ -1）。</summary>
         public int StageIndex { get; private set; } = -1;
 
+        /// <summary>今のステージのシーンの名前（試合の記録に入れる。ステージを読み込む部品が入れる。分からなければ空）。</summary>
+        public string StageSceneName { get; set; } = string.Empty;
+
+        /// <summary>今の試合の記録係（docs/23 T10-9。試合をしていなければ null）。</summary>
+        public ReplayCapture Capture => _capture;
+
+        /// <summary>試合の記録を保存する所（初めは ReplayStore.Default。テストで一時的なフォルダにする）。</summary>
+        public ReplayStore ReplayStorage
+        {
+            get => _replays ?? (_replays = ReplayStore.Default);
+            set => _replays = value;
+        }
+
+        // 試合の記録（docs/23 T10-9）: 確定したティックの全員の入力だけを記録する（予測で動いた入力は記録しない）。
+        private ReplayCapture _capture;
+        private ReplayStore _replays;
+
         /// <summary>ステージを読み込んでから始める試合があるか（Loading の間）と、そのステージの番号。</summary>
         public bool HasPendingStart => _pending != null;
         public int PendingStage => _pending != null ? _pending.Settings.Stage : -1;
@@ -1557,6 +1576,10 @@ namespace Airerage.Net
                 SendSpectatorInputs();
                 ResendStartIfNeeded(deltaTime);
             }
+            if (State == SessionState.Running)
+            {
+                ObserveCaptureEnd();
+            }
             _link.Update(_events);
             HandleEvents();
             if (_allReadySince >= 0f && State == SessionState.Lobby)
@@ -1573,6 +1596,8 @@ namespace Airerage.Net
 
         public void Dispose()
         {
+            // 抜けるときも、終わった試合（と 30 秒以上の試合）の記録は残す（docs/23 T10-9）。
+            FinishCapture();
             _link.Dispose();
         }
 
@@ -1608,6 +1633,7 @@ namespace Airerage.Net
                     _previous[p] = World.GetState(p);
                 }
                 _spectator.Step();
+                RecordSpectatorTick();
                 ticks++;
                 if (IsHost && World.Tick == _nextChecksumTick)
                 {
@@ -1943,6 +1969,8 @@ namespace Airerage.Net
             _waitFrames = 0;
             _nextChecksumTick = ChecksumIntervalTicks;
             _checksums.Clear();
+            // 前の試合（再戦の前）の記録を残す。
+            FinishCapture();
             World = new SimWorld(_stage.Terrain, _stage.Bounds, _stage.Zones, settings.Match, _stage.CoinSpawns, _stage.BankSpots, _stage.Platforms,
                 _stage.Traps);
             for (int p = 0; p < playerCount; p++)
@@ -1956,6 +1984,7 @@ namespace Airerage.Net
                 // プリアイテム: 開始の設定のアイテムを持って始める（全員が同じ値を入れる。docs/20_item_plan.md）。
                 World.SetItems(p, ItemsOf(settings, p));
             }
+            _capture = CreateCapture(settings, playerCount);
             _confirmedLog.Clear();
             _confirmedLogStart = World.Tick;
             _firstInputTick = World.Tick + _settings.InputDelayTicks;
@@ -1977,6 +2006,7 @@ namespace Airerage.Net
                 _spectator = null;
                 Session = new RollbackSession(World, LocalPlayer, _settings);
                 Exchange = new InputExchange(Session, _settings);
+                Session.TickConfirmed += RecordConfirmedTick;
                 if (IsHost && SpectatorPeers() > 0)
                 {
                     // 観戦の人がいる: 確定したティックの全員の入力を記録して送る。
@@ -2684,6 +2714,121 @@ namespace Airerage.Net
                 teams[p] = (byte)team;
             }
             return teams;
+        }
+
+        // 試合の記録係を作る（docs/23 T10-9）。始めの設定は開始のメッセージの値（全員が同じ値でワールドを作った値）。作れなくても試合は続ける。
+        private ReplayCapture CreateCapture(StartSettings settings, int playerCount)
+        {
+            try
+            {
+                var setup = new ReplaySetup
+                {
+                    Mode = ReplaySetup.Modes.Online,
+                    StageScene = StageSceneName ?? string.Empty,
+                    Stage = settings.Stage >= 0 ? settings.Stage : StageIndex,
+                    Match = settings.Match,
+                    Viewer = LocalPlayer < playerCount ? LocalPlayer : -1,
+                    Date = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                };
+                for (int p = 0; p < playerCount; p++)
+                {
+                    setup.AddPlayer(settings.Characters[settings.Picks[p]], settings.CharacterIds[p], string.Empty, PlayerNames[p],
+                        _stage.SpawnPosition(p, playerCount), _stage.SpawnFacing(p, playerCount), PlayerTeams[p], ItemsOf(settings, p), -1);
+                }
+                string json = setup.ToJson();
+                return new ReplayCapture(json, ReplaySetup.FromJson(json), World.Tick, BuildFingerprint.Value);
+            }
+            catch (Exception exception) when (exception is FormatException || exception is ArgumentException || exception is IndexOutOfRangeException)
+            {
+                Debug.LogError($"OnlineSession: 試合の記録を始められませんでした（試合は続けます）: {exception}");
+                return null;
+            }
+        }
+
+        // 参加している人: 確定したティックの全員の入力を記録する（RollbackSession.TickConfirmed）。チェックサムは確定した状態のもの。
+        private void RecordConfirmedTick(int tick, PlayerInput[] inputs)
+        {
+            if (_capture == null || !_capture.WantsInputs)
+            {
+                return;
+            }
+            if (tick != _capture.NextTick)
+            {
+                Debug.LogError($"OnlineSession: 試合の記録のティックが続いていません（次は {_capture.NextTick}、確定したのは {tick}）。この試合の記録をやめます");
+                _capture = null;
+                return;
+            }
+            _capture.Record(tick, inputs);
+            if (_capture.WantsCheckpoint && Session != null && Session.TryGetConfirmedChecksum(tick + 1, out ulong checksum))
+            {
+                _capture.Checkpoint(checksum);
+            }
+        }
+
+        // 観戦: 確定した入力で進めたので、進めた入力をそのまま記録する。
+        private void RecordSpectatorTick()
+        {
+            if (_capture == null || !_capture.WantsInputs || _spectator.LastInputs.Count != PlayerCount)
+            {
+                return;
+            }
+            int tick = World.Tick - 1;
+            if (tick != _capture.NextTick)
+            {
+                Debug.LogError($"OnlineSession: 観戦の記録のティックが続いていません（次は {_capture.NextTick}、進めたのは {tick}）。この試合の記録をやめます");
+                _capture = null;
+                return;
+            }
+            _capture.Record(tick, _spectator.LastInputs);
+            if (_capture.WantsCheckpoint)
+            {
+                _capture.Checkpoint(World.Checksum());
+            }
+        }
+
+        // 確定したティックで試合が終わり、終わってからの分も記録したら残す。
+        private void ObserveCaptureEnd()
+        {
+            if (_capture == null || _capture.Saved || World == null)
+            {
+                return;
+            }
+            _capture.ObserveEnd(World.Rules, World.Match);
+            if (_capture.IsComplete)
+            {
+                FinishCapture();
+            }
+        }
+
+        // 今の試合の記録を最近の試合として残す（終わった試合と 30 秒以上の試合。同じ記録は 2 回残さない）。残せなくても試合は続ける。
+        private void FinishCapture()
+        {
+            if (_capture == null || _capture.Saved || _capture.TickCount == 0)
+            {
+                return;
+            }
+            try
+            {
+                // 最後に記録したティックの後の確定した状態のチェックサムも残す（分かるときだけ）。
+                if (_spectator != null && World != null && World.Tick == _capture.NextTick)
+                {
+                    _capture.Checkpoint(World.Checksum());
+                }
+                else if (Session != null && Session.TryGetConfirmedChecksum(_capture.NextTick, out ulong checksum))
+                {
+                    _capture.Checkpoint(checksum);
+                }
+                if (_capture.EndedAt >= 0 || _capture.IsComplete || _capture.LongEnoughToKeep)
+                {
+                    string stage = string.IsNullOrEmpty(_capture.Setup.StageScene) ? $"stage{_capture.Setup.Stage}" : _capture.Setup.StageScene;
+                    _capture.MarkSaved(ReplayStorage.SaveRecent(_capture.ToRecording(), DateTime.UtcNow, _capture.Setup.Mode, stage));
+                }
+            }
+            catch (Exception exception) when (exception is ArgumentException || exception is InvalidOperationException || exception is System.IO.IOException)
+            {
+                Debug.LogError($"OnlineSession: 試合の記録を残せませんでした（試合は続けます）: {exception}");
+                _capture.MarkSaved(null);
+            }
         }
 
         // ステージを読み込んでから始める試合。
