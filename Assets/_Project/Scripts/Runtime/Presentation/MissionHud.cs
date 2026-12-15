@@ -145,6 +145,12 @@ namespace Airerage.Runtime.Presentation
 
         private void Update()
         {
+            // 試合の後のリプレイを見せている間は止める（docs/23 T10-11）。覚えている様子を試合のままにしておけば、戻ったときに
+            // リプレイとの差を出来事と見なさない。
+            if (InstantReplay.ShowingOn(_feed))
+            {
+                return;
+            }
             MatchRules rules = _feed.Rules;
             if (!ReferenceEquals(rules, _rules))
             {

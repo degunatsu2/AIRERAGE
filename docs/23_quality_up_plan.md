@@ -577,6 +577,68 @@ flowchart TD
   `UiSnapshot.CaptureReplays` で撮って配置を確かめた。TIME ATTACK のタブが白い背景の帯にかかっていたので字を小さく詰め、タブの線が
   文字を横切っていたので文字の下へ）。⚠️ 未検証: 見た目・操作感・音（手順は 8.10）。
 
+### 6.11 T10-11 決着の場面のスローとハイライト（V-1・V-2。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **Overwatch の Play of the Game**: 試合の後に、いちばん活躍した人の場面を自動で選んで見せる。人ごとに、出来事（撃破・回復・
+    守り）に点数を付け、短い時間の中に集まった点数の合計がいちばん高い場面を選ぶ（多くの撃破を短い間にまとめた場面が選ばれやすい）。
+    長さはおよそ 10〜17 秒で、始めの数秒は場面の前置き。運営は「派手さだけで選ぶと同じ種類ばかりになる」ので、点数の付け方を何度も直した。
+    → 人ごとに「コンボ（ダメージ＋つないだ数）・FATAL・JACKPOT・撃破（続けての撃破は上乗せ）・拠点への確定・首位に浮上」に点数を付け、
+    6 秒の中の合計がいちばん高い人と範囲を選ぶ（同じなら後の場面）。合計が 25 点に届かない試合は出さない（地味な場面を見せない）。
+    長さは前後を足して 5〜8 秒（docs/22 の V-2 の長さ）。
+  - **スマブラの決着のズーム（Finish Zoom）**: 試合を決めた一撃で、時間をゆっくりにして当たった所へ寄り、青い光の中で「GAME!」。
+    一撃の瞬間をはさんだ短い間だけ遅くする。→ 試合の終わりの直前（4 秒以内）の撃破を、当たる 6 ティック前から 18 ティック後まで
+    0.3 倍で、2 人に寄ったカメラで見せ、白い光の中で FINISH の札へ戻る。アディショナルタイムに拠点へたどり着いて勝った試合は、その場面。
+    ネットワーク対戦では試合の時間を遅くできない（全員が同じ速さで進める）ので、スマブラと違って「その場で」ではなく、終わった直後の
+    リプレイとして見せる。
+  - **Rocket League のゴールのリプレイ**: 試合の記録（データ）から場面を作り直して、別のカメラで見せる。ボタンで飛ばせる。
+    → 確定した入力から作り直した別のワールドで見せる（試合のワールドには何も書かない）。Enter ／ A で飛ばせる。
+  - **キルカム・スローの演出の記事**: スローはご褒美として短く使う（長いと間延びする）。何度も出すと効き目が薄れる。
+    → スローは決め手のまわりだけ（決着の場面 0.3 倍・ハイライトの決め手 0.45 倍）。試合の後に 1 回ずつだけ。
+- 作ったもの:
+  - **名場面を集める（Core の `Core/Replay/MatchMomentScanner.cs`）**: 毎ティックの全員の状態を見て、出来事（`MatchMoment`）を集める。
+    コンボは相手がのけぞりから戻った・撃破された・別のコンボが始まったときに閉じる（2 ヒット以上）。撃破は撃破された数が増えた人の
+    最後に攻撃した人の撃破の数も増えたときだけ（手柄のない落下は数えない）。`BestHighlight` がハイライト（`MatchHighlight`）を、
+    `FindFinal` が決着の場面（`FinalMoment`）を選ぶ。どれも状態を読むだけで、決定論（同じ入力から同じ場面）。
+  - **試合の後のリプレイ（`Runtime/Simulation/InstantReplay.cs`）**: 試合の記録係（`ReplayCapture`。T10-9）が確定した入力を加えるたびに
+    （`ReplayCapture.Recorded`）、同じ設定で作った影のワールドを進め、名場面を集め、2 秒ごとに状態の写しを残す（長い試合は間隔を倍にして
+    300 個まで）。ネットワーク対戦でも確定した入力だけで進めるので、予測と巻き戻しで消える「幻の名場面」は出ない（観戦の人も同じ場面）。
+    試合が終わると、決着の場面があればその後ろまで入力がそろうのを待ち（ローカルは 0.7 秒）、別の見せるワールドで写しから飛んで再生する
+    （`MatchPlayback`。チェックサムがずれたら見せずに結果へ）。段階は 決着の場面 → FINISH の札（2 秒）→ ハイライト → 結果。
+    決着の場面がない試合は待たずにすぐ FINISH の札。
+  - **つなぎ（`LocalMatchRunner`・`OnlineRunner`）**: リプレイを見せている間は、表示の読み取り口（`ISimulationFeed`）が見せるワールドを
+    返し、試合のワールドの代わりに描く（コイン・ギミック・効果・音も同じ仕組みで出る）。入れ替えた瞬間の 2 フレームは効果音を止める
+    （差を出来事として鳴らさない）。リプレイの間は、知らせを出す画面の表示（キルログと告知 `NoticeHud`・右上の札 `ScoreboardHud`・
+    空と BGM の緊張 `MatchAtmosphere`・技の札 `SkillHud`・ミッション `MissionHud`）を止める（覚えている様子を試合のままにしておけば、戻ったときに
+    差を知らせない）。`MatchHud` は試合中の表示を隠し、決着の場面を見せ終わるまで FINISH の札を、ハイライトを見せ終わるまで結果を待つ。
+  - **見せ方（`Runtime/Presentation/InstantReplayView.cs`）**: 見せている間だけ Cinemachine を止めてカメラを借り（`MatchIntroCamera` と同じ）、
+    決め手の人と、近くにいる相手の間（決め手の人寄り）を 17m から映す（相手が離れたら決め手の人だけ。スローの間は 0.78 倍に寄る）。
+    上下に黒い帯（シネマスコープ）、上の帯の左に点滅する「● REPLAY」とスローの速さ、右に場面の名前（FINAL BLOW ／ WINNING RUN ／
+    HIGHLIGHT）とその人（「P1 · STORM RUNNER」）、下の帯に決め手の数字（「7 HITS · 42 DMG · KO ×2」など）と、縁に進み具合のバー、
+    右下に「スキップ ▶▶ Enter / Ⓐ」。場面の切り替え・決め手の瞬間・決着の場面から戻る瞬間に白い光（A-6 の光の強さで弱める）と風の音。
+    飛ばす操作は場面の始めの 0.5 秒と一時停止の間は受け付けない（試合の終わりに押していたボタンで飛ばさない）。飛ばした後は 0.3 秒待って
+    から結果（飛ばしたボタンで結果のボタンを押さない）。
+  - シーン: `Match_Local`（ローカル対戦・シングルモード。タイムアタックは出さない）と `Match_Online`（ネットワーク対戦・観戦）に
+    `InstantReplayView`（`SandboxWireSceneBuilder.CreateInstantReplayView`）。トレーニングとリプレイの再生にはない。
+- ロールバックへの影響: ない（2 章の C。確定した入力だけを読み、自分の中の別のワールドで進める。送る物・状態の形式（版 41）・記録の
+  形式（版 4）は変えていない。試合のワールドには何も書かない）。重さは試合の 1 ティックにつき影のワールドの 1 ティック（8 人で 0.4ms ほど）。
+- 守ったこと（試合の進行に影響させない）: 影のワールドの例外は試合を止めずにこのリプレイだけやめる（原因はログへ）。入力が 3 秒届かない・
+  ずれた・作れないときは何も見せずにいつもの FINISH と結果。順位と結果の画面は試合のワールドから出す（リプレイの有無で変わらない）。
+- 仮に決めたこと【仮】（変えてよい）: 点数（コンボ＝ダメージ＋3×(ヒット−1)、FATAL 30、JACKPOT 25、撃破 40・6 秒以内の続けての撃破 ＋25、
+  確定コイン ÷3（上限 40。10 枚から）、首位に浮上 25）、ハイライトの基準 25 点・範囲 6 秒・長さ 5〜8 秒、決着の場面の範囲（終わりの前 4 秒の
+  撃破。1 秒前から）、スローの速さ（0.3 倍・0.45 倍）と範囲、カメラの距離 17m、白い光の強さ、飛ばす操作。試合の後のリプレイを切る設定は
+  作っていない（飛ばせるので。要るならオプションに足す）。
+- テスト: `MatchMomentScannerTests`（Core。10 件: コンボは相手が戻ったときに数える／1 ヒットはコンボでない／撃破は最後に攻撃した人の手柄・
+  続けての撃破の上乗せ／手柄のない落下は数えない／確定で首位に浮上／ハイライトは人のいちばん集まった範囲で 5〜8 秒／記録の外に出ない／
+  決着の場面は時間切れの直前の撃破／アディショナルタイムの勝ちは拠点への到達／本物の CPU の試合で同じ名場面になり、写しから飛んでも
+  同じ状態）、PlayMode の `InstantReplayTests`（CPU 4 体の 30 秒の試合: 途中で影のワールドが試合と同じ状態／終わると決着の場面とハイライトを
+  見せてから結果／見せている間は表示がリプレイのワールドを読み、試合中の表示を隠し、カメラを借りる／見終わるとカメラと表示を戻す／
+  ハイライトの途中で飛ばすと、少し待ってから結果）。
+- 確かめたこと: ✅ 自動テスト済み（dotnet。865 件成功）／ ✅ Unity のバッチモードで確認済み（EditMode の `MatchMomentScannerTests`・
+  `MatchRecordingTests` 22 件、PlayMode の `InstantReplayTests`、影響のある PlayMode の 21 件〈結果の画面・ローカル対戦・シングル・
+  ミッション・タイムアタック・リプレイの記録と再生・ゲームの流れ・ネットワーク対戦・開始の演出・参加コード〉）。再戦した直後は前の試合の
+  結果の画面が 1 フレーム残るので、テストは新しい試合が始まるのを待つ。⚠️ 見た目と音（カメラ・スロー・帯・白い光）は 8.11 の手順で確かめる。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -652,6 +714,19 @@ flowchart TD
 - [Tekken 8 overhauls My Replay and Tips（GamingBolt）](https://gamingbolt.com/tekken-8-overhauls-my-replay-and-tips-allows-for-real-time-practice/amp)
 - [Understanding the Replay System（Saber Interactive のサポート）](https://support.saber.games/hc/en-us/articles/22304028093073-Understanding-the-Replay-System)
 - [How to use PUBG's replay controls（GameSkinny）](https://www.gameskinny.com/tips/how-to-use-pubgs-replay-controls/)
+
+- [Designing and improving Overwatch's Play of the Game highlights（Game Developer）](https://gamedeveloper.com/design/designing-and-improving-i-overwatch-i-s-play-of-the-game-highlights)
+- [How Overwatch picks Play of the Game moments（GameSpot）](https://www.gamespot.com/articles/how-overwatch-picks-play-of-the-game-moments/1100-6440308/)
+- [Blizzard hopes to improve Overwatch Play of the Game highlights（PC Gamer）](https://www.pcgamer.com/blizzard-hopes-to-improve-overwatch-play-of-the-game-highlights)
+- [This is how Overwatch's Play of the Game actually works（GamesRadar+）](https://www.gamesradar.com/uk/this-is-how-overwatchs-play-of-the-game-actually-works)
+- [Play of the Game（Overwatch Wiki）](https://overwatch.fandom.com/wiki/Play_of_the_Game)
+- [Finish Zoom（SmashWiki）](https://www.ssbwiki.com/Finish_Zoom)
+- [Slow motion（SmashWiki）](https://www.ssbwiki.com/Slow_motion)
+- [The making of Replay FX（Rocket League）](https://www.rocketleague.com/news/the-making-of-replay-fx?lang=es-MX)
+- [Instant replay magically undoes Rocket League goal（Kotaku）](https://kotaku.com/instant-replay-magically-undoes-rocket-league-goal-1723399815)
+- [Slow-mo tips and tricks（Game Developer）](https://gamedeveloper.com/design/slow-mo-tips-and-tricks)
+- [A matter of slow death: kill cams, X-ray, bullet time（GameSkinny）](https://www.gameskinny.com/opinion/a-matter-of-slow-death-kill-cams-x-ray-bullet-time/)
+- [Killing Floor 2 の ZED Time の起こり方（PCGamesN）](https://www.pcgamesn.com/killing-floor-2/killing-floor-2-zed-time-trigger)
 
 ## 8. 確認の手順
 
@@ -772,4 +847,21 @@ flowchart TD
 8. 再生から Esc → REPLAYS で、一覧の同じリプレイの行に戻るか。結果まで記録した試合を最後まで見ると、結果の画面に WATCH AGAIN と REPLAYS が出るか。
 9. 別のビルドで作った記録（友達のビルドの記録など）を `Replays\Recent` に入れると、「別の版の記録」と出て再生でき、ずれたら赤い線と知らせが出るか。
 10. ネットワーク対戦の記録を再生すると、初めは自分を追うカメラで、名前が出るか。
+
+### 8.11 決着の場面のスローとハイライト（T10-11）
+
+1. SINGLE（CPU 3 体）かローカル対戦で、時間切れの直前（残り 4 秒以内）にだれかを撃破して試合を終えると、0.7 秒ほどで画面が切り替わり、
+   上下に黒い帯と「● REPLAY」「FINAL BLOW」が出て、撃破した一撃のまわりがスロー（×0.30）で、2 人に寄ったカメラで映るか。
+   当たる瞬間に白い光が出るか。終わると白い光の中でいつもの画面に戻り、FINISH（○○ WINS! ／ TIME UP）の札が出るか。
+2. 撃破のない終わり方なら、いつもどおりすぐ FINISH の札が出るか（待たされないか）。
+3. FINISH の札の後に「HIGHLIGHT」と、いちばん活躍した人の名前とキャラクター、下の帯に数字（何ヒット・ダメージ・KO など）が出て、
+   5〜8 秒の場面が流れるか。決め手のまわりだけ少しスロー（×0.45）になるか。見終わると結果の画面が出るか。
+4. リプレイの間に Enter ／ ゲームパッドの A で飛ばせるか（出始めの 0.5 秒は効かない）。飛ばした押し方で結果のボタンを押してしまわないか。
+5. リプレイの間に、試合中の表示（タイマー・右上の札・技の札・キルログ）が隠れるか。戻った後にキルログや「+○○」が余計に出ないか。
+   残り 1 分の後の BGM の速さと赤い空が、リプレイの間も戻った後も変わらないか。
+6. リプレイの間の効果音（当たる音など）が自然か。切り替えの瞬間に音がまとめて鳴らないか。
+7. ネットワーク対戦（2 台）で試合を終えると、両方で同じ決着の場面とハイライトが出るか。観戦の人にも出るか。ホストが先に飛ばして
+   REMATCH を押しても、相手が困らないか（相手のリプレイは止まり、次の試合が始まる）。
+8. オプションの ACCESSIBILITY で光を弱くすると、リプレイの白い光も弱くなるか。
+9. タイムアタックでは出ないか（クリアの演出のまま）。
 

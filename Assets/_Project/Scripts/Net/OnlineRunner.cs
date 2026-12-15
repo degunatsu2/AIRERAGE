@@ -39,7 +39,7 @@ namespace Airerage.Net
     /// 使い、ロビー（待機所・キャラクター選択・ステージ選択）はメニューで済んでいる。読み込んだステージ（出現位置はステージの
     /// SpawnPointAuthoring）で、待っていた試合を始める（BeginPending）。接続の画面と待機所は出さない。Quit で接続を閉じてメニューへ。
     /// </summary>
-    public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu
+    public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu, IInstantReplaySource
     {
         [Tooltip("一覧がないときのキャラクター")]
         [SerializeField] private CharacterConfigAsset _character;
@@ -87,7 +87,7 @@ namespace Airerage.Net
         };
         private static readonly int[] DropPresets = { 0, 2, 5 };
         // 100 枚のコインを取った人に JACKPOT の演出を出す（2026-11-25 の要望）。
-        private readonly JackpotPickupWatch _jackpotWatch = new JackpotPickupWatch();
+        private JackpotPickupWatch _jackpotWatch = new JackpotPickupWatch();
         private static readonly string[] DelayLabels = Array.ConvertAll(DelayPresets, preset => preset.Label);
         private static readonly string[] DropLabels = Array.ConvertAll(DropPresets, percent => $"Loss {percent}%");
 
@@ -123,6 +123,19 @@ namespace Airerage.Net
         public event Action Ticked;
 
         private bool Running => _session != null && _session.World != null;
+
+        // 試合の後のリプレイ（docs/23 T10-11）と、それを作った試合のワールド。確定した入力だけで影のワールドを進めるので、
+        // 予測と巻き戻しで消える場面は出ない。
+        private InstantReplay _instant;
+        private SimWorld _instantWorld;
+        // 映すワールドを入れ替えた後、効果音を止めておく残りのフレーム。
+        private int _mutedFrames;
+
+        /// <summary>今の試合の後のリプレイ（docs/23 T10-11。IInstantReplaySource）。</summary>
+        public InstantReplay InstantReplay => _instant;
+
+        // 表示に映すワールド（試合の後のリプレイを見せている間はその見せるワールド、ほかは試合のワールド）。
+        private SimWorld Shown => _instant != null && _instant.Showing ? _instant.World : _session.World;
 
         // 観戦（docs/19）で見ているプレイヤーの番号（←→ ／ 十字キー・LB RB で切り替える）。
         private int _viewed;
@@ -173,27 +186,27 @@ namespace Airerage.Net
 
         Airerage.Core.Physics.ICollisionQuery ILocalAimSource.Collision => Running ? _session.World.Collision : null;
         StageBounds? ILocalAimSource.Bounds => Running ? _session.World.Bounds : null;
-        CharacterState ISimulationFeed.GetState(int index) => _session.World.GetState(index);
-        CharacterConfig ISimulationFeed.GetConfig(int index) => _session.World.GetConfig(index);
+        CharacterState ISimulationFeed.GetState(int index) => Shown.GetState(index);
+        CharacterConfig ISimulationFeed.GetConfig(int index) => Shown.GetConfig(index);
         CharacterConfigAsset ISimulationFeed.CharacterOf(int index) => CharacterAsset(
             Running && index >= 0 && index < _session.PlayerCharacters.Count ? _session.PlayerCharacters[index] : 0);
         string ISimulationFeed.LabelOf(int index) => LabelOf(index);
-        int ISimulationFeed.CurrentTick => Running ? _session.World.Tick : 0;
-        MatchRules ISimulationFeed.Rules => Running ? _session.World.Rules : null;
-        MatchState ISimulationFeed.Match => Running ? _session.World.Match : MatchState.None;
-        CoinField ISimulationFeed.Coins => Running ? _session.World.Coins.Field : null;
-        WorldObjects ISimulationFeed.Objects => Running ? _session.World.Objects : null;
-        IReadOnlyList<StagePlatform> ISimulationFeed.Platforms => Running ? _session.World.Platforms : null;
-        IReadOnlyList<StageTrap> ISimulationFeed.Traps => Running ? _session.World.Traps : null;
-        StageState ISimulationFeed.Stage => Running ? _session.World.Stage : null;
-        IReadOnlyList<StageZone> ISimulationFeed.Zones => Running ? _session.World.Zones : null;
-        IReadOnlyList<StageZone> ISimulationFeed.ActiveZones => Running ? _session.World.ActiveZones : null;
-        bool ISimulationFeed.TryGetClone(int index, out CharacterState clone) => SimWorldFeed.TryGetClone(Running ? _session.World : null, index, out clone);
-        IReadOnlyList<CoinSpawnPoint> ISimulationFeed.CoinSpawns => Running ? _session.World.CoinSpawns : (IReadOnlyList<CoinSpawnPoint>)Array.Empty<CoinSpawnPoint>();
-        IReadOnlyList<BankSpot> ISimulationFeed.BankSpots => Running ? _session.World.BankSpots : (IReadOnlyList<BankSpot>)Array.Empty<BankSpot>();
+        int ISimulationFeed.CurrentTick => Running ? Shown.Tick : 0;
+        MatchRules ISimulationFeed.Rules => Running ? Shown.Rules : null;
+        MatchState ISimulationFeed.Match => Running ? Shown.Match : MatchState.None;
+        CoinField ISimulationFeed.Coins => Running ? Shown.Coins.Field : null;
+        WorldObjects ISimulationFeed.Objects => Running ? Shown.Objects : null;
+        IReadOnlyList<StagePlatform> ISimulationFeed.Platforms => Running ? Shown.Platforms : null;
+        IReadOnlyList<StageTrap> ISimulationFeed.Traps => Running ? Shown.Traps : null;
+        StageState ISimulationFeed.Stage => Running ? Shown.Stage : null;
+        IReadOnlyList<StageZone> ISimulationFeed.Zones => Running ? Shown.Zones : null;
+        IReadOnlyList<StageZone> ISimulationFeed.ActiveZones => Running ? Shown.ActiveZones : null;
+        bool ISimulationFeed.TryGetClone(int index, out CharacterState clone) => SimWorldFeed.TryGetClone(Running ? Shown : null, index, out clone);
+        IReadOnlyList<CoinSpawnPoint> ISimulationFeed.CoinSpawns => Running ? Shown.CoinSpawns : (IReadOnlyList<CoinSpawnPoint>)Array.Empty<CoinSpawnPoint>();
+        IReadOnlyList<BankSpot> ISimulationFeed.BankSpots => Running ? Shown.BankSpots : (IReadOnlyList<BankSpot>)Array.Empty<BankSpot>();
         // チーム対戦ならチームの色（T9-6）。
-        Color ISimulationFeed.ColorOf(int index) => Running && index >= 0 && index < _session.World.CharacterCount
-            ? TeamColors.ForCharacter(_session.World.GetState(index), PlayerColor(index))
+        Color ISimulationFeed.ColorOf(int index) => Running && index >= 0 && index < Shown.CharacterCount
+            ? TeamColors.ForCharacter(Shown.GetState(index), PlayerColor(index))
             : PlayerColor(index);
 
         // 人 index の色（色覚の補正を入れる。A-5）。
@@ -347,6 +360,7 @@ namespace Airerage.Net
             {
                 _session?.Dispose();
             }
+            DisposeInstantReplay(notify: false);
             _session = null;
             _smoother = null;
             _delayPreset = 0;
@@ -438,6 +452,7 @@ namespace Airerage.Net
 
         private void OnDestroy()
         {
+            DisposeInstantReplay(notify: false);
             if (_connection == null)
             {
                 _session?.Dispose();
@@ -495,11 +510,81 @@ namespace Airerage.Net
                 _hazardWorld = _session.World;
                 StageHazardVisibility.Apply(_hazardWorld.Rules.StageHazards);
             }
+            UpdateInstantReplay();
             UpdateViews();
-            if (Running && _session.World.Tick != _notifiedTick)
+            // 試合の後のリプレイを見せている間は、表示は見せるワールドを読むので知らせない（OnInstantStepped が知らせる）。
+            if (Running && Shown == _session.World && _session.World.Tick != _notifiedTick)
             {
                 _notifiedTick = _session.World.Tick;
                 Ticked?.Invoke();
+            }
+        }
+
+        // 試合の後のリプレイ（docs/23 T10-11）: 新しい試合のワールドができたら作り直し、試合がなくなったら捨てる。
+        private void UpdateInstantReplay()
+        {
+            if (_mutedFrames > 0 && --_mutedFrames == 0 && _audio != null)
+            {
+                _audio.EffectsMuted = false;
+            }
+            SimWorld world = Running ? _session.World : null;
+            if (world != _instantWorld)
+            {
+                DisposeInstantReplay();
+                _instantWorld = world;
+                if (world != null && _stage != null)
+                {
+                    var stage = new MatchStage(_stage.Terrain, _stage.Bounds, _stage.Zones, _stage.CoinSpawns, _stage.BankSpots, _stage.Platforms, _stage.Traps);
+                    _instant = InstantReplay.TryCreate(stage, _session.Capture);
+                    if (_instant != null)
+                    {
+                        _instant.Stepped += OnInstantStepped;
+                        _instant.Switched += OnInstantSwitched;
+                    }
+                }
+            }
+            if (_instant != null && world != null)
+            {
+                // ネットワーク対戦は止められないので、実時間で進める。
+                _instant.Update(Time.deltaTime, world.Phase == Airerage.Core.Match.MatchPhase.Finished);
+            }
+        }
+
+        // 試合の後のリプレイの見せるワールドが 1 ティック進んだ: 表示と効果音に知らせる（試合の Ticked の代わり）。
+        private void OnInstantStepped()
+        {
+            Ticked?.Invoke();
+        }
+
+        // 映すワールドが入れ替わった: 表示の覚えを新しいワールドで取り直す（その差を出来事として鳴らさない）。
+        private void OnInstantSwitched()
+        {
+            _jackpotWatch = new JackpotPickupWatch();
+            _audio = _audio != null ? _audio : FindFirstObjectByType<GameAudio>();
+            if (_audio != null)
+            {
+                _audio.EffectsMuted = true;
+                // 毎フレーム状態を見る表示（ステージの仕掛け・置かれた物）も同じ差を見るので、2 フレームは止めておく。
+                _mutedFrames = 2;
+            }
+            Ticked?.Invoke();
+        }
+
+        private void DisposeInstantReplay(bool notify = true)
+        {
+            _instantWorld = null;
+            if (_instant == null)
+            {
+                return;
+            }
+            bool wasShowing = _instant.Showing;
+            _instant.Stepped -= OnInstantStepped;
+            _instant.Switched -= OnInstantSwitched;
+            _instant.Dispose();
+            _instant = null;
+            if (wasShowing && notify)
+            {
+                OnInstantSwitched();
             }
         }
 
@@ -668,21 +753,34 @@ namespace Airerage.Net
                 return;
             }
 
-            float alpha = Mathf.Clamp01(_session.Alpha);
+            // 試合の後のリプレイを見せている間は、その見せるワールドを描く（補正のずれは足さない。照準は出さない）。
+            bool replaying = _instant != null && _instant.Showing;
+            SimWorld world = replaying ? _instant.World : _session.World;
+            float alpha = replaying ? _instant.Alpha : Mathf.Clamp01(_session.Alpha);
             int viewed = ViewedPlayer;
-            WireTuning wire = _session.World.GetConfig(viewed).Wire;
+            WireTuning wire = world.GetConfig(viewed).Wire;
             for (int p = 0; p < count; p++)
             {
                 // 体の大きさはキャラクターごと（JUGGERNAUT はふつうより大きい）。
-                Vector3 halfExtents = _session.World.GetConfig(p).Movement.HalfExtents.ToUnity();
-                DisplayedStates(p, out CharacterState previous, out CharacterState current);
+                CharacterConfig config = world.GetConfig(p);
+                Vector3 halfExtents = config.Movement.HalfExtents.ToUnity();
+                CharacterState previous;
+                CharacterState current;
+                if (replaying)
+                {
+                    previous = _instant.PreviousOf(p);
+                    current = world.GetState(p);
+                }
+                else
+                {
+                    DisplayedStates(p, out previous, out current);
+                }
                 _characterViews[p].Render(previous, current, alpha, halfExtents);
-                _characterViews[p].RenderAction(current, _session.World.GetConfig(p).Combat, _session.World.Rules.RespawnDelayTicks,
-                    _session.World.GetConfig(p).Movement, _session.World.GetConfig(p).Skills);
+                _characterViews[p].RenderAction(current, config.Combat, world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
                 _characterViews[p].SetCostume(((ISimulationFeed)this).CharacterOf(p));
-                _wireViews[p].Render(previous, current, alpha, wire, StageZones.IsWireCharged(current, _session.World.ActiveZones));
-                bool cloned = SimWorldFeed.TryGetClone(_session.World, p, out CharacterState clone);
-                _characterViews[p].RenderClone(cloned, clone, halfExtents, _session.World.Tick, _wireViews[p]);
+                _wireViews[p].Render(previous, current, alpha, wire, StageZones.IsWireCharged(current, world.ActiveZones));
+                bool cloned = SimWorldFeed.TryGetClone(world, p, out CharacterState clone);
+                _characterViews[p].RenderClone(cloned, clone, halfExtents, world.Tick, _wireViews[p]);
             }
 
             foreach (int picker in _jackpotWatch.Observe(this))
@@ -704,9 +802,13 @@ namespace Airerage.Net
             {
                 _followCamera.Follow = local;
             }
-            if (!spectating)
+            if (!spectating && !replaying)
             {
                 RenderAim(alpha, wire);
+            }
+            else if (_aimIndicator != null && replaying)
+            {
+                _aimIndicator.gameObject.SetActive(false);
             }
         }
 

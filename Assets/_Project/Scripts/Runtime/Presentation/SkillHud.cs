@@ -260,6 +260,12 @@ namespace Airerage.Runtime.Presentation
 
         private void Update()
         {
+            // 試合の後のリプレイを見せている間は止める（docs/23 T10-11）。覚えている様子を試合のままにしておけば、戻ったときに
+            // リプレイとの差を出来事と見なさない。
+            if (InstantReplay.ShowingOn(_feed))
+            {
+                return;
+            }
             int local = Shown;
             // CPU（シングルモード）の技の札は出さない。
             bool shown = local >= 0 && local < _feed.CharacterCount && !(_feed is ICpuRoster cpus && cpus.IsCpu(local));

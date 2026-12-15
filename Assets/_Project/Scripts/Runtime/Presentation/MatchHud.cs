@@ -195,10 +195,22 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
 
+            // 試合の後のリプレイ（docs/23 T10-11）を見せている間は、試合中の表示を全部隠す（リプレイの表示は InstantReplayView）。
+            InstantReplay instant = InstantReplay.Of(_feed);
+            if (instant != null && instant.Showing)
+            {
+                HudFade.SetReveal(0f);
+                return;
+            }
             int tick = _feed.CurrentTick;
             MatchState match = _feed.Match;
             MatchPhase phase = MatchFlow.PhaseAt(rules, match, tick);
             int left = MatchFlow.TicksLeftAt(rules, match, tick);
+            if (phase != MatchPhase.Finished)
+            {
+                // ネットワーク対戦の予測で終わったように見えて、巻き戻しで戻ったときも、札を初めから出し直す。
+                _finishAt = -1f;
+            }
             switch (phase)
             {
                 case MatchPhase.Countdown:
@@ -286,14 +298,19 @@ namespace Airerage.Runtime.Presentation
                     ChallengersText = Challengers();
                     break;
                 case MatchPhase.Finished:
-                    if (_lastPhase != MatchPhase.Finished)
+                    TimerText = rules.IsMissions ? "0" : "0:00";
+                    TimerLabel = rules.IsMissions ? "MISSION" : "TIME";
+                    TimerDigits = TimerText;
+                    if (instant != null && instant.HoldsFinish)
+                    {
+                        // 決着の場面（終わりの直前の撃破・拠点への到達）をスローで見せ終わるまで、FINISH の札は出さない（docs/23 T10-11）。
+                        break;
+                    }
+                    if (_finishAt < 0f)
                     {
                         _finishAt = Time.time;
                         Play(SoundId.Finish);
                     }
-                    TimerText = rules.IsMissions ? "0" : "0:00";
-                    TimerLabel = rules.IsMissions ? "MISSION" : "TIME";
-                    TimerDigits = TimerText;
                     if (rules.IsTimeAttack)
                     {
                         // タイムアタック: クリアの時間のまま止める。結果は TimeAttackHud が出す（札の結果は出さない）。
@@ -318,8 +335,9 @@ namespace Airerage.Runtime.Presentation
                         _centerColor = match.Winner >= 0 ? _feed.ColorOf(match.Winner) : new Color(1f, 0.85f, 0.3f);
                         _centerProgress = (Time.time - _finishAt) / _finishSeconds;
                     }
-                    else
+                    else if (instant == null || !instant.HoldsResults)
                     {
+                        // ハイライト（docs/23 T10-11）を見せ終わってから結果。
                         ShowingResults = true;
                         Ranking = MatchResults.Rank(States(), match.Winner, rules);
                     }

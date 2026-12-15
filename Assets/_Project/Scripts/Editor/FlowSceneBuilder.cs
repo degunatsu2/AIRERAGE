@@ -265,6 +265,8 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(timeAttack, "_matchHud", matchHud);
             SandboxWireSceneBuilder.SetReference(timeAttack, "_guides", guides);
             SandboxWireSceneBuilder.SetReference(timeAttack, "_audio", audio);
+            // 試合の後のリプレイ（docs/23 T10-11。決着の場面のスローとハイライト。タイムアタックは出さない）。
+            SandboxWireSceneBuilder.CreateInstantReplayView(runner, audio);
             MenuUiBuilder.CreatePauseMenu(runner, inputActions);
             MenuUiBuilder.CreateResultsMenu(runner, matchHud, inputActions);
             Save(scene, LocalScenePath);
@@ -412,6 +414,8 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
+            // 試合の後のリプレイ（docs/23 T10-11。確定した入力だけで作るので、観戦の人も同じ場面を見る）。
+            SandboxWireSceneBuilder.CreateInstantReplayView(runner, audio);
             MenuUiBuilder.CreateResultsMenu(runner, matchHud, inputActions);
             Save(scene, OnlineMatchScenePath);
         }

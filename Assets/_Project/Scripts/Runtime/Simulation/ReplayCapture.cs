@@ -63,6 +63,12 @@ namespace Airerage.Runtime.Simulation
         /// <summary>次のチェックサムを残すティックか（MatchRecorder.WantsCheckpoint）。</summary>
         public bool WantsCheckpoint => _recorder.WantsCheckpoint;
 
+        /// <summary>
+        /// 入力を加えるたびに、そのワールドのティックと確定した全員の入力を知らせる（docs/23 T10-11: 試合の後のリプレイが、確定した入力だけで
+        /// 影のワールドを進める）。知らせを受けた側は入力を書き換えないこと（呼んだ側の配列のまま渡す）。
+        /// </summary>
+        public event Action<int, IReadOnlyList<PlayerInput>> Recorded;
+
         /// <summary>ワールドのティック tick の確定した全員の入力を加える（終わってからの分を記録し終えたら何もしない）。</summary>
         public void Record(int tick, IReadOnlyList<PlayerInput> inputs)
         {
@@ -71,7 +77,11 @@ namespace Airerage.Runtime.Simulation
                 return;
             }
             _recorder.Add(tick, inputs);
+            Recorded?.Invoke(tick, inputs);
         }
+
+        /// <summary>記録を始めたワールドのティック。</summary>
+        public int StartTick => _recorder.StartTick;
 
         /// <summary>最後に加えたティックを進めた後のワールドのチェックサムを残す。</summary>
         public void Checkpoint(ulong checksum)

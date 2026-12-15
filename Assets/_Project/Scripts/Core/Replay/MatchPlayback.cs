@@ -184,6 +184,31 @@ namespace Airerage.Core.Replay
             _keyframes[position] = snapshot;
         }
 
+        /// <summary>
+        /// 同じ記録を同じ設定で進めたワールドの写し snapshot を、キーフレームとして加える（docs/23 T10-11: 試合の間に影のワールドで残した写しを、
+        /// 試合の後の再生に渡す）。写しはそのまま持つので、渡した後に書き換えないこと。写しのティックが記録の始め＋position でなければ
+        /// ArgumentException。
+        /// </summary>
+        public void AddKeyframe(int position, WorldSnapshot snapshot)
+        {
+            if (snapshot == null)
+            {
+                throw new ArgumentNullException(nameof(snapshot));
+            }
+            if (position < 0 || position > Recording.TickCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(position), position, "記録の範囲の外です");
+            }
+            if (snapshot.Tick != Recording.StartTick + position || snapshot.CharacterCount != Recording.PlayerCount)
+            {
+                throw new ArgumentException($"写し（ティック {snapshot.Tick}・{snapshot.CharacterCount} 人）が記録の位置 {position} と合いません", nameof(snapshot));
+            }
+            if (!_keyframes.ContainsKey(position))
+            {
+                _keyframes[position] = snapshot;
+            }
+        }
+
         private void SaveKeyframe()
         {
             var snapshot = new WorldSnapshot();

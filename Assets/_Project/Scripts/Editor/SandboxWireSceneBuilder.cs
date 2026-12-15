@@ -1026,6 +1026,24 @@ namespace Airerage.Editor
             return hud;
         }
 
+        /// <summary>
+        /// 試合の後のリプレイの見せ方（docs/23 T10-11。V-1 決着の場面のスロー・V-2 ハイライト）。source は ISimulationFeed と
+        /// IInstantReplaySource（LocalMatchRunner・OnlineRunner）。見せている間だけ Cinemachine を止めてカメラを動かす。
+        /// </summary>
+        internal static InstantReplayView CreateInstantReplayView(MonoBehaviour source, GameAudio audio)
+        {
+            Camera mainCamera = Object.FindFirstObjectByType<Camera>();
+            var view = new GameObject("InstantReplayView").AddComponent<InstantReplayView>();
+            SetReference(view, "_source", source);
+            SetReference(view, "_camera", mainCamera);
+            SetReference(view, "_audio", audio);
+            if (mainCamera != null && mainCamera.TryGetComponent(out CinemachineBrain brain))
+            {
+                SetReference(view, "_brain", brain);
+            }
+            return view;
+        }
+
         /// <summary>試合中のお知らせ（タイマーの下の札と、画面を横切る帯。ユーザーの選択、2026-10-14）。source は ISimulationFeed。</summary>
         internal static void CreateNoticeHud(MonoBehaviour source)
         {
