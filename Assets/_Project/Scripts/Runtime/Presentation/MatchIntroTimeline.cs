@@ -1,3 +1,4 @@
+using Airerage.Core.Common;
 using Airerage.Core.Match;
 using UnityEngine;
 
@@ -153,7 +154,16 @@ namespace Airerage.Runtime.Presentation
             {
                 return DesignSeconds;
             }
-            float progress = (tick + Mathf.Clamp01(between)) / rules.CountdownTicks;
+            float now = tick + Mathf.Clamp01(between);
+            float design = DesignSeconds * SimTime.TicksPerSecond;
+            if (rules.IsTimeAttack && rules.CountdownTicks < design)
+            {
+                // タイムアタックのやり直し（短いカウントダウン。docs/23 T10-8）: 縮めずに、演出の終わりの方（突進の終わり →
+                // ON YOUR MARKS → GET READY…… → ROLL!）だけを等速で見せる。
+                float start = DesignSeconds - (float)rules.CountdownTicks / SimTime.TicksPerSecond;
+                return Mathf.Min(DesignSeconds, start + now / SimTime.TicksPerSecond);
+            }
+            float progress = now / rules.CountdownTicks;
             return Mathf.Clamp01(progress) * DesignSeconds;
         }
 

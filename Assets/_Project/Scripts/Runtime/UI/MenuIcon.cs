@@ -27,6 +27,9 @@ namespace Airerage.Runtime.UI
 
             /// <summary>電波（NETWORK の下の ONLINE MATCH。docs/23 T10-2）。</summary>
             Signal,
+
+            /// <summary>ストップウォッチ（SINGLE の下の TIME ATTACK。docs/23 T10-8）。</summary>
+            Stopwatch,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -236,6 +239,27 @@ namespace Airerage.Runtime.UI
                         Arc(vh, origin, 6.5f + i * 5.5f, 45f, 135f, w, 14);
                         _ink = keep;
                     }
+                    break;
+                }
+                case Shape.Stopwatch:
+                {
+                    // 丸い文字盤と上の竜頭とボタン。選ぶと針が 1.2 秒で 1 周し、竜頭が押し込まれる（1.2 秒ごと）。
+                    var c = new Vector2(0f, -2f);
+                    float phase = Mathf.Repeat(t, 1.2f) / 1.2f;
+                    float press = _selected && phase < 0.12f ? 1.2f * (1f - phase / 0.12f) : 0f;
+                    Circle(vh, c, 9.5f, w, 36);
+                    Line(vh, new Vector2(0f, 7.5f), new Vector2(0f, 10.5f - press), w);
+                    Line(vh, new Vector2(-3f, 11.5f - press), new Vector2(3f, 11.5f - press), w * 1.2f);
+                    Line(vh, new Vector2(6.6f, 6.6f), new Vector2(8.6f, 8.6f), w);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = i * Mathf.PI * 0.5f;
+                        var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                        Line(vh, c + d * 6.8f, c + d * 8.2f, w * 0.8f);
+                    }
+                    float hand = (_selected ? phase : 0.125f) * Mathf.PI * 2f;
+                    Line(vh, c, c + new Vector2(Mathf.Sin(hand), Mathf.Cos(hand)) * 6.2f, w);
+                    Disc(vh, c, 1.5f, 10);
                     break;
                 }
             }

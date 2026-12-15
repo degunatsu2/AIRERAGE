@@ -160,7 +160,7 @@ flowchart TD
 | D-106 | ポイント・持ち物（L-4）の保存 | 初めはローカル（PC の中。プロフィールのファイル）。ランキングと同じ時に Cloud Save（パッケージの追加が要る）へ同期 | 推奨で仮に作る |
 | D-107 | メニューの組み立て（3.2） | 3.2 のとおり | 推奨で仮に作る |
 | D-108 | M-10 の細かい規則 | 全員が失敗したら、だれも脱落しない（次の問題へ）。脱落した人は観戦（カメラがステージ全体を見せる）。ミッションは 6.7 に一覧 | 推奨で仮に作った（T10-7。6.7） |
-| D-109 | M-4 のランキングの単位 | ステージごと（キャラクターは問わない。記録にキャラクターを出す）。コインは出直さない（取ったら消える） | 推奨で仮に作る |
+| D-109 | M-4 のランキングの単位 | ステージごと（キャラクターは問わない。記録にキャラクターを出す）。コインは出直さない（取ったら消える） | 推奨で仮に作る（T10-8: 手もとの自己ベストはステージ × キャラクターで持ち、ステージ全体のいちばん速い記録も出せる。6.8） |
 
 ## 6. 進捗と作ったもの
 
@@ -414,6 +414,55 @@ flowchart TD
   ✅ PlayMode 26 件（`MissionModeTests`・オプション・シングル・ローカル・ネットワーク・流れ・右上の札・アディショナルタイム・JUGGERNAUT の表示）。
   帯・札・音・観戦のカメラの見え方は ⚠️ 未検証（8.7）。
 
+### 6.8 T10-8 タイムアタック（M-4。ローカルの記録。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **Polytrack・トラックマニア**: 何度もやり直すゲームでは、やり直しが一瞬なことがいちばん大事（キー 1 つで始めからやり直せる。読み込みを
+    待たせない）。トラックマニアはチェックポイントごとに時間と自己ベストとの差を出す（Openplanet の Split Times は速い 青・遅い 赤・同じ 灰色）。
+  - **Celeste**: 速さを競う人のためにゲームの中にタイマーを持ち、読み込みの時間を入れない（PC の速さで記録が変わらない。speedrun.com の
+    「ゲームの中の時間」の考えも同じ）。面ごとの記録を残す。
+  - **TV Tropes の Time Trial・Racing Ghost**: 1 人で同じコースを走り、前の自分と比べる遊び。比べる相手（自己ベスト・区切りの差）があるほど
+    続けたくなる。→ 自分の幽霊（ゴースト）はリプレイ（T10-10 V-4）ができてから考える。
+- 規則（Core。`Core/Match/TimeAttackRules.cs`、`MatchRules.Game = TimeAttack`・`TimeAttackEndDelayTicks` 120、`MatchState.ClearTick`）:
+  - ステージのふつうの出現地点（`CoinSpawnKind.Regular`）に、試合の始まりに 1 枚ずつ出る。拾った地点には出直さない（`FieldCoinRules` が
+    拾った地点に「もう出ない」印を付ける）。全部の地点のコインを拾ったティックがクリアで、2 秒後に試合が終わる。落としたコイン・技で出た
+    コインは数えない。撃破されたらいつもどおり復帰を待つ（その間も時間は進む。落ちるのが罰になる）。
+  - クリアの時間は、カウントダウンの後（ROLL! のティック）からクリアのティックまでのティック数（`TimeAttackRules.ElapsedTicks`）。読み込みの
+    時間は入らないので、PC が違っても同じ入力なら同じ時間（記録とランキングで比べられる）。
+  - チェックサムは `ClearTick` を、クリアしたときだけ混ぜる（コインの試合のチェックサムは変わらない。状態の形式は版 41 のまま）。
+    ロールバックへの影響はない（1 人用で、ネットワーク対戦では使わない）。
+- 試合（`LocalMatchRunner`）: SINGLE の下の **TIME ATTACK** → キャラクター選択 → ステージ選択（CPU の強さは出ない）→ 1 人の試合（`GameFlow.StartLocal` の
+  `timeAttack`。`GameFlow.LocalTimeAttack`）。
+  - ルールは決まったもの（オプションの RULES・ITEMS は当てない。アイテムなし・ステージの危険あり）、時間の制限なし（ホットエリア・100 枚のコインも
+    出ない）、拠点を置かない、WANTED を出さない（集めたコインを持ち歩くのが前提）。CPU は入れない。
+  - **すぐやり直す**: Backspace（トレーニングの位置のリセットと同じキー）と、一時停止の **RETRY**（ゲームパッドはこちら）。2 回目からは
+    カウントダウンを 2.5 秒に縮め、始まりの演出は終わりの方（突進の終わり → ON YOUR MARKS → GET READY…… → ROLL!）だけを等速で見せる
+    （`MatchIntroTimeline.DesignTime`）。初めの挑戦はいつもの演出（ステージの名前を見せる）。
+  - クリアしたら記録をプロフィールに保存する（`PlayerProfile.TimeAttack`・`TimeAttackRecord`。ステージとキャラクターの組ごとの自己ベスト。
+    時間・4 つの区切り・日時・版の指紋。`RecordTimeAttack` は速いときだけ入れ替える）。
+- 表示:
+  - タイマー（`MatchHud`）は「TIME」と始まってからの時間（分:秒.百分の一。百分の一は切り捨て）、バーは残りのコイン。クリアしたら止まる。
+  - タイマーの下の札（`TimeAttackHud`）: コインの印と集めた数「12 / 40」、右に自己ベスト、下に集めた割合のバーと 3 つの区切りの目盛り（届いたら金色）。
+  - 区切り（集めた地点の 25%・50%・75%）に届いたら、札の下に「50%  -0.42」（自己ベストより速い 青・遅い 赤・同じ 灰色）と短い音。
+  - 残りが 5 枚以下になったら、残りのコインへ画面の端の誘導表示（「COIN」、最後の 1 枚は「ラスト」で光る）。取り残しを探す時間を減らす。
+  - カウントダウンの間は、下に「Backspace ／ 一時停止の RETRY: やり直す」。
+  - 終わり: 帯に「CLEAR!」とクリアの時間。結果はクリアの時間・「NEW RECORD!」（虹色。自己ベストの更新。音）か「BEST 1:00.12 (+2.23)」・
+    区切りごとの時間と差。結果の画面のボタンは **RETRY**・CHARACTER SELECT（タイムアタックのキャラクター選択へ戻る）・MAIN MENU。
+  - ステージ選択では、案内の所に選んだキャラクターの自己ベスト（「自己ベスト  1:02.35」。`StageSelectScreen.SetStageNote`）。
+  - メニューの絵はストップウォッチ（`MenuIcon.Shape.Stopwatch`。選ぶと針が回り、竜頭が押し込まれる）。
+- 仮に決めたこと【仮】（変えてよい）:
+  - 記録の単位は、手もとではステージ × キャラクター（キャラクターごとに比べられる）。ステージ全体のいちばん速い記録も出せる
+    （`BestTimeOfStage`）。ネットワークのランキング（T10-25）の単位は D-109（ステージごと）。
+  - 区切りは集めた地点の数の 4 等分（コインを取る順番は自由なので、場所ではなく数で区切る）。
+  - やり直しのカウントダウン 2.5 秒（`LocalMatchRunner._timeAttackRetryCountdownTicks` 150）、終わりの余韻 2 秒、誘導表示は残り 5 枚から。
+- テスト: `TimeAttackRulesTests`（始まりに全部の地点に出て拾った地点には出直さない・全部拾うとクリアして 2 秒後に終わる・数えるのはふつうの地点だけ・
+  コインのないステージはクリアしない・同じ入力で同じクリアの時間とチェックサム・コインの試合は今までどおり・巻き戻しでクリアが戻る）、
+  `ProfileStoreTests`（組ごとに速い記録だけ残す・保存して読める・手で書き換えた一覧を直す・時間の書き方）、PlayMode の `TimeAttackTests`
+  （SINGLE → TIME ATTACK → キャラクター → ステージ（自己ベストの案内）→ 1 人・拠点なし・制限なし → コインを全部集めてクリア → 記録を保存・
+  NEW RECORD!・RETRY → 短いカウントダウンで前の記録と比べる → 一時停止の RETRY → キャラクター選択へ戻ってステージ選択へ）、
+  `SingleModeTests`（SINGLE の下のページから VS CPU）。
+- 結果: ✅ 自動テスト済み（dotnet。843 件すべて成功）。✅ Unity のバッチモードで確認済み（クラウド。EditMode 49/49: `TimeAttackRulesTests` 7 件〈コインが出直さない・クリアと終わり・数えるのは普通の地点だけ・コインのないステージ・同じ入力で同じ結果・コインの試合は今までどおり・巻き戻しで ClearTick を保つ〉と `ProfileStoreTests` の 3 件〈速い記録だけ残す・保存と手で書き換えた一覧の直し・時間の書き方〉、PlayMode 19/19: `TimeAttackTests`〈メニューから全部集めて記録・保存・RETRY・Backspace・キャラクター選択へ戻る〉、`SingleModeTests` ほか）。シーン（Menu・Match_Local・Match_Online）はビルダーで作り直した。⚠️ 未検証: 見た目・音・操作感（8.8 の手順）
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -453,6 +502,15 @@ flowchart TD
 - [Fall Guys has 6 problems（TechRaptor。観戦の相手を選び直す不満）](https://techraptor.net/gaming/opinions/fall-guys-has-6-problems)
 - [Fall Guys: playing with friends（Epic Games のヘルプ）](https://help.epicgames.com/help/en-US/c-Category_FallGuys/c-Trending_0/how-do-i-play-fall-guys-with-friends-a000085440)
 - [Roblox In This World guide（allthings.how。Get Ready と命令ごとの制限時間）](https://allthings.how/roblox-in-this-world-guide-every-world-and-how-to-survive-it/)
+
+- [Polytrack（すぐやり直せることと自己ベストとの差）](https://sortthecourtgame-online.pages.dev/games/polytrack)
+- [Split Times（Openplanet。チェックポイントの差を 青・赤・灰色で）](https://openplanet.dev/plugin/splittimes)
+- [Split Deltas（Openplanet）](https://openplanet.dev/plugin/splitdeltas)
+- [Best Checkpoints（Openplanet）](https://openplanet.dev/plugin/bestcheckpoints)
+- [How Celeste was designed with speedrunning in mind（USgamer）](https://www.usgamer.net/articles/how-celeste-was-designed-with-speedrunning-in-mind)
+- [In-game timer and load removal（speedrun.com）](https://www.speedrun.com/post/zslbd)
+- [Time Trial（TV Tropes）](https://tvtropes.org/pmwiki/pmwiki.php/Main/TimeTrial)
+- [Racing Ghost（TV Tropes）](https://tvtropes.org/pmwiki/pmwiki.php/Main/RacingGhost)
 
 ## 8. 確認の手順
 
@@ -529,3 +587,21 @@ flowchart TD
 7. RULES の CUSTOM で GAME を MISSION にし、MISSION POINTS・MISSION TIME・SHORTEN EVERY（OFF も）・MISSION MIN TIME を変えると、その値で
    試合が進むか。RULES のページが下までスクロールするか。ネットワーク対戦で、ホストが待機所の RULES で MISSION を選ぶと全員がミッションの試合になるか。
 8. チーム対戦で、最後に残ったチームの全員に 1 ポイントが入るか。
+
+### 8.8 タイムアタック（T10-8）
+
+1. メインメニューの SINGLE を開くと、VS CPU の下に TIME ATTACK（ストップウォッチの絵。選ぶと針が回る）が出るか。TIME ATTACK → キャラクター選択 →
+   ステージ選択と進み（CPU の強さは出ない）、ステージ選択の案内に「自己ベスト  -:--.--」（記録があればその時間）が出るか。
+2. 試合が 1 人で始まり、拠点・ホットエリア・100 枚のコインが出ないか。タイマーが「TIME 0:00.00」から百分の一秒で増え、バーが残りのコインで
+   短くなるか。タイマーの下の札に「0 / 総数」と自己ベストが出るか。カウントダウンの間、下に「Backspace ／ 一時停止の RETRY: やり直す」が出るか。
+3. コインを拾うと数が増え、拾った所にコインが出直さないか。25%・50%・75% に届いたとき、札の下に「25%  0:12.30」（2 回目からは「-0.42」の青か
+   「+1.10」の赤）が出て短い音が鳴るか。残り 5 枚から画面の外のコインに「COIN」の札、最後の 1 枚は「ラスト」で光るか。
+4. 全部集めると帯に「CLEAR!」と時間、2 秒ほどで結果（時間・NEW RECORD! の虹色と音・区切りごとの時間と差）と、RETRY・CHARACTER SELECT・
+   MAIN MENU が出るか。
+5. RETRY ですぐやり直し、カウントダウンが短く（ON YOUR MARKS から）なるか。札の自己ベストが今の記録になるか。遅い記録では結果が
+   「BEST … (+…)」になり、自己ベストが変わらないか。試合中の Backspace と一時停止の RETRY でも、すぐやり直せるか。
+6. 落ちて撃破されたとき、復帰を待つ間も時間が進むか。
+7. CHARACTER SELECT でタイムアタックのキャラクター選択へ戻り、別のキャラクターでは別の自己ベスト（初めは -:--.--）になるか。戻る操作で
+   SINGLE のページの TIME ATTACK に戻るか。
+8. ゲームを終えてもう一度起動しても、ステージ選択の自己ベストが残っているか（プロフィールのファイル）。
+

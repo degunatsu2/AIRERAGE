@@ -403,6 +403,29 @@ namespace Airerage.Runtime.UI
             }
         }
 
+        // カーソルのステージの一言（タイムアタックの自己ベスト。docs/23 T10-8）。隠すと外れる。
+        private Func<StageDefinition, string> _stageNote;
+
+        /// <summary>
+        /// 次に出す間、カーソルのステージの一言を案内の所に出す（note はステージから文を作る。null なら出さない。RANDOM では出さない）。
+        /// ネットワーク対戦とオプションの RANDOM STAGES では使わない。隠すと外れる。
+        /// </summary>
+        public void SetStageNote(Func<StageDefinition, string> note)
+        {
+            _stageNote = note;
+        }
+
+        /// <summary>今の案内の文（テスト用）。</summary>
+        public string NoteText => _note != null ? _note.text : string.Empty;
+
+        private void RefreshStageNote()
+        {
+            if (_stageNote != null && !NetworkMode && !PoolMode)
+            {
+                SetNote(Highlighted != null && !RandomHighlighted ? _stageNote(Highlighted) : string.Empty);
+            }
+        }
+
         /// <summary>ネットワーク対戦（選べない人）: ホストのカーソルを index に出す。</summary>
         public void ShowRemoteCursor(int index)
         {
@@ -436,11 +459,13 @@ namespace Airerage.Runtime.UI
                     : readOnly ? Loc.T("THE HOST IS CHOOSING THE STAGE", "ホストがステージを選んでいます")
                     : Loc.T("YOU CHOOSE THE STAGE FOR EVERYONE", "全員のステージを選んでください");
             }
+            RefreshStageNote();
             _selectAtFrame = Time.frameCount + 1;
         }
 
         public void Hide()
         {
+            _stageNote = null;
             _selectAtFrame = -1;
             _rouletteStep = -1;
             PoolMode = false;
@@ -587,6 +612,7 @@ namespace Airerage.Runtime.UI
                 }
                 TintDescriptionPlate(MenuAccents.Random);
                 ShowDescription(RandomDescription, RandomDescriptionJa);
+                RefreshStageNote();
                 return;
             }
             if (_heading != null)
@@ -595,6 +621,7 @@ namespace Airerage.Runtime.UI
             }
             TintDescriptionPlate(new Color(stage.Color.r, stage.Color.g, stage.Color.b, 1f));
             ShowDescription(stage.Description, stage.DescriptionJa);
+            RefreshStageNote();
         }
     }
 }

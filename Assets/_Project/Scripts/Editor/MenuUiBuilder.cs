@@ -557,12 +557,13 @@ namespace Airerage.Editor
         /// </summary>
         public static ResultsMenu CreateResultsMenu(MonoBehaviour controls, MatchHud hud, InputActionAsset inputActions)
         {
-            // 結果を出している間に止める、試合中の表示（画面に描く表示。結果の表 MatchHud と、版の表示は残す）。
+            // 結果を出している間に止める、試合中の表示（画面に描く表示。結果の表 MatchHud と、タイムアタックの結果 TimeAttackHud と、
+            // 版の表示は残す）。
             var huds = new System.Collections.Generic.List<Object>();
             foreach (MonoBehaviour behaviour in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
             {
                 System.Type type = behaviour.GetType();
-                if (type.Namespace == typeof(MatchHud).Namespace && type != typeof(MatchHud)
+                if (type.Namespace == typeof(MatchHud).Namespace && type != typeof(MatchHud) && type != typeof(TimeAttackHud)
                     && type.GetMethod("OnGUI", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public) != null)
                 {
                     huds.Add(behaviour);

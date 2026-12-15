@@ -31,6 +31,7 @@ namespace Airerage.Runtime.UI
     /// - SINGLE（docs/16 T7-2。D-72【仮】）→ キャラクター選択（トレーニングと同じ 1 人の画面）→ CPU の強さ（CpuLevelScreen）→ ステージ選択 →
     ///   自分＋CPU 3 体のローカル対戦（CPU のキャラクターはランダム。なるべく自分と違うキャラクター）。自分はキーボード＋マウスとどの
     ///   ゲームパッドでも操作できる。
+    /// - SINGLE の下の TIME ATTACK（docs/23 T10-8）→ キャラクター選択 → ステージ選択（説明に自己ベスト）→ 1 人のタイムアタック。
     /// 画面の移り変わりは App のシーンの GameFlow に頼む（App のシーンから始めないと、試合へは移らない）。
     /// 流す曲（Music）は出している画面で決まる: キャラクター選択・CPU の強さ・ステージ選択は選択の曲、ほかはタイトルの曲（docs/18 6 章）。
     /// </summary>
@@ -74,6 +75,7 @@ namespace Airerage.Runtime.UI
             Training,
             Local,
             Single,
+            TimeAttack,
         }
 
         private PlayMode _mode;
@@ -298,14 +300,16 @@ namespace Airerage.Runtime.UI
             {
                 // ネットワーク対戦のキャラクター選択の「戻る」は、ネットワーク対戦のメニューが受け持つ。
                 // メインメニューへ戻るときも、入ってきたときと同じ斜めの札（「MAIN MENU」、水色、逆向き。2026-11-07）。
-                if (_characterSelect.Mode == CharacterSelectScreen.SelectMode.Single && _mode == PlayMode.Single && UsesPage(_singleMenu))
+                bool singlePage = _mode == PlayMode.Single || _mode == PlayMode.TimeAttack;
+                if (_characterSelect.Mode == CharacterSelectScreen.SelectMode.Single && singlePage && UsesPage(_singleMenu))
                 {
-                    // SINGLE の下のページから来たときは、そのページの VS CPU へ戻る（docs/23 T10-2）。
-                    Go(TransitionKind.SlantCascade, -1, null, () => ShowPage(_singleMenu, SubMenuScreen.VsCpu), SingleLabel);
+                    // SINGLE の下のページから来たときは、そのページの VS CPU ／ TIME ATTACK へ戻る（docs/23 T10-2）。
+                    string key = _mode == PlayMode.TimeAttack ? SubMenuScreen.TimeAttack : SubMenuScreen.VsCpu;
+                    Go(TransitionKind.SlantCascade, -1, null, () => ShowPage(_singleMenu, key), SingleLabel);
                 }
                 else if (_characterSelect.Mode == CharacterSelectScreen.SelectMode.Single)
                 {
-                    Go(TransitionKind.SlantCascade, -1, null, () => ShowMain(_mode == PlayMode.Single ? _single : _training), MainMenuLabel);
+                    Go(TransitionKind.SlantCascade, -1, null, () => ShowMain(singlePage ? _single : _training), MainMenuLabel);
                 }
                 else if (_characterSelect.Mode == CharacterSelectScreen.SelectMode.Local)
                 {
@@ -328,6 +332,10 @@ namespace Airerage.Runtime.UI
                         break;
                     case PlayMode.Single:
                         flow.StartLocal(stage, SinglePlayers(PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0)), true, single: true);
+                        break;
+                    case PlayMode.TimeAttack:
+                        flow.StartLocal(stage, TimeAttackPlayers(PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0)), false,
+                            timeAttack: true);
                         break;
                     default:
                         flow.StartTraining(stage);
@@ -378,6 +386,13 @@ namespace Airerage.Runtime.UI
                 HideAll();
                 _flow?.MarkTitlePassed();
                 Online.Open();
+            }
+            else if (selectReturn && _flow.LocalTimeAttack)
+            {
+                // タイムアタックの結果の「キャラクター選択へ」（docs/23 T10-8）。
+                _flow.MarkTitlePassed();
+                _mode = PlayMode.TimeAttack;
+                ShowCharacterSelect();
             }
             else if (selectReturn && _flow.LocalSingle)
             {
@@ -513,6 +528,9 @@ namespace Airerage.Runtime.UI
                 case SubMenuScreen.VsCpu:
                     StartVsCpu(_singleMenu.Option(key));
                     break;
+                case SubMenuScreen.TimeAttack:
+                    StartTimeAttack(_singleMenu.Option(key));
+                    break;
                 default:
                     Debug.LogError($"{name}: SINGLE の下の項目 {key} の行き先がありません", this);
                     break;
@@ -539,6 +557,16 @@ namespace Airerage.Runtime.UI
             Go(TransitionKind.SlantCascade, 1, origin, () =>
             {
                 _mode = PlayMode.Single;
+                ShowCharacterSelect();
+            }, CharacterSelectLabel);
+        }
+
+        // タイムアタック（docs/23 T10-8）を始める: キャラクター選択へ。origin は決定した項目。
+        private void StartTimeAttack(MenuOption origin)
+        {
+            Go(TransitionKind.SlantCascade, 1, origin, () =>
+            {
+                _mode = PlayMode.TimeAttack;
                 ShowCharacterSelect();
             }, CharacterSelectLabel);
         }
@@ -597,6 +625,7 @@ namespace Airerage.Runtime.UI
                     case PlayMode.Local:
                         return _local.Accent;
                     case PlayMode.Single:
+                    case PlayMode.TimeAttack:
                         return _single.Accent;
                     default:
                         return _training.Accent;
@@ -663,17 +692,7 @@ namespace Airerage.Runtime.UI
         /// </summary>
         public List<LocalPlayerSetup> SinglePlayers(int character)
         {
-            var devices = new List<InputDevice>();
-            if (Keyboard.current != null)
-            {
-                devices.Add(Keyboard.current);
-            }
-            if (Mouse.current != null)
-            {
-                devices.Add(Mouse.current);
-            }
-            devices.AddRange(Gamepad.all);
-            var players = new List<LocalPlayerSetup> { new LocalPlayerSetup(devices.ToArray(), "KEYBOARD / GAMEPAD", character) };
+            List<LocalPlayerSetup> players = TimeAttackPlayers(character);
             int count = Math.Max(1, _characterSelect.Count);
             var pool = new List<int>();
             for (int i = 0; i < count; i++)
@@ -696,11 +715,47 @@ namespace Airerage.Runtime.UI
             return players;
         }
 
+        /// <summary>
+        /// タイムアタックの参加者（docs/23 T10-8。シングルモードの自分と同じ）: 自分だけ（キーボード＋マウスとすべてのゲームパッド。キャラクター
+        /// character）。
+        /// </summary>
+        public List<LocalPlayerSetup> TimeAttackPlayers(int character)
+        {
+            var devices = new List<InputDevice>();
+            if (Keyboard.current != null)
+            {
+                devices.Add(Keyboard.current);
+            }
+            if (Mouse.current != null)
+            {
+                devices.Add(Mouse.current);
+            }
+            devices.AddRange(Gamepad.all);
+            return new List<LocalPlayerSetup> { new LocalPlayerSetup(devices.ToArray(), "KEYBOARD / GAMEPAD", character) };
+        }
+
         private void ShowStageSelect()
         {
             HideAll();
             _stageSelect.SetAccent(ModeAccent);
+            // タイムアタックは、説明の下に選んだキャラクターの自己ベスト（docs/23 T10-8）。
+            _stageSelect.SetStageNote(_mode == PlayMode.TimeAttack ? TimeAttackNote : (Func<StageDefinition, string>)null);
             _stageSelect.Show();
+        }
+
+        // ステージ stage の、今のキャラクターのタイムアタックの自己ベストの文。
+        private string TimeAttackNote(StageDefinition stage)
+        {
+            if (stage == null)
+            {
+                return string.Empty;
+            }
+            CharacterConfigAsset character = _characterSelect.CharacterAt(PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0));
+            // カーソルを動かすたびに読む（小さなファイル。試合の後に更新した記録をそのまま出す）。
+            Airerage.Runtime.Profile.PlayerProfile profile = Airerage.Runtime.Profile.ProfileStore.Default.Load();
+            Airerage.Runtime.Profile.TimeAttackRecord best = character != null ? profile.BestTime(stage.SceneName, character.name) : null;
+            string time = best != null ? Airerage.Runtime.Profile.TimeAttackRecord.Format(best.Ticks) : "-:--.--";
+            return Airerage.Runtime.Settings.Loc.T($"BEST  {time}", $"自己ベスト  {time}");
         }
 
         private void HideAll()

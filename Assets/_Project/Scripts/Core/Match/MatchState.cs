@@ -49,10 +49,14 @@ namespace Airerage.Core.Match
         /// <summary>直前の判定で、残っていた全員が失敗した（だれも脱落しない。D-108）。</summary>
         public bool MissionAllFailed;
 
+        /// <summary>タイムアタック（M-4。TimeAttackRules）: ステージのコインを全部拾ったティック（まだなら -1）。クリアの時間はここから決まる。</summary>
+        public int ClearTick;
+
         /// <summary>始まったときの状態（どれもまだない）。</summary>
         public static MatchState None => new MatchState
         {
             OvertimeStartTick = -1, EndTick = -1, Winner = -1, HotFruitTaken = -1, MissionSerial = -1, MissionNextTick = -1, RoundWinner = -1,
+            ClearTick = -1,
         };
 
         /// <summary>ミッションを判定した後で、次を待っているか。</summary>
@@ -67,7 +71,7 @@ namespace Airerage.Core.Match
                 && HotFruitTaken == other.HotFruitTaken && MissionSerial == other.MissionSerial && MissionKind == other.MissionKind
                 && MissionStartTick == other.MissionStartTick && MissionLimitTicks == other.MissionLimitTicks
                 && MissionNextTick == other.MissionNextTick && MissionRound == other.MissionRound && MissionInRound == other.MissionInRound
-                && RoundWinner == other.RoundWinner && MissionAllFailed == other.MissionAllFailed;
+                && RoundWinner == other.RoundWinner && MissionAllFailed == other.MissionAllFailed && ClearTick == other.ClearTick;
         }
 
         public override bool Equals(object obj)
@@ -79,7 +83,7 @@ namespace Airerage.Core.Match
         {
             return HashCode.Combine(HashCode.Combine(OvertimeStartTick, EndTick, Winner, HotFruitTaken),
                 HashCode.Combine(MissionSerial, MissionKind, MissionStartTick, MissionLimitTicks, MissionNextTick, MissionRound, MissionInRound),
-                HashCode.Combine(RoundWinner, MissionAllFailed));
+                HashCode.Combine(RoundWinner, MissionAllFailed, ClearTick));
         }
 
         public override string ToString()
@@ -87,7 +91,8 @@ namespace Airerage.Core.Match
             return $"overtime={OvertimeStartTick} end={EndTick} winner={Winner} fruit={HotFruitTaken}"
                 + (MissionSerial >= 0
                     ? $" mission#{MissionSerial}={MissionKind}@{MissionStartTick}+{MissionLimitTicks} next={MissionNextTick} round={MissionRound}.{MissionInRound} roundWinner={RoundWinner}{(MissionAllFailed ? " allFailed" : "")}"
-                    : string.Empty);
+                    : string.Empty)
+                + (ClearTick >= 0 ? $" clear={ClearTick}" : string.Empty);
         }
     }
 

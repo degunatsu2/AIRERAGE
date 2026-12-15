@@ -89,6 +89,11 @@ namespace Airerage.Runtime.UI
             _flow = FindFirstObjectByType<GameFlow>();
             _menu.gameObject.SetActive(_flow != null);
             _reset.gameObject.SetActive(_target.CanResetPosition);
+            if (_runner is ITimeAttackFeed timeAttack && timeAttack.TimeAttack != null)
+            {
+                // タイムアタック（docs/23 T10-8）: 出現位置に戻すのではなく、やり直す（Backspace と同じ）。
+                _reset.SetLabel("RETRY");
+            }
         }
 
         private void OnEnable()

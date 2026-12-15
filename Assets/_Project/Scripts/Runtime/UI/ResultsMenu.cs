@@ -181,7 +181,7 @@ namespace Airerage.Runtime.UI
                 return MenuAccents.Network;
             }
             Airerage.Runtime.Flow.GameFlow flow = FindFirstObjectByType<Airerage.Runtime.Flow.GameFlow>();
-            return flow != null && flow.LocalSingle ? MenuAccents.Single : MenuAccents.Local;
+            return flow != null && (flow.LocalSingle || flow.LocalTimeAttack) ? MenuAccents.Single : MenuAccents.Local;
         }
 
         /// <summary>結果の案内の文字の色（テスト用）。</summary>
@@ -206,6 +206,9 @@ namespace Airerage.Runtime.UI
             _canReturn = !_target.CanReturnToCharacterSelect;
             _canBack = !CanBack;
             _menu.SetLabel(_target.HasRoom ? "BACK ROOM" : "MAIN MENU");
+            // タイムアタック（docs/23 T10-8）は再戦ではなくやり直し。
+            bool timeAttack = _target is Airerage.Runtime.Simulation.ITimeAttackFeed feed && feed.TimeAttack != null;
+            _rematch.SetLabel(timeAttack ? "RETRY" : "REMATCH");
             // 案内の文字は、遊んでいるモードのイメージカラー（以前は水色。2026-11-08 のユーザーの要望）。
             AccentTint.Apply(_panel.transform, ModeAccent());
             if (_exit != null)

@@ -253,6 +253,12 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
+            // タイムアタック（M-4。docs/23 T10-8）の表示（タイムアタックのときだけ描く）。
+            var timeAttack = new GameObject("TimeAttackHud").AddComponent<TimeAttackHud>();
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_source", runner);
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_matchHud", matchHud);
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_guides", guides);
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_audio", audio);
             MenuUiBuilder.CreatePauseMenu(runner, inputActions);
             MenuUiBuilder.CreateResultsMenu(runner, matchHud, inputActions);
             Save(scene, LocalScenePath);
@@ -505,6 +511,9 @@ namespace Airerage.Editor
         {
             new SubMenuEntry(SubMenuScreen.VsCpu, "VS CPU", MenuIcon.Shape.Robot, "VS 3 CPUs", "CPU3体と対戦",
                 "Battle 3 CPUs. Four difficulty levels.", "CPU3体と対戦する。強さは4段階。"),
+            new SubMenuEntry(SubMenuScreen.TimeAttack, "TIME ATTACK", MenuIcon.Shape.Stopwatch, "BEAT THE CLOCK", "全コイン回収",
+                "Collect every coin on the stage as fast as you can. Your best time is saved.",
+                "ステージのコインをすべて集めるまでの時間を競う。自己ベストを記録する。"),
         };
 
         private static readonly SubMenuEntry[] NetworkEntries =

@@ -503,6 +503,8 @@ namespace Airerage.Core.Simulation
             // ミッションサバイバル（M-10）: コインの増減が全部済んだ後に、ミッションの達成・失敗・脱落・ポイントを決める。
             MissionRules.Step(ref _match, _states, _tickConfigs, _spawns, _hits.LastHits, Bounds, BankSpots, Rules, Tick,
                 phase == MatchPhase.Playing);
+            // タイムアタック（M-4）: ステージのコインを全部拾ったらクリア。
+            TimeAttackRules.Step(ref _match, Coins.Field, CoinSpawns, Rules, Tick, phase == MatchPhase.Playing);
             StagePlatforms.UpdateDoors(_platforms, _stage, _states, _tickConfigs, Tick);
             if (phase == MatchPhase.Playing && Rules.HasTimeLimit && Tick == Rules.CountdownTicks + Rules.DurationTicks)
             {

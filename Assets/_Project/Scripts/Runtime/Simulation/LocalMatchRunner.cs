@@ -29,9 +29,13 @@ namespace Airerage.Runtime.Simulation
     /// - 結果の REMATCH で同じ人で始め直し、CHARACTER SELECT で同じ人のままキャラクター選択へ、MAIN MENU でメニューへ（IMatchControls。
     ///   結果の画面は ResultsMenu。docs/15 T6-8）。Esc・Start で一時停止（IPauseTarget）。
     /// - シングルモード（docs/16 T7-2）: CPU の人（LocalPlayerSetup.IsCpu）は、CpuPlayer が入力を作る（機器は読まない。照準の表示と技の札は出さない）。
+    /// - タイムアタック（M-4。docs/23 T10-8）: 1 人で、ステージのコインを全部集めるまでの時間を競う（Core の TimeAttackRules）。ルールは決まった
+    ///   もの（オプションの RULES・ITEMS は当てない。記録を比べられるように）で、拠点は置かない。Backspace と一時停止の RETRY ですぐやり直す
+    ///   （2 回目からはカウントダウンを短く）。クリアしたら記録をプロフィールに保存する（ステージとキャラクターの組ごとの自己ベスト）。
     /// ステージの地形・範囲・ギミック・コインの出現地点・拠点・出現位置は、読み込んだステージのシーンから探す（D-66）。
     /// </summary>
-    public sealed class LocalMatchRunner : MonoBehaviour, ISimulationFeed, IMatchControls, IPauseTarget, ICpuRoster, ILocalAimSource, ILocalItemMenu
+    public sealed class LocalMatchRunner : MonoBehaviour, ISimulationFeed, IMatchControls, IPauseTarget, ICpuRoster, ILocalAimSource, ILocalItemMenu,
+        ITimeAttackFeed
     {
         /// <summary>試合に出られる人数（人は機器ごとに 4 人まで、残りは CPU。チーム対戦で 8 人まで。docs/19 T9-6・D-85）。</summary>
         public const int MaxPlayers = 8;
@@ -54,6 +58,8 @@ namespace Airerage.Runtime.Simulation
         [SerializeField] private Color[] _playerColors = new Color[0];
         [Tooltip("試合のルール（すべて【仮】。docs/12）。参加の画面で時間の制限を外すと、制限だけをなくす")]
         [SerializeField] private MatchRules _match = new MatchRules();
+        [Tooltip("タイムアタックをやり直したときのカウントダウン（ティック。初めの挑戦はいつもの始まりの演出。【仮】。docs/23 T10-8）")]
+        [SerializeField] private int _timeAttackRetryCountdownTicks = 150;
 
         private readonly List<LocalPlayerSetup> _players = new List<LocalPlayerSetup>();
         private readonly List<InputActionAsset> _assets = new List<InputActionAsset>();
@@ -74,6 +80,13 @@ namespace Airerage.Runtime.Simulation
         private readonly JackpotPickupWatch _jackpotWatch = new JackpotPickupWatch();
         private GameFlow _flow;
         private bool _timed = true;
+        // タイムアタック（docs/23 T10-8）: 今の挑戦、何回目か、記録の鍵（ステージ・キャラクター）、自己ベスト。
+        private bool _timeAttack;
+        private int _attempt;
+        private TimeAttackRun _run;
+        private string _stageKey = string.Empty;
+        private Airerage.Runtime.Profile.TimeAttackRecord _best;
+        private Airerage.Runtime.Profile.ProfileStore _records;
         private float _accumulator;
         private bool _inputBlocked;
 
@@ -86,8 +99,22 @@ namespace Airerage.Runtime.Simulation
         /// <summary>シミュレーションの速さの倍率（1 = 等速、0 = 一時停止。IPauseTarget）。</summary>
         public float SpeedScale { get; set; } = 1f;
 
-        /// <summary>対戦なので、一時停止のメニューに RESET POSITION は出さない（IPauseTarget）。</summary>
-        public bool CanResetPosition => false;
+        /// <summary>対戦なので、一時停止のメニューに RESET POSITION は出さない。タイムアタックは RETRY（やり直し）として出す（IPauseTarget）。</summary>
+        public bool CanResetPosition => _timeAttack;
+
+        /// <summary>今のタイムアタックの挑戦（タイムアタックでなければ null。ITimeAttackFeed）。</summary>
+        public TimeAttackRun TimeAttack => _timeAttack ? _run : null;
+
+        /// <summary>タイムアタックの記録を保存する所（初めは ProfileStore.Default。テストで一時的なフォルダにする）。</summary>
+        public Airerage.Runtime.Profile.ProfileStore RecordStore
+        {
+            get => _records ?? (_records = Airerage.Runtime.Profile.ProfileStore.Default);
+            set
+            {
+                _records = value;
+                _best = _timeAttack ? LoadBest() : null;
+            }
+        }
 
         /// <summary>ゲームの入力を止めるか（一時停止のメニューを開いている間。IPauseTarget）。</summary>
         public bool InputBlocked
@@ -227,6 +254,8 @@ namespace Airerage.Runtime.Simulation
             {
                 _players.AddRange(_flow.LocalPlayers);
                 _timed = _flow.LocalTimed;
+                _timeAttack = _flow.LocalTimeAttack;
+                _stageKey = _flow.TargetStage != null ? _flow.TargetStage.SceneName : string.Empty;
             }
             else
             {
@@ -236,6 +265,19 @@ namespace Airerage.Runtime.Simulation
             {
                 _players.RemoveRange(MaxPlayers, _players.Count - MaxPlayers);
             }
+            if (_timeAttack)
+            {
+                // タイムアタックは 1 人（CPU は入れない）。
+                _players.RemoveAll(player => player.IsCpu);
+                if (_players.Count > 1)
+                {
+                    _players.RemoveRange(1, _players.Count - 1);
+                }
+                if (string.IsNullOrEmpty(_stageKey))
+                {
+                    _stageKey = gameObject.scene.name;
+                }
+            }
             foreach (LocalPlayerSetup player in _players)
             {
                 player.Character = _roster.Clamp(player.Character);
@@ -244,6 +286,10 @@ namespace Airerage.Runtime.Simulation
                 asset.devices = player.Devices;
                 _assets.Add(asset);
                 _inputs.Add(new InputSystemAdapter(asset));
+            }
+            if (_timeAttack && _players.Count > 0)
+            {
+                _best = LoadBest();
             }
             StartMatch();
         }
@@ -353,9 +399,36 @@ namespace Airerage.Runtime.Simulation
 #endif
         }
 
-        /// <summary>何もしない（対戦では出現位置に戻さない。IPauseTarget）。</summary>
+        /// <summary>
+        /// タイムアタックはやり直す（一時停止の RETRY。Backspace と同じ）。対戦では何もしない（出現位置に戻さない。IPauseTarget）。
+        /// </summary>
         public void ResetPlayer()
         {
+            if (_timeAttack)
+            {
+                Restart();
+            }
+        }
+
+        // タイムアタックの記録のキャラクターの鍵（アセットの名前）。
+        private string CharacterKey => _players.Count > 0 ? _roster.Get(_players[0].Character).name : string.Empty;
+
+        private Airerage.Runtime.Profile.TimeAttackRecord LoadBest()
+        {
+            return RecordStore.Load().BestTime(_stageKey, CharacterKey);
+        }
+
+        // クリアした挑戦を保存する（自己ベストの更新は PlayerProfile.RecordTimeAttack が決める）。
+        private void SaveRun()
+        {
+            Airerage.Runtime.Profile.TimeAttackRecord record = _run.ToRecord(_stageKey, CharacterKey, BuildFingerprint.Value, DateTime.UtcNow);
+            bool newRecord = false;
+            RecordStore.Update(profile => newRecord = profile.RecordTimeAttack(record));
+            _run.MarkSaved(newRecord);
+            if (newRecord)
+            {
+                _best = record;
+            }
         }
 
         // 新しい試合のワールドを作る（試合ごとに乱数の種を変える。100 枚のコインの場所など）。
@@ -367,13 +440,32 @@ namespace Airerage.Runtime.Simulation
                 rules.DurationTicks = 0;
             }
             rules.Seed = Environment.TickCount;
-            // 試合のルール（カスタムルール・ステージの危険。docs/23_quality_up_plan.md 6.5）はオプションの RULES のプリセット
-            // （STANDARD なら何もしない）。
-            Airerage.Runtime.Settings.RuleSettings.Load().ApplyTo(rules);
-            // アイテムのモードはオプションの ITEMS で決める（ユーザーの要望、2026-11-05。docs/20_item_plan.md）。
             Airerage.Runtime.Settings.ItemSettings items = Airerage.Runtime.Settings.ItemSettings.Load();
-            items.ApplyTo(rules);
-            _world = new SimWorld(_terrain, _bounds, _zones, rules, _coinSpawns, _bankSpots, _platforms, _traps);
+            if (_timeAttack)
+            {
+                // タイムアタック（docs/23 T10-8）: 決まったルール（オプションの RULES・ITEMS は当てない。アイテムなし・ステージの危険あり）。
+                // 時間の制限はない（ホットエリア・100 枚のコインも出ない）。WANTED は出さない（集めたコインを持ち歩くのが前提）。
+                rules.Game = MatchGame.TimeAttack;
+                rules.DurationTicks = 0;
+                rules.WantedHeldCoins = int.MaxValue;
+                if (_attempt > 0)
+                {
+                    rules.CountdownTicks = Mathf.Max(1, _timeAttackRetryCountdownTicks);
+                }
+                _attempt++;
+            }
+            else
+            {
+                // 試合のルール（カスタムルール・ステージの危険。docs/23_quality_up_plan.md 6.5）はオプションの RULES のプリセット
+                // （STANDARD なら何もしない）。
+                Airerage.Runtime.Settings.RuleSettings.Load().ApplyTo(rules);
+                // アイテムのモードはオプションの ITEMS で決める（ユーザーの要望、2026-11-05。docs/20_item_plan.md）。
+                items.ApplyTo(rules);
+            }
+            // タイムアタックには拠点を置かない。
+            List<BankSpot> bankSpots = _timeAttack ? new List<BankSpot>() : _bankSpots;
+            _world = new SimWorld(_terrain, _bounds, _zones, rules, _coinSpawns, bankSpots, _platforms, _traps);
+            _run = _timeAttack ? new TimeAttackRun(_attempt, TimeAttackRules.TotalSpots(_coinSpawns), _best) : null;
             // ステージの危険を切った試合は、入れなかった危険の見た目と音も隠す（docs/23 6.5）。
             Airerage.Runtime.Presentation.StageHazardVisibility.Apply(rules.StageHazards);
             int count = _players.Count;
@@ -448,6 +540,12 @@ namespace Airerage.Runtime.Simulation
                 _inputs[p].UpdateTargeting(_world.GetState(p), IsCpu(p) ? null : _world.GetConfig(p), _world.Bounds);
                 _inputs[p].Poll(_camera, _world.GetConfig(p).Wire.AimDeadzone);
             }
+            if (_timeAttack && !_inputBlocked && SpeedScale > 0f && _inputs.Count > 0 && _inputs[0].ResetRequested)
+            {
+                // Backspace（位置のリセットのキー）ですぐやり直す（タイムアタック。docs/23 T10-8）。やり直す前に押したボタンは持ち越さない。
+                _inputs[0].SuppressHeld();
+                Restart();
+            }
             _accumulator += Time.deltaTime * SpeedScale;
             int ticks = 0;
             while (_accumulator >= SimTime.DeltaTime && ticks < MaxTicksPerFrame)
@@ -476,6 +574,14 @@ namespace Airerage.Runtime.Simulation
                 }
             }
             _world.Step(_tickInputs);
+            if (_run != null)
+            {
+                _run.Observe(_world);
+                if (_run.Cleared && !_run.Saved)
+                {
+                    SaveRun();
+                }
+            }
             Ticked?.Invoke();
         }
 

@@ -16,6 +16,9 @@ namespace Airerage.Runtime.UI
         /// <summary>SINGLE の下: CPU と対戦（今のシングルモード）。</summary>
         public const string VsCpu = "VS_CPU";
 
+        /// <summary>SINGLE の下: タイムアタック（1 人でステージのコインを全部集めるまでの時間。docs/23 T10-8）。</summary>
+        public const string TimeAttack = "TIME_ATTACK";
+
         /// <summary>NETWORK の下: 参加コード・LAN の接続の画面（今のネットワーク対戦のメニュー）。</summary>
         public const string OnlineMatch = "ONLINE_MATCH";
 

@@ -98,6 +98,11 @@ namespace Airerage.Core.Simulation
                 hash = Mix(hash, match.RoundWinner);
                 hash = Mix(hash, match.MissionAllFailed ? 1 : 0);
             }
+            if (match.ClearTick >= 0)
+            {
+                // タイムアタックのクリア（M-4。クリアしていない試合では足さない）。
+                hash = Mix(hash, match.ClearTick);
+            }
             if (stage != null)
             {
                 // 扉の開き具合・荷役の網の伸び具合と、仕掛けの触れた時刻（扉と仕掛けのないステージでは何も足さない）。

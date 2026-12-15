@@ -47,11 +47,17 @@ namespace Airerage.PlayMode.Tests
                 yield return null;
                 Assert.That(menu.Single.Button.interactable, Is.True, "SINGLE を選べない");
 
-                // SINGLE → キャラクター選択（1 人の画面）。決定で CPU の強さ。
+                // SINGLE → 下のページ（VS CPU・TIME ATTACK。docs/23 T10-2・T10-8）→ VS CPU → キャラクター選択（1 人の画面）。決定で CPU の強さ。
                 menu.Single.Button.onClick.Invoke();
                 yield return null;
                 yield return null;
-                Assert.That(menu.ShowingCharacterSelect, Is.True, "SINGLE でキャラクター選択を出さない");
+                Assert.That(menu.SingleMenu.IsShowing, Is.True, "SINGLE で下のページを出さない");
+                Assert.That(menu.SingleMenu.Option(SubMenuScreen.VsCpu), Is.Not.Null, "SINGLE の下に VS CPU がない");
+                Assert.That(menu.SingleMenu.Option(SubMenuScreen.TimeAttack), Is.Not.Null, "SINGLE の下に TIME ATTACK がない");
+                menu.SingleMenu.Option(SubMenuScreen.VsCpu).Button.onClick.Invoke();
+                yield return null;
+                yield return null;
+                Assert.That(menu.ShowingCharacterSelect, Is.True, "VS CPU でキャラクター選択を出さない");
                 Assert.That(menu.CharacterSelect.Mode, Is.EqualTo(CharacterSelectScreen.SelectMode.Single));
                 yield return Tap(keyboard, Key.Enter);
                 // 決定の演出（D-89）を見せてから進む。

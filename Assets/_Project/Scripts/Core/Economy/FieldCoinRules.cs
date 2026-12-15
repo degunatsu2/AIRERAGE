@@ -157,8 +157,8 @@ namespace Airerage.Core.Economy
                     states[picker] = state;
                     if (coin.Source >= 0)
                     {
-                        // 拾われたときから、次に出るまでを数える。
-                        ledger.Field.SetSpawnReady(coin.Source, tick + rules.CoinSpawnIntervalTicks);
+                        // 拾われたときから、次に出るまでを数える。タイムアタック（M-4）では出直さない（拾った地点の印。TimeAttackRules）。
+                        ledger.Field.SetSpawnReady(coin.Source, rules.IsTimeAttack ? Never : tick + rules.CoinSpawnIntervalTicks);
                     }
                     if (rules.CoinChain && IsStageCoin(coin, spawns))
                     {

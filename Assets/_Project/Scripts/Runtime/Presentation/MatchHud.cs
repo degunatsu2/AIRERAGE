@@ -219,6 +219,11 @@ namespace Airerage.Runtime.Presentation
                         TimerDigits = rules.MissionStartSeconds.ToString();
                         TimerText = TimerDigits;
                     }
+                    else if (rules.IsTimeAttack)
+                    {
+                        // タイムアタック（M-4。docs/23 T10-8）: 始まるまでは 0。
+                        UpdateTimeAttackTimer(rules, match, tick);
+                    }
                     else if (rules.HasTimeLimit)
                     {
                         // 試合中の表示と一緒にタイマーも出す（始まるまでは試合の長さのまま）。
@@ -242,6 +247,10 @@ namespace Airerage.Runtime.Presentation
                     if (rules.IsMissions)
                     {
                         UpdateMissionTimer(match, tick);
+                    }
+                    else if (rules.IsTimeAttack)
+                    {
+                        UpdateTimeAttackTimer(rules, match, tick);
                     }
                     else if (rules.HasTimeLimit)
                     {
@@ -285,7 +294,19 @@ namespace Airerage.Runtime.Presentation
                     TimerText = rules.IsMissions ? "0" : "0:00";
                     TimerLabel = rules.IsMissions ? "MISSION" : "TIME";
                     TimerDigits = TimerText;
-                    if (Time.time - _finishAt < _finishSeconds)
+                    if (rules.IsTimeAttack)
+                    {
+                        // タイムアタック: クリアの時間のまま止める。結果は TimeAttackHud が出す（札の結果は出さない）。
+                        UpdateTimeAttackTimer(rules, match, tick);
+                    }
+                    if (rules.IsTimeAttack && Time.time - _finishAt < _finishSeconds)
+                    {
+                        CenterText = "CLEAR!";
+                        _centerSub = Airerage.Runtime.Profile.TimeAttackRecord.Format(TimeAttackRules.ElapsedTicks(rules, match, tick));
+                        _centerColor = new Color(1f, 0.85f, 0.3f);
+                        _centerProgress = (Time.time - _finishAt) / _finishSeconds;
+                    }
+                    else if (Time.time - _finishAt < _finishSeconds)
                     {
                         // チーム対戦は勝ったチームの名前（RED WINS! など。T9-6）。
                         int winnerTeam = match.Winner >= 0 ? _feed.GetState(match.Winner).Combat.Team : 0;
@@ -321,6 +342,14 @@ namespace Airerage.Runtime.Presentation
                 }
             }
             return string.Join("  ", names);
+        }
+
+        // タイムアタック（M-4）のタイマー: 始まってからの時間（分:秒.百分の一）。クリアしたらクリアの時間で止まる。
+        private void UpdateTimeAttackTimer(MatchRules rules, in MatchState match, int tick)
+        {
+            TimerLabel = "TIME";
+            TimerDigits = Airerage.Runtime.Profile.TimeAttackRecord.Format(TimeAttackRules.ElapsedTicks(rules, match, tick));
+            TimerText = TimerDigits;
         }
 
         // ミッションサバイバル（M-10）のタイマー: ミッションが出ている間は残りの秒（残り 3 秒から 1 秒ごとに短い音）、
@@ -447,7 +476,7 @@ namespace Airerage.Runtime.Presentation
             {
                 _strip.Draw(CenterText, _centerSub, _centerColor, false, _centerProgress, Screen.height * 0.42f);
             }
-            if (ShowingResults)
+            if (ShowingResults && (_rules == null || !_rules.IsTimeAttack))
             {
                 DrawResults();
             }
@@ -474,6 +503,12 @@ namespace Airerage.Runtime.Presentation
                 int missionLeft = MissionRules.TicksLeft(match, tick);
                 warning = running && missionLeft <= MissionWarningSeconds * SimTime.TicksPerSecond;
                 remaining = running && match.MissionLimitTicks > 0 ? (float)missionLeft / match.MissionLimitTicks : -1f;
+            }
+            else if (_rules.IsTimeAttack)
+            {
+                // タイムアタック: バーは残りのコイン（集めるほど短くなる）。
+                int total = TimeAttackRules.TotalSpots(_feed.CoinSpawns);
+                remaining = total > 0 ? 1f - (float)TimeAttackRules.CollectedSpots(_feed.Coins, _feed.CoinSpawns) / total : -1f;
             }
             Color color = phase == MatchPhase.Overtime ? new Color(1f, 0.6f, 0.15f) : warning ? new Color(1f, 0.35f, 0.3f) : Color.white;
             float scale = warning ? 1f + 0.08f * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI)) : 1f;

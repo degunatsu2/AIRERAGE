@@ -27,6 +27,11 @@ namespace Airerage.Core.Match
 
         /// <summary>ミッションサバイバル（M-10。docs/23 6.7。MissionRules）: ミッションを達成できなかった人が脱落し、最後の 1 人がポイントを得る。</summary>
         Missions = 1,
+
+        /// <summary>
+        /// タイムアタック（M-4。docs/23 6.8。TimeAttackRules）: 1 人用。ステージのコインは出直さず、全部を拾ったらクリア。クリアまでの時間を競う。
+        /// </summary>
+        TimeAttack = 2,
     }
 
     /// <summary>
@@ -237,6 +242,12 @@ namespace Airerage.Core.Match
         /// <summary>ミッションサバイバルの試合か。</summary>
         public bool IsMissions => Game == MatchGame.Missions;
 
+        /// <summary>タイムアタック（M-4）で、全部のコインを拾ってから試合が終わるまで（ティック。CLEAR! を見せる間）【仮】。</summary>
+        public int TimeAttackEndDelayTicks = 120;
+
+        /// <summary>タイムアタックの試合か。</summary>
+        public bool IsTimeAttack => Game == MatchGame.TimeAttack;
+
         /// <summary>時間の制限もカウントダウンもない（検証用のシーン、入力の記録の再生）。撃破と復帰のルールは同じ。</summary>
         public static MatchRules FreePlay()
         {
@@ -328,7 +339,7 @@ namespace Airerage.Core.Match
             v.InRange(nameof(StartItemCount), StartItemCount, 1f, Items.ItemCatalog.BagSlots);
             v.InRange(nameof(ItemDropRate), ItemDropRate, 0f, 2f);
             v.InRange(nameof(ItemMode), (int)ItemMode, 0f, 2f);
-            v.InRange(nameof(Game), (int)Game, 0f, 1f);
+            v.InRange(nameof(Game), (int)Game, 0f, 2f);
             v.Positive(nameof(MissionTargetPoints), MissionTargetPoints);
             v.Positive(nameof(MissionMinSeconds), MissionMinSeconds);
             v.InRange(nameof(MissionStartSeconds), MissionStartSeconds, MissionMinSeconds, 600f);
@@ -337,6 +348,7 @@ namespace Airerage.Core.Match
             v.Positive(nameof(MissionRoundGapTicks), MissionRoundGapTicks);
             v.NonNegative(nameof(MissionGraceTicks), MissionGraceTicks);
             v.Positive(nameof(MissionEndDelayTicks), MissionEndDelayTicks);
+            v.Positive(nameof(TimeAttackEndDelayTicks), TimeAttackEndDelayTicks);
             return v;
         }
     }

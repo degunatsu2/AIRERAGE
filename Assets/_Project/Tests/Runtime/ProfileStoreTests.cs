@@ -135,5 +135,68 @@ namespace Airerage.Runtime.Tests
             profile.AddPoints(int.MaxValue);
             Assert.That(profile.Points, Is.EqualTo(int.MaxValue), "上限を超えて負になった");
         }
+
+        private static TimeAttackRecord Run(string stage, string character, int ticks)
+        {
+            return new TimeAttackRecord { Stage = stage, Character = character, Ticks = ticks, Splits = new[] { 60, 120, 180, ticks } };
+        }
+
+        [Test]
+        public void TimeAttack_KeepsOnlyTheFastestRunPerStageAndCharacter()
+        {
+            var profile = new PlayerProfile();
+            Assert.That(profile.BestTime("Stage_Athletic", "STANDARD"), Is.Null);
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Athletic", "STANDARD", 3000)), Is.True, "初めての記録が自己ベストにならない");
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Athletic", "STANDARD", 3200)), Is.False, "遅い記録で入れ替えた");
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Athletic", "STANDARD", 3000)), Is.False, "同じ時間で入れ替えた");
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Athletic", "STANDARD", 2900)), Is.True);
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Athletic", "THIEF", 2500)), Is.True, "キャラクターが違うのに別の記録にならない");
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Volcano", "STANDARD", 9000)), Is.True);
+            Assert.That(profile.TimeAttack.Count, Is.EqualTo(3));
+            Assert.That(profile.BestTime("Stage_Athletic", "STANDARD").Ticks, Is.EqualTo(2900));
+            Assert.That(profile.BestTimeOfStage("Stage_Athletic").Character, Is.EqualTo("THIEF"));
+            Assert.That(profile.RecordTimeAttack(Run("", "STANDARD", 10)), Is.False, "ステージが空の記録を入れた");
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Athletic", "STANDARD", 0)), Is.False, "0 ティックの記録を入れた");
+
+            TimeAttackRecord copy = profile.BestTime("Stage_Athletic", "STANDARD");
+            copy.Ticks = 1;
+            copy.Splits[0] = 1;
+            Assert.That(profile.BestTime("Stage_Athletic", "STANDARD").Ticks, Is.EqualTo(2900), "返した記録から一覧を書き換えられる");
+            Assert.That(profile.BestTime("Stage_Athletic", "STANDARD").SplitAt(0), Is.EqualTo(60));
+        }
+
+        [Test]
+        public void TimeAttack_RecordsAreSaved_AndAHandEditedListIsCorrected()
+        {
+            var store = new ProfileStore(_folder);
+            store.Update(p => p.RecordTimeAttack(Run("Stage_Athletic", "STANDARD", 4321)));
+            TimeAttackRecord loaded = store.Load().BestTime("Stage_Athletic", "STANDARD");
+            Assert.That(loaded.Ticks, Is.EqualTo(4321));
+            Assert.That(loaded.Splits, Is.EqualTo(new[] { 60, 120, 180, 4321 }));
+
+            File.WriteAllText(store.FilePath, "{\"Version\":1,\"TimeAttack\":[" +
+                "{\"Stage\":\"A\",\"Character\":\"X\",\"Ticks\":500}," +
+                "{\"Stage\":\"A\",\"Character\":\"X\",\"Ticks\":400}," +
+                "{\"Stage\":\"A\",\"Character\":\"\",\"Ticks\":100}," +
+                "{\"Stage\":\"B\",\"Character\":\"X\",\"Ticks\":-3}]}");
+            PlayerProfile corrected = store.Load();
+            Assert.That(corrected.TimeAttack.Count, Is.EqualTo(1), "おかしい記録・重なった記録を読んだ");
+            Assert.That(corrected.BestTime("A", "X").Ticks, Is.EqualTo(400), "速い方を残していない");
+            Assert.That(corrected.BestTime("A", "X").Splits, Is.Not.Null);
+        }
+
+        [Test]
+        public void TimeAttack_TimesAreWrittenAsMinutesSecondsAndHundredths()
+        {
+            Assert.That(TimeAttackRecord.Format(0), Is.EqualTo("0:00.00"));
+            Assert.That(TimeAttackRecord.Format(59), Is.EqualTo("0:00.98"), "百分の一秒を切り捨てていない");
+            Assert.That(TimeAttackRecord.Format(60 * 62 + 21), Is.EqualTo("1:02.35"));
+            Assert.That(TimeAttackRecord.Format(60 * 3600), Is.EqualTo("60:00.00"));
+            Assert.That(TimeAttackRecord.Format(-1), Is.EqualTo("-:--.--"));
+            Assert.That(TimeAttackRecord.FormatDelta(-25), Is.EqualTo("-0.41"));
+            Assert.That(TimeAttackRecord.FormatDelta(66), Is.EqualTo("+1.10"));
+            Assert.That(TimeAttackRecord.FormatDelta(0), Is.EqualTo("±0.00"));
+            Assert.That(TimeAttackRecord.FormatDelta(60 * 61), Is.EqualTo("+1:01.00"));
+        }
     }
 }

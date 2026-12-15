@@ -85,6 +85,11 @@ namespace Airerage.Runtime.Flow
         /// </summary>
         public bool LocalSingle { get; private set; }
 
+        /// <summary>
+        /// 今のローカル対戦がタイムアタック（1 人用。docs/23 T10-8）か。結果の「キャラクター選択へ」で、タイムアタックのキャラクター選択へ戻る。
+        /// </summary>
+        public bool LocalTimeAttack { get; private set; }
+
         /// <summary>今読み込んでいる、画面のシーンの名前（テスト用）。</summary>
         public IReadOnlyList<string> LoadedScenes => _loaded;
 
@@ -213,9 +218,10 @@ namespace Airerage.Runtime.Flow
 
         /// <summary>
         /// ローカル対戦を始める（stage のシーンに、ローカル対戦の試合の仕組みを重ねる。参加した人と時間の制限を渡す）。single ならシングルモード
-        /// （CPU の人は LocalPlayerSetup.Cpu）。
+        /// （CPU の人は LocalPlayerSetup.Cpu）、timeAttack ならタイムアタック（1 人。docs/23 T10-8）。
         /// </summary>
-        public void StartLocal(StageDefinition stage, IReadOnlyList<LocalPlayerSetup> players, bool timed, bool single = false)
+        public void StartLocal(StageDefinition stage, IReadOnlyList<LocalPlayerSetup> players, bool timed, bool single = false,
+            bool timeAttack = false)
         {
             if (IsLoading)
             {
@@ -226,6 +232,7 @@ namespace Airerage.Runtime.Flow
             _localPlayers.AddRange(players);
             LocalTimed = timed;
             LocalSingle = single;
+            LocalTimeAttack = timeAttack;
             stage = stage != null ? stage : _stages.Get(0);
             Go(FlowScreen.Local, stage, stage.SceneName, _localScene);
         }
