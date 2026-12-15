@@ -279,6 +279,64 @@ namespace Airerage.Editor
             }
         }
 
+        /// <summary>
+        /// 自分の戦績（docs/23 T10-15）: 一時的なプロフィールに、遊び方とキャラクターの違う試合を入れて、OVERVIEW・CHARACTERS・HISTORY の
+        /// タブを撮る（行の並び・右の見出しと説明・横棒）。
+        /// </summary>
+        public static void CaptureProfile()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "airerage-profile-snapshot-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new Airerage.Runtime.Profile.ProfileStore(folder);
+                CharacterRoster roster = SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig());
+                string[] stages = { "Stage_Athletic", "Stage_CityNight", "Stage_Volcano", "Stage_Kitchen" };
+                store.Update(profile =>
+                {
+                    for (int m = 0; m < 26; m++)
+                    {
+                        var mode = (Airerage.Runtime.Profile.CareerMode)(m % 3);
+                        CharacterConfigAsset character = roster.Get(m % 5 == 0 ? 3 : m % 3);
+                        int place = 1 + (m * 7) % 4;
+                        var summary = new Airerage.Runtime.Profile.MatchSummary
+                        {
+                            Date = new DateTime(2026, 12, 14, 18, 0, 0, DateTimeKind.Utc).AddMinutes(m * 7).ToString("o"),
+                            Mode = (int)mode, Stage = stages[m % stages.Length], Character = character.name, Place = place, Players = 4,
+                            Won = place == 1, Knockouts = (m * 3) % 5, Falls = (m * 2) % 4, Hits = 20 + m, Damage = 90 + m * 13, MaxCombo = 2 + m % 6,
+                            Wires = 30 + m * 2, Guards = m % 5, CoinsEarned = 120 + m * 9, CoinsBanked = 60 + m * 7, TopSpeedCm = 2800 + m * 40,
+                            Ticks = 3 * 60 * 60, Uses = new[] { 12 + m, 4, 6 + m % 3, 3, 5, 7 + m % 4, 2, m % 2 },
+                            Awards = m % 4 == 0 ? new[] { (int)Airerage.Core.Match.MatchAward.Mvp, (int)Airerage.Core.Match.MatchAward.KoKing } : new[] { (int)Airerage.Core.Match.MatchAward.WireMaster },
+                        };
+                        profile.Career.Record(summary);
+                    }
+                });
+
+                MenuScreens screens = OpenMenu();
+                ProfileScreen screen = screens.Profile;
+                ShowOnly(screens, screen.transform);
+                screen.Store = store;
+                screen.Show();
+                CaptureAll(screens, "Profile_Overview");
+                screen.Rows[3].Button.Select();
+                CaptureAll(screens, "Profile_Overview_Network");
+                screen.SwitchTab(1);
+                CaptureAll(screens, "Profile_Characters");
+                screen.SwitchTab(2);
+                CaptureAll(screens, "Profile_History");
+                // 何も遊んでいないとき。
+                screen.Store = new Airerage.Runtime.Profile.ProfileStore(Path.Combine(folder, "Empty"));
+                screen.Show();
+                CaptureAll(screens, "Profile_Empty");
+            }
+            finally
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+        }
+
         /// <summary>オプションの画面（docs/15 T6-9）の 2 つのページ。</summary>
         public static void CaptureOptions()
         {

@@ -48,8 +48,9 @@ namespace Airerage.Editor
 
             // 行のスクロール（札の左の縁を見出しの 1 文字目の線にそろえる。ステージ選択と同じ）。
             var scrollPosition = new Vector2(44f, -214f);
+            // スクロールバーは札の左（白い背景の上）。右の端だと 16:10 の画面で右の説明の札に重なった（2026-12-15）。
             var scrollSize = new Vector2(900f, 640f);
-            RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, scrollPosition, scrollSize, out ScrollRect scroll);
+            RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, scrollPosition, scrollSize, out ScrollRect scroll, 24f);
             scroll.name = "ReplayScroll";
             scroll.gameObject.AddComponent<ScrollToSelection>();
             MenuOption template = MenuUiBuilder.CreateMenuItem(content, "RowTemplate", "--/-- --:--  STAGE", new Vector2(0f, 1f), Vector2.zero, RowSize);

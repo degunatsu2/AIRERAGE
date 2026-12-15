@@ -806,6 +806,64 @@ flowchart TD
   撮影のテストが止まった）。撮影のテスト `MatchStatsSnapshotTests` は、画面のある Unity（エディタの Test Runner）で名前で選んで動かす
   （バッチモードでは飛ばす）。⚠️ 結果の表の見え方は 8.14 の手順で確かめる。
 
+### 6.15 T10-15 自分の戦績（U-4。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **大乱闘スマッシュブラザーズの記録（Records）**: どの作品にもあるデータの画面で、ファイターごとに撃破の合計・使った時間・使った回数を
+    見せる。「いちばん撃破したファイター」「いちばん使っていないファイター」のような並べ替えの見せ方もある。開発者は、この集計が後の調整や
+    次の作品の材料になったと話している。勝率は撃破の数をもとにした値。→ キャラクターごとに撃破・撃破された数・使った時間を数え、
+    **使った回数の多い順に並べる**。
+  - **Overwatch の経歴（Career Profile）**: 全体の遊んだ時間・試合・勝ち・負け・勝率と、**遊んだ時間の多い順のヒーローの一覧（Top Heroes）**、
+    ヒーローごとの勝率、ヒーローだけの値（味方を守った回数など）。クイックプレイとランクマッチを分けて見せる。データがないときは
+    「まだデータがありません」と出す。→ 全体と **遊び方ごと（VS CPU・LOCAL・NETWORK）** に分け、空のときは何が数えられるかを書く。
+  - **Brawlhalla の統計**（公式の API と記録のサイト）: レジェンドごとに試合・勝ち・与えたダメージ・受けたダメージ・撃破・落ちた数。
+    記録のサイトは「試合（試合・勝ち・勝率）」「戦い（ダメージ・撃破・1 試合あたりのダメージ）」に分けて見せる。→ 説明の札を「試合」「撃破」
+    「威力（1 試合あたり）」「コイン」「ワイヤーとガード・時間」「自己最高」の行に分ける。
+  - **格闘ゲームのキャラクターの使用率と勝率**（Street Fighter 6 の公式のプレイデータ、DashFight の選手の記録）: キャラクターごとの使った
+    回数と勝率が、いちばんよく見られる数。→ 一覧の札の右に「試合の数 ／ 勝率」。
+- 作ったもの:
+  - Core: 成績 `PlayerStats` に **技を出した回数**（`AttackSlot` の 8 つの枠。`UsesOf`・`AddUse`）を足した。`MatchStatsRules.Step` が、
+    そのティックを進める前の状態と比べて、攻撃を始めたとき（攻撃を始めるたびに進む `CombatState.AttackSerial` が変わり、攻撃中）に
+    数える（`StartsAttack`。攻撃→攻撃のキャンセルで同じ技を出し直しても数え、フラックの構えだけは数えない）。ワイヤーの数え方も同じ「進める前の状態」（`SimWorld` の `_before`）から。
+  - プロフィール（`Runtime/Profile`）: `PlayerProfile.Career`（`CareerRecord`）に、全体・遊び方ごと（`CareerMode`: VS CPU・LOCAL・NETWORK）・
+    キャラクターごと（`CharacterCareer`）の合計と自己最高（`CareerTotals`: 試合・勝ち・撃破・撃破された・当てた数・ワイヤー・ガード・威力・
+    得たコイン・確定・遊んだ時間、自己最高のコンボ・速さ・1 試合の撃破・威力・確定）、キャラクターごとの技を出した回数、最近の 20 試合
+    （`MatchSummary`）、称号を得た回数。項目を足しただけなので、プロフィールの形式の版は 1 のまま（前の版のファイルは戦績が空で読める）。
+    足し算は上限で止め、読み込んだ値のおかしい所は正す（勝ちが試合より多い・負の数・同じキャラクターが 2 つ）。
+  - 数える部品 `CareerRecorder`（ゲームの流れの試合のシーン Match_Local・Match_Online だけに置く。`FlowSceneBuilder.CreateCareerRecorder`。
+    検証用のシーンとリプレイの再生には置かない）: 結果の画面が出たときに 1 回だけ、
+    **結果の画面と同じ順位と称号**（`MatchHud.Ranking`・`Awards`）と最後の状態・成績から自分の分のまとめを作り、プロフィールに足す。
+    再戦で結果の画面が消えたら、次の試合を数えられる。自分の番号・遊び方・ステージは試合を進める物が教える（`ICareerSource`:
+    `LocalMatchRunner` は最初の人〈CPU でない人〉、`OnlineRunner` はこの PC の人〈観戦なら数えない〉）。
+  - 画面 `ProfileScreen`（**NETWORK の下の PROFILE**。3.2 の組み立てどおり。作りはリプレイの一覧と同じ: 左に白い背景と見出し・タブ・行、
+    右に見出しの札と数字の説明の札、右下に横棒のグラフ）。ビルダーは `ProfileUiBuilder`。
+    - OVERVIEW: ALL MATCHES・VS CPU・LOCAL・NETWORK の行。説明は合計と自己最高（ALL は称号を得た回数も）。ALL の横棒は
+      **よく使うキャラクター**（試合の多い順に 3 体。右に試合の数と勝率）。
+    - CHARACTERS: 全キャラクターを試合の多い順に（遊んでいないキャラクターは下に「未使用」）。行の色はキャラクターの色。説明は
+      そのキャラクターの合計と自己最高、横棒は **よく使う技**（出した回数の多い順に 3 つ。特殊攻撃と必殺技はキーと技の名前、右に回数と割合）。
+    - HISTORY: 最近の 20 試合（日時・ステージ、札の右に順位）。見出しは WIN か順位、説明は遊び方・時間・キャラクター・撃破・威力・コイン・
+      速さ・称号。カーソルの試合のステージを背景に映す。
+- 数えない試合: 結果の画面まで進まなかった試合（途中で抜けた・メニューへ戻った）、トレーニング、タイムアタック（自己ベストは別に残す）、
+  観戦、CPU だけの試合、リプレイの再生、技の見本。ローカル対戦は 1P（最初の人）だけを数える【仮】（この PC の持ち主として）。
+- ロールバックへの影響: **D（なし）に近い**。技を出した回数は成績（T10-14）に足したので、ほかの成績と同じく状態の写しで巻き戻し、
+  チェックサムには入れない。戦績は結果の画面の後に読むだけ。プロフィールの書き込みは試合のワールドに触れない。Core を変えたので版の指紋は
+  変わる。
+- 守ったこと: 同じ試合を 2 回数えない（結果の画面が出ている間は 1 回だけ）。テストで本物のプロフィールに書かない（数える部品は試合を
+  進める物の `CareerStore` に書く。`LocalMatchRunner.RecordStore`・`OnlineRunner.CareerStorage`。さらに PlayMode のテストの間はずっと
+  `ProfileStore.Default` を一時的なフォルダにする〈`ProfileStore.DefaultFolderOverride`・`PlayModeTestStorage`〉ので、手もとの PC で
+  テストを動かしても本物の戦績とタイムアタックの記録は変わらない）。保存に失敗しても試合は続く（エラーに出すだけ）。
+- 仮に決めたこと【仮】: ローカル対戦は 1P だけ、勝ちは 1 位（チーム対戦はチームの 1 位）、最近の試合は 20 件、横棒は 3 本、
+  遊び方の分け方（SINGLE の VS CPU と LOCAL は、メニューのどこから始めたかで分ける）。
+- テスト: dotnet の `MatchStatsTests` に 2 つ（攻撃を始めたときに技の枠ごとに数える・ワールドの中で 1 回の攻撃を 1 回と数える）。
+  Unity の EditMode に `CareerRecordTests`（12。足し算・遊び方ごと・キャラクターごと・最近の 20 件・上限・読み込んだ値を正す・前の版のファイル）。
+  PlayMode に `CareerFlowTests`（3。結果の画面で 1 回だけ足す・自分がいない試合は足さない・試合のシーンに数える部品があり、NETWORK → PROFILE で
+  3 つのタブが出て戻れる）。
+- 確かめたこと: ✅ dotnet 915 件。✅ Unity のバッチモードで EditMode 52 件（CareerRecord・ProfileStore・MatchStats・WorldSnapshot・
+  RollbackSession）と PlayMode 20 件（CareerFlowTests と、結果・タイムアタック・リプレイ・シングル・メニューの流れ）。✅ クラウドの仮想の画面で
+  戦績の画面を撮った（`UiSnapshot.CaptureProfile`。16:9・16:10・横長）。撮った画像で、タブの字の間が詰まっていた・右下の横棒が背景の
+  ステージの縞に直接重なって読みにくい・16:10 でスクロールバーが右の説明の札に重なる（リプレイの一覧も同じ）を見つけて直した（タブの間を
+  あける、横棒の下に暗い斜めの札と、棒の長さを下地の幅に、スクロールバーを札の左の白い背景の上へ）。⚠️ 実際の試合の後に戦績が増えるか・見た目は 8.15 の手順で。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -927,6 +985,17 @@ flowchart TD
 - [List of bonuses（SmashWiki）](https://www.ssbwiki.com/Points)
 - [Bonus（Source Gaming）](https://sourcegaming.info/2016/05/14/bonus)
 - [Results（SmashWiki）](https://www.ssbwiki.com/Results)
+
+- [Stats（SmashWiki。大乱闘スマッシュブラザーズの記録）](https://www.ssbwiki.com/Stats)
+- [Battle Data（SmashWiki）](https://www.ssbwiki.com/Battle_Data)
+- [Overwatch の経歴の例（Blizzard）](https://overwatch.blizzard.com/en-us/career/sinatraa-11809/)
+- [getplayerstats（Brawlhalla の API）](https://dev.brawlhalla.com/v1/endpoints/player/getplayerstats/)
+- [How to check your Brawlhalla stats（Charlie INTEL）](https://charlieintel.com/how-to-check-your-brawlhalla-stats/202779)
+- [スト6 のキャラクターの使用率（ファミ通.com）](https://www.famitsu.com/article/202406/6972)
+- [Street Fighter 6 first year stats（esports.net）](https://www.esports.net/news/fighting-games/street-fighter-6-first-year-stats/)
+- [選手のキャラクターごとの記録の例（DashFight）](https://dashfight.com/players/jack-100878)
+- [Street Fighter 6 Battle Hub explained（TechRadar）](https://www.techradar.com/how-to/street-fighter-6-battle-hub-explained)
+- [スト6 のプレイデータの公開（GAME Watch）](https://game.watch.impress.co.jp/docs/news/1510823.html)
 
 ## 8. 確認の手順
 
@@ -1103,3 +1172,17 @@ flowchart TD
 5. ネットワーク対戦で、全員の画面で同じ成績・同じ称号になるか（巻き戻しの多い遅い回線でも数が増えすぎないか）。途中で抜けた人の列は
    暗くなり、称号が出ないか。
 6. 試合の進み方・結果（順位・コイン）が今までと変わらないか。
+
+### 8.15 自分の戦績（T10-15）
+
+1. SINGLE（VS CPU）・LOCAL・NETWORK の試合を結果の画面まで遊んでから、メインメニューの NETWORK ＞ PROFILE を開く。OVERVIEW の
+   ALL MATCHES と、遊んだ遊び方の行の試合の数・勝ちが合っているか（勝ちは 1 位。チーム対戦はチームの 1 位）。
+2. 結果の画面の前にメニューへ戻った試合・トレーニング・タイムアタック・リプレイの再生・観戦は、数が増えないか。結果の画面で REMATCH を
+   押して続けた試合は、1 試合ずつ増えるか（同じ試合が 2 回数えられないか）。
+3. CHARACTERS で、遊んだキャラクターが上に並び、遊んでいないキャラクターは「未使用」か。説明の数（撃破・撃破された・威力・コイン・
+   遊んだ時間・自己最高）が遊んだ実感と合っているか。右下の「よく使う技」の横棒が、よく出した技の順になっているか（Q・E・R は技の名前）。
+4. HISTORY に最近の試合が新しい順に並ぶか（20 件まで）。順位・撃破・威力・称号が、その試合の結果の画面と同じか。カーソルの試合の
+   ステージが背景に映るか。
+5. ← → ／ LB RB とクリックでタブが切り替わるか。Esc ／ B で NETWORK のページの PROFILE に戻るか。日本語と英語の設定で、説明が
+   その言語になるか。
+6. ゲームを閉じて開き直しても戦績が残っているか（前の版で遊んでいたプロフィールも、戦績が空のまま読めるか）。

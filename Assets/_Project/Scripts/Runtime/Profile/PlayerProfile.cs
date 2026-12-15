@@ -5,7 +5,7 @@ namespace Airerage.Runtime.Profile
 {
     /// <summary>
     /// プレイヤーのプロフィール（docs/23 T10-3。D-106【仮】: 初めは PC の中のファイル）。後の項目の置き場所:
-    /// ポイントと持ち物（L-4 のショップ・V-14 の色違い・L-2 の札の模様・L-5 の曲）、タイムアタックの自己ベスト（M-4。T10-8）。戦績（U-4）・
+    /// ポイントと持ち物（L-4 のショップ・V-14 の色違い・L-2 の札の模様・L-5 の曲）、タイムアタックの自己ベスト（M-4。T10-8）、戦績（U-4。T10-15）。
     /// 実績（L-1）・熟練度（L-3）は、その項目を作るときに足す（JsonUtility は知らない項目を飛ばし、ない項目は初めの値で読むので、足しても前のファイルを読める）。
     /// - 試合の結果には一切関わらない（シミュレーションは読まない。版の指紋 BuildFingerprint にも入れない）。
     /// - 値を変えるのはこのクラスのメソッドだけ（ポイントが負になる・同じ物を 2 回持つ、を防ぐ）。保存は ProfileStore。
@@ -30,6 +30,9 @@ namespace Airerage.Runtime.Profile
 
         /// <summary>タイムアタックの自己ベスト（M-4。ステージとキャラクターの組ごとに 1 件。RecordTimeAttack で変える）。</summary>
         public List<TimeAttackRecord> TimeAttack = new List<TimeAttackRecord>();
+
+        /// <summary>自分の戦績（U-4。通算・試合の種類ごと・キャラクターごと・最近の試合・称号。CareerRecord.Record で足す）。</summary>
+        public CareerRecord Career = new CareerRecord();
 
         /// <summary>この版より新しいビルドが書いたファイルだった（知らない項目を消さないように、保存しない。ProfileStore.Save）。</summary>
         [NonSerialized] public bool FromNewerVersion;
@@ -131,6 +134,8 @@ namespace Airerage.Runtime.Profile
         internal void Normalize()
         {
             Created = Created ?? string.Empty;
+            Career = Career ?? new CareerRecord();
+            Career.Normalize();
             if (Points < 0)
             {
                 Points = 0;

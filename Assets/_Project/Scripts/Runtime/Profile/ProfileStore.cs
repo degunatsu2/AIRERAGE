@@ -34,8 +34,16 @@ namespace Airerage.Runtime.Profile
             _folder = folder;
         }
 
-        /// <summary>ゲームのプロフィール（persistentDataPath/Profile）。</summary>
-        public static ProfileStore Default => new ProfileStore(Path.Combine(Application.persistentDataPath, "Profile"));
+        /// <summary>ゲームのプロフィール（persistentDataPath/Profile。DefaultFolderOverride があればそこ）。</summary>
+        public static ProfileStore Default => new ProfileStore(!string.IsNullOrEmpty(DefaultFolderOverride)
+            ? DefaultFolderOverride
+            : Path.Combine(Application.persistentDataPath, "Profile"));
+
+        /// <summary>
+        /// テストで、プロフィールの置き場所を一時的なフォルダにする（null なら persistentDataPath/Profile）。試合を結果の画面まで進めるテストが
+        /// 手もとの PC の本物の戦績（U-4）を書き換えないように、PlayMode のテストの間はずっと一時的なフォルダにする（PlayModeTestStorage）。
+        /// </summary>
+        public static string DefaultFolderOverride { get; set; }
 
         public string FilePath => Path.Combine(_folder, FileName);
         public string BackupPath => FilePath + ".bak";

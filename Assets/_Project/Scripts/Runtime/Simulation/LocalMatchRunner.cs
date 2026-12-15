@@ -35,7 +35,7 @@ namespace Airerage.Runtime.Simulation
     /// ステージの地形・範囲・ギミック・コインの出現地点・拠点・出現位置は、読み込んだステージのシーンから探す（D-66）。
     /// </summary>
     public sealed class LocalMatchRunner : MonoBehaviour, ISimulationFeed, IMatchControls, IPauseTarget, ICpuRoster, ILocalAimSource, ILocalItemMenu,
-        ITimeAttackFeed, IInstantReplaySource
+        ITimeAttackFeed, IInstantReplaySource, Airerage.Runtime.Profile.ICareerSource
     {
         /// <summary>試合に出られる人数（人は機器ごとに 4 人まで、残りは CPU。チーム対戦で 8 人まで。docs/19 T9-6・D-85）。</summary>
         public const int MaxPlayers = 8;
@@ -82,6 +82,8 @@ namespace Airerage.Runtime.Simulation
         private bool _timed = true;
         // タイムアタック（docs/23 T10-8）: 今の挑戦、何回目か、記録の鍵（ステージ・キャラクター）、自己ベスト。
         private bool _timeAttack;
+        // シングルモード（自分＋CPU。GameFlow.LocalSingle）から始めた試合か（戦績の種類 VS CPU）。
+        private bool _single;
         private int _attempt;
         private TimeAttackRun _run;
         private string _stageKey = string.Empty;
@@ -143,6 +145,39 @@ namespace Airerage.Runtime.Simulation
                 _best = _timeAttack ? LoadBest() : null;
             }
         }
+
+        /// <summary>
+        /// 戦績（U-4。docs/23 6.15）に数える人: 1 人目の人（CPU でない人）だけ【仮】（ローカル対戦の 2P〜4P はこの PC のプロフィールの
+        /// 持ち主とは限らない）。タイムアタックは自己ベストで別に残すので数えない。人がいなければ -1。
+        /// </summary>
+        public int CareerPlayer
+        {
+            get
+            {
+                if (_timeAttack)
+                {
+                    return -1;
+                }
+                for (int i = 0; i < _players.Count; i++)
+                {
+                    if (!_players[i].IsCpu)
+                    {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+        }
+
+        /// <summary>戦績の試合の種類（シングルモードは VS CPU、ほかはローカル対戦）。</summary>
+        public Airerage.Runtime.Profile.CareerMode CareerMode
+            => _single ? Airerage.Runtime.Profile.CareerMode.VsCpu : Airerage.Runtime.Profile.CareerMode.Local;
+
+        /// <summary>戦績のステージ（StageDefinition.SceneName）。</summary>
+        public string CareerStage => _stageKey;
+
+        /// <summary>戦績を書くプロフィール（タイムアタックの記録と同じ所）。</summary>
+        public Airerage.Runtime.Profile.ProfileStore CareerStore => RecordStore;
 
         /// <summary>ゲームの入力を止めるか（一時停止のメニューを開いている間。IPauseTarget）。</summary>
         public bool InputBlocked
@@ -286,6 +321,7 @@ namespace Airerage.Runtime.Simulation
                 _players.AddRange(_flow.LocalPlayers);
                 _timed = _flow.LocalTimed;
                 _timeAttack = _flow.LocalTimeAttack;
+                _single = _flow.LocalSingle;
                 _stageKey = _flow.TargetStage != null ? _flow.TargetStage.SceneName : string.Empty;
             }
             else

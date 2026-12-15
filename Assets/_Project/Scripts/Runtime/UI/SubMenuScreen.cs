@@ -28,6 +28,9 @@ namespace Airerage.Runtime.UI
         /// <summary>NETWORK の下: リプレイの共有（共有コードで友だちと送り合う。docs/23 T10-12）。</summary>
         public const string ReplayShare = "REPLAY_SHARE";
 
+        /// <summary>NETWORK の下: 自分の戦績（通算・試合の種類ごと・キャラクターごと・最近の試合。docs/23 T10-15。後で実績・称号・熟練度も）。</summary>
+        public const string Profile = "PROFILE";
+
         [Tooltip("項目の鍵（_options と同じ順）")]
         [SerializeField] private string[] _keys = new string[0];
         [SerializeField] private MenuOption[] _options = new MenuOption[0];

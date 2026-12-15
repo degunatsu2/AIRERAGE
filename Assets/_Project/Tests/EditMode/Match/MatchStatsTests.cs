@@ -121,9 +121,57 @@ namespace Airerage.Core.Tests.Match
             var states = new CharacterState[2];
             states[0].Wire.Phase = WirePhase.Attached;
             states[1].Wire.Phase = WirePhase.Attached;
-            MatchStatsRules.Step(stats, states, new[] { WirePhase.Firing, WirePhase.Attached }, null, null, 100, true);
+            var before = new CharacterState[2];
+            before[0].Wire.Phase = WirePhase.Firing;
+            before[1].Wire.Phase = WirePhase.Attached;
+            MatchStatsRules.Step(stats, states, before, null, null, 100, true);
             Assert.That(stats[0].Wires, Is.EqualTo(1), "つないだ");
             Assert.That(stats[1].Wires, Is.EqualTo(0), "つないだままを数えた");
+        }
+
+        [Test]
+        public void Moves_CountWhenAnAttackStarts()
+        {
+            List<PlayerStats> stats = Empty(4);
+            var before = new CharacterState[4];
+            var states = new CharacterState[4];
+            // 0: 技を始めた。1: 同じ攻撃の続き（数えない）。2: 攻撃→攻撃のキャンセルで同じ種類を出し直した。3: 番号だけ進んで攻撃していない。
+            for (int i = 0; i < 4; i++)
+            {
+                before[i].Combat.AttackSerial = 5;
+                states[i].Combat.AttackSerial = 6;
+                states[i].Action.Kind = ActionKind.Attack;
+            }
+            states[0].Action.Attack = AttackSlot.Special1;
+            states[1].Combat.AttackSerial = 5;
+            before[1].Action.Kind = ActionKind.Attack;
+            states[1].Action.Attack = AttackSlot.Ground;
+            before[2].Action.Kind = ActionKind.Attack;
+            before[2].Action.Attack = AttackSlot.AirSide;
+            states[2].Action.Attack = AttackSlot.AirSide;
+            states[3].Action.Kind = ActionKind.Free;
+            MatchStatsRules.Step(stats, states, before, null, null, 100, true);
+            Assert.That(stats[0].UsesSpecial1, Is.EqualTo(1), "技を始めた");
+            Assert.That(stats[0].UsesOf(AttackSlot.Special1), Is.EqualTo(1));
+            Assert.That(stats[1].UsesOf(AttackSlot.Ground), Is.EqualTo(0), "攻撃の続きを数えた");
+            Assert.That(stats[2].UsesAirSide, Is.EqualTo(1), "出し直しを数えない");
+            for (int slot = 0; slot < PlayerStats.MoveSlots; slot++)
+            {
+                Assert.That(stats[3].UsesOf((AttackSlot)slot), Is.EqualTo(0), "攻撃していないのに数えた");
+            }
+        }
+
+        [Test]
+        public void Moves_AreCounted_InTheWorld_OncePerAttack()
+        {
+            SimWorld world = World();
+            world.Step(new[] { Attack, default });
+            for (int t = 0; t < 90; t++)
+            {
+                world.Step(new PlayerInput[2]);
+            }
+            Assert.That(world.GetStats(0).UsesGround, Is.EqualTo(1), "地上技を 1 回出した");
+            Assert.That(world.GetStats(1).UsesGround, Is.EqualTo(0));
         }
 
         [Test]

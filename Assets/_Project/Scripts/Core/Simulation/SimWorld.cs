@@ -52,8 +52,8 @@ namespace Airerage.Core.Simulation
         private MatchState _match = MatchState.None;
         // 試合の成績（U-3。キャラクターごと。状態の一部で、巻き戻しで一緒に戻る。チェックサムには入れない。MatchStatsRules）。
         private readonly List<PlayerStats> _stats = new List<PlayerStats>();
-        // このティックを進める前のワイヤーの段階（ワイヤーをつないだ回数を数える。状態ではない）。
-        private readonly List<WirePhase> _wireBefore = new List<WirePhase>();
+        // このティックを進める前の状態の写し（ワイヤーをつないだ回数と技を出した回数を数える。状態ではない。MatchStatsRules）。
+        private readonly List<CharacterState> _before = new List<CharacterState>();
 
         /// <param name="bounds">ステージの範囲。外に出たキャラクターは撃破になる（T3-3）。null なら撃破はない。</param>
         /// <param name="zones">ステージのギミック（ジャンプ台など）。渡した順によらず、決まった順（StageZone.CompareTo）に並べて効かせる。</param>
@@ -228,7 +228,7 @@ namespace Airerage.Core.Simulation
             _cloneMinds.Add(Ai.CpuMotionMemory.Initial);
             _pressed.Add(InputButtons.None);
             _stats.Add(default);
-            _wireBefore.Add(WirePhase.Ready);
+            _before.Add(default);
             return _states.Count - 1;
         }
 
@@ -429,7 +429,7 @@ namespace Airerage.Core.Simulation
             }
             for (int i = 0; i < _states.Count; i++)
             {
-                _wireBefore[i] = _states[i].Wire.Phase;
+                _before[i] = _states[i];
             }
             // THIEF が置いたギミックも、ステージのギミックと一緒に効かせる（このティックの初めの物から決める）。
             ThiefRules.RefreshZones(_zoneList, Zones, _objects, _states);
@@ -531,7 +531,7 @@ namespace Airerage.Core.Simulation
             TimeAttackRules.Step(ref _match, Coins.Field, CoinSpawns, Rules, Tick, phase == MatchPhase.Playing);
             StagePlatforms.UpdateDoors(_platforms, _stage, _states, _tickConfigs, Tick);
             // 試合の成績（U-3）: このティックの命中とコインの取引と、進めた後の状態から数える（結果には使わない）。
-            MatchStatsRules.Step(_stats, _states, _wireBefore, _hits.LastHits, Coins.Events, Tick, active);
+            MatchStatsRules.Step(_stats, _states, _before, _hits.LastHits, Coins.Events, Tick, active);
             if (phase == MatchPhase.Playing && Rules.HasTimeLimit && Tick == Rules.CountdownTicks + Rules.DurationTicks)
             {
                 if (Rules.IsMissions)

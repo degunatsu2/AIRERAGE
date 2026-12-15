@@ -39,7 +39,8 @@ namespace Airerage.Net
     /// 使い、ロビー（待機所・キャラクター選択・ステージ選択）はメニューで済んでいる。読み込んだステージ（出現位置はステージの
     /// SpawnPointAuthoring）で、待っていた試合を始める（BeginPending）。接続の画面と待機所は出さない。Quit で接続を閉じてメニューへ。
     /// </summary>
-    public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu, IInstantReplaySource
+    public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu, IInstantReplaySource,
+        Airerage.Runtime.Profile.ICareerSource
     {
         [Tooltip("一覧がないときのキャラクター")]
         [SerializeField] private CharacterConfigAsset _character;
@@ -123,6 +124,26 @@ namespace Airerage.Net
         public event Action Ticked;
 
         private bool Running => _session != null && _session.World != null;
+
+        /// <summary>戦績（U-4。docs/23 6.15）に数える自分の番号（観戦・途中から入って見ている間は数えない）。</summary>
+        public int CareerPlayer => Running && !_session.IsSpectating ? _session.LocalPlayer : -1;
+
+        /// <summary>戦績の試合の種類（ネットワーク対戦）。</summary>
+        public Airerage.Runtime.Profile.CareerMode CareerMode => Airerage.Runtime.Profile.CareerMode.Network;
+
+        /// <summary>戦績のステージ（StageDefinition.SceneName）。</summary>
+        public string CareerStage => _session != null ? _session.StageSceneName : string.Empty;
+
+        /// <summary>戦績を書くプロフィール（初めは ProfileStore.Default。テストで一時的なフォルダにする）。</summary>
+        public Airerage.Runtime.Profile.ProfileStore CareerStorage
+        {
+            get => _careerStore ?? (_careerStore = Airerage.Runtime.Profile.ProfileStore.Default);
+            set => _careerStore = value;
+        }
+
+        Airerage.Runtime.Profile.ProfileStore Airerage.Runtime.Profile.ICareerSource.CareerStore => CareerStorage;
+
+        private Airerage.Runtime.Profile.ProfileStore _careerStore;
 
         // 試合の後のリプレイ（docs/23 T10-11）と、それを作った試合のワールド。確定した入力だけで影のワールドを進めるので、
         // 予測と巻き戻しで消える場面は出ない。

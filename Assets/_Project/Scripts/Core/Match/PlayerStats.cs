@@ -1,4 +1,5 @@
 using System;
+using Airerage.Core.Combat;
 
 namespace Airerage.Core.Match
 {
@@ -37,14 +38,73 @@ namespace Airerage.Core.Match
         /// <summary>ジャストガードで受けた回数。</summary>
         public int JustGuards;
 
+        /// <summary>
+        /// 技を出した回数（攻撃の種類ごと。AttackSlot の順。U-4 の「よく使う技」。docs/23 6.15）。攻撃を始めたとき（CombatState.AttackSerial が
+        /// 進んだとき）に 1 つ数える。当たったかどうかは問わない。フラックの構えだけ（撃っていない）は数えない。
+        /// </summary>
+        public int UsesGround;
+
+        public int UsesAirNeutral;
+
+        public int UsesAirSide;
+
+        public int UsesAirUp;
+
+        public int UsesAirDown;
+
+        public int UsesSpecial1;
+
+        public int UsesSpecial2;
+
+        public int UsesSuper;
+
+        /// <summary>技を数える攻撃の種類の数（AttackSlot の Ground〜Super）。</summary>
+        public const int MoveSlots = 8;
+
         /// <summary>いちばん速い速さ（m/s）。</summary>
         public float TopSpeed => TopSpeedCm * 0.01f;
+
+        /// <summary>その攻撃の種類を出した回数（範囲の外は 0）。</summary>
+        public int UsesOf(AttackSlot slot)
+        {
+            switch (slot)
+            {
+                case AttackSlot.Ground: return UsesGround;
+                case AttackSlot.AirNeutral: return UsesAirNeutral;
+                case AttackSlot.AirSide: return UsesAirSide;
+                case AttackSlot.AirUp: return UsesAirUp;
+                case AttackSlot.AirDown: return UsesAirDown;
+                case AttackSlot.Special1: return UsesSpecial1;
+                case AttackSlot.Special2: return UsesSpecial2;
+                case AttackSlot.Super: return UsesSuper;
+                default: return 0;
+            }
+        }
+
+        /// <summary>その攻撃の種類を 1 回出したと数える（範囲の外は何もしない）。</summary>
+        public void AddUse(AttackSlot slot)
+        {
+            switch (slot)
+            {
+                case AttackSlot.Ground: UsesGround++; break;
+                case AttackSlot.AirNeutral: UsesAirNeutral++; break;
+                case AttackSlot.AirSide: UsesAirSide++; break;
+                case AttackSlot.AirUp: UsesAirUp++; break;
+                case AttackSlot.AirDown: UsesAirDown++; break;
+                case AttackSlot.Special1: UsesSpecial1++; break;
+                case AttackSlot.Special2: UsesSpecial2++; break;
+                case AttackSlot.Super: UsesSuper++; break;
+            }
+        }
 
         public bool Equals(PlayerStats other)
         {
             return Hits == other.Hits && Damage == other.Damage && MaxCombo == other.MaxCombo && Wires == other.Wires
                 && CoinsEarned == other.CoinsEarned && CoinsBanked == other.CoinsBanked && TopSpeedCm == other.TopSpeedCm
-                && Guards == other.Guards && JustGuards == other.JustGuards;
+                && Guards == other.Guards && JustGuards == other.JustGuards
+                && UsesGround == other.UsesGround && UsesAirNeutral == other.UsesAirNeutral && UsesAirSide == other.UsesAirSide
+                && UsesAirUp == other.UsesAirUp && UsesAirDown == other.UsesAirDown && UsesSpecial1 == other.UsesSpecial1
+                && UsesSpecial2 == other.UsesSpecial2 && UsesSuper == other.UsesSuper;
         }
 
         public override bool Equals(object obj)
@@ -54,7 +114,8 @@ namespace Airerage.Core.Match
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(HashCode.Combine(Hits, Damage, MaxCombo, Wires), HashCode.Combine(CoinsEarned, CoinsBanked, TopSpeedCm, Guards, JustGuards));
+            return HashCode.Combine(HashCode.Combine(Hits, Damage, MaxCombo, Wires), HashCode.Combine(CoinsEarned, CoinsBanked, TopSpeedCm, Guards, JustGuards),
+                HashCode.Combine(UsesGround, UsesAirNeutral, UsesAirSide, UsesAirUp, UsesAirDown, UsesSpecial1, UsesSpecial2, UsesSuper));
         }
 
         public static bool operator ==(PlayerStats a, PlayerStats b)
@@ -69,7 +130,8 @@ namespace Airerage.Core.Match
 
         public override string ToString()
         {
-            return $"hits={Hits} dmg={Damage} combo={MaxCombo} wires={Wires} earned={CoinsEarned} banked={CoinsBanked} top={TopSpeedCm}cm/s guards={Guards} just={JustGuards}";
+            return $"hits={Hits} dmg={Damage} combo={MaxCombo} wires={Wires} earned={CoinsEarned} banked={CoinsBanked} top={TopSpeedCm}cm/s guards={Guards} just={JustGuards} "
+                + $"uses={UsesGround}/{UsesAirNeutral}/{UsesAirSide}/{UsesAirUp}/{UsesAirDown}/{UsesSpecial1}/{UsesSpecial2}/{UsesSuper}";
         }
     }
 }

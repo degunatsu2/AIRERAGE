@@ -267,6 +267,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(timeAttack, "_audio", audio);
             // 試合の後のリプレイ（docs/23 T10-11。決着の場面のスローとハイライト。タイムアタックは出さない）。
             SandboxWireSceneBuilder.CreateInstantReplayView(runner, audio);
+            CreateCareerRecorder(runner, matchHud);
             MenuUiBuilder.CreatePauseMenu(runner, inputActions);
             MenuUiBuilder.CreateResultsMenu(runner, matchHud, inputActions);
             Save(scene, LocalScenePath);
@@ -416,8 +417,18 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
             // 試合の後のリプレイ（docs/23 T10-11。確定した入力だけで作るので、観戦の人も同じ場面を見る）。
             SandboxWireSceneBuilder.CreateInstantReplayView(runner, audio);
+            CreateCareerRecorder(runner, matchHud);
             MenuUiBuilder.CreateResultsMenu(runner, matchHud, inputActions);
             Save(scene, OnlineMatchScenePath);
+        }
+
+        // 自分の戦績（U-4。docs/23 T10-15）を、結果の画面が出たときにプロフィールへ足す。ゲームの流れの試合のシーン（ローカル・ネットワーク）
+        // だけに置く（検証用のシーンとリプレイの再生では数えない）。
+        private static void CreateCareerRecorder(MonoBehaviour runner, MatchHud matchHud)
+        {
+            var recorder = new GameObject("CareerRecorder").AddComponent<Airerage.Runtime.Profile.CareerRecorder>();
+            SandboxWireSceneBuilder.SetReference(recorder, "_source", runner);
+            SandboxWireSceneBuilder.SetReference(recorder, "_hud", matchHud);
         }
 
         // ステージの仕上げの画面処理（D-97 の V13。ステージの Volume）をカメラに効かせる。後処理の既定の設定（URP の設定のアセット）は空にして
@@ -532,6 +543,10 @@ namespace Airerage.Editor
             // リプレイの共有（docs/23 T10-12。NETWORK の下の REPLAY SHARE）。
             Airerage.Net.ReplayShareScreen share = ReplayShareUiBuilder.Create(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_replayShare", share);
+            // 自分の戦績（docs/23 T10-15。NETWORK の下の PROFILE）。
+            ProfileScreen profile = ProfileUiBuilder.Create(canvas.transform,
+                SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
+            SandboxWireSceneBuilder.SetReference(screens, "_profile", profile);
             // 終了の確認（いちばん手前に出すため、ほかの画面の後に作る）。
             QuitConfirmDialog quitDialog = MenuUiBuilder.CreateQuitDialog(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_quitDialog", quitDialog);
@@ -603,6 +618,9 @@ namespace Airerage.Editor
             new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, "SEND / RECEIVE", "送る・受け取る",
                 "Send a replay to friends with a share code, or receive theirs. Received replays go to the INBOX tab of REPLAYS.",
                 "共有コードでリプレイを友だちに送る・受け取る。受け取ったリプレイは REPLAYS の INBOX に入る。"),
+            new SubMenuEntry(SubMenuScreen.Profile, "PROFILE", MenuIcon.Shape.Person, "CAREER STATS", "戦績",
+                "Your career: wins, knockouts and damage by mode and character, your most used moves, and recent matches.",
+                "自分の戦績。試合の種類とキャラクターごとの勝ち・撃破・威力、よく使う技、最近の試合。"),
         };
 
         // メインメニューの下のページ（docs/23 T10-2）: メインメニューと同じ白い背景・左上の見出し・斜めの札（››› と札の右の小さな説明・左の絵・

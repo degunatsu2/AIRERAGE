@@ -19,10 +19,11 @@ namespace Airerage.Core.Match
         public const int SpeedGraceTicks = 60;
 
         /// <summary>
-        /// 1 ティック分を数える。stats と states と wireBefore は同じ人数・同じ番号の順。wireBefore はこのティックを進める前のワイヤーの段階。
+        /// 1 ティック分を数える。stats と states と before は同じ人数・同じ番号の順。before はこのティックを進める前の状態
+        /// （ワイヤーをつないだ瞬間と、攻撃を始めた瞬間を見分ける。null なら数えない）。
         /// active が false（カウントダウン・試合の後）なら何もしない。
         /// </summary>
-        public static void Step(List<PlayerStats> stats, IReadOnlyList<CharacterState> states, IReadOnlyList<WirePhase> wireBefore,
+        public static void Step(List<PlayerStats> stats, IReadOnlyList<CharacterState> states, IReadOnlyList<CharacterState> before,
             IReadOnlyList<HitRecord> hits, IReadOnlyList<CoinEvent> coinEvents, int tick, bool active)
         {
             if (!active)
@@ -48,9 +49,17 @@ namespace Airerage.Core.Match
             {
                 CharacterState state = states[i];
                 PlayerStats s = stats[i];
-                if (wireBefore != null && i < wireBefore.Count && wireBefore[i] != WirePhase.Attached && state.Wire.Phase == WirePhase.Attached)
+                if (before != null && i < before.Count)
                 {
-                    s.Wires++;
+                    CharacterState previous = before[i];
+                    if (previous.Wire.Phase != WirePhase.Attached && state.Wire.Phase == WirePhase.Attached)
+                    {
+                        s.Wires++;
+                    }
+                    if (StartsAttack(previous, state))
+                    {
+                        s.AddUse(state.Action.Attack);
+                    }
                 }
                 if (CountsSpeed(state, tick))
                 {
@@ -62,6 +71,15 @@ namespace Airerage.Core.Match
                 }
                 stats[i] = s;
             }
+        }
+
+        /// <summary>
+        /// このティックに攻撃を始めたか（攻撃を始めるたびに進む CombatState.AttackSerial が変わり、攻撃中）。攻撃→攻撃のキャンセルで
+        /// 同じ種類の攻撃を出し直しても数える。フラックの構え（AttackSerial が進まない）は数えない。
+        /// </summary>
+        public static bool StartsAttack(in CharacterState before, in CharacterState after)
+        {
+            return after.Action.Kind == ActionKind.Attack && after.Combat.AttackSerial != before.Combat.AttackSerial;
         }
 
         /// <summary>この状態の速さを、最高速度に数えるか（自分で動いている間だけ）。</summary>

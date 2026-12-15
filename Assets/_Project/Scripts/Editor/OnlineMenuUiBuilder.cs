@@ -240,7 +240,8 @@ namespace Airerage.Editor
             return image;
         }
 
-        internal static RectTransform CreateScrollArea(Transform parent, Vector2 position, Vector2 size, out ScrollRect scroll)
+        // barX: スクロールバーの左の端（場所の左からの距離）。省くと右の端（size.x - 10）。
+        internal static RectTransform CreateScrollArea(Transform parent, Vector2 position, Vector2 size, out ScrollRect scroll, float barX = -1f)
         {
             var viewportGo = new GameObject("SlotArea", typeof(RectTransform));
             viewportGo.transform.SetParent(parent, false);
@@ -263,7 +264,7 @@ namespace Airerage.Editor
             barGo.transform.SetParent(parent, false);
             var bar = (RectTransform)barGo.transform;
             bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0f, 1f);
-            bar.anchoredPosition = position + new Vector2(size.x - 10f, 0f);
+            bar.anchoredPosition = position + new Vector2(barX >= 0f ? barX : size.x - 10f, 0f);
             bar.sizeDelta = new Vector2(8f, size.y);
             var track = barGo.AddComponent<Image>();
             track.color = new Color(1f, 1f, 1f, 0.12f);

@@ -67,6 +67,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private ReplayListScreen _replays;
         [Tooltip("リプレイの共有の画面（IReplayShareMenu。docs/23 T10-12。NETWORK の下の REPLAY SHARE。なくてもよい）")]
         [SerializeField] private MonoBehaviour _replayShare;
+        [Tooltip("自分の戦績の画面（docs/23 T10-15。NETWORK の下の PROFILE。なくてもよい）")]
+        [SerializeField] private ProfileScreen _profile;
 
         private GameFlow _flow;
         private IDisposable _anyButton;
@@ -203,6 +205,11 @@ namespace Airerage.Runtime.UI
                     HideAll();
                     ReplayShare?.Send(entry.Path);
                 });
+            }
+            if (_profile != null)
+            {
+                // 戦績（docs/23 T10-15）から戻る → NETWORK の下のページ。
+                _profile.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, SubMenuScreen.Profile));
             }
             if (ReplayShare != null)
             {
@@ -565,6 +572,9 @@ namespace Airerage.Runtime.UI
         /// <summary>リプレイの一覧（なければ null）。</summary>
         public ReplayListScreen Replays => _replays;
 
+        /// <summary>自分の戦績の画面（docs/23 T10-15。なければ null）。</summary>
+        public ProfileScreen Profile => _profile;
+
         // 下のページを出すか（項目が 2 つ以上あるときだけ。1 つならメインメニューの項目からその項目へ直接進む）。
         private static bool UsesPage(SubMenuScreen page) => page != null && page.Count > 1;
 
@@ -615,6 +625,14 @@ namespace Airerage.Runtime.UI
                         HideAll();
                         _flow?.MarkTitlePassed();
                         ReplayShare.Open();
+                    });
+                    break;
+                case SubMenuScreen.Profile when _profile != null:
+                    Go(TransitionKind.Gust, 1, _networkMenu.Option(key), () =>
+                    {
+                        HideAll();
+                        _flow?.MarkTitlePassed();
+                        _profile.Show();
                     });
                     break;
                 default:
@@ -853,6 +871,10 @@ namespace Airerage.Runtime.UI
             if (_replays != null)
             {
                 _replays.Hide();
+            }
+            if (_profile != null)
+            {
+                _profile.Hide();
             }
             _replaysFromShare = false;
             if (ReplayShare != null && ReplayShare.IsShowing)
