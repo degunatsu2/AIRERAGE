@@ -21,6 +21,12 @@ namespace Airerage.Runtime.UI
             Target,
             Gear,
             Door,
+
+            /// <summary>CPU の顔（SINGLE の下の VS CPU。docs/23 T10-2）。</summary>
+            Robot,
+
+            /// <summary>電波（NETWORK の下の ONLINE MATCH。docs/23 T10-2）。</summary>
+            Signal,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -187,6 +193,65 @@ namespace Airerage.Runtime.UI
                     Line(vh, new Vector2(-6.5f + push, -3.5f), new Vector2(-3f + push, 0f), w);
                     break;
                 }
+                case Shape.Robot:
+                {
+                    // 四角い顔とアンテナ。選ぶと 1.6 秒ごとにまばたきし、アンテナの先が光る。
+                    float cycle = Mathf.Repeat(t, 1.6f) / 1.6f;
+                    bool blink = _selected && cycle > 0.86f && cycle < 0.94f;
+                    Rectangle(vh, new Vector2(-9f, -8f), new Vector2(9f, 6f), w);
+                    Line(vh, new Vector2(0f, 6f), new Vector2(0f, 10f), w);
+                    Color keep = _ink;
+                    _ink.a *= _selected ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(t * Mathf.PI / 0.8f)) : 1f;
+                    Disc(vh, new Vector2(0f, 11.5f), 1.9f, 12);
+                    _ink = keep;
+                    if (blink)
+                    {
+                        Line(vh, new Vector2(-6f, 0f), new Vector2(-2.6f, 0f), w);
+                        Line(vh, new Vector2(2.6f, 0f), new Vector2(6f, 0f), w);
+                    }
+                    else
+                    {
+                        Disc(vh, new Vector2(-4.3f, 0f), 1.9f, 12);
+                        Disc(vh, new Vector2(4.3f, 0f), 1.9f, 12);
+                    }
+                    Line(vh, new Vector2(-4f, -4.5f), new Vector2(4f, -4.5f), w * 0.85f);
+                    Line(vh, new Vector2(-12f, -3f), new Vector2(-9f, -3f), w);
+                    Line(vh, new Vector2(9f, -3f), new Vector2(12f, -3f), w);
+                    break;
+                }
+                case Shape.Signal:
+                {
+                    // 下の点から広がる 3 本の弧。選ぶと内側から順に光る（1.2 秒ごと）。
+                    var origin = new Vector2(0f, -9f);
+                    Disc(vh, origin, 2.2f, 14);
+                    float phase = Mathf.Repeat(t, 1.2f) / 1.2f;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Color keep = _ink;
+                        if (_selected)
+                        {
+                            float lit = Mathf.Clamp01(1f - Mathf.Abs(phase * 4f - (i + 1)) );
+                            _ink.a *= 0.35f + 0.65f * lit;
+                        }
+                        Arc(vh, origin, 6.5f + i * 5.5f, 45f, 135f, w, 14);
+                        _ink = keep;
+                    }
+                    break;
+                }
+            }
+        }
+
+        // 中心 c・半径 radius の弧（from から to の度。反時計回り）。
+        private void Arc(VertexHelper vh, Vector2 c, float radius, float from, float to, float width, int segments)
+        {
+            float h = width * 0.5f;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = Mathf.Lerp(from, to, (float)i / segments) * Mathf.Deg2Rad;
+                float a1 = Mathf.Lerp(from, to, (float)(i + 1) / segments) * Mathf.Deg2Rad;
+                var u0 = new Vector2(Mathf.Cos(a0), Mathf.Sin(a0));
+                var u1 = new Vector2(Mathf.Cos(a1), Mathf.Sin(a1));
+                Quad(vh, P(c + u0 * (radius - h)), P(c + u1 * (radius - h)), P(c + u1 * (radius + h)), P(c + u0 * (radius + h)));
             }
         }
 

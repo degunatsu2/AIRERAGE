@@ -183,6 +183,23 @@ flowchart TD
   `NetMessagesTests.VersionMessages_RoundTrip_AndOldMessagesStillRead`、`OnlineSessionTests.AClientWithAnotherBuild_LeavesBeforeJoining_AndTheRoomStaysOpen`・
   `AnOldClientThatSendsNoVersion_IsRefused`（通信路を直接使って前の版のクライアントを装う）。
 
+### 6.2 T10-2 SINGLE・NETWORK の下のページ（2026-12-15）
+
+- **下のページ** `SubMenuScreen`（`Runtime/UI`）: メインメニューと同じ見た目（白い背景・斜めの札・››› と右の小さな説明・項目の絵・右の見出しの札と
+  説明の札。`FlowSceneBuilder.CreateSubMenu`。背景の組み立てはメインメニューと共通の `CreateMenuBackdrop` に切り出した）。項目は鍵
+  （`VS_CPU`・`ONLINE_MATCH` など）で見分け、決定で `Chosen(鍵)`、戻る操作で `Cancelled`。
+  - SINGLE の下: VS CPU（今のシングルモード。絵はロボットの顔 `MenuIcon` の Robot）。NETWORK の下: ONLINE MATCH（今の参加コード・LAN の
+    接続の画面。絵は電波 Signal）。後の項目（TIME ATTACK・RANKING など）は作った順にビルダーの `SingleEntries`・`NetworkEntries` に足す。
+  - **項目が 1 つのうちはページを飛ばす**（`MenuScreens.UsesPage`）: SINGLE はそのままキャラクター選択、NETWORK はそのまま接続の画面へ
+    （今までと同じ操作）。2 つ目の項目を足した時から、ページが出る。
+  - 戻る先: ページから戻るとメインメニューのその項目へ。ページから入ったキャラクター選択（VS CPU）から戻るとページの VS CPU へ
+    （斜めの札の文字は SINGLE）、接続の画面から戻るとページの ONLINE MATCH へ。
+- メニューのシーンだけを作り直す近道 `FlowSceneBuilder.BuildMenuOnly`（ステージのシーンは作り直さない）。作り直しで、水族館・秋の森・からくり屋敷の
+  ステージ選択の説明（`StageDefinition`）が今の配置の文に更新された。
+- テスト: メニューの PlayMode のテスト（`GameFlowTests`・`NetworkFlowTests`・`SingleModeTests`・`MenuMotionTests`・`OptionsTests`・
+  `QuitDialogTests`・`ResultsFlowTests`・`LocalVsTests`）がそのまま通る（項目が 1 つのうちは操作が変わらないこと）。ページが出るときのテストは、
+  2 つ目の項目（T10-8 の TIME ATTACK）と一緒に足す。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -200,3 +217,9 @@ flowchart TD
    出て、待機所に入らないか。ホストの待機所に、その人が残らないか。
 3. エディタのホストと、同じコミットから作った友達のビルドがつながるか（エディタはソースから、ビルドはビルドの前に作った指紋を使う。同じソースなら
    同じ値になるはず。つながらないときは、両方の画面に出る 8 文字を教えてほしい）。
+
+### 8.2 SINGLE・NETWORK の下のページ（T10-2）
+
+1. メインメニューの SINGLE を決定すると、今までどおりキャラクター選択（シングルモード）へ進むか。NETWORK を決定すると、今までどおり参加コード・
+   LAN の画面へ進むか（下のページは、項目が 2 つ以上になってから出る。今は項目が 1 つずつ）。
+2. タイムアタック（T10-8）を作った後で: SINGLE の下のページが白い背景と斜めの札で出て、戻るとメインメニューの SINGLE に戻るか。

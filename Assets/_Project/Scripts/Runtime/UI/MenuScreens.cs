@@ -58,6 +58,10 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MonoBehaviour _online;
         [Tooltip("画面の切り替えの演出（D-87。なければすぐ切り替える）")]
         [SerializeField] private ScreenTransition _transition;
+        [Tooltip("SINGLE の下のページ（docs/23 T10-2。項目が 2 つ以上あるときだけ出す。なくてもよい）")]
+        [SerializeField] private SubMenuScreen _singleMenu;
+        [Tooltip("NETWORK の下のページ（docs/23 T10-2。項目が 2 つ以上あるときだけ出す。なくてもよい）")]
+        [SerializeField] private SubMenuScreen _networkMenu;
 
         private GameFlow _flow;
         private IDisposable _anyButton;
@@ -153,11 +157,28 @@ namespace Airerage.Runtime.UI
             }
             // 画面の切り替えの演出（D-87。ユーザーの決定、2026-11-07）: キャラクター選択へは斜めの札とアイコンのめくれ（SlantCascade）、
             // ほかは風（Gust。戻るときは向きが逆）。タイトルからはスカイダイブ（ContinueFromTitle）。
-            _single.Clicked.AddListener(() => Go(TransitionKind.SlantCascade, 1, _single, () =>
+            // SINGLE・NETWORK は、下のページに項目が 2 つ以上あればそのページへ、なければ今までどおりその項目へ（docs/23 T10-2）。
+            _single.Clicked.AddListener(() =>
             {
-                _mode = PlayMode.Single;
-                ShowCharacterSelect();
-            }, CharacterSelectLabel));
+                if (UsesPage(_singleMenu))
+                {
+                    Go(TransitionKind.Gust, 1, _single, () => ShowPage(_singleMenu, null));
+                }
+                else
+                {
+                    StartVsCpu(_single);
+                }
+            });
+            if (_singleMenu != null)
+            {
+                _singleMenu.Chosen += key => ChooseSingle(key);
+                _singleMenu.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowMain(_single));
+            }
+            if (_networkMenu != null)
+            {
+                _networkMenu.Chosen += key => ChooseNetwork(key);
+                _networkMenu.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowMain(_network));
+            }
             _cpuLevel.Confirmed += level => Go(TransitionKind.Gust, 1, null, () =>
             {
                 _level = level;
@@ -236,17 +257,13 @@ namespace Airerage.Runtime.UI
             }
             _network.Clicked.AddListener(() =>
             {
-                if (Online != null)
+                if (UsesPage(_networkMenu))
                 {
-                    Go(TransitionKind.Gust, 1, _network, () =>
-                    {
-                        HideAll();
-                        Online.Open();
-                    });
+                    Go(TransitionKind.Gust, 1, _network, () => ShowPage(_networkMenu, null));
                 }
                 else
                 {
-                    Run(flow => flow.StartOnline());
+                    OpenOnline(_network);
                 }
             });
             _training.Clicked.AddListener(() => Go(TransitionKind.SlantCascade, 1, _training, () =>
@@ -281,7 +298,12 @@ namespace Airerage.Runtime.UI
             {
                 // ネットワーク対戦のキャラクター選択の「戻る」は、ネットワーク対戦のメニューが受け持つ。
                 // メインメニューへ戻るときも、入ってきたときと同じ斜めの札（「MAIN MENU」、水色、逆向き。2026-11-07）。
-                if (_characterSelect.Mode == CharacterSelectScreen.SelectMode.Single)
+                if (_characterSelect.Mode == CharacterSelectScreen.SelectMode.Single && _mode == PlayMode.Single && UsesPage(_singleMenu))
+                {
+                    // SINGLE の下のページから来たときは、そのページの VS CPU へ戻る（docs/23 T10-2）。
+                    Go(TransitionKind.SlantCascade, -1, null, () => ShowPage(_singleMenu, SubMenuScreen.VsCpu), SingleLabel);
+                }
+                else if (_characterSelect.Mode == CharacterSelectScreen.SelectMode.Single)
                 {
                     Go(TransitionKind.SlantCascade, -1, null, () => ShowMain(_mode == PlayMode.Single ? _single : _training), MainMenuLabel);
                 }
@@ -460,6 +482,83 @@ namespace Airerage.Runtime.UI
         // 画面の切り替えの見出し（キャラクター選択へ入るときの、斜めの札の文字）。
         private const string CharacterSelectLabel = "CHARACTER SELECT";
         private const string MainMenuLabel = "MAIN MENU";
+        private const string SingleLabel = "SINGLE";
+
+        /// <summary>SINGLE の下のページ（なければ null）。</summary>
+        public SubMenuScreen SingleMenu => _singleMenu;
+
+        /// <summary>NETWORK の下のページ（なければ null）。</summary>
+        public SubMenuScreen NetworkMenu => _networkMenu;
+
+        /// <summary>SINGLE・NETWORK の下のページを出しているか（テスト用）。</summary>
+        public bool ShowingSingleMenu => _singleMenu != null && _singleMenu.IsShowing;
+        public bool ShowingNetworkMenu => _networkMenu != null && _networkMenu.IsShowing;
+
+        // 下のページを出すか（項目が 2 つ以上あるときだけ。1 つならメインメニューの項目からその項目へ直接進む）。
+        private static bool UsesPage(SubMenuScreen page) => page != null && page.Count > 1;
+
+        // 下のページを出す（focus の鍵の項目を選ぶ。なければ最初の項目）。
+        private void ShowPage(SubMenuScreen page, string focus)
+        {
+            HideAll();
+            _flow?.MarkTitlePassed();
+            page.Show(focus);
+        }
+
+        // SINGLE の下のページの項目を決めた。
+        private void ChooseSingle(string key)
+        {
+            switch (key)
+            {
+                case SubMenuScreen.VsCpu:
+                    StartVsCpu(_singleMenu.Option(key));
+                    break;
+                default:
+                    Debug.LogError($"{name}: SINGLE の下の項目 {key} の行き先がありません", this);
+                    break;
+            }
+        }
+
+        // NETWORK の下のページの項目を決めた。
+        private void ChooseNetwork(string key)
+        {
+            switch (key)
+            {
+                case SubMenuScreen.OnlineMatch:
+                    OpenOnline(_networkMenu.Option(key));
+                    break;
+                default:
+                    Debug.LogError($"{name}: NETWORK の下の項目 {key} の行き先がありません", this);
+                    break;
+            }
+        }
+
+        // CPU との対戦（シングルモード）を始める: キャラクター選択へ。origin は決定した項目。
+        private void StartVsCpu(MenuOption origin)
+        {
+            Go(TransitionKind.SlantCascade, 1, origin, () =>
+            {
+                _mode = PlayMode.Single;
+                ShowCharacterSelect();
+            }, CharacterSelectLabel);
+        }
+
+        // ネットワーク対戦のメニュー（参加コード・LAN）を開く。origin は決定した項目。
+        private void OpenOnline(MenuOption origin)
+        {
+            if (Online != null)
+            {
+                Go(TransitionKind.Gust, 1, origin, () =>
+                {
+                    HideAll();
+                    Online.Open();
+                });
+            }
+            else
+            {
+                Run(flow => flow.StartOnline());
+            }
+        }
 
         /// <summary>画面の切り替えの演出（なければ null）。</summary>
         public ScreenTransition Transition => _transition;
@@ -523,7 +622,15 @@ namespace Airerage.Runtime.UI
             Go(TransitionKind.Gust, -1, null, () =>
             {
                 hideOnline?.Invoke();
-                ShowMain(_network);
+                if (UsesPage(_networkMenu))
+                {
+                    // NETWORK の下のページから来たので、そのページの ONLINE MATCH へ戻る（docs/23 T10-2）。
+                    ShowPage(_networkMenu, SubMenuScreen.OnlineMatch);
+                }
+                else
+                {
+                    ShowMain(_network);
+                }
             });
         }
 
@@ -605,6 +712,14 @@ namespace Airerage.Runtime.UI
             _cpuLevel.Hide();
             _optionsScreen.Hide();
             _quitDialog.Hide();
+            if (_singleMenu != null)
+            {
+                _singleMenu.Hide();
+            }
+            if (_networkMenu != null)
+            {
+                _networkMenu.Hide();
+            }
             if (_itemSelect != null && _itemsFromOptions)
             {
                 _itemSelect.Hide();
