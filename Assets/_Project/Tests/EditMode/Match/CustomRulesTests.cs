@@ -34,6 +34,11 @@ namespace Airerage.Core.Tests.Match
             Assert.That(rules.StageHazards, Is.True);
             Assert.That(rules.CoinChain, Is.True);
             Assert.That(rules.KoCharge, Is.True);
+            Assert.That(rules.Game, Is.EqualTo(MatchGame.Coins));
+            Assert.That(rules.MissionTargetPoints, Is.EqualTo(expected.MissionTargetPoints));
+            Assert.That(rules.MissionStartSeconds, Is.EqualTo(expected.MissionStartSeconds));
+            Assert.That(rules.MissionShortenEvery, Is.EqualTo(expected.MissionShortenEvery));
+            Assert.That(rules.MissionMinSeconds, Is.EqualTo(expected.MissionMinSeconds));
             Assert.That(CustomRules.Standard.ChangedCount(), Is.EqualTo(0));
         }
 
@@ -43,7 +48,7 @@ namespace Airerage.Core.Tests.Match
             var custom = new CustomRules
             {
                 Time = 5, Respawn = 0, CoinRespawn = 2, KoReward = 0, HitDrop = 3, CatchUp = 0, Wanted = false, Hazards = false, CoinChain = false,
-                KoCharge = false,
+                KoCharge = false, MissionTarget = 0, MissionStart = 8, MissionShorten = 5, MissionMin = 6,
             };
             var rules = new MatchRules();
             custom.ApplyTo(rules);
@@ -59,8 +64,31 @@ namespace Airerage.Core.Tests.Match
             Assert.That(rules.StageHazards, Is.False);
             Assert.That(rules.CoinChain, Is.False);
             Assert.That(rules.KoCharge, Is.False);
+            Assert.That(rules.Game, Is.EqualTo(MatchGame.Coins), "勝ち方は変えていない");
+            Assert.That(rules.MissionTargetPoints, Is.EqualTo(1));
+            Assert.That(rules.MissionStartSeconds, Is.EqualTo(20));
+            Assert.That(rules.MissionShortenEvery, Is.EqualTo(CustomRules.NeverShorten), "OFF は短くならない");
+            Assert.That(rules.MissionMinSeconds, Is.EqualTo(10));
             Assert.That(rules.Validate().Errors, Is.Empty);
-            Assert.That(custom.ChangedCount(), Is.EqualTo(CustomRules.RowCount));
+            Assert.That(custom.ChangedCount(), Is.EqualTo(CustomRules.RowCount - 1));
+        }
+
+        [Test]
+        public void ApplyTo_MissionSurvival_TurnsOffTheTimeLimit_AndKeepsTheMinimumBelowTheStart()
+        {
+            var custom = new CustomRules { Missions = true, MissionStart = 0, MissionMin = 6 };
+            var rules = new MatchRules();
+            custom.ApplyTo(rules);
+
+            Assert.That(rules.Game, Is.EqualTo(MatchGame.Missions));
+            Assert.That(rules.IsMissions, Is.True);
+            Assert.That(rules.DurationTicks, Is.EqualTo(0), "ミッションサバイバルは、だれかが勝ちのポイントに届くまで続く");
+            Assert.That(rules.MissionStartSeconds, Is.EqualTo(5));
+            Assert.That(rules.MissionMinSeconds, Is.EqualTo(5), "いちばん短い値は 1 問目より長くしない");
+            Assert.That(rules.Validate().Errors, Is.Empty);
+            Assert.That(custom.Label(10), Is.EqualTo("MISSION"));
+            Assert.That(custom.Label(11), Is.EqualTo("3 PTS"));
+            Assert.That(custom.Label(13), Is.EqualTo("EVERY 2"));
         }
 
         [Test]
@@ -90,13 +118,21 @@ namespace Airerage.Core.Tests.Match
             Assert.That(rules.Label(9), Is.EqualTo("OFF"));
             rules.Step(9, 2);
             Assert.That(rules.Label(9), Is.EqualTo("OFF"), "2 つ進めたら同じ");
+            rules.Step(10, 1);
+            Assert.That(rules.Label(10), Is.EqualTo("MISSION"));
+            rules.Step(13, -2);
+            Assert.That(rules.Label(13), Is.EqualTo("OFF"), "2 問ごとから 2 つ戻すと OFF（端から反対の端へ）");
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.Step(CustomRules.RowCount, 1));
         }
 
         [Test]
         public void Bytes_RoundTrip_AndRejectBrokenValues()
         {
-            var custom = new CustomRules { Time = 4, Respawn = 2, CoinRespawn = 0, KoReward = 3, HitDrop = 1, CatchUp = 0, Wanted = false, Hazards = false, CoinChain = false };
+            var custom = new CustomRules
+            {
+                Time = 4, Respawn = 2, CoinRespawn = 0, KoReward = 3, HitDrop = 1, CatchUp = 0, Wanted = false, Hazards = false, CoinChain = false,
+                Missions = true, MissionTarget = 4, MissionStart = 2, MissionShorten = 3, MissionMin = 1,
+            };
             byte[] data = custom.ToBytes();
             Assert.That(data, Has.Length.EqualTo(CustomRules.RowCount));
             var padded = new byte[data.Length + 3];
@@ -113,6 +149,12 @@ namespace Airerage.Core.Tests.Match
             broken = custom.ToBytes();
             broken[9] = 5;
             Assert.Throws<FormatException>(() => CustomRules.FromBytes(broken, 0), "KO CHARGE に 0・1 以外");
+            broken = custom.ToBytes();
+            broken[10] = 3;
+            Assert.Throws<FormatException>(() => CustomRules.FromBytes(broken, 0), "勝ち方に 0・1 以外");
+            broken = custom.ToBytes();
+            broken[12] = 40;
+            Assert.Throws<FormatException>(() => CustomRules.FromBytes(broken, 0), "ミッションの秒数の番号が範囲の外");
         }
 
         [Test]

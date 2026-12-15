@@ -75,6 +75,32 @@ namespace Airerage.Core.Match
         }
 
         /// <summary>
+        /// 試合の勝ち方に合わせた、順位をつける値: コインの試合は ScoreOf（確定コイン）、ミッションサバイバル（M-10）はミッションのポイント
+        /// （チーム対戦なら、チームの全員が一緒に得るので、チームのいちばん多い人の値）。rules が null ならコインの試合。
+        /// </summary>
+        public static int ScoreOf(IReadOnlyList<CharacterState> states, int index, MatchRules rules)
+        {
+            if (rules == null || !rules.IsMissions)
+            {
+                return ScoreOf(states, index);
+            }
+            byte team = states[index].Combat.Team;
+            if (team == 0)
+            {
+                return states[index].Mission.Points;
+            }
+            int best = 0;
+            for (int i = 0; i < states.Count; i++)
+            {
+                if (states[i].Combat.Team == team)
+                {
+                    best = Math.Max(best, states[i].Mission.Points);
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
         /// チーム（個人戦なら本人）の確定＋所持の合計（アディショナルタイムの「拠点に着けば逆転できるか」に使う。所持はチームの全員の分を
         /// 足す: 味方が確定すればチームの確定になるので）。
         /// </summary>
@@ -102,9 +128,9 @@ namespace Airerage.Core.Match
         /// キャラクター index の順位（1 から）: 自分より ScoreOf が多い相手（チーム対戦ならほかのチーム、個人戦ならほかの人）の数 + 1。同じなら
         /// 同じ順位。skipLeft なら、試合から抜けた人（チームのない人だけ。チームは残った人がいれば続く）を数えない。
         /// </summary>
-        public static int RankOf(IReadOnlyList<CharacterState> states, int index, bool skipLeft)
+        public static int RankOf(IReadOnlyList<CharacterState> states, int index, bool skipLeft, MatchRules rules = null)
         {
-            int score = ScoreOf(states, index);
+            int score = ScoreOf(states, index, rules);
             int rank = 1;
             uint counted = 0;
             for (int i = 0; i < states.Count; i++)
@@ -125,7 +151,7 @@ namespace Airerage.Core.Match
                     continue;
                 }
                 counted |= bit;
-                if (ScoreOf(states, i) > score)
+                if (ScoreOf(states, i, rules) > score)
                 {
                     rank++;
                 }

@@ -14,7 +14,8 @@ namespace Airerage.Core.Match
         /// 順位の順に並べた、キャラクターの番号。winner（アディショナルタイムで勝った人。なければ -1）がいれば、いちばん上（チーム対戦なら
         /// そのチームの全員が上）。チーム対戦ならチームの確定の合計の順で、同じチームの人は並べてまとめる（TeamRules.ScoreOf）。
         /// </summary>
-        public static int[] Rank(IReadOnlyList<CharacterState> states, int winner = -1)
+        /// rules を渡すと、試合の勝ち方に合わせた値で比べる（ミッションサバイバルはミッションのポイント。TeamRules.ScoreOf）。
+        public static int[] Rank(IReadOnlyList<CharacterState> states, int winner = -1, MatchRules rules = null)
         {
             var order = new int[states.Count];
             for (int i = 0; i < order.Length; i++)
@@ -26,7 +27,7 @@ namespace Airerage.Core.Match
             {
                 int current = order[i];
                 int j = i - 1;
-                while (j >= 0 && Before(states, current, order[j], winner))
+                while (j >= 0 && Before(states, current, order[j], winner, rules))
                 {
                     order[j + 1] = order[j];
                     j--;
@@ -37,7 +38,7 @@ namespace Airerage.Core.Match
         }
 
         /// <summary>a が b より上の順位か。</summary>
-        private static bool Before(IReadOnlyList<CharacterState> states, int a, int b, int winner)
+        private static bool Before(IReadOnlyList<CharacterState> states, int a, int b, int winner, MatchRules rules)
         {
             bool aWins = winner >= 0 && TeamRules.Allies(states, a, winner);
             bool bWins = winner >= 0 && TeamRules.Allies(states, b, winner);
@@ -45,8 +46,8 @@ namespace Airerage.Core.Match
             {
                 return aWins;
             }
-            int aScore = TeamRules.ScoreOf(states, a);
-            int bScore = TeamRules.ScoreOf(states, b);
+            int aScore = TeamRules.ScoreOf(states, a, rules);
+            int bScore = TeamRules.ScoreOf(states, b, rules);
             if (aScore != bScore)
             {
                 return aScore > bScore;

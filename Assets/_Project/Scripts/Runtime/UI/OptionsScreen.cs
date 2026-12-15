@@ -76,11 +76,11 @@ namespace Airerage.Runtime.UI
             Access,
         }
 
-        /// <summary>RULES のページの値の項目の名前（CustomRules の項目の順。docs/23 6.5・6.6）。</summary>
+        /// <summary>RULES のページの値の項目の名前（CustomRules の項目の順。docs/23 6.5〜6.7）。</summary>
         public static readonly string[] RuleLabels =
         {
             "TIME LIMIT", "RESPAWN TIME", "COIN RESPAWN", "KO REWARD", "HIT DROP", "CATCH-UP", "WANTED", "STAGE HAZARDS", "COIN CHAIN",
-            "KO CHARGE",
+            "KO CHARGE", "GAME", "MISSION POINTS", "MISSION TIME", "SHORTEN EVERY", "MISSION MIN TIME",
         };
 
         /// <summary>LANGUAGE の値の文字。</summary>
@@ -771,7 +771,8 @@ namespace Airerage.Runtime.UI
             }
             if (!_rules.StepRow(row, delta))
             {
-                SetPrompt(Loc.T("STANDARD CAN'T BE CHANGED. PICK CUSTOM 1-3 IN PRESET", "STANDARD は変えられません。PRESET で CUSTOM 1〜3 を選んでください"));
+                SetPrompt(Loc.T($"{RuleSettings.NameOf(_rules.Preset)} CAN'T BE CHANGED. PICK CUSTOM 1-3 IN PRESET",
+                    $"{RuleSettings.NameOf(_rules.Preset)} は変えられません。PRESET で CUSTOM 1〜3 を選んでください"));
                 return;
             }
             if (!quiet)
@@ -787,9 +788,9 @@ namespace Airerage.Runtime.UI
             {
                 return;
             }
-            if (_rules.IsStandard)
+            if (_rules.IsFixed)
             {
-                SetPrompt(Loc.T("STANDARD ALREADY USES THE DEFAULT RULES", "STANDARD はいつもの値のままです"));
+                SetPrompt(Loc.T($"{RuleSettings.NameOf(_rules.Preset)} ALWAYS USES ITS OWN RULES", $"{RuleSettings.NameOf(_rules.Preset)} は決まった値のままです"));
                 return;
             }
             _rules.ResetPreset();

@@ -63,7 +63,40 @@ namespace Airerage.Core.Combat
             departed.JumpPadCount = state.JumpPadCount;
             departed.BoostRingCount = state.BoostRingCount;
             departed.Coins = state.Coins;
+            departed.Mission = state.Mission;
             return departed;
+        }
+
+        /// <summary>
+        /// ミッションサバイバルで脱落した人の状態（M-10。MissionRules）: 撃破と同じように出現位置へ戻し（引き継ぐものも同じ）、脱落の印をつける。
+        /// 撃破された数は数えず、復帰は待たない（脱落の印でずっと同じ扱い。復活は Revive）。
+        /// </summary>
+        public static CharacterState Eliminate(in CharacterState state, in CharacterState spawn, MatchRules rules, CombatTuning combat)
+        {
+            CharacterState eliminated = Respawn(state, spawn, rules, combat);
+            eliminated.Combat.Falls = state.Combat.Falls;
+            eliminated.Combat.RespawnTicksLeft = 0;
+            eliminated.Combat.InvincibleTicksLeft = 0;
+            eliminated.Combat.RewardDamage = 0;
+            eliminated.Combat.Eliminated = true;
+            eliminated.Mission = state.Mission;
+            return eliminated;
+        }
+
+        /// <summary>
+        /// ミッションサバイバルの新しいラウンドで、全員を出現位置から始め直す（M-10）。脱落の印を外し、復帰した後と同じ無干渉
+        /// （MatchRules.InvincibleTicks）をつける。撃破された数は数えない。
+        /// </summary>
+        public static CharacterState Revive(in CharacterState state, in CharacterState spawn, MatchRules rules, CombatTuning combat)
+        {
+            CharacterState revived = Respawn(state, spawn, rules, combat);
+            revived.Combat.Falls = state.Combat.Falls;
+            revived.Combat.RespawnTicksLeft = 0;
+            revived.Combat.InvincibleTicksLeft = rules.InvincibleTicks;
+            revived.Combat.RewardDamage = 0;
+            revived.Combat.Eliminated = false;
+            revived.Mission = state.Mission;
+            return revived;
         }
 
         /// <summary>
@@ -95,6 +128,8 @@ namespace Airerage.Core.Combat
             respawned.Combat.MaydayRejectCount = state.Combat.MaydayRejectCount;
             // コインはここではなくさない（撃破ドロップは CoinDropRules が、台帳を通して落とす。T4-6）。
             respawned.Coins = state.Coins;
+            // ミッションサバイバルのポイントと、今のミッションの進み具合（撃破されたかは MissionRules が撃破された数で見る）。
+            respawned.Mission = state.Mission;
             // アイテムバッグの持ち物とクールタイムは、撃破されても残る（使っている途中のアイテムは止める。docs/20_item_plan.md）。
             respawned.Items = state.Items.AfterKnockout();
             // 撃破で終わったコンボのダメージ報酬は、このティックの後で CombatRewardRules が払う（T4-5）。

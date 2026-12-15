@@ -212,7 +212,14 @@ namespace Airerage.Runtime.Presentation
                     RoundCall = MatchIntroTimeline.CallAt(_introTime);
                     StartGauge = MatchIntroTimeline.StartGauge(_introTime);
                     reveal = MatchIntroTimeline.HudReveal(_introTime);
-                    if (rules.HasTimeLimit)
+                    if (rules.IsMissions)
+                    {
+                        // ミッションサバイバル（M-10）: 始まるまでは、最初のミッションの制限時間。
+                        TimerLabel = "MISSION";
+                        TimerDigits = rules.MissionStartSeconds.ToString();
+                        TimerText = TimerDigits;
+                    }
+                    else if (rules.HasTimeLimit)
                     {
                         // 試合中の表示と一緒にタイマーも出す（始まるまでは試合の長さのまま）。
                         int full = Seconds(rules.DurationTicks);
@@ -232,7 +239,11 @@ namespace Airerage.Runtime.Presentation
                         RoundCall = MatchIntroTimeline.CallGo;
                         StartGauge = 1f;
                     }
-                    if (rules.HasTimeLimit)
+                    if (rules.IsMissions)
+                    {
+                        UpdateMissionTimer(match, tick);
+                    }
+                    else if (rules.HasTimeLimit)
                     {
                         int seconds = Seconds(left);
                         TimerText = $"{seconds / 60}:{seconds % 60:00}";
@@ -271,8 +282,8 @@ namespace Airerage.Runtime.Presentation
                         _finishAt = Time.time;
                         Play(SoundId.Finish);
                     }
-                    TimerText = "0:00";
-                    TimerLabel = "TIME";
+                    TimerText = rules.IsMissions ? "0" : "0:00";
+                    TimerLabel = rules.IsMissions ? "MISSION" : "TIME";
                     TimerDigits = TimerText;
                     if (Time.time - _finishAt < _finishSeconds)
                     {
@@ -280,14 +291,16 @@ namespace Airerage.Runtime.Presentation
                         int winnerTeam = match.Winner >= 0 ? _feed.GetState(match.Winner).Combat.Team : 0;
                         CenterText = match.Winner < 0 ? "FINISH!"
                             : winnerTeam != 0 ? $"{TeamColors.NameOf(winnerTeam)} WINS!" : $"{_feed.LabelOf(match.Winner)} WINS!";
-                        _centerSub = match.Winner >= 0 ? Loc.T("REACHED THE BANK IN OVERTIME", "アディショナルタイムに拠点へ到達") : "TIME UP";
+                        _centerSub = rules.IsMissions
+                            ? (match.Winner >= 0 ? Loc.T($"FIRST TO {rules.MissionTargetPoints} POINTS", $"{rules.MissionTargetPoints} ポイント先取") : "TIME UP")
+                            : match.Winner >= 0 ? Loc.T("REACHED THE BANK IN OVERTIME", "アディショナルタイムに拠点へ到達") : "TIME UP";
                         _centerColor = match.Winner >= 0 ? _feed.ColorOf(match.Winner) : new Color(1f, 0.85f, 0.3f);
                         _centerProgress = (Time.time - _finishAt) / _finishSeconds;
                     }
                     else
                     {
                         ShowingResults = true;
-                        Ranking = MatchResults.Rank(States(), match.Winner);
+                        Ranking = MatchResults.Rank(States(), match.Winner, rules);
                     }
                     break;
             }
@@ -309,6 +322,36 @@ namespace Airerage.Runtime.Presentation
             }
             return string.Join("  ", names);
         }
+
+        // ミッションサバイバル（M-10）のタイマー: ミッションが出ている間は残りの秒（残り 3 秒から 1 秒ごとに短い音）、
+        // 判定してから次のミッションまでは「NEXT」と次までの秒。
+        private void UpdateMissionTimer(in MatchState match, int tick)
+        {
+            if (MissionRules.IsRunning(match))
+            {
+                int seconds = Seconds(MissionRules.TicksLeft(match, tick));
+                TimerLabel = "MISSION";
+                TimerDigits = seconds.ToString();
+                TimerText = TimerDigits;
+                if (seconds <= MissionWarningSeconds && seconds > 0 && seconds != _lastWarningSecond)
+                {
+                    _lastWarningSecond = seconds;
+                    CountdownTicksPlayed++;
+                    Play(SoundId.CountdownTick);
+                }
+                return;
+            }
+            if (match.MissionJudged)
+            {
+                TimerLabel = "NEXT";
+                TimerDigits = Seconds(Mathf.Max(0, match.MissionNextTick - tick)).ToString();
+                TimerText = TimerDigits;
+                _lastWarningSecond = -1;
+            }
+        }
+
+        // ミッションの残りを目立たせる秒数（ミッションは 5〜10 秒と短いので、試合の残り 10 秒より短く）。
+        private const int MissionWarningSeconds = 3;
 
         // 基準の秒 t までに、滑り込み始めた札の数。
         private static int PlatesStartedAt(float t)
@@ -423,9 +466,17 @@ namespace Airerage.Runtime.Presentation
             MatchPhase phase = MatchFlow.PhaseAt(_rules, match, tick);
             int left = MatchFlow.TicksLeftAt(_rules, match, tick);
             bool warning = phase == MatchPhase.Playing && left <= _warningSeconds * SimTime.TicksPerSecond;
+            float remaining = phase == MatchPhase.Playing && _rules.DurationTicks > 0 ? (float)left / _rules.DurationTicks : phase == MatchPhase.Overtime ? 0f : -1f;
+            if (_rules.IsMissions)
+            {
+                // ミッションの残り（バーはミッションの制限時間に対する残り。次のミッションを待つ間はバーなし）。
+                bool running = phase == MatchPhase.Playing && MissionRules.IsRunning(match);
+                int missionLeft = MissionRules.TicksLeft(match, tick);
+                warning = running && missionLeft <= MissionWarningSeconds * SimTime.TicksPerSecond;
+                remaining = running && match.MissionLimitTicks > 0 ? (float)missionLeft / match.MissionLimitTicks : -1f;
+            }
             Color color = phase == MatchPhase.Overtime ? new Color(1f, 0.6f, 0.15f) : warning ? new Color(1f, 0.35f, 0.3f) : Color.white;
             float scale = warning ? 1f + 0.08f * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI)) : 1f;
-            float remaining = phase == MatchPhase.Playing && _rules.DurationTicks > 0 ? (float)left / _rules.DurationTicks : phase == MatchPhase.Overtime ? 0f : -1f;
             TimerPlate.Timeline timeline = TimerPlate.TimelineOf(_rules, tick, _bankMoves);
             // オプションの HUD SIZE で、上の真ん中を軸に大きくする（タイマーの右の告知 NoticeHud も同じ軸。HudScale。docs/23 6.4）。
             Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));
@@ -973,16 +1024,24 @@ namespace Airerage.Runtime.Presentation
                 if (teams && team != lastTeam)
                 {
                     teamRank++;
-                    DrawTeamResultHeader(new Rect(plateX - 70f, y, plateWidth + 70f, headerHeight), teamRank, team, TeamRules.ScoreOf(states, index));
+                    DrawTeamResultHeader(new Rect(plateX - 70f, y, plateWidth + 70f, headerHeight), teamRank, team, TeamRules.ScoreOf(states, index, _rules));
                     y += headerHeight + rowGap;
                 }
                 lastTeam = team;
                 bool crown = ScoreboardHud.IsLeader(_feed, index);
                 // 個人戦は並びの順（アディショナルタイムで決まった勝者が 1 位）、チーム対戦はチームの順位。
                 int rank = teams ? teamRank : i + 1;
-                bool scored = TeamRules.ScoreOf(states, index) > 0;
+                bool scored = TeamRules.ScoreOf(states, index, _rules) > 0;
+                // ミッションサバイバル（M-10）は、大きな欄にミッションのポイント。
+                var look = new PlayerStatusPlate.Look();
+                if (_rules != null && _rules.IsMissions)
+                {
+                    look.Points = true;
+                    look.HasShownBank = true;
+                    look.ShownBank = states[index].Mission.Points;
+                }
                 _resultPlate.Draw(new Rect(plateX, y, plateWidth, plateHeight), rank, scored, _feed.LabelOf(index), _feed.ColorOf(index),
-                    states[index], crown, default, new Color(1f, 0.85f, 0.2f), ScoreboardHud.LogoOf(_feed, index), abbreviate: false);
+                    states[index], crown, look, new Color(1f, 0.85f, 0.2f), ScoreboardHud.LogoOf(_feed, index), abbreviate: false);
                 y += plateHeight + rowGap;
             }
             // 順位の決め方（確定コインの数。D-25）の説明の行は出さない（ユーザーの要望、2026-10-30）。
@@ -1022,7 +1081,8 @@ namespace Airerage.Runtime.Presentation
             GUI.DrawTexture(new Rect(rect.x, rect.y, 8f, rect.height), Texture2D.whiteTexture);
             Color rankColor = rank == 1 ? new Color(1f, 0.85f, 0.3f) : Color.white;
             Shadowed(new Rect(rect.x + 18f, rect.y, rect.width, rect.height), $"{rank}  {TeamColors.NameOf(team)}", _teamHeader, rankColor);
-            Shadowed(new Rect(rect.x, rect.y, rect.width - 14f, rect.height), $"BANK {bank}", _teamBank, new Color(1f, 0.85f, 0.2f));
+            string value = _rules != null && _rules.IsMissions ? $"{bank} PT" : $"BANK {bank}";
+            Shadowed(new Rect(rect.x, rect.y, rect.width - 14f, rect.height), value, _teamBank, new Color(1f, 0.85f, 0.2f));
             GUI.color = Color.white;
         }
 

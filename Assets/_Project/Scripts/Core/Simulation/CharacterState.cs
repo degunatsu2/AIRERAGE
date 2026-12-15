@@ -81,6 +81,9 @@ namespace Airerage.Core.Simulation
         /// <summary>アイテムバッグと、使っているアクティブアイテム（docs/20_item_plan.md）。</summary>
         public Items.ItemBag Items;
 
+        /// <summary>ミッションサバイバルのポイントと、今のミッションの進み具合（M-10。MissionRules）。</summary>
+        public Match.MissionStatus Mission;
+
         public static CharacterState Spawn(Vector3 position, int facing)
         {
             return new CharacterState
@@ -115,7 +118,8 @@ namespace Airerage.Core.Simulation
                 && Coins.Equals(other.Coins)
                 && CoinChain == other.CoinChain
                 && CoinChainTick == other.CoinChainTick
-                && Items.Equals(other.Items);
+                && Items.Equals(other.Items)
+                && Mission.Equals(other.Mission);
         }
 
         public override bool Equals(object obj)
@@ -150,6 +154,7 @@ namespace Airerage.Core.Simulation
             hash.Add(CoinChain);
             hash.Add(CoinChainTick);
             hash.Add(Items);
+            hash.Add(Mission);
             return hash.ToHashCode();
         }
 

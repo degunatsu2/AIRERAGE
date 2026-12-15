@@ -26,8 +26,37 @@ namespace Airerage.Core.Match
         /// </summary>
         public int HotFruitTaken;
 
+        /// <summary>ミッションサバイバル（M-10。MissionRules）: 今の（判定した後は直前の）ミッションの通し番号（0 から。まだなければ -1）。</summary>
+        public int MissionSerial;
+
+        /// <summary>今のミッションの種類（MissionKind）。</summary>
+        public MissionKind MissionKind;
+
+        /// <summary>今のミッションが出たティックと、制限時間（ティック）。StartTick + LimitTicks のティックに判定する。</summary>
+        public int MissionStartTick;
+        public int MissionLimitTicks;
+
+        /// <summary>判定した後の、次のミッション（新しいラウンドなら全員の復活）のティック（判定する前は -1）。</summary>
+        public int MissionNextTick;
+
+        /// <summary>ラウンドの番号（1 から。まだなければ 0）と、ラウンドの中で何問目か（0 から。制限時間の短くなり方に使う）。</summary>
+        public int MissionRound;
+        public int MissionInRound;
+
+        /// <summary>直前の判定で最後に残ってポイントを得た人（チーム対戦なら残ったチームの番号のいちばん小さい人。なければ -1）。</summary>
+        public int RoundWinner;
+
+        /// <summary>直前の判定で、残っていた全員が失敗した（だれも脱落しない。D-108）。</summary>
+        public bool MissionAllFailed;
+
         /// <summary>始まったときの状態（どれもまだない）。</summary>
-        public static MatchState None => new MatchState { OvertimeStartTick = -1, EndTick = -1, Winner = -1, HotFruitTaken = -1 };
+        public static MatchState None => new MatchState
+        {
+            OvertimeStartTick = -1, EndTick = -1, Winner = -1, HotFruitTaken = -1, MissionSerial = -1, MissionNextTick = -1, RoundWinner = -1,
+        };
+
+        /// <summary>ミッションを判定した後で、次を待っているか。</summary>
+        public bool MissionJudged => MissionSerial >= 0 && MissionNextTick >= 0;
 
         public bool HasOvertime => OvertimeStartTick >= 0;
         public bool HasEnded => EndTick >= 0;
@@ -35,7 +64,10 @@ namespace Airerage.Core.Match
         public bool Equals(MatchState other)
         {
             return OvertimeStartTick == other.OvertimeStartTick && EndTick == other.EndTick && Winner == other.Winner
-                && HotFruitTaken == other.HotFruitTaken;
+                && HotFruitTaken == other.HotFruitTaken && MissionSerial == other.MissionSerial && MissionKind == other.MissionKind
+                && MissionStartTick == other.MissionStartTick && MissionLimitTicks == other.MissionLimitTicks
+                && MissionNextTick == other.MissionNextTick && MissionRound == other.MissionRound && MissionInRound == other.MissionInRound
+                && RoundWinner == other.RoundWinner && MissionAllFailed == other.MissionAllFailed;
         }
 
         public override bool Equals(object obj)
@@ -45,12 +77,17 @@ namespace Airerage.Core.Match
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(OvertimeStartTick, EndTick, Winner, HotFruitTaken);
+            return HashCode.Combine(HashCode.Combine(OvertimeStartTick, EndTick, Winner, HotFruitTaken),
+                HashCode.Combine(MissionSerial, MissionKind, MissionStartTick, MissionLimitTicks, MissionNextTick, MissionRound, MissionInRound),
+                HashCode.Combine(RoundWinner, MissionAllFailed));
         }
 
         public override string ToString()
         {
-            return $"overtime={OvertimeStartTick} end={EndTick} winner={Winner} fruit={HotFruitTaken}";
+            return $"overtime={OvertimeStartTick} end={EndTick} winner={Winner} fruit={HotFruitTaken}"
+                + (MissionSerial >= 0
+                    ? $" mission#{MissionSerial}={MissionKind}@{MissionStartTick}+{MissionLimitTicks} next={MissionNextTick} round={MissionRound}.{MissionInRound} roundWinner={RoundWinner}{(MissionAllFailed ? " allFailed" : "")}"
+                    : string.Empty);
         }
     }
 

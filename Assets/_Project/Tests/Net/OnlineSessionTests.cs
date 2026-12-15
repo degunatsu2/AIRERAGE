@@ -448,8 +448,8 @@ namespace Airerage.Net.Tests
             OnlineSession client = Join(host);
             PumpUntil(() => client.LocalPlayer >= 0);
             var custom = new CustomRules { Respawn = 0, KoReward = 0, Hazards = false, Wanted = false };
-            host.Rules = new LobbyRules(1, custom);
-            PumpUntil(() => client.Rules.Preset == 1);
+            host.Rules = new LobbyRules(Airerage.Runtime.Settings.RuleSettings.FirstCustom, custom);
+            PumpUntil(() => client.Rules.Preset == Airerage.Runtime.Settings.RuleSettings.FirstCustom);
             Assert.That(client.Rules.Values, Is.EqualTo(custom));
             Assert.Throws<InvalidOperationException>(() => client.Rules = LobbyRules.Standard, "クライアントはルールを決められない");
 

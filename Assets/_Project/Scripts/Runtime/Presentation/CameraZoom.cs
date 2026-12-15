@@ -97,26 +97,53 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>
         /// 全体を見せる（on の間、カメラは center を追い、距離を distance（m）にする）。やめたら、元の追う相手と距離に戻る。
+        /// 技（JUGGERNAUT の構えと場所選び）の頼み。脱落して見ている間の頼み（SetSpectatorOverview）とは別に覚え、どちらかが出ていれば全体を見せる。
         /// </summary>
         public void SetOverview(bool on, Vector3 center, float distance)
+        {
+            _skill = new OverviewRequest { On = on, Center = center, Distance = distance };
+            ApplyOverview();
+        }
+
+        /// <summary>
+        /// 脱落して次のラウンドを待つ間（ミッションサバイバル。M-10）に全体を見せる。技の頼み（SetOverview）が出ていれば、そちらを優先する。
+        /// </summary>
+        public void SetSpectatorOverview(bool on, Vector3 center, float distance)
+        {
+            _spectator = new OverviewRequest { On = on, Center = center, Distance = distance };
+            ApplyOverview();
+        }
+
+        private struct OverviewRequest
+        {
+            public bool On;
+            public Vector3 Center;
+            public float Distance;
+        }
+
+        private OverviewRequest _skill;
+        private OverviewRequest _spectator;
+
+        private void ApplyOverview()
         {
             if (_virtualCamera == null)
             {
                 return;
             }
-            if (on)
+            OverviewRequest request = _skill.On ? _skill : _spectator;
+            if (request.On)
             {
                 if (_overviewTarget == null)
                 {
                     _overviewTarget = new GameObject("OverviewTarget").transform;
                 }
-                _overviewTarget.position = center;
+                _overviewTarget.position = request.Center;
                 if (!_overview)
                 {
                     _followBefore = _virtualCamera.Follow;
                     _virtualCamera.Follow = _overviewTarget;
                 }
-                _overviewDistance = Mathf.Max(distance, _minDistance);
+                _overviewDistance = Mathf.Max(request.Distance, _minDistance);
                 _overview = true;
                 return;
             }

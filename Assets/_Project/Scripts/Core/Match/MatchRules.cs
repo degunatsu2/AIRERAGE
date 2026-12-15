@@ -19,6 +19,16 @@ namespace Airerage.Core.Match
         Overtime = 3,
     }
 
+    /// <summary>試合の勝ち方（MatchRules.Game）。</summary>
+    public enum MatchGame : byte
+    {
+        /// <summary>コインの争奪（確定コインの多い人が勝つ。今までの試合）。</summary>
+        Coins = 0,
+
+        /// <summary>ミッションサバイバル（M-10。docs/23 6.7。MissionRules）: ミッションを達成できなかった人が脱落し、最後の 1 人がポイントを得る。</summary>
+        Missions = 1,
+    }
+
     /// <summary>
     /// 試合のルール（docs/12_match_plan.md T4-1、T4-2、T4-4、T4-6、T4-7）。値はすべて【仮】（docs/01_game_design.md 1章、2章、6.8）。
     /// 試合の段階はティック数だけから決まる（状態を持たないので、巻き戻しても全員で同じになる）。
@@ -191,6 +201,42 @@ namespace Airerage.Core.Match
         /// <summary>撃破技の溜め（S-8。CombatTuning.KoChargeMaxTicks）を使えるか。false なら、SimWorld が全員の溜めの長さを 0 にする。</summary>
         public bool KoCharge = true;
 
+        /// <summary>
+        /// 試合の勝ち方（M-10。docs/23 6.7）。ミッションサバイバルでは、時間の制限を使わず（DurationTicks は 0）、拠点はコインを確定しない
+        /// （拠点に触れるミッションの目印になる）。順位はミッションのポイント（TeamRules.ScoreOf の rules つき）。
+        /// </summary>
+        public MatchGame Game = MatchGame.Coins;
+
+        /// <summary>ミッションサバイバル: 勝ちになるポイント（最後の 1 人に残るたびに 1 ポイント）【仮】。</summary>
+        public int MissionTargetPoints = 3;
+
+        /// <summary>ミッションサバイバル: 1 問目の制限時間（秒。ユーザーの指定で 10 秒）。</summary>
+        public int MissionStartSeconds = 10;
+
+        /// <summary>ミッションサバイバル: この問題数ごとに制限時間が 1 秒短くなる（ユーザーの指定で 2 問ごと）。</summary>
+        public int MissionShortenEvery = 2;
+
+        /// <summary>ミッションサバイバル: 制限時間のいちばん短い値（秒。ユーザーの指定で 5 秒）。</summary>
+        public int MissionMinSeconds = 5;
+
+        /// <summary>ミッションの判定から次のミッションまで（ティック。だれが脱落したかを見せる間）【仮】。</summary>
+        public int MissionGapTicks = 90;
+
+        /// <summary>最後の 1 人が決まってから、全員が復活して次のラウンドが始まるまで（ティック）【仮】。</summary>
+        public int MissionRoundGapTicks = 180;
+
+        /// <summary>
+        /// 「〜するな」のミッション（地面に触れるな・ワイヤー禁止・止まるな）を、ミッションが出てから調べ始めるまで（ティック。出た瞬間に
+        /// 地面にいた・つないでいた人が、すぐ失敗にならないように）【仮】。
+        /// </summary>
+        public int MissionGraceTicks = 60;
+
+        /// <summary>だれかが勝ちのポイントに届いてから、試合が終わるまで（ティック。+1 を見せる間）【仮】。</summary>
+        public int MissionEndDelayTicks = 120;
+
+        /// <summary>ミッションサバイバルの試合か。</summary>
+        public bool IsMissions => Game == MatchGame.Missions;
+
         /// <summary>時間の制限もカウントダウンもない（検証用のシーン、入力の記録の再生）。撃破と復帰のルールは同じ。</summary>
         public static MatchRules FreePlay()
         {
@@ -282,6 +328,15 @@ namespace Airerage.Core.Match
             v.InRange(nameof(StartItemCount), StartItemCount, 1f, Items.ItemCatalog.BagSlots);
             v.InRange(nameof(ItemDropRate), ItemDropRate, 0f, 2f);
             v.InRange(nameof(ItemMode), (int)ItemMode, 0f, 2f);
+            v.InRange(nameof(Game), (int)Game, 0f, 1f);
+            v.Positive(nameof(MissionTargetPoints), MissionTargetPoints);
+            v.Positive(nameof(MissionMinSeconds), MissionMinSeconds);
+            v.InRange(nameof(MissionStartSeconds), MissionStartSeconds, MissionMinSeconds, 600f);
+            v.Positive(nameof(MissionShortenEvery), MissionShortenEvery);
+            v.Positive(nameof(MissionGapTicks), MissionGapTicks);
+            v.Positive(nameof(MissionRoundGapTicks), MissionRoundGapTicks);
+            v.NonNegative(nameof(MissionGraceTicks), MissionGraceTicks);
+            v.Positive(nameof(MissionEndDelayTicks), MissionEndDelayTicks);
             return v;
         }
     }

@@ -155,7 +155,7 @@ namespace Airerage.Net
     /// </summary>
     public readonly struct LobbyRules : IEquatable<LobbyRules>
     {
-        /// <summary>プリセットの番号（0 が STANDARD、1〜3 が CUSTOM 1〜3。RuleSettings）。</summary>
+        /// <summary>プリセットの番号（0 が STANDARD、1 が MISSION、2〜4 が CUSTOM 1〜3。RuleSettings）。</summary>
         public readonly int Preset;
 
         private readonly Airerage.Core.Match.CustomRules _values;

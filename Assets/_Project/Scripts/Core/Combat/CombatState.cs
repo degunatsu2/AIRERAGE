@@ -337,6 +337,12 @@ namespace Airerage.Core.Combat
         public bool HasLeft;
 
         /// <summary>
+        /// ミッションサバイバル（M-10。MissionRules）でミッションを達成できずに脱落した。脱落した人は見えず、出現位置から動かず、何にも触れない
+        /// （抜けた人と同じ扱い。IsWaitingToRespawn・IsUntouchable）。最後の 1 人が決まると、全員が復活する。
+        /// </summary>
+        public bool Eliminated;
+
+        /// <summary>
         /// チームの番号（チーム対戦。1〜4。0 ならチームはない個人戦。docs/19_team_plan.md）。試合の初めに決まり、試合の間は変わらない
         /// （SimWorld.SetTeam）。同じチームの人には攻撃・投射物・置かれた物・技の効果が当たらない（TeamRules.Allies）。
         /// </summary>
@@ -352,13 +358,13 @@ namespace Airerage.Core.Combat
         public const int CooldownWhileActive = -1;
 
         /// <summary>撃破されて、復帰を待っているか（抜けた人もずっとこの扱い。HasLeft）。</summary>
-        public bool IsWaitingToRespawn => RespawnTicksLeft > 0 || HasLeft;
+        public bool IsWaitingToRespawn => RespawnTicksLeft > 0 || HasLeft || Eliminated;
 
         /// <summary>
         /// 干渉されない（復帰を待つ間と、復帰した後の無干渉。MatchRules.InvincibleTicks）。攻撃・投射物・置かれた物・ステージの危険の影響を
         /// 受けず、自分の攻撃も相手に当たらない。
         /// </summary>
-        public bool IsUntouchable => RespawnTicksLeft > 0 || InvincibleTicksLeft > 0 || HasLeft || DrownTicks > 0 || CaptureTicks > 0
+        public bool IsUntouchable => RespawnTicksLeft > 0 || InvincibleTicksLeft > 0 || HasLeft || Eliminated || DrownTicks > 0 || CaptureTicks > 0
             || MaydayPhase != 0;
 
         /// <summary>メーデーでジェット機に吊られている（その場にいない。コインも拠点も触れず、撃破されない）か。</summary>
@@ -417,7 +423,7 @@ namespace Airerage.Core.Combat
                 && CreamNoCling == other.CreamNoCling && CreamStickTicksLeft == other.CreamStickTicksLeft && CreamStickSpent == other.CreamStickSpent
                 && ChainCount == other.ChainCount && ChainTicksLeft == other.ChainTicksLeft && InverterOn == other.InverterOn
                 && StunTicksLeft == other.StunTicksLeft && StunGuardTicks == other.StunGuardTicks && StunCount == other.StunCount
-                && WhipGuardTicks == other.WhipGuardTicks && ShieldBlockCount == other.ShieldBlockCount && HasLeft == other.HasLeft
+                && WhipGuardTicks == other.WhipGuardTicks && ShieldBlockCount == other.ShieldBlockCount && HasLeft == other.HasLeft && Eliminated == other.Eliminated
                 && WaveCooldownTicks == other.WaveCooldownTicks && HasStunKnockback == other.HasStunKnockback
                 && StunKnockbackX.Equals(other.StunKnockbackX) && StunKnockbackY.Equals(other.StunKnockbackY)
                 && WaterTicksLeft == other.WaterTicksLeft && WaterFloatTicks == other.WaterFloatTicks && DrownTicks == other.DrownTicks
@@ -456,7 +462,7 @@ namespace Airerage.Core.Combat
                         HashCode.Combine(InPortalId, WarpCooldownTicks, WarpCount, FrozenTicksLeft, FreezeCount, HazardImmunityTicks, HazardHitCount, HazardDropPower),
                         HashCode.Combine(HoldVariant, CreamSpeedPercent, CreamWallJumpPercent, CreamNoCling, CreamStickTicksLeft, CreamStickSpent),
                         HashCode.Combine(ChainCount, ChainTicksLeft, InverterOn, StunTicksLeft, StunGuardTicks, StunCount, WhipGuardTicks,
-                            HashCode.Combine(ShieldBlockCount, HasLeft, WaveCooldownTicks, HasStunKnockback, StunKnockbackX, StunKnockbackY,
+                            HashCode.Combine(ShieldBlockCount, HasLeft ? 1 : Eliminated ? 2 : 0, WaveCooldownTicks, HasStunKnockback, StunKnockbackX, StunKnockbackY,
                                 HashCode.Combine(WaterTicksLeft, WaterFloatTicks, DrownTicks, SplashCount, CaptureTicks, CaptureZone, CaptureCount,
                                     HashCode.Combine(StealKind, StealSource, StealUses, StealSerial, InvisibleTicksLeft, CloneTicksLeft, ClonePopCount,
                                         HashCode.Combine(HeistTicks, HeistSpot, NearBank, HeistPayoutCount, HeistLastPayout, StealFromSerial, StealCount,
@@ -468,7 +474,7 @@ namespace Airerage.Core.Combat
         {
             string attacker = HasLastAttacker ? $"P{LastAttacker}@{LastDamagedTick}" : "-";
             return $"hitstop={HitstopTicksLeft} last={attacker} combo={ComboCount}({ComboDamage}) ko={Knockouts} falls={Falls}"
-                + $" cancel={(AttackCancelUsed ? "used" : "-")} wireCd={WireCancelCooldownTicksLeft} buf={AttackBufferTicksLeft}({BufferedAttack},{BufferedFacing}) gauge={Gauge} sp={Special1CooldownTicksLeft}/{Special2CooldownTicksLeft} guardCd={GuardCooldownTicksLeft} bounce={BounceCount} fatal={FatalHitCount} parry={JustGuardCount} guarded={GuardedCount} held={HitstopPresses} respawn={RespawnTicksLeft} inv={InvincibleTicksLeft} reward={RewardDamage}->P{RewardAttacker} hold={(Holding ? HoldSlot + ":" + HoldTicks : "-")} serial={AttackSerial} boost={CoinBoostTicksLeft} bonus={CoinBonusMilli} jackpot={JackpotHitCount} gaugeBonus={GaugeBonusRemainder} speed={SpeedBoostTicksLeft} sky={SkyBoostTicksLeft} spent={Special1Spent}/{Special2Spent} slowFall={SlowFallSerial} portals={PortalCount} inPortal={InPortalId} warpCd={WarpCooldownTicks} frozen={FrozenTicksLeft}({FreezeCount}) hazard={HazardImmunityTicks}({HazardHitCount}) cream={CreamSpeedPercent}%/{CreamWallJumpPercent}%{(CreamNoCling ? " noCling" : "")} stick={CreamStickTicksLeft}{(CreamStickSpent ? "*" : "")} chain={ChainCount}/{ChainTicksLeft} inverter={(InverterOn ? "on" : "off")} stun={StunTicksLeft}({StunGuardTicks},{StunCount}) whipGuard={WhipGuardTicks} waveCd={WaveCooldownTicks} stunKb={(HasStunKnockback ? $"({StunKnockbackX},{StunKnockbackY})" : "-")} water={WaterTicksLeft}/{WaterFloatTicks} drown={DrownTicks} splash={SplashCount} capture={CaptureTicks}@{CaptureZone}({CaptureCount}) coilCd={CoilCooldownTicks}@{CoilCooldownZone} shield={ShieldBlockCount}{(HasLeft ? " left" : "")} steal={StealKind}:{StealSource}x{StealUses}@{StealSerial}/{StealFromSerial}({StealCount}) invisible={InvisibleTicksLeft} clone={CloneTicksLeft}({ClonePopCount}) heist={HeistTicks}@{HeistSpot}{(NearBank ? " nearBank" : "")}({HeistPayoutCount},{HeistLastPayout}) flak={(FlakStance ? "stance" : "-")}{FlakLevelShift:+0;-0;0}({FlakShotCount}) mines={MineBlastCount} mayday={MaydayPhase}:{MaydayTicks} {MaydayFrom}->{MaydayTarget}({MaydayRejectCount}) team={Team}";
+                + $" cancel={(AttackCancelUsed ? "used" : "-")} wireCd={WireCancelCooldownTicksLeft} buf={AttackBufferTicksLeft}({BufferedAttack},{BufferedFacing}) gauge={Gauge} sp={Special1CooldownTicksLeft}/{Special2CooldownTicksLeft} guardCd={GuardCooldownTicksLeft} bounce={BounceCount} fatal={FatalHitCount} parry={JustGuardCount} guarded={GuardedCount} held={HitstopPresses} respawn={RespawnTicksLeft} inv={InvincibleTicksLeft} reward={RewardDamage}->P{RewardAttacker} hold={(Holding ? HoldSlot + ":" + HoldTicks : "-")} serial={AttackSerial} boost={CoinBoostTicksLeft} bonus={CoinBonusMilli} jackpot={JackpotHitCount} gaugeBonus={GaugeBonusRemainder} speed={SpeedBoostTicksLeft} sky={SkyBoostTicksLeft} spent={Special1Spent}/{Special2Spent} slowFall={SlowFallSerial} portals={PortalCount} inPortal={InPortalId} warpCd={WarpCooldownTicks} frozen={FrozenTicksLeft}({FreezeCount}) hazard={HazardImmunityTicks}({HazardHitCount}) cream={CreamSpeedPercent}%/{CreamWallJumpPercent}%{(CreamNoCling ? " noCling" : "")} stick={CreamStickTicksLeft}{(CreamStickSpent ? "*" : "")} chain={ChainCount}/{ChainTicksLeft} inverter={(InverterOn ? "on" : "off")} stun={StunTicksLeft}({StunGuardTicks},{StunCount}) whipGuard={WhipGuardTicks} waveCd={WaveCooldownTicks} stunKb={(HasStunKnockback ? $"({StunKnockbackX},{StunKnockbackY})" : "-")} water={WaterTicksLeft}/{WaterFloatTicks} drown={DrownTicks} splash={SplashCount} capture={CaptureTicks}@{CaptureZone}({CaptureCount}) coilCd={CoilCooldownTicks}@{CoilCooldownZone} shield={ShieldBlockCount}{(HasLeft ? " left" : "")}{(Eliminated ? " out" : "")} steal={StealKind}:{StealSource}x{StealUses}@{StealSerial}/{StealFromSerial}({StealCount}) invisible={InvisibleTicksLeft} clone={CloneTicksLeft}({ClonePopCount}) heist={HeistTicks}@{HeistSpot}{(NearBank ? " nearBank" : "")}({HeistPayoutCount},{HeistLastPayout}) flak={(FlakStance ? "stance" : "-")}{FlakLevelShift:+0;-0;0}({FlakShotCount}) mines={MineBlastCount} mayday={MaydayPhase}:{MaydayTicks} {MaydayFrom}->{MaydayTarget}({MaydayRejectCount}) team={Team}";
         }
     }
 }

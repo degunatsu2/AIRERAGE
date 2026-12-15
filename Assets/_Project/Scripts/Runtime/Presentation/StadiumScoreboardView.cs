@@ -156,7 +156,7 @@ namespace Airerage.Runtime.Presentation
                 states[i] = _feed.GetState(i);
             }
             TrackBank(states, now);
-            int[] order = MatchResults.Rank(states, _feed.Match.Winner);
+            int[] order = MatchResults.Rank(states, _feed.Match.Winner, _feed.Rules);
             _lines.Clear();
             foreach (int index in order)
             {
@@ -164,8 +164,8 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
-                int rank = ScoreboardHud.RankOf(states, index);
-                bool scored = TeamRules.ScoreOf(states, index) > 0;
+                int rank = ScoreboardHud.RankOf(states, index, _feed.Rules);
+                bool scored = TeamRules.ScoreOf(states, index, _feed.Rules) > 0;
                 float age = now - _bankAt[index];
                 int shown = age < CountUpSeconds
                     ? Mathf.RoundToInt(Mathf.Lerp(_bankFrom[index], _bankTarget[index], Mathf.SmoothStep(0f, 1f, age / CountUpSeconds)))
@@ -185,6 +185,12 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        // 表の数: コインの試合は確定コイン、ミッションサバイバル（M-10）はミッションのポイント。
+        private int ScoreValue(in CharacterState state)
+        {
+            return _feed.Rules != null && _feed.Rules.IsMissions ? state.Mission.Points : state.Coins.Banked;
+        }
+
         // 確定コインが増えたら、前の表示の数から数え上げる（ScoreboardHud.TrackBank と同じ考え）。
         private void TrackBank(CharacterState[] states, float now)
         {
@@ -195,15 +201,15 @@ namespace Airerage.Runtime.Presentation
                 _bankAt = new float[states.Length];
                 for (int i = 0; i < states.Length; i++)
                 {
-                    _bankFrom[i] = states[i].Coins.Banked;
-                    _bankTarget[i] = states[i].Coins.Banked;
+                    _bankFrom[i] = ScoreValue(states[i]);
+                    _bankTarget[i] = ScoreValue(states[i]);
                     _bankAt[i] = float.NegativeInfinity;
                 }
                 return;
             }
             for (int i = 0; i < states.Length; i++)
             {
-                int banked = states[i].Coins.Banked;
+                int banked = ScoreValue(states[i]);
                 if (banked == _bankTarget[i])
                 {
                     continue;

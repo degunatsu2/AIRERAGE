@@ -493,16 +493,31 @@ namespace Airerage.Core.Simulation
             {
                 MatchFlow.StepOvertime(ref _match, _states, _tickConfigs, BankSpots, Rules, Tick);
             }
-            BankRules.Step(Coins, _states, _tickConfigs, BankSpots, Rules, Tick, active);
+            // ミッションサバイバルでは、拠点はコインを確定しない（拠点に触れるミッションの目印。M-10）。
+            BankRules.Step(Coins, _states, _tickConfigs, BankSpots, Rules, Tick, active && !Rules.IsMissions);
             // 順位の低い人ほど、1 秒ごとにゲージを得る（逆転の要素）。
             CatchUpRules.Step(_states, _tickConfigs, Rules, Tick, active);
             ThiefRules.StepHeist(Coins, _states, _tickConfigs, _thief, Tick, active, _pressed);
             ThiefRules.AfterStep(_states, _tickConfigs, _configs, _pressed, _thief, Tick, active);
             CoinBonusRules.Mint(Coins, _states, Tick);
+            // ミッションサバイバル（M-10）: コインの増減が全部済んだ後に、ミッションの達成・失敗・脱落・ポイントを決める。
+            MissionRules.Step(ref _match, _states, _tickConfigs, _spawns, _hits.LastHits, Bounds, BankSpots, Rules, Tick,
+                phase == MatchPhase.Playing);
             StagePlatforms.UpdateDoors(_platforms, _stage, _states, _tickConfigs, Tick);
             if (phase == MatchPhase.Playing && Rules.HasTimeLimit && Tick == Rules.CountdownTicks + Rules.DurationTicks)
             {
-                MatchFlow.DecideAtTimeUp(ref _match, _states, Tick);
+                if (Rules.IsMissions)
+                {
+                    // ミッションサバイバルに時間の制限を付けた試合は、時間切れでそのまま終わる（アディショナルタイムはコインの試合だけ）。
+                    if (!_match.HasEnded)
+                    {
+                        _match.EndTick = Tick;
+                    }
+                }
+                else
+                {
+                    MatchFlow.DecideAtTimeUp(ref _match, _states, Tick);
+                }
             }
             RefreshConfigs();
         }

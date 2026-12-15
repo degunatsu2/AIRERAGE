@@ -188,6 +188,14 @@ namespace Airerage.PlayMode.Tests
             Assert.That(options.RuleValue(0), Is.EqualTo("3:00"), "STANDARD の値が変わった");
             Assert.That(options.PromptText, Does.Contain("STANDARD"), "STANDARD を変えようとしたときの案内が出ない");
 
+            // STANDARD の次は MISSION（ミッションサバイバルの決まった値。変えられない。docs/23 6.7）。
+            Move(options.RulePreset.gameObject, MoveDirection.Right);
+            Assert.That(options.RulePresetValue, Is.EqualTo("MISSION (1)"), "MISSION は STANDARD と勝ち方だけ違う");
+            Assert.That(options.RuleValue(10), Is.EqualTo("* MISSION"));
+            Move(options.RuleRow(11).gameObject, MoveDirection.Right);
+            Assert.That(options.RuleValue(11), Is.EqualTo("3 PTS"), "MISSION の値が変わった");
+            Assert.That(options.PromptText, Does.Contain("MISSION"), "MISSION を変えようとしたときの案内が出ない");
+
             Move(options.RulePreset.gameObject, MoveDirection.Right);
             Assert.That(options.RulePresetValue, Is.EqualTo("CUSTOM 1"));
             Move(options.RuleRow(0).gameObject, MoveDirection.Right);
@@ -197,7 +205,7 @@ namespace Airerage.PlayMode.Tests
             Assert.That(options.RuleValue(7), Is.EqualTo("* OFF"));
             Assert.That(options.RulePresetValue, Is.EqualTo("CUSTOM 1 (2)"), "変えた項目の数が出ない");
             RuleSettings saved = RuleSettings.Load();
-            Assert.That(saved.Preset, Is.EqualTo(1), "プリセットが保存されない");
+            Assert.That(saved.Preset, Is.EqualTo(RuleSettings.FirstCustom), "プリセットが保存されない");
             Assert.That(saved.Active.Time, Is.EqualTo(3), "制限時間が保存されない");
             Assert.That(saved.Active.Hazards, Is.False, "ステージの危険が保存されない");
 

@@ -3,7 +3,8 @@ using System;
 namespace Airerage.Core.Match
 {
     /// <summary>
-    /// カスタムルール（M-1）とステージの危険の ON/OFF（M-2）、コインの連鎖（S-3）と撃破技の溜め（S-8）の ON/OFF の 1 組（docs/23_quality_up_plan.md 6.5）。どの項目も、決まった選び方の
+    /// カスタムルール（M-1）とステージの危険の ON/OFF（M-2）、コインの連鎖（S-3）と撃破技の溜め（S-8）の ON/OFF、勝ち方とミッションサバイバル（M-10）の
+    /// 値の 1 組（docs/23_quality_up_plan.md 6.5〜6.7）。どの項目も、決まった選び方の
     /// 番号（Options の番号）だけを持ち、ApplyTo で試合のルール（MatchRules）に入れる。初めの値（Standard）は今の遊び方と同じ値。
     /// ルールの値は、ネットワーク対戦では今までどおりホストが試合の開始のメッセージ（MatchRules）で全員へ送る（全員が同じ値で進める）。
     /// </summary>
@@ -11,7 +12,7 @@ namespace Airerage.Core.Match
     public sealed class CustomRules : IEquatable<CustomRules>
     {
         /// <summary>項目の数（Value・Step・Label の番号）。</summary>
-        public const int RowCount = 10;
+        public const int RowCount = 15;
 
         /// <summary>制限時間の選び方（分）。</summary>
         public static readonly int[] TimeMinutes = { 2, 3, 4, 5, 7, 10 };
@@ -35,6 +36,21 @@ namespace Airerage.Core.Match
         public static readonly int[] CatchUp2 = { 0, 3, 5, 10 };
         public static readonly int[] CatchUp3 = { 0, 5, 10, 20 };
         public static readonly int[] CatchUp4 = { 0, 10, 20, 40 };
+
+        /// <summary>ミッションサバイバル（M-10）の勝ちになるポイントの選び方。</summary>
+        public static readonly int[] MissionPoints = { 1, 2, 3, 4, 5, 7, 10 };
+
+        /// <summary>ミッションサバイバルの 1 問目の制限時間の選び方（秒）。</summary>
+        public static readonly int[] MissionStartSeconds = { 5, 6, 7, 8, 9, 10, 12, 15, 20 };
+
+        /// <summary>ミッションサバイバルで制限時間が 1 秒短くなる問題数の選び方（最後の 0 は短くならない OFF）。</summary>
+        public static readonly int[] MissionShortenEvery = { 1, 2, 3, 4, 5, 0 };
+
+        /// <summary>ミッションサバイバルの制限時間のいちばん短い値の選び方（秒。1 問目の秒数より長くはしない）。</summary>
+        public static readonly int[] MissionMinSeconds = { 3, 4, 5, 6, 7, 8, 10 };
+
+        /// <summary>短くならない（OFF）ときに MatchRules.MissionShortenEvery に入れる値（どれだけ続けても短くならない大きさ）。</summary>
+        public const int NeverShorten = 100000;
 
         private static readonly string[] Levels = { "OFF", "LOW", "NORMAL", "HIGH" };
         private static readonly string[] CoinPaces = { "FAST", "NORMAL", "SLOW" };
@@ -69,6 +85,21 @@ namespace Airerage.Core.Match
         /// <summary>撃破技の溜め（S-8。MatchRules.KoCharge）を使えるか。</summary>
         public bool KoCharge = true;
 
+        /// <summary>勝ち方がミッションサバイバル（M-10。MatchRules.Game）か。false ならコインの争奪。</summary>
+        public bool Missions;
+
+        /// <summary>ミッションサバイバルの勝ちになるポイント（MissionPoints の番号。2 = 3 ポイント）。</summary>
+        public int MissionTarget = 2;
+
+        /// <summary>1 問目の制限時間（MissionStartSeconds の番号。5 = 10 秒）。</summary>
+        public int MissionStart = 5;
+
+        /// <summary>制限時間が短くなる問題数（MissionShortenEvery の番号。1 = 2 問ごと）。</summary>
+        public int MissionShorten = 1;
+
+        /// <summary>制限時間のいちばん短い値（MissionMinSeconds の番号。2 = 5 秒）。</summary>
+        public int MissionMin = 2;
+
         /// <summary>今の遊び方と同じ値（STANDARD）。</summary>
         public static CustomRules Standard => new CustomRules();
 
@@ -88,11 +119,16 @@ namespace Airerage.Core.Match
             copy.KoReward = Clamp(KoReward, KoBase.Length);
             copy.HitDrop = Clamp(HitDrop, DropPercent.Length);
             copy.CatchUp = Clamp(CatchUp, CatchUp2.Length);
+            copy.MissionTarget = Clamp(MissionTarget, MissionPoints.Length);
+            copy.MissionStart = Clamp(MissionStart, MissionStartSeconds.Length);
+            copy.MissionShorten = Clamp(MissionShorten, MissionShortenEvery.Length);
+            copy.MissionMin = Clamp(MissionMin, MissionMinSeconds.Length);
             return copy;
         }
 
         /// <summary>
         /// 試合のルールに入れる。時間の制限がない試合（rules.DurationTicks が 0。ネットワーク対戦の TIME LIMIT: OFF など）は、制限時間を入れない。
+        /// ミッションサバイバルは、時間の制限を使わない（だれかが勝ちのポイントに届くまで続く）。
         /// </summary>
         public void ApplyTo(MatchRules rules)
         {
@@ -119,6 +155,16 @@ namespace Airerage.Core.Match
             rules.StageHazards = r.Hazards;
             rules.CoinChain = r.CoinChain;
             rules.KoCharge = r.KoCharge;
+            rules.Game = r.Missions ? MatchGame.Missions : MatchGame.Coins;
+            rules.MissionTargetPoints = MissionPoints[r.MissionTarget];
+            rules.MissionStartSeconds = MissionStartSeconds[r.MissionStart];
+            int every = MissionShortenEvery[r.MissionShorten];
+            rules.MissionShortenEvery = every > 0 ? every : NeverShorten;
+            rules.MissionMinSeconds = Math.Min(MissionMinSeconds[r.MissionMin], rules.MissionStartSeconds);
+            if (r.Missions)
+            {
+                rules.DurationTicks = 0;
+            }
         }
 
         /// <summary>項目 row（0〜RowCount-1）の番号を delta だけ変える（端から反対の端へ回る）。</summary>
@@ -136,6 +182,11 @@ namespace Airerage.Core.Match
                 case 7: Hazards = delta % 2 == 0 ? Hazards : !Hazards; break;
                 case 8: CoinChain = delta % 2 == 0 ? CoinChain : !CoinChain; break;
                 case 9: KoCharge = delta % 2 == 0 ? KoCharge : !KoCharge; break;
+                case 10: Missions = delta % 2 == 0 ? Missions : !Missions; break;
+                case 11: MissionTarget = Cycle(MissionTarget, delta, MissionPoints.Length); break;
+                case 12: MissionStart = Cycle(MissionStart, delta, MissionStartSeconds.Length); break;
+                case 13: MissionShorten = Cycle(MissionShorten, delta, MissionShortenEvery.Length); break;
+                case 14: MissionMin = Cycle(MissionMin, delta, MissionMinSeconds.Length); break;
                 default: throw new ArgumentOutOfRangeException(nameof(row), row, "ルールの項目の番号が範囲の外です");
             }
         }
@@ -156,6 +207,11 @@ namespace Airerage.Core.Match
                 case 7: return r.Hazards ? "ON" : "OFF";
                 case 8: return r.CoinChain ? "ON" : "OFF";
                 case 9: return r.KoCharge ? "ON" : "OFF";
+                case 10: return r.Missions ? "MISSION" : "COINS";
+                case 11: return $"{MissionPoints[r.MissionTarget]} PTS";
+                case 12: return $"{MissionStartSeconds[r.MissionStart]}s";
+                case 13: return MissionShortenEvery[r.MissionShorten] > 0 ? $"EVERY {MissionShortenEvery[r.MissionShorten]}" : "OFF";
+                case 14: return $"{MissionMinSeconds[r.MissionMin]}s";
                 default: throw new ArgumentOutOfRangeException(nameof(row), row, "ルールの項目の番号が範囲の外です");
             }
         }
@@ -180,6 +236,7 @@ namespace Airerage.Core.Match
             {
                 (byte)r.Time, (byte)r.Respawn, (byte)r.CoinRespawn, (byte)r.KoReward, (byte)r.HitDrop, (byte)r.CatchUp,
                 (byte)(r.Wanted ? 1 : 0), (byte)(r.Hazards ? 1 : 0), (byte)(r.CoinChain ? 1 : 0), (byte)(r.KoCharge ? 1 : 0),
+                (byte)(r.Missions ? 1 : 0), (byte)r.MissionTarget, (byte)r.MissionStart, (byte)r.MissionShorten, (byte)r.MissionMin,
             };
         }
 
@@ -202,8 +259,14 @@ namespace Airerage.Core.Match
                 Hazards = data[offset + 7] != 0,
                 CoinChain = data[offset + 8] != 0,
                 KoCharge = data[offset + 9] != 0,
+                Missions = data[offset + 10] != 0,
+                MissionTarget = data[offset + 11],
+                MissionStart = data[offset + 12],
+                MissionShorten = data[offset + 13],
+                MissionMin = data[offset + 14],
             };
-            bool flagsValid = data[offset + 6] <= 1 && data[offset + 7] <= 1 && data[offset + 8] <= 1 && data[offset + 9] <= 1;
+            bool flagsValid = data[offset + 6] <= 1 && data[offset + 7] <= 1 && data[offset + 8] <= 1 && data[offset + 9] <= 1
+                && data[offset + 10] <= 1;
             if (!rules.Equals(rules.Normalized()) || !flagsValid)
             {
                 throw new FormatException("ルールのメッセージの値が範囲の外です");
@@ -215,7 +278,8 @@ namespace Airerage.Core.Match
         {
             return other != null && Time == other.Time && Respawn == other.Respawn && CoinRespawn == other.CoinRespawn && KoReward == other.KoReward
                 && HitDrop == other.HitDrop && CatchUp == other.CatchUp && Wanted == other.Wanted && Hazards == other.Hazards
-                && CoinChain == other.CoinChain && KoCharge == other.KoCharge;
+                && CoinChain == other.CoinChain && KoCharge == other.KoCharge && Missions == other.Missions && MissionTarget == other.MissionTarget
+                && MissionStart == other.MissionStart && MissionShorten == other.MissionShorten && MissionMin == other.MissionMin;
         }
 
         public override bool Equals(object obj)
@@ -226,7 +290,7 @@ namespace Airerage.Core.Match
         public override int GetHashCode()
         {
             return HashCode.Combine(HashCode.Combine(Time, Respawn, CoinRespawn, KoReward), HashCode.Combine(HitDrop, CatchUp, Wanted, Hazards),
-                HashCode.Combine(CoinChain, KoCharge));
+                HashCode.Combine(CoinChain, KoCharge, Missions, MissionTarget, MissionStart, MissionShorten, MissionMin));
         }
 
         private static int Clamp(int value, int count)

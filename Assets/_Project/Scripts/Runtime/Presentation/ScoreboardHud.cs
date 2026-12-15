@@ -165,9 +165,9 @@ namespace Airerage.Runtime.Presentation
             int best = 0;
             for (int i = 0; i < count; i++)
             {
-                best = Mathf.Max(best, TeamRules.ScoreOf(states, i));
+                best = Mathf.Max(best, TeamRules.ScoreOf(states, i, feed.Rules));
             }
-            return best > 0 && TeamRules.ScoreOf(states, index) == best;
+            return best > 0 && TeamRules.ScoreOf(states, index, feed.Rules) == best;
         }
 
         private void Awake()
@@ -193,7 +193,7 @@ namespace Airerage.Runtime.Presentation
             {
                 states[i] = _feed.GetState(i);
             }
-            _order = MatchResults.Rank(states, _feed.Match.Winner);
+            _order = MatchResults.Rank(states, _feed.Match.Winner, _feed.Rules);
             RankAll(states);
             TrackBank(states);
             TrackFalls(states);
@@ -240,13 +240,13 @@ namespace Airerage.Runtime.Presentation
         /// 順位の四角に書く順位: 確定コイン（チーム対戦はチームの合計。TeamRules.ScoreOf）が自分より多い人（チーム対戦はチーム）の数 + 1。
         /// 同じ数なら同じ順位。結果の画面でも使う。
         /// </summary>
-        public static int RankOf(CharacterState[] states, int index)
+        public static int RankOf(CharacterState[] states, int index, MatchRules rules = null)
         {
-            int mine = TeamRules.ScoreOf(states, index);
+            int mine = TeamRules.ScoreOf(states, index, rules);
             int higher = 0;
             for (int i = 0; i < states.Length; i++)
             {
-                if (TeamRules.ScoreOf(states, i) <= mine)
+                if (TeamRules.ScoreOf(states, i, rules) <= mine)
                 {
                     continue;
                 }
@@ -271,8 +271,8 @@ namespace Airerage.Runtime.Presentation
             }
             for (int i = 0; i < states.Length; i++)
             {
-                _ranks[i] = RankOf(states, i);
-                _scored[i] = TeamRules.ScoreOf(states, i) > 0;
+                _ranks[i] = RankOf(states, i, _feed.Rules);
+                _scored[i] = TeamRules.ScoreOf(states, i, _feed.Rules) > 0;
             }
         }
 
@@ -289,8 +289,8 @@ namespace Airerage.Runtime.Presentation
                 _gainAt = new float[states.Length];
                 for (int i = 0; i < states.Length; i++)
                 {
-                    _bankFrom[i] = states[i].Coins.Banked;
-                    _bankTarget[i] = states[i].Coins.Banked;
+                    _bankFrom[i] = ScoreValue(states[i]);
+                    _bankTarget[i] = ScoreValue(states[i]);
                     _bankAt[i] = float.NegativeInfinity;
                     _gainAt[i] = float.NegativeInfinity;
                 }
@@ -298,7 +298,7 @@ namespace Airerage.Runtime.Presentation
             }
             for (int i = 0; i < states.Length; i++)
             {
-                int banked = states[i].Coins.Banked;
+                int banked = ScoreValue(states[i]);
                 if (banked == _bankTarget[i])
                 {
                     continue;
@@ -321,6 +321,14 @@ namespace Airerage.Runtime.Presentation
                 _bankTarget[i] = banked;
             }
         }
+
+        // 札の大きな欄の数: コインの試合は確定コイン、ミッションサバイバル（M-10）はミッションのポイント（数え上げと「+」は同じ）。
+        private int ScoreValue(in CharacterState state)
+        {
+            return Missions ? state.Mission.Points : state.Coins.Banked;
+        }
+
+        private bool Missions => _feed.Rules != null && _feed.Rules.IsMissions;
 
         // 数え上げている途中の BANK の数（なめらかに減速して目標に着く）。
         private float ShownBank(int index, float now)
@@ -451,6 +459,7 @@ namespace Airerage.Runtime.Presentation
             {
                 look.HasShownBank = true;
                 look.ShownBank = Mathf.RoundToInt(ShownBank(index, Time.time));
+                look.Points = Missions;
                 float age = (Time.time - _gainAt[index]) / Mathf.Max(0.01f, _gainSeconds);
                 if (age < 1f)
                 {
@@ -476,7 +485,8 @@ namespace Airerage.Runtime.Presentation
                 look.Shake = new Vector2(Mathf.Sin(Time.time * 90f) * shake, Mathf.Cos(Time.time * 70f) * shake * 0.5f);
                 look.Gray = Mathf.Clamp01((t - _crackSeconds) / _graySeconds);
                 float seconds = _feed.GetState(index).Combat.RespawnTicksLeft / (float)SimTime.TicksPerSecond;
-                look.Overlay = $"RESPAWN {seconds:0.0}";
+                // ミッションサバイバルで脱落した人は、次のラウンドまで「OUT」（M-10）。
+                look.Overlay = _feed.GetState(index).Combat.Eliminated ? "OUT" : $"RESPAWN {seconds:0.0}";
             }
             else
             {
@@ -546,7 +556,7 @@ namespace Airerage.Runtime.Presentation
                 GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
                 GuidePlate.DrawText(new Rect(rect.x + 14f, rect.y, rect.width - 20f, rect.height), TeamColors.NameOf(team), _headerName,
                     Color.white);
-                GuidePlate.DrawText(new Rect(rect.x + 14f, rect.y, rect.width - 24f, rect.height), $"BANK {TeamRules.ScoreOf(states, member)}",
+                GuidePlate.DrawText(new Rect(rect.x + 14f, rect.y, rect.width - 24f, rect.height), Missions ? $"{TeamRules.ScoreOf(states, member, _feed.Rules)} PT" : $"BANK {TeamRules.ScoreOf(states, member)}",
                     _headerBank, _bankColor);
                 HudFade.End();
             }

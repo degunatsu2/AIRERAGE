@@ -37,6 +37,9 @@ namespace Airerage.Editor
         private const float RuleStep = 46f;
         private const float RuleHeight = 42f;
 
+        /// <summary>RULES のスクロールの見える高さ（PRESET の下から BACK の上まで）。</summary>
+        private const float RulesViewHeight = 512f;
+
         // ACCESSIBILITY の項目（OptionsScreen.AccessRow の順。docs/23 T10-4）。
         private static readonly string[] AccessLabels = { "COLOR VISION", "SCREEN SHAKE", "FLASH", "HUD SIZE", "BUTTON PROMPTS" };
 
@@ -135,19 +138,27 @@ namespace Airerage.Editor
                 new Vector2(Width, RuleHeight));
             rulePreset.gameObject.AddComponent<OptionStepper>();
             Text rulePresetValue = Value(rulePreset, "STANDARD");
-            var ruleRows = new Object[OptionsScreen.RuleLabels.Length];
-            var ruleValues = new Object[OptionsScreen.RuleLabels.Length];
-            for (int i = 0; i < OptionsScreen.RuleLabels.Length; i++)
+            // 値の項目と CUSTOM を戻す項目はスクロールの中（ミッションサバイバルの項目で画面に収まらなくなった。CONTROLS と同じ形。docs/23 6.7）。
+            var ruleOrigin = new Vector2(Left - 30f, -270f);
+            RectTransform ruleList = OnlineMenuUiBuilder.CreateScrollArea(rulesPage, ruleOrigin, new Vector2(Width + 70f, RulesViewHeight),
+                out ScrollRect ruleScroll);
+            ruleScroll.name = "RuleScroll";
+            ruleScroll.gameObject.AddComponent<ScrollToSelection>();
+            int ruleCount = OptionsScreen.RuleLabels.Length;
+            var ruleRows = new Object[ruleCount];
+            var ruleValues = new Object[ruleCount];
+            for (int i = 0; i < ruleCount; i++)
             {
                 string label = OptionsScreen.RuleLabels[i];
-                MenuOption row = MenuUiBuilder.CreateMenuItem(rulesPage, label.Replace(" ", string.Empty).Replace("-", string.Empty), label, anchor,
-                    new Vector2(Left, -235f - (i + 1) * RuleStep), new Vector2(Width, RuleHeight));
+                MenuOption row = MenuUiBuilder.CreateMenuItem(ruleList, label.Replace(" ", string.Empty).Replace("-", string.Empty), label, anchor,
+                    new Vector2(Left - ruleOrigin.x, -14f - i * RuleStep), new Vector2(Width, RuleHeight));
                 row.gameObject.AddComponent<OptionStepper>();
                 ruleRows[i] = row;
                 ruleValues[i] = Value(row, string.Empty);
             }
-            MenuOption resetRules = MenuUiBuilder.CreateMenuItem(rulesPage, "ResetPreset", "RESET PRESET", anchor,
-                new Vector2(Left, -235f - (OptionsScreen.RuleLabels.Length + 1) * RuleStep - 6f), new Vector2(Width, RuleHeight));
+            MenuOption resetRules = MenuUiBuilder.CreateMenuItem(ruleList, "ResetPreset", "RESET PRESET", anchor,
+                new Vector2(Left - ruleOrigin.x, -14f - ruleCount * RuleStep - 6f), new Vector2(Width, RuleHeight));
+            ruleList.sizeDelta = new Vector2(ruleList.sizeDelta.x, 14f + ruleCount * RuleStep + 6f + RuleHeight + 16f);
             rulesPage.gameObject.SetActive(false);
 
             // ACCESSIBILITY: 色覚の補正・画面の揺れ・光の点滅・試合の表示の大きさ・操作の説明の機器（docs/23 T10-4）。

@@ -23,6 +23,28 @@ namespace Airerage.Runtime.Presentation
             });
         }
 
+        /// <summary>ミッションのポイント（M-10）: 5 つの角の星。</summary>
+        public static Texture2D Star(int size, Color color)
+        {
+            return Draw("IconStar", size, (u, v) =>
+            {
+                float dx = u - 0.5f;
+                float dy = 0.53f - v;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                // 角度を 1/5 周ごとに折り返し、外の角（半径 0.47）と内の角（0.19）を直線で結ぶ。
+                float angle = Mathf.Atan2(dx, dy);
+                float sector = Mathf.PI * 2f / 5f;
+                float local = Mathf.Abs(Mathf.Repeat(angle + sector * 0.5f, sector) - sector * 0.5f);
+                Vector2 outer = new Vector2(0f, 0.47f);
+                Vector2 inner = new Vector2(Mathf.Sin(sector * 0.5f), Mathf.Cos(sector * 0.5f)) * 0.19f;
+                Vector2 p = new Vector2(Mathf.Sin(local), Mathf.Cos(local)) * r;
+                // 外の角から内の角への辺の内側か（辺の法線で調べる）。
+                Vector2 edge = inner - outer;
+                float side = edge.x * (p.y - outer.y) - edge.y * (p.x - outer.x);
+                return side <= 0f ? color : Color.clear;
+            });
+        }
+
         /// <summary>100 枚のコイン: 虹色の輪のコイン（中は金色）。</summary>
         public static Texture2D RainbowCoin(int size)
         {

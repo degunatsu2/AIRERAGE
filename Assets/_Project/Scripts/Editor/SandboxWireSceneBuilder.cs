@@ -1015,6 +1015,10 @@ namespace Airerage.Editor
             {
                 SetReference(intro, "_brain", brain);
             }
+            // ミッションサバイバル（M-10。docs/23 T10-7）の表示（ミッションの試合のときだけ描く）。
+            var missions = new GameObject("MissionHud").AddComponent<MissionHud>();
+            SetReference(missions, "_source", source);
+            SetReference(missions, "_audio", audio);
             // キャラクターと重なった HUD を透かす仕組み（試合の HUD のあるシーンに 1 つ。ユーザーの要望、2026-10-30）。
             var occlusion = new GameObject("HudOcclusion").AddComponent<HudOcclusion>();
             SetReference(occlusion, "_source", source);

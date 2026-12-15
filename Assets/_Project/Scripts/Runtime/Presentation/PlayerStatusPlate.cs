@@ -127,6 +127,11 @@ namespace Airerage.Runtime.Presentation
             public bool HasShownBank;
             public int ShownBank;
 
+            /// <summary>
+            /// ミッションサバイバル（M-10）の札か: 大きな欄に、確定コインの代わりにミッションのポイント（ShownBank）を星の印と「PT」で出す。
+            /// </summary>
+            public bool Points;
+
             /// <summary>BANK が増えた数（0 なら出さない）と、「+増えた数」が浮かんで消える進み（0〜1）。</summary>
             public int Gain;
             public float GainAge;
@@ -172,6 +177,7 @@ namespace Airerage.Runtime.Presentation
         private readonly Texture2D _crack;
         private readonly Texture2D _poster;
         private readonly Texture2D[] _icons;
+        private readonly Texture2D _star;
         private readonly GUIContent _content = new GUIContent();
         private GUIStyle _rank;
         private GUIStyle _number;
@@ -194,6 +200,7 @@ namespace Airerage.Runtime.Presentation
             _crown = GuideIcons.Crown(64);
             _poster = GuideIcons.WantedPoster(48, 64);
             _crack = GuideIcons.Crack(Width, Height, crackSeed);
+            _star = GuideIcons.Star(48, new Color(1f, 0.85f, 0.2f));
             _icons = new[]
             {
                 GuideIcons.Bank(48, new Color(1f, 0.85f, 0.2f)), GuideIcons.Coin(48), GuideIcons.Burst(48), GuideIcons.Fallen(48, new Color(1f, 0.5f, 0.48f)),
@@ -444,7 +451,12 @@ namespace Airerage.Runtime.Presentation
             {
                 Color textColor = Color.Lerp(c == 0 ? bankColor : Color.white, Gray, look.Gray);
                 string text = c < 2 ? FormatCount(values[c], abbreviate) : values[c].ToString(CultureInfo.InvariantCulture);
-                Rect drawn = DrawCell(Map(rect, layout.Cells[c]), _icons[c], text, Mathf.RoundToInt((c == 0 ? BankFont : ValueFont) * sy), textColor,
+                bool points = c == 0 && look.Points;
+                if (points)
+                {
+                    text = values[c].ToString(CultureInfo.InvariantCulture) + " PT";
+                }
+                Rect drawn = DrawCell(Map(rect, layout.Cells[c]), points ? _star : _icons[c], text, Mathf.RoundToInt((c == 0 ? BankFont : ValueFont) * sy), textColor,
                     look.Gray);
                 if (c == 0)
                 {
@@ -511,7 +523,7 @@ namespace Airerage.Runtime.Presentation
                 float age = Mathf.Clamp01(look.GainAge);
                 float rise = (1f - (1f - age) * (1f - age)) * 16f * sy;
                 float alpha = 1f - age * age;
-                string gain = "+" + FormatCount(look.Gain, abbreviate);
+                string gain = "+" + FormatCount(look.Gain, abbreviate) + (look.Points ? " PT" : string.Empty);
                 _content.text = gain;
                 float popWidth = _gain.CalcSize(_content).x + 8f * sx;
                 var popRect = new Rect(bankText.x + bankText.width * 0.5f - popWidth * 0.5f, bankText.y - 12f * sy - rise, popWidth, 16f * sy);
@@ -872,6 +884,7 @@ namespace Airerage.Runtime.Presentation
             Object.Destroy(_crown);
             Object.Destroy(_poster);
             Object.Destroy(_crack);
+            Object.Destroy(_star);
             foreach (Texture2D icon in _icons)
             {
                 Object.Destroy(icon);

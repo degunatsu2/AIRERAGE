@@ -26,13 +26,14 @@ namespace Airerage.Core.Match
         /// キャラクター index の確定コインの順位（1 位から。抜けた人は数えない。index が抜けていれば 0）。チーム対戦ならチームの確定の合計で
         /// 比べ、チームの全員が同じ順位になる（恩恵もチームの全員が受ける。D-83）。
         /// </summary>
-        public static int RankOf(IReadOnlyList<CharacterState> states, int index)
+        /// rules を渡すと、試合の勝ち方に合わせた順位（ミッションサバイバルはミッションのポイントの順位。TeamRules.ScoreOf）。
+        public static int RankOf(IReadOnlyList<CharacterState> states, int index, MatchRules rules = null)
         {
             if (states[index].Combat.HasLeft)
             {
                 return 0;
             }
-            return TeamRules.RankOf(states, index, skipLeft: true);
+            return TeamRules.RankOf(states, index, skipLeft: true, rules);
         }
 
         /// <summary>順位 rank の人が 1 秒ごとに得るゲージ（0.1% 単位。1 位と、順位のない人は 0）。</summary>
@@ -60,7 +61,7 @@ namespace Airerage.Core.Match
             // 順位はゲージで変わらないので、加えながら決めても同じ。
             for (int i = 0; i < states.Count; i++)
             {
-                int amount = GaugePerSecond(rules, RankOf(states, i));
+                int amount = GaugePerSecond(rules, RankOf(states, i, rules));
                 if (amount <= 0)
                 {
                     continue;

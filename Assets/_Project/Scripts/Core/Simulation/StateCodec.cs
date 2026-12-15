@@ -19,7 +19,7 @@ namespace Airerage.Core.Simulation
     public static class StateCodec
     {
         /// <summary>バイト列の形式の版。</summary>
-        public const int FormatVersion = 40;
+        public const int FormatVersion = 41;
 
         /// <summary>FNV-1a 64bit の初期値。</summary>
         public const ulong FnvOffsetBasis = 14695981039346656037UL;
@@ -85,6 +85,19 @@ namespace Airerage.Core.Simulation
             hash = Mix(hash, match.EndTick);
             hash = Mix(hash, match.Winner);
             hash = Mix(hash, match.HotFruitTaken);
+            if (match.MissionSerial >= 0)
+            {
+                // ミッションサバイバルの進み具合（M-10。ミッションのない試合では足さない）。
+                hash = Mix(hash, match.MissionSerial);
+                hash = Mix(hash, (int)match.MissionKind);
+                hash = Mix(hash, match.MissionStartTick);
+                hash = Mix(hash, match.MissionLimitTicks);
+                hash = Mix(hash, match.MissionNextTick);
+                hash = Mix(hash, match.MissionRound);
+                hash = Mix(hash, match.MissionInRound);
+                hash = Mix(hash, match.RoundWinner);
+                hash = Mix(hash, match.MissionAllFailed ? 1 : 0);
+            }
             if (stage != null)
             {
                 // 扉の開き具合・荷役の網の伸び具合と、仕掛けの触れた時刻（扉と仕掛けのないステージでは何も足さない）。
@@ -402,6 +415,7 @@ namespace Airerage.Core.Simulation
             writer.Write(combat.WhipGuardTicks);
             writer.Write(combat.ShieldBlockCount);
             writer.Write(combat.HasLeft);
+            writer.Write(combat.Eliminated);
             writer.Write(combat.WaveCooldownTicks);
             writer.Write(combat.HasStunKnockback);
             writer.Write(combat.StunKnockbackX);
@@ -461,6 +475,14 @@ namespace Airerage.Core.Simulation
             writer.Write(state.CoinChain);
             writer.Write(state.CoinChainTick);
             Write(writer, state.Items);
+            writer.Write(state.Mission.Points);
+            writer.Write((byte)state.Mission.Result);
+            writer.Write(state.Mission.Count);
+            writer.Write(state.Mission.Base);
+            writer.Write(state.Mission.Falls);
+            writer.Write(state.Mission.StartX);
+            writer.Write(state.Mission.StartY);
+            writer.Write(state.Mission.Attached);
         }
 
         private static void Write(BinaryWriter writer, in Items.ItemBag bag)
@@ -681,6 +703,7 @@ namespace Airerage.Core.Simulation
                 WhipGuardTicks = reader.ReadInt32(),
                 ShieldBlockCount = reader.ReadInt32(),
                 HasLeft = reader.ReadBoolean(),
+                Eliminated = reader.ReadBoolean(),
                 WaveCooldownTicks = reader.ReadInt32(),
                 HasStunKnockback = reader.ReadBoolean(),
                 StunKnockbackX = reader.ReadSingle(),
@@ -737,6 +760,17 @@ namespace Airerage.Core.Simulation
             state.CoinChain = reader.ReadInt32();
             state.CoinChainTick = reader.ReadInt32();
             state.Items = ReadItemBag(reader);
+            state.Mission = new Match.MissionStatus
+            {
+                Points = reader.ReadInt32(),
+                Result = (Match.MissionResult)reader.ReadByte(),
+                Count = reader.ReadInt32(),
+                Base = reader.ReadInt32(),
+                Falls = reader.ReadInt32(),
+                StartX = reader.ReadSingle(),
+                StartY = reader.ReadSingle(),
+                Attached = reader.ReadBoolean(),
+            };
             return state;
         }
 

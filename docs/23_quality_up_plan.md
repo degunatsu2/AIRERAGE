@@ -159,7 +159,7 @@ flowchart TD
 | D-105 | キャラクターの本番の見た目（V-13）の作り方 | アイテムと同じ Blender のスクリプトで、体の部品を組み合わせた 3D モデルとアニメーション（ロボット・メカの寄りの見た目なら作りやすい）。または CC0 の人型のパックを使う（ユーザーが zip を push） | 未決定 |
 | D-106 | ポイント・持ち物（L-4）の保存 | 初めはローカル（PC の中。プロフィールのファイル）。ランキングと同じ時に Cloud Save（パッケージの追加が要る）へ同期 | 推奨で仮に作る |
 | D-107 | メニューの組み立て（3.2） | 3.2 のとおり | 推奨で仮に作る |
-| D-108 | M-10 の細かい規則 | 全員が失敗したら、だれも脱落しない（同じ制限時間で次の問題へ）。脱落した人は観戦（上空から見る）。ミッションは 6 章に一覧 | 推奨で仮に作る |
+| D-108 | M-10 の細かい規則 | 全員が失敗したら、だれも脱落しない（次の問題へ）。脱落した人は観戦（カメラがステージ全体を見せる）。ミッションは 6.7 に一覧 | 推奨で仮に作った（T10-7。6.7） |
 | D-109 | M-4 のランキングの単位 | ステージごと（キャラクターは問わない。記録にキャラクターを出す）。コインは出直さない（取ったら消える） | 推奨で仮に作る |
 
 ## 6. 進捗と作ったもの
@@ -360,6 +360,60 @@ flowchart TD
 - 結果: ✅ dotnet 822 件、✅ Unity の EditMode 87 件（`NetMessagesTests`・`OnlineSessionTests`・`CoinChainTests`・`KoChargeTests`・`CustomRulesTests`・
   `FieldCoinTests`）、✅ PlayMode（オプション・シングル・ローカル・ネットワーク・トレーニングの流れ）。オーラ・音・表示の見え方は ⚠️ 未検証（8.6）。
 
+### 6.7 T10-7 ミッションサバイバル（M-10。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **メイド イン ワリオ**: 指示は 1 語か 2 語で大きく出し（「よけろ！」）、数秒で決着し、成功・失敗はその場ですぐ分かる。何問かごとに速くなり
+    （Speed Up!）、ボスの後で速さが戻る。→ 文は短く大きく、制限時間は 2 問ごとに短く、ラウンドの初めで元に戻す。
+  - **Roblox の In This World（サイモンセッズ）**: 「Get Ready」の数秒の後に命令を出し、命令ごとに短い制限時間、脱落した人は画面に名前が出る。
+  - **Fall Guys**: 脱落した人も楽しめるように、観戦して面白いラウンドを作った（開発者の Q&A）。一方で、観戦する相手を毎回選び直すのが不評だった。
+    → 脱落した人はカメラが自動でステージ全体を見せる。だれがクリア・失敗・脱落したかを全員の札で見せる。
+  - **パーティーゲームの脱落**: 長く待たされる脱落はつまらない（TV Tropes・Wikipedia のパーティーゲーム）。→ ラウンドは短く、最後の 1 人が
+    決まったら全員がすぐ復活する。全員が失敗したらだれも脱落しない。
+- 規則（`Core/Match/MissionRules.cs`。`MatchRules.Game`・`MissionTargetPoints` 3・`MissionStartSeconds` 10・`MissionShortenEvery` 2・`MissionMinSeconds` 5）:
+  - 試合が始まると、試合の種から選んだミッションを 1 つ全員に出す（同じミッションは続けて出ない。拠点のないステージと 7 秒より短いときは「拠点に触れろ」を
+    出さない）。制限時間は初め 10 秒、2 問ごとに 1 秒短く、5 秒まで。判定は制限時間の終わり。
+  - 達成できなかった人は脱落（`CombatState.Eliminated`。復帰を待つ人と同じく見えず、触れない）。残りが 1 人（チーム対戦は 1 チーム）になったら、
+    その人（チームの全員）に 1 ポイント、全員が出現位置から復活して次のラウンド（制限時間も 10 秒に戻る）。だれかが決めたポイントに届いたら、
+    2 秒後に試合が終わり、ポイントの順で順位。
+  - ミッション 14 種（`MissionKind`。`MissionRules.Catalog`）: 達成（コインを 3 枚増やせ・ワイヤーを 3 回つなげ・だれかに攻撃を当てろ・8m 上へのぼれ・
+    拠点に触れろ・スタートから 20m はなれろ・攻撃を 4 回出せ）、回避（地面に触れるな・攻撃を受けるな・ワイヤー禁止・止まるな。初めの 1 秒は数えない）、
+    終わり方（左側で・右側で・空中で終われ）。
+  - 状態: 人ごとの `CharacterState.Mission`（`MissionStatus`: ポイント・結果・数・始まりの位置など）、試合の `MatchState` のミッションの欄
+    （何問目・種類・始まり・制限時間・次のミッション・ラウンド・ラウンドの勝者・全員失敗）。状態の形式は版 41（`StateCodec`）。順位は
+    `TeamRules.ScoreOf(states, i, rules)`（ミッションの試合はポイント）。
+- 仮に決めたこと【仮】（D-108。変えてよい）:
+  - 全員が失敗したら、だれも脱落しない（次の問題へ進み、2 問ごとの短縮は続く）。
+  - ミッションの途中で撃破されたら失敗（クリアした後なら失敗にしない）。脱落は判定のときに決める（クリア・失敗は決まった瞬間にその場で見せる）。
+  - ミッションの試合では拠点でコインを確定しない（ミッションの「拠点に触れろ」の目印として残す）。制限時間はなし（ポイントで終わる）。
+  - チーム対戦は、最後に残ったチームの全員に 1 ポイント、チームの点はチームのいちばん多い人。
+  - CPU はミッションを知らない（いつもどおりに動く）。シングルモードで遊ぶとき CPU が早く脱落しやすい（残課題）。
+- オプションの **RULES**: プリセットに **MISSION**（決まった値のミッションの試合）を足した（STANDARD・MISSION・CUSTOM 1〜3。`RuleSettings.MissionPreset`）。
+  CUSTOM には **GAME**（COINS ／ MISSION）・**MISSION POINTS**（1〜10）・**MISSION TIME**（初めの秒数 5〜20）・**SHORTEN EVERY**（何問ごとに 1 秒短く。
+  1〜5 ／ OFF）・**MISSION MIN TIME**（最低の秒数 3〜10）の 5 つ（`CustomRules.RowCount` 15。待機所のルールのメッセージも 15 バイト）。
+  項目が増えたので RULES のページはスクロールする。前の保存（CUSTOM 1〜3 が 1〜3）は新しい番号へ移す。
+- 表示（`MissionHud`。試合の HUD を作るビルダー `SandboxWireSceneBuilder.CreateMatchHud` がどの試合のシーンにも置く。ミッションの試合のときだけ描く）:
+  - ミッションが出た瞬間に、画面を横切る帯へミッションの文を大きく（達成は水色・回避は橙・終わり方は紫。下に「時間内に」「時間切れまで」
+    「時間切れの瞬間に」）と告知の音。その後はタイマーの下の札にミッションの文・ラウンドと何問目か・先取のポイント、右に自分の進み具合
+    （「2 / 3」「5 / 8m」、終わり方のミッションは今の状態で OK ／ NG）。その下に全員の札（クリアは緑・失敗は赤・脱落は灰色と OUT）。
+  - タイマー（`MatchHud`）は「MISSION」と残りの秒、バーはミッションの制限時間に対する残り、残り 3 秒から赤く脈打って 1 秒ごとに音。判定から次の
+    ミッションまでは「NEXT」。
+  - 自分の結果は決まった瞬間に画面の真ん中の上へ大きく「CLEAR!」（音）／「FAILED」（音）、判定で脱落したら「OUT」と「次のラウンドで復活」。
+    判定の後は札に「OUT: 名前」「全員クリア！」「全員失敗 —— 脱落なし」。ラウンドの勝者が決まったら帯に「名前 +1 POINT」と「ラウンド n · 2 / 3 ポイント」。
+  - 脱落している間はカメラがステージ全体を見せ（`CameraZoom.SetSpectatorOverview`。JUGGERNAUT の構えの全体表示とは別の頼みにして、ぶつからない
+    ようにした）、下に「脱落 —— 次のラウンドまで観戦」。
+  - 右上の札・結果・競技場の電光掲示板は、ミッションの試合では確定コインの代わりにポイント（星の印と「PT」。`PlayerStatusPlate.Look.Points`）、
+    脱落した人は灰色に「OUT」。試合の終わりは「名前 WINS!」と「3 ポイント先取」。
+- テスト: `MissionRulesTests`（制限時間の短くなり方・選び方が決まっていて続けて同じものが出ない・拠点のないときの除外・試合の始まりで最初の
+  ミッション・左で終われで脱落とポイントと次のラウンドの復活・全員失敗でだれも脱落しない・決めたポイントで終わってポイントの順・地面に触れるなの
+  猶予・撃破で失敗・攻撃 4 回でクリア・チームの全員にポイント・撃破されてもポイントは残る・同じ入力で同じ結果・コインの試合にはミッションなし）、
+  `CustomRulesTests`（15 の項目・MISSION の値・壊れたバイト）、`StateCodecTests`（版 41 のチェックサム）、PlayMode の `OptionsTests`（MISSION の
+  プリセットは変えられない・RULES のスクロール）と `MissionModeTests`（MISSION のプリセットでシングルモードの試合 → 最初のミッションの文・帯・
+  タイマー → 判定の結果の行と NEXT → 次のミッション）。
+- 結果: ✅ dotnet 836 件、✅ Unity の EditMode 73 件（`MissionRulesTests`・`CustomRulesTests`・`NetMessagesTests`・`OnlineSessionTests`・`StateCodecTests`）、
+  ✅ PlayMode 26 件（`MissionModeTests`・オプション・シングル・ローカル・ネットワーク・流れ・右上の札・アディショナルタイム・JUGGERNAUT の表示）。
+  帯・札・音・観戦のカメラの見え方は ⚠️ 未検証（8.7）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -391,6 +445,14 @@ flowchart TD
 - ["Coin" sound effect should get a bit faster if you collect multiple in a straight row（Roblox DevForum）](https://devforum.roblox.com/t/coin-sound-effect-should-get-a-bit-faster-if-you-collect-multiple-in-a-straight-row/2128658)
 - [Coin pickups in Godot 4: rising pitch combo sounds（Procedural Pixel Works）](https://www.getly.store/store/procedural-pixel-works-mwgcav1z/posts/coin-pickups-in-godot-4-bobbing-magnet-pull-collect-burst-and-rising-pitch-combo-sounds)
 - [Coin pickup sound effect（Godot 4。vinzius）](https://www.vinzius.com/snippets/coin-pickup-sound-effect-godot-4/)
+- [Microgame（Super Mario Wiki。メイド イン ワリオのプチゲーム）](https://www.mariowiki.com/Microgame)
+- [Speed Up!（Super Mario Wiki）](https://www.mariowiki.com/Speed_Up!)
+- [Player Elimination（TV Tropes）](https://tvtropes.org/pmwiki/pmwiki.php/Main/PlayerElimination)
+- [Party game（Wikipedia）](https://en.wikipedia.org/wiki/Party_game)
+- [Fall Guys developers answer questions（Gamepur。観戦して楽しいラウンド）](https://www.gamepur.com/?p=84813)
+- [Fall Guys has 6 problems（TechRaptor。観戦の相手を選び直す不満）](https://techraptor.net/gaming/opinions/fall-guys-has-6-problems)
+- [Fall Guys: playing with friends（Epic Games のヘルプ）](https://help.epicgames.com/help/en-US/c-Category_FallGuys/c-Trending_0/how-do-i-play-fall-guys-with-friends-a000085440)
+- [Roblox In This World guide（allthings.how。Get Ready と命令ごとの制限時間）](https://allthings.how/roblox-in-this-world-guide-every-world-and-how-to-survive-it/)
 
 ## 8. 確認の手順
 
@@ -448,3 +510,22 @@ flowchart TD
    攻撃されると、ためたのが消えるか。JUGGERNAUT・PASTRY CHEF の撃破技は今までどおりか。
 5. オプションの RULES で CUSTOM にして COIN CHAIN・KO CHARGE を OFF にすると、連鎖のボーナスが付かず、撃破技を押し続けても止まらないか。
 6. 金庫の鍵（アイテム）を持って拠点に触れると、確定コインが 10% 多く増えるか（今までは増えていなかった）。
+
+### 8.7 ミッションサバイバル（T10-7）
+
+1. オプションの RULES の PRESET を MISSION にして、シングルモード（またはローカル対戦）を始める。カウントダウンの後、画面を横切る帯に
+   ミッションの文が大きく出て、告知の音が鳴るか。帯が去った後、タイマーの下にミッションの文・「ラウンド 1 · 1 問目 · 3 ポイント先取」と
+   全員の札が出るか。タイマーが「MISSION 10」から減り、残り 3 秒で赤く脈打って音が鳴るか。
+2. 数えるミッション（ワイヤーを 3 回つなげ など）で、札の右に「1 / 3」→「2 / 3」と進み具合が出て、達成した瞬間に真ん中の上へ「CLEAR!」と
+   音、自分の札が緑になるか。回避のミッション（ワイヤー禁止 など）で破った瞬間に「FAILED」と音、札が赤になるか。終わり方のミッションで
+   「OK」「NG」が今の位置に合わせて変わるか。
+3. 時間切れで、失敗した人が消えて「OUT」になり、札に「OUT: 名前」が出るか。自分が脱落したら「OUT」「次のラウンドで復活」と、カメラが
+   ステージ全体を見せて「脱落 —— 次のラウンドまで観戦」が出るか（ネットワーク対戦で確かめる。ローカル対戦は元から全体のカメラ）。
+4. 全員が失敗したときは、だれも消えずに「全員失敗 —— 脱落なし」が出るか。
+5. 最後の 1 人になったら、帯に「名前 +1 POINT」と「ラウンド n · 1 / 3 ポイント」が出て、少し後に全員が出現位置から復活し、制限時間が
+   10 秒に戻るか。2 問ごとに 1 秒ずつ短くなり、5 秒より短くならないか。
+6. だれかが 3 ポイントに届いたら、2 秒後に「名前 WINS!」「3 ポイント先取」、結果がポイントの順（札の大きな欄が星の印と「PT」）になるか。
+   右上の札と、競技場の電光掲示板もポイントの順になるか。
+7. RULES の CUSTOM で GAME を MISSION にし、MISSION POINTS・MISSION TIME・SHORTEN EVERY（OFF も）・MISSION MIN TIME を変えると、その値で
+   試合が進むか。RULES のページが下までスクロールするか。ネットワーク対戦で、ホストが待機所の RULES で MISSION を選ぶと全員がミッションの試合になるか。
+8. チーム対戦で、最後に残ったチームの全員に 1 ポイントが入るか。
