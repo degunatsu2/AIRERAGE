@@ -750,6 +750,62 @@ flowchart TD
   そのメッセージを失敗にしない（Windows の DirectX では出ない）。
   ⚠️ 本当の画面での見え方と動きの速さは 8.13 の手順で確かめる。
 
+### 6.14 T10-14 試合後の成績と称号（U-3。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **Splatoon 3 の表彰（メダル）**: 試合の後に、目立った働き（たくさん塗った・たくさん倒した・スペシャルをよく使ったなど）に金と銀のメダルを
+    出す。細かい数の表ではなく「この試合で何が得意だったか」を一言で見せる。だれが何をもらったかは試合に出た人だけが見る。
+    → 称号は短い英語の名前と、そばに短い説明。負けた人にも見せ場が出るよう、得点以外の働き（速さ・ワイヤー・ジャストガード）も選ぶ。
+  - **Overwatch のマッチの後のカード**: 撃破・回復・防いだダメージなど、それぞれの人のいちばんの数を 4 枚のカードで出し、
+    称賛（コメンデーション）を送り合う場面になっていた。Overwatch 2 では、カードが出るまで待たずに抜ける人が多く、いったん外れた
+    （開発者は「意味のある形で戻したい」と話した）。→ 試合の流れを止める別の画面にせず、**今の結果の画面の札の横に並べる**
+    （待たなくても目に入る。試合の後のリプレイ〈T10-11〉の後に、いつもの結果と同時に出る）。
+  - **Heroes of the Storm の MVP と称号**: 試合の後に MVP と、ほかの人の称号（撃破の多い人・経験の多い人など）を出す。MVP は数値の
+    重みの合計で決める。→ MVP は「威力の合計 + 撃破 × 20 + 得たコイン」【仮】。
+  - **Rocket League の MVP**: 勝ったチームでいちばん点の高い人。点はゴール・アシスト・セーブなどの合計。
+  - **大乱闘スマッシュブラザーズ DX のボーナス**: 試合の後に 249 種類のボーナス（「ほとんど地上にいた」「いちばん落ちた」などの
+    笑えるものも）を出し、勝ち負けに関係なく盛り上がった。→ いちばん落ちた人の **SKYDIVER** のような笑える称号も入れる。
+- 作ったもの:
+  - Core の **成績** `PlayerStats`（当てた数・威力の合計・最長コンボ・ワイヤーをつないだ数・得たコイン・確定したコイン・最高速度〈cm/s〉・
+    ガード・ジャストガード。撃破した数・された数は今までの `CombatState.Knockouts`・`Falls`）。`SimWorld` が人ごとに持ち、
+    **`WorldSnapshot` に入れて巻き戻しで一緒に戻す**（予測で動いた分を二重に数えない。2.2 の 3）。数えるのは `MatchStatsRules.Step`
+    （`SimWorld.Step` の終わり。そのティックの命中 `LastHits`・コインの取引 `CoinLedger.Events`・進めた後の状態から。試合の間〈Playing と
+    Overtime〉だけ）。
+    - 当てた数と威力: 命中（ガードされた攻撃は数えない）。ガード・ジャストガードは受けた人に。外からの命中（ステージの仕掛け）は数えない。
+    - 最長コンボ: 当てた後の相手のコンボの数。
+    - ワイヤー: ワイヤーの段階が「つないだ」に変わった回数（進める前の段階と比べる）。
+    - 得たコイン: 拾った・ダメージと撃破の報酬・ボーナス・連鎖・鬼火・バンクハイストの取引。落としても減らさない。確定は拠点・コズミックレイ・
+      アイテムでの確定。
+    - 最高速度: のけぞり・攻撃を受けてから 1 秒・撃破の後・メーデー・捕まっている間は数えない（吹き飛ばされた速さを除く）。
+  - Core の **称号** `MatchAwards.Decide`: MVP・KO KING・COIN KING・BANKER・HEAVY HITTER・COMBO ARTIST・SPEEDSTER・WIRE MASTER・
+    IRON WALL・SURVIVOR・SKYDIVER の 11 種類。いちばんの値の人に出し、同点は全員、全員が同じ値なら出さない、1 人 2 つまで（大事な順）、
+    抜けた人は除く、2 人より少なければ出さない。成績と撃破の数だけから決まるので、全員の画面で同じ。
+  - 表示: 読み取り口 `ISimulationFeed.StatsOf`（5 つの試合の部品とテストの部品）。結果の画面（`MatchHud.DrawResults`）の札の右に、
+    成績の列（KO・FALL・DMG・COMBO・WIRE・SPEED〈m/s〉・COIN。列ごとのいちばんは金色、0 は灰色、抜けた人は暗く）と、その下に称号の札
+    （札と同じ傾きの平行四辺形に、色の帯・英語の名前・言語の設定に合わせた短い説明。`AwardText`）。表が画面に収まらなければ全体を
+    縮める（下の結果のメニューのボタンの帯は空ける。`MatchHud.ResultsScale`）。
+- ロールバックへの影響: **A（状態の中身）だが、試合の結果は変わらない**。成績は状態の写し（`WorldSnapshot`）に入れて巻き戻すが、
+  **ワールドのチェックサムには入れない**（成績は状態から決まる値で、試合の進み方を変えない。前の版で保存したリプレイのずれの照合が
+  変わらないようにする）。`CharacterState` の形式は変えないので、状態の形式の版は 41 のまま。Core を変えたので版の指紋（T10-1）は
+  変わり、前の版のビルドとはつながらない。
+- 守ったこと: 順位・コイン・勝敗・ゲージは成績を読まない。成績を数える処理は、試合のワールドの値を書き換えない（`PlayerStats` だけ）。
+- 仮に決めたこと【仮】（変えてよい）: MVP の点数（撃破 1 回 = 20）、COMBO ARTIST は 3 コンボ以上、SKYDIVER は 3 回以上、1 人 2 つまで、
+  最高速度に数えない時間（攻撃を受けてから 60 ティック）、称号の名前と色、列の並び。
+- テスト: `MatchStatsTests`（dotnet・EditMode。12 件: 命中と威力とコンボ／ガード・ジャストガードは受けた人に／外からと自分への命中は
+  数えない／得たコインと確定したコイン〈移動・ドロップ・預け入れは数えない〉／ワイヤーはつないだときだけ／最高速度は自分で動いた速さだけ
+  ／試合の外とカウントダウンは数えない／巻き戻して計算し直しても同じ〈二重に数えない〉／称号はいちばんの人・同点は全員／1 人 2 つまで・
+  全員が同じなら出さない／最低の値と SURVIVOR の条件／抜けた人を除く・2 人より少なければ出さない）、PlayMode の `MatchStatsFlowTests`
+  （本物のステージで CPU 4 体の試合を結果まで進める: 表示が読む成績が試合のワールドと同じ・当てた・ワイヤー・速さを数えてある・
+  結果の画面の称号が成績から決めた称号と同じ・表が画面に収まる）、画像を撮る `MatchStatsSnapshotTests`（名前で選んだときだけ。
+  個人戦 4 人とチーム対戦 8 人）。
+- 確かめたこと: ✅ 自動テスト済み（dotnet。913 件成功。`MatchStatsTests` 12 件〈命中・ガード・コイン・ワイヤー・最高速度・試合の間だけ・
+  巻き戻しで二重に数えない・称号の同点と上限と抜けた人〉）／ ✅ Unity のバッチモードで確認済み（EditMode の `MatchStats`・`SkillDemo`・
+  `RollbackSession`・`WorldSnapshot` 54 件、PlayMode の `MatchStatsFlowTests`〈ローカルの 4 人とチーム対戦の 8 人を結果の画面まで進め、
+  称号と縮めた倍率を確かめる〉と影響のある 19 件〈試合の後のハイライト・アディショナルタイム・告知・開始の演出・結果のメニュー・技の見本〉）。
+  結果の表は OnGUI で描くので、バッチモードでは画像を撮れない（画面がなく `WaitForEndOfFrame` が来ない。初めはそれに気づかずに
+  撮影のテストが止まった）。撮影のテスト `MatchStatsSnapshotTests` は、画面のある Unity（エディタの Test Runner）で名前で選んで動かす
+  （バッチモードでは飛ばす）。⚠️ 結果の表の見え方は 8.14 の手順で確かめる。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -859,6 +915,18 @@ flowchart TD
 - [Tekken 8 の試遊の記事（Siliconera）](https://www.siliconera.com/preview-tekken-8-excels-at-creating-tense-matches/)
 - [Tekken 8 hands-on preview（GameSpot）](https://gamespot.com/articles/tekken-8-hands-on-preview-shows-evolved-core-fighting-systems-that-bring-the-heat/1100-6512772/)
 - [Street Fighter 6 の技表の見方（WePC）](https://www.wepc.com/games/street-fighter-6-how-to-find-moves-list/)
+
+- [Splatoon 3 の試合の後のメダル（Gamepur）](https://gamepur.com/?p=407819)
+- [Splatoon 3 matches offer medals as acknowledgment of accomplishments post-match（Nintendo Wire）](https://nintendowire.com/news/2022/05/27/splatoon-3-matches-offer-medals-as-acknowledgment-of-accomplishments-post-match/)
+- [スプラトゥーン 3 の表彰（Game8）](https://game8.jp/splatoon3/482464)
+- [How Overwatch is inspiring good sportsmanship through a broken feature（GamesRadar）](https://gamesradar.com/how-overwatch-is-inspiring-good-sportsmanship-through-a-broken-feature)
+- [Overwatch devs want post-game match cards to be more meaningful in OW2（Dexerto）](https://dexerto.com/overwatch/overwatch-devs-want-post-game-match-cards-to-be-more-meaningful-in-ow2-2088661)
+- [Overwatch 2 post-game cards（VideoGamer）](https://www.videogamer.com/news/overwatch-2-post-game-cards)
+- [MVP（Heroes of the Storm。Blizzard）](https://news.blizzard.com/en-gb/article/20245462/mvp)
+- [What is MVP in Rocket League（Nerds Chalk）](https://nerdschalk.com/what-is-mvp-in-rocket-league-and-how-to-get-it/)
+- [List of bonuses（SmashWiki）](https://www.ssbwiki.com/Points)
+- [Bonus（Source Gaming）](https://sourcegaming.info/2016/05/14/bonus)
+- [Results（SmashWiki）](https://www.ssbwiki.com/Results)
 
 ## 8. 確認の手順
 
@@ -1023,3 +1091,15 @@ flowchart TD
    引きすぎていないか。部屋の明るさ・色が見やすいか。
 5. メニューの画面の上に、試合の表示（キャラクターの頭上の文字・円形のゲージ・COMBO など）や空気の波が出ていないか。
 6. 説明を閉じる・キャラクターを決めて次の画面へ進むと見本が止まり、試合に影響しないか（試合の始まり・重さが今までと同じか）。
+
+### 8.14 試合後の成績と称号（T10-14）
+
+1. ローカル対戦・シングル・ネットワーク対戦の試合の後、結果の画面の札の右に、成績の列（KO・FALL・DMG・COMBO・WIRE・SPEED・COIN）が出るか。
+   遊んだ実感と数が合っているか（当てた威力・最長コンボ・ワイヤーの回数・いちばん速かった速さ〈m/s〉・得たコイン）。
+2. 列ごとのいちばんの値が金色になるか（FALL は金色にしない）。0 は灰色か。
+3. 称号の札（MVP・KO KING など。1 人 2 つまで）が出るか。名前と説明が読めるか（日本語の設定では説明が日本語）。だれにも差がない
+   成績の称号は出ないか。
+4. 8 人のチーム対戦や、小さいウインドウ（1280×720 など）で、表が画面からはみ出さず、下の REMATCH などのボタンにかからないか。
+5. ネットワーク対戦で、全員の画面で同じ成績・同じ称号になるか（巻き戻しの多い遅い回線でも数が増えすぎないか）。途中で抜けた人の列は
+   暗くなり、称号が出ないか。
+6. 試合の進み方・結果（順位・コイン）が今までと変わらないか。

@@ -16,6 +16,7 @@ namespace Airerage.Core.Simulation
         private CharacterState[] _states = new CharacterState[0];
         private CharacterState[] _clones = new CharacterState[0];
         private Ai.CpuMotionMemory[] _cloneMinds = new Ai.CpuMotionMemory[0];
+        private PlayerStats[] _stats = new PlayerStats[0];
 
         /// <summary>このスナップショットのティック数（次に計算するティック）。</summary>
         public int Tick { get; private set; }
@@ -55,15 +56,31 @@ namespace Airerage.Core.Simulation
             return index >= 0 && index < _cloneMinds.Length ? _cloneMinds[index] : Ai.CpuMotionMemory.Initial;
         }
 
-        /// <summary>全状態のチェックサム（ティック数と全キャラクターの状態。PC が違っても同じ値）。</summary>
+        /// <summary>キャラクター index の試合の成績（U-3。写していなければ 0 の成績）。</summary>
+        public PlayerStats GetStats(int index)
+        {
+            return index >= 0 && index < _stats.Length ? _stats[index] : default;
+        }
+
+        /// <summary>全状態のチェックサム（ティック数と全キャラクターの状態。PC が違っても同じ値。試合の成績は入れない）。</summary>
         public ulong Checksum()
         {
             return StateCodec.WorldChecksum(Tick, _states, Coins, Match, Objects, Stage, _clones, _cloneMinds);
         }
 
         internal void Capture(int tick, IReadOnlyList<CharacterState> states, CoinField coins, MatchState match, WorldObjects objects,
-            StageState stage = null, IReadOnlyList<CharacterState> clones = null, IReadOnlyList<Ai.CpuMotionMemory> cloneMinds = null)
+            StageState stage = null, IReadOnlyList<CharacterState> clones = null, IReadOnlyList<Ai.CpuMotionMemory> cloneMinds = null,
+            IReadOnlyList<PlayerStats> stats = null)
         {
+            int statCount = stats != null ? stats.Count : 0;
+            if (_stats.Length != statCount)
+            {
+                _stats = new PlayerStats[statCount];
+            }
+            for (int i = 0; i < statCount; i++)
+            {
+                _stats[i] = stats[i];
+            }
             int cloneCount = clones != null ? clones.Count : 0;
             if (_clones.Length != cloneCount)
             {

@@ -201,6 +201,8 @@ namespace Airerage.Runtime.Simulation
         IReadOnlyList<StageZone> ISimulationFeed.Zones => _world?.Zones;
         IReadOnlyList<StageZone> ISimulationFeed.ActiveZones => _world?.ActiveZones;
         bool ISimulationFeed.TryGetClone(int index, out CharacterState clone) => SimWorldFeed.TryGetClone(_world, index, out clone);
+
+        PlayerStats ISimulationFeed.StatsOf(int index) => SimWorldFeed.StatsOf(_world, index);
         IReadOnlyList<CoinSpawnPoint> ISimulationFeed.CoinSpawns => _world != null ? _world.CoinSpawns : (IReadOnlyList<CoinSpawnPoint>)Array.Empty<CoinSpawnPoint>();
         IReadOnlyList<BankSpot> ISimulationFeed.BankSpots => _world != null ? _world.BankSpots : (IReadOnlyList<BankSpot>)Array.Empty<BankSpot>();
 

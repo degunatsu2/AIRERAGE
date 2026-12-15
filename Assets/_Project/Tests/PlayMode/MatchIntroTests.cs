@@ -50,6 +50,7 @@ namespace Airerage.PlayMode.Tests
                 clone = default;
                 return false;
             }
+            public PlayerStats StatsOf(int index) => default;
             public IReadOnlyList<CoinSpawnPoint> CoinSpawns => new CoinSpawnPoint[0];
             public IReadOnlyList<BankSpot> BankSpots => new BankSpot[0];
 #pragma warning disable 67

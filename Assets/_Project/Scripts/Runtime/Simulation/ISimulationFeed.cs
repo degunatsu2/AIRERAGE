@@ -71,6 +71,9 @@ namespace Airerage.Runtime.Simulation
         /// <summary>キャラクター index の分身（THIEF の E）が出ていれば、その状態（SimWorld.GetClone）。</summary>
         bool TryGetClone(int index, out CharacterState clone);
 
+        /// <summary>キャラクター index の試合の成績（U-3。SimWorld.GetStats。始まっていなければ 0 の成績）。</summary>
+        PlayerStats StatsOf(int index);
+
         /// <summary>コインの出現地点（番号の順。CoinField.SpawnReadyTick と FieldCoin.Source の番号。始まっていなければ空）。</summary>
         IReadOnlyList<CoinSpawnPoint> CoinSpawns { get; }
 

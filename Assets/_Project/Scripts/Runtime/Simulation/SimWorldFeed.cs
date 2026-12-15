@@ -1,3 +1,4 @@
+using Airerage.Core.Match;
 using Airerage.Core.Simulation;
 
 namespace Airerage.Runtime.Simulation
@@ -15,6 +16,12 @@ namespace Airerage.Runtime.Simulation
             }
             clone = world.GetClone(index);
             return true;
+        }
+
+        /// <summary>world のキャラクター index の試合の成績（U-3。ワールドがない・番号が外れていれば 0 の成績）。</summary>
+        public static PlayerStats StatsOf(SimWorld world, int index)
+        {
+            return world != null && index >= 0 && index < world.CharacterCount ? world.GetStats(index) : default;
         }
     }
 }

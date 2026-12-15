@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using Airerage.Core.Combat;
+using Airerage.Core.Economy;
+using Airerage.Core.Simulation;
+using Airerage.Core.Wire;
+
+namespace Airerage.Core.Match
+{
+    /// <summary>
+    /// 試合の成績を数える（U-3。docs/23_quality_up_plan.md 6.14）。SimWorld.Step の終わりに、そのティックの命中（HitResolver.LastHits）・
+    /// コインの取引（CoinLedger.Events）・状態から数える。数えるのは試合の間（Playing と Overtime）だけ。
+    /// 状態（PlayerStats）は SimWorld が持ち、巻き戻しで一緒に戻すので、予測で動いた分を二重に数えない（docs/23 2.2 の 3）。
+    /// ここで数えた値は、試合の結果（順位・コイン・勝敗）に使わない。
+    /// </summary>
+    public static class MatchStatsRules
+    {
+        /// <summary>攻撃を受けてからこのティック数の間は、速さを最高速度に数えない（吹き飛ばされた速さを除く）【仮】。</summary>
+        public const int SpeedGraceTicks = 60;
+
+        /// <summary>
+        /// 1 ティック分を数える。stats と states と wireBefore は同じ人数・同じ番号の順。wireBefore はこのティックを進める前のワイヤーの段階。
+        /// active が false（カウントダウン・試合の後）なら何もしない。
+        /// </summary>
+        public static void Step(List<PlayerStats> stats, IReadOnlyList<CharacterState> states, IReadOnlyList<WirePhase> wireBefore,
+            IReadOnlyList<HitRecord> hits, IReadOnlyList<CoinEvent> coinEvents, int tick, bool active)
+        {
+            if (!active)
+            {
+                return;
+            }
+            int count = Math.Min(stats.Count, states.Count);
+            if (hits != null)
+            {
+                for (int h = 0; h < hits.Count; h++)
+                {
+                    CountHit(stats, states, hits[h], count);
+                }
+            }
+            if (coinEvents != null)
+            {
+                for (int e = 0; e < coinEvents.Count; e++)
+                {
+                    CountCoins(stats, coinEvents[e], count);
+                }
+            }
+            for (int i = 0; i < count; i++)
+            {
+                CharacterState state = states[i];
+                PlayerStats s = stats[i];
+                if (wireBefore != null && i < wireBefore.Count && wireBefore[i] != WirePhase.Attached && state.Wire.Phase == WirePhase.Attached)
+                {
+                    s.Wires++;
+                }
+                if (CountsSpeed(state, tick))
+                {
+                    int speed = SpeedCm(state);
+                    if (speed > s.TopSpeedCm)
+                    {
+                        s.TopSpeedCm = speed;
+                    }
+                }
+                stats[i] = s;
+            }
+        }
+
+        /// <summary>この状態の速さを、最高速度に数えるか（自分で動いている間だけ）。</summary>
+        public static bool CountsSpeed(in CharacterState state, int tick)
+        {
+            CombatState combat = state.Combat;
+            if (state.Action.Kind == ActionKind.Hitstun || combat.RespawnTicksLeft > 0 || combat.HasLeft || combat.Eliminated
+                || combat.IsAway || combat.CaptureTicks > 0)
+            {
+                return false;
+            }
+            return !combat.HasLastAttacker || tick - combat.LastDamagedTick >= SpeedGraceTicks;
+        }
+
+        /// <summary>横と縦の速さ（cm/s。切り捨て）。</summary>
+        public static int SpeedCm(in CharacterState state)
+        {
+            float x = state.Velocity.X;
+            float y = state.Velocity.Y;
+            float speed = (float)Math.Sqrt(x * x + y * y);
+            if (!(speed > 0f))
+            {
+                return 0;
+            }
+            return speed >= 1e6f ? 100000000 : (int)(speed * 100f);
+        }
+
+        /// <summary>得たコインに数える取引か（拾った・報酬・ボーナス。移動の確定・ドロップ・預け入れは数えない）。</summary>
+        public static bool IsEarning(CoinEventKind kind)
+        {
+            switch (kind)
+            {
+                case CoinEventKind.Pickup:
+                case CoinEventKind.DamageReward:
+                case CoinEventKind.KoReward:
+                case CoinEventKind.CoinBonus:
+                case CoinEventKind.Heist:
+                case CoinEventKind.ItemBonus:
+                case CoinEventKind.WispGift:
+                case CoinEventKind.ChainBonus:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>確定したコインに数える取引か。</summary>
+        public static bool IsBanking(CoinEventKind kind)
+        {
+            return kind == CoinEventKind.Bank || kind == CoinEventKind.RayBank || kind == CoinEventKind.ItemBank;
+        }
+
+        private static void CountHit(List<PlayerStats> stats, IReadOnlyList<CharacterState> states, in HitRecord hit, int count)
+        {
+            int attacker = hit.Attacker;
+            int victim = hit.Victim;
+            if (victim < 0 || victim >= count)
+            {
+                return;
+            }
+            switch (hit.Result)
+            {
+                case HitResult.Guarded:
+                {
+                    PlayerStats v = stats[victim];
+                    v.Guards++;
+                    stats[victim] = v;
+                    return;
+                }
+                case HitResult.JustGuarded:
+                {
+                    PlayerStats v = stats[victim];
+                    v.JustGuards++;
+                    stats[victim] = v;
+                    return;
+                }
+            }
+            if (attacker < 0 || attacker >= count || attacker == victim)
+            {
+                return;
+            }
+            PlayerStats a = stats[attacker];
+            a.Hits++;
+            a.Damage += Math.Max(0, hit.Damage);
+            CombatState target = states[victim].Combat;
+            if (target.HasLastAttacker && target.LastAttacker == attacker && target.ComboCount > a.MaxCombo)
+            {
+                a.MaxCombo = target.ComboCount;
+            }
+            if (a.MaxCombo < 1)
+            {
+                a.MaxCombo = 1;
+            }
+            stats[attacker] = a;
+        }
+
+        private static void CountCoins(List<PlayerStats> stats, in CoinEvent coin, int count)
+        {
+            int character = coin.Character;
+            if (character < 0 || character >= count || coin.Amount <= 0)
+            {
+                return;
+            }
+            CoinEventKind kind = coin.Id.Kind;
+            if (IsEarning(kind))
+            {
+                PlayerStats s = stats[character];
+                s.CoinsEarned += coin.Amount;
+                stats[character] = s;
+            }
+            else if (IsBanking(kind))
+            {
+                PlayerStats s = stats[character];
+                s.CoinsBanked += coin.Amount;
+                stats[character] = s;
+            }
+        }
+    }
+}

@@ -202,6 +202,8 @@ namespace Airerage.Net
         IReadOnlyList<StageZone> ISimulationFeed.Zones => Running ? Shown.Zones : null;
         IReadOnlyList<StageZone> ISimulationFeed.ActiveZones => Running ? Shown.ActiveZones : null;
         bool ISimulationFeed.TryGetClone(int index, out CharacterState clone) => SimWorldFeed.TryGetClone(Running ? Shown : null, index, out clone);
+
+        PlayerStats ISimulationFeed.StatsOf(int index) => SimWorldFeed.StatsOf(Running ? Shown : null, index);
         IReadOnlyList<CoinSpawnPoint> ISimulationFeed.CoinSpawns => Running ? Shown.CoinSpawns : (IReadOnlyList<CoinSpawnPoint>)Array.Empty<CoinSpawnPoint>();
         IReadOnlyList<BankSpot> ISimulationFeed.BankSpots => Running ? Shown.BankSpots : (IReadOnlyList<BankSpot>)Array.Empty<BankSpot>();
         // チーム対戦ならチームの色（T9-6）。

@@ -45,6 +45,7 @@ namespace Airerage.PlayMode.Tests
             public System.Collections.Generic.IReadOnlyList<StageZone> Zones => World.Zones;
             public System.Collections.Generic.IReadOnlyList<StageZone> ActiveZones => World.ActiveZones;
             public bool TryGetClone(int index, out CharacterState clone) => SimWorldFeed.TryGetClone(World, index, out clone);
+            public PlayerStats StatsOf(int index) => SimWorldFeed.StatsOf(World, index);
             public IReadOnlyList<CoinSpawnPoint> CoinSpawns => World.CoinSpawns;
             public IReadOnlyList<BankSpot> BankSpots => World.BankSpots;
             public event Action Ticked;

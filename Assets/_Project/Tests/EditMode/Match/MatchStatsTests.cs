@@ -1,0 +1,301 @@
+using System.Collections.Generic;
+using System.Numerics;
+using Airerage.Core.Combat;
+using Airerage.Core.Economy;
+using Airerage.Core.Input;
+using Airerage.Core.Match;
+using Airerage.Core.Simulation;
+using Airerage.Core.Tests.Support;
+using Airerage.Core.Wire;
+using NUnit.Framework;
+
+namespace Airerage.Core.Tests.Match
+{
+    /// <summary>
+    /// 試合の成績と称号（U-3。docs/23_quality_up_plan.md 6.14）: 成績は試合の間だけ、命中・コインの取引・状態から数える。巻き戻しで一緒に戻り、
+    /// 二重に数えない。称号は成績と撃破の数だけから決まり、同点は全員、全員が同じなら出さない、1 人 2 つまで、抜けた人は除く。
+    /// </summary>
+    public class MatchStatsTests
+    {
+        private const float GroundY = 0.91f;
+        private static readonly PlayerInput Attack = new PlayerInput(0, 0, InputButtons.Attack);
+        private static readonly StageBounds Bounds = new StageBounds(-20f, -10f, 20f, 30f);
+
+        private static SimWorld World(MatchRules rules = null)
+        {
+            var world = new SimWorld(TestArenas.Ground(), Bounds, null, rules ?? MatchRules.FreePlay());
+            world.AddCharacter(new CharacterConfig(), new Vector3(0f, GroundY, 0f), 1);
+            world.AddCharacter(new CharacterConfig(), new Vector3(1.6f, GroundY, 0f), -1);
+            world.Step(new PlayerInput[2]);
+            return world;
+        }
+
+        private static HitRecord Hit(int attacker, int victim, int damage, HitResult result = HitResult.Hit)
+        {
+            var data = new AttackHit { Damage = damage };
+            return new HitRecord(attacker, victim, AttackSlot.Ground, 0, data, 1, new AttackPower(1f, 0), result);
+        }
+
+        private static CoinEvent Coin(CoinEventKind kind, int character, int amount)
+        {
+            return new CoinEvent(new CoinEventId(1, kind, character), character, -1, amount, Vector2.Zero);
+        }
+
+        private static List<PlayerStats> Empty(int count)
+        {
+            var stats = new List<PlayerStats>();
+            for (int i = 0; i < count; i++)
+            {
+                stats.Add(default);
+            }
+            return stats;
+        }
+
+        [Test]
+        public void AHit_CountsForTheAttacker_WithTheDamageAndTheCombo()
+        {
+            SimWorld world = World();
+            world.Step(new[] { Attack, default });
+            int damage = 0;
+            for (int t = 0; t < 60; t++)
+            {
+                world.Step(new PlayerInput[2]);
+                foreach (HitRecord hit in world.LastHits)
+                {
+                    damage += hit.Result == HitResult.Hit ? hit.Damage : 0;
+                }
+            }
+            Assert.That(damage, Is.GreaterThan(0), "前提: 地上技が当たる");
+            PlayerStats attacker = world.GetStats(0);
+            Assert.That(attacker.Hits, Is.GreaterThanOrEqualTo(1));
+            Assert.That(attacker.Damage, Is.EqualTo(damage), "威力の合計");
+            Assert.That(attacker.MaxCombo, Is.EqualTo(attacker.Hits), "地上技の段はつながってコンボになる");
+            Assert.That(world.GetStats(1).Hits, Is.EqualTo(0), "当たった人に数えた");
+            Assert.That(world.Stats.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void GuardsAndJustGuards_CountForTheDefender()
+        {
+            List<PlayerStats> stats = Empty(2);
+            var states = new CharacterState[2];
+            MatchStatsRules.Step(stats, states, null, new[] { Hit(0, 1, 5, HitResult.Guarded), Hit(0, 1, 5, HitResult.JustGuarded) }, null, 100, true);
+            Assert.That(stats[1].Guards, Is.EqualTo(1));
+            Assert.That(stats[1].JustGuards, Is.EqualTo(1));
+            Assert.That(stats[0].Hits, Is.EqualTo(0), "ガードされた攻撃を当てた数に入れた");
+            Assert.That(stats[0].Damage, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Hits_FromOutsideOrOnSelf_AreIgnored()
+        {
+            List<PlayerStats> stats = Empty(2);
+            var states = new CharacterState[2];
+            MatchStatsRules.Step(stats, states, null, new[] { Hit(-1, 1, 5), Hit(1, 1, 5), Hit(0, 7, 5), Hit(5, 0, 5) }, null, 100, true);
+            Assert.That(stats[0], Is.EqualTo(default(PlayerStats)));
+            Assert.That(stats[1], Is.EqualTo(default(PlayerStats)));
+        }
+
+        [Test]
+        public void Coins_CountEarningsAndBanking_ButNotMovesOrDrops()
+        {
+            List<PlayerStats> stats = Empty(2);
+            var states = new CharacterState[2];
+            var events = new[]
+            {
+                Coin(CoinEventKind.Pickup, 0, 5), Coin(CoinEventKind.DamageReward, 0, 3), Coin(CoinEventKind.ChainBonus, 0, 2),
+                Coin(CoinEventKind.Bank, 0, 7), Coin(CoinEventKind.HitDrop, 0, 4), Coin(CoinEventKind.Deposit, 0, 1),
+                Coin(CoinEventKind.Spawn, -1, 9), Coin(CoinEventKind.KoReward, 1, 20), Coin(CoinEventKind.RayBank, 1, 6),
+            };
+            MatchStatsRules.Step(stats, states, null, null, events, 100, true);
+            Assert.That(stats[0].CoinsEarned, Is.EqualTo(10), "拾った・報酬・連鎖");
+            Assert.That(stats[0].CoinsBanked, Is.EqualTo(7));
+            Assert.That(stats[1].CoinsEarned, Is.EqualTo(20));
+            Assert.That(stats[1].CoinsBanked, Is.EqualTo(6), "コズミックレイの確定");
+        }
+
+        [Test]
+        public void Wires_CountOnlyWhenTheyAttach()
+        {
+            List<PlayerStats> stats = Empty(2);
+            var states = new CharacterState[2];
+            states[0].Wire.Phase = WirePhase.Attached;
+            states[1].Wire.Phase = WirePhase.Attached;
+            MatchStatsRules.Step(stats, states, new[] { WirePhase.Firing, WirePhase.Attached }, null, null, 100, true);
+            Assert.That(stats[0].Wires, Is.EqualTo(1), "つないだ");
+            Assert.That(stats[1].Wires, Is.EqualTo(0), "つないだままを数えた");
+        }
+
+        [Test]
+        public void TopSpeed_CountsOwnMovement_ButNotKnockback()
+        {
+            List<PlayerStats> stats = Empty(3);
+            var states = new CharacterState[3];
+            states[0].Velocity = new Vector3(30f, 40f, 0f);
+            states[1].Velocity = new Vector3(40f, 0f, 0f);
+            states[1].Action.Kind = ActionKind.Hitstun;
+            states[2].Velocity = new Vector3(40f, 0f, 0f);
+            states[2].Combat.HasLastAttacker = true;
+            states[2].Combat.LastDamagedTick = 100 - MatchStatsRules.SpeedGraceTicks + 1;
+            MatchStatsRules.Step(stats, states, null, null, null, 100, true);
+            Assert.That(stats[0].TopSpeedCm, Is.EqualTo(5000));
+            Assert.That(stats[0].TopSpeed, Is.EqualTo(50f).Within(1e-4f));
+            Assert.That(stats[1].TopSpeedCm, Is.EqualTo(0), "のけぞりの速さを数えた");
+            Assert.That(stats[2].TopSpeedCm, Is.EqualTo(0), "攻撃を受けた直後の速さを数えた");
+
+            states[2].Combat.LastDamagedTick = 100 - MatchStatsRules.SpeedGraceTicks;
+            states[0].Velocity = new Vector3(1f, 0f, 0f);
+            MatchStatsRules.Step(stats, states, null, null, null, 100, true);
+            Assert.That(stats[2].TopSpeedCm, Is.EqualTo(4000), "しばらくたてば数える");
+            Assert.That(stats[0].TopSpeedCm, Is.EqualTo(5000), "いちばん速い速さを遅い速さで上書きした");
+        }
+
+        [Test]
+        public void NothingIsCounted_OutsideTheMatch()
+        {
+            List<PlayerStats> stats = Empty(2);
+            var states = new CharacterState[2];
+            states[0].Velocity = new Vector3(10f, 0f, 0f);
+            MatchStatsRules.Step(stats, states, null, new[] { Hit(0, 1, 5) }, new[] { Coin(CoinEventKind.Pickup, 0, 5) }, 100, false);
+            Assert.That(stats[0], Is.EqualTo(default(PlayerStats)));
+
+            // カウントダウンの間（入力を無視する）は 0 のまま。
+            var rules = new MatchRules { CountdownTicks = 120, DurationTicks = 600, Seed = 3 };
+            SimWorld world = World(rules);
+            for (int t = 0; t < 100; t++)
+            {
+                world.Step(new[] { Attack, default });
+            }
+            Assert.That(world.GetStats(0), Is.EqualTo(default(PlayerStats)));
+        }
+
+        [Test]
+        public void Rollback_RestoresTheStats_WithoutCountingTwice()
+        {
+            SimWorld straight = World();
+            SimWorld rolled = World();
+            var saved = new WorldSnapshot();
+            PlayerInput[][] script = Script(240);
+            for (int t = 0; t < script.Length; t++)
+            {
+                straight.Step(script[t]);
+            }
+            for (int t = 0; t < 60; t++)
+            {
+                rolled.Step(script[t]);
+            }
+            rolled.SaveTo(saved);
+            PlayerStats atSave = rolled.GetStats(0);
+            // 違う入力で進めてから巻き戻す（予測が外れた）。
+            for (int t = 60; t < 150; t++)
+            {
+                rolled.Step(new[] { Attack, Attack });
+            }
+            rolled.LoadFrom(saved);
+            Assert.That(rolled.GetStats(0), Is.EqualTo(atSave), "巻き戻しで成績が戻らない");
+            Assert.That(saved.GetStats(0), Is.EqualTo(atSave));
+            for (int t = 60; t < script.Length; t++)
+            {
+                rolled.Step(script[t]);
+            }
+            Assert.That(straight.GetStats(0).Hits, Is.GreaterThan(0), "前提: 当たる");
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.That(rolled.GetStats(i), Is.EqualTo(straight.GetStats(i)), $"{i}: 巻き戻して計算し直すと成績が変わる（二重に数えた）");
+            }
+            Assert.That(rolled.Checksum(), Is.EqualTo(straight.Checksum()));
+        }
+
+        // 0 が攻撃とジャンプをくり返し、1 はときどき攻撃する台本。
+        private static PlayerInput[][] Script(int ticks)
+        {
+            var script = new PlayerInput[ticks][];
+            for (int t = 0; t < ticks; t++)
+            {
+                PlayerInput a = t % 40 == 0 ? Attack : t % 40 == 20 ? new PlayerInput(1, 0, InputButtons.Jump) : default;
+                PlayerInput b = t % 90 == 45 ? Attack : default;
+                script[t] = new[] { a, b };
+            }
+            return script;
+        }
+
+        private static CharacterState Player(int knockouts = 0, int falls = 0, bool left = false)
+        {
+            var state = new CharacterState();
+            state.Combat.Knockouts = knockouts;
+            state.Combat.Falls = falls;
+            state.Combat.HasLeft = left;
+            return state;
+        }
+
+        [Test]
+        public void Awards_GoToTheBest_AndTiesShare()
+        {
+            var stats = new[]
+            {
+                new PlayerStats { Damage = 50, CoinsEarned = 10, Hits = 9, Wires = 3 },
+                new PlayerStats { Damage = 20, CoinsEarned = 40, Hits = 2, Wires = 8 },
+                new PlayerStats { Damage = 20, CoinsEarned = 0, Hits = 2, Wires = 8 },
+            };
+            var states = new[] { Player(knockouts: 2), Player(), Player(falls: 1) };
+            MatchAward[][] awards = MatchAwards.Decide(stats, states);
+            Assert.That(awards[0], Is.EqualTo(new[] { MatchAward.Mvp, MatchAward.KoKing }), "MVP（50 + 40 + 10）と撃破");
+            Assert.That(awards[1], Is.EqualTo(new[] { MatchAward.CoinKing, MatchAward.WireMaster }), "コインと、同点のワイヤー");
+            Assert.That(awards[2], Is.EqualTo(new[] { MatchAward.WireMaster }), "同点のワイヤーは 2 人とも");
+            Assert.That(MatchAwards.MvpScore(stats[0], states[0]), Is.EqualTo(50 + 2 * MatchAwards.KoPoints + 10));
+        }
+
+        [Test]
+        public void Awards_AreLimitedPerPlayer_AndSkipEveryoneTied()
+        {
+            var stats = new[]
+            {
+                new PlayerStats { Damage = 90, CoinsEarned = 90, CoinsBanked = 90, MaxCombo = 9, TopSpeedCm = 900, Wires = 5, Hits = 9 },
+                new PlayerStats { Damage = 1, CoinsEarned = 1, CoinsBanked = 1, MaxCombo = 1, TopSpeedCm = 100, Wires = 5, Hits = 1 },
+            };
+            var states = new[] { Player(knockouts: 3), Player() };
+            MatchAward[][] awards = MatchAwards.Decide(stats, states);
+            Assert.That(awards[0].Length, Is.EqualTo(MatchAwards.MaxPerPlayer), "上限を超えた");
+            Assert.That(awards[0], Is.EqualTo(new[] { MatchAward.Mvp, MatchAward.KoKing }), "大事な順");
+            Assert.That(awards[1], Is.Empty, "全員が同じワイヤーの数で称号を出した、または上限で外れた称号を次の人に回した");
+        }
+
+        [Test]
+        public void Awards_NeedMinimums_AndActivityForSurvivor()
+        {
+            var stats = new[]
+            {
+                new PlayerStats { MaxCombo = 2, Hits = 3 },
+                new PlayerStats { MaxCombo = 1, Hits = 1 },
+                new PlayerStats(),
+            };
+            var states = new[] { Player(falls: 2), Player(falls: 1), Player(falls: 0) };
+            MatchAward[][] awards = MatchAwards.Decide(stats, states);
+            Assert.That(awards[0], Has.No.Member(MatchAward.ComboArtist), "コンボの数が足りないのに出した");
+            Assert.That(awards[0], Has.No.Member(MatchAward.Skydiver), "撃破された数が足りないのに出した");
+            Assert.That(awards[2], Has.No.Member(MatchAward.Survivor), "何もしなかった人に SURVIVOR");
+            Assert.That(awards[1], Has.Member(MatchAward.Survivor), "動いた人の中でいちばん撃破されなかった");
+
+            stats[0].MaxCombo = MatchAwards.MinimumCombo;
+            states[0].Combat.Falls = MatchAwards.MinimumFalls;
+            awards = MatchAwards.Decide(stats, states);
+            Assert.That(awards[0], Has.Member(MatchAward.Skydiver));
+        }
+
+        [Test]
+        public void Awards_SkipPlayersWhoLeft_AndNeedTwoPlayers()
+        {
+            var stats = new[] { new PlayerStats { Damage = 90, Hits = 3 }, new PlayerStats { Damage = 10, Hits = 1 } };
+            var states = new[] { Player(left: true), Player() };
+            MatchAward[][] awards = MatchAwards.Decide(stats, states);
+            Assert.That(awards[0], Is.Empty, "抜けた人に称号");
+            Assert.That(awards[1], Is.Empty, "1 人しかいないのに称号");
+
+            stats = new[] { new PlayerStats { Damage = 90, Hits = 3 }, new PlayerStats { Damage = 10, Hits = 1 }, new PlayerStats { Damage = 50, Hits = 2 } };
+            states = new[] { Player(left: true), Player(), Player() };
+            awards = MatchAwards.Decide(stats, states);
+            Assert.That(awards[2], Has.Member(MatchAward.HeavyHitter), "抜けた人を除いて、いちばん");
+            Assert.That(awards[0], Is.Empty);
+        }
+    }
+}

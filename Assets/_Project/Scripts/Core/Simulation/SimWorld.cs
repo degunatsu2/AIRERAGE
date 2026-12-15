@@ -9,6 +9,7 @@ using Airerage.Core.Match;
 using Airerage.Core.Objects;
 using Airerage.Core.Physics;
 using Airerage.Core.Skills;
+using Airerage.Core.Wire;
 
 namespace Airerage.Core.Simulation
 {
@@ -49,6 +50,10 @@ namespace Airerage.Core.Simulation
         // パッシブアイテムで値を変えた調整値（もとの調整値と持っているパッシブの組ごとに 1 つ。ItemRules.ConfigFor）。
         private readonly Dictionary<(CharacterConfig, int), CharacterConfig> _itemConfigs = new Dictionary<(CharacterConfig, int), CharacterConfig>();
         private MatchState _match = MatchState.None;
+        // 試合の成績（U-3。キャラクターごと。状態の一部で、巻き戻しで一緒に戻る。チェックサムには入れない。MatchStatsRules）。
+        private readonly List<PlayerStats> _stats = new List<PlayerStats>();
+        // このティックを進める前のワイヤーの段階（ワイヤーをつないだ回数を数える。状態ではない）。
+        private readonly List<WirePhase> _wireBefore = new List<WirePhase>();
 
         /// <param name="bounds">ステージの範囲。外に出たキャラクターは撃破になる（T3-3）。null なら撃破はない。</param>
         /// <param name="zones">ステージのギミック（ジャンプ台など）。渡した順によらず、決まった順（StageZone.CompareTo）に並べて効かせる。</param>
@@ -186,6 +191,18 @@ namespace Airerage.Core.Simulation
         /// <summary>アディショナルタイムと勝者（docs/12 T4-8）。状態の一部（巻き戻しとチェックサムに乗る）。</summary>
         public MatchState Match => _match;
 
+        /// <summary>
+        /// 試合の成績（U-3。番号の順。試合の間に数えた値。状態の一部で、巻き戻しで一緒に戻る）。撃破した数・された数は CombatState にある。
+        /// 試合の結果には使わない（表示と称号 MatchAwards だけ）。
+        /// </summary>
+        public IReadOnlyList<PlayerStats> Stats => _stats;
+
+        /// <summary>キャラクター index の試合の成績（U-3）。</summary>
+        public PlayerStats GetStats(int index)
+        {
+            return _stats[index];
+        }
+
         /// <summary>直前の Step で当たった命中（表示とデバッグ用。状態ではないので、巻き戻しでは戻らない）。</summary>
         public IReadOnlyList<HitRecord> LastHits => _hits.LastHits;
 
@@ -210,6 +227,8 @@ namespace Airerage.Core.Simulation
             _clones.Add(default);
             _cloneMinds.Add(Ai.CpuMotionMemory.Initial);
             _pressed.Add(InputButtons.None);
+            _stats.Add(default);
+            _wireBefore.Add(WirePhase.Ready);
             return _states.Count - 1;
         }
 
@@ -262,7 +281,7 @@ namespace Airerage.Core.Simulation
             {
                 throw new ArgumentNullException(nameof(snapshot));
             }
-            snapshot.Capture(Tick, _states, _coins, _match, _objects, _stage, _clones, _cloneMinds);
+            snapshot.Capture(Tick, _states, _coins, _match, _objects, _stage, _clones, _cloneMinds, _stats);
         }
 
         /// <summary>snapshot の全状態に戻す（ロールバックの巻き戻し）。キャラクターの数が違えば ArgumentException。</summary>
@@ -282,6 +301,7 @@ namespace Airerage.Core.Simulation
                 _states[i] = snapshot.GetState(i);
                 _clones[i] = snapshot.GetClone(i);
                 _cloneMinds[i] = snapshot.GetCloneMind(i);
+                _stats[i] = snapshot.GetStats(i);
             }
             _coins.CopyFrom(snapshot.Coins);
             _objects.CopyFrom(snapshot.Objects);
@@ -407,6 +427,10 @@ namespace Airerage.Core.Simulation
                 Tick++;
                 return;
             }
+            for (int i = 0; i < _states.Count; i++)
+            {
+                _wireBefore[i] = _states[i].Wire.Phase;
+            }
             // THIEF が置いたギミックも、ステージのギミックと一緒に効かせる（このティックの初めの物から決める）。
             ThiefRules.RefreshZones(_zoneList, Zones, _objects, _states);
             // コイルガンの側のクールタイム（撃ち出した直後の使用中）を、全員と分身で同じように進める（StageZones.IsCoilBusy）。
@@ -506,6 +530,8 @@ namespace Airerage.Core.Simulation
             // タイムアタック（M-4）: ステージのコインを全部拾ったらクリア。
             TimeAttackRules.Step(ref _match, Coins.Field, CoinSpawns, Rules, Tick, phase == MatchPhase.Playing);
             StagePlatforms.UpdateDoors(_platforms, _stage, _states, _tickConfigs, Tick);
+            // 試合の成績（U-3）: このティックの命中とコインの取引と、進めた後の状態から数える（結果には使わない）。
+            MatchStatsRules.Step(_stats, _states, _wireBefore, _hits.LastHits, Coins.Events, Tick, active);
             if (phase == MatchPhase.Playing && Rules.HasTimeLimit && Tick == Rules.CountdownTicks + Rules.DurationTicks)
             {
                 if (Rules.IsMissions)
