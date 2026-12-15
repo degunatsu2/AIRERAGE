@@ -180,6 +180,10 @@ namespace Airerage.Runtime.UI
             {
                 return MenuAccents.Network;
             }
+            if (_target is Airerage.Runtime.Simulation.IReplayFeed)
+            {
+                return MenuAccents.Single;
+            }
             Airerage.Runtime.Flow.GameFlow flow = FindFirstObjectByType<Airerage.Runtime.Flow.GameFlow>();
             return flow != null && (flow.LocalSingle || flow.LocalTimeAttack) ? MenuAccents.Single : MenuAccents.Local;
         }
@@ -205,10 +209,13 @@ namespace Airerage.Runtime.UI
             _canRestart = !_target.CanRestart;
             _canReturn = !_target.CanReturnToCharacterSelect;
             _canBack = !CanBack;
-            _menu.SetLabel(_target.HasRoom ? "BACK ROOM" : "MAIN MENU");
+            // リプレイ（docs/23 T10-10）は、見直す（WATCH AGAIN）とリプレイの一覧へ（REPLAYS）。キャラクター選択はない。
+            bool replay = _target is Airerage.Runtime.Simulation.IReplayFeed;
+            _menu.SetLabel(_target.HasRoom ? "BACK ROOM" : replay ? "REPLAYS" : "MAIN MENU");
             // タイムアタック（docs/23 T10-8）は再戦ではなくやり直し。
             bool timeAttack = _target is Airerage.Runtime.Simulation.ITimeAttackFeed feed && feed.TimeAttack != null;
-            _rematch.SetLabel(timeAttack ? "RETRY" : "REMATCH");
+            _rematch.SetLabel(replay ? "WATCH AGAIN" : timeAttack ? "RETRY" : "REMATCH");
+            _characterSelect.gameObject.SetActive(!replay);
             // 案内の文字は、遊んでいるモードのイメージカラー（以前は水色。2026-11-08 のユーザーの要望）。
             AccentTint.Apply(_panel.transform, ModeAccent());
             if (_exit != null)
@@ -282,7 +289,8 @@ namespace Airerage.Runtime.UI
                     ? Loc.T("A NEW PLAYER JOINED. CHOOSE BACK ROOM SO THEY CAN PLAY", "新しい人が入りました。BACK ROOM で待機所へ戻ると参加できます")
                     : !canRestart && !canReturn
                     ? Loc.T("WAITING FOR THE HOST TO CHOOSE REMATCH OR CHARACTER SELECT", "ホストが再戦かキャラクター選択を選ぶのを待っています")
-                    : !canReturn ? Loc.T("CHARACTER SELECT: START FROM THE MAIN MENU (APP SCENE)", "キャラクター選択はメインメニュー（App のシーン）から")
+                    : !canReturn && !(_target is Airerage.Runtime.Simulation.IReplayFeed)
+                    ? Loc.T("CHARACTER SELECT: START FROM THE MAIN MENU (APP SCENE)", "キャラクター選択はメインメニュー（App のシーン）から")
                     : string.Empty;
             }
         }

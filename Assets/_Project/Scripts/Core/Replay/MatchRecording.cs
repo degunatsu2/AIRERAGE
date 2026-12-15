@@ -22,12 +22,16 @@ namespace Airerage.Core.Replay
     ///   「この版では再生できません」と出す。
     /// - ファイル: 先頭の 8 バイトの印と形式の版（圧縮しない）、その後に Deflate で圧縮した中身。中身の最後に中身のハッシュ（FNV-1a 64）を
     ///   書き、読むときに確かめる（壊れたファイルを黙って読まない）。入力はプレイヤーごとに「同じ入力が続く数」でまとめる。
-    /// - 版 1・2 は Sandbox の 1 人分の入力の記録（InputRecording）。試合の記録はその続きの版 3 にした。
+    /// - 版 1・2 は Sandbox の 1 人分の入力の記録（InputRecording）。試合の記録はその続きの版 3 にした。版 4 で見始めのティック（ViewStart。
+    ///   リプレイのクリップ。docs/23 T10-10）を足した。版 3 の記録も読める（見始めは 0）。
     /// </summary>
     public sealed class MatchRecording
     {
         /// <summary>形式の版。</summary>
-        public const int FormatVersion = 3;
+        public const int FormatVersion = 4;
+
+        /// <summary>読める形式のいちばん古い版（版 3 は見始めのティックがない）。</summary>
+        public const int OldestReadableVersion = 3;
 
         /// <summary>同じ人数でいちばん多いプレイヤーの数（チーム対戦は 8 人）。</summary>
         public const int MaxPlayers = 8;
@@ -53,8 +57,10 @@ namespace Airerage.Core.Replay
 
         /// <param name="inputs">ティックの順・プレイヤーの番号の順に並べた入力（数は playerCount × ティック数）。写して持つ。</param>
         /// <param name="checkpoints">（記録の始めから数えたティックの数、そのティックを進めた後のチェックサム）。ティック数は 1 以上で増えていく順。</param>
+        /// <param name="viewStart">再生を見せ始める所（記録の始めから数えたティックの数。0〜ティック数）。それより前は見せずに進める（クリップ）。</param>
         public MatchRecording(string build, string setup, int playerCount, int startTick, IReadOnlyList<PlayerInput> inputs,
-            IReadOnlyList<KeyValuePair<int, ulong>> checkpoints, int stateFormat = StateCodec.FormatVersion, int tickRate = SimTime.TicksPerSecond)
+            IReadOnlyList<KeyValuePair<int, ulong>> checkpoints, int stateFormat = StateCodec.FormatVersion, int tickRate = SimTime.TicksPerSecond,
+            int viewStart = 0)
         {
             if (playerCount < 1 || playerCount > MaxPlayers)
             {
@@ -110,6 +116,35 @@ namespace Airerage.Core.Replay
                 _checkpointSums[i] = checkpoints[i].Value;
                 previous = tick;
             }
+            if (viewStart < 0 || viewStart > TickCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(viewStart), viewStart, $"見始めのティックは 0〜{TickCount} です");
+            }
+            ViewStart = viewStart;
+        }
+
+        /// <summary>
+        /// 記録の一部を見せるクリップ（docs/23 T10-10 の編集）。決定論の再生は始めから進めるので、入力は始めから end ティックまで残し、
+        /// 見せ始める所を viewStart にする（それより後の入力とチェックサムは捨てる）。end は 1〜ティック数、viewStart は 0〜end − 1。
+        /// </summary>
+        public MatchRecording Clip(int viewStart, int end)
+        {
+            if (end < 1 || end > TickCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(end), end, $"クリップの終わりは 1〜{TickCount} です");
+            }
+            if (viewStart < 0 || viewStart >= end)
+            {
+                throw new ArgumentOutOfRangeException(nameof(viewStart), viewStart, $"クリップの始めは 0〜{end - 1} です");
+            }
+            var inputs = new PlayerInput[end * PlayerCount];
+            Array.Copy(_inputs, inputs, inputs.Length);
+            var checkpoints = new List<KeyValuePair<int, ulong>>();
+            for (int i = 0; i < _checkpointTicks.Length && _checkpointTicks[i] <= end; i++)
+            {
+                checkpoints.Add(new KeyValuePair<int, ulong>(_checkpointTicks[i], _checkpointSums[i]));
+            }
+            return new MatchRecording(Build, Setup, PlayerCount, StartTick, inputs, checkpoints, StateFormat, TickRate, viewStart);
         }
 
         /// <summary>記録したビルドの指紋（Runtime の BuildFingerprint。空でもよい）。</summary>
@@ -127,6 +162,9 @@ namespace Airerage.Core.Replay
         public int StateFormat { get; }
 
         public int TickRate { get; }
+
+        /// <summary>再生を見せ始める所（記録の始めから数えたティックの数。クリップでなければ 0）。</summary>
+        public int ViewStart { get; }
 
         /// <summary>記録したティックの数。</summary>
         public int TickCount => _inputs.Length / PlayerCount;
@@ -216,7 +254,7 @@ namespace Airerage.Core.Replay
         }
 
         /// <summary>ToBytes の形を読む。形が違うか壊れていれば MatchRecordingException。</summary>
-        public static MatchRecording FromBytes(byte[] bytes)
+        public static MatchRecording FromBytes(byte[] bytes, bool allowOtherStateFormat = false)
         {
             if (bytes == null)
             {
@@ -224,21 +262,24 @@ namespace Airerage.Core.Replay
             }
             using (var input = new MemoryStream(bytes, writable: false))
             {
-                return Read(input);
+                return Read(input, allowOtherStateFormat);
             }
         }
 
-        /// <summary>Write の形を読む。形が違うか壊れていれば MatchRecordingException。</summary>
-        public static MatchRecording Read(Stream input)
+        /// <summary>
+        /// Write の形を読む。形が違うか壊れていれば MatchRecordingException。allowOtherStateFormat なら、状態の形式の版やティックレートが
+        /// 違う記録も読む（リプレイの一覧に日時・ステージ・人を出すため。MatchesThisFormat が false になり、再生はできない）。
+        /// </summary>
+        public static MatchRecording Read(Stream input, bool allowOtherStateFormat = false)
         {
             if (input == null)
             {
                 throw new ArgumentNullException(nameof(input));
             }
-            byte[] payload = ReadPayload(input);
+            byte[] payload = ReadPayload(input, out int version);
             try
             {
-                return ParsePayload(payload);
+                return ParsePayload(payload, version, allowOtherStateFormat);
             }
             catch (EndOfStreamException e)
             {
@@ -290,6 +331,7 @@ namespace Airerage.Core.Replay
                         writer.Write(_checkpointSums[i]);
                         previous = _checkpointTicks[i];
                     }
+                    WriteVarInt(writer, ViewStart);
                     writer.Write(EndMark);
                 }
                 ulong hash = Fnv(body.GetBuffer(), (int)body.Length);
@@ -335,7 +377,7 @@ namespace Airerage.Core.Replay
 
         // ---- 読む ----
 
-        private static byte[] ReadPayload(Stream input)
+        private static byte[] ReadPayload(Stream input, out int version)
         {
             var head = new byte[Magic.Length + 4];
             int read = 0;
@@ -359,11 +401,11 @@ namespace Airerage.Core.Replay
             {
                 throw new MatchRecordingException(MatchRecordingProblem.Corrupt, "記録が途中で終わっています");
             }
-            int version = head[Magic.Length] | head[Magic.Length + 1] << 8 | head[Magic.Length + 2] << 16 | head[Magic.Length + 3] << 24;
-            if (version != FormatVersion)
+            version = head[Magic.Length] | head[Magic.Length + 1] << 8 | head[Magic.Length + 2] << 16 | head[Magic.Length + 3] << 24;
+            if (version < OldestReadableVersion || version > FormatVersion)
             {
                 throw new MatchRecordingException(version > FormatVersion ? MatchRecordingProblem.NewerFormat : MatchRecordingProblem.OlderFormat,
-                    $"対応していない記録の形式の版です（{version}。このビルドは {FormatVersion}）");
+                    $"対応していない記録の形式の版です（{version}。このビルドは {OldestReadableVersion}〜{FormatVersion}）");
             }
             using (var payload = new MemoryStream())
             {
@@ -418,19 +460,19 @@ namespace Airerage.Core.Replay
             return value;
         }
 
-        private static MatchRecording ParsePayload(byte[] payload)
+        private static MatchRecording ParsePayload(byte[] payload, int version, bool allowOtherStateFormat)
         {
             using (var body = new MemoryStream(payload, writable: false))
             using (var reader = new BinaryReader(body, new UTF8Encoding(false, true)))
             {
                 int stateFormat = reader.ReadInt32();
                 int tickRate = reader.ReadInt32();
-                if (stateFormat != StateCodec.FormatVersion)
+                if (stateFormat != StateCodec.FormatVersion && !allowOtherStateFormat)
                 {
                     throw new MatchRecordingException(stateFormat > StateCodec.FormatVersion ? MatchRecordingProblem.NewerFormat : MatchRecordingProblem.OlderFormat,
                         $"状態の形式の版が違います（記録 {stateFormat}、このビルド {StateCodec.FormatVersion}）");
                 }
-                if (tickRate != SimTime.TicksPerSecond)
+                if ((tickRate < 1 || tickRate > 1000) || (tickRate != SimTime.TicksPerSecond && !allowOtherStateFormat))
                 {
                     throw new MatchRecordingException(MatchRecordingProblem.OlderFormat, $"ティックレートが違います（記録 {tickRate}、このビルド {SimTime.TicksPerSecond}）");
                 }
@@ -483,11 +525,17 @@ namespace Airerage.Core.Replay
                     previous += step;
                     checkpoints.Add(new KeyValuePair<int, ulong>(previous, reader.ReadUInt64()));
                 }
+                // 版 4 から: 見始めのティック（クリップ）。
+                int viewStart = version >= 4 ? ReadVarInt(reader) : 0;
+                if (viewStart < 0 || viewStart > tickCount)
+                {
+                    throw new MatchRecordingException(MatchRecordingProblem.Corrupt, $"見始めのティックが正しくありません（{viewStart}）");
+                }
                 if (reader.ReadUInt32() != EndMark || body.Position != body.Length)
                 {
                     throw new MatchRecordingException(MatchRecordingProblem.Corrupt, "記録の終わりの印がありません");
                 }
-                return new MatchRecording(build, setup, playerCount, startTick, inputs, checkpoints, stateFormat, tickRate);
+                return new MatchRecording(build, setup, playerCount, startTick, inputs, checkpoints, stateFormat, tickRate, viewStart);
             }
         }
 

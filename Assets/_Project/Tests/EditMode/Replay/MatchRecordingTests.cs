@@ -6,6 +6,7 @@ using Airerage.Core.Ai;
 using Airerage.Core.Economy;
 using Airerage.Core.Input;
 using Airerage.Core.Match;
+using Airerage.Core.Physics;
 using Airerage.Core.Replay;
 using Airerage.Core.Simulation;
 using Airerage.Core.Tests.Support;
@@ -180,6 +181,135 @@ namespace Airerage.Core.Tests.Replay
             Assert.IsFalse(old.MatchesThisFormat);
             var error = Assert.Throws<MatchRecordingException>(() => MatchRecording.FromBytes(old.ToBytes()));
             Assert.AreEqual(MatchRecordingProblem.OlderFormat, error.Problem);
+        }
+
+        [Test]
+        public void ARecordingOfAnotherStateFormat_CanStillBeListed()
+        {
+            var inputs = new[] { default(PlayerInput) };
+            var old = new MatchRecording("b", "{\"stage\":\"x\"}", 1, 0, inputs, null, stateFormat: StateCodec.FormatVersion - 1);
+            MatchRecording listed = MatchRecording.FromBytes(old.ToBytes(), allowOtherStateFormat: true);
+            Assert.IsFalse(listed.MatchesThisFormat, "一覧には出すが、再生はできない");
+            Assert.AreEqual("{\"stage\":\"x\"}", listed.Setup);
+        }
+
+        [Test]
+        public void Clip_KeepsTheInputsFromTheStart_AndRemembersWhereToStartWatching()
+        {
+            MatchRecording full = Play(900, out _);
+            MatchRecording clip = MatchRecording.FromBytes(full.Clip(300, 600).ToBytes());
+            Assert.AreEqual(300, clip.ViewStart);
+            Assert.AreEqual(600, clip.TickCount, "見始めより前の入力も残す（ワールドを始めから進め直すため）");
+            Assert.AreEqual(full.StartTick, clip.StartTick);
+            for (int i = 0; i < clip.CheckpointCount; i++)
+            {
+                Assert.LessOrEqual(clip.CheckpointAt(i).Key, 600);
+            }
+
+            // 切り抜きを再生して、終わりで元の記録の同じ位置と同じ状態になる。
+            var straight = new MatchPlayback(full, NewWorld());
+            straight.SeekTo(600);
+            var clipped = new MatchPlayback(clip, NewWorld());
+            clipped.SeekTo(clip.ViewStart);
+            Assert.AreEqual(300, clipped.Position);
+            Assert.IsTrue(clipped.RunToEnd());
+            Assert.AreEqual(straight.World.Checksum(), clipped.World.Checksum());
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => full.Clip(600, 600), "見始めは終わりより前");
+            Assert.Throws<ArgumentOutOfRangeException>(() => full.Clip(0, full.TickCount + 1));
+            Assert.AreEqual(0, full.ViewStart);
+        }
+
+        [Test]
+        public void SeekStep_ReachesTheSameStateInSmallSteps()
+        {
+            MatchRecording recording = Play(700, out ulong finalChecksum);
+            var playback = new MatchPlayback(recording, NewWorld(), keyframeInterval: 120);
+            int calls = 0;
+            while (!playback.SeekStep(650, 37))
+            {
+                calls++;
+                Assert.Less(calls, 100);
+            }
+            Assert.Greater(calls, 10, "1 回では進めきらない");
+            Assert.AreEqual(650, playback.Position);
+            playback.SeekStep(100, 37);
+            Assert.LessOrEqual(playback.Position, 100, "後ろへはキーフレームから");
+            playback.SeekTo(recording.TickCount);
+            Assert.AreEqual(finalChecksum, playback.World.Checksum());
+            Assert.Throws<ArgumentOutOfRangeException>(() => playback.SeekStep(0, 0));
+        }
+
+        [Test]
+        public void TimelineScan_FindsTheStart_AndGivesTheViewerKeyframesAhead()
+        {
+            MatchRecording recording = Play(900, out _);
+            var viewer = new MatchPlayback(recording, NewWorld(), keyframeInterval: 120);
+            var scan = new ReplayTimelineScan(new MatchPlayback(recording, NewWorld(), keyframeInterval: recording.TickCount + 1), viewer);
+            Assert.IsFalse(scan.Done);
+            int rounds = 0;
+            while (!scan.Advance(50))
+            {
+                rounds++;
+            }
+            Assert.AreEqual(17, rounds, "900 ティックを 50 ずつ");
+            Assert.AreEqual(1f, scan.Progress);
+            Assert.AreEqual(-1, scan.DivergedAt);
+            Assert.AreEqual(1 + 900 / 120, viewer.KeyframeCount, "見ている再生はまだ進めていないが、先のキーフレームがある");
+            Assert.AreEqual(0, viewer.Position);
+
+            // 試合の始まり（カウントダウン 30 ティックの後）の印。
+            Assert.IsTrue(scan.Marks.Count >= 1);
+            Assert.AreEqual(ReplayMarkKind.Start, scan.Marks[0].Kind);
+            Assert.AreEqual(30, scan.Marks[0].Position);
+
+            // 渡されたキーフレームから飛んだ状態は、始めから進めた状態と同じ。
+            var straight = new MatchPlayback(recording, NewWorld());
+            straight.SeekTo(845);
+            viewer.SeekTo(845);
+            Assert.AreEqual(straight.World.Checksum(), viewer.World.Checksum());
+
+            Assert.Throws<ArgumentException>(() => new ReplayTimelineScan(viewer, viewer));
+            Assert.Throws<ArgumentException>(() => viewer.AddKeyframe(10, NewWorld()), "ティックの合わないワールドは渡せない");
+        }
+
+        [Test]
+        public void TimelineScan_MarksKnockouts_WithTheFallenPlayer()
+        {
+            // 1 人を撃破の範囲の外へ出して、撃破の印が付く。
+            var coins = new[] { new CoinSpawnPoint(new Vector2(0f, 6f), 1) };
+            SimWorld Make()
+            {
+                // 壁のない足場（右の端から落ちる）。
+                var world = new SimWorld(new BoxTerrain().AddBox(-20f, -1f, 20f, 0f), new StageBounds(-60f, -20f, 60f, 40f), null, Rules(), coins);
+                world.AddCharacter(CharacterPresets.Standard(), new Vector3(-12f, GroundY, 0f), 1);
+                world.AddCharacter(CharacterPresets.Standard(), new Vector3(12f, GroundY, 0f), -1);
+                return world;
+            }
+            SimWorld live = Make();
+            var recorder = new MatchRecorder(live.CharacterCount, live.Tick);
+            var inputs = new PlayerInput[2];
+            for (int t = 0; t < 600; t++)
+            {
+                // P2 はずっと右へ走る（足場の外へ落ちて撃破される）。
+                inputs[1] = new PlayerInput(PlayerInput.AxisMax, 0, InputButtons.None);
+                recorder.Add(live.Tick, inputs);
+                live.Step(inputs);
+                if (recorder.WantsCheckpoint)
+                {
+                    recorder.Checkpoint(live.Checksum());
+                }
+            }
+            Assert.Greater(live.GetState(1).Combat.Falls, 0, "前提: P2 が撃破されている");
+            MatchRecording recording = recorder.Build("b", "{}");
+            var scan = new ReplayTimelineScan(new MatchPlayback(recording, Make()));
+            scan.Advance(int.MaxValue);
+            bool found = false;
+            foreach (ReplayMark mark in scan.Marks)
+            {
+                found |= mark.Kind == ReplayMarkKind.Knockout && mark.Player == 1;
+            }
+            Assert.IsTrue(found, string.Join(", ", scan.Marks));
         }
 
         [Test]

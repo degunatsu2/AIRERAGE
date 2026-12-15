@@ -104,6 +104,22 @@ namespace Airerage.Core.Replay
         /// </summary>
         public void SeekTo(int position)
         {
+            while (!SeekStep(position, int.MaxValue))
+            {
+            }
+        }
+
+        /// <summary>
+        /// position（0〜TickCount）へ向かって、最大 maxSteps ティックだけ進める（docs/23 T10-10。遠くへ飛ぶときに 1 フレームで止まらない
+        /// ように、フレームごとに少しずつ進める）。後ろへ戻るときと、今の位置より先で position より前のキーフレームがあるときは、先に
+        /// そのキーフレームを読む。着いたら true。
+        /// </summary>
+        public bool SeekStep(int position, int maxSteps)
+        {
+            if (maxSteps < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxSteps), maxSteps, "1 ティック以上です");
+            }
             position = Math.Max(0, Math.Min(Recording.TickCount, position));
             if (position < Position || position - Position > KeyframeInterval)
             {
@@ -123,10 +139,49 @@ namespace Airerage.Core.Replay
                     Position = best;
                 }
             }
-            while (Position < position)
+            for (int i = 0; i < maxSteps && Position < position; i++)
             {
                 Step();
             }
+            return Position == position;
+        }
+
+        /// <summary>残しているキーフレームの数（テスト用）。</summary>
+        public int KeyframeCount => _keyframes.Count;
+
+        /// <summary>position のキーフレームがあるか。</summary>
+        public bool HasKeyframe(int position) => _keyframes.ContainsKey(position);
+
+        /// <summary>
+        /// 同じ記録を同じ設定で再生している別のワールド source の今の状態を、キーフレームとして加える（docs/23 T10-10: 先読みの再生が、見ている
+        /// 再生の先のキーフレームを作り、遠くへすぐ飛べるようにする）。source のティックが記録の始め＋position でなければ ArgumentException。
+        /// 同じ記録・同じ設定・同じ版なら、自分で進めたときと同じ状態になる（決定論）。
+        /// </summary>
+        public void AddKeyframe(int position, SimWorld source)
+        {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+            if (ReferenceEquals(source, _world))
+            {
+                throw new ArgumentException("見ている再生のワールドそのものは加えません", nameof(source));
+            }
+            if (position < 0 || position > Recording.TickCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(position), position, "記録の範囲の外です");
+            }
+            if (source.Tick != Recording.StartTick + position || source.CharacterCount != Recording.PlayerCount)
+            {
+                throw new ArgumentException($"ワールド（ティック {source.Tick}・{source.CharacterCount} 人）が記録の位置 {position} と合いません", nameof(source));
+            }
+            if (_keyframes.ContainsKey(position))
+            {
+                return;
+            }
+            var snapshot = new WorldSnapshot();
+            source.SaveTo(snapshot);
+            _keyframes[position] = snapshot;
         }
 
         private void SaveKeyframe()

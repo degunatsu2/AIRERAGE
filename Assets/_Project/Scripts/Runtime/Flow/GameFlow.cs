@@ -15,6 +15,7 @@ namespace Airerage.Runtime.Flow
     /// - ネットワーク対戦（T6-7）: 接続とロビー（待機所、キャラクター選択、ステージ選択）はメニューのシーンで行い、試合は選んだ
     ///   ステージのシーン＋ネットワーク対戦の試合の仕組みのシーン（StartOnlineMatch）。接続は App のシーンの OnlineConnection が持つ。
     ///   検証用のシーン（Sandbox_Online）は StartOnline で開ける（メニューからは使わない）。
+    /// - リプレイ（docs/23 T10-10）: 記録したステージのシーン＋リプレイの再生の仕組みのシーン（StartReplay）。抜けるとリプレイの一覧へ戻る。
     /// 光と空はステージのシーンのものを使う（ステージのシーンを有効にする）。読み込んでいる間の操作は受け付けない。
     /// メニューの背景のステージは、ステージ選択でカーソルのあるステージに入れ替える（PreviewStage。カーソルが止まってから少し待って
     /// 読み込む。ユーザーの要望、2026-10-19）。入れ替えの途中に画面を移るときは、入れ替えが済んでから移る。
@@ -30,6 +31,7 @@ namespace Airerage.Runtime.Flow
             Local,
             Online,
             OnlineMatch,
+            Replay,
         }
 
         [SerializeField] private StageCatalog _stages;
@@ -38,12 +40,15 @@ namespace Airerage.Runtime.Flow
         [SerializeField] private string _localScene = "Match_Local";
         [SerializeField] private string _onlineScene = "Sandbox_Online";
         [SerializeField] private string _onlineMatchScene = "Match_Online";
+        [Tooltip("リプレイの再生の仕組みのシーン（docs/23 T10-10）")]
+        [SerializeField] private string _replayScene = "Match_Replay";
         [Tooltip("試合へ入るときの黒い帯（D-87 の T10。なければすぐ読み込む）")]
         [SerializeField] private Airerage.Runtime.UI.ScreenCurtain _curtain;
 
         private readonly List<string> _loaded = new List<string>();
         private readonly List<LocalPlayerSetup> _localPlayers = new List<LocalPlayerSetup>();
         private bool _returnToLocalSelect;
+        private bool _returnToReplays;
 
         // メニューの背景に映したいステージと、頼まれた時刻（カーソルが止まってから PreviewDelay 秒で読み込む）。
         private const float PreviewDelay = 0.25f;
@@ -90,6 +95,9 @@ namespace Airerage.Runtime.Flow
         /// </summary>
         public bool LocalTimeAttack { get; private set; }
 
+        /// <summary>再生しているリプレイのファイル（docs/23 T10-10。リプレイを再生するまでは null）。</summary>
+        public string ReplayPath { get; private set; }
+
         /// <summary>今読み込んでいる、画面のシーンの名前（テスト用）。</summary>
         public IReadOnlyList<string> LoadedScenes => _loaded;
 
@@ -117,9 +125,13 @@ namespace Airerage.Runtime.Flow
             TitlePassed = true;
         }
 
-        /// <summary>メニューへ（背景に最初のステージ）。</summary>
+        /// <summary>メニューへ（背景に最初のステージ）。リプレイの再生からなら、メニューはリプレイの一覧から始める（ConsumeReplaysReturn）。</summary>
         public void ShowMenu()
         {
+            if (Current == FlowScreen.Replay && !IsLoading)
+            {
+                _returnToReplays = true;
+            }
             StageDefinition background = _stages.Get(0);
             Go(FlowScreen.Menu, background, background.SceneName, _menuScene);
         }
@@ -209,6 +221,50 @@ namespace Airerage.Runtime.Flow
             return value;
         }
 
+        /// <summary>メニューを、リプレイの一覧から始めるか（1 回だけ true を返す。docs/23 T10-10）。</summary>
+        public bool ConsumeReplaysReturn()
+        {
+            bool value = _returnToReplays;
+            _returnToReplays = false;
+            return value;
+        }
+
+        /// <summary>シーンの名前が sceneName のステージ（一覧になければ null）。</summary>
+        public StageDefinition FindStage(string sceneName)
+        {
+            if (_stages == null || string.IsNullOrEmpty(sceneName))
+            {
+                return null;
+            }
+            foreach (StageDefinition stage in _stages.Stages)
+            {
+                if (stage != null && stage.SceneName == sceneName)
+                {
+                    return stage;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// リプレイを再生する（stage のシーンに、リプレイの再生の仕組みを重ねる。docs/23 T10-10）。path は再生するファイル（ReplayPath）。
+        /// </summary>
+        public void StartReplay(StageDefinition stage, string path)
+        {
+            if (IsLoading)
+            {
+                Debug.LogWarning($"{name}: 読み込みの途中なので、リプレイは再生しない", this);
+                return;
+            }
+            if (stage == null || string.IsNullOrEmpty(path))
+            {
+                Debug.LogError($"{name}: リプレイのステージかファイルがありません（{path}）", this);
+                return;
+            }
+            ReplayPath = path;
+            Go(FlowScreen.Replay, stage, stage.SceneName, _replayScene);
+        }
+
         /// <summary>トレーニングを始める（stage のシーンに、トレーニングの試合の仕組みを重ねる）。</summary>
         public void StartTraining(StageDefinition stage)
         {
@@ -290,7 +346,7 @@ namespace Airerage.Runtime.Flow
             IsLoading = true;
             _previewWanted = null;
             bool curtain = _curtain != null
-                && (screen == FlowScreen.Training || screen == FlowScreen.Local || screen == FlowScreen.OnlineMatch);
+                && (screen == FlowScreen.Training || screen == FlowScreen.Local || screen == FlowScreen.OnlineMatch || screen == FlowScreen.Replay);
             if (curtain)
             {
                 // 行き先のステージの色の扉と、名前の札（D-99 の T12）。

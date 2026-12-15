@@ -63,6 +63,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private SubMenuScreen _singleMenu;
         [Tooltip("NETWORK の下のページ（docs/23 T10-2。項目が 2 つ以上あるときだけ出す。なくてもよい）")]
         [SerializeField] private SubMenuScreen _networkMenu;
+        [Tooltip("リプレイの一覧（docs/23 T10-10。SINGLE の下の REPLAYS。なくてもよい）")]
+        [SerializeField] private ReplayListScreen _replays;
 
         private GameFlow _flow;
         private IDisposable _anyButton;
@@ -175,6 +177,11 @@ namespace Airerage.Runtime.UI
             {
                 _singleMenu.Chosen += key => ChooseSingle(key);
                 _singleMenu.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowMain(_single));
+            }
+            if (_replays != null)
+            {
+                _replays.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_singleMenu, SubMenuScreen.Replays));
+                _replays.PlayRequested += (entry, stage) => Run(flow => flow.StartReplay(stage, entry.Path));
             }
             if (_networkMenu != null)
             {
@@ -380,12 +387,20 @@ namespace Airerage.Runtime.UI
                 Debug.LogWarning($"{name}: GameFlow がありません（App のシーンから始めてください）。項目を選んでも画面は移りません", this);
             }
             bool selectReturn = _flow != null && _flow.ConsumeLocalSelectReturn();
+            bool replaysReturn = _flow != null && _flow.ConsumeReplaysReturn();
             if (Online != null && Online.IsConnected)
             {
                 // つながったまま試合から戻った（ネットワーク対戦のメニューが、今の段階の画面を出す）。
                 HideAll();
                 _flow?.MarkTitlePassed();
                 Online.Open();
+            }
+            else if (replaysReturn && _replays != null && _singleMenu != null)
+            {
+                // リプレイの再生から戻った: 一覧の、見ていたリプレイの行へ（docs/23 T10-10）。
+                _flow.MarkTitlePassed();
+                HideAll();
+                _replays.Show(_flow.ReplayPath);
             }
             else if (selectReturn && _flow.LocalTimeAttack)
             {
@@ -509,6 +524,9 @@ namespace Airerage.Runtime.UI
         public bool ShowingSingleMenu => _singleMenu != null && _singleMenu.IsShowing;
         public bool ShowingNetworkMenu => _networkMenu != null && _networkMenu.IsShowing;
 
+        /// <summary>リプレイの一覧（なければ null）。</summary>
+        public ReplayListScreen Replays => _replays;
+
         // 下のページを出すか（項目が 2 つ以上あるときだけ。1 つならメインメニューの項目からその項目へ直接進む）。
         private static bool UsesPage(SubMenuScreen page) => page != null && page.Count > 1;
 
@@ -530,6 +548,14 @@ namespace Airerage.Runtime.UI
                     break;
                 case SubMenuScreen.TimeAttack:
                     StartTimeAttack(_singleMenu.Option(key));
+                    break;
+                case SubMenuScreen.Replays when _replays != null:
+                    Go(TransitionKind.Gust, 1, _singleMenu.Option(key), () =>
+                    {
+                        HideAll();
+                        _flow?.MarkTitlePassed();
+                        _replays.Show();
+                    });
                     break;
                 default:
                     Debug.LogError($"{name}: SINGLE の下の項目 {key} の行き先がありません", this);
@@ -774,6 +800,10 @@ namespace Airerage.Runtime.UI
             if (_networkMenu != null)
             {
                 _networkMenu.Hide();
+            }
+            if (_replays != null)
+            {
+                _replays.Hide();
             }
             if (_itemSelect != null && _itemsFromOptions)
             {

@@ -205,6 +205,57 @@ namespace Airerage.Editor
             CaptureAll(screens, "StageSelect_RandomPool");
         }
 
+        /// <summary>
+        /// リプレイの一覧（docs/23 T10-10）: 一時的な置き場所に、CPU 4 体のシングルの記録・その切り抜き・壊れたファイルを置いて、RECENT と
+        /// SAVED のタブを撮る（行の並び・右の見出しと説明・再生できない行の理由）。
+        /// </summary>
+        public static void CaptureReplays()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "airerage-replay-snapshot-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new Airerage.Runtime.Profile.ReplayStore(root);
+                CharacterRoster roster = SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig());
+                var setup = new ReplaySetup { Mode = ReplaySetup.Modes.Single, StageScene = "Stage_Athletic", Stage = 0, Date = "2026-12-15T09:30:00.0000000Z" };
+                for (int p = 0; p < 4; p++)
+                {
+                    CharacterConfigAsset character = roster.Get(p * 2 % roster.Count);
+                    setup.AddPlayer(character.Config, p, character.name, string.Empty, new System.Numerics.Vector3(p * 4f, 2f, 0f), 1, 0, null, 2);
+                }
+                var recorder = new Airerage.Core.Replay.MatchRecorder(4, 0);
+                var inputs = new Airerage.Core.Input.PlayerInput[4];
+                for (int t = 0; t < 60 * 95; t++)
+                {
+                    recorder.Add(t, inputs);
+                }
+                Airerage.Core.Replay.MatchRecording recording = recorder.Build(Airerage.Runtime.Flow.BuildFingerprint.Value, setup.ToJson());
+                string recent = store.SaveRecent(recording, new DateTime(2026, 12, 15, 9, 30, 0, DateTimeKind.Utc), setup.Mode, setup.StageScene);
+                store.SaveRecent(recording, new DateTime(2026, 12, 15, 9, 10, 0, DateTimeKind.Utc), setup.Mode, setup.StageScene);
+                Directory.CreateDirectory(store.FolderOf(Airerage.Runtime.Profile.ReplayStore.RecentFolder));
+                File.WriteAllBytes(Path.Combine(store.FolderOf(Airerage.Runtime.Profile.ReplayStore.RecentFolder),
+                    "20261214-220000-000_local_Stage_Volcano" + Airerage.Runtime.Profile.ReplayStore.Extension), new byte[] { 1, 2, 3, 4 });
+                store.SaveClip(recording.Clip(600, 1800), recent);
+
+                MenuScreens screens = OpenMenu();
+                ReplayListScreen list = screens.Replays;
+                ShowOnly(screens, list.transform);
+                list.Store = store;
+                list.Show();
+                CaptureAll(screens, "Replays_Recent");
+                list.SwitchTab(1);
+                CaptureAll(screens, "Replays_Saved");
+                list.SwitchTab(2);
+                CaptureAll(screens, "Replays_TimeAttack");
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
         /// <summary>オプションの画面（docs/15 T6-9）の 2 つのページ。</summary>
         public static void CaptureOptions()
         {

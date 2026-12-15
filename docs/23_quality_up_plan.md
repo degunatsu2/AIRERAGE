@@ -524,6 +524,59 @@ flowchart TD
   `ResultsFlowTests`・`NetworkFlowTests`・`GameFlowTests`）。シーンはビルダーで作り直したが、並びと ID だけの差だったので戻した。
   ⚠️ 未検証: 手もとの PC でファイルができるか・重さ（8.9 の手順）
 
+### 6.10 T10-10 リプレイの一覧・再生・編集（V-4。2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **一覧（Smash Bros. Ultimate・Street Fighter 6）**: 試合の後に残したリプレイを、日時・ステージ・キャラクター・長さで並べる。SF6 は
+    最近の試合を自動で残し、残したい物を別に保存する。Smash は版が上がると古いリプレイを再生できなくなり（動画に書き出して残すよう案内する）、
+    再生できない物も一覧に出して理由を見せる。→ RECENT（自動の 20 試合）・SAVED（自分で残した物と切り抜き）・TIME ATTACK（自己ベストの走り）の
+    タブにし、読めない・この版で再生できない記録も理由つきで並べる（消せる）。
+  - **見る操作（StarCraft II・Heroes of the Storm・PUBG）**: 速さを段階で変える（SC2 は 1/8〜8 倍）、止める、タイムラインをクリックして飛ぶ、
+    ステージ全体と 1 人を追うカメラを切り替える（数字のキーで人を選ぶ）、表示を隠す。PUBG はタイムラインに撃破の印を出し、印へ飛べる。
+    Tekken 8 は「見どころ」の印へ飛んで学べる。→ タイムラインに撃破（撃破した人の色の外側・撃破された人の色の内側の菱形）・始まり・
+    アディショナルタイム・終わりの印を出し、Q ／ E で前後の撃破の 2 秒前へ飛ぶ。
+  - **前後へ飛ぶ速さ**: 入力だけの記録は始めから進めるしかないので、遠くへ飛ぶと止まる。SC2 のリプレイは飛ぶときに読み込みを待たせる。
+    → 別のワールドで記録を先に読み進め（1 フレーム 3ms まで）、2 秒ごとに状態の写しを再生のワールドへ渡す。飛ぶときは 1 フレーム 8ms までずつ
+    進める（止まらない）。
+  - **切り抜き（Smash の Video Editor・SF6）**: 始めと終わりを決めて、その範囲だけを残す。→ 動画ではなく、始めからその終わりまでの入力と
+    「見始めの位置」を持つ新しいリプレイとして SAVED に残す（入力だけのリプレイは途中から作り直せないので、始めからの入力は要る。
+    それでも数十 KB）。
+  - **別の版の記録（Smash・SC2・Saber Interactive のリプレイの案内）**: 版が変わると同じ入力から別の結果になる。→ 状態の形式やティックの速さが
+    違う記録は再生しない（理由を出す）。版の指紋だけが違う記録は再生するが、「別の版の記録」と出し、チェックサムがずれたらその位置を
+    タイムラインに赤い線で出して知らせる（黙ってずれた試合を見せない）。
+- 一覧（`Runtime/UI/ReplayListScreen.cs`。シーンは `Editor/ReplayUiBuilder.cs`）: SINGLE の下のページの REPLAYS（フィルムの絵 `MenuIcon.Shape.Film`）から。
+  左に白い背景と見出し「REPLAYS」・タブ（← → ／ LB RB とクリック）・行（新しい順。「月/日 時:分  ステージ」、切り抜きは ✂、再生できない物は ×。
+  札の右にモードと長さ、タイムアタックは自己ベストの時間）。右にステージの名前の見出しの札と、モード・長さ・日時・人とキャラクター
+  （チーム）・ルール・再生できるかの説明の札。カーソルの行のステージをメニューの背景に映し、帯をステージの色に。
+  Enter ／ A で再生、S ／ Y で SAVED に残す、Del ／ X を 3 秒以内に 2 回で消す（タイムアタックの走りは新しい記録で置き換わるので消せない）。
+- 再生（`Runtime/Simulation/ReplayRunner.cs`・シーン `Match_Replay`）: 記録のステージのシーンに重ねる（`GameFlow.StartReplay`）。記録の設定
+  （`ReplaySetup`）とシーンのステージからワールドを作り（試合と同じ `MatchWorldFactory`）、記録の入力で進める。試合と同じ表示（コイン・拠点・
+  コンボ・右上の札・頭上の札・告知）に、タイムライン（`Runtime/Presentation/ReplayHud.cs`）を足す。カメラ（`ReplayCamera`）は初めはステージ全体
+  （ネットワーク対戦の記録は自分）、Tab ／ Y で順に、1〜8 でその人、0 でステージ全体。ホイールで追うときの距離。
+  - 操作: Space ／ A 止める・再生、← → ／ LB RB 5 秒戻る・進む、Q ／ E と LT ／ RT 前・次の撃破、↑ ↓ と十字キーの上下で速さ（×0.25・×0.5・×1・
+    ×2・×4）、, ／ . と十字キーの左右で 1 コマ（押し続けると連続）、Home 見始めへ、I ／ O と L3 ／ R3 切り抜きの始め・終わり、Backspace ／ B
+    切り抜きを取り消す、S ／ X 保存（切り抜きを決めていればその範囲を、なければこのリプレイを SAVED へ）、H ／ Select 表示を隠す、
+    Esc ／ Start 一時停止（REPLAYS で一覧へ）。タイムラインはクリック・ドラッグで飛ぶ（ドラッグの間は止める）。
+  - 終わりまで見ると止まる。試合の結果まで記録したリプレイでは結果の画面が出て、WATCH AGAIN（見始めから）と REPLAYS（一覧へ）。
+  - 飛んだ直後の 1 回は効果音を鳴らさない（飛んだ先までの音がまとめて鳴らないように）。
+  - 抜けると一覧の、見ていたリプレイのタブと行へ戻る（`GameFlow.ConsumeReplaysReturn`）。
+- Core（`Core/Replay`）: 記録の形式を版 4 に（見始めの位置 `ViewStart` を足した。版 3 も読める）。`MatchRecording.Clip`（始めから end までの入力と、
+  見始めの位置）。`MatchPlayback.SeekStep`（決めた回数ずつ進めて飛ぶ）・`AddKeyframe`（ほかのワールドの状態を写しにする）。
+  `ReplayTimelineScan`（先読みで印を集め、再生のワールドへ写しを渡す）。どれも状態・入力・送る物は変えていない。
+- 保存（`Runtime/Profile/ReplayStore.cs`）: `SaveClip`（SAVED へ「元の名前_clip」）、`Delete`（置き場所の中のファイルだけ）、`KindOf`。
+  一覧の 1 行は `ReplayEntry`（読めない理由を例外にせず持つ）。
+- ロールバックへの影響: ない（記録を読むだけ。再生は自分のワールドだけで進め、ネットワークには何も送らない）。状態の形式は版 41 のまま。
+- 仮に決めたこと【仮】（変えてよい）: 速さの段階（×0.25〜×4）、飛ぶ秒数 5 秒、撃破の 2 秒前へ飛ぶ、状態の写しの間隔 2 秒、飛ぶときの 1 フレームの
+  上限 8ms・先読み 3ms、消すときの 2 回押しの 3 秒、追うカメラの距離 30m（12〜60m）、ネットワーク対戦の記録は自分を追って始める。
+- テスト: `MatchRecordingTests`（Core。別の状態の形式の記録も一覧には出せる／切り抜き／少しずつ飛んでも同じ状態／先読みが始まりの印を見つけて
+  再生のワールドに写しを渡す／撃破の印に撃破された人）、PlayMode の `ReplayViewerTests`（CPU 4 体の試合を抜けて SINGLE → REPLAYS の一覧に出る・
+  SAVED に残す・2 回押しで消す／再生して終わりまで飛ぶと抜けたときと同じ状態でずれなし・先読みが終わる・前へ戻っても同じ状態・止める・速さ・
+  切り抜きを SAVED に見始めの位置つきで／抜けると一覧の同じ行へ）。
+- 結果: ✅ 自動テスト済み（dotnet。855 件）、✅ Unity のバッチモードで確認済み（EditMode の記録・プロフィール・状態の形式・入力の記録 38 件、
+  PlayMode の `ReplayViewerTests` と、タイムアタック・シングル・結果・ゲームの流れ・ネットワーク・ローカル対戦の 14 件。一覧の画面は
+  `UiSnapshot.CaptureReplays` で撮って配置を確かめた。TIME ATTACK のタブが白い背景の帯にかかっていたので字を小さく詰め、タブの線が
+  文字を横切っていたので文字の下へ）。⚠️ 未検証: 見た目・操作感・音（手順は 8.10）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -585,6 +638,20 @@ flowchart TD
 - [Overwatch のリプレイ（Blizzard）](https://overwatch.blizzard.com/en-us/news/23000187)
 - [US Patent 6699127: Real-time replay system for video games（キーフレームと入力の記録）](https://patents.google.com/patent/US6699127)
 - [Cross-Platform Determinism（GDC 2024 の資料）](https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Pollard_Bradley_CrossPlatformDeterminism+2024-03-26+09.34.19.pdf)
+
+- [Observer and Replay Interface Guide（Heroes of the Storm。Icy Veins）](https://www.icy-veins.com/heroes/observer-and-replay-interface-guide)
+- [Replay Features（StarCraft II。Liquipedia）](https://liquipedia.net/starcraft2/Replay_Features)
+- [Video Editor（Smash Bros. Ultimate。SmashWiki）](https://ssbwiki.com/Video_Editor)
+- [How to save and view replays in Super Smash Bros. Ultimate（iMore）](https://www.imore.com/how-save-and-view-replays-super-smash-bros-ultimate)
+- [Replays can't be played after an update（Nintendo Support）](https://en-americas-support.nintendo.com/app/answers/detail/a_id/42809)
+- [Smash Ultimate の更新とリプレイ（Nintendo Everything）](https://nintendoeverything.com/?p=606171)
+- [How to watch replays in Street Fighter 6（WePC）](https://www.wepc.com/gaming/how-to-watch-replays-sf6/)
+- [Street Fighter 6 replay review: how to use（Kotaku）](https://kotaku.com/street-fighter-6-replay-review-how-to-use-1851667802)
+- [Street Fighter 6 M. Bison update makes changes to replay mode（Final Weapon）](https://finalweapon.net/2024/06/23/street-fighter-6-m-bison-update-makes-changes-to-replay-mode)
+- [Tekken 8 teaches you how to learn from mistakes with new interactive replays（Prima Games）](https://primagames.com/news/tekken-8-teaches-you-how-to-learn-from-mistakes-with-new-interactive-replays)
+- [Tekken 8 overhauls My Replay and Tips（GamingBolt）](https://gamingbolt.com/tekken-8-overhauls-my-replay-and-tips-allows-for-real-time-practice/amp)
+- [Understanding the Replay System（Saber Interactive のサポート）](https://support.saber.games/hc/en-us/articles/22304028093073-Understanding-the-Replay-System)
+- [How to use PUBG's replay controls（GameSkinny）](https://www.gameskinny.com/tips/how-to-use-pubgs-replay-controls/)
 
 ## 8. 確認の手順
 
@@ -689,3 +756,20 @@ flowchart TD
    Recent には増えないか。
 5. 記録を残すようになっても、試合の重さ（カクつき）・試合の終わりからメニューへの戻りの速さが変わらないか。
    （記録の再生は T10-10 で作る。それまではファイルができるかだけを確かめる。）
+
+### 8.10 リプレイの一覧・再生・編集（T10-10）
+
+1. SINGLE → REPLAYS で一覧が出るか。最近の試合が新しい順に、日時・ステージ・モード・長さで並ぶか。カーソルを動かすと、右の見出しと説明
+   （人とキャラクター・ルール）と、背景のステージが変わるか。← → ／ LB RB とタブのクリックで RECENT ・ SAVED ・ TIME ATTACK が切り替わるか。
+2. Enter ／ A で再生が始まるか。試合と同じ見た目（コイン・拠点・右上の札・頭上の札）で、下にタイムラインと操作の案内が出るか。
+3. Space ／ A で止まる・動く、↑ ↓ で速さ（×0.25〜×4）、← → で 5 秒ずつ、, ／ . で 1 コマ、タイムラインのクリックとドラッグで飛べるか。
+   遠くへ飛んでも画面が固まらないか（少しの間 SEEKING と出るだけか）。
+4. タイムラインに撃破の菱形が出るか（先読みが進むと右へ増える）。Q ／ E（LT ／ RT）で撃破の少し前へ飛べるか。
+5. Tab ／ Y と 1〜8・0 で、カメラがステージ全体と 1 人を追うのを切り替えられるか。追っているときにホイールで寄れるか。H ／ Select で表示が消えるか。
+6. I と O で範囲を決めて S を押すと「切り抜きを SAVED に保存しました」と出て、一覧の SAVED に ✂ つきで出るか。それを再生すると、決めた始めの所から
+   始まるか（タイムラインの前は灰色）。
+7. 一覧で S ／ Y を押すと SAVED に残り、Del ／ X を 2 回押すと消えるか（1 回目は「もう一度 Del ／ X で消します」と出るだけか）。
+8. 再生から Esc → REPLAYS で、一覧の同じリプレイの行に戻るか。結果まで記録した試合を最後まで見ると、結果の画面に WATCH AGAIN と REPLAYS が出るか。
+9. 別のビルドで作った記録（友達のビルドの記録など）を `Replays\Recent` に入れると、「別の版の記録」と出て再生でき、ずれたら赤い線と知らせが出るか。
+10. ネットワーク対戦の記録を再生すると、初めは自分を追うカメラで、名前が出るか。
+

@@ -31,6 +31,8 @@ namespace Airerage.Editor
     /// - Match_Local: ローカル対戦の試合の仕組み（4 人分の表示、全員が入るカメラ、人ごとの技の札、HUD、一時停止、結果の項目。T6-5、T6-8）。
     ///   ステージのシーンに重ねる。
     /// - Match_Online: ネットワーク対戦の試合の仕組み（App の接続を使う OnlineRunner、結果の項目。T6-7、T6-8）。ステージのシーンに重ねる。
+    /// - Match_Replay: リプレイの再生の仕組み（ReplayRunner、8 人分の表示、ステージ全体か 1 人を追うカメラ、HUD、タイムラインの表示、
+    ///   一時停止、結果の項目。docs/23 T10-10）。ステージのシーンに重ねる。
     /// ステージの設定（StageDefinition）と一覧（StageCatalog）も作る。
     /// </summary>
     public static class FlowSceneBuilder
@@ -41,6 +43,7 @@ namespace Airerage.Editor
         public const string TrainingScenePath = "Assets/_Project/Scenes/Modes/Match_Training.unity";
         public const string LocalScenePath = "Assets/_Project/Scenes/Modes/Match_Local.unity";
         public const string OnlineMatchScenePath = "Assets/_Project/Scenes/Modes/Match_Online.unity";
+        public const string ReplayScenePath = "Assets/_Project/Scenes/Modes/Match_Replay.unity";
         public const string StageFolder = "Assets/_Project/Data/Stages";
         public const string AthleticStageAssetPath = StageFolder + "/Athletic.asset";
         public const string StageCatalogPath = StageFolder + "/StageCatalog.asset";
@@ -60,7 +63,7 @@ namespace Airerage.Editor
             {
                 order.Add(StageSceneBuilder.ScenePathOf(layout));
             }
-            order.AddRange(new[] { TrainingScenePath, LocalScenePath, OnlineMatchScenePath });
+            order.AddRange(new[] { TrainingScenePath, LocalScenePath, OnlineMatchScenePath, ReplayScenePath });
             return order.ToArray();
         }
 
@@ -69,7 +72,7 @@ namespace Airerage.Editor
         [MenuItem("Airerage/ゲームの流れのシーンを作り直す")]
         private static void BuildFromMenu()
         {
-            if (!EditorUtility.DisplayDialog("ゲームの流れ", "App・Menu・ステージ・Match_Training・Match_Local・Match_Online を作り直します。シーンを手で編集した内容は消えます。",
+            if (!EditorUtility.DisplayDialog("ゲームの流れ", "App・Menu・ステージ・Match_Training・Match_Local・Match_Online・Match_Replay を作り直します。シーンを手で編集した内容は消えます。",
                     "作り直す", "やめる"))
             {
                 return;
@@ -91,10 +94,11 @@ namespace Airerage.Editor
             BuildTraining();
             BuildLocal();
             BuildOnlineMatch();
+            BuildReplay();
             BuildMenu();
             BuildApp();
             ArrangeBuildSettings();
-            Debug.Log("FlowSceneBuilder: App、Menu、ステージ、Match_Training、Match_Local、Match_Online を作った");
+            Debug.Log("FlowSceneBuilder: App、Menu、ステージ、Match_Training、Match_Local、Match_Online、Match_Replay を作った");
         }
 
         /// <summary>メニューのシーン（Menu）だけを作り直す（メニューの画面を直したときの近道。ステージと試合のシーンは作らない。docs/23）。</summary>
@@ -105,8 +109,8 @@ namespace Airerage.Editor
         }
 
         /// <summary>
-        /// 試合のシーン（Match_Training・Match_Local・Match_Online）とメニュー（Menu）だけを作り直す（一時停止と結果の画面・試合の表示を
-        /// 直したときの近道。ステージは作らない。docs/23）。
+        /// 試合のシーン（Match_Training・Match_Local・Match_Online・Match_Replay）とメニュー（Menu）だけを作り直す（一時停止と結果の画面・
+        /// 試合の表示を直したときの近道。ステージは作らない。docs/23）。ビルドの設定の順も整える。
         /// </summary>
         public static void BuildMatchesAndMenu()
         {
@@ -114,8 +118,10 @@ namespace Airerage.Editor
             BuildTraining();
             BuildLocal();
             BuildOnlineMatch();
+            BuildReplay();
             BuildMenu();
-            Debug.Log("FlowSceneBuilder: Match_Training、Match_Local、Match_Online、Menu を作った");
+            ArrangeBuildSettings();
+            Debug.Log("FlowSceneBuilder: Match_Training、Match_Local、Match_Online、Match_Replay、Menu を作った");
         }
 
         private static void BuildAthleticStage()
@@ -262,6 +268,64 @@ namespace Airerage.Editor
             MenuUiBuilder.CreatePauseMenu(runner, inputActions);
             MenuUiBuilder.CreateResultsMenu(runner, matchHud, inputActions);
             Save(scene, LocalScenePath);
+        }
+
+        // リプレイの再生の仕組み（docs/23 T10-10）: ReplayRunner が記録の設定からワールドを作り、記録した入力で進める。表示は 8 人分
+        // （照準は出さない）。カメラは ReplayCamera（初めはステージ全体、Tab ／ Y と 1〜8 で 1 人を追う）。ローカル対戦と同じ HUD に、
+        // タイムラインと操作の表示 ReplayHud を足す。技の札は出さない（だれの札を出すか決まらないので。O-5 の観戦の表示で作る）。
+        private static void BuildReplay()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Object.DestroyImmediate(Object.FindFirstObjectByType<Light>().gameObject);
+
+            CharacterRoster roster = SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig());
+            InputActionAsset inputActions = LoadInputActions();
+            CreatePlayerViews(ReplayRunner.MaxPlayers, false, out Object[] characterViews, out Object[] wireViews, out _, out Color[] colors);
+
+            var cameraTarget = new GameObject("CameraTarget").transform;
+            CinemachineCamera follow = SandboxWireSceneBuilder.CreateFollowCamera(cameraTarget, inputActions);
+            // 距離は ReplayCamera が決める（ホイールは ReplayCamera が読む）。
+            Object.DestroyImmediate(follow.GetComponent<CameraZoom>());
+            Camera camera = Object.FindFirstObjectByType<Camera>();
+            EnablePostProcessing(camera);
+
+            var runner = new GameObject("Replay").AddComponent<ReplayRunner>();
+            SandboxWireSceneBuilder.SetReference(runner, "_roster", roster);
+            SandboxWireSceneBuilder.SetReferenceArray(runner, "_characterViews", characterViews);
+            SandboxWireSceneBuilder.SetReferenceArray(runner, "_wireViews", wireViews);
+            SandboxOnlineSceneBuilder.SetColors(runner, "_playerColors", colors);
+
+            var replayCamera = new GameObject("ReplayCamera").AddComponent<ReplayCamera>();
+            SandboxWireSceneBuilder.SetReference(replayCamera, "_source", runner);
+            SandboxWireSceneBuilder.SetReference(replayCamera, "_composer", follow.GetComponent<CinemachinePositionComposer>());
+            SandboxWireSceneBuilder.SetReference(replayCamera, "_target", cameraTarget);
+            SandboxWireSceneBuilder.SetReference(replayCamera, "_camera", camera);
+
+            GameAudio audio = SandboxWireSceneBuilder.CreateAudio(runner);
+            SandboxWireSceneBuilder.CreateComboHud(runner, everyone: true);
+            var tags = new GameObject("PlayerTagHud").AddComponent<PlayerTagHud>();
+            SandboxWireSceneBuilder.SetReference(tags, "_source", runner);
+            SandboxWireSceneBuilder.SetReferenceArray(tags, "_views", characterViews);
+            SandboxWireSceneBuilder.SetReference(tags, "_camera", camera);
+            MatchHud matchHud = SandboxWireSceneBuilder.CreateMatchHud(runner, audio);
+            SandboxWireSceneBuilder.CreateNoticeHud(runner);
+            EdgeGuideLayer guides = SandboxWireSceneBuilder.CreateEdgeGuides();
+            SandboxWireSceneBuilder.CreateCoinViews(runner, guides);
+            SandboxWireSceneBuilder.CreateBankView(runner, audio, guides);
+            CreateSurfaceImpacts(runner);
+            SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
+            SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
+            SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
+            var timeAttack = new GameObject("TimeAttackHud").AddComponent<TimeAttackHud>();
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_source", runner);
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_matchHud", matchHud);
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_guides", guides);
+            SandboxWireSceneBuilder.SetReference(timeAttack, "_audio", audio);
+            var replayHud = new GameObject("ReplayHud").AddComponent<ReplayHud>();
+            SandboxWireSceneBuilder.SetReference(replayHud, "_source", runner);
+            MenuUiBuilder.CreatePauseMenu(runner, inputActions);
+            MenuUiBuilder.CreateResultsMenu(runner, matchHud, inputActions);
+            Save(scene, ReplayScenePath);
         }
 
         // プレイヤー count 人分の表示（オンラインと同じ色の箱、向きの印、判定の線、ためる光、戦闘の表示、ワイヤー）。withAim なら人ごとの照準も。
@@ -443,11 +507,15 @@ namespace Airerage.Editor
             // SINGLE・NETWORK の下のページ（docs/23 T10-2。項目が 2 つ以上になったら、メインメニューから出す）。
             SubMenuScreen singleMenu = CreateSubMenu(canvas.transform, "SingleMenu", "SINGLE", MenuAccents.Single, SingleEntries);
             SubMenuScreen networkMenu = CreateSubMenu(canvas.transform, "NetworkMenu", "NETWORK", MenuAccents.Network, NetworkEntries);
+            // リプレイの一覧（docs/23 T10-10。SINGLE の下の REPLAYS から）。
+            ReplayListScreen replays = ReplayUiBuilder.Create(canvas.transform,
+                SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
 
             var screens = canvas.gameObject.AddComponent<MenuScreens>();
             SandboxWireSceneBuilder.SetReference(screens, "_cpuLevel", cpuLevel);
             SandboxWireSceneBuilder.SetReference(screens, "_singleMenu", singleMenu);
             SandboxWireSceneBuilder.SetReference(screens, "_networkMenu", networkMenu);
+            SandboxWireSceneBuilder.SetReference(screens, "_replays", replays);
             SandboxWireSceneBuilder.SetReference(screens, "_characterSelect", characterSelect);
             SandboxWireSceneBuilder.SetReference(screens, "_stageSelect", stageSelect);
             SandboxWireSceneBuilder.SetReference(screens, "_optionsScreen", options);
@@ -514,6 +582,9 @@ namespace Airerage.Editor
             new SubMenuEntry(SubMenuScreen.TimeAttack, "TIME ATTACK", MenuIcon.Shape.Stopwatch, "BEAT THE CLOCK", "全コイン回収",
                 "Collect every coin on the stage as fast as you can. Your best time is saved.",
                 "ステージのコインをすべて集めるまでの時間を競う。自己ベストを記録する。"),
+            new SubMenuEntry(SubMenuScreen.Replays, "REPLAYS", MenuIcon.Shape.Film, "WATCH & CLIP", "見る・切り抜く",
+                "Watch your recent matches and best runs. Jump to knockouts, change speed, follow a player, and save clips.",
+                "最近の試合と自己ベストの走りを見る。撃破の場面へ飛ぶ・速さを変える・1人を追う・切り抜いて残す。"),
         };
 
         private static readonly SubMenuEntry[] NetworkEntries =

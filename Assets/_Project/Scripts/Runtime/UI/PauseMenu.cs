@@ -94,6 +94,11 @@ namespace Airerage.Runtime.UI
                 // タイムアタック（docs/23 T10-8）: 出現位置に戻すのではなく、やり直す（Backspace と同じ）。
                 _reset.SetLabel("RETRY");
             }
+            if (_runner is IReplayFeed)
+            {
+                // リプレイ（docs/23 T10-10）は、リプレイの一覧へ戻る（GameFlow.ShowMenu が一覧から始める）。
+                _menu.SetLabel("REPLAYS");
+            }
         }
 
         private void OnEnable()

@@ -30,6 +30,9 @@ namespace Airerage.Runtime.UI
 
             /// <summary>ストップウォッチ（SINGLE の下の TIME ATTACK。docs/23 T10-8）。</summary>
             Stopwatch,
+
+            /// <summary>フィルムと再生の三角（SINGLE の下の REPLAYS。docs/23 T10-10）。</summary>
+            Film,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -260,6 +263,26 @@ namespace Airerage.Runtime.UI
                     float hand = (_selected ? phase : 0.125f) * Mathf.PI * 2f;
                     Line(vh, c, c + new Vector2(Mathf.Sin(hand), Mathf.Cos(hand)) * 6.2f, w);
                     Disc(vh, c, 1.5f, 10);
+                    break;
+                }
+                case Shape.Film:
+                {
+                    // フィルムの枠と、上下の送り穴と、真ん中の再生の三角。選ぶと送り穴が横へ流れ、三角が少し大きく脈打つ。
+                    Rectangle(vh, new Vector2(-11f, -8.5f), new Vector2(11f, 8.5f), w);
+                    float shift = _selected ? Mathf.Repeat(t * 9f, 5f) : 0f;
+                    for (int i = -3; i <= 3; i++)
+                    {
+                        float x = -10f + i * 5f + shift + 10f;
+                        if (x < -9.6f || x > 8.2f)
+                        {
+                            continue;
+                        }
+                        Fill(vh, new Vector2(x, 5.6f), new Vector2(x + 1.6f, 7.2f));
+                        Fill(vh, new Vector2(x, -7.2f), new Vector2(x + 1.6f, -5.6f));
+                    }
+                    float pulse = _selected ? 1f + 0.12f * Mathf.Sin(t * 6f) : 1f;
+                    Quad(vh, P(new Vector2(-3f, -3.6f) * pulse), P(new Vector2(-3f, 3.6f) * pulse), P(new Vector2(4.2f, 0f) * pulse),
+                        P(new Vector2(4.2f, 0f) * pulse));
                     break;
                 }
             }

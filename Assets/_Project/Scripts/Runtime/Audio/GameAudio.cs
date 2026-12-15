@@ -220,10 +220,16 @@ namespace Airerage.Runtime.Audio
             PlayPitched(id, volume, 1f + pitchJitter * (float)(_pitchRandom.NextDouble() * 2.0 - 1.0));
         }
 
+        /// <summary>
+        /// 効果音を鳴らさないか（リプレイで遠くへ飛んだ直後。状態が一度に大きく変わるので、効果音がまとめて鳴らないように。docs/23 T10-10）。
+        /// BGM は止めない。
+        /// </summary>
+        public bool EffectsMuted { get; set; }
+
         /// <summary>効果音を、音の高さ pitch（1 で元の高さ。2 で 1 オクターブ上）で鳴らす（コインの連鎖の音階など）。</summary>
         public void PlayPitched(SoundId id, float volume, float pitch)
         {
-            if (_se == null || !_clips.TryGetValue(id, out AudioClip clip))
+            if (_se == null || EffectsMuted || !_clips.TryGetValue(id, out AudioClip clip))
             {
                 return;
             }
