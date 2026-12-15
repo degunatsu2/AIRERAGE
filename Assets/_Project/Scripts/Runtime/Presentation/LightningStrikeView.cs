@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -254,7 +255,9 @@ namespace Airerage.Runtime.Presentation
             Vector3[] path = stroke >= 2 ? _fork : _main;
             SetLine(_mainCore, path, 0.24f, 0.14f, CoreColor, brightness);
             SetLine(_mainHalo, path, 1.7f, 0.9f, HaloColor, brightness * 0.5f);
-            SetGlow(_skyFlash, ref _skyAlpha, new Color(0.55f, 0.5f, 0.85f), Mathf.Clamp01(flash) * 0.5f);
+            // 空と地面を照らす光は、光の点滅の強さに合わせる（A-6。docs/23 T10-4。稲妻の筋そのものは残す）。
+            float flashScale = AccessibilitySettings.Current.Flash01;
+            SetGlow(_skyFlash, ref _skyAlpha, new Color(0.55f, 0.5f, 0.85f), Mathf.Clamp01(flash) * 0.5f * flashScale);
             // 枝は最初の一撃だけ（再放電は枝分かれしない）。
             float branch = t >= 0f ? Mathf.Exp(-t / 0.05f) : 0f;
             for (int b = 0; b < BranchCount; b++)
@@ -264,7 +267,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (_flash != null)
             {
-                _flash.intensity = brightness * 10f;
+                _flash.intensity = brightness * 10f * flashScale;
             }
             SetScorch(Mathf.Clamp01(1f - t / 3f));
         }

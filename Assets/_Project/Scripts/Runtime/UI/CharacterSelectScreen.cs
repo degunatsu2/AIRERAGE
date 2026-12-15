@@ -542,7 +542,7 @@ namespace Airerage.Runtime.UI
             {
                 return Airerage.Runtime.Presentation.TeamColors.Of(_slots[slot].Team);
             }
-            return slot < _colors.Length ? _colors[slot] : Color.white;
+            return slot < _colors.Length ? Airerage.Runtime.Presentation.TeamColors.Player(slot, _colors[slot]) : Color.white;
         }
 
         /// <summary>
@@ -838,10 +838,18 @@ namespace Airerage.Runtime.UI
             }
         }
 
+        // 操作の説明を出した機器（U-8）。
+        private PromptDevice _hintDevice = PromptDevice.Auto;
+
         private void Update()
         {
             UpdateDetailsSlide();
             AnimateShowcase();
+            // 機器を替えたら、操作の説明を出し直す（U-8。1 人で選ぶ画面だけ）。
+            if (_hint != null && Mode != SelectMode.Local && _hintDevice != InputPrompts.Active)
+            {
+                ShowHint();
+            }
             if (Time.frameCount < _activeFromFrame)
             {
                 return;
@@ -1315,6 +1323,30 @@ namespace Airerage.Runtime.UI
             return true;
         }
 
+        // 画面の下の操作の説明（ローカル対戦は参加の操作も。1 人で選ぶ画面は最後に触った機器のキー ／ ボタンだけ。U-8）。
+        private void ShowHint()
+        {
+            if (_hint == null)
+            {
+                return;
+            }
+            if (Mode == SelectMode.Local)
+            {
+                LocalizedText.Show(_hint,
+                    "ENTER / A: JOIN, READY     ESC / B: BACK     F1 / SELECT: DETAILS     T / Y: TIME LIMIT\n"
+                    + "M / X: MODE (FREE FOR ALL / TEAM)     C / LB: CPU     Q / RB: MY TEAM",
+                    "Enter ／ A: 参加・決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明　　T ／ Y: 制限時間\n"
+                    + "M ／ X: 個人戦 ／ チーム対戦　　C ／ LB: CPU の数　　Q ／ RB: 自分のチーム");
+            }
+            else
+            {
+                // 1 人で選ぶ画面は、最後に触った機器のキー ／ ボタンだけを出す（U-8。ローカル対戦は機器が人ごとに違うので両方）。
+                LocalizedText.ShowPrompt(_hint, "ENTER / A: OK     ESC / B: BACK     F1 / SELECT: DETAILS",
+                    "Enter ／ A: 決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明");
+                _hintDevice = InputPrompts.Active;
+            }
+        }
+
         private void Refresh()
         {
             bool compact = Compact;
@@ -1336,22 +1368,7 @@ namespace Airerage.Runtime.UI
             }
             RefreshBackdrop();
             RefreshShowcase();
-            if (_hint != null)
-            {
-                if (Mode == SelectMode.Local)
-                {
-                    LocalizedText.Show(_hint,
-                        "ENTER / A: JOIN, READY     ESC / B: BACK     F1 / SELECT: DETAILS     T / Y: TIME LIMIT\n"
-                        + "M / X: MODE (FREE FOR ALL / TEAM)     C / LB: CPU     Q / RB: MY TEAM",
-                        "Enter ／ A: 参加・決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明　　T ／ Y: 制限時間\n"
-                        + "M ／ X: 個人戦 ／ チーム対戦　　C ／ LB: CPU の数　　Q ／ RB: 自分のチーム");
-                }
-                else
-                {
-                    LocalizedText.Show(_hint, "ENTER / A: OK     ESC / B: BACK     F1 / SELECT: DETAILS",
-                        "Enter ／ A: 決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明");
-                }
-            }
+            ShowHint();
             if (_timeLimit != null)
             {
                 _timeLimit.text = Mode == SelectMode.Local ? LocalSettingsText() : string.Empty;
@@ -1432,7 +1449,7 @@ namespace Airerage.Runtime.UI
             {
                 return;
             }
-            Color color = i < _colors.Length ? _colors[i] : Color.white;
+            Color color = i < _colors.Length ? Airerage.Runtime.Presentation.TeamColors.Player(i, _colors[i]) : Color.white;
             if (!slot.Joined)
             {
                 _cornerPlates[i].color = EmptyFill;
@@ -1501,7 +1518,7 @@ namespace Airerage.Runtime.UI
             BadgeLayout(i, out Vector2 offset, out Vector2 size);
             cursor.anchoredPosition = icon.anchoredPosition + offset;
             cursor.sizeDelta = size;
-            Color color = i < _colors.Length ? _colors[i] : Color.white;
+            Color color = i < _colors.Length ? Airerage.Runtime.Presentation.TeamColors.Player(i, _colors[i]) : Color.white;
             Text tag = _cursorTags[i];
             tag.text = $"{i + 1}P";
             tag.color = Color.white;

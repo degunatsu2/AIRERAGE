@@ -1,3 +1,4 @@
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -107,6 +108,10 @@ namespace Airerage.Runtime.Presentation
             Prune(now);
             int shown = 0;
             Vector2 jitter = Vector2.zero;
+            // 遊びやすさの設定（A-6。docs/23 T10-4）: 揺れ（画面の揺れ・押す歪み・色収差）と光（縁の明暗）の強さ。
+            AccessibilitySettings comfort = AccessibilitySettings.Current;
+            float shakeScale = comfort.Shake01;
+            float flashScale = comfort.Flash01;
             if (camera != null && camera.pixelHeight > 0)
             {
                 for (int i = 0; i < _count; i++)
@@ -117,7 +122,7 @@ namespace Airerage.Runtime.Presentation
                     if (age < JitterSeconds)
                     {
                         // 揺れ: 速く向きを変えながら小さくなる（波ごとに位相をずらす）。
-                        float shake = Jitter * wave.Scale * (1f - age / JitterSeconds) * (1f - age / JitterSeconds);
+                        float shake = Jitter * shakeScale * wave.Scale * (1f - age / JitterSeconds) * (1f - age / JitterSeconds);
                         jitter += new Vector2(Mathf.Sin(age * 97f + i * 1.3f), Mathf.Cos(age * 83f + i * 2.1f)) * shake;
                     }
                     float ease = 1f - Mathf.Pow(1f - k, 4f);
@@ -134,8 +139,8 @@ namespace Airerage.Runtime.Presentation
                     float screenRadius = Vector2.Distance(screen, side) / height;
                     float screenWidth = Mathf.Max(0.004f, Vector2.Distance(screen, widthEdge) / height);
                     float fade = Mathf.Pow(1f - k, 1.6f);
-                    _wavesBuffer[shown] = new Vector4(screen.x / camera.pixelWidth, screen.y / height, screenRadius, Push * wave.Scale * fade);
-                    _shapeBuffer[shown] = new Vector4(screenWidth, Chroma * wave.Scale * Mathf.Clamp01(1f - k * 1.1f), CrestLight * fade, 0f);
+                    _wavesBuffer[shown] = new Vector4(screen.x / camera.pixelWidth, screen.y / height, screenRadius, Push * shakeScale * wave.Scale * fade);
+                    _shapeBuffer[shown] = new Vector4(screenWidth, Chroma * shakeScale * wave.Scale * Mathf.Clamp01(1f - k * 1.1f), CrestLight * flashScale * fade, 0f);
                     shown++;
                 }
             }

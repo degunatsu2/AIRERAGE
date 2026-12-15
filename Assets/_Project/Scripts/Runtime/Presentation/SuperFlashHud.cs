@@ -1,6 +1,7 @@
 using Airerage.Core.Combat;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -98,7 +99,9 @@ namespace Airerage.Runtime.Presentation
             }
             EnsureResources();
             float progress = (Time.time - _startedAt) / _seconds;
-            float alpha = _darkness * (progress < 0.12f ? progress / 0.12f : progress < 0.6f ? 1f : 1f - (progress - 0.6f) / 0.4f);
+            // 暗転の強さ（A-6。docs/23 T10-4。光の点滅を弱めても、だれが必殺技を出したかは分かる濃さを残す）。
+            float darkness = _darkness * Mathf.Lerp(0.55f, 1f, AccessibilitySettings.Current.Flash01);
+            float alpha = darkness * (progress < 0.12f ? progress / 0.12f : progress < 0.6f ? 1f : 1f - (progress - 0.6f) / 0.4f);
             CharacterState state = _feed.GetState(_target);
             Vector3 p = _camera.WorldToScreenPoint(new Vector3(state.Position.X, state.Position.Y, 0f));
             if (p.z <= 0f)
@@ -125,7 +128,7 @@ namespace Airerage.Runtime.Presentation
             if (!string.IsNullOrEmpty(moveName))
             {
                 Color gold = Color.HSVToRGB(Mathf.Repeat(Time.time / 1.2f, 1f), 0.45f, 1f);
-                gold.a = Mathf.Clamp01(alpha / _darkness);
+                gold.a = Mathf.Clamp01(alpha / darkness);
                 // 出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。
                 GuidePlate.DrawText(new Rect(center.x - 200f, bottom - 24f, 400f, 44f), $"{_feed.LabelOf(_target)}  {moveName}", _name,
                     TextFlash.Apply(gold, Time.time - _startedAt));

@@ -1,3 +1,4 @@
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -324,7 +325,7 @@ namespace Airerage.Runtime.Presentation
             _flash.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(_firedAim.y, _firedAim.x) * Mathf.Rad2Deg + 11.25f);
             _flash.transform.localScale = Vector3.one * size;
             Color color = Color.Lerp(Color.white, _color, k);
-            color.a = 1f - k * k;
+            color.a = (1f - k * k) * AccessibilitySettings.Current.Flash01;
             Tint(_flash, color);
             SetVisible(_flash, true);
         }

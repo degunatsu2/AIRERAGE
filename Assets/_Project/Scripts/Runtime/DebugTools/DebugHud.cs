@@ -217,7 +217,9 @@ namespace Airerage.Runtime.DebugTools
             UpdateValues();
             float height = Padding * 2f + RowHeight * Labels.Length + HintHeight;
             var panel = new Rect(Screen.width - RightMargin - Width, Screen.height - BottomMargin - height, Width, height);
-            HudFade.Begin(_occlusion.AlphaFor(this, 0, panel));
+            // オプションの HUD SIZE で、右下の角を軸に大きくする（HudScale。docs/23 6.4）。
+            Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width, Screen.height));
+            HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(panel)));
             GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.09f, 0.78f));
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
             GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, 0.35f));
@@ -231,6 +233,7 @@ namespace Airerage.Runtime.DebugTools
             var hint = new Rect(panel.x + Padding, panel.yMax - Padding - HintHeight, Width - Padding * 2f, HintHeight);
             GuidePlate.DrawText(hint, "F4: 表示の切り替え", _hint, new Color(1f, 1f, 1f, 0.6f));
             HudFade.End();
+            GUI.matrix = matrix;
         }
     }
 }

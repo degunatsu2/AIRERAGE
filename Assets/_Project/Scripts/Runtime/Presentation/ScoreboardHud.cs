@@ -538,7 +538,7 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 var rect = new Rect(x, _headerY[team], width, _teamHeaderHeight);
-                HudFade.Begin(_occlusion.AlphaFor(this, 100 + team, rect));
+                HudFade.Begin(_occlusion.AlphaFor(this, 100 + team, HudScale.ToScreen(rect)));
                 Color color = TeamColors.Of(team);
                 GUI.color = HudFade.Apply(new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 0.85f));
                 GUI.DrawTexture(rect, Texture2D.whiteTexture);
@@ -568,6 +568,8 @@ namespace Airerage.Runtime.Presentation
             }
             int width = _plate.Width;
             float x = Screen.width - _margin.x - width;
+            // オプションの HUD SIZE で、右上の角を軸に大きくする（HudScale。docs/23 6.4）。
+            Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width, 0f));
             if (_headers.Count > 0)
             {
                 DrawTeamHeaders(x, width);
@@ -577,11 +579,12 @@ namespace Airerage.Runtime.Presentation
                 var rect = new Rect(x, _rowY[index], width, _plate.Height);
                 // キャラクターと重なったら透かす（王冠の分を含めて調べる。HudOcclusion）。
                 var area = new Rect(rect.x - _plate.CrownWidth, rect.y, rect.width + _plate.CrownWidth, rect.height);
-                HudFade.Begin(_occlusion.AlphaFor(this, index, area));
+                HudFade.Begin(_occlusion.AlphaFor(this, index, HudScale.ToScreen(area)));
                 _plate.Draw(rect, _ranks[index], _scored[index], _feed.LabelOf(index), _feed.ColorOf(index), _feed.GetState(index),
                     IsLeader(_feed, index), CurrentLook(index), _bankColor, LogoOf(_feed, index), bag);
                 HudFade.End();
             }
+            GUI.matrix = matrix;
         }
     }
 }

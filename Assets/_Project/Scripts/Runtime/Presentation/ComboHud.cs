@@ -150,17 +150,20 @@ namespace Airerage.Runtime.Presentation
                 _small = TextFlash.Style(22, FontStyle.Bold, TextAnchor.MiddleLeft);
             }
             Color previous = GUI.color;
+            // オプションの HUD SIZE で、左上の角を軸に大きくする（HudScale。docs/23 6.4）。
+            Matrix4x4 matrix = HudScale.Begin(Vector2.zero);
             float y = 140f;
             int part = 0;
             foreach (Entry entry in _entries)
             {
                 float alpha = entry.Active ? 1f : Mathf.Clamp01(1f - (Time.time - entry.EndedAt) / _lingerSeconds);
                 // キャラクターと重なったら透かす（HudOcclusion）。
-                HudFade.Begin(_occlusion.AlphaFor(this, part++, new Rect(20f, y, 300f, 126f)));
+                HudFade.Begin(_occlusion.AlphaFor(this, part++, HudScale.ToScreen(new Rect(20f, y, 300f, 126f))));
                 DrawEntry(entry, 20f, y, alpha);
                 HudFade.End();
                 y += 140f;
             }
+            GUI.matrix = matrix;
             GUI.color = previous;
         }
 

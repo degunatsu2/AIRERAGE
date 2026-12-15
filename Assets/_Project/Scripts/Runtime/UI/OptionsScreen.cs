@@ -24,6 +24,9 @@ namespace Airerage.Runtime.UI
     ///   （DEFAULT ／ ITEM DROP ／ PRE-ITEM）、初期アイテム数（1〜3）、ドロップ頻度（少・中・多）と、START ITEMS（初期アイテムを選ぶ画面へ。
     ///   StartItemsRequested）・DROP ITEMS（ドロップするアイテムを選ぶ画面へ。DropItemsRequested）。初期アイテムとドロップするアイテムは
     ///   ネットワーク対戦の待機所の初めの値にもなる。保存は ItemSettings。
+    /// - ACCESSIBILITY（docs/23 T10-4）: 色覚の補正（COLOR VISION: OFF ／ RED-GREEN ／ BLUE-YELLOW。A-5）、画面の揺れと光の点滅の強さ
+    ///   （SCREEN SHAKE・FLASH: 0〜100%。A-6）、試合の表示の大きさ（HUD SIZE: 100〜150%。A-7）、操作の説明の機器（BUTTON PROMPTS: AUTO ／
+    ///   KEYBOARD ／ GAMEPAD。U-8）、RESET ACCESSIBILITY。保存は AccessibilitySettings（GENERAL の RESET では戻らない）。
     /// BACK か戻る操作（Esc・B）で閉じる（Closed）。設定は GameSettings で PlayerPrefs に保存し、キーの割り当ては試合の入力を
     /// 作るときに当たる（InputSystemAdapter）。
     /// </summary>
@@ -49,12 +52,23 @@ namespace Airerage.Runtime.UI
             DropRate,
         }
 
+        /// <summary>ACCESSIBILITY のページの項目（_accessRows と同じ順。docs/23 T10-4）。</summary>
+        public enum AccessRow
+        {
+            ColorVision,
+            Shake,
+            Flash,
+            HudSize,
+            Prompts,
+        }
+
         /// <summary>ページ（PAGE の項目で切り替える順）。</summary>
         public enum PageKind
         {
             General,
             Controls,
             Items,
+            Access,
         }
 
         /// <summary>LANGUAGE の値の文字。</summary>
@@ -88,6 +102,11 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text[] _itemValues = new Text[0];
         [SerializeField] private MenuOption _startItems;
         [SerializeField] private MenuOption _dropItems;
+        [Tooltip("ACCESSIBILITY のページ、値を変える項目（AccessRow の順）とその値の文字、初めの値に戻す項目（docs/23 T10-4）")]
+        [SerializeField] private GameObject _accessPage;
+        [SerializeField] private MenuOption[] _accessRows = new MenuOption[0];
+        [SerializeField] private Text[] _accessValues = new Text[0];
+        [SerializeField] private MenuOption _resetAccess;
         [SerializeField] private MenuOption _back;
         [Tooltip("キーの割り当てを変えている間の案内と、変えた結果")]
         [SerializeField] private Text _prompt;
@@ -95,6 +114,7 @@ namespace Airerage.Runtime.UI
         private readonly List<Vector2Int> _resolutions = new List<Vector2Int>();
         private GameSettings _settings;
         private ItemSettings _items;
+        private AccessibilitySettings _access;
         private int _resolutionIndex;
         private PageKind _pageKind;
         private InputActionMap _map;
@@ -131,6 +151,9 @@ namespace Airerage.Runtime.UI
         /// <summary>今の設定（テスト用）。</summary>
         public GameSettings Settings => _settings;
 
+        /// <summary>今の遊びやすさの設定（テスト用）。</summary>
+        public AccessibilitySettings Access => _access;
+
         /// <summary>キーの割り当てを変える入力のアセット（テスト用）。</summary>
         public InputActionAsset InputActions => _inputActions;
 
@@ -145,6 +168,9 @@ namespace Airerage.Runtime.UI
         public MenuOption PadCell(int action) => _padCells[action];
         public MenuOption ItemRowOption(ItemRow row) => _itemRows[(int)row];
         public string ItemValue(ItemRow row) => _itemValues[(int)row].text;
+        public MenuOption AccessRowOption(AccessRow row) => _accessRows[(int)row];
+        public string AccessValue(AccessRow row) => _accessValues[(int)row].text;
+        public MenuOption ResetAccess => _resetAccess;
         public MenuOption StartItems => _startItems;
         public MenuOption DropItems => _dropItems;
         public string PromptText => _prompt != null ? _prompt.text : string.Empty;
@@ -167,7 +193,8 @@ namespace Airerage.Runtime.UI
                 || _generalRows.Length != rows || _generalValues.Length != rows || _resetGeneral == null || _keyCells.Length != actions
                 || _padCells.Length != actions || _resetControls == null || _back == null || _itemsPage == null
                 || _itemRows.Length != Enum.GetValues(typeof(ItemRow)).Length || _itemValues.Length != _itemRows.Length
-                || _startItems == null || _dropItems == null)
+                || _startItems == null || _dropItems == null || _accessPage == null
+                || _accessRows.Length != Enum.GetValues(typeof(AccessRow)).Length || _accessValues.Length != _accessRows.Length || _resetAccess == null)
             {
                 Debug.LogError($"{name}: オプションの画面の項目が設定されていません", this);
                 enabled = false;
@@ -222,6 +249,13 @@ namespace Airerage.Runtime.UI
                 _generalRows[i].Clicked.AddListener(() => Step(row, 1, wrap: true, quiet: true));
             }
             _resetGeneral.Clicked.AddListener(ResetGeneralSettings);
+            for (int i = 0; i < _accessRows.Length; i++)
+            {
+                var row = (AccessRow)i;
+                Stepper(_accessRows[i]).Stepped += delta => StepAccess(row, delta);
+                _accessRows[i].Clicked.AddListener(() => StepAccess(row, 1, wrap: true, quiet: true));
+            }
+            _resetAccess.Clicked.AddListener(ResetAccessSettings);
             if (_randomStages != null)
             {
                 _randomStages.Clicked.AddListener(() =>
@@ -284,6 +318,11 @@ namespace Airerage.Runtime.UI
             }
             yield return _startItems;
             yield return _dropItems;
+            foreach (MenuOption row in _accessRows)
+            {
+                yield return row;
+            }
+            yield return _resetAccess;
             yield return _back;
         }
 
@@ -325,6 +364,7 @@ namespace Airerage.Runtime.UI
             gameObject.SetActive(true);
             _settings = GameSettings.Load();
             _items = ItemSettings.Load();
+            _access = AccessibilitySettings.Load();
             BindingSettings.Apply(_inputActions, _settings.BindingOverrides);
             BuildResolutions();
             SetPrompt(string.Empty);
@@ -377,19 +417,51 @@ namespace Airerage.Runtime.UI
             _generalPage.SetActive(page == PageKind.General);
             _controlsPage.SetActive(page == PageKind.Controls);
             _itemsPage.SetActive(page == PageKind.Items);
-            _pageValue.text = page == PageKind.Controls ? "CONTROLS" : page == PageKind.Items ? "ITEMS" : "GENERAL";
+            _accessPage.SetActive(page == PageKind.Access);
+            _pageValue.text = PageLabel(page);
             SetPrompt(string.Empty);
             BuildNavigation();
             RefreshGeneral();
             RefreshBindings();
             RefreshItems();
+            RefreshAccess();
             _page.SelectQuietly();
+        }
+
+        /// <summary>ページの名前（PAGE の値）。</summary>
+        public static string PageLabel(PageKind page)
+        {
+            switch (page)
+            {
+                case PageKind.Controls:
+                    return "CONTROLS";
+                case PageKind.Items:
+                    return "ITEMS";
+                case PageKind.Access:
+                    return "ACCESSIBILITY";
+                default:
+                    return "GENERAL";
+            }
         }
 
         // 上下・左右の移動先（ページごと。値を変える項目の左右は OptionStepper が受け持つので、移動先を決めない）。
         private void BuildNavigation()
         {
             var column = new List<Selectable> { _page.Button };
+            if (_pageKind == PageKind.Access)
+            {
+                foreach (MenuOption row in _accessRows)
+                {
+                    column.Add(row.Button);
+                }
+                column.Add(_resetAccess.Button);
+                column.Add(_back.Button);
+                for (int i = 0; i < column.Count; i++)
+                {
+                    Link(column[i], column[(i + column.Count - 1) % column.Count], column[(i + 1) % column.Count], null, null);
+                }
+                return;
+            }
             if (_pageKind == PageKind.Items)
             {
                 foreach (MenuOption row in _itemRows)
@@ -534,6 +606,88 @@ namespace Airerage.Runtime.UI
             {
                 value.font = GameFonts.Switch(value.font, ja);
             }
+        }
+
+        /// <summary>
+        /// ACCESSIBILITY の項目 row の値を delta だけ変える（wrap なら端から反対の端へ回る。選ぶ値は回る）。すぐに保存する（描く処理は
+        /// AccessibilitySettings.Current を読むので、試合の表示とメニューにすぐ効く）。
+        /// </summary>
+        public void StepAccess(AccessRow row, int delta, bool wrap = false, bool quiet = false)
+        {
+            if (_access == null || delta == 0)
+            {
+                return;
+            }
+            switch (row)
+            {
+                case AccessRow.ColorVision:
+                    _access.ColorVision = (ColorVisionMode)Cycle((int)_access.ColorVision, delta, 3);
+                    break;
+                case AccessRow.Shake:
+                    _access.Shake = StepLevel(_access.Shake, delta, wrap);
+                    break;
+                case AccessRow.Flash:
+                    _access.Flash = StepLevel(_access.Flash, delta, wrap);
+                    break;
+                case AccessRow.HudSize:
+                    _access.HudSize = wrap
+                        ? Cycle(_access.HudSize, delta, AccessibilitySettings.HudSizes.Length)
+                        : Mathf.Clamp(_access.HudSize + delta, 0, AccessibilitySettings.HudSizes.Length - 1);
+                    break;
+                case AccessRow.Prompts:
+                    _access.Prompts = (PromptDevice)Cycle((int)_access.Prompts, delta, 3);
+                    break;
+            }
+            if (!quiet)
+            {
+                UiSounds.Find().Play(SoundId.UiMove);
+            }
+            _access.Save();
+            RefreshAccess();
+        }
+
+        private static int Cycle(int value, int delta, int count)
+        {
+            return ((value + delta) % count + count) % count;
+        }
+
+        private static int StepLevel(int level, int delta, bool wrap)
+        {
+            int count = AccessibilitySettings.MaxLevel + 1;
+            return wrap ? Cycle(level, delta, count) : Mathf.Clamp(level + delta, 0, AccessibilitySettings.MaxLevel);
+        }
+
+        private void ResetAccessSettings()
+        {
+            _access = new AccessibilitySettings();
+            _access.Save();
+            RefreshAccess();
+            SetPrompt(Loc.T("ACCESSIBILITY SETTINGS RESET", "ACCESSIBILITY の設定を元に戻しました"));
+        }
+
+        private void RefreshAccess()
+        {
+            if (_access == null)
+            {
+                return;
+            }
+            _accessValues[(int)AccessRow.ColorVision].text = ColorVisionLabel(_access.ColorVision);
+            _accessValues[(int)AccessRow.Shake].text = $"{_access.Shake * 100 / AccessibilitySettings.MaxLevel}%";
+            _accessValues[(int)AccessRow.Flash].text = $"{_access.Flash * 100 / AccessibilitySettings.MaxLevel}%";
+            _accessValues[(int)AccessRow.HudSize].text = $"{Mathf.RoundToInt(_access.HudScale * 100f)}%";
+            _accessValues[(int)AccessRow.Prompts].text = PromptLabel(_access.Prompts);
+        }
+
+        /// <summary>COLOR VISION の値の文字。</summary>
+        public static string ColorVisionLabel(ColorVisionMode mode)
+        {
+            return mode == ColorVisionMode.RedGreen ? "RED-GREEN" : mode == ColorVisionMode.BlueYellow ? "BLUE-YELLOW" : "OFF";
+        }
+
+        /// <summary>BUTTON PROMPTS の値の文字。</summary>
+        public static string PromptLabel(PromptDevice device)
+        {
+            return device == PromptDevice.Keyboard ? "KEYBOARD" : device == PromptDevice.Gamepad ? "GAMEPAD" : "AUTO";
         }
 
         private static int StepVolume(int volume, int delta, bool wrap)

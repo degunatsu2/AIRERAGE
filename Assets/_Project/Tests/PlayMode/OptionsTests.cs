@@ -12,6 +12,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Airerage.PlayMode.Tests
 {
@@ -30,6 +31,7 @@ namespace Airerage.PlayMode.Tests
         {
             GameSettings.DeleteSaved();
             ItemSettings.DeleteSaved();
+            AccessibilitySettings.DeleteSaved();
             _savedBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
             _savedBackground = InputSystem.settings.backgroundBehavior;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
@@ -41,6 +43,8 @@ namespace Airerage.PlayMode.Tests
         {
             GameSettings.DeleteSaved();
             ItemSettings.DeleteSaved();
+            AccessibilitySettings.DeleteSaved();
+            InputPrompts.LastUsed = PromptDevice.Keyboard;
             AudioListener.volume = 1f;
             InputSystem.settings.editorInputBehaviorInPlayMode = _savedBehavior;
             InputSystem.settings.backgroundBehavior = _savedBackground;
@@ -100,6 +104,68 @@ namespace Airerage.PlayMode.Tests
             Assert.That(audio.BgmVolume, Is.EqualTo(0.3f * 0.5f).Within(1e-3f), "試合の BGM に音量が効かない");
         }
 
+        // 遊びやすさ（docs/23 6.4。A-5・A-6・A-7・U-8）: GENERAL の左の ACCESSIBILITY のページで、色覚・揺れ・光・表示の大きさ・操作の説明の
+        // 機器が左右で変わってすぐ保存され、描く処理が読む AccessibilitySettings.Current にも当たる。操作の説明（右下）は選んだ機器のキーだけになる。
+        // RESET ACCESSIBILITY で初めの値に戻る。
+        [UnityTest]
+        public IEnumerator Accessibility_RowsAreSaved_AndPromptsFollowTheDevice()
+        {
+            MenuScreens menu = null;
+            yield return OpenOptions(m => menu = m);
+            OptionsScreen options = menu.OptionsScreen;
+            Move(options.Page.gameObject, MoveDirection.Left);
+            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Access), "左で ACCESSIBILITY のページにならない");
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.ColorVision), Is.EqualTo("OFF"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.Shake), Is.EqualTo("100%"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.HudSize), Is.EqualTo("100%"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.Prompts), Is.EqualTo("AUTO"));
+
+            Move(options.AccessRowOption(OptionsScreen.AccessRow.ColorVision).gameObject, MoveDirection.Right);
+            for (int i = 0; i < 4; i++)
+            {
+                Move(options.AccessRowOption(OptionsScreen.AccessRow.Shake).gameObject, MoveDirection.Left);
+            }
+            Move(options.AccessRowOption(OptionsScreen.AccessRow.Flash).gameObject, MoveDirection.Left);
+            Move(options.AccessRowOption(OptionsScreen.AccessRow.HudSize).gameObject, MoveDirection.Right);
+            Move(options.AccessRowOption(OptionsScreen.AccessRow.HudSize).gameObject, MoveDirection.Right);
+            Move(options.AccessRowOption(OptionsScreen.AccessRow.Prompts).gameObject, MoveDirection.Right);
+            Move(options.AccessRowOption(OptionsScreen.AccessRow.Prompts).gameObject, MoveDirection.Right);
+            yield return null;
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.ColorVision), Is.EqualTo("RED-GREEN"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.Shake), Is.EqualTo("60%"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.Flash), Is.EqualTo("90%"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.HudSize), Is.EqualTo("130%"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.Prompts), Is.EqualTo("GAMEPAD"));
+
+            AccessibilitySettings saved = AccessibilitySettings.Load();
+            Assert.That(saved.ColorVision, Is.EqualTo(ColorVisionMode.RedGreen), "色覚が保存されない");
+            Assert.That(saved.Shake, Is.EqualTo(6), "揺れが保存されない");
+            Assert.That(saved.Flash, Is.EqualTo(9), "光が保存されない");
+            Assert.That(saved.HudScale, Is.EqualTo(1.3f).Within(1e-4f), "表示の大きさが保存されない");
+            Assert.That(saved.Prompts, Is.EqualTo(PromptDevice.Gamepad), "操作の説明の機器が保存されない");
+            Assert.That(AccessibilitySettings.Current.HudScale, Is.EqualTo(1.3f).Within(1e-4f), "描く処理が読む値に当たらない");
+            Assert.That(InputPrompts.Active, Is.EqualTo(PromptDevice.Gamepad));
+
+            // 右下の操作の説明は、ゲームパッドのボタンだけ（LocalizedText が次のフレームで入れ直す）。
+            yield return null;
+            Text hint = null;
+            foreach (LocalizedText localized in options.GetComponentsInChildren<LocalizedText>(true))
+            {
+                if (localized.DevicePrompts && localized.gameObject.activeInHierarchy)
+                {
+                    hint = localized.GetComponent<Text>();
+                }
+            }
+            Assert.That(hint, Is.Not.Null, "オプションの操作の説明が機器に合わせる文になっていない");
+            Assert.That(hint.text, Does.Not.Contain("Enter"), $"ゲームパッドなのにキーボードのキーが出ている: {hint.text}");
+
+            options.ResetAccess.Button.onClick.Invoke();
+            yield return null;
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.ColorVision), Is.EqualTo("OFF"), "RESET で戻らない");
+            Assert.That(AccessibilitySettings.Current.HudScale, Is.EqualTo(1f), "RESET が描く処理の値に当たらない");
+            Assert.That(AccessibilitySettings.Load().Prompts, Is.EqualTo(PromptDevice.Auto));
+        }
+
         // アイテムのモード（docs/20_item_plan.md）: ITEMS のページで値が変わって保存され、START ITEMS で選んだアイテムの左に Z・X・C、
         // 上限まで、もう一度で外れ、カーソルで効果のポップアップ。DROP ITEMS でチェックを外せ、すべて外すと閉じられない。閉じると ITEMS へ戻る。
         [UnityTest]
@@ -108,8 +174,11 @@ namespace Airerage.PlayMode.Tests
             MenuScreens menu = null;
             yield return OpenOptions(m => menu = m);
             OptionsScreen options = menu.OptionsScreen;
+            // GENERAL の左は ACCESSIBILITY（いちばん後ろのページ）、その左が ITEMS。
             Move(options.Page.gameObject, MoveDirection.Left);
-            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Items), "左で ITEMS のページにならない");
+            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Access), "左で ACCESSIBILITY のページにならない");
+            Move(options.Page.gameObject, MoveDirection.Left);
+            Assert.That(options.CurrentPage, Is.EqualTo(OptionsScreen.PageKind.Items), "もう一度の左で ITEMS のページにならない");
             Move(options.ItemRowOption(OptionsScreen.ItemRow.Mode).gameObject, MoveDirection.Right);
             Move(options.ItemRowOption(OptionsScreen.ItemRow.Mode).gameObject, MoveDirection.Right);
             Move(options.ItemRowOption(OptionsScreen.ItemRow.StartCount).gameObject, MoveDirection.Left);

@@ -1,3 +1,4 @@
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -460,7 +461,7 @@ namespace Airerage.Runtime.Presentation
             if (_screenFlash > 0f && progress < 0.2f)
             {
                 Color flash = _rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time * 3f, 1f), 0.3f, 1f) : _color;
-                flash.a = _screenFlash * (1f - progress / 0.2f);
+                flash.a = _screenFlash * AccessibilitySettings.Current.Flash01 * (1f - progress / 0.2f);
                 Color before = GUI.color;
                 GUI.color = flash;
                 GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);

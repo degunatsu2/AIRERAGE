@@ -1105,7 +1105,7 @@ namespace Airerage.Net
                 foreach (int p in playerSlots)
                 {
                     LayoutSlot(p, _slotContent, new Vector2(0f, y), new Vector2(RowWidth, RowHeight), false);
-                    StyleSlot(session, roster[p], p, p < _colors.Length ? _colors[p] : Color.white, compact: false);
+                    StyleSlot(session, roster[p], p, p < _colors.Length ? Airerage.Runtime.Presentation.TeamColors.Player(p, _colors[p]) : Color.white, compact: false);
                     y -= RowHeight + RowGap;
                 }
                 for (int i = 0; i < emptySlots.Count && playerSlots.Count + i < OnlineSession.MaxFreeForAllPlayers; i++)

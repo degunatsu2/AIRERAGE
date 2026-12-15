@@ -8,7 +8,7 @@ namespace Airerage.Editor
 {
     /// <summary>
     /// オプションの画面（OptionsScreen。docs/15 T6-9）を作る。左に縦に並んだ斜めの札（メインメニューと同じ形）。いちばん上で
-    /// ページ（GENERAL ／ CONTROLS ／ ITEMS）を切り替え、いちばん下に BACK。CONTROLS は操作ごとに、キーボードとゲームパッドの 2 つの札
+    /// ページ（GENERAL ／ CONTROLS ／ ITEMS ／ ACCESSIBILITY）を切り替え、いちばん下に BACK。CONTROLS は操作ごとに、キーボードとゲームパッドの 2 つの札
     /// （アイテムの 4 つを足して 11 の操作。行を詰めた。2026-11-05）。ITEMS はアイテムのモードの項目（docs/20_item_plan.md）。
     /// </summary>
     internal static class OptionsUiBuilder
@@ -32,6 +32,9 @@ namespace Airerage.Editor
         private const float ControlsViewHeight = 548f;
 
         private static readonly string[] ItemLabels = { "ITEM MODE", "START ITEM COUNT", "DROP RATE" };
+
+        // ACCESSIBILITY の項目（OptionsScreen.AccessRow の順。docs/23 T10-4）。
+        private static readonly string[] AccessLabels = { "COLOR VISION", "SCREEN SHAKE", "FLASH", "HUD SIZE", "BUTTON PROMPTS" };
 
         public static OptionsScreen Create(Transform canvas, InputActionAsset inputActions)
         {
@@ -122,6 +125,34 @@ namespace Airerage.Editor
                 new Vector2(Left, -235f - (ItemLabels.Length + 1) * GeneralStep - 8f), new Vector2(Width, RowHeight));
             itemsPage.gameObject.SetActive(false);
 
+            // ACCESSIBILITY: 色覚の補正・画面の揺れ・光の点滅・試合の表示の大きさ・操作の説明の機器（docs/23 T10-4）。
+            RectTransform accessPage = MenuUiBuilder.CreateFull(panel, "Accessibility");
+            var accessRows = new Object[AccessLabels.Length];
+            var accessValues = new Object[AccessLabels.Length];
+            for (int i = 0; i < AccessLabels.Length; i++)
+            {
+                MenuOption row = MenuUiBuilder.CreateMenuItem(accessPage, AccessLabels[i].Replace(" ", string.Empty), AccessLabels[i], anchor,
+                    new Vector2(Left, -235f - i * GeneralStep), new Vector2(Width, RowHeight));
+                row.gameObject.AddComponent<OptionStepper>();
+                accessRows[i] = row;
+                accessValues[i] = Value(row, string.Empty);
+            }
+            MenuOption resetAccess = MenuUiBuilder.CreateMenuItem(accessPage, "ResetAccessibility", "RESET ACCESSIBILITY", anchor,
+                new Vector2(Left, -235f - AccessLabels.Length * GeneralStep - 8f), new Vector2(Width, RowHeight));
+            // 項目の意味（白い背景の上の小さな説明。墨色）。
+            Text accessNote = MenuUiBuilder.CreateText(accessPage, "AccessNote",
+                "COLOR VISION swaps player and team colors for easier telling apart. SCREEN SHAKE and FLASH lower shaking and bright flashes. "
+                + "HUD SIZE enlarges the match display. BUTTON PROMPTS follows the device you last used (AUTO).",
+                20, FontStyle.Normal, TextAnchor.UpperLeft, anchor, new Vector2(Left + 10f, -235f - (AccessLabels.Length + 1) * GeneralStep - 4f),
+                new Vector2(Width - 20f, 96f), MenuUiBuilder.InkSoft, false);
+            accessNote.horizontalOverflow = HorizontalWrapMode.Wrap;
+            // 句読点を行の頭に置かずに折り返す（LineBreakText。日本語の文）。
+            accessNote.gameObject.AddComponent<LineBreakText>();
+            MenuUiBuilder.Localize(accessNote,
+                "COLOR VISION は人とチームの色を見分けやすい色に入れ替えます。SCREEN SHAKE と FLASH は画面の揺れと強い光を弱めます。"
+                + "HUD SIZE は試合中の表示を大きくします。BUTTON PROMPTS の AUTO は、最後に触った機器のボタンで操作の説明を出します。");
+            accessPage.gameObject.SetActive(false);
+
             MenuOption back = MenuUiBuilder.CreateMenuItem(panel, "Back", "BACK", anchor, new Vector2(Left, -820f), new Vector2(Width, RowHeight));
             Text prompt = MenuUiBuilder.CreateText(panel, "Prompt", string.Empty, 28, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0f), new Vector2(90f, 125f), new Vector2(1100f, 44f), AccentTint.OnWhite(MenuUiBuilder.OptionsAccent), false);
@@ -145,6 +176,10 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_itemValues", itemValues);
             SandboxWireSceneBuilder.SetReference(screen, "_startItems", startItems);
             SandboxWireSceneBuilder.SetReference(screen, "_dropItems", dropItems);
+            SandboxWireSceneBuilder.SetReference(screen, "_accessPage", accessPage.gameObject);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_accessRows", accessRows);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_accessValues", accessValues);
+            SandboxWireSceneBuilder.SetReference(screen, "_resetAccess", resetAccess);
             SandboxWireSceneBuilder.SetReference(screen, "_back", back);
             SandboxWireSceneBuilder.SetReference(screen, "_prompt", prompt);
             panel.gameObject.SetActive(false);

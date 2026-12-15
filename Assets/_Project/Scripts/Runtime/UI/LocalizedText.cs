@@ -8,12 +8,16 @@ namespace Airerage.Runtime.UI
     /// 英語と日本語の 2 つの文を持つ説明の文字（操作の説明など。シーンのビルダーが置く）。オプションの LANGUAGE に合わせて出し、
     /// 日本語のときは日本語の字体（M PLUS 1）にする（2026-11-03 のユーザーの要望: 日本語の設定では、すべての画面の説明書きを日本語に。
     /// ボタンや見出しの英語の表記はそのまま）。オプションで言語を変えたら、次のフレームで入れ替わる。
+    /// 操作の説明（DevicePrompts）は「キー ／ ボタン」の組を、最後に触った機器の方だけにする（U-8。InputPrompts。docs/23 T10-4）。
+    /// LineBreakText が付いていれば、句読点を行の頭に置かずに折り返す。
     /// </summary>
     [RequireComponent(typeof(Text))]
     public sealed class LocalizedText : MonoBehaviour
     {
         [SerializeField] private string _english = string.Empty;
         [SerializeField] private string _japanese = string.Empty;
+        [Tooltip("操作の説明か（「キー ／ ボタン」の組を、最後に触った機器の方だけにする。U-8）")]
+        [SerializeField] private bool _devicePrompts;
 
         private Text _text;
         private int _shown = -1;
@@ -23,6 +27,17 @@ namespace Airerage.Runtime.UI
 
         /// <summary>日本語の文。</summary>
         public string Japanese => _japanese;
+
+        /// <summary>操作の説明か（U-8）。</summary>
+        public bool DevicePrompts
+        {
+            get => _devicePrompts;
+            set
+            {
+                _devicePrompts = value;
+                _shown = -1;
+            }
+        }
 
         /// <summary>text に英語 en と日本語 ja を持たせる（LocalizedText がなければ付ける）。</summary>
         public static LocalizedText Attach(Text text, string en, string ja)
@@ -41,13 +56,37 @@ namespace Airerage.Runtime.UI
         /// </summary>
         public static void Show(Text text, string en, string ja)
         {
+            Show(text, en, ja, false);
+        }
+
+        /// <summary>操作の説明を、今の言語と今の機器（U-8。「キー ／ ボタン」の組を片方に）で text に出す。</summary>
+        public static void ShowPrompt(Text text, string en, string ja)
+        {
+            Show(text, en, ja, true);
+        }
+
+        private static void Show(Text text, string en, string ja, bool prompts)
+        {
             if (text == null)
             {
                 return;
             }
             bool japanese = Loc.Japanese;
             text.font = GameFonts.Switch(text.font, japanese);
-            text.text = japanese ? ja ?? string.Empty : en ?? string.Empty;
+            string value = japanese ? ja ?? string.Empty : en ?? string.Empty;
+            if (prompts)
+            {
+                value = InputPrompts.Resolve(value);
+            }
+            LineBreakText wrapper = text.GetComponent<LineBreakText>();
+            if (wrapper != null)
+            {
+                wrapper.Set(value);
+            }
+            else
+            {
+                text.text = value;
+            }
         }
 
         /// <summary>文を変えて、すぐに出し直す。</summary>
@@ -76,13 +115,14 @@ namespace Airerage.Runtime.UI
             {
                 _text = GetComponent<Text>();
             }
-            int language = Loc.Japanese ? 1 : 0;
-            if (language == _shown || _text == null)
+            // 言語と（操作の説明なら）機器が変わったときだけ出し直す。
+            int shown = (Loc.Japanese ? 1 : 0) + (_devicePrompts && Application.isPlaying ? 2 * (int)InputPrompts.Active : 0);
+            if (shown == _shown || _text == null)
             {
                 return;
             }
-            _shown = language;
-            Show(_text, _english, _japanese);
+            _shown = shown;
+            Show(_text, _english, _japanese, _devicePrompts && Application.isPlaying);
         }
     }
 }

@@ -218,6 +218,59 @@ flowchart TD
 - テスト: `ProfileStoreTests`（7 件。ファイルがなければ新しく・保存して読み直す・切れたファイルは残して前の版から・どれも読めなければ新しく・
   新しい版のファイルは上書きしない・手で書き換えた値を正す・ポイントの規則）。
 
+### 6.4 T10-4 色覚・揺れと光・表示の大きさ・操作の説明の機器（2026-12-15）
+
+- 調べたこと（出典は 7 章）:
+  - **色覚**: IGDA の GA-SIG は「画面全体に色のフィルターを掛ける色覚モードは作らない」を勧める（全部の色がずれてほかの人と同じ物が見えなくなり、
+    色覚の型と重さが人ごとに違うので合わない）。代わりに、見分けに使う色（人・チーム・良い ／ 悪い）だけを見分けやすい組に入れ替え、色だけで
+    伝えない（形・文字・位置を添える。Game Accessibility Guidelines）。Baldur's Gate 3 のフィルターの不評（PC Gamer）も同じ指摘。
+  - **揺れと光**: Xbox Accessibility Guidelines の 117（画面の揺れ・ぼかしを弱める・切る設定）と 118（光過敏の発作。強い点滅を減らす）。
+  - **文字と表示の大きさ**: XAG 101（文字を大きくできる。目安は 200% まで）。この作品の試合の表示は OnGUI の画素で描いているので、表示の部品ごとに
+    画面の端を軸に大きくする（文字だけを大きくすると札からはみ出す）。
+  - **操作の説明の機器**: Android と ChromeOS のゲームコントローラーの指針（最後に触った機器に合わせて、設定を開かずにすぐ説明を切り替える）、
+    マルチプラットフォームの UI の記事（入力の種類ごとに説明を出し分ける）。スティックを倒しただけでは切り替えない（ちらつかないように、ボタンを押したとき）。
+- **`AccessibilitySettings`**（`Runtime/Settings`）: COLOR VISION（OFF ／ RED-GREEN ／ BLUE-YELLOW）、SCREEN SHAKE と FLASH（0〜100% を 10% ずつ）、
+  HUD SIZE（100・115・130・150%）、BUTTON PROMPTS（AUTO ／ KEYBOARD ／ GAMEPAD）。PlayerPrefs に保存（`Options.ColorVision` など）。描く処理は
+  毎フレーム読むので `Current` に読んだ値を持つ。**どれも見た目だけ**（シミュレーション・入力・試合の結果に関わらない。ネットワーク対戦でも人ごとに
+  違ってよい）。初めの値は今までと同じ見え方。
+- **オプションの ACCESSIBILITY のページ**（`OptionsScreen.PageKind.Access`。PAGE の左右の 4 ページ目。GENERAL の左）: 5 つの項目と RESET ACCESSIBILITY、
+  下に項目の意味の説明（日本語 ／ 英語）。
+- **A-5 色覚** `ColorVisionPalette`（`Runtime/Presentation`）: 人の 8 色・チームの 4 色・キルログの 2 色（撃破した人 ／ された人）を、型ごとの組に入れ替える。
+  色は、色覚のシミュレーション（Machado ほか 2009、重さ 1.0）の下の CIEDE2000 の色差の最小が大きくなるように選んだ（色差が 10 くらいから見分けやすい）。
+
+  | 組 | 今の色の色差の最小 | 補正の色の色差の最小 |
+  |---|---|---|
+  | 人 8 色（RED-GREEN） | 1 型 0.1・2 型 3.7 | 1 型 16.8・2 型 17.2（普通の見え方 16.6） |
+  | 人 8 色（BLUE-YELLOW） | 3 型 8.5 | 3 型 20.3 |
+  | チーム 4 色（RED-GREEN） | 1 型 5.9・2 型 11.3 | 1 型 25.2・2 型 28.5 |
+  | チーム 4 色（BLUE-YELLOW） | 3 型 19.7 | 3 型 35.0 |
+  | キルログ（RED-GREEN） | 2 型 15.5 | 2 型 58.0（緑と赤 → 空色と橙） |
+
+  - 人の色は `TeamColors.Player`、チームの色は `TeamColors.Of` を通すので、右上の札・頭上の札・誘導の札・照準・キャラクター選択の印・待機所の名前の色に
+    まとめて効く。チームの名前（RED・BLUE…）はそのまま（色の名前を文字でも出しているので、色だけに頼らない）。
+  - キャラクターの 3D の体の材質の色は、シーンを作るときに焼いた色のまま（V-13 でキャラクターのモデルを作るときに、同じ組を使う）。
+- **A-6 揺れと光**: SCREEN SHAKE は FATAL の空気の波の揺れ・押し・色収差（`ScreenShockwaves.Submit`）に掛ける（ほかに画面を揺らす処理はない）。
+  FLASH は全画面の白い光（`BurstEffectView`・始まりの演出の白い光 `MatchHud`）、爆発の閃光（`LayeredExplosionView`）、コイルガンの閃光
+  （`CoilDischargeView`）、落雷の空の光（`LightningStrikeView`。稲妻の線はそのまま）、空気の波の縁の光、必殺技の暗転（0% でも 55% は暗くする。
+  必殺技の名前の文字は薄くしない。`SuperFlashHud`）に掛ける。
+- **A-7 表示の大きさ** `HudScale`（`Runtime/Presentation`）: OnGUI の初めに `GUIUtility.ScaleAroundPivot` で、部品ごとの画面の端を軸に大きくする。
+  右上の札（右上の角）、下の技の札（下の真ん中。ローカル対戦は自分の場所に収まる大きさまで）、タイマーとお知らせの札（上の真ん中。お知らせは
+  大きくした中で見えている幅で並べ直すので、タイマーの右・右の札の左に収まる）、コンボ（左上）、トレーニングの表示（右下）。キャラクターと重なったら
+  透かす処理（`HudOcclusion`）へは、大きくした後の画面の四角を渡す（`HudScale.ToScreen`）。始まりの演出・結果の画面・頭上の小さな表示は大きくしない。
+- **U-8 操作の説明の機器** `InputPrompts`（`Runtime/UI`）: 最後にボタンを押した機器（`InputSystem.onAnyButtonPress`）を覚えて、操作の説明の
+  「キー ／ ボタン」の組（「Enter ／ A: 決定」）を、その機器の方だけにする（キーボード「Enter: 決定」、ゲームパッド「A: 決定」）。
+  - 左がキーボードのキーの名前、右がゲームパッドのボタンの名前（A・B・X・Y・LB・RB・LT・RT・START・SELECT など）の組だけを入れ替える
+    （「個人戦 ／ チーム対戦」「ALL / TEAM」は変えない）。
+  - 当てた所: 各画面の右下の操作の説明（`MenuUiBuilder.CreateHint`。`LocalizedText.DevicePrompts`）、一時停止の説明、キャラクター選択の説明
+    （ローカル対戦は人ごとに機器が違うので組のまま）と F1 の技の説明を閉じる文、観戦の説明、下の技の札のキー（Q ／ LT。ローカル対戦は組のまま）。
+  - キーの割り当てを変えた後の名前には、まだ合わせていない（技の札は Q・E・R ／ LT・RT・Y の決まった名前。残り）。
+- 版の指紋（T10-1）に入らない `Runtime/Settings`・`Runtime/Presentation`・`Runtime/UI` と、指紋に入る `Net/OnlineRunner`・`Net/OnlineMenu`・
+  `Runtime/Simulation/LocalMatchRunner`（人の色を `TeamColors.Player` に通しただけ）を変えたので、この版から版の指紋が変わる（前の版とはつながらない）。
+- 近道: 試合のシーンとメニューだけを作り直す `FlowSceneBuilder.BuildMatchesAndMenu`（ステージは作らない）。
+- テスト: `AccessibilityTests`（EditMode。初めの値は今までどおり、保存と範囲の外の値、組の入れ替え 7 例、設定が最後の機器より優先、
+  補正の色の色差の最小〈Python と同じ式を C# で〉、今の色が 2 型で見分けにくいこと）、`OptionsTests.Accessibility_RowsAreSaved_AndPromptsFollowTheDevice`
+  （PlayMode。ページの値の変更・保存・描く処理の値・右下の説明がゲームパッドのボタンだけになる・RESET）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -228,6 +281,17 @@ flowchart TD
 - [【Unity】「セーブが消えた」を防ぐ: 安全な書き込み・バックアップ・バージョン移行（uhiyama-lab）](https://uhiyama-lab.com/ja/notes/unity/unity-save-data-versioning-migration/)
 - [How to prevent save file corruption bugs in your game（Bugnet）](https://bugnet.io/blog/how-to-prevent-save-file-corruption-bugs-in-your-game)
 - [Testing Game Save Systems: Corruption, Migration, and Edge Cases（HelpMeTest）](https://helpmetest.com/blog/game-save-system-testing/)
+- [Do not implement colorblind filters（IGDA GA-SIG）](https://igda-gasig.org/how/platform-level-accessibility-recommendations/do-not-implement-colorblind-filters/)
+- [Ensure no essential information is conveyed by a fixed colour alone（Game Accessibility Guidelines）](https://gameaccessibilityguidelines.com/ensure-no-essential-information-is-conveyed-by-a-fixed-colour-alone/)
+- [Baldur's Gate 3's color filters are a sore reminder…（PC Gamer）](https://www.pcgamer.com/baldurs-gate-3s-color-filters-are-a-sore-reminder-that-most-color-blind-accessibility-options-are-still-a-total-mess-in-games/)
+- [色覚の型のシミュレーションと評価（GRID 2022 の論文。Machado ほかの行列と色差の評価）](https://www.grid.uns.ac.rs/symposium/download/2022/30.pdf)
+- [Xbox Accessibility Guideline 117: Visual distractions and motion settings](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117)
+- [Xbox Accessibility Guideline 118: Photosensitivity](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118)
+- [Xbox Accessibility Guideline 101: Text display](https://devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/101)
+- [Essential design considerations for game controllers（Android Developers）](https://developer.android.com/games/sdk/game-controller/essential-design-considerations)
+- [Handling input changes（ChromeOS.dev）](https://chromeos.dev/en/games/handling-input-changes)
+- [Secretly console-first: a better approach to multi-platform game UI design（Game Developer）](https://www.gamedeveloper.com/design/secretly-console-first-a-better-approach-to-multi-platform-game-ui-design)
+- [Input prompts（Inglo Games）](https://inglo-games.github.io/2025/06/03/input-prompts.html)
 
 ## 8. 確認の手順
 
@@ -244,3 +308,19 @@ flowchart TD
 1. メインメニューの SINGLE を決定すると、今までどおりキャラクター選択（シングルモード）へ進むか。NETWORK を決定すると、今までどおり参加コード・
    LAN の画面へ進むか（下のページは、項目が 2 つ以上になってから出る。今は項目が 1 つずつ）。
 2. タイムアタック（T10-8）を作った後で: SINGLE の下のページが白い背景と斜めの札で出て、戻るとメインメニューの SINGLE に戻るか。
+
+### 8.3 プロフィールの保存（T10-3）
+
+- 画面で確かめる所はまだない（タイムアタックの記録・戦績・ショップを作ったときに、その確認の手順に入れる）。
+
+### 8.4 色覚・揺れと光・表示の大きさ・操作の説明の機器（T10-4）
+
+1. オプションの PAGE で左を押すと ACCESSIBILITY のページになり、5 つの項目が左右（とクリックの < >）で変わるか。下の説明が読めて、枠からはみ出さないか。
+2. COLOR VISION を RED-GREEN にして試合（ローカル対戦の 4 人か CPU 3 体）に入ると、右上の札・頭上の札・誘導の札の人の色が入れ替わるか。
+   チーム対戦ではチームの色が入れ替わるか。キルログの名前の色が空色と橙になるか。OFF で元の色に戻るか。
+3. SCREEN SHAKE を 0% にして FATAL を当てると、画面の揺れと歪みが出ないか。FLASH を 0% にすると、始まりの白い光・爆発の閃光・落雷の空の光が
+   出ず、必殺技の暗転が軽くなるか（必殺技の名前の文字は読めるか）。
+4. HUD SIZE を 150% にして、右上の札・下の技の札・タイマーとお知らせ・コンボ・トレーニングの表示（F4）が大きくなり、画面からはみ出さないか。
+   お知らせの札がタイマーや右上の札と重ならないか。キャラクターと重なったときに透けるか。ローカル対戦（4 人）で技の札が隣の人の場所にはみ出さないか。
+5. BUTTON PROMPTS が AUTO のまま、ゲームパッドのボタンを押すと右下の操作の説明が「A: 決定」のようにゲームパッドだけになり、キーボードを押すと
+   「Enter: 決定」に戻るか（スティックを倒しただけでは変わらない）。トレーニングの下の技の札のキーも Q ／ LT が切り替わるか。

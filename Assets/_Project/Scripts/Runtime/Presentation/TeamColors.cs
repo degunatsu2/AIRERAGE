@@ -19,10 +19,16 @@ namespace Airerage.Runtime.Presentation
 
         private static readonly string[] Names = { "-", "RED", "BLUE", "GREEN", "YELLOW" };
 
-        /// <summary>チーム team の色（範囲の外とチームなしは灰色）。</summary>
+        /// <summary>チーム team の色（範囲の外とチームなしは灰色。色覚の補正（A-5）を入れる）。</summary>
         public static Color Of(int team)
         {
-            return team >= 0 && team < Colors.Length ? Colors[team] : Colors[0];
+            return team >= 1 && team < Colors.Length ? ColorVisionPalette.Team(team, Colors[team]) : Colors[0];
+        }
+
+        /// <summary>人 index（0 が 1P）の色 normal に、色覚の補正（A-5。docs/23 T10-4）を入れた色。</summary>
+        public static Color Player(int index, Color normal)
+        {
+            return ColorVisionPalette.Player(index, normal);
         }
 
         /// <summary>

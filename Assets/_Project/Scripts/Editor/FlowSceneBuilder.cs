@@ -104,6 +104,20 @@ namespace Airerage.Editor
             Debug.Log("FlowSceneBuilder: Menu を作った");
         }
 
+        /// <summary>
+        /// 試合のシーン（Match_Training・Match_Local・Match_Online）とメニュー（Menu）だけを作り直す（一時停止と結果の画面・試合の表示を
+        /// 直したときの近道。ステージは作らない。docs/23）。
+        /// </summary>
+        public static void BuildMatchesAndMenu()
+        {
+            ScreenEffectsSetup.EnsureShockwavePass();
+            BuildTraining();
+            BuildLocal();
+            BuildOnlineMatch();
+            BuildMenu();
+            Debug.Log("FlowSceneBuilder: Match_Training、Match_Local、Match_Online、Menu を作った");
+        }
+
         private static void BuildAthleticStage()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);

@@ -427,16 +427,19 @@ namespace Airerage.Runtime.Presentation
             float scale = warning ? 1f + 0.08f * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI)) : 1f;
             float remaining = phase == MatchPhase.Playing && _rules.DurationTicks > 0 ? (float)left / _rules.DurationTicks : phase == MatchPhase.Overtime ? 0f : -1f;
             TimerPlate.Timeline timeline = TimerPlate.TimelineOf(_rules, tick, _bankMoves);
+            // オプションの HUD SIZE で、上の真ん中を軸に大きくする（タイマーの右の告知 NoticeHud も同じ軸。HudScale。docs/23 6.4）。
+            Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));
             // キャラクターと重なったら、タイマーと流れのバーを透かす（HudOcclusion）。
             float wide = Mathf.Max(TimerPlate.Width, TimerPlate.TimelineWidth);
             var area = new Rect(Screen.width * 0.5f - wide * 0.5f, 0f, wide, TimerPlate.Height + 22f);
-            HudFade.Begin(_occlusion.AlphaFor(this, 0, area));
+            HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(area)));
             float bottom = _timerPlate.Draw(Screen.width * 0.5f, TimerLabel, TimerDigits, color, remaining, scale, timeline);
             HudFade.End();
             if (ChallengersText.Length > 0)
             {
                 Shadowed(new Rect(Screen.width * 0.5f - 300f, bottom + 4f, 600f, 30f), $"BANK = WIN:  {ChallengersText}", _small, new Color(1f, 0.85f, 0.4f));
             }
+            GUI.matrix = matrix;
         }
 
         // 始まる前の演出（基準の秒 t。MatchIntroTimeline）: シネマスコープの帯、上の帯のステージの名前、下の帯のプレイヤーの札、集中線、
@@ -522,7 +525,8 @@ namespace Airerage.Runtime.Presentation
             // 突進の終わりの白い光（帯が外れるのを隠す）。
             if (t >= MatchIntroTimeline.Flash)
             {
-                GUI.color = new Color(1f, 1f, 1f, 0.85f * (1f - Ease((t - MatchIntroTimeline.Flash) / 0.4f)));
+                // 光の点滅の強さ（A-6。docs/23 T10-4）。
+                GUI.color = new Color(1f, 1f, 1f, 0.85f * AccessibilitySettings.Current.Flash01 * (1f - Ease((t - MatchIntroTimeline.Flash) / 0.4f)));
                 GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
             }
             GUI.matrix = baseMatrix;

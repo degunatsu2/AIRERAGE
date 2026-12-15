@@ -191,8 +191,11 @@ namespace Airerage.Net
         IReadOnlyList<BankSpot> ISimulationFeed.BankSpots => Running ? _session.World.BankSpots : (IReadOnlyList<BankSpot>)Array.Empty<BankSpot>();
         // チーム対戦ならチームの色（T9-6）。
         Color ISimulationFeed.ColorOf(int index) => Running && index >= 0 && index < _session.World.CharacterCount
-            ? TeamColors.ForCharacter(_session.World.GetState(index), index < _playerColors.Length ? _playerColors[index] : Color.white)
-            : index < _playerColors.Length ? _playerColors[index] : Color.white;
+            ? TeamColors.ForCharacter(_session.World.GetState(index), PlayerColor(index))
+            : PlayerColor(index);
+
+        // 人 index の色（色覚の補正を入れる。A-5）。
+        private Color PlayerColor(int index) => index < _playerColors.Length ? TeamColors.Player(index, _playerColors[index]) : Color.white;
 
         /// <summary>ホストとして待ち受ける（port が 0 なら空いているポート）。失敗したら false で、理由を画面に出す。</summary>
         public bool StartHost(ushort port)
@@ -777,14 +780,14 @@ namespace Airerage.Net
             int viewed = ViewedPlayer;
             IReadOnlyList<string> names = _session.PlayerNames;
             string name = viewed < names.Count && !string.IsNullOrEmpty(names[viewed]) ? names[viewed] : $"P{viewed + 1}";
-            Color color = viewed < _playerColors.Length ? _playerColors[viewed] : Color.white;
+            Color color = PlayerColor(viewed);
             var rect = new Rect((Screen.width - 520f) * 0.5f, Screen.height - 96f, 520f, 30f);
             Color previous = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.55f);
             GUI.DrawTexture(new Rect(rect.x, rect.y - 4f, rect.width, rect.height + 26f), Texture2D.whiteTexture);
             GUI.color = previous;
             GuidePlate.DrawText(rect, Loc.T($"SPECTATING: {name}", $"観戦中: {name}"), _spectatorStyle, color);
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 24f, rect.width, 20f), Loc.T("< >  /  LB RB: SWITCH PLAYER", "← → ／ LB RB: 見る人を切り替え"), _spectatorStyle,
+            GuidePlate.DrawText(new Rect(rect.x, rect.y + 24f, rect.width, 20f), InputPrompts.Resolve(Loc.T("< >  /  LB RB: SWITCH PLAYER", "← → ／ LB RB: 見る人を切り替え")), _spectatorStyle,
                 new Color(1f, 1f, 1f, 0.7f));
         }
 
@@ -798,7 +801,7 @@ namespace Airerage.Net
             GUILayout.BeginArea(box, GUI.skin.box);
             GUILayout.Label(_session != null ? _session.Status : Loc.T("Disconnected", "接続が切れました"), _style);
             GUILayout.Label(Loc.T("The match ended because someone left.", "抜けた人がいたので、試合が終わりました"), _style);
-            if (GUILayout.Button(Loc.T("Back to menu (Esc / B)", "メニューへ戻る（Esc ／ B）"), GUILayout.Height(36f)))
+            if (GUILayout.Button(InputPrompts.Resolve(Loc.T("Back to menu (Esc / B)", "メニューへ戻る（Esc ／ B）")), GUILayout.Height(36f)))
             {
                 UiSounds.Find().Play(SoundId.UiConfirm);
                 Quit();
@@ -829,7 +832,7 @@ namespace Airerage.Net
                 ? $"Hosting on port {_session.Port}. Friends join with your address."
                 : "Connected. The host starts the match.";
             float y = _waitingRoom.Draw(new Vector2(box.x + padding, box.y + padding), _session.Roster, _session.LocalPlayer,
-                index => index < _playerColors.Length ? _playerColors[index] : Color.white, subtitle,
+                PlayerColor, subtitle,
                 character => CharacterAsset(character).DisplayName, character => CharacterAsset(character).Logo);
 
             // 自分のキャラクターの選択（◀ ▶ で一覧を回る。docs/13 T5-5）。

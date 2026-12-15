@@ -66,7 +66,11 @@ namespace Airerage.Runtime.Presentation
         private static readonly Color BuffColor = new Color(0.55f, 1f, 0.55f);
 
         private static readonly AttackSlot[] Slots = { AttackSlot.Special1, AttackSlot.Special2, AttackSlot.Super };
-        private static readonly string[] Keys = { "Q / LT", "E / RT", "R / Y" };
+        // 札の上のキーの名前（キーボード、ゲームパッド）。ローカル対戦は人ごとに機器が違うので両方、ほかは使っている機器の方だけ
+        // （オプションの BUTTON PROMPTS。InputPrompts。docs/23 6.4。U-8）。
+        private static readonly string[] KeyNames = { "Q", "E", "R" };
+        private static readonly string[] PadNames = { "LT", "RT", "Y" };
+        private static readonly string[] BothNames = { "Q / LT", "E / RT", "R / Y" };
         private static readonly Color Fill = new Color(0.03f, 0.05f, 0.09f, 0.82f);
         private static readonly Color Idle = new Color(0.45f, 0.5f, 0.6f, 0.9f);
         private static readonly Color SpecialColor = new Color(0.35f, 0.85f, 1f);
@@ -590,7 +594,7 @@ namespace Airerage.Runtime.Presentation
             // キャラクターと重なったら、札を透かす（HudOcclusion。名前とスタックのゲージを含めた範囲を、画面の座標で調べる）。
             float side = StackSpacing + StackWidth;
             var area = new Rect(x - side, y - above, total + side * 2f, SlotHeight + above);
-            HudFade.Begin(_occlusion.AlphaFor(this, 0, ToScreen(GUI.matrix, area)));
+            HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(area)));
             for (int i = 0; i < SlotCount; i++)
             {
                 DrawSlot(_slots[i], i, new Rect(x + i * (SlotWidth + SlotGap), y, SlotWidth, SlotHeight));
@@ -625,11 +629,13 @@ namespace Airerage.Runtime.Presentation
                 }
                 float width = Screen.width / (float)Mathf.Max(1, people);
                 center = width * (_player + 0.5f);
-                float scale = Mathf.Min(1f, width * 0.92f / (total + 2f * (StackSpacing + StackWidth)));
-                if (scale < 1f)
-                {
-                    GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), new Vector2(center, Screen.height));
-                }
+                // オプションの HUD SIZE で大きくする（自分の場所に収まらなければ収まる大きさまで。HudScale。docs/23 6.4）。
+                float fit = width * 0.92f / (total + 2f * (StackSpacing + StackWidth));
+                HudScale.Begin(new Vector2(center, Screen.height), Mathf.Min(HudScale.Factor, fit));
+            }
+            else
+            {
+                HudScale.Begin(new Vector2(center, Screen.height));
             }
             x = center - total * 0.5f;
             y = Screen.height - BottomMargin - SlotHeight;
@@ -706,14 +712,6 @@ namespace Airerage.Runtime.Presentation
             GUI.matrix = matrix;
         }
 
-        // GUI.matrix の下の四角を、画面の四角にする（拡大と移動だけ）。
-        private static Rect ToScreen(Matrix4x4 matrix, Rect rect)
-        {
-            Vector3 min = matrix.MultiplyPoint3x4(new Vector3(rect.xMin, rect.yMin, 0f));
-            Vector3 max = matrix.MultiplyPoint3x4(new Vector3(rect.xMax, rect.yMax, 0f));
-            return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
-        }
-
         private void DrawSlot(Slot slot, int index, Rect rect)
         {
             bool super = Slots[index] == AttackSlot.Super;
@@ -774,7 +772,8 @@ namespace Airerage.Runtime.Presentation
             }
             GUI.color = previous;
 
-            GuidePlate.DrawText(new Rect(rect.x + Slant + 6f, rect.y + 3f, rect.width - Slant - 10f, 16f), Keys[index], _key,
+            string keys = _player >= 0 ? BothNames[index] : InputPrompts.Pick(KeyNames[index], PadNames[index]);
+            GuidePlate.DrawText(new Rect(rect.x + Slant + 6f, rect.y + 3f, rect.width - Slant - 10f, 16f), keys, _key,
                 new Color(1f, 1f, 1f, 0.75f));
             // 詠唱中のゲージの帯の分だけ、真ん中の文字と下の文字を上げる。
             float lift = heist ? (HeistBarHeight + HeistBarGap) * 2f : 0f;

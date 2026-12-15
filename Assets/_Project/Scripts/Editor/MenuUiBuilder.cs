@@ -231,7 +231,16 @@ namespace Airerage.Editor
             CreateHintStrip(parent, HintStripHeight);
             Text hint = CreateText(parent, "Hint", english, 22, FontStyle.Bold, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-48f, 18f),
                 new Vector2(1760f, 40f), Color.white);
-            return Localize(hint, japanese);
+            return Prompt(Localize(hint, japanese));
+        }
+
+        /// <summary>
+        /// 操作の説明の文 text（LocalizedText が付いていること）を、最後に触った機器のキー ／ ボタンだけで出すようにする（U-8。docs/23 T10-4）。
+        /// </summary>
+        public static Text Prompt(Text text)
+        {
+            text.GetComponent<LocalizedText>().DevicePrompts = true;
+            return text;
         }
 
         /// <summary>操作の説明の後ろの黒い帯の高さ（ピクセル）。</summary>
@@ -639,9 +648,9 @@ namespace Airerage.Editor
                 option.SetRecede(true);
                 ApplyMainMenuEffects(option, MenuOption.RecedeAlpha);
             }
-            Localize(CreateText(panel, "Hint", "Esc / Start: close    Enter / A: OK", 20, FontStyle.Bold, TextAnchor.MiddleCenter,
+            Prompt(Localize(CreateText(panel, "Hint", "Esc / Start: close    Enter / A: OK", 20, FontStyle.Bold, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -190f), new Vector2(800f, 40f), new Color(1f, 1f, 1f, 0.7f)),
-                "Esc ／ Start: 閉じる　　Enter ／ A: 決定");
+                "Esc ／ Start: 閉じる　　Enter ／ A: 決定"));
             CreateClickSparks(panel);
 
             var pause = canvas.gameObject.AddComponent<PauseMenu>();

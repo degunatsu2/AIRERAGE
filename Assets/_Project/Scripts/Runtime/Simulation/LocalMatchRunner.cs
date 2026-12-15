@@ -169,7 +169,7 @@ namespace Airerage.Runtime.Simulation
         // チーム対戦ならチームの色（T9-6）。
         public Color ColorOf(int index)
         {
-            Color player = index >= 0 && index < _playerColors.Length ? _playerColors[index] : Color.white;
+            Color player = index >= 0 && index < _playerColors.Length ? TeamColors.Player(index, _playerColors[index]) : Color.white;
             return _world != null && index >= 0 && index < _world.CharacterCount ? TeamColors.ForCharacter(_world.GetState(index), player) : player;
         }
         public int CurrentTick => _world == null ? 0 : _world.Tick;

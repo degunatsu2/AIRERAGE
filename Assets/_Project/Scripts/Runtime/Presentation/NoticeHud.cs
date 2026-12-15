@@ -643,16 +643,21 @@ namespace Airerage.Runtime.Presentation
                 // アディショナルタイムは、タイマーの下に「BANK = WIN」の行がある（MatchHud）。
                 top += 34f;
             }
-            float scale = Place(_widths, _presences, Screen.width, top, _rects, out bool beside);
+            // オプションの HUD SIZE で、タイマーと同じ上の真ん中を軸に大きくする。並べるのは、大きくした中で見えている幅
+            // （右の表も同じ倍率なので、右の表の分の空きもそのまま合う。HudScale。docs/23 6.4）。
+            Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));
+            HudScale.VisibleSpan(Screen.width, HudScale.Factor, out float left, out float span);
+            float scale = Place(_widths, _presences, span, top, _rects, out bool beside);
             ChipsBesideTheTimer = beside;
-            Matrix4x4 matrix = GUI.matrix;
+            Matrix4x4 scaled = GUI.matrix;
             for (int k = 0; k < _rects.Count; k++)
             {
                 Chip chip = _chips[_chips.Count - 1 - k];
                 Rect rect = _rects[k];
-                GUI.matrix = matrix * Matrix4x4.TRS(new Vector3(rect.x, rect.y, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
+                rect.x += left;
+                GUI.matrix = scaled * Matrix4x4.TRS(new Vector3(rect.x, rect.y, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
                 // キャラクターと重なったら透かす（HudOcclusion。札ごとに、出した順の番号で覚える）。
-                HudFade.Begin(_occlusion.AlphaFor(this, chip.Serial, rect));
+                HudFade.Begin(_occlusion.AlphaFor(this, chip.Serial, HudScale.ToScreen(scaled, rect)));
                 DrawChip(chip, Extend(chip, now));
                 HudFade.End();
             }
@@ -747,7 +752,7 @@ namespace Airerage.Runtime.Presentation
             if (chip.Killer.Length > 0)
             {
                 float killer = _name.CalcSize(new GUIContent(chip.Killer)).x;
-                GuidePlate.DrawText(new Rect(x, 0f, killer + 4f, ChipHeight), chip.Killer, _name, KillerColor);
+                GuidePlate.DrawText(new Rect(x, 0f, killer + 4f, ChipHeight), chip.Killer, _name, ColorVisionPalette.Positive(KillerColor));
                 x += killer + KillGap * 0.5f;
             }
             GUI.DrawTexture(new Rect(x, mid - IconSize * 0.5f, IconSize, IconSize), _burstIcon);
@@ -755,7 +760,7 @@ namespace Airerage.Runtime.Presentation
             GUI.DrawTexture(new Rect(x, mid - ArrowSize * 0.5f, ArrowSize, ArrowSize), _arrowIcon);
             x += ArrowSize + KillGap;
             float victim = _name.CalcSize(new GUIContent(chip.Victim)).x;
-            GuidePlate.DrawText(new Rect(x, 0f, victim + 4f, ChipHeight), chip.Victim, _name, VictimColor);
+            GuidePlate.DrawText(new Rect(x, 0f, victim + 4f, ChipHeight), chip.Victim, _name, ColorVisionPalette.Negative(VictimColor));
             x += victim + KillGap * 0.5f;
             GUI.DrawTexture(new Rect(x, mid - IconSize * 0.5f, IconSize, IconSize), _fallenIcon);
         }

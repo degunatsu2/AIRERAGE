@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -261,8 +262,10 @@ namespace Airerage.Runtime.Presentation
                 float t = age / FlashSeconds;
                 float grow = 1f - (1f - Mathf.Min(1f, t * 3f)) * (1f - Mathf.Min(1f, t * 3f));
                 float fade = 1f - t * t;
-                Place(e.FlashRim, center, FlashZ + 0.02f, r * 2.9f * (0.6f + 0.4f * grow), 0f, WithAlpha(FlashBlue, FlashBlue.a * fade));
-                Place(e.FlashCore, center, FlashZ, r * 2.2f * (0.6f + 0.4f * grow), 0f, WithAlpha(FlashWhite, fade));
+                // 光の点滅の強さ（A-6。docs/23 T10-4）。
+                float flashFade = fade * AccessibilitySettings.Current.Flash01;
+                Place(e.FlashRim, center, FlashZ + 0.02f, r * 2.9f * (0.6f + 0.4f * grow), 0f, WithAlpha(FlashBlue, FlashBlue.a * flashFade));
+                Place(e.FlashCore, center, FlashZ, r * 2.2f * (0.6f + 0.4f * grow), 0f, WithAlpha(FlashWhite, flashFade));
                 float reach = Mathf.Min(1f, t * 4f);
                 for (int i = 0; i < Rays; i++)
                 {
