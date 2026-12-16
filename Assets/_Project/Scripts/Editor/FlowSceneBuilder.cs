@@ -4,6 +4,7 @@ using System.IO;
 using Airerage.Editor.Stages;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
+using Airerage.Runtime.DebugTools;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
@@ -173,7 +174,7 @@ namespace Airerage.Editor
                 dummyViews[i] = SandboxWireSceneBuilder.CreateCharacterView($"Dummy{i + 1}", dummyMaterial, Vector3.zero);
             }
             WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null, wireMaterial, attachedAnchorMaterial);
-            SandboxWireSceneBuilder.CreateFollowCamera(characterView.transform, inputActions);
+            CinemachineCamera follow = SandboxWireSceneBuilder.CreateFollowCamera(characterView.transform, inputActions);
             AimIndicatorView aimIndicator = SandboxWireSceneBuilder.CreateAimIndicator();
             Camera camera = Object.FindFirstObjectByType<Camera>();
             EnablePostProcessing(camera);
@@ -191,7 +192,8 @@ namespace Airerage.Editor
 
             SandboxWireSceneBuilder.CreateMissIndicator(runner, camera);
             GameAudio audio = SandboxWireSceneBuilder.CreateAudio(runner);
-            SandboxWireSceneBuilder.CreateDebugTools(runner, inputActions, audio);
+            DebugHud debugHud = SandboxWireSceneBuilder.CreateDebugTools(runner, inputActions, audio);
+            CreateTrainingTools(runner, follow, dummyViews, debugHud);
             SandboxWireSceneBuilder.CreateComboHud(runner);
             SandboxWireSceneBuilder.CreateSkillHud(runner, audio);
             SandboxWireSceneBuilder.CreateMatchHud(runner, audio);
@@ -205,6 +207,27 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
             MenuUiBuilder.CreatePauseMenu(runner, inputActions);
             Save(scene, TrainingScenePath);
+        }
+
+        // 練習場の機能（A-3。docs/23 T10-18）: 位置の保存と呼び出し・ダミーの行動の録画と再生・吹っ飛びの予測線・当たり判定（TrainingOverlay）。
+        // トレーニングだけに置く。
+        private static void CreateTrainingTools(SimulationRunner runner, CinemachineCamera follow, Object[] dummyViews, DebugHud hud)
+        {
+            var root = new GameObject("TrainingTools");
+            var overlay = root.AddComponent<TrainingOverlay>();
+            SandboxWireSceneBuilder.SetReference(overlay, "_source", runner);
+            SandboxWireSceneBuilder.SetReference(overlay, "_lineMaterial", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"));
+            var tools = root.AddComponent<TrainingTools>();
+            SandboxWireSceneBuilder.SetReference(tools, "_runner", runner);
+            SandboxWireSceneBuilder.SetReference(tools, "_followCamera", follow);
+            SandboxWireSceneBuilder.SetReference(tools, "_overlay", overlay);
+            SandboxWireSceneBuilder.SetReference(tools, "_hud", hud);
+            var targets = new Object[dummyViews.Length];
+            for (int i = 0; i < dummyViews.Length; i++)
+            {
+                targets[i] = ((Component)dummyViews[i]).transform;
+            }
+            SandboxWireSceneBuilder.SetReferenceArray(tools, "_dummyViews", targets);
         }
 
         // ローカル対戦の試合の仕組み（docs/15 T6-5）: 8 人分の表示（オンラインと同じ色。人は 4 人まで、残りは CPU。T9-6）、全員が入るカメラ、

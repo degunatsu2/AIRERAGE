@@ -72,6 +72,10 @@ namespace Airerage.Runtime.Simulation
         private bool _dummiesAttack;
         private int _dummyAttackTicks;
         private bool _inputBlocked;
+        private bool _toolInputHeld;
+        // A-3: 吹っ飛びの予測（PredictLaunch）の間、今の状態を預けておく所。
+        private readonly WorldSnapshot _predictSnapshot = new WorldSnapshot();
+        private SimInput[] _neutralInputs = new SimInput[0];
 
         /// <summary>操作するキャラクターの1ティックが終わるたびに、その状態を通知する（計測などのデバッグ機能用）。</summary>
         public event Action<CharacterState> PlayerTicked;
@@ -141,7 +145,7 @@ namespace Airerage.Runtime.Simulation
         bool ILocalItemMenu.TryGetItemMenu(int index, out LocalItemMenu menu)
         {
             menu = default;
-            if (_world == null || _input == null || index != _player || _inputBlocked || InputOverride != null)
+            if (_world == null || _input == null || index != _player || _inputBlocked || _toolInputHeld || InputOverride != null)
             {
                 return false;
             }
@@ -226,6 +230,35 @@ namespace Airerage.Runtime.Simulation
         /// 入力が尽きたら null に戻る。プレイヤーの入力は読み捨てる（再生の後に、押したボタンが残らないように）。
         /// </summary>
         public ITickInputSource InputOverride { get; set; }
+
+        /// <summary>
+        /// A-3（docs/23 T10-18）: 練習場の機能の操作の間（ゲームパッドの SELECT を押している間）、ゲームの入力を止める。一時停止の
+        /// InputBlocked とは別に持つ（SELECT を離しても、一時停止のメニューが開いていれば止めたまま）。
+        /// </summary>
+        public bool ToolInputHeld
+        {
+            get => _toolInputHeld;
+            set
+            {
+                if (_toolInputHeld && !value && !_inputBlocked)
+                {
+                    _input?.SuppressHeld();
+                }
+                _toolInputHeld = value;
+            }
+        }
+
+        /// <summary>
+        /// A-3（docs/23 T10-18）: ダミー index（0 から。-1 なら動かさない）を、この PC の入力で動かす（ダミーの行動の録画）。動かしている
+        /// 間、操作するキャラクターは何も押さず、照準のインジケーターも出さない。
+        /// </summary>
+        public int ControlledDummy { get; set; } = -1;
+
+        /// <summary>A-3: ダミーの入力を差し替える（ダミーの行動の再生）。null なら今までどおり（止まる・歩く・攻撃する）。</summary>
+        public IDummyInputSource DummyInputs { get; set; }
+
+        /// <summary>操作するキャラクターの番号（状態を読む口 ISimulationFeed の番号）。ダミー i は PlayerIndex + 1 + i。</summary>
+        public int PlayerIndex => _player;
 
         /// <summary>1ティックだけ進める（デバッグ用。一時停止中のコマ送り）。</summary>
         public void StepOnce()
@@ -338,7 +371,7 @@ namespace Airerage.Runtime.Simulation
 
         private void Update()
         {
-            if (!_inputBlocked)
+            if (!_inputBlocked && !_toolInputHeld)
             {
                 // メーデー（JUGGERNAUT の R）で場所を選んでいる間は、照準に場所を入れる。
                 _input.UpdateTargeting(_world.GetState(_player), _world.GetConfig(_player), _world.Bounds);
@@ -374,7 +407,9 @@ namespace Airerage.Runtime.Simulation
             {
                 _previousDummies[i] = GetDummyState(i);
             }
-            SimInput input = _input.ConsumeTick(_previous.Position);
+            int controlled = ControlledDummy >= 0 && ControlledDummy < _previousDummies.Length ? ControlledDummy : -1;
+            // ダミーを動かしている間は、照準をそのダミーから測る（マウスポインターの向き）。
+            SimInput input = _input.ConsumeTick(controlled >= 0 ? _previousDummies[controlled].Position : _previous.Position);
             if (InputOverride != null)
             {
                 if (InputOverride.TryGetNext(out SimInput overridden))
@@ -386,12 +421,23 @@ namespace Airerage.Runtime.Simulation
                     InputOverride = null;
                 }
             }
-            _inputs[0] = input;
+            _inputs[0] = controlled >= 0 ? default : input;
             LastInput = input;
             bool dummyAttack = _dummiesAttack && _dummyAttackTicks++ % DummyAttackIntervalTicks == 0;
             for (int i = 0; i < _previousDummies.Length; i++)
             {
-                _inputs[1 + i] = DummyInput(_previousDummies[i], dummyAttack);
+                if (i == controlled)
+                {
+                    _inputs[1 + i] = input;
+                }
+                else if (DummyInputs != null && DummyInputs.TryGetDummyInput(i, _previousDummies[i], out SimInput played))
+                {
+                    _inputs[1 + i] = played;
+                }
+                else
+                {
+                    _inputs[1 + i] = DummyInput(_previousDummies[i], dummyAttack);
+                }
             }
             _world.Step(_inputs);
             foreach (HitRecord hit in _world.LastHits)
@@ -452,7 +498,7 @@ namespace Airerage.Runtime.Simulation
                 WireShotPreview preview = WireTargeting.PredictShot(simOrigin, frame.Aim, current.Facing, wire, _world.Collision, frame.Reach);
                 // 結果の画面（試合が終わった後）では出さない。始まる前のカウントダウンでは出す（動き出しの計画を立てやすい）。
                 // 照準を技に使っている間（Q の構え・R の場所選び・長押しの矢印）も出さない。
-                bool hidden = current.Combat.InvisibleTicksLeft > 0 || _world.Phase == Airerage.Core.Match.MatchPhase.Finished
+                bool hidden = current.Combat.InvisibleTicksLeft > 0 || _world.Phase == Airerage.Core.Match.MatchPhase.Finished || ControlledDummy >= 0
                     || Airerage.Core.Skills.SkillRules.AimsWithCursor(current, _world.GetConfig(_player));
                 bool hasCursor = AimIndicatorView.TryGetCursor(InputOverride != null ? null : _input, shown, frame, origin, wire, out Vector3 cursor);
                 _aimIndicator.Render(origin, current.Wire, preview, wire.MaxLength, hidden, hasCursor, cursor);
@@ -468,6 +514,87 @@ namespace Airerage.Runtime.Simulation
                 return SimInput.FromAxes(toPlayer, 0f, InputButtons.Attack);
             }
             return DummiesWalk ? SimInput.FromAxes(dummy.Facing, 0f, InputButtons.None) : default;
+        }
+
+        /// <summary>A-3: 今の全状態（全員・コイン・置かれた物・ステージの仕掛け・ティック）を snapshot に書き写す（位置の保存）。</summary>
+        public void SaveWorld(WorldSnapshot snapshot)
+        {
+            _world.SaveTo(snapshot);
+        }
+
+        /// <summary>
+        /// A-3: snapshot の全状態に戻す（位置の呼び出し。ティックも戻るので、ステージの仕掛けの周期も保存したときのまま）。
+        /// 入力以外で状態が変わったことを PlayerReset で知らせる（軌跡・入力の記録などが取り直す）。
+        /// </summary>
+        public void LoadWorld(WorldSnapshot snapshot)
+        {
+            _world.LoadFrom(snapshot);
+            _previous = _world.GetState(_player);
+            for (int i = 0; i < _previousDummies.Length; i++)
+            {
+                _previousDummies[i] = GetDummyState(i);
+            }
+            _accumulator = 0f;
+            LastPlayerHit = null;
+            PlayerReset?.Invoke();
+        }
+
+        /// <summary>
+        /// A-3: キャラクター index が、だれも何も押さなかったら、このあと吹っ飛ぶ道のり（のけぞりが終わるか、撃破されるまで。最長
+        /// maxTicks）を path に入れる（最初の点は今の位置）。撃破されるなら knockedOut（最後の点は撃破された位置）。今の状態を預けて
+        /// 先を計算し、終わったら必ず元に戻す（ゲームの進み・チェックサムは変わらない）。のけぞっていなければ false。
+        /// </summary>
+        public bool PredictLaunch(int index, int maxTicks, List<System.Numerics.Vector2> path, out bool knockedOut)
+        {
+            path.Clear();
+            knockedOut = false;
+            if (index < 0 || index >= _world.CharacterCount || maxTicks <= 0)
+            {
+                return false;
+            }
+            CharacterState start = _world.GetState(index);
+            if (start.Action.Kind != ActionKind.Hitstun || start.Combat.IsWaitingToRespawn)
+            {
+                return false;
+            }
+            if (_neutralInputs.Length != _inputs.Length)
+            {
+                _neutralInputs = new SimInput[_inputs.Length];
+            }
+            path.Add(new System.Numerics.Vector2(start.Position.X, start.Position.Y));
+            _world.SaveTo(_predictSnapshot);
+            try
+            {
+                int falls = start.Combat.Falls;
+                for (int t = 0; t < maxTicks; t++)
+                {
+                    _world.Step(_neutralInputs);
+                    foreach (KnockoutRecord knockout in _world.LastKnockouts)
+                    {
+                        if (knockout.Victim == index)
+                        {
+                            path.Add(knockout.Position);
+                            knockedOut = true;
+                        }
+                    }
+                    CharacterState state = _world.GetState(index);
+                    if (knockedOut || state.Combat.Falls != falls || state.Combat.IsWaitingToRespawn)
+                    {
+                        knockedOut = true;
+                        break;
+                    }
+                    path.Add(new System.Numerics.Vector2(state.Position.X, state.Position.Y));
+                    if (state.Action.Kind != ActionKind.Hitstun && state.Combat.HitstopTicksLeft == 0)
+                    {
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                _world.LoadFrom(_predictSnapshot);
+            }
+            return true;
         }
 
         /// <summary>

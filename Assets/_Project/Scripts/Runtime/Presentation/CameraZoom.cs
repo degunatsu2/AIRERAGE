@@ -178,7 +178,9 @@ namespace Airerage.Runtime.Presentation
             float scroll = _scroll.ReadValue<float>();
             // 十字キーの下で離れ、上で近づく。
             // ゲームパッドの ITEM MENU（X）を押している間の十字キーは、アイテムの操作（docs/20_item_plan.md）。
-            bool menu = _itemMenu != null && _itemMenu.IsPressed();
+            // ゲームパッドの SELECT を押している間の十字キーは、トレーニングの練習の機能（A-3。docs/23 T10-18。TrainingTools）。
+            bool menu = (_itemMenu != null && _itemMenu.IsPressed())
+                || (Gamepad.current != null && Gamepad.current.selectButton.isPressed);
             float hold = menu ? 0f : _hold.ReadValue<float>();
             ZoomIn(scroll * _scrollStep + hold * _holdSpeed * Time.unscaledDeltaTime);
             if (_reset.WasPressedThisFrame() && !ItemKeyHeld() && !menu)

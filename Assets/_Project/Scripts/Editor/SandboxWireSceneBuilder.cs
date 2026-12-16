@@ -1420,7 +1420,7 @@ namespace Airerage.Editor
         }
 
         /// <summary>デバッグ機能（操作、表示、入力の記録と再生、軌跡）。docs/06_prototype_plan.md T1-9。</summary>
-        internal static void CreateDebugTools(SimulationRunner runner, InputActionAsset inputActions, GameAudio audio)
+        internal static DebugHud CreateDebugTools(SimulationRunner runner, InputActionAsset inputActions, GameAudio audio)
         {
             var root = new GameObject("DebugTools");
             var controls = root.AddComponent<DebugControls>();
@@ -1442,6 +1442,7 @@ namespace Airerage.Editor
             LineRenderer trailLine = CreateIndicatorLine(root.transform, "Trail", material, 0.05f);
             var trail = trailLine.gameObject.AddComponent<TrailView>();
             SetReference(trail, "_runner", runner);
+            return hud;
         }
 
         /// <summary>

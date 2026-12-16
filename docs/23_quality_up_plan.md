@@ -983,6 +983,57 @@ flowchart TD
   操作しているときと復帰を待っているときは距離を出さない）と、`OptionsTests` の ACCESSIBILITY の項目に MINIMAP。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: EditMode の `MapGuideRulesTests`（8 件）・`MatchReactionRulesTests`・`AccessibilityTests` の 35 件、PlayMode の `MapGuideTests`（5 件: ミニマップに人・コイン・拠点・動く足場が出る／煙の中と透明の敵は出さず味方は出す・WANTED の輪／OFF のときと画面がステージの 85% 以上を映すとき・試合の後は隠す／拠点の札の 2 行目の距離と「確定すると何位」／1 台を何人かで使うときは距離を出さない）・`OptionsTests`（ACCESSIBILITY の MINIMAP が ON で始まり、OFF にすると保存され、RESET で戻る）・`BankViewTests`・`ScoreboardTests` と、試合の流れのテスト（`GameFlowTests`・`LocalVsTests`・`SingleModeTests`・`NetworkFlowTests`・`ResultsFlowTests`・`TimeAttackTests`・`MissionModeTests`・`ReplayViewerTests`・`InstantReplayTests`・`CareerFlowTests`）の 34 件がすべて成功。シーンの作り直し（`FlowSceneBuilder.BuildMatchesAndMenu`）も成功し、オプションの ACCESSIBILITY の 6 行目に MINIMAP が 3 つの画面の大きさ（16:9・横に長い・16:10）で収まることを画像で確かめた（`UiSnapshot.CaptureOptions` に RULES と ACCESSIBILITY のページを足した）。⚠️ 未検証: ミニマップと拠点の札の見た目（試合の画面の OnGUI はバッチモードでは撮れない）。手順は 8.17。
 
+### 6.18 T10-18 練習場の機能（A-3。2026-12-16）
+
+- 調べたこと（出典は 7 章）:
+  - **Rivals of Aether の練習場**（Rivals of Aether の Wiki の Practice Mode、2.1.6.4 の更新の記事）: 全員・物・ステージの状態を
+    まるごと保存して呼び出す Save State と、プレイヤーの枠ごとの入力の録画と再生を、数字のキー 1〜6 に割り当てている。保存した場面と
+    録画を組み合わせて、同じ状況を何度もくり返せる。→ 位置の保存と呼び出し・ダミーの行動の録画と再生を、数字のキー 1〜6 に。
+  - **スマブラ SP のトレーニング**（SmashWiki の Training・Training Mode）: 吹っ飛びの予測線（0・50・100% で赤・緑・青の 3 本。
+    ずらし〈DI〉は入れない）と無敵の表示。McLeodGaming の Fraymakers の Training も吹っ飛びの線とずらしの線を出す。→ だれも何も
+    押さなかったときの道のりを 1 本の線で出し、撃破になるなら赤と KO。
+  - **格闘ゲームのダミーの録画**（ストリートファイター 6 の掲示板と記事、Dashfight の SF6 の更新、Infil の SF6 のベータの記事、
+    餓狼伝説 City of the Wolves のマニュアル、Guilty Gear -Strive- の練習の解説、GameRant の練習の良いゲームの記事、Medium の
+    チュートリアルの記事）: 録画の間はダミーを自分で操作し、自分のキャラクターは止まる。再生は向きに合わせて左右を反転する
+    （「向きに合わせて再生」）。録画の枠・ランダムの再生・位置のリセットの組み合わせが練習の基本。練習の機能は 1 画面で ON/OFF が
+    分かることが大事。→ 録画の間はいちばん近いダミーを操作して、カメラもそのダミーを追う。再生のくり返しの始めにダミーの向きが
+    録画の始めと逆なら左右を反転。左下に操作の一覧と状態（ON/OFF・REC・秒数）。
+- 作ったもの（トレーニングだけ。`TrainingTools`・`TrainingOverlay`。トレーニングの `SimulationRunner` を通して変えるだけで、試合・
+  ネットワーク対戦・リプレイには置かない）:
+  - **位置の保存と呼び出し**（1 ／ SELECT + ↑ で保存、2 ／ SELECT + ↓ で呼び出し）: 全員・コイン・置かれた物・ステージの仕掛け・
+    ティックをまるごと保存し（`SimulationRunner.SaveWorld`。ロールバックの `WorldSnapshot` と同じ）、呼び出すとその瞬間に戻る
+    （`LoadWorld`。ティックも戻るので、仕掛けの周期も保存したときのまま）。F3 でキャラクターを切り替えた後は、保存したときの
+    キャラクターと違うので呼び出せない（知らせを出す）。
+  - **ダミーの行動の録画と再生**（3 ／ SELECT + ← で録画の開始と終わり、4 ／ SELECT + → で再生と停止）: 録画の間は、自分にいちばん
+    近いダミーをこの PC の入力で動かし（`SimulationRunner.ControlledDummy`。照準もそのダミーから測る）、自分は何も押さない。カメラは
+    そのダミーを追う。最長 10 秒【仮】。再生すると、そのダミーが録画した入力をくり返す（`IDummyInputSource`）。くり返しの始めに、
+    ダミーの向きが録画の始めと逆なら移動と照準の横の向きを反転する（`TrainingTools.Mirror`）。位置を呼び出すと再生も頭から。
+    F5 ／ F6（自分の入力の記録と再生。T1-9b）とは別の機能で、同時に使える。
+  - **吹っ飛びの予測線**（5 ／ SELECT + LB）: だれかが新しくのけぞったら（`CombatState.LastDamagedTick` が変わったら）、だれも何も
+    押さなかったときの道のりを先に計算して線で出す（`SimulationRunner.PredictLaunch`: 今の状態を預けて最長 3 秒【仮】先まで進め、
+    のけぞりが終わるか撃破されたところで止め、必ず元の状態に戻す）。撃破されるなら赤い線と端に KO。次に吹き飛ぶまで残す。
+    ワイヤー・ジャンプ・ずらしで変わる前の、何もしないときの道のり（スマブラ SP と同じ）。
+  - **当たり判定**（6 ／ SELECT + RB）: 体の当たり（黄色。無敵の間は緑、ガード中は水色）、出ている攻撃の判定すべて（赤。傾いた
+    判定は傾けて）、技で置いた物の当たり（オレンジ）を線で描く。THIEF の分身も描く。
+  - 予測線と当たり判定の ON/OFF は覚える（PlayerPrefs。初めは OFF）。F4（トレーニングの表示）を出している間は、左下に操作の一覧と
+    状態を出す。録画中は赤い REC と残りの長さのゲージ、再生中は ▶ PLAY、操作のたびに 2.2 秒の知らせ。
+  - ゲームパッド: SELECT を押している間はキャラクターの操作を止め（`SimulationRunner.ToolInputHeld`。一時停止の止め方とは別に
+    持つので、SELECT を離しても一時停止のメニューは止めたまま）、十字キーと LB ／ RB をこの機能に使う。カメラのズーム（十字キーの
+    上下・左右）も SELECT を押している間は効かない（`CameraZoom`）。
+- ロールバックへの影響: **D（なし）**。トレーニングの `SimulationRunner` だけで使い、Core を変えていない。ただし `Runtime/Simulation` のファイルを変えたので、版の指紋（T10-1）は変わる（前の版とはネットワーク対戦でつながらない。全員が同じ版に更新すればよい）。
+  予測は同じ `SimWorld` の保存と復元（ロールバックの巻き戻しと同じ仕組み）を使うので、予測の後のワールドはビット単位で元のまま。
+- 守ったこと: 予測は必ず `finally` で元に戻す（例外でもゲームが進んだままにならない）。予測の後は直前のティックの出来事
+  （`LastHits`・`LastKnockouts`）を読む部品がない（`LastHits` は `Step` の直後、`Ticked` より前にだけ読む）。`SimWorld.Step` は
+  外へ通知を出さないので、予測で音や表示が鳴らない。一時停止のメニューを開いている間は練習の機能のキーを受け付けない。数字のキーと
+  SELECT はほかの操作に使っていない。
+- 仮に決めたこと【仮】: 録画の長さ 10 秒、予測の長さ 3 秒、線の色と太さ、知らせを出す長さ 2.2 秒、録画するのはいちばん近いダミー
+  （ダミーを選ぶ操作はない）、録画の枠は 1 つ。
+- テスト: Unity の PlayMode に `TrainingToolsTests`（6: 保存と呼び出しで全員とティックが戻る・保存していなければ呼び出せない／
+  予測は道のりを返し、ワールドのチェックサムを変えない・強いのけぞりは撃破、弱いのけぞりは撃破にならず短い／ダミーに当てられたら
+  予測線が出て、OFF で消え、設定が保存される／当たり判定の ON で全員の体の当たりと攻撃の判定を描く／録画の間はいちばん近いダミーが
+  動いて自分は止まり、再生で向きに合わせて同じ向きか反転して動く／`Mirror` は横の向きだけを反転し、2 回で元に戻る）。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: PlayMode の `TrainingToolsTests`（6 件）と、トレーニング・カメラ・流れのテスト（`DebugToolsTests`・`GameFlowTests`・`PauseMenuTests`・`SingleModeTests`・`ReplayViewerTests`）がすべて成功。シーンの作り直しも成功（Match_Training に `TrainingTools` と `TrainingOverlay`）。初めの実行で、録画の後にダミーがまだ滑っている間に再生を始めて反転の向きを取り違えるテストの待ち方の誤りが見つかり、止まるまで待つように直した。⚠️ 未検証: 左下の一覧・線の見た目・ゲームパッドの SELECT の操作（画面がないので見られない）。手順は 8.18。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1153,6 +1204,20 @@ flowchart TD
 - [印の改良の変更履歴（Arma Reforger Workshop）](https://reforger.armaplatform.com/workshop/6668B15FADF49785/changelog)
 - [Cashout mode（THE FINALS Wiki）](https://www.thefinals.wiki/wiki/Cashout_mode)
 - [THE FINALS update 3.6.0 patch notes（Shacknews）](https://shacknews.com/article/140704/the-finals-update-3-6-0-patch-notes)
+
+- [Practice Mode（Rivals of Aether Wiki）](https://wiki.gbl.gg/w/Rivals_of_Aether/Practice_Mode)
+- [Patch 2.1.6.4: the one that revamps practice mode（Rivals of Aether）](https://rivalsofaether.com/patch-2-1-6-4-the-one-that-revamps-practice-mode/)
+- [Training（SmashWiki）](https://ssbwiki.com/Training)
+- [Training Mode（SmashWiki）](https://www.ssbwiki.com/Training_Mode)
+- [Training（McLeodGaming Wiki。Fraymakers）](https://mcleodgaming.fandom.com/wiki/Training)
+- [ダミーの録画（Street Fighter 6 の Steam の掲示板）](https://steamcommunity.com/app/1364780/discussions/0/3823047306761431067)
+- [Street Fighter 6 の練習の機能（Kotaku Australia）](https://kotaku.com.au/?p=1366447)
+- [SF6 の練習の機能の改良（Dashfight）](https://dashfight.com/news/new-quality-of-life-upgrades-arriving-soon-for-sf-6-s-training-mode-3389)
+- [SF6 のベータの解説（Infil）](https://words.infil.net/w03-sf6beta-p6.html)
+- [餓狼伝説 City of the Wolves のトレーニングのマニュアル（SNK）](https://www.snk-corp.co.jp/webmanual/fatalfury-cotw/training/?lang=en-US)
+- [Guilty Gear -Strive- の練習の使い方（Attack of the Fanboy）](https://attackofthefanboy.com/guides/guilty-gear-strive-how-to-use-training-mode/)
+- [練習の機能が良い格闘ゲーム（GameRant）](https://gamerant.com/best-training-modes-fighting-games/)
+- [What makes tutorial modes useful（Medium）](https://litetheironman.medium.com/what-makes-tutorial-modes-useful-d87d24a99fa1)
 
 ## 8. 確認の手順
 
@@ -1381,3 +1446,23 @@ flowchart TD
 7. オプションの ACCESSIBILITY の MINIMAP を OFF にすると地図が消え、ON で戻るか。ローカル対戦とシングルモード（ステージ全体を
    映すカメラ）では地図が出ないか。試合の始まりの演出の間・結果の画面・一時停止の間・試合の後のリプレイの間に出ないか。
    リプレイの再生の画面に地図が出ないか。
+
+### 8.18 練習場の機能（T10-18）
+
+1. トレーニングで F4 を押して表示を出すと、左下に「TRAINING」と 6 つの操作（1〜6。ゲームパッドを使っていれば SELECT+↑ など）と
+   状態が出るか。右下の 6 項目の表示・技の札・コンボの表示と重ならないか。
+2. 1 で位置を保存し、動いたりダミーを吹き飛ばしたりしてから 2 を押すと、全員の位置・向き・のけぞり・コイン・置いた物・ステージの
+   仕掛け（動く足場・周期の風など）が保存した瞬間に戻るか。F3 でキャラクターを替えた後に 2 を押すと、呼び出せない知らせが出るか。
+3. 3 を押すと、いちばん近いダミーを操作できて、カメラがそのダミーを追い、自分のキャラクターは止まるか。ワイヤー・攻撃・技も使えるか
+   （照準はダミーから向く）。もう一度 3 で録画が終わり、カメラが自分に戻るか。10 秒で自動で終わるか。録画中の REC と残りの
+   ゲージが出るか。
+4. 4 で、そのダミーが録画した動きをくり返すか。ダミーが録画の始めと逆を向いていると、左右を反転して動くか。2 で位置を呼び出すと
+   再生が頭からになるか（保存した場面から同じ行動を何度も試せるか）。もう一度 4 で止まるか。
+5. 5 で予測線を ON にして、ダミー（または F8 で攻撃させたダミーに当てられた自分）が吹き飛ぶと、白い線で道のりが出るか。
+   ステージの外まで飛ぶ強さなら赤い線と端に KO が出るか。実際の吹き飛び（何も入力しないとき）と線が合っているか。予測線を出した
+   瞬間にゲームが一瞬止まる・カクつくことがないか。
+6. 6 で当たり判定を ON にすると、体の当たり（黄色。リスポーンの後の無敵は緑、ガード中は水色）、攻撃の判定（赤）、技で置いた物
+   （オレンジ）が線で出るか。キャラクターと判定の線がずれていないか。
+7. 5・6 の ON/OFF がトレーニングを出て入り直しても覚えているか。ゲームパッドで SELECT を押している間はキャラクターが動かず、
+   カメラのズームも変わらず、SELECT と十字キー・LB・RB で 1〜6 と同じことができるか。一時停止のメニューを開いている間に
+   SELECT を押して離しても、メニューの下でキャラクターが動き出さないか。
