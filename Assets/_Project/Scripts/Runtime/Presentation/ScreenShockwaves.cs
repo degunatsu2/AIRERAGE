@@ -10,6 +10,8 @@ namespace Airerage.Runtime.Presentation
     /// 波の広がり: 半径は StartRadius → EndRadius（m）へ素早く広がって遅くなり（4 乗のイーズアウト）、押す強さと色収差は弱まっていく。
     /// 2026-11-25 の要望（波が見えにくい。もっと大きく揺らす・色収差を強く）で、押す強さ 2.5 倍・輪の幅 1.5 倍・長さ 1.2 倍、色収差
     /// 2.7 倍、縁の明暗（CrestLight）と、当たった瞬間の画面の小さな揺れ（Jitter・JitterSeconds。_ShockJitter）を足した。【仮】
+    /// Kick は波を出さずに画面の揺れだけを足す（地形にぶつかった反応。V-10。docs/23 T10-16）。揺れは全画面の処理でゲームの画面だけを
+    /// ずらすので、上に描く表示（OnGUI と uGUI）は揺れない（遊びやすさの記事の「UI は揺らさない」）。
     /// </summary>
     public static class ScreenShockwaves
     {
@@ -31,6 +33,10 @@ namespace Airerage.Runtime.Presentation
         public const float Jitter = 0.006f;
         public const float JitterSeconds = 0.28f;
 
+        /// <summary>Kick の揺れの大きさ（画面の高さに対する割合。scale 1 のとき）と長さ（秒）。【仮】</summary>
+        public const float KickJitter = 0.0045f;
+        public const float KickSeconds = 0.2f;
+
         private static readonly int WavesId = Shader.PropertyToID("_ShockWaves");
         private static readonly int ShapeId = Shader.PropertyToID("_ShockShape");
         private static readonly int CountId = Shader.PropertyToID("_ShockWaveCount");
@@ -48,6 +54,8 @@ namespace Airerage.Runtime.Presentation
         private static readonly Vector4[] _wavesBuffer = new Vector4[MaxWaves];
         private static readonly Vector4[] _shapeBuffer = new Vector4[MaxWaves];
         private static ScreenShockwaveDriver _driver;
+        private static float _kickAt = float.NegativeInfinity;
+        private static float _kickScale;
 
         /// <summary>今広がっている波の数（テスト用）。</summary>
         public static int ActiveCount
@@ -87,6 +95,34 @@ namespace Airerage.Runtime.Presentation
             _waves[oldest] = wave;
         }
 
+        /// <summary>
+        /// 波を出さずに、画面を短く揺らす（scale は大きさの倍率。揺れている間にまた呼ばれたら、残りと新しい揺れの強い方から始め直す）。
+        /// </summary>
+        public static void Kick(float scale = 1f)
+        {
+            if (scale <= 0f)
+            {
+                return;
+            }
+            EnsureDriver();
+            float now = Time.unscaledTime;
+            float remaining = KickRemaining(now);
+            _kickScale = Mathf.Max(remaining, Mathf.Min(scale, 3f));
+            _kickAt = now;
+        }
+
+        // 今の Kick の揺れの残りの強さ（倍率。2 乗で弱まる）。
+        private static float KickRemaining(float now)
+        {
+            float age = now - _kickAt;
+            if (age < 0f || age >= KickSeconds)
+            {
+                return 0f;
+            }
+            float left = 1f - age / KickSeconds;
+            return _kickScale * left * left;
+        }
+
         // 終わった波を除く。
         private static void Prune(float now)
         {
@@ -112,6 +148,13 @@ namespace Airerage.Runtime.Presentation
             AccessibilitySettings comfort = AccessibilitySettings.Current;
             float shakeScale = comfort.Shake01;
             float flashScale = comfort.Flash01;
+            float kick = KickRemaining(now);
+            if (kick > 0f)
+            {
+                // ぶつかった反応の揺れ（Kick）: 波の揺れより少し遅く向きを変える。
+                float age = now - _kickAt;
+                jitter += new Vector2(Mathf.Sin(age * 71f + 0.7f), Mathf.Cos(age * 59f + 1.9f)) * (KickJitter * shakeScale * kick);
+            }
             if (camera != null && camera.pixelHeight > 0)
             {
                 for (int i = 0; i < _count; i++)
@@ -176,6 +219,8 @@ namespace Airerage.Runtime.Presentation
         internal static void Clear()
         {
             _count = 0;
+            _kickAt = float.NegativeInfinity;
+            _kickScale = 0f;
             Shader.SetGlobalFloat(CountId, 0f);
             Shader.SetGlobalVector(JitterId, Vector4.zero);
             SubmittedCount = 0;

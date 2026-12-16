@@ -22,6 +22,10 @@ namespace Airerage.Runtime.Presentation
     ///   - 拠点の移動の予告「BANK MOVES」（水色。移るまでの秒）、100 枚のコインの予告「JACKPOT」（虹色。出るまでの秒）と、出た後の
     ///     「JACKPOT 100」、ホットエリアの予告「HOT AREA」（橙色。出るまでの秒。拠点の移動と同じく札だけで、帯と音はない。2026-11-02）。
     ///   - 試合から抜けた人（ネットワーク対戦。docs/15 T6-10）: 「P3 LEFT」（灰色）。
+    ///   - 首位の交代（V-7。docs/23 T10-16）: 確定コイン（チーム対戦はチームの合計）の首位が 1 人（1 チーム）に決まって前の首位と替わったら
+    ///     「P2 TAKES THE LEAD」（金色）、3 位以下から首位になったら「COMEBACK! P2」（虹色）と、短い上がる音。抜きつ抜かれつで札が積み
+    ///     重ならないように、出してすぐ（_leadMergeSeconds 秒以内）にまた替わったら、出ている札の見出しを変えるだけにする。同点に並んだだけ・
+    ///     初めての首位・ミッションサバイバル（ポイントは MissionHud が見せる）では出さない。
     ///   秒を数える告知（拠点の移動・100 枚のコイン・ホットエリアの予告）は、その時が来るまで出す。ほかの告知は NoticeSeconds 秒で引っ込む。
     ///   画面が狭くて右の表と重なるときは札を小さくし、それでも入らなければタイマーの下に出す。
     /// - 画面を横切る帯（BannerStrip）: 100 枚のコインの予告の始まり「JACKPOT INCOMING」（虹色）。COIN RUSH の帯はなくした（2026-11-02）。
@@ -85,6 +89,10 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Color _hotColor = new Color(1f, 0.55f, 0.15f);
         [Tooltip("森の動物の札の色（秋の森。2026-12-02）")]
         [SerializeField] private Color _animalColor = new Color(0.98f, 0.62f, 0.2f);
+        [Tooltip("首位が替わったときの札の色（V-7。docs/23 T10-16）")]
+        [SerializeField] private Color _leadColor = new Color(1f, 0.8f, 0.24f);
+        [Tooltip("首位の札を出してからこの秒数の間にまた首位が替わったら、札を足さずに見出しだけを変える（V-7）")]
+        [SerializeField] private float _leadMergeSeconds = 2.5f;
 
         // 出した順（新しい札が後ろ）。
         private readonly List<Chip> _chips = new List<Chip>();
@@ -115,6 +123,20 @@ namespace Airerage.Runtime.Presentation
         private int[] _lastAttacker = new int[0];
         private bool[] _left = new bool[0];
 
+        // 首位の交代（V-7）: 前のフレームの順位の点数、最後に 1 人に決まった首位の鍵（同点の間も覚えておく。まだなければ -1）、出した札。
+        private int[] _leadScores = new int[0];
+        private int[] _leadNow = new int[0];
+        private CharacterState[] _leadStates = new CharacterState[0];
+        private int _leader = -1;
+        private Chip _leadChip;
+        private float _leadChipAt = float.NegativeInfinity;
+
+        /// <summary>首位の交代を知らせた回数（札の見出しを変えただけの分も数える。テスト用）。</summary>
+        public int LeadChanges { get; private set; }
+
+        /// <summary>そのうち、3 位以下から首位になった（COMEBACK!）回数（テスト用）。</summary>
+        public int Comebacks { get; private set; }
+
         private sealed class Chip
         {
             public string Key;
@@ -136,6 +158,9 @@ namespace Airerage.Runtime.Presentation
             public string Killer;
             public string Victim;
             public float Width;
+
+            // 見出しが長ければ札を広げる（首位の交代の札。名前の長さが決まらないので）。
+            public bool FitTitle;
 
             public bool Active => LeftAt < 0f;
         }
@@ -266,6 +291,9 @@ namespace Airerage.Runtime.Presentation
                 _band = null;
                 _lastTick = rules != null ? _feed.CurrentTick : -1;
                 ResetWatch();
+                _leadScores = new int[0];
+                _leader = -1;
+                _leadChip = null;
             }
             _activeKeys.Clear();
             if (rules != null)
@@ -281,6 +309,7 @@ namespace Airerage.Runtime.Presentation
                     UpdateAnimalChips(rules, tick);
                 }
                 WatchCharacters();
+                WatchLead(rules, phase);
                 _lastTick = tick;
             }
             float now = Time.time;
@@ -486,6 +515,139 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        /// <summary>
+        /// 順位をつける相手の鍵（V-7）: 個人戦はキャラクターの番号、チーム対戦は 1000 + チーム（同じチームの人は 1 つに数える）。
+        /// </summary>
+        public static int StandingKey(IReadOnlyList<CharacterState> states, int index)
+        {
+            byte team = states[index].Combat.Team;
+            return team > 0 ? 1000 + team : index;
+        }
+
+        /// <summary>
+        /// 首位の鍵（V-7）: 点数がいちばん多い相手が 1 人（1 チーム）だけならその鍵、同点か、まだ誰も点数がなければ -1。
+        /// scores はキャラクターごとの順位の点数（TeamRules.ScoreOf。チーム対戦ではチームの人は同じ値）。
+        /// </summary>
+        public static int LeaderKey(IReadOnlyList<CharacterState> states, int[] scores)
+        {
+            int best = 0;
+            int key = -1;
+            for (int i = 0; i < scores.Length; i++)
+            {
+                int k = StandingKey(states, i);
+                if (scores[i] > best)
+                {
+                    best = scores[i];
+                    key = k;
+                }
+                else if (scores[i] == best && best > 0 && k != key)
+                {
+                    key = -1;
+                }
+            }
+            return key;
+        }
+
+        /// <summary>鍵 key の相手の、scores での順位（1 から。自分より点数が多い相手の数 + 1。同じチームの人は 1 つに数える）。</summary>
+        public static int RankOfKey(IReadOnlyList<CharacterState> states, int[] scores, int key)
+        {
+            int mine = int.MinValue;
+            for (int i = 0; i < scores.Length; i++)
+            {
+                if (StandingKey(states, i) == key)
+                {
+                    mine = Mathf.Max(mine, scores[i]);
+                }
+            }
+            var above = new List<int>();
+            for (int i = 0; i < scores.Length; i++)
+            {
+                int k = StandingKey(states, i);
+                if (k != key && scores[i] > mine && !above.Contains(k))
+                {
+                    above.Add(k);
+                }
+            }
+            return above.Count + 1;
+        }
+
+        // 首位の交代（V-7）。点数は状態から読むだけ。
+        private void WatchLead(MatchRules rules, MatchPhase phase)
+        {
+            int count = _feed.CharacterCount;
+            if (_leadStates.Length != count)
+            {
+                _leadStates = new CharacterState[count];
+            }
+            for (int i = 0; i < count; i++)
+            {
+                _leadStates[i] = _feed.GetState(i);
+            }
+            if (_leadNow.Length != count)
+            {
+                _leadNow = new int[count];
+            }
+            int[] now = _leadNow;
+            for (int i = 0; i < count; i++)
+            {
+                now[i] = TeamRules.ScoreOf(_leadStates, i, rules);
+            }
+            int key = LeaderKey(_leadStates, now);
+            if (_leadScores.Length != count)
+            {
+                // 見始めた・人数が変わった: 今の首位を覚えるだけ。
+                _leadScores = (int[])now.Clone();
+                _leader = key;
+                return;
+            }
+            if (key >= 0 && key != _leader)
+            {
+                bool watching = (phase == MatchPhase.Playing || phase == MatchPhase.Overtime) && !rules.IsMissions;
+                if (_leader >= 0 && watching)
+                {
+                    AnnounceLead(key, RankOfKey(_leadStates, _leadScores, key) >= 3);
+                }
+                _leader = key;
+            }
+            // 前のフレームの点数と入れ替えて使い回す。
+            _leadNow = _leadScores;
+            _leadScores = now;
+        }
+
+        private void AnnounceLead(int key, bool comeback)
+        {
+            string who = key >= 1000 ? TeamColors.NameOf(key - 1000) : _feed.LabelOf(key);
+            string title = comeback ? $"COMEBACK! {who}" : $"{who} TAKES THE LEAD";
+            float time = Time.time;
+            if (_leadChip != null && _leadChip.Active && time - _leadChipAt < _leadMergeSeconds)
+            {
+                // 抜きつ抜かれつ: 札を足さずに見出しを変える（幅は測り直す）。
+                _leadChip.Title = title;
+                _leadChip.Width = 0f;
+                _leadChip.ExpiresAt = time + NoticeSeconds;
+            }
+            else
+            {
+                _leadChip = AddTimed("lead", title, _leadColor);
+                _leadChip.FitTitle = true;
+            }
+            _leadChip.Rainbow = comeback;
+            _leadChipAt = time;
+            LeadChanges++;
+            if (comeback)
+            {
+                Comebacks++;
+            }
+            if (_audio == null)
+            {
+                _audio = FindFirstObjectByType<GameAudio>();
+            }
+            if (_audio != null)
+            {
+                _audio.PlayPitched(SoundId.LeadChange, comeback ? 0.95f : 0.8f, comeback ? 1.12f : 1f);
+            }
+        }
+
         // 撃破された人 victim の手柄の持ち主（前のフレームの最後に攻撃した人を優先。撃破の数が増えていなければ、増えたほかの人。いなければ -1）。
         private static int Claim(int[] credits, int lastAttacker, int victim)
         {
@@ -638,7 +800,7 @@ namespace Airerage.Runtime.Presentation
                 if (chip.Width <= 0f)
                 {
                     // 札の形の絵と同じ幅（10 ピクセルごとに切り上げ）にする（狭いと、右上の斜めの角が切れる。ユーザーの指摘、2026-10-30）。
-                    chip.Width = ShapeWidth(chip.Kill ? KillWidth(chip) : CountdownChipWidth);
+                    chip.Width = ShapeWidth(chip.Kill ? KillWidth(chip) : chip.FitTitle ? TitleWidth(chip) : CountdownChipWidth);
                 }
                 _widths.Add(chip.Width);
                 _presences.Add(Space(chip, now));
@@ -772,6 +934,12 @@ namespace Airerage.Runtime.Presentation
         }
 
         // キルログの札の幅（中身の幅と、左右の余白・斜めの縁）。
+        // 見出しが入る札の幅（秒を数える札の幅より狭くはしない）。DrawChipBody の見出しの枠に合わせる。
+        private float TitleWidth(Chip chip)
+        {
+            return Mathf.Max(CountdownChipWidth, _title.CalcSize(new GUIContent(chip.Title)).x + ChipSlant + 64f);
+        }
+
         private float KillWidth(Chip chip)
         {
             float width = ChipSlant + KillPadding;

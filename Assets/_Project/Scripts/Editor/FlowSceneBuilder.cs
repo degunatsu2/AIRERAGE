@@ -199,7 +199,7 @@ namespace Airerage.Editor
             EdgeGuideLayer guides = SandboxWireSceneBuilder.CreateEdgeGuides();
             SandboxWireSceneBuilder.CreateCoinViews(runner, guides);
             SandboxWireSceneBuilder.CreateBankView(runner, audio, guides);
-            CreateSurfaceImpacts(runner);
+            CreateSurfaceImpacts(runner, camera, audio);
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
@@ -255,7 +255,7 @@ namespace Airerage.Editor
             EdgeGuideLayer guides = SandboxWireSceneBuilder.CreateEdgeGuides();
             SandboxWireSceneBuilder.CreateCoinViews(runner, guides);
             SandboxWireSceneBuilder.CreateBankView(runner, audio, guides);
-            CreateSurfaceImpacts(runner);
+            CreateSurfaceImpacts(runner, camera, audio);
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
@@ -315,7 +315,7 @@ namespace Airerage.Editor
             EdgeGuideLayer guides = SandboxWireSceneBuilder.CreateEdgeGuides();
             SandboxWireSceneBuilder.CreateCoinViews(runner, guides);
             SandboxWireSceneBuilder.CreateBankView(runner, audio, guides);
-            CreateSurfaceImpacts(runner);
+            CreateSurfaceImpacts(runner, camera, audio);
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
@@ -411,7 +411,7 @@ namespace Airerage.Editor
             EdgeGuideLayer guides = SandboxWireSceneBuilder.CreateEdgeGuides();
             SandboxWireSceneBuilder.CreateCoinViews(runner, guides);
             SandboxWireSceneBuilder.CreateBankView(runner, audio, guides);
-            CreateSurfaceImpacts(runner);
+            CreateSurfaceImpacts(runner, camera, audio);
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
@@ -440,10 +440,26 @@ namespace Airerage.Editor
         }
 
         // 足場の光の輪（着地・ワイヤーの接続）と撃破の線の膜に、キャラクターの動きを渡す（D-97 の V19・V22）。
-        private static void CreateSurfaceImpacts(MonoBehaviour runner)
+        // 当たった場所の反応（V-10）と、画面の縁の演出（V-8 撃破の線が近い・V-9 速さ。docs/23 T10-16）も一緒に置く。
+        private static void CreateSurfaceImpacts(MonoBehaviour runner, Camera camera, GameAudio audio)
         {
             var feed = new GameObject("SurfaceImpacts").AddComponent<SurfaceImpactFeed>();
             SandboxWireSceneBuilder.SetReference(feed, "_source", runner);
+
+            var reactions = new GameObject("ImpactReactions").AddComponent<ImpactReactionView>();
+            SandboxWireSceneBuilder.SetReference(reactions, "_source", runner);
+            var sprite = new GameObject("ImpactSpriteTemplate").AddComponent<SpriteRenderer>();
+            sprite.transform.SetParent(reactions.transform, false);
+            sprite.sharedMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
+            sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sprite.receiveShadows = false;
+            sprite.gameObject.SetActive(false);
+            SandboxWireSceneBuilder.SetReference(reactions, "_spriteTemplate", sprite);
+
+            var screenFx = new GameObject("MatchScreenFx").AddComponent<MatchScreenFx>();
+            SandboxWireSceneBuilder.SetReference(screenFx, "_source", runner);
+            SandboxWireSceneBuilder.SetReference(screenFx, "_camera", camera);
+            SandboxWireSceneBuilder.SetReference(screenFx, "_audio", audio);
         }
 
         private static void BuildMenu()

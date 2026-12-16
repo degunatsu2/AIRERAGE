@@ -298,6 +298,18 @@ namespace Airerage.Runtime.Audio
         /// 池の鯉が跳ねた・着水した（2026-12-08 の要望）: 水面を割る「パシャッ」（低い水音と、細かいしぶきのノイズ、泡の小さな音）。
         /// </summary>
         KoiSplash,
+
+        /// <summary>
+        /// 首位が替わった（V-7。docs/23 T10-16）: 短く上がる明るい 4 音（C6・E6・G6・C7）と、下から上がる小さな風の音。3 位以下からの
+        /// 大逆転（COMEBACK!）は、同じ音を少し高く鳴らす（NoticeHud）。
+        /// </summary>
+        LeadChange,
+
+        /// <summary>
+        /// 速さの風（V-9。docs/23 T10-16）: 継ぎ目なく繰り返す風の音（2 秒。低いうなり・中くらいの帯の風・高い笛のような風の 3 つの帯と、
+        /// ゆっくりした強弱）。速いほど大きく高く鳴らす（MatchScreenFx。耳もとを切る風の音で速さを感じさせる。レースゲームの作り方）。
+        /// </summary>
+        SpeedWind,
     }
 
     /// <summary>
@@ -1143,10 +1155,72 @@ namespace Airerage.Runtime.Audio
                     }
                     AddNoise(b, r, rng, 0f, 0.6f, 0.05f, 0.04f, 0.3f, 12000f, 9000f, 5000f);
                     break;
+                case SoundId.LeadChange:
+                    b = new float[Samples(0.75f, r)];
+                    // 下から上がる小さな風（ノイズの帯が上がる）。
+                    AddNoise(b, r, rng, 0f, 0.28f, 0.18f, 0.12f, 0.08f, 1200f, 6500f, 600f);
+                    int[] leadNotes = { 84, 88, 91, 96 }; // C6 E6 G6 C7
+                    for (int i = 0; i < leadNotes.Length; i++)
+                    {
+                        float f = NoteFrequency(leadNotes[i]);
+                        float at = 0.04f + i * 0.055f;
+                        bool last = i == leadNotes.Length - 1;
+                        AddTone(b, r, at, last ? 0.6f : 0.16f, f, f, Wave.Triangle, last ? 0.32f : 0.26f, 0.002f, last ? 0.22f : 0.06f);
+                        AddTone(b, r, at, last ? 0.5f : 0.12f, f * 2f, f * 2f, Wave.Sine, 0.07f, 0.002f, last ? 0.14f : 0.04f);
+                    }
+                    break;
+                case SoundId.SpeedWind:
+                    // 継ぎ目なく繰り返すので、終わりを消していく Finish を通さない。
+                    return WindLoop(rng, r);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(id), id, "合成の仕方がない効果音");
             }
             Finish(b, 0.9f);
+            return b;
+        }
+
+        /// <summary>速さの風のループの長さ（秒）。</summary>
+        public const float WindLoopSeconds = 2f;
+
+        // 速さの風（SoundId.SpeedWind）: 3 つの帯のノイズを、ループの長さで割り切れる周期の強弱で揺らし、終わりの続きを頭に重ねて
+        // （等しい力のクロスフェード）継ぎ目をなくす。
+        private static float[] WindLoop(System.Random rng, int rate)
+        {
+            int length = Samples(WindLoopSeconds, rate);
+            int fade = Samples(0.3f, rate);
+            var raw = new float[length + fade];
+            float low = 0f, lowHigh = 0f, mid = 0f, midHigh = 0f, top = 0f, topHigh = 0f;
+            float lowA = OnePole(260f, rate), lowB = OnePole(70f, rate);
+            float midB = OnePole(320f, rate);
+            float topB = OnePole(1600f, rate);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                float t = (float)i / rate;
+                // 強弱（周期はループの長さの 1/1・1/3・1/4。ループの頭と終わりでつながる）。
+                float gust = 0.72f + 0.18f * Mathf.Sin(2f * Mathf.PI * t / WindLoopSeconds) + 0.1f * Mathf.Sin(2f * Mathf.PI * 3f * t / WindLoopSeconds + 1.1f);
+                float whistle = 0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 4f * t / WindLoopSeconds + 0.4f);
+                float midCut = 900f + 350f * Mathf.Sin(2f * Mathf.PI * 2f * t / WindLoopSeconds + 2.2f);
+                float topCut = 3800f + 900f * Mathf.Sin(2f * Mathf.PI * 3f * t / WindLoopSeconds);
+                float x = (float)(rng.NextDouble() * 2.0 - 1.0);
+                low += (x - low) * lowA;
+                lowHigh += (low - lowHigh) * lowB;
+                mid += (x - mid) * OnePole(midCut, rate);
+                midHigh += (mid - midHigh) * midB;
+                top += (x - top) * OnePole(topCut, rate);
+                topHigh += (top - topHigh) * topB;
+                raw[i] = (low - lowHigh) * 0.9f * gust + (mid - midHigh) * 0.75f * gust + (top - topHigh) * 0.32f * whistle * gust;
+            }
+            var b = new float[length];
+            for (int i = 0; i < length; i++)
+            {
+                b[i] = raw[i];
+            }
+            for (int i = 0; i < fade; i++)
+            {
+                float k = (float)i / fade;
+                b[i] = raw[i] * Mathf.Sin(k * Mathf.PI * 0.5f) + raw[length + i] * Mathf.Cos(k * Mathf.PI * 0.5f);
+            }
+            Normalize(b, 0.9f);
             return b;
         }
 
@@ -1386,6 +1460,17 @@ namespace Airerage.Runtime.Audio
         // 大きさを peak にそろえ、やわらかく丸める（音割れを防ぐ）。終わりの数ミリ秒を消していく（ぷつっと鳴らないように）。
         private static void Finish(float[] b, float peak)
         {
+            Normalize(b, peak);
+            int fade = Mathf.Min(b.Length, 64);
+            for (int i = b.Length - fade; i < b.Length; i++)
+            {
+                b[i] *= (float)(b.Length - 1 - i) / fade;
+            }
+        }
+
+        // 大きさを peak にそろえ、やわらかく丸める（音割れを防ぐ）。
+        private static void Normalize(float[] b, float peak)
+        {
             float max = 0f;
             for (int i = 0; i < b.Length; i++)
             {
@@ -1393,15 +1478,9 @@ namespace Airerage.Runtime.Audio
             }
             float gain = max > 1e-6f ? 1.4f / max : 0f;
             float norm = peak / (float)Math.Tanh(1.4);
-            int fade = Mathf.Min(b.Length, 64);
             for (int i = 0; i < b.Length; i++)
             {
-                float v = (float)Math.Tanh(b[i] * gain) * norm;
-                if (i >= b.Length - fade)
-                {
-                    v *= (float)(b.Length - 1 - i) / fade;
-                }
-                b[i] = v;
+                b[i] = (float)Math.Tanh(b[i] * gain) * norm;
             }
         }
     }

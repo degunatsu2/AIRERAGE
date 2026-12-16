@@ -284,6 +284,18 @@ namespace Airerage.Runtime.Presentation
             });
         }
 
+        /// <summary>上向きの山形（順位が上がった印。V-7。docs/23 T10-16）。太い「∧」で、角は少し丸い。</summary>
+        public static Texture2D Chevron(int size, Color color)
+        {
+            return Draw("IconChevron", size, (u, v) =>
+            {
+                // 頂点 (0.5, 0.22) から左右の下 (0.1, 0.7)・(0.9, 0.7) へ、太さ 0.24 の 2 本の線（端は丸い）。
+                bool left = Segment(u, v, 0.5f, 0.22f, 0.1f, 0.7f, 0.12f);
+                bool right = Segment(u, v, 0.5f, 0.22f, 0.9f, 0.7f, 0.12f);
+                return left || right ? color : Color.clear;
+            });
+        }
+
         /// <summary>右向きの矢印（キルログの「撃破した人 → 撃破された人」）。</summary>
         public static Texture2D Arrow(int size, Color color)
         {

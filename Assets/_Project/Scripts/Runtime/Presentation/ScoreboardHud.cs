@@ -29,6 +29,10 @@ namespace Airerage.Runtime.Presentation
     /// 2026-11-02）。所持コインが減って外れたら、印が光の粒になって消える（赤い強調がまだ残っていれば、それも一緒に薄くなる）。
     /// チーム対戦（docs/19 T9-6）: 札の色はチームの色（ISimulationFeed.ColorOf）。チームごとにまとまって並び（順位はチームの確定の合計）、
     /// 各チームの先頭に、チームの色の細い見出し（チームの名前と、チームの BANK の合計）を出す。
+    /// 大逆転の演出（V-7。docs/23 T10-16）: 確定コイン（チーム対戦はチームの合計、ミッションサバイバルはポイント）で前にいた人を抜いたら、
+    /// 抜いた札は弧を描いて外側を回りながら上へ滑り（抜かれた札の上に重ねて描く）、白く光って緑の枠が広がり、札の左に抜いた数だけ
+    /// 上向きの山形が浮かぶ（F1 の中継の順位の上下の印と、レースゲームの順位表の入れ替わりの動き）。抜かれた札は一瞬だけ薄く赤くなる。
+    /// 同点に並んだだけでは抜いたことにしない。首位が替わったときの告知は NoticeHud。
     /// 状態を読むだけで、書き換えない。
     /// </summary>
     public sealed class ScoreboardHud : MonoBehaviour
@@ -68,6 +72,12 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private float _countSeconds = 0.6f;
         [Tooltip("BANK が増えたときの「+増えた数」が浮かんで消える秒数")]
         [SerializeField] private float _gainSeconds = 1.6f;
+        [Tooltip("確定コインの順位で人を抜いたときの強調の秒数（V-7）")]
+        [SerializeField] private float _overtakeSeconds = 1.6f;
+        [Tooltip("人を抜いた札が外側を回る弧の深さ（ピクセル。V-7）")]
+        [SerializeField] private float _overtakeArc = 30f;
+        [Tooltip("抜かれた札が薄く赤くなる秒数（V-7）")]
+        [SerializeField] private float _overtakenSeconds = 0.6f;
 
         private readonly List<float> _rowY = new List<float>();
         // チームの見出し（チームの番号 1〜4 ごと）の今の位置（-1 なら出していない）と、出す見出し（上から、チームの番号）。
@@ -94,6 +104,34 @@ namespace Airerage.Runtime.Presentation
         private bool[] _wanted = new bool[0];
         private float[] _wantedAt = new float[0];
         private float[] _unwantedAt = new float[0];
+        // 大逆転の演出（V-7）: 前のフレームの順位の点数、人を抜いた時刻と抜いた数、抜かれた時刻。
+        private int[] _lastScore = new int[0];
+        private int[] _nowScore = new int[0];
+        private float[] _overtakeAt = new float[0];
+        private int[] _overtakeJump = new int[0];
+        private float[] _overtakenAt = new float[0];
+        private readonly List<int> _drawOrder = new List<int>();
+
+        /// <summary>確定コインの順位で人を抜いた回数（人ごとに数える。テスト用。V-7）。</summary>
+        public int Overtakes { get; private set; }
+
+        /// <summary>キャラクター index が、今、人を抜いた演出をしているか（テスト用）。</summary>
+        public bool IsOvertaking(int index)
+        {
+            return index >= 0 && index < _overtakeAt.Length && Time.time - _overtakeAt[index] < _overtakeSeconds;
+        }
+
+        /// <summary>キャラクター index が最後に抜いた人（チーム）の数（テスト用）。</summary>
+        public int OvertakeJumpOf(int index)
+        {
+            return index >= 0 && index < _overtakeJump.Length ? _overtakeJump[index] : 0;
+        }
+
+        /// <summary>キャラクター index が、今、抜かれた演出をしているか（テスト用）。</summary>
+        public bool IsOvertaken(int index)
+        {
+            return index >= 0 && index < _overtakenAt.Length && Time.time - _overtakenAt[index] < _overtakenSeconds;
+        }
 
         /// <summary>100 枚のコインを取って虹色に光った回数（テスト用）。</summary>
         public int JackpotCelebrations { get; private set; }
@@ -205,6 +243,7 @@ namespace Airerage.Runtime.Presentation
             TrackFalls(states);
             TrackJackpot(states);
             TrackWanted(states);
+            TrackOvertakes(states);
 
             while (_rowY.Count < count)
             {
@@ -344,6 +383,106 @@ namespace Airerage.Runtime.Presentation
             return Mathf.Lerp(_bankFrom[index], _bankTarget[index], eased);
         }
 
+        /// <summary>
+        /// 順位の点数（V-7）: コインの試合は確定コイン（チーム対戦はチームの合計。TeamRules.ScoreOf）、ミッションサバイバルはポイント。
+        /// </summary>
+        public static int StandingScore(CharacterState[] states, int index, MatchRules rules)
+        {
+            return TeamRules.ScoreOf(states, index, rules);
+        }
+
+        /// <summary>
+        /// index の人（チーム）が、前のフレームの点数 before から今の点数 now の間に抜いた人（チーム）の数（V-7）: 前は自分より多く、
+        /// 今は自分より少ない人。同点に並んだだけでは数えない。同じチームの人と、自分のチームの人は 1 つに数える。
+        /// </summary>
+        public static int Passed(CharacterState[] states, int[] before, int[] now, int index)
+        {
+            int passed = 0;
+            int myTeam = states[index].Combat.Team;
+            for (int j = 0; j < states.Length; j++)
+            {
+                int team = states[j].Combat.Team;
+                if (j == index || (myTeam > 0 && team == myTeam) || before[j] <= before[index] || now[j] >= now[index])
+                {
+                    continue;
+                }
+                // 同じチームの人は 1 つに数える（前の番号に同じチームの人がいれば数えない）。
+                bool counted = false;
+                for (int k = 0; k < j && team > 0 && !counted; k++)
+                {
+                    counted = k != index && states[k].Combat.Team == team;
+                }
+                passed += counted ? 0 : 1;
+            }
+            return passed;
+        }
+
+        // 確定コインの順位で人を抜いた人・抜かれた人を見つける（V-7）。試合が替わって点数が戻っても、点数が減った人は抜いたことにならない。
+        private void TrackOvertakes(CharacterState[] states)
+        {
+            int count = states.Length;
+            if (_nowScore.Length != count)
+            {
+                _nowScore = new int[count];
+            }
+            int[] now = _nowScore;
+            for (int i = 0; i < count; i++)
+            {
+                now[i] = StandingScore(states, i, _feed.Rules);
+            }
+            if (_lastScore.Length != count)
+            {
+                _lastScore = (int[])now.Clone();
+                _overtakeAt = new float[count];
+                _overtakeJump = new int[count];
+                _overtakenAt = new float[count];
+                for (int i = 0; i < count; i++)
+                {
+                    _overtakeAt[i] = float.NegativeInfinity;
+                    _overtakenAt[i] = float.NegativeInfinity;
+                }
+                return;
+            }
+            float time = Time.time;
+            for (int i = 0; i < count; i++)
+            {
+                if (now[i] <= _lastScore[i])
+                {
+                    continue;
+                }
+                int passed = Passed(states, _lastScore, now, i);
+                if (passed <= 0)
+                {
+                    continue;
+                }
+                _overtakeAt[i] = time;
+                _overtakeJump[i] = passed;
+                Overtakes++;
+                for (int j = 0; j < count; j++)
+                {
+                    if (j != i && _lastScore[j] > _lastScore[i] && now[j] < now[i]
+                        && (states[i].Combat.Team <= 0 || states[j].Combat.Team != states[i].Combat.Team))
+                    {
+                        _overtakenAt[j] = time;
+                    }
+                }
+            }
+            // 前のフレームの点数と入れ替えて使い回す。
+            _nowScore = _lastScore;
+            _lastScore = now;
+        }
+
+        // 人を抜いた札の進み（0〜1。していなければ 0）。
+        private float OvertakeProgress(int index)
+        {
+            if (index >= _overtakeAt.Length)
+            {
+                return 0f;
+            }
+            float p = (Time.time - _overtakeAt[index]) / Mathf.Max(0.01f, _overtakeSeconds);
+            return p >= 0f && p < 1f ? Mathf.Max(0.001f, p) : 0f;
+        }
+
         /// <summary>BANK が増えて「+増えた数」を浮かべた回数（テスト用）。</summary>
         public int BankGains { get; private set; }
 
@@ -473,6 +612,13 @@ namespace Airerage.Runtime.Presentation
                     look.GainAge = Mathf.Max(0f, age);
                 }
             }
+            look.Overtake = OvertakeProgress(index);
+            look.OvertakeJump = index < _overtakeJump.Length ? _overtakeJump[index] : 0;
+            if (index < _overtakenAt.Length)
+            {
+                float lost = (Time.time - _overtakenAt[index]) / Mathf.Max(0.01f, _overtakenSeconds);
+                look.Overtaken = lost >= 0f && lost < 1f ? Mathf.Max(0.001f, lost) : 0f;
+            }
             if (_feed.GetState(index).Combat.HasLeft)
             {
                 // 試合から抜けた人（ネットワーク対戦。docs/15 T6-10）: 灰色のまま「LEFT」。
@@ -590,9 +736,28 @@ namespace Airerage.Runtime.Presentation
             {
                 DrawTeamHeaders(x, width);
             }
+            // 人を抜いた札は、抜かれた札の上に重ねて描く（V-7）。
+            _drawOrder.Clear();
             foreach (int index in _order)
             {
-                var rect = new Rect(x, _rowY[index], width, _plate.Height);
+                if (OvertakeProgress(index) <= 0f)
+                {
+                    _drawOrder.Add(index);
+                }
+            }
+            foreach (int index in _order)
+            {
+                if (OvertakeProgress(index) > 0f)
+                {
+                    _drawOrder.Add(index);
+                }
+            }
+            foreach (int index in _drawOrder)
+            {
+                // 人を抜いた札は、滑る間（初めの 45%）に左へ弧を描いて外側を回る。
+                float p = OvertakeProgress(index);
+                float arc = p > 0f && p < 0.45f ? _overtakeArc * Mathf.Sin(p / 0.45f * Mathf.PI) : 0f;
+                var rect = new Rect(x - arc, _rowY[index], width, _plate.Height);
                 // キャラクターと重なったら透かす（王冠の分を含めて調べる。HudOcclusion）。
                 var area = new Rect(rect.x - _plate.CrownWidth, rect.y, rect.width + _plate.CrownWidth, rect.height);
                 HudFade.Begin(_occlusion.AlphaFor(this, index, HudScale.ToScreen(area)));

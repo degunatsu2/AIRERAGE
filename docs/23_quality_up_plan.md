@@ -249,7 +249,7 @@ flowchart TD
   - 人の色は `TeamColors.Player`、チームの色は `TeamColors.Of` を通すので、右上の札・頭上の札・誘導の札・照準・キャラクター選択の印・待機所の名前の色に
     まとめて効く。チームの名前（RED・BLUE…）はそのまま（色の名前を文字でも出しているので、色だけに頼らない）。
   - キャラクターの 3D の体の材質の色は、シーンを作るときに焼いた色のまま（V-13 でキャラクターのモデルを作るときに、同じ組を使う）。
-- **A-6 揺れと光**: SCREEN SHAKE は FATAL の空気の波の揺れ・押し・色収差（`ScreenShockwaves.Submit`）に掛ける（ほかに画面を揺らす処理はない）。
+- **A-6 揺れと光**: SCREEN SHAKE は FATAL の空気の波の揺れ・押し・色収差（`ScreenShockwaves.Submit`）に掛ける（ほかに画面を揺らす処理はない。T10-16 で、地形にぶつかった時の揺れ `ScreenShockwaves.Kick` と速さの線〈V-9〉にも掛けた）。
   FLASH は全画面の白い光（`BurstEffectView`・始まりの演出の白い光 `MatchHud`）、爆発の閃光（`LayeredExplosionView`）、コイルガンの閃光
   （`CoilDischargeView`）、落雷の空の光（`LightningStrikeView`。稲妻の線はそのまま）、空気の波の縁の光、必殺技の暗転（0% でも 55% は暗くする。
   必殺技の名前の文字は薄くしない。`SuperFlashHud`）に掛ける。
@@ -864,6 +864,74 @@ flowchart TD
   ステージの縞に直接重なって読みにくい・16:10 でスクロールバーが右の説明の札に重なる（リプレイの一覧も同じ）を見つけて直した（タブの間を
   あける、横棒の下に暗い斜めの札と、棒の長さを下地の幅に、スクロールバーを札の左の白い背景の上へ）。⚠️ 実際の試合の後に戦績が増えるか・見た目は 8.15 の手順で。
 
+### 6.16 T10-16 試合の演出（V-7 大逆転・V-8 撃破の線が近い・V-9 速さ・V-10 当たった場所の反応。2026-12-16）
+
+- 調べたこと（出典は 7 章）:
+  - **ゲームの手ごたえ（juice）の記事**（itch.io の記事・Mega Cat Studios の手引き・dvdfu の記事・game feel の解説）: 当たったときの
+    画面の揺れは短く（0.1〜0.3 秒）、強さを出来事の大きさに合わせ、だんだん弱める。土ぼこり・かけら・残る跡（へこみ・ひび）は「何かが
+    起きた」ことを後まで伝える。上に描く表示（HUD）は揺らさない。揺れと光は設定で弱められるようにする。→ 地形にぶつかった反応は
+    短い揺れ（ゲームの画面だけ。表示は揺れない）・土ぼこり・かけら・数秒残るひび。揺れは A-6 の SCREEN SHAKE で弱められる。
+  - **速さの感じさせ方**（Echo Point Nova の動きの解説・Maneuverability の記事・80 Level の速く感じさせる記事・Unreal Engine の
+    速さの音の議論・Mass Effect の視野角・Spider-Man のスイングの解説と分析・Disney Speedstorm の開発日記）: 速さは画面の端を流れる
+    線（スピードライン）、風を切る音（速さに合わせて大きく高く）、カメラの視野で感じさせる。線と音は速い時だけ出し、遅い時は消して
+    差を作る。Spider-Man 2 は遊びやすさの設定で速さの効果を弱められる。→ 前の速さの上限（落下 20・ワイヤー 22 m/s）を超えた所から、
+    キャラクターの周りに進む向きと平行な線を流し、風の音を鳴らす。線は SCREEN SHAKE に従う（カメラの視野は試合の見え方を変える
+    ので変えない）。
+  - **撃破の線**（SmashWiki の Blast line・Finish Zoom・Danger Zone）: スマブラの撃破の線は見えない。危ないことは、吹き飛びの煙や
+    撃破の演出で後から分かる。→ 撃破の線に近づいた・このままでは越えそうな時に、その向きの画面の縁を赤く染める（向きと危なさが
+    一目で分かる）。
+  - **順位表の動き**（uxdesign.cc の Building better leaderboards）: 順位が入れ替わった時は、上がった人・下がった人の動きと印で
+    見せる（数字だけを変えない）。上がった数を示す。→ 抜いた札が弧を描いて上へ滑り、抜いた数だけ「∧」を浮かべ、抜かれた札は一瞬赤く。
+    首位の交代は告知の札と音で。
+  - **着水**（Unreal Engine の水の効果の議論・Star Wars Jedi: Fallen Order の水の効果の解説・Wētā FX の水の仕組みの論文）: 物が水に
+    入ると、王冠のような水の膜と水滴が外へ飛び、くぼみが戻る時に真ん中から水の柱（Worthington jet）が立ち、水面に泡の輪が広がる。
+    細かいしぶきは霧になる。→ 2026-11-18 に消した星形の効果の代わりに、この順番で出す。
+- 作ったもの（どれも表示と音だけ。状態を読むだけで、シミュレーションに触れない）:
+  - **V-7 大逆転**: 右上の札（`ScoreboardHud`）が、確定コイン（チーム対戦はチームの合計。ミッションサバイバルはポイント。
+    `TeamRules.ScoreOf`）で前にいた人を抜いたことを見つける（`ScoreboardHud.Passed`: 前は自分より多く、今は自分より少ない人。並んだだけは
+    数えない。同じチームは 1 つ）。抜いた札は 1.6 秒の間、弧を描いて外側を回りながら上へ滑り（抜かれた札の上に重ねて描く）、白く光って
+    緑の枠が広がり、札の左に抜いた数だけ緑の「∧」（`GuideIcons.Chevron`）が浮かんで消える。抜かれた札は 0.6 秒薄く赤く
+    （`PlayerStatusPlate.Look.Overtake`・`OvertakeJump`・`Overtaken`）。首位が 1 人（1 チーム）に決まって前の首位と替わったら、
+    告知（`NoticeHud`）に「P2 TAKES THE LEAD」（金色）、3 位以下から首位になったら「COMEBACK! P2」（虹色）と、短く上がる音
+    （`SoundId.LeadChange`。大逆転は少し高く）。抜きつ抜かれつで札が積み重ならないように、2.5 秒以内にまた替わったら見出しだけを変える。
+    初めての首位・同点に並んだだけ・ミッションサバイバルでは出さない。
+  - **V-8 撃破の線が近い**（`MatchScreenFx`）: この PC で操作しているキャラクター（CPU と観戦は除く。`ILocalAimSource.TryPeekAim`）が
+    撃破の線（`ILocalAimSource.Bounds`）から 9m より近いか、このままの速さで 0.7 秒以内に越えそうなら、その側の画面の縁を赤い
+    グラデーションで染める（近いほど濃く太く、とても危ない時は脈打つ。脈打つ強さは A-6 の FLASH に従う）。ローカル対戦は、だれか
+    1 人でも危なければ染める。
+  - **V-9 速さ**（`MatchScreenFx`）: この PC で操作している人が 1 人だけの時（トレーニング・シングル・ネットワーク対戦）、速さが 24 m/s
+    から 36 m/s へ上がるほど、キャラクターの周りに進む向きと平行な光の線（メニューのスカイダイブと同じ、真ん中が明るく両端が消える線）
+    が後ろへ流れ、継ぎ目なく繰り返す風の音（`SoundId.SpeedWind`。低いうなり・風・高い笛の 3 つの帯と強弱。終わりを頭に重ねて継ぎ目を
+    なくした）が大きく高くなる。線は A-6 の SCREEN SHAKE を掛ける（0 なら出さない）。ローカル対戦で何人も操作している時は出さない。
+    効果音の音量（`GameAudio.EffectsVolume`）を掛ける。
+  - **V-10 当たった場所の反応**（`ImpactReactionView`）: のけぞりで地形に勢いよくぶつかって跳ね返った（`CombatState.BounceCount`）時、
+    ぶつかる前と後の速度からぶつかった面を決め（`SurfaceOf`）、その面を持つ地形の箱（層 0 の BoxCollider。`TryFindFace`）の**手前の面**
+    （足場の縁の光と同じ奥行き）に、ぶつかった縁から面の中へ広がる**ひび**（中心のつぶれ・放射の割れ目と枝・同心の割れ目・割れ目の下の
+    薄い明るい縁。絵は起動時に 3 種類描く）を入れて 2.6 秒で消し、面に沿って両側へ広がる土ぼこりと、面から跳ねて重力で落ちるかけらを
+    出し、画面を短く揺らす（`ScreenShockwaves.Kick`: 0.2 秒、波を出さない揺れだけ。全画面の処理でゲームの画面だけをずらすので表示は
+    揺れない。自分のキャラクターは強く、ほかの人は弱く。A-6 の SCREEN SHAKE に従う）。大きさはぶつかる前の速さで決め、面からはみ出さない
+    ように縮める。地形の箱のない所（動く足場など）では、ひびは入れず土ぼこりだけ。上から水に入った（`CombatState.SplashCount`）時は、
+    水面（`StageZones.FindWater`）に王冠のように飛ぶ水滴（速さの向きに伸ばす）・速く入った時は遅れて真ん中から立つ水の柱・広がる泡の輪・
+    白い霧。リプレイで遠くへ飛んだ・試合の後のリプレイの出入りなど、ティックがとんだ時は反応を出さずに取り直す（増えた数を出来事と見なさない）。
+  - 置き場所: ゲームの流れの試合のシーン（トレーニング・ローカル・リプレイの再生・ネットワーク）に `FlowSceneBuilder.CreateSurfaceImpacts`
+    が一緒に置く。リプレイの再生では、だれも操作していないので V-8・V-9 は出ず、V-10 は出る。
+- ロールバックへの影響: **D（なし）**。どれも状態を読むだけで、Core を変えていない（版の指紋は変わらない）。巻き戻しで同じ跳ね返りが
+  2 回見えることがあるが、見た目だけ。
+- 守ったこと: 表示の上に描かない（画面の縁と線は GUI.depth 2 で、必殺技の暗転より奥）。表示は揺らさない。試合の後のリプレイの間・
+  一時停止の間（ティックが止まった）・試合の前後は縁と線を消し、風の音を止める。毎フレームの配列の作り直しを避けた。
+- 仮に決めたこと【仮】: 撃破の線の危なさの距離 9m と 0.7 秒、速さの線の 24〜36 m/s と 1 秒に 70 本、風の音の大きさ 0.5、揺れの大きさ、
+  ひびの 2.6 秒、追い抜きの強調 1.6 秒と弧の深さ、首位の札をまとめる 2.5 秒、大逆転は 3 位以下から。
+- テスト: Unity の EditMode に `MatchReactionRulesTests`（8。抜いた数・チームを 1 つに数える・首位と順位・危なさ・速さの強さ・ぶつかった面・
+  面の探し方・風の音のループの継ぎ目）。PlayMode に `MatchReactionsTests`（8。右上の札の追い抜き・首位の交代と COMEBACK と札をまとめる・
+  ミッションサバイバルでは出さない・画面の縁は自分だけで一時停止で消える・速さの線と風の音と揺れの設定・床と壁のひびと土ぼこりと揺れ・
+  地形のない所はひびなし・着水のしぶきとティックがとんだ時・揺れだけの Kick と揺れの設定）。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: EditMode の `MatchReactionRulesTests`・`ProceduralAudioTests`（新しい 2 つの
+  音も大きさ・長さの検査を通る）・`AccessibilityTests` の 121 件、PlayMode の `MatchReactionsTests`・`NoticeHudTests`・`GuideAndStatusTests`・
+  `OvertimeHudTests` の 22 件、試合のシーンの作り直し（`BuildMatchesAndMenu`）と、そのシーンを読み込む流れの PlayMode のテスト 28 件
+  （`GameFlowTests`・`LocalVsTests`・`SingleModeTests`・`ReplayViewerTests`・`NetworkFlowTests`・`ResultsFlowTests` など）。途中で見つけて直したこと: 首位の音の合成で、別の音の
+  変数と名前が重なってコンパイルできなかった。テストの水の範囲に速さの上限を入れていなかった。
+  ⚠️ 未検証（見た目・音・揺れ）: 画面のある Unity でしか見えない（OnGUI の表示はバッチモードでは撮れない）。手順は 8.16。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -996,6 +1064,28 @@ flowchart TD
 - [選手のキャラクターごとの記録の例（DashFight）](https://dashfight.com/players/jack-100878)
 - [Street Fighter 6 Battle Hub explained（TechRadar）](https://www.techradar.com/how-to/street-fighter-6-battle-hub-explained)
 - [スト6 のプレイデータの公開（GAME Watch）](https://game.watch.impress.co.jp/docs/news/1510823.html)
+
+- [Making a game feel juicy with simple effects（itch.io）](https://itch.io/blog/1059831/making-a-game-feel-juicy-with-simple-effects)
+- [Mega Cat Developer Juice Guide（Mega Cat Studios）](https://megacatstudios.com/blogs/game-development/mega-cat-developer-juice-guide-v1-0-08-23-17)
+- [Practical juicing for game devs（dvdfu、Medium）](https://medium.com/@dvdfu/practical-juicing-for-game-devs-efe9b06c246b)
+- [Game feel（slicker.me）](https://slicker.me/python/game_feel_pygame.htm)
+- [Deep dive: the movement of Echo Point Nova（Game Developer）](https://gamedeveloper.com/design/deep-dive-the-movement-of-echo-point-nova)
+- [Maneuverability in games: the importance of speed and control（Game Developer）](https://gamedeveloper.com/design/maneuverability-in-games-the-importance-of-speed-and-control)
+- [How to make game characters feel lightning fast（80 Level）](https://80.lv/articles/how-to-make-game-characters-feel-lightning-fast)
+- [Creating a sense of speed: sound analysis（Unreal Engine Forums）](https://forums.unrealengine.com/t/creating-a-sense-of-speed-sound-analysis/153397)
+- [When you ran on the Citadel in Mass Effect, it just changed the FOV（PC Gamer）](https://pcgamer.com/games/rpg/vile-treachery-when-you-ran-on-the-citadel-in-mass-effect-it-just-changed-the-fov-to-make-it-look-like-you-were-going-faster)
+- [Spider-Man's dolly zoom（jbsiraudin）](https://jbsiraudin.github.io/blog/spiderman-dolly)
+- [Marvel's Spider-Man swinging physics（Popular Science）](https://www.popsci.com/marvels-spider-man-ps4-playstation-swinging-physics/)
+- [Marvel's Spider-Man design analysis（Game Developer）](https://gamedeveloper.com/design/marvel-s-spider-man-design-analysis)
+- [Marvel's Spider-Man 2 の遊びやすさの設定（Insomniac Games）](https://support.insomniac.games/hc/en-us/articles/46730041467027-What-Accessibility-options-does-Marvel-s-Spider-Man-2-feature)
+- [Finish Zoom（SmashWiki）](https://www.ssbwiki.com/Finish_Zoom)
+- [Blast line（SmashWiki）](https://www.ssbwiki.com/Blast_line)
+- [Danger Zone（SmashWiki）](https://ssbwiki.com/Danger_Zone)
+- [Disney Speedstorm dev diary: racing visuals update](https://disneyspeedstorm.com/news/disney-speedstorm-dev-diary-racing-visuals-update)
+- [Building better leaderboards（uxdesign.cc）](https://uxdesign.cc/building-better-leaderboards-a5013d19cbd7)
+- [Character water interaction SFX, ripples and stylized waterfall VFX in UE5（Unreal Engine Forums）](https://forums.unrealengine.com/t/seeking-advice-on-character-water-interaction-sfx-ripples-and-stylized-waterfall-vfx-in-ue5/2836314)
+- [Jedi: Fallen Order's water effects explained（80 Level）](https://80.lv/articles/jedi-fallen-order-s-water-effects-explained)
+- [Pahi: a unified water pipeline and toolset（Wētā FX、PDF）](https://www.wetafx.co.nz/assets/Uploads/PDFs/2023-Pahi-A-unified-water-pipeline-and-toolset.pdf)
 
 ## 8. 確認の手順
 
@@ -1186,3 +1276,22 @@ flowchart TD
 5. ← → ／ LB RB とクリックでタブが切り替わるか。Esc ／ B で NETWORK のページの PROFILE に戻るか。日本語と英語の設定で、説明が
    その言語になるか。
 6. ゲームを閉じて開き直しても戦績が残っているか（前の版で遊んでいたプロフィールも、戦績が空のまま読めるか）。
+
+### 8.16 試合の演出（T10-16）
+
+1. 確定コインで前の人を抜いた時、右上の自分の札が弧を描いて上へ滑り、白く光って緑の枠が広がり、札の左に抜いた数だけ緑の「∧」が浮かぶか。
+   抜かれた札が一瞬赤くなるか。並んだだけでは何も出ないか。チーム対戦では、同じチームの 2 人がそろって動くか。
+2. 首位が替わった時、タイマーの右に「（名前）TAKES THE LEAD」と短い上がる音が出るか。3 位以下から首位になった時は「COMEBACK!（名前）」が
+   虹色で出るか。続けて替わった時に札が何枚も積み重ならないか。初めてだれかが確定した時と、ミッションサバイバルでは出ないか。
+3. 撃破の線（ステージの端・上・下）に近づくと、その向きの画面の縁が赤く染まり、近いほど濃く、とても近いと脈打つか。速く飛ばされて
+   線へ向かう時は、まだ遠くても染まるか。CPU が端にいても染まらないか。オプションの FLASH を 0 にすると脈打たなくなるか。
+4. ワイヤーと落下で速く飛ぶと（約 24 m/s から）、キャラクターの周りに進む向きと平行な光の線が後ろへ流れ、風の音が速さに合わせて
+   大きく高くなるか。遅くなると消えるか。一時停止で風の音が止まるか。SCREEN SHAKE を 0 にすると線が出なくなるか。ローカル対戦で
+   2 人以上が操作している時は出ないか。音が耳障りでないか（大きさ・高さ）。
+5. のけぞりで床・壁・天井に勢いよくぶつかって跳ね返った時、ぶつかった足場の手前の面にひびが入って数秒で消え、土ぼこりとかけらが出て、
+   画面が短く揺れるか（タイマーや右上の札は揺れないか）。ひびが足場の手前の面の縁から出ていて、面からはみ出していないか。速いほど大きいか。
+   SCREEN SHAKE を 0 にすると揺れなくなるか。動く足場にぶつかった時に、変な所にひびが出ないか。
+6. 水のあるステージ（FROST COAST・埠頭・路地裏の下水道・からくり屋敷の池など）で上から水に入った時、水面から水滴が王冠のように飛んで
+   落ち、速く入ると真ん中から水の柱が立ち、泡の輪と白い霧が出るか。星形の効果が出ないか。
+7. リプレイの再生で、ひびとしぶきが出るか（画面の縁と速さの線は出ない）。リプレイで遠くへ飛んだ時と、試合の後のハイライトから戻った時に、
+   ひびやしぶきがまとめて出ないか。

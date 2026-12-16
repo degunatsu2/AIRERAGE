@@ -135,6 +135,16 @@ namespace Airerage.Runtime.Presentation
             /// <summary>BANK が増えた数（0 なら出さない）と、「+増えた数」が浮かんで消える進み（0〜1）。</summary>
             public int Gain;
             public float GainAge;
+
+            /// <summary>
+            /// 確定コインの順位で人を抜いた（V-7。docs/23 T10-16）: 進み（0〜1。0 なら出さない）と、抜いた人（チーム）の数。札が白く光り、
+            /// 緑の枠が広がり、札の左に上向きの山形（抜いた数だけ。3 つまで）が浮かんで消える。
+            /// </summary>
+            public float Overtake;
+            public int OvertakeJump;
+
+            /// <summary>確定コインの順位で抜かれた: 進み（0〜1。0 なら出さない）。札が一瞬だけ薄く赤くなる。</summary>
+            public float Overtaken;
         }
 
         /// <summary>札の中の配置（倍率 1、札の左上が原点）。テストと描くときに使う。</summary>
@@ -158,6 +168,10 @@ namespace Airerage.Runtime.Presentation
             public Rect BottomRow;
         }
 
+        /// <summary>順位を上げた印の色（緑。F1 の中継の順位の上下の印と同じ考え方）と、抜かれた札に重ねる色（V-7）。</summary>
+        public static readonly Color OvertakeColor = new Color(0.36f, 1f, 0.55f);
+        public static readonly Color OvertakenColor = new Color(1f, 0.28f, 0.22f);
+
         /// <summary>手配書の印の幅と高さ（ロゴの四角の大きさに対する割合）。</summary>
         private const float PosterWidth = 1.45f;
         private const float PosterHeight = 1.2f;
@@ -178,6 +192,7 @@ namespace Airerage.Runtime.Presentation
         private readonly Texture2D _poster;
         private readonly Texture2D[] _icons;
         private readonly Texture2D _star;
+        private readonly Texture2D _chevron;
         private readonly GUIContent _content = new GUIContent();
         private GUIStyle _rank;
         private GUIStyle _number;
@@ -201,6 +216,7 @@ namespace Airerage.Runtime.Presentation
             _poster = GuideIcons.WantedPoster(48, 64);
             _crack = GuideIcons.Crack(Width, Height, crackSeed);
             _star = GuideIcons.Star(48, new Color(1f, 0.85f, 0.2f));
+            _chevron = GuideIcons.Chevron(48, Color.white);
             _icons = new[]
             {
                 GuideIcons.Bank(48, new Color(1f, 0.85f, 0.2f)), GuideIcons.Coin(48), GuideIcons.Burst(48), GuideIcons.Fallen(48, new Color(1f, 0.5f, 0.48f)),
@@ -495,6 +511,15 @@ namespace Airerage.Runtime.Presentation
             {
                 DrawLeaderPulse(rect, drawRect, frame);
             }
+            if (look.Overtaken > 0f && look.Overtaken < 1f)
+            {
+                // 抜かれた: 一瞬だけ薄く赤くなって戻る。
+                DrawTexture(drawRect, _fill, new Color(OvertakenColor.r, OvertakenColor.g, OvertakenColor.b, 0.32f * (1f - look.Overtaken) * (1f - look.Overtaken)));
+            }
+            if (look.Overtake > 0f && look.Overtake < 1f)
+            {
+                DrawOvertake(rect, drawRect, look, crown);
+            }
             if (look.WantedEmphasis > 0f)
             {
                 DrawWantedEmphasis(rect, drawRect, look);
@@ -674,6 +699,38 @@ namespace Airerage.Runtime.Presentation
         public static float LeaderPulse(float time)
         {
             return Mathf.Clamp01(Mathf.Repeat(time, LeaderPulseSeconds) / EdgeGuideLayer.AppearSeconds);
+        }
+
+        // 順位を上げた札（V-7）: 初めの 30% で白く光って戻り、緑の枠が広がって消え、札の左（王冠があればその左）に上向きの山形が
+        // 下から浮かび上がって消える（抜いた数だけ縦に重ねる。3 つまで）。
+        private void DrawOvertake(Rect rect, Rect drawRect, Look look, bool crown)
+        {
+            float p = Mathf.Clamp01(look.Overtake);
+            if (p < 0.3f)
+            {
+                DrawTexture(drawRect, _fill, new Color(1f, 1f, 1f, 0.6f * (1f - p / 0.3f)));
+            }
+            DrawSpreadingOutline(rect, OvertakeColor, Mathf.Clamp01(p / 0.6f));
+            int count = Mathf.Clamp(look.OvertakeJump, 1, 3);
+            float size = rect.height * 0.34f;
+            float sx = rect.width / BaseWidth;
+            float edge = rect.x + LeftAt(BaseHeight * 0.5f) * sx - (crown ? CrownSize + 4f : 0f);
+            // 出てくる（0〜0.15）・とどまる・上へ抜けながら消える（0.7〜1）。
+            float appear = Mathf.Clamp01(p / 0.15f);
+            float leave = Mathf.Clamp01((p - 0.7f) / 0.3f);
+            float alpha = appear * (1f - leave);
+            float rise = (1f - appear) * size * 0.6f - leave * size * 0.5f;
+            Color previous = GUI.color;
+            float stack = size * 0.55f;
+            float top = rect.y + (rect.height - size - stack * (count - 1)) * 0.5f + rise;
+            for (int i = 0; i < count; i++)
+            {
+                // 上の山形ほど明るい（順位が上がる向き）。
+                float shade = 1f - 0.18f * (count - 1 - i);
+                GUI.color = HudFade.Apply(new Color(OvertakeColor.r * shade, OvertakeColor.g * shade, OvertakeColor.b * shade, alpha));
+                GUI.DrawTexture(new Rect(edge - size - 4f, top + stack * i, size, size), _chevron, ScaleMode.ScaleToFit);
+            }
+            GUI.color = previous;
         }
 
         // 1 位の札の光（EdgeGuideLayer の光り方と同じ: 白く光ってから戻り、縁の色の枠が広がって消える）。
@@ -885,6 +942,7 @@ namespace Airerage.Runtime.Presentation
             Object.Destroy(_poster);
             Object.Destroy(_crack);
             Object.Destroy(_star);
+            Object.Destroy(_chevron);
             foreach (Texture2D icon in _icons)
             {
                 Object.Destroy(icon);

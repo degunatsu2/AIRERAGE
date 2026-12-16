@@ -214,6 +214,15 @@ namespace Airerage.Runtime.Audio
         /// <summary>今の効果音の音量の倍率（オプション。テスト用）。</summary>
         public float SeScale => _seScale;
 
+        /// <summary>効果音の音量（効果音の音源の音量 × オプション）。自分で音源を持って鳴らし続ける音（速さの風。V-9）が掛ける。</summary>
+        public float EffectsVolume => _seVolume * _seScale;
+
+        /// <summary>効果音 id の音（差し替えがあればそれ。なければ合成した音。Awake の前なら null）。</summary>
+        public AudioClip ClipOf(SoundId id)
+        {
+            return _clips.TryGetValue(id, out AudioClip clip) ? clip : null;
+        }
+
         /// <summary>効果音を鳴らす。pitchJitter は音の高さの揺らぎ（0.05 なら ±5%。同じ音の連続を単調にしない）。</summary>
         public void Play(SoundId id, float volume = 1f, float pitchJitter = 0f)
         {
