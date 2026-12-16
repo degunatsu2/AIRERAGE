@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Airerage.Core.Combat;
 using Airerage.Core.Common;
 using Airerage.Core.Economy;
 using Airerage.Core.Match;
@@ -21,6 +22,10 @@ namespace Airerage.Runtime.Presentation
     /// - だれかが確定したら、その人の位置から「+n BANKED」が浮かび、輪がその人の色で光る（確定した数を前のフレームと比べる）。
     /// - 拠点が出た・移ったときは、輪が大きくから縮みながら現れ、光の柱が伸びる（AppearSeconds。ユーザーの要望、2026-11-02）。
     /// - 誘導表示の札は、予告中の「NEXT」だけを 1 秒ごとに光らせる（EdgeGuideLayer の pulse。移り終わったら止める）。
+    /// - U-6（docs/23 T10-17）: この PC で操作している人が 1 人のとき（トレーニング・シングル・ネットワーク対戦）、拠点の札を 2 行にして、
+    ///   拠点の輪の縁までの距離（「42m」）と、コインを持っていれば今の所持を全部確定したら何位か（「→2ND」。上がるなら緑、首位になるなら
+    ///   金色）を出す（ScoreboardHud.RankIfBanked。チーム対戦はチームの合計）。予告中の次の地点の札にも距離。拠点が画面の中のときは、
+    ///   「BANK」の下に順位だけを出す（距離は見れば分かる）。ミッションサバイバル・タイムアタックでは順位を出さない。
     /// 線の動きは Time.time で決める（巻き戻しとは関係ない）。
     /// </summary>
     public sealed class BankView : MonoBehaviour
@@ -56,6 +61,9 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Vector2 _pillarSize = new Vector2(3.4f, 70f);
         [SerializeField] private float _popupSeconds = 1.3f;
         [SerializeField] private float _flashSeconds = 0.5f;
+        [Tooltip("U-6: 今確定したら首位になるときの色と、順位が上がるときの色")]
+        [SerializeField] private Color _leadColor = new Color(1f, 0.82f, 0.25f);
+        [SerializeField] private Color _riseColor = new Color(0.36f, 1f, 0.55f);
 
         private readonly List<Popup> _popups = new List<Popup>();
         private int[] _shownBanked = new int[0];
@@ -63,6 +71,13 @@ namespace Airerage.Runtime.Presentation
         private Texture2D _bankIcon;
         private GUIStyle _label;
         private GUIStyle _popup;
+        private GUIStyle _small;
+        private ILocalAimSource _local;
+        private CharacterState[] _states = new CharacterState[0];
+        private string _bankSub;
+        private string _nextSub;
+        private string _rankLine;
+        private Color _rankColor = Color.white;
         private float _flashStartedAt = float.NegativeInfinity;
         private Color _flashColor = Color.white;
         private Vector3 _bankCenter;
@@ -94,6 +109,22 @@ namespace Airerage.Runtime.Presentation
         public int AppearCount { get; private set; }
         public bool Appearing => Time.time - _appearedAt < AppearSeconds;
 
+        /// <summary>
+        /// U-6: この PC で操作している 1 人から、今の拠点・次の拠点の輪の縁までの距離（m。出していなければ -1）と、今の所持を確定したら
+        /// 何位か・今の順位（出していなければ 0）。拠点の札の 2 行目（テスト用）。
+        /// </summary>
+        public int BankDistance { get; private set; } = -1;
+        public int NextDistance { get; private set; } = -1;
+        public int ProjectedRank { get; private set; }
+        public int CurrentRank { get; private set; }
+        public string BankGuideSub => _rankLine != null ? $"{_bankSub} {_rankLine}" : _bankSub;
+
+        /// <summary>from から、中心 center・半径 radius の輪の縁までの距離（m。中なら 0。四捨五入）。</summary>
+        public static int DistanceToRing(Vector2 from, Vector2 center, float radius)
+        {
+            return Mathf.RoundToInt(Mathf.Max(0f, Vector2.Distance(from, center) - radius));
+        }
+
         /// <summary>浮かんでいる「+n BANKED」の数と、最後に確定した枚数（テスト用）。</summary>
         public int PopupCount => _popups.Count;
         public int LastBankedAmount { get; private set; }
@@ -109,6 +140,7 @@ namespace Airerage.Runtime.Presentation
         private void Awake()
         {
             _feed = _source as ISimulationFeed;
+            _local = _source as ILocalAimSource;
             if (_feed == null || _camera == null || _ring == null || _sweep == null || _beam == null || _next == null)
             {
                 Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）、カメラ、線のどれかが設定されていません", this);
@@ -148,6 +180,7 @@ namespace Airerage.Runtime.Presentation
                 CurrentSpot = -1;
                 NextSpot = -1;
                 BankOffscreen = false;
+                ClearGuideInfo();
                 SetVisible(false, false);
                 return;
             }
@@ -217,8 +250,90 @@ namespace Airerage.Runtime.Presentation
             // 拠点が移ったとき（札が離れた所に出る）と、予告が出たときは、札を軽く目立たせる（EdgeGuideLayer の announce）。
             // 1 秒ごとに光らせるのは、移る前の予告（NEXT）の間だけ。移り終わったら止める（移った後の BANK は、出てきたときに 1 回だけ光る。
             // ユーザーの指摘、2026-11-02）。
-            BankOffscreen = _guides != null && _guides.Add(_bankCenter, _color, _bankIcon, "BANK", announce: "bank");
-            _nextOffscreen = NextSpot >= 0 && _guides != null && _guides.Add(_nextCenter, _color, _bankIcon, "NEXT", 0.7f, announce: "next", pulse: true);
+            // U-6: 2 行目に距離と、確定したら何位か。
+            UpdateGuideInfo(rules);
+            BankOffscreen = _guides != null && _guides.Add(_bankCenter, _color, _bankIcon, "BANK", announce: "bank",
+                sub: _bankSub, accent: _rankLine, accentColor: _rankColor);
+            _nextOffscreen = NextSpot >= 0 && _guides != null && _guides.Add(_nextCenter, _color, _bankIcon, "NEXT", 0.7f, announce: "next", pulse: true,
+                sub: _nextSub);
+        }
+
+        private void ClearGuideInfo()
+        {
+            BankDistance = -1;
+            NextDistance = -1;
+            ProjectedRank = 0;
+            CurrentRank = 0;
+            _bankSub = null;
+            _nextSub = null;
+            _rankLine = null;
+        }
+
+        // U-6: この PC で操作している人がちょうど 1 人なら、その人から拠点までの距離と、今の所持を確定したら何位か。
+        private void UpdateGuideInfo(MatchRules rules)
+        {
+            ClearGuideInfo();
+            int me = SingleLocal();
+            if (me < 0)
+            {
+                return;
+            }
+            CharacterState state = _feed.GetState(me);
+            CombatState combat = state.Combat;
+            if (combat.IsWaitingToRespawn || combat.IsAway || combat.HasLeft || combat.Eliminated)
+            {
+                return;
+            }
+            var at = new Vector2(state.Position.X, state.Position.Y);
+            BankDistance = DistanceToRing(at, _bankCenter, _radius);
+            _bankSub = $"{BankDistance}m";
+            if (NextSpot >= 0)
+            {
+                NextDistance = DistanceToRing(at, _nextCenter, _radius);
+                _nextSub = $"{NextDistance}m";
+            }
+            int count = _feed.CharacterCount;
+            if (rules.IsMissions || rules.IsTimeAttack || state.Coins.Held <= 0 || count < 2)
+            {
+                return;
+            }
+            if (_states.Length != count)
+            {
+                _states = new CharacterState[count];
+            }
+            for (int i = 0; i < count; i++)
+            {
+                _states[i] = _feed.GetState(i);
+            }
+            CurrentRank = ScoreboardHud.RankOf(_states, me, rules);
+            ProjectedRank = ScoreboardHud.RankIfBanked(_states, me, rules);
+            _rankColor = ProjectedRank == 1 && CurrentRank > 1 ? _leadColor
+                : ProjectedRank < CurrentRank ? _riseColor
+                : new Color(0.85f, 0.88f, 0.95f);
+            _rankLine = "→" + SkillHud.RankText(ProjectedRank);
+        }
+
+        // この PC で操作している人（ILocalAimSource.TryPeekAim）がちょうど 1 人ならその番号（いない・何人もいるなら -1）。
+        private int SingleLocal()
+        {
+            if (_local == null)
+            {
+                return -1;
+            }
+            int found = -1;
+            for (int i = 0; i < _feed.CharacterCount; i++)
+            {
+                if (!_local.TryPeekAim(i, out _))
+                {
+                    continue;
+                }
+                if (found >= 0)
+                {
+                    return -1;
+                }
+                found = i;
+            }
+            return found;
         }
 
         // 確定した数が増えた人を探し、「+n BANKED」を出して輪を光らせる（巻き戻しで減ったときは何も出さない）。
@@ -270,12 +385,18 @@ namespace Airerage.Runtime.Presentation
             {
                 _label = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
                 _popup = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
+                _small = GameFonts.Use(new GUIStyle(_label) { fontSize = 16 });
             }
             Color previous = GUI.color;
             if (CurrentSpot >= 0)
             {
                 string move = NextSpot >= 0 ? $"MOVE {_secondsUntilMove}" : null;
                 DrawMarker(_bankCenter, BankOffscreen, "BANK", move, 1f);
+                if (!BankOffscreen && _rankLine != null && ToScreen(_bankCenter + new Vector3(0f, _radius + 0.7f, 0f), out Vector2 under))
+                {
+                    // U-6: 画面の中の拠点は、「BANK」の下に確定したら何位かだけ。
+                    Shadowed(new Rect(under.x - 90f, under.y + 12f, 180f, 24f), _rankLine, _small, _rankColor);
+                }
                 if (NextSpot >= 0)
                 {
                     DrawMarker(_nextCenter, _nextOffscreen, $"NEXT {_secondsUntilMove}", null, 0.7f);

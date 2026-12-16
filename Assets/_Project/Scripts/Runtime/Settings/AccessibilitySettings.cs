@@ -26,11 +26,13 @@ namespace Airerage.Runtime.Settings
     }
 
     /// <summary>
-    /// 遊びやすさの設定（docs/23 T10-4）: A-5 色覚の補正、A-6 画面の揺れ・光の点滅の強さ、A-7 試合の表示の大きさ、U-8 操作の説明の機器。
+    /// 遊びやすさの設定（docs/23 T10-4）: A-5 色覚の補正、A-6 画面の揺れ・光の点滅の強さ、A-7 試合の表示の大きさ、U-8 操作の説明の機器、
+    /// U-7 ミニマップ（docs/23 T10-17）。
     /// どれも見た目だけ（シミュレーションと試合の結果には一切関わらない。ネットワーク対戦でも人ごとに違ってよい）。
     /// - 保存は PlayerPrefs（GameSettings と同じ。GENERAL の RESET TO DEFAULT では戻らない。ACCESSIBILITY のページの RESET で戻す）。
     /// - 描く処理は毎フレーム読むので、Current に読んだ値を持つ（Save で入れ替わる。保存した値を消したら読み直す）。
-    /// - 初めの値は今までと同じ見え方（補正なし・揺れと光は 100%・表示は 100%・説明は機器に合わせる）。
+    /// - 初めの値は今までと同じ見え方（補正なし・揺れと光は 100%・表示は 100%・説明は機器に合わせる）。ミニマップは出す（ステージ全体を
+    ///   映すカメラでは出さない。MinimapHud）。
     /// </summary>
     [Serializable]
     public sealed class AccessibilitySettings
@@ -47,8 +49,9 @@ namespace Airerage.Runtime.Settings
         private const string FlashKey = Prefix + "Flash";
         private const string HudSizeKey = Prefix + "HudSize";
         private const string PromptsKey = Prefix + "Prompts";
+        private const string MinimapKey = Prefix + "Minimap";
 
-        private static readonly string[] AllKeys = { ColorVisionKey, ShakeKey, FlashKey, HudSizeKey, PromptsKey };
+        private static readonly string[] AllKeys = { ColorVisionKey, ShakeKey, FlashKey, HudSizeKey, PromptsKey, MinimapKey };
 
         private static AccessibilitySettings _current;
 
@@ -64,6 +67,9 @@ namespace Airerage.Runtime.Settings
         public int HudSize;
 
         public PromptDevice Prompts = PromptDevice.Auto;
+
+        /// <summary>試合中に画面の左上へミニマップを出すか（U-7）。</summary>
+        public bool Minimap = true;
 
         public float Shake01 => Mathf.Clamp(Shake, 0, MaxLevel) / (float)MaxLevel;
         public float Flash01 => Mathf.Clamp(Flash, 0, MaxLevel) / (float)MaxLevel;
@@ -85,6 +91,7 @@ namespace Airerage.Runtime.Settings
                 Shake = Mathf.Clamp(PlayerPrefs.GetInt(ShakeKey, MaxLevel), 0, MaxLevel),
                 Flash = Mathf.Clamp(PlayerPrefs.GetInt(FlashKey, MaxLevel), 0, MaxLevel),
                 HudSize = Mathf.Clamp(PlayerPrefs.GetInt(HudSizeKey, 0), 0, HudSizes.Length - 1),
+                Minimap = PlayerPrefs.GetInt(MinimapKey, 1) != 0,
                 Prompts = Enum.IsDefined(typeof(PromptDevice), prompts) ? (PromptDevice)prompts : PromptDevice.Auto,
             };
         }
@@ -97,6 +104,7 @@ namespace Airerage.Runtime.Settings
             PlayerPrefs.SetInt(FlashKey, Mathf.Clamp(Flash, 0, MaxLevel));
             PlayerPrefs.SetInt(HudSizeKey, Mathf.Clamp(HudSize, 0, HudSizes.Length - 1));
             PlayerPrefs.SetInt(PromptsKey, (int)Prompts);
+            PlayerPrefs.SetInt(MinimapKey, Minimap ? 1 : 0);
             PlayerPrefs.Save();
             _current = Clone();
         }

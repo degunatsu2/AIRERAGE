@@ -64,6 +64,7 @@ namespace Airerage.Runtime.UI
             Flash,
             HudSize,
             Prompts,
+            Minimap,
         }
 
         /// <summary>ページ（PAGE の項目で切り替える順）。</summary>
@@ -702,6 +703,9 @@ namespace Airerage.Runtime.UI
                 case AccessRow.Prompts:
                     _access.Prompts = (PromptDevice)Cycle((int)_access.Prompts, delta, 3);
                     break;
+                case AccessRow.Minimap:
+                    _access.Minimap = !_access.Minimap;
+                    break;
             }
             if (!quiet)
             {
@@ -741,6 +745,7 @@ namespace Airerage.Runtime.UI
             _accessValues[(int)AccessRow.Flash].text = $"{_access.Flash * 100 / AccessibilitySettings.MaxLevel}%";
             _accessValues[(int)AccessRow.HudSize].text = $"{Mathf.RoundToInt(_access.HudScale * 100f)}%";
             _accessValues[(int)AccessRow.Prompts].text = PromptLabel(_access.Prompts);
+            _accessValues[(int)AccessRow.Minimap].text = _access.Minimap ? "ON" : "OFF";
         }
 
         /// <summary>RULES の PRESET を delta だけ変える（端から反対の端へ回る）。すぐに保存する。</summary>

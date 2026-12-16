@@ -440,7 +440,8 @@ namespace Airerage.Editor
         }
 
         // 足場の光の輪（着地・ワイヤーの接続）と撃破の線の膜に、キャラクターの動きを渡す（D-97 の V19・V22）。
-        // 当たった場所の反応（V-10）と、画面の縁の演出（V-8 撃破の線が近い・V-9 速さ。docs/23 T10-16）も一緒に置く。
+        // 当たった場所の反応（V-10）と、画面の縁の演出（V-8 撃破の線が近い・V-9 速さ。docs/23 T10-16）、ミニマップ（U-7。T10-17）も一緒に置く。
+        // （結果の表の前に作るので、結果の画面ではほかの試合中の表示と一緒に止まる。MenuUiBuilder.CreateResultsMenu）
         private static void CreateSurfaceImpacts(MonoBehaviour runner, Camera camera, GameAudio audio)
         {
             var feed = new GameObject("SurfaceImpacts").AddComponent<SurfaceImpactFeed>();
@@ -460,6 +461,14 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(screenFx, "_source", runner);
             SandboxWireSceneBuilder.SetReference(screenFx, "_camera", camera);
             SandboxWireSceneBuilder.SetReference(screenFx, "_audio", audio);
+
+            // リプレイの再生には置かない（左上は再生の見出しとずれの知らせの場所。ステージ全体を映すカメラもある）。
+            if (!(runner is ReplayRunner))
+            {
+                var minimap = new GameObject("Minimap").AddComponent<MinimapHud>();
+                SandboxWireSceneBuilder.SetReference(minimap, "_source", runner);
+                SandboxWireSceneBuilder.SetReference(minimap, "_camera", camera);
+            }
         }
 
         private static void BuildMenu()

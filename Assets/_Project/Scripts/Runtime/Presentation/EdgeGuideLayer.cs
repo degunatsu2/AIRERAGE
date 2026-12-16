@@ -16,6 +16,8 @@ namespace Airerage.Runtime.Presentation
     /// 枠が広がる（目につかせるため。ユーザーの要望、2026-11-02）。
     /// 画面の中の物にも札を出せる（Add の onScreen。ホットエリアと 100 枚のコイン）: 物の上に下向きの矢印と札を出す（画面の外のときの札を
     /// そのまま出し続ける形）。
+    /// 札の文字は 2 行にもできる（Add の sub と accent。docs/23 T10-17 の U-6）: 上に名前、下に小さく sub（白）と accent（色つき）。
+    /// 拠点の札の「BANK」と「42m  →2ND」（拠点までの距離と、今の所持を確定したら何位か）。
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class EdgeGuideLayer : MonoBehaviour
@@ -45,6 +47,8 @@ namespace Airerage.Runtime.Presentation
         private GuidePlate _plate;
         private Texture2D _arrow;
         private GUIStyle _text;
+        private GUIStyle _title;
+        private GUIStyle _sub;
 
         private struct Entry
         {
@@ -63,6 +67,11 @@ namespace Airerage.Runtime.Presentation
             // 出てきた後も PulseSeconds ごとに光るか。画面の中の物の上に出した札か。
             public bool Pulse;
             public bool OnScreen;
+
+            // 2 行目（なければ 1 行）。
+            public string Sub;
+            public string Accent;
+            public Color AccentColor;
         }
 
         /// <summary>このフレームに描く誘導表示の数（テスト用）。</summary>
@@ -121,6 +130,18 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        /// <summary>このフレームに描く誘導表示の 2 行目（sub と accent を空白でつないだ文字。1 行の札は空。テスト用）。</summary>
+        public IEnumerable<string> Subs
+        {
+            get
+            {
+                foreach (Entry entry in _entries)
+                {
+                    yield return string.IsNullOrEmpty(entry.Accent) ? entry.Sub ?? string.Empty : $"{entry.Sub} {entry.Accent}".Trim();
+                }
+            }
+        }
+
         /// <summary>設定する（シーンのビルダー用）。</summary>
         public void Configure(Camera camera)
         {
@@ -131,9 +152,10 @@ namespace Airerage.Runtime.Presentation
         /// world が画面の外なら、このフレームに誘導表示（矢印と札。左に icon、右に text、縁と斜めの線は frame の色。rainbow なら虹色）
         /// を出し、true を返す。画面の中なら false（onScreen なら、world から lift（m）だけ上に下向きの矢印と札を出す）。
         /// announce を渡すと、その種類の札が新しく出てきたときに目立たせ、pulse なら出てきた後も PulseSeconds ごとに光らせる。
+        /// sub か accent を渡すと、札の文字を 2 行にして、下の行に sub（白）と accent（accentColor）を並べる。
         /// </summary>
         public bool Add(Vector3 world, Color frame, Texture2D icon, string text, float alpha = 1f, bool rainbow = false, string announce = null,
-            bool pulse = false, bool onScreen = false, float lift = 0f)
+            bool pulse = false, bool onScreen = false, float lift = 0f, string sub = null, string accent = null, Color accentColor = default)
         {
             if (_camera == null)
             {
@@ -159,7 +181,7 @@ namespace Airerage.Runtime.Presentation
             {
                 Edge = edge, Angle = angle, Frame = frame, Rainbow = rainbow, Icon = icon, Text = text, Alpha = alpha,
                 Announce = announce, AppearedAt = announce != null ? AppearedAt(announce, edge) : float.NegativeInfinity,
-                Pulse = pulse && announce != null, OnScreen = !offscreen,
+                Pulse = pulse && announce != null, OnScreen = !offscreen, Sub = sub, Accent = accent, AccentColor = accentColor,
             });
             return offscreen;
         }
@@ -250,6 +272,8 @@ namespace Airerage.Runtime.Presentation
                 _plate = new GuidePlate(_plateWidth, _plateHeight);
                 _arrow = ScreenEdgeMarker.CreateArrowTexture(64);
                 _text = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip });
+                _title = GameFonts.Use(new GUIStyle(_text) { fontSize = 16 });
+                _sub = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Overflow });
             }
             Layout();
             float pulse = 1f + 0.1f * Mathf.Sin(Time.time * 6f);
@@ -269,13 +293,19 @@ namespace Airerage.Runtime.Presentation
                     float scale = 1f + 0.25f * (1f - Ease(appear / 0.4f));
                     GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), _rects[i].center);
                 }
+                bool twoLines = !string.IsNullOrEmpty(entry.Sub) || !string.IsNullOrEmpty(entry.Accent);
+                string single = twoLines ? null : entry.Text;
                 if (entry.Rainbow)
                 {
-                    _plate.DrawRainbow(_rects[i], Time.time, entry.Icon, entry.Text, _text, entry.Alpha);
+                    _plate.DrawRainbow(_rects[i], Time.time, entry.Icon, single, _text, entry.Alpha);
                 }
                 else
                 {
-                    _plate.Draw(_rects[i], entry.Frame, entry.Icon, entry.Text, _text, entry.Alpha);
+                    _plate.Draw(_rects[i], entry.Frame, entry.Icon, single, _text, entry.Alpha);
+                }
+                if (twoLines)
+                {
+                    DrawTwoLines(_plate.RightRect(_rects[i]), entry);
                 }
                 float flash = Flash(entry);
                 if (flash < 1f)
@@ -289,6 +319,31 @@ namespace Airerage.Runtime.Presentation
                 {
                     DrawSpreadingFrame(_rects[i], entry.Rainbow ? Color.white : entry.Frame, flash, entry.Alpha);
                 }
+            }
+        }
+
+        // 2 行の文字: 上に名前、下に sub（白）と accent（色つき）を真ん中にそろえて並べる。
+        private void DrawTwoLines(Rect right, Entry entry)
+        {
+            var top = new Rect(right.x, right.y + 2f, right.width, right.height * 0.54f);
+            GuidePlate.DrawText(top, entry.Text, _title, new Color(1f, 1f, 1f, entry.Alpha));
+            float y = right.y + right.height * 0.5f;
+            float h = right.height * 0.44f;
+            string sub = entry.Sub ?? string.Empty;
+            string accent = entry.Accent ?? string.Empty;
+            float subWidth = sub.Length > 0 ? _sub.CalcSize(new GUIContent(sub)).x : 0f;
+            float accentWidth = accent.Length > 0 ? _sub.CalcSize(new GUIContent(accent)).x : 0f;
+            float gap = sub.Length > 0 && accent.Length > 0 ? 6f : 0f;
+            float x = right.center.x - (subWidth + gap + accentWidth) * 0.5f;
+            if (sub.Length > 0)
+            {
+                GuidePlate.DrawText(new Rect(x, y, subWidth + 4f, h), sub, _sub, new Color(0.92f, 0.95f, 1f, entry.Alpha));
+            }
+            if (accent.Length > 0)
+            {
+                Color color = entry.AccentColor;
+                color.a *= entry.Alpha;
+                GuidePlate.DrawText(new Rect(x + subWidth + gap, y, accentWidth + 4f, h), accent, _sub, color);
             }
         }
 

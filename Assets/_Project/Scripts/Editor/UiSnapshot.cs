@@ -337,7 +337,7 @@ namespace Airerage.Editor
             }
         }
 
-        /// <summary>オプションの画面（docs/15 T6-9）の 2 つのページ。</summary>
+        /// <summary>オプションの画面（docs/15 T6-9）の 5 つのページ（GENERAL・CONTROLS・ITEMS・RULES・ACCESSIBILITY）。</summary>
         public static void CaptureOptions()
         {
             MenuScreens screens = OpenMenu();
@@ -349,6 +349,10 @@ namespace Airerage.Editor
             CaptureAll(screens, "Options_Controls");
             options.Page.Button.onClick.Invoke();
             CaptureAll(screens, "Options_Items");
+            options.Page.Button.onClick.Invoke();
+            CaptureAll(screens, "Options_Rules");
+            options.Page.Button.onClick.Invoke();
+            CaptureAll(screens, "Options_Access");
         }
 
         /// <summary>

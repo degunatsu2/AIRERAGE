@@ -41,7 +41,7 @@ namespace Airerage.Editor
         private const float RulesViewHeight = 512f;
 
         // ACCESSIBILITY の項目（OptionsScreen.AccessRow の順。docs/23 T10-4）。
-        private static readonly string[] AccessLabels = { "COLOR VISION", "SCREEN SHAKE", "FLASH", "HUD SIZE", "BUTTON PROMPTS" };
+        private static readonly string[] AccessLabels = { "COLOR VISION", "SCREEN SHAKE", "FLASH", "HUD SIZE", "BUTTON PROMPTS", "MINIMAP" };
 
         public static OptionsScreen Create(Transform canvas, InputActionAsset inputActions)
         {
@@ -161,7 +161,7 @@ namespace Airerage.Editor
             ruleList.sizeDelta = new Vector2(ruleList.sizeDelta.x, 14f + ruleCount * RuleStep + 6f + RuleHeight + 16f);
             rulesPage.gameObject.SetActive(false);
 
-            // ACCESSIBILITY: 色覚の補正・画面の揺れ・光の点滅・試合の表示の大きさ・操作の説明の機器（docs/23 T10-4）。
+            // ACCESSIBILITY: 色覚の補正・画面の揺れ・光の点滅・試合の表示の大きさ・操作の説明の機器（docs/23 T10-4）・ミニマップ（T10-17）。
             RectTransform accessPage = MenuUiBuilder.CreateFull(panel, "Accessibility");
             var accessRows = new Object[AccessLabels.Length];
             var accessValues = new Object[AccessLabels.Length];
@@ -178,7 +178,7 @@ namespace Airerage.Editor
             // 項目の意味（白い背景の上の小さな説明。墨色）。
             Text accessNote = MenuUiBuilder.CreateText(accessPage, "AccessNote",
                 "COLOR VISION swaps player and team colors for easier telling apart. SCREEN SHAKE and FLASH lower shaking and bright flashes. "
-                + "HUD SIZE enlarges the match display. BUTTON PROMPTS follows the device you last used (AUTO).",
+                + "HUD SIZE enlarges the match display. BUTTON PROMPTS follows the device you last used (AUTO). MINIMAP shows the whole stage at the top left.",
                 20, FontStyle.Normal, TextAnchor.UpperLeft, anchor, new Vector2(Left + 10f, -235f - (AccessLabels.Length + 1) * GeneralStep - 4f),
                 new Vector2(Width - 20f, 96f), MenuUiBuilder.InkSoft, false);
             accessNote.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -186,7 +186,8 @@ namespace Airerage.Editor
             accessNote.gameObject.AddComponent<LineBreakText>();
             MenuUiBuilder.Localize(accessNote,
                 "COLOR VISION は人とチームの色を見分けやすい色に入れ替えます。SCREEN SHAKE と FLASH は画面の揺れと強い光を弱めます。"
-                + "HUD SIZE は試合中の表示を大きくします。BUTTON PROMPTS の AUTO は、最後に触った機器のボタンで操作の説明を出します。");
+                + "HUD SIZE は試合中の表示を大きくします。BUTTON PROMPTS の AUTO は、最後に触った機器のボタンで操作の説明を出します。"
+                + "MINIMAP は左上にステージ全体の地図を出します。");
             accessPage.gameObject.SetActive(false);
 
             MenuOption back = MenuUiBuilder.CreateMenuItem(panel, "Back", "BACK", anchor, new Vector2(Left, -820f), new Vector2(Width, RowHeight));

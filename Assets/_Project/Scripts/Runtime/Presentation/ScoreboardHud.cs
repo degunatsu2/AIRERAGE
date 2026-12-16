@@ -307,6 +307,32 @@ namespace Airerage.Runtime.Presentation
             return higher + 1;
         }
 
+        /// <summary>
+        /// U-6: index の人が今の所持コイン（Coins.Held）をすべて確定したら何位になるか（RankOf と同じ数え方。チーム対戦はチームの合計に
+        /// 足す。同じチームの人は数えない）。ほかの人の所持は数えない（確定していないので）。
+        /// </summary>
+        public static int RankIfBanked(CharacterState[] states, int index, MatchRules rules = null)
+        {
+            int mine = TeamRules.ScoreOf(states, index, rules) + Mathf.Max(0, states[index].Coins.Held);
+            int myTeam = states[index].Combat.Team;
+            int higher = 0;
+            for (int i = 0; i < states.Length; i++)
+            {
+                int team = states[i].Combat.Team;
+                if (i == index || (myTeam > 0 && team == myTeam) || TeamRules.ScoreOf(states, i, rules) <= mine)
+                {
+                    continue;
+                }
+                bool counted = false;
+                for (int j = 0; j < i && team > 0 && !counted; j++)
+                {
+                    counted = states[j].Combat.Team == team;
+                }
+                higher += counted ? 0 : 1;
+            }
+            return higher + 1;
+        }
+
         private void RankAll(CharacterState[] states)
         {
             if (_ranks.Length != states.Length)

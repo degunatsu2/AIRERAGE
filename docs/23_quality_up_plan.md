@@ -932,6 +932,57 @@ flowchart TD
   変数と名前が重なってコンパイルできなかった。テストの水の範囲に速さの上限を入れていなかった。
   ⚠️ 未検証（見た目・音・揺れ）: 画面のある Unity でしか見えない（OnGUI の表示はバッチモードでは撮れない）。手順は 8.16。
 
+### 6.17 T10-17 拠点までの距離（U-6）・ミニマップ（U-7。2026-12-16）
+
+- 調べたこと（出典は 7 章）:
+  - **ゴールの場所と持っている点の見せ方**（Bulbapedia の Goal zone・Aeos energy、Game8 のポケモンユナイトの解説、THE FINALS の
+    Cashout の解説とパッチノート）: ポケモンユナイトはゴールエリアをミニマップに出し、持っているエナジーの数を自分の頭上と画面に
+    出して「今入れるといくつ点になるか」を考えさせる。THE FINALS は換金の場所を画面の端の印と距離で示す。→ 拠点の誘導の札に、
+    距離と「今の所持を確定したら何位か」を出す（入れに行く判断の材料）。
+  - **目的地の印と距離**（Halo の Navigation point、Splinter Cell: Blacklist の HUD の解説、Battlefield 2042 の印が邪魔という声、
+    Arma Reforger の印の改良の変更履歴）: 目的地の印は向きと距離（m）を一緒に出す。印が多すぎ・大きすぎると画面が散らかるので、
+    数を絞り、遠くの印は小さく・薄く。→ 距離と順位は既存の札の 2 行目に小さく足すだけにして、新しい印を増やさない。
+  - **ミニマップの置き場所と描き方**（Game Developer の「ミニマップをどこに置くか」、StudyRaid のミニマップの記事 2 つ、2024 年の
+    地図の読みやすさの研究（ICA）、Terraria の Minimap）: 遊ぶ所（画面の真ん中）を隠さない角に置き、背景は半透明で地形を単純な形で
+    描く。印は色だけでなく形でも分ける（色覚の違いと小ささに強い）。自分の印は目立つ形にする。地図の上の印は少なく、大事な物だけ。
+    Terraria は透ける重ね地図と頭の印を選べる。→ 左上（タイマー・右上の札・コンボの表示と重ならない所）に、半透明の背景・地形の
+    単純な形・撃破の線の赤い縁。自分は白い縁の菱形、ほかの人は丸。設定で消せる。
+- 作ったもの（どれも表示だけ。状態を読むだけで、シミュレーションに触れない）:
+  - **U-6 拠点までの距離と順位**（`BankView`・`EdgeGuideLayer`）: 拠点が画面の外のときの誘導の札（左に拠点の絵、右に「BANK」）を
+    2 行にして、下の行に拠点の輪の縁までの距離（`BankView.DistanceToRing`。m。中なら 0）と、今の所持コインを確定したら何位か
+    （「→2ND」。`ScoreboardHud.RankIfBanked`: 自分の確定＋所持と、ほかの人の確定を比べる。チーム対戦はチームの合計で、同じチームは
+    1 つに数える）を出す。順位は、1 位になるなら金色、今より上がるなら緑、変わらないなら白。拠点が画面の中にあるときは「BANK」の
+    文字の下に順位だけ。予告中の次の地点の札（NEXT）にも距離。
+    - 出すのは、この PC で操作している人がちょうど 1 人のとき（トレーニング・シングル・ネットワーク対戦。ローカル対戦は何人もいて
+      だれの距離か分からないので出さない）。その人が復帰を待っている・メーデーで飛び去っている間は出さない。
+    - 順位は、所持が 0 のとき、ミッションサバイバル・タイムアタック（コインで競わない）、1 人の試合では出さない（距離だけ）。
+  - **U-7 ミニマップ**（`MinimapHud`）: 画面の左上に、ステージ全体（撃破の線の内側）の小さな地図（幅 230 ピクセル。高さはステージの
+    縦横の比で 64〜112 ピクセル。HUD SIZE で大きくなる）。
+    - 描く物: 地形の箱と、いつもある水（周期で満ちる水と動く水は除く）を 1 回だけ絵に描く（毎フレームは絵を 1 枚描くだけ）。
+      撃破の線の赤い縁、動く足場、今カメラが映している範囲（白い細い枠）、フィールドのコイン（1・3 枚は金色、5 枚は赤、20 枚以上の
+      ドロップのかたまりは大きく、100 枚は虹色）、拠点（予告中は次の地点も点滅する輪）、全員の位置（自分は白い縁の菱形、ほかの人は
+      プレイヤーの色の丸。WANTED の人は赤い輪が脈打つ）。
+    - 見えないはずの物は描かない: 透明（THIEF の E）の人は描かず、分身だけ（本人と同じ印なので見分けられない）。煙（THIEF の煙球）の
+      中の人も描かない。自分と味方（チーム対戦）はいつも描く。復帰を待っている人・飛び去っている人・抜けた人・脱落した人は描かない。
+    - 出さないとき: オプションの ACCESSIBILITY の **MINIMAP** を OFF にしたとき（初めは ON）、カメラがステージの 85% 以上を
+      映しているとき（ローカル対戦・シングルモードのステージ全体を映すカメラ。全体が見えているので要らない）、試合の始まりの演出の間・
+      試合が終わった後・試合の後のリプレイの間・結果の画面・一時停止の間。リプレイの再生の画面には置かない（左上は再生の見出しと
+      ずれの知らせの場所。ステージ全体を映すカメラもある）。
+    - キャラクターと重なったら透ける（`HudOcclusion`）。ほかの試合中の表示より奥（GUI.depth 1）。
+  - オプション: ACCESSIBILITY のページに MINIMAP（ON ／ OFF。`AccessibilitySettings.Minimap`。PlayerPrefs）を足した。
+    RESET ACCESSIBILITY で ON に戻る。
+- ロールバックへの影響: **D（なし）**。どれも状態を読むだけで、Core を変えていない（版の指紋は変わらない）。
+- 守ったこと: 見えないはずの物（透明・煙）を地図で明かさない。地図の絵を毎フレーム作り直さない。遊ぶ所（画面の真ん中）と、
+  コンボの表示（左の y 140 から）・タイマー・右上の札に重ねない。新しい札を増やさず、今の札の 2 行目を使う。
+- 仮に決めたこと【仮】: 地図の大きさ（幅 230、高さ 64〜112 ピクセル、左上から 16 ピクセル）、全体が見えているとみなす 85%、色と印の
+  大きさ（人 10・自分 13・コイン 3.5〜9・拠点 15 ピクセル）、順位の色。
+- テスト: Unity の EditMode に `MapGuideRulesTests`（8。確定したら何位か〈個人戦・チーム対戦〉・輪の縁までの距離・地図の大きさ・
+  ステージの座標から地図の座標・映している範囲の割合・煙の中か・コインの大きさと色）。PlayMode に `MapGuideTests`（5。地図に人・コイン・
+  拠点・動く足場と予告中の次の拠点・復帰を待っている人を出さない／透明・煙の中の敵を隠して味方と自分は出す・WANTED の輪／
+  OFF・全体が見えている・試合が終わったら出さない／拠点の札の距離と順位・所持 0・予告中の次の地点・ミッションサバイバル／何人も
+  操作しているときと復帰を待っているときは距離を出さない）と、`OptionsTests` の ACCESSIBILITY の項目に MINIMAP。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: EditMode の `MapGuideRulesTests`（8 件）・`MatchReactionRulesTests`・`AccessibilityTests` の 35 件、PlayMode の `MapGuideTests`（5 件: ミニマップに人・コイン・拠点・動く足場が出る／煙の中と透明の敵は出さず味方は出す・WANTED の輪／OFF のときと画面がステージの 85% 以上を映すとき・試合の後は隠す／拠点の札の 2 行目の距離と「確定すると何位」／1 台を何人かで使うときは距離を出さない）・`OptionsTests`（ACCESSIBILITY の MINIMAP が ON で始まり、OFF にすると保存され、RESET で戻る）・`BankViewTests`・`ScoreboardTests` と、試合の流れのテスト（`GameFlowTests`・`LocalVsTests`・`SingleModeTests`・`NetworkFlowTests`・`ResultsFlowTests`・`TimeAttackTests`・`MissionModeTests`・`ReplayViewerTests`・`InstantReplayTests`・`CareerFlowTests`）の 34 件がすべて成功。シーンの作り直し（`FlowSceneBuilder.BuildMatchesAndMenu`）も成功し、オプションの ACCESSIBILITY の 6 行目に MINIMAP が 3 つの画面の大きさ（16:9・横に長い・16:10）で収まることを画像で確かめた（`UiSnapshot.CaptureOptions` に RULES と ACCESSIBILITY のページを足した）。⚠️ 未検証: ミニマップと拠点の札の見た目（試合の画面の OnGUI はバッチモードでは撮れない）。手順は 8.17。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1086,6 +1137,22 @@ flowchart TD
 - [Character water interaction SFX, ripples and stylized waterfall VFX in UE5（Unreal Engine Forums）](https://forums.unrealengine.com/t/seeking-advice-on-character-water-interaction-sfx-ripples-and-stylized-waterfall-vfx-in-ue5/2836314)
 - [Jedi: Fallen Order's water effects explained（80 Level）](https://80.lv/articles/jedi-fallen-order-s-water-effects-explained)
 - [Pahi: a unified water pipeline and toolset（Wētā FX、PDF）](https://www.wetafx.co.nz/assets/Uploads/PDFs/2023-Pahi-A-unified-water-pipeline-and-toolset.pdf)
+
+- [Goal zone（Bulbapedia）](https://bulbapedia.bulbagarden.net/wiki/Goal_zone)
+- [Pokemon UNITE の解説（Game8）](https://game8.co/games/Pokemon-UNITE/archives/336448)
+- [Aeos energy（Bulbapedia）](https://bulbapedia.bulbagarden.net/wiki/Aeos_energy)
+- [Where should we place the mini-map?（Game Developer）](https://www.gamedeveloper.com/disciplines/-where-should-we-place-the-mini-map-)
+- [Designing the HUD and mini-map icons（StudyRaid）](https://app.studyraid.com/en/read/97297/4383933/designing-the-hud-and-mini-map-icons)
+- [Designing the tactical minimap system（StudyRaid）](https://app.studyraid.com/en/read/99448/4464003/designing-the-tactical-minimap-system)
+- [地図の読みやすさの研究（ICA、2024、PDF）](https://ica-abs.copernicus.org/articles/7/189/2024/ica-abs-7-189-2024.pdf)
+- [Minimap（Terraria Wiki）](https://terraria.wiki.gg/wiki/Minimap)
+- [Minimap（Terraria Fandom）](https://terraria.fandom.com/wiki/Minimap)
+- [Navigation point（Halopedia）](https://www.halopedia.org/Navigation_point)
+- [Splinter Cell: Blacklist の HUD の解説（Prima Games）](https://primagames.com/eguides/tom-clancys-splinter-cell-blacklist-eguide/essentials/interface-using-the-hud)
+- [Objective markers on HUD are very distracting（Battlefield 2042 の掲示板）](https://forums.ea.com/discussions/battlefield-2042-general-discussion-en/objective-markers-on-hud-are-very-distracting/6776339)
+- [印の改良の変更履歴（Arma Reforger Workshop）](https://reforger.armaplatform.com/workshop/6668B15FADF49785/changelog)
+- [Cashout mode（THE FINALS Wiki）](https://www.thefinals.wiki/wiki/Cashout_mode)
+- [THE FINALS update 3.6.0 patch notes（Shacknews）](https://shacknews.com/article/140704/the-finals-update-3-6-0-patch-notes)
 
 ## 8. 確認の手順
 
@@ -1295,3 +1362,22 @@ flowchart TD
    落ち、速く入ると真ん中から水の柱が立ち、泡の輪と白い霧が出るか。星形の効果が出ないか。
 7. リプレイの再生で、ひびとしぶきが出るか（画面の縁と速さの線は出ない）。リプレイで遠くへ飛んだ時と、試合の後のハイライトから戻った時に、
    ひびやしぶきがまとめて出ないか。
+
+### 8.17 拠点までの距離とミニマップ（T10-17）
+
+1. トレーニング・シングル・ネットワーク対戦で、拠点が画面の外にあるとき、画面の端の拠点の札が 2 行になり、下の行に拠点までの距離（m）が
+   出るか。近づくと数が減り、輪の中で 0 になるか。
+2. コインを持っているとき、距離の右に「→2ND」のような、今確定したら何位かが出るか。1 位になるなら金色、今より上がるなら緑、
+   変わらないなら白か。コインを持っていないとき・ミッションサバイバル・タイムアタックでは順位が出ないか。拠点が画面の中にあるときは
+   「BANK」の文字の下に順位が出るか。チーム対戦ではチームの合計で順位が出るか。
+3. 拠点の移動の予告中、NEXT の札にも距離が出るか。ローカル対戦（何人も操作している）では距離と順位が出ないか。
+4. 画面の左上に小さな地図が出て、地形・撃破の線の赤い縁・動く足場・コイン（赤い 5 枚・大きいかたまり・虹色の 100 枚）・拠点
+   （予告中は次の地点も点滅）・全員の位置（自分は白い縁の菱形、ほかの人は丸）・今映している範囲の白い枠が、実際の位置と合っているか。
+   動く足場とキャラクターの印が動きについてくるか。
+5. THIEF の E で透明になった相手は地図に出ず、分身だけが出るか。煙の中の相手が地図に出ないか。自分と味方は出るか。所持 100 枚
+   以上の人（WANTED）に赤い輪が脈打つか。
+6. 地図がコンボの表示・タイマー・右上の札・技の札と重ならないか。キャラクターが地図の下に来たら透けるか。HUD SIZE を変えると
+   地図も大きくなるか。地図が見づらくないか（大きさ・濃さ・色）。
+7. オプションの ACCESSIBILITY の MINIMAP を OFF にすると地図が消え、ON で戻るか。ローカル対戦とシングルモード（ステージ全体を
+   映すカメラ）では地図が出ないか。試合の始まりの演出の間・結果の画面・一時停止の間・試合の後のリプレイの間に出ないか。
+   リプレイの再生の画面に地図が出ないか。

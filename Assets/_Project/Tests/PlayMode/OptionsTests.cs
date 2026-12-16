@@ -122,6 +122,7 @@ namespace Airerage.PlayMode.Tests
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.Shake), Is.EqualTo("100%"));
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.HudSize), Is.EqualTo("100%"));
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.Prompts), Is.EqualTo("AUTO"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.Minimap), Is.EqualTo("ON"), "ミニマップ（U-7）は初めは出す");
 
             Move(options.AccessRowOption(OptionsScreen.AccessRow.ColorVision).gameObject, MoveDirection.Right);
             for (int i = 0; i < 4; i++)
@@ -133,12 +134,14 @@ namespace Airerage.PlayMode.Tests
             Move(options.AccessRowOption(OptionsScreen.AccessRow.HudSize).gameObject, MoveDirection.Right);
             Move(options.AccessRowOption(OptionsScreen.AccessRow.Prompts).gameObject, MoveDirection.Right);
             Move(options.AccessRowOption(OptionsScreen.AccessRow.Prompts).gameObject, MoveDirection.Right);
+            Move(options.AccessRowOption(OptionsScreen.AccessRow.Minimap).gameObject, MoveDirection.Right);
             yield return null;
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.ColorVision), Is.EqualTo("RED-GREEN"));
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.Shake), Is.EqualTo("60%"));
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.Flash), Is.EqualTo("90%"));
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.HudSize), Is.EqualTo("130%"));
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.Prompts), Is.EqualTo("GAMEPAD"));
+            Assert.That(options.AccessValue(OptionsScreen.AccessRow.Minimap), Is.EqualTo("OFF"));
 
             AccessibilitySettings saved = AccessibilitySettings.Load();
             Assert.That(saved.ColorVision, Is.EqualTo(ColorVisionMode.RedGreen), "色覚が保存されない");
@@ -146,6 +149,8 @@ namespace Airerage.PlayMode.Tests
             Assert.That(saved.Flash, Is.EqualTo(9), "光が保存されない");
             Assert.That(saved.HudScale, Is.EqualTo(1.3f).Within(1e-4f), "表示の大きさが保存されない");
             Assert.That(saved.Prompts, Is.EqualTo(PromptDevice.Gamepad), "操作の説明の機器が保存されない");
+            Assert.That(saved.Minimap, Is.False, "ミニマップの ON/OFF が保存されない");
+            Assert.That(AccessibilitySettings.Current.Minimap, Is.False, "ミニマップの ON/OFF が描く処理の値に当たらない");
             Assert.That(AccessibilitySettings.Current.HudScale, Is.EqualTo(1.3f).Within(1e-4f), "描く処理が読む値に当たらない");
             Assert.That(InputPrompts.Active, Is.EqualTo(PromptDevice.Gamepad));
 
@@ -167,6 +172,7 @@ namespace Airerage.PlayMode.Tests
             Assert.That(options.AccessValue(OptionsScreen.AccessRow.ColorVision), Is.EqualTo("OFF"), "RESET で戻らない");
             Assert.That(AccessibilitySettings.Current.HudScale, Is.EqualTo(1f), "RESET が描く処理の値に当たらない");
             Assert.That(AccessibilitySettings.Load().Prompts, Is.EqualTo(PromptDevice.Auto));
+            Assert.That(AccessibilitySettings.Load().Minimap, Is.True, "RESET でミニマップが戻らない");
         }
 
         // 試合のルール（docs/23 6.5。M-1・M-2）: RULES のページで STANDARD は変えられず（案内が出る）、CUSTOM 1 を選ぶと値が左右で変わって
