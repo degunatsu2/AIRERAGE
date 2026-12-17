@@ -1097,6 +1097,53 @@ flowchart TD
   押すと 2 回防げて次へ／コースの輪が地形に埋まっておらず、アンカーがステージにあり、自分と的が前提の位置に出る）。
 - 確かめたこと: ✅ 自動テスト済み（dotnet）: `TutorialProgressTests` 14 件を含む Core のテスト 929 件がすべて成功。✅ Unity のバッチモードで確認済み（クラウド）: シーンの作り直し（`Match_Tutorial` とメニューの TUTORIAL）が成功し、PlayMode の `TutorialFlowTests`（3 件）と、流れ・一時停止・シングル・タイムアタック・リプレイ・練習場のテスト（`GameFlowTests`・`SingleModeTests`・`TimeAttackTests`・`ReplayViewerTests`・`TrainingToolsTests`）の 16 件がすべて成功。作る途中で、STANDARD のガードは押した瞬間から 0.5 秒だけ構える作り（押し続けても延びない）なのに、初めの文が「押している間ガード」で、的の攻撃の間隔（1.8 秒）がガードのクールタイム（2 秒）より短く 2 回目を防げないことに気づき、文と「!」の出し方と間隔を直した。⚠️ 未検証: 札・キーの絵・輪と「›」・「!」の見た目と、手順の難しさ（画面がないので見られない。OnGUI の表示はバッチモードでは撮れない）。手順は 8.19。
 
+### 6.20 T10-20 ロード中のヒント（A-8。2026-12-17）
+
+- 調べたこと（出典は 7 章）:
+  - **スマブラ SP**（SmashWiki の Versus splash screen・Tip）: 対戦の前の読み込みの画面に、読み込みが長いときだけ下にヒントを出す。
+    ヒントは話題ごとに分けて、コレクションのメニューでも読める。→ ゲートが閉じきってから 0.15 秒たっても読み込みが続くときだけ出す
+    （すぐ済む読み込みでは一瞬だけ見えてちらつかない）。
+  - **League of Legends**（LoL Wiki の Loading Screen・開発者の掲示板の指摘）: 読み込みの真ん中にランダムなヒント。古くて役に立たない
+    ヒントへの不満がある。→ 行き先のステージ・自分のキャラクター・遊び方に合うものだけを選ぶ。数値はルールと調整値の初めの値から作る
+    （値を変えても古くならない）。
+  - **Game Developer の「Game Design Rules: Loading Screens」**と**同じく「ロード画面・セーブ・死を体験に生かす」**: ロード画面で操作を
+    思い出させるのは、チュートリアルが足りないしるし。知っている人には煩わしい。1 つのランダムなヒントでは教え直しにならない。
+    ほかの記事（O'Reilly の Practical Game Design・Apple の WWDC 2017 の発表・Game Accessibility Guidelines・Userpilot・Fiction Horizon の
+    「本当に役に立つロード画面のヒント」）: 進行に欠かせない情報は置かない。短く、いつも使う仕組みに結びつくコツがよい。その場に
+    合ったヒントは一般的な文より役に立つ。→ 操作のくり返しではなく、知っていると得をするコツ（ワイヤーを外すと空中ジャンプが戻る、
+    WANTED、撃破の上乗せ、ステージのギミックの読み方、技の使い道）にした。操作の基本はチュートリアル（T10-19）で教える。
+- 作ったもの（`LoadingTips`・`LoadingTipView`。いつも読み込む App のシーンのゲート `ScreenCurtain` の中）:
+  - **ヒントの中身**（`LoadingTips.All`。英語と日本語）: どこでも使える動きのコツ 5、コインの試合のルール 11、トレーニングの練習場の
+    機能 4、タイムアタック 2、チュートリアル 1、ステージごと 2（15 ステージ。30）、キャラクターごと 2（8 体。16）。数値（拠点の移る間隔・
+    予告・ドロップの割合・WANTED・撃破の報酬・ホットエリア・100 枚のコインの予告・無敵・壁に張り付ける長さ・速さの上限）は `MatchRules` と
+    `MovementTuning` の初めの値から作る。
+  - **選び方**: 行き先のステージ（`GameFlow.TargetStage`）と遊び方（`GameFlow.Target`。トレーニング・チュートリアル・タイムアタック・
+    それ以外のコインの試合とリプレイ）と自分のキャラクター（ローカル対戦は 1P、ほかは前に選んだキャラクター）に合うものだけ。
+    ステージ・キャラクターに限ったものは 2 倍出やすい。最近出した 12 個は避ける（PlayerPrefs。全部が最近なら避けない）。
+  - **見せ方**: ゲートの札の下に暗い帯（左の縁の線と「TIP // 何の話か」の文字は行き先のステージの色）と 2 行までの文（M PLUS 1。
+    句読点を行の頭に置かない `LineBreakText`）。ゲートが閉じきってから 0.15 秒たっても読み込みが続くときだけ、左からすべり込む
+    （0.3 秒）。ゲートが開き始めたら 0.1 秒で消える。ゲートが開くのは待たせない。
+  - **選び直す時**: ゲートが閉じ始めるたびに（`ScreenCurtain.CloseCount` が進むたびに）選び直す。ゲートが開く途中にまた閉じたとき
+    （入れ物が出たまま）も、前の行き先のヒントを残さない（テストで、チュートリアルの後すぐトレーニングへ入ると、チュートリアルの
+    ヒントが残っていた不具合を見つけて直した）。
+  - シーンは `FlowSceneBuilder.CreateLoadingTip`（App だけを作り直す近道 `BuildAppOnly` も足した）。
+- ロールバックへの影響: **D（なし）**。表示だけ。`Runtime/UI` と `Editor` だけを変え、版の指紋（T10-1）に入るフォルダは変えていない
+  （前の版とつながる）。
+- 守ったこと: ゲートの開き方・読み込み・試合の始まりは変えない（ヒントはゲートの中に置いた入れ物で、ゲートの状態を読むだけ）。
+  シミュレーションの乱数は使わない（表示の乱数 `System.Random`）。数値は初めのルールの値なので、カスタムルール（M-1）で変えた
+  試合では違うことがある（「初めの値」とは書かず、ふつうの試合の値として出す）。ステージの危険を OFF にした試合でも、そのステージの
+  ギミックのヒントは出る。
+- 仮に決めたこと【仮】: 出すまで 0.15 秒、すべり込み 0.3 秒、消える 0.1 秒、避ける数 12、関係の深いものの重み 2、OFF にする設定は
+  作らない（読み込みを待たせないので邪魔にならないと考えた。要望があれば ACCESSIBILITY に足す）。
+- テスト: Unity の EditMode に `LoadingTipsTests`（4: どのステージ・キャラクターにもヒントがあり、名前の書き間違い・鍵の重なりがない／
+  選ぶのは行き先と遊び方に合うものだけ（チュートリアルはチュートリアルのヒントだけ、トレーニングでは試合のルールのヒントを出さない）／
+  最近のものを避け、全部が最近でも出す、覚えるのは最近の 12 個で最後に出したものが最後／すべての文が両方の言語で幅 1000 の 2 行に
+  収まる）。PlayMode に `LoadingTipTests`（2: トレーニングへ入るとゲートにそのステージと遊び方に合うヒントを選んで覚え、ゲートが開くと
+  消える／チュートリアルではチュートリアルのヒント）。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: App のシーンを作り直せた（ゲートの中にヒントの入れ物）。EditMode の
+  `LoadingTipsTests` 4/4（すべての文が両方の言語で 2 行に収まる）、PlayMode の `LoadingTipTests`・`GameFlowTests`・`TutorialFlowTests`・
+  `SingleModeTests` 10/10。⚠️ 見た目（帯の色・すべり込み・文の読みやすさ）は画面のある Unity で確かめる（8.20）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1305,6 +1352,19 @@ flowchart TD
 - [The 4 required parts of any game tutorial（Game Developer）](https://www.gamedeveloper.com/game-platforms/the-4-required-parts-of-any-game-tutorial)
 - [How developers build the tutorials you skip（PC Gamer）](https://www.pcgamer.com/au/how-developers-build-the-tutorials-you-skip/)
 - [Video game tutorials are awful（SUPERJUMP）](https://www.superjumpmagazine.com/video-game-tutorials-are-awful/)
+
+- [Versus splash screen（SmashWiki）](https://www.ssbwiki.com/Versus_splash_screen)
+- [Tip（SmashWiki）](https://www.ssbwiki.com/Tip)
+- [Loading Screen（League of Legends Wiki）](https://wiki.leagueoflegends.com/en-us/Loading_Screen)
+- [Loading screen tips should be actual tips（League of Legends の開発者の掲示板）](https://v2.devtrackers.gg/leagueoflegends/p/04e57587-i-feel-like-the-loading-screen-tips-should-be-actual-tips-and-not-out-dated-useless-info-from-7-years-ago)
+- [Game Design Rules: Loading Screens（Game Developer）](https://gamedeveloper.com/design/game-design-rules-loading-screens)
+- [How can game requirements (loading screens, save points, deaths...) improve the experience; part 3（Game Developer）](https://www.gamedeveloper.com/design/how-can-game-requirements-loading-screens-save-points-deaths-improve-the-experience-part-3)
+- [Practical Game Design（O'Reilly）](https://www.oreilly.com/library/view/practical-game-design/9781787121799/2eaa3378-4d0e-493d-b37c-d3eaaab1a784.xhtml)
+- [Include contextual in-game help, guidance and tips（Game Accessibility Guidelines）](https://gameaccessibilityguidelines.com/include-contextual-in-game-helpguidancetips/)
+- [Loading screen（Userpilot）](https://userpilot.com/blog/loading-screen/)
+- [20 coolest loading screen tips that actually help（Fiction Horizon）](https://fictionhorizon.com/coolest-loading-screen-tips-that-actually-help/)
+- [Loading Screen Advice（Giant Bomb）](https://giantbomb.com/wiki/Concepts/Loading_Screen_Advice)
+- [WWDC 2017 Session 811（Apple）](https://developer.apple.com/videos/play/wwdc2017/811)
 
 ## 8. 確認の手順
 
@@ -1573,3 +1633,14 @@ flowchart TD
    VS CPU を選んだ状態か。Tab ／ SELECT で札を閉じてそのまま練習できるか。
 8. 途中で Esc ／ Start の一時停止のメニューを開くと、チュートリアルの札が隠れ、Tab ／ SELECT が効かないか。一時停止から抜けると
    SINGLE の下のページへ戻るか。日本語 ／ ENGLISH の両方で文がはみ出さないか。
+
+### 8.20 ロード中のヒント（T10-20）
+
+1. トレーニング・ローカル対戦・シングル・タイムアタック・チュートリアル・ネットワーク対戦へ入るとき、ゲートが閉じて名前の札が出た
+   後、読み込みが少し長ければ、札の下の暗い帯に「TIP // …」と 1 つのヒントが左からすべり込むか。ゲートが開くとすぐ消えるか。
+   読み込みが速いときに一瞬だけ見えてちらつくことがないか。ゲートが開くのが前より遅くなっていないか。
+2. ヒントが行き先のステージ（例: CRATER なら溶岩・噴石）・自分のキャラクター・遊び方（トレーニングなら 1〜6 の機能、タイムアタックなら
+   道順とやり直し）に合っているか。ほかのステージやキャラクターの話が出ないか。チュートリアルの前は「まずは空中での動き方から」か。
+3. 何度か入り直して、同じヒントが続けて出ないか。左の縁の線と「TIP」の文字がステージの色か。
+4. 日本語 ／ ENGLISH の両方で、文が帯からはみ出さず 2 行に収まり、句読点が行の頭に来ないか。文の中身が今のルールと合っているか
+   （おかしな所があれば教えてほしい）。

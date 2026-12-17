@@ -107,6 +107,13 @@ namespace Airerage.Editor
             Debug.Log("FlowSceneBuilder: App、Menu、ステージ、Match_Training、Match_Local、Match_Online、Match_Replay、Match_Tutorial を作った");
         }
 
+        /// <summary>いつも読み込むシーン（App。ゲート・ロード中のヒント・音・接続）だけを作り直す（近道。docs/23 T10-20）。</summary>
+        public static void BuildAppOnly()
+        {
+            BuildApp();
+            Debug.Log("FlowSceneBuilder: App を作った");
+        }
+
         /// <summary>メニューのシーン（Menu）だけを作り直す（メニューの画面を直したときの近道。ステージと試合のシーンは作らない。docs/23）。</summary>
         public static void BuildMenuOnly()
         {
@@ -944,7 +951,7 @@ namespace Airerage.Editor
         }
 
         // 試合へ入るときの黒い帯（D-87 の T10。いつも読み込む App のシーンに置き、ほかの画面より手前に出す）。
-        private static ScreenCurtain CreateCurtain()
+        private static ScreenCurtain CreateCurtain(GameFlow flow)
         {
             Canvas canvas = MenuUiBuilder.CreateCanvas("Curtain", 900);
             Object.DestroyImmediate(canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>());
@@ -963,8 +970,45 @@ namespace Airerage.Editor
             sub.font = GameFonts.JapaneseBold;
             var curtain = canvas.gameObject.AddComponent<ScreenCurtain>();
             curtain.Configure(root.gameObject, bars, label, sub);
+            CreateLoadingTip(root, curtain, bars, flow);
             root.gameObject.SetActive(false);
             return curtain;
+        }
+
+        // ロード中のヒント（docs/23 T10-20。A-8）: ゲートの札の下の暗い帯に、左の縁の線（ステージの色）・「TIP // 何の話か」・2 行までの文。
+        private static void CreateLoadingTip(RectTransform root, ScreenCurtain curtain, CurtainGraphic bars, GameFlow flow)
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            var topLeft = new Vector2(0f, 1f);
+            var panelObject = new GameObject("LoadingTip", typeof(RectTransform));
+            panelObject.transform.SetParent(root, false);
+            var panel = (RectTransform)panelObject.transform;
+            panel.anchorMin = center;
+            panel.anchorMax = center;
+            panel.pivot = center;
+            panel.anchoredPosition = new Vector2(0f, -220f);
+            panel.sizeDelta = new Vector2(1080f, 122f);
+            var group = panelObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            MenuUiBuilder.CreateFill(panel, "Back", new Color(0.02f, 0.03f, 0.06f, 0.72f), Vector2.zero, Vector2.one);
+            UnityEngine.UI.Image accent = MenuUiBuilder.CreateFill(panel, "Accent", new Color(0.35f, 0.85f, 1f), Vector2.zero, new Vector2(0f, 1f));
+            accent.rectTransform.offsetMin = Vector2.zero;
+            accent.rectTransform.offsetMax = new Vector2(8f, 0f);
+            UnityEngine.UI.Text tag = MenuUiBuilder.CreateText(panel, "Tag", "TIP", 22, FontStyle.Bold, TextAnchor.MiddleLeft, topLeft,
+                new Vector2(30f, -10f), new Vector2(1020f, 30f), new Color(0.35f, 0.85f, 1f), false);
+            tag.font = GameFonts.LatinBold;
+            UnityEngine.UI.Text body = MenuUiBuilder.CreateText(panel, "Body", string.Empty, 28, FontStyle.Normal, TextAnchor.UpperLeft, topLeft,
+                new Vector2(30f, -44f), new Vector2(1026f, 72f), Color.white, false);
+            body.font = GameFonts.Japanese;
+            body.horizontalOverflow = HorizontalWrapMode.Wrap;
+            body.lineSpacing = 0.95f;
+            // 句読点を行の頭に置かずに折り返す。
+            body.gameObject.AddComponent<LineBreakText>();
+            var view = panelObject.AddComponent<LoadingTipView>();
+            view.Configure(curtain, bars, flow, SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()),
+                group, panel, accent, tag, body);
         }
 
         private static void BuildApp()
@@ -973,7 +1017,7 @@ namespace Airerage.Editor
             StageCatalog catalog = LoadOrCreateStages();
             var flow = new GameObject("GameFlow").AddComponent<GameFlow>();
             SandboxWireSceneBuilder.SetReference(flow, "_stages", catalog);
-            SandboxWireSceneBuilder.SetReference(flow, "_curtain", CreateCurtain());
+            SandboxWireSceneBuilder.SetReference(flow, "_curtain", CreateCurtain(flow));
             var events = new GameObject("EventSystem");
             events.AddComponent<EventSystem>();
             // 画面の切り替えと試合へ入る黒い帯の間、選択と決定を止める仕組み（D-87）。

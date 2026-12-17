@@ -43,6 +43,9 @@ namespace Airerage.Runtime.UI
         /// <summary>帯を出しているか（閉じる途中・閉じている・開く途中）。</summary>
         public bool Showing => _root != null && _root.activeSelf;
 
+        /// <summary>閉じ始めた回数（閉じるたびに 1 増える）。開く途中にまた閉じても、新しい行き先として数える（ロード中のヒントが選び直す）。</summary>
+        public int CloseCount { get; private set; }
+
         /// <summary>設定する（シーンのビルダー用）。</summary>
         public void Configure(GameObject root, CurtainGraphic bars, Text label, Text sub = null)
         {
@@ -90,6 +93,7 @@ namespace Airerage.Runtime.UI
             {
                 _sub.text = sub ?? string.Empty;
             }
+            CloseCount++;
             _root.SetActive(true);
             // 帯が閉じるのに合わせて、進む風の音（2026-11-07。docs/18 4.19）。
             UiSounds.Find().Play(SoundId.UiWhoosh);
