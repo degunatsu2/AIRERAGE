@@ -744,6 +744,11 @@ namespace Airerage.Runtime.Presentation
         private void OnGUI()
         {
             int count = _feed.CharacterCount;
+            // 観戦の人に全員の札の帯を出している間は、帯が代わりに出す（SpectatorBoardHud。docs/23 T10-22）。
+            if (_feed is ISpectatorBoard board && board.SpectatorBoardShown)
+            {
+                return;
+            }
             if (count == 0 || _order.Length != count || _waiting.Length != count || _ranks.Length != count || _bankTarget.Length != count)
             {
                 return;

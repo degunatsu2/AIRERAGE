@@ -15,8 +15,8 @@ namespace Airerage.Net
         private static readonly Color Yellow = new Color(1f, 0.86f, 0.25f);
         private static GUIStyle _style;
 
-        /// <summary>知らせを、新しいものほど下に並べて描く。</summary>
-        public static void Draw(IReadOnlyList<OnlineSession.JoinNotice> notices)
+        /// <summary>知らせを、新しいものほど下に並べて描く（画面の下の端から bottom だけ上を下の端にする。観戦の帯の上に出すとき）。</summary>
+        public static void Draw(IReadOnlyList<OnlineSession.JoinNotice> notices, float bottom = 0f)
         {
             if (notices == null || notices.Count == 0)
             {
@@ -27,7 +27,7 @@ namespace Airerage.Net
                 _style = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerLeft });
                 _style.normal.textColor = Yellow;
             }
-            float y = Screen.height - 28f;
+            float y = Screen.height - 28f - Mathf.Max(0f, bottom);
             for (int i = notices.Count - 1; i >= 0; i--)
             {
                 OnlineSession.JoinNotice notice = notices[i];

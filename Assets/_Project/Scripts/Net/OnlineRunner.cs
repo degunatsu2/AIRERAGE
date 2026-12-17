@@ -41,7 +41,7 @@ namespace Airerage.Net
     /// SpawnPointAuthoring）で、待っていた試合を始める（BeginPending）。接続の画面と待機所は出さない。Quit で接続を閉じてメニューへ。
     /// </summary>
     public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu, IInstantReplaySource,
-        Airerage.Runtime.Profile.ICareerSource, ISocialFeed, IRematchVote
+        Airerage.Runtime.Profile.ICareerSource, ISocialFeed, IRematchVote, ISpectatorBoard
     {
         [Tooltip("一覧がないときのキャラクター")]
         [SerializeField] private CharacterConfigAsset _character;
@@ -167,6 +167,23 @@ namespace Airerage.Net
         /// 画面の中心にするプレイヤー（参加していれば自分。観戦なら見ているプレイヤー）。カメラ・技の札・照準などは、この人について出す。
         /// </summary>
         public int ViewedPlayer => !Running ? -1 : _session.IsSpectating ? Mathf.Clamp(_viewed, 0, _session.PlayerCount - 1) : _session.LocalPlayer;
+
+        /// <summary>
+        /// 観戦の人の全員の札の帯（SpectatorBoardHud。docs/23 T10-22。O-5）を出しているか: 試合中に観戦していて、帯を隠していない
+        /// （H ／ Y。SpectatorBoardHud.Enabled）。試合の後のリプレイを見せている間と、試合が終わった後は出さない。
+        /// </summary>
+        public bool SpectatorBoardShown => Running && _session.IsSpectating && SpectatorBoardHud.Enabled
+            && !(_instant != null && _instant.Showing) && _session.World.Phase != MatchPhase.Finished;
+
+        /// <summary>観戦で追う人を index にする（帯の札のクリック・数字のキー。抜けた人・範囲の外は何もしない）。</summary>
+        public void ViewPlayer(int index)
+        {
+            if (!Running || !_session.IsSpectating || index < 0 || index >= _session.PlayerCount || _session.HasDeparted(index))
+            {
+                return;
+            }
+            _viewed = index;
+        }
 
         // 表示と効果音の読み取り口（ISimulationFeed）。番号はプレイヤーの番号。
         int ISimulationFeed.CharacterCount => Running ? _session.PlayerCount : 0;
@@ -782,19 +799,37 @@ namespace Airerage.Net
         }
 
         // 観戦: ← → ／ A D（キーボード）、十字キーの左右・LB RB（ゲームパッド）で、見るプレイヤーを順に切り替える（抜けた人は飛ばす）。
+        // 全員の札の帯（docs/23 T10-22）を出している間は、1〜8 のキーでその番号の人を選ぶ。H ／ Y で帯を出す・隠す。
         private void SwitchViewed()
         {
             int step = 0;
             Keyboard keyboard = Keyboard.current;
+            bool toggle = false;
             if (keyboard != null)
             {
                 step += keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame ? 1 : 0;
                 step -= keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame ? 1 : 0;
+                toggle |= keyboard.hKey.wasPressedThisFrame;
+                if (SpectatorBoardShown)
+                {
+                    int picked = PickedDigit(keyboard);
+                    if (picked >= 0 && picked < _session.PlayerCount && !_session.HasDeparted(picked) && picked != ViewedPlayer)
+                    {
+                        _viewed = picked;
+                        UiSounds.Find().Play(SoundId.UiMove);
+                    }
+                }
             }
             foreach (Gamepad gamepad in Gamepad.all)
             {
                 step += gamepad.dpad.right.wasPressedThisFrame || gamepad.rightShoulder.wasPressedThisFrame ? 1 : 0;
                 step -= gamepad.dpad.left.wasPressedThisFrame || gamepad.leftShoulder.wasPressedThisFrame ? 1 : 0;
+                toggle |= gamepad.buttonNorth.wasPressedThisFrame;
+            }
+            if (toggle && _session.World.Phase != MatchPhase.Finished)
+            {
+                SpectatorBoardHud.Enabled = !SpectatorBoardHud.Enabled;
+                UiSounds.Find().Play(SoundId.UiMove);
             }
             int count = _session.PlayerCount;
             if (step == 0 || count <= 0)
@@ -813,6 +848,21 @@ namespace Airerage.Net
             }
             _viewed = viewed;
             UiSounds.Find().Play(SoundId.UiMove);
+        }
+
+        // 押された数字のキー（1〜8。上の段とテンキー）の番号（0 から。押されていなければ -1）。
+        private static int PickedDigit(Keyboard keyboard)
+        {
+            Key[] row = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8 };
+            Key[] pad = { Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5, Key.Numpad6, Key.Numpad7, Key.Numpad8 };
+            for (int i = 0; i < row.Length; i++)
+            {
+                if (keyboard[row[i]].wasPressedThisFrame || keyboard[pad[i]].wasPressedThisFrame)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         private static bool BackPressed()
@@ -1041,7 +1091,8 @@ namespace Airerage.Net
             if (_session != null)
             {
                 // 途中から人が入った知らせ（左下の黄色い文字。2026-11-03）。
-                JoinNoticeHud.Draw(_session.JoinNotices);
+                // 観戦の帯を出している間は、帯の上に出す（docs/23 T10-22）。
+                JoinNoticeHud.Draw(_session.JoinNotices, SpectatorBoardShown ? SpectatorBoardHud.ReservedHeight(_session.PlayerCount) : 0f);
             }
             if (_connection != null)
             {
@@ -1072,7 +1123,7 @@ namespace Airerage.Net
         // 観戦の間は、画面の下の真ん中に「SPECTATING: 見ている人」と切り替えの案内（docs/19）。
         private void DrawSpectatorBanner()
         {
-            if (!Running || !_session.IsSpectating)
+            if (!Running || !_session.IsSpectating || SpectatorBoardShown)
             {
                 return;
             }

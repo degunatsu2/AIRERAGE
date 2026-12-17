@@ -506,6 +506,9 @@ namespace Airerage.Editor
             CreateSurfaceImpacts(runner, camera, audio);
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
+            // 観戦の人に、技の札の位置へ全員の札の帯（docs/23 T10-22。O-5。結果の表の前に作るので、結果の画面では隠れる）。
+            var board = new GameObject("SpectatorBoard").AddComponent<SpectatorBoardHud>();
+            SandboxWireSceneBuilder.SetReference(board, "_source", runner);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
             // 試合の後のリプレイ（docs/23 T10-11。確定した入力だけで作るので、観戦の人も同じ場面を見る）。
             SandboxWireSceneBuilder.CreateInstantReplayView(runner, audio);

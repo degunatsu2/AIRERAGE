@@ -267,8 +267,10 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             int local = Shown;
-            // CPU（シングルモード）の技の札は出さない。
-            bool shown = local >= 0 && local < _feed.CharacterCount && !(_feed is ICpuRoster cpus && cpus.IsCpu(local));
+            // CPU（シングルモード）の技の札は出さない。観戦の人に全員の札の帯を出している間は、帯の中に出す（SpectatorBoardHud。
+            // docs/23 T10-22）。
+            bool shown = local >= 0 && local < _feed.CharacterCount && !(_feed is ICpuRoster cpus && cpus.IsCpu(local))
+                && !(_player < 0 && _feed is ISpectatorBoard board && board.SpectatorBoardShown);
             for (int i = 0; i < SlotCount; i++)
             {
                 Slot slot = _slots[i];
@@ -277,29 +279,11 @@ namespace Airerage.Runtime.Presentation
                     slot.Shown = false;
                     continue;
                 }
-                CharacterState state = _feed.GetState(local);
-                CombatTuning combat = _feed.GetConfig(local).Combat;
-                CharacterConfigAsset character = _feed.CharacterOf(local);
-                AttackSlot move = Slots[i];
-                // 効果中にもう一度出せる技（ウインドクローク）は、効果中は「使える」として知らせない（札に GUST と出す）。
-                bool recast = move != AttackSlot.Super && ActionController.CanRecast(state, move, combat);
-                // 連続技（イナズマステップ）の続きを出せる間は、「使える」として知らせない（札に残りの回数を出す）。
-                bool chaining = move == AttackSlot.Special1 && state.Combat.ChainTicksLeft > 0;
-                bool ready = ActionController.CanUse(state, move, combat) && !recast && !chaining;
-                string moveName = combat.Get(move).Name;
-                slot.Name = string.IsNullOrEmpty(moveName) ? (move == AttackSlot.Super ? "SUPER" : $"SPECIAL {i + 1}") : moveName;
-                slot.Icon = character != null ? character.IconOf(move) : null;
-                // タレントスナッチで奪ったもの（THIEF の Q）。
-                string stolen = move == AttackSlot.Special1 ? StolenLabel(state.Combat) : null;
-                if (stolen != null)
-                {
-                    slot.Icon = null;
-                    if (state.Combat.StealKind != StealKind.Skill)
-                    {
-                        slot.Name = StolenName(state.Combat);
-                    }
-                }
-                if (slot.Shown && ready && !slot.Ready)
+                bool wasShown = slot.Shown;
+                bool wasReady = slot.Ready;
+                Describe(_feed, local, i, slot);
+                slot.Shown = true;
+                if (wasShown && slot.Ready && !wasReady)
                 {
                     slot.ReadyCount++;
                     slot.ReadyAt = Time.time;
@@ -307,86 +291,7 @@ namespace Airerage.Runtime.Presentation
                     {
                         _audio.Play(SoundId.SkillReady, 0.6f);
                     }
-                    AddHeadNotice(slot, move == AttackSlot.Super ? SuperColor : SpecialColor);
-                }
-                slot.Shown = true;
-                slot.Ready = ready;
-                slot.InUse = state.Action.Kind == ActionKind.Attack && state.Action.Attack == move;
-                slot.MaxCharges = move == AttackSlot.Super ? 1 : combat.MaxChargesOf(move);
-                slot.Stacks = 0f;
-                slot.HeistFive = -1f;
-                slot.HeistTen = -1f;
-                if (move == AttackSlot.Super)
-                {
-                    slot.Fill = Mathf.Clamp01(state.Combat.Gauge / (float)CombatTuning.MaxGauge);
-                    slot.Line = Mathf.Clamp01(combat.SuperGaugeCost / (float)CombatTuning.MaxGauge);
-                    slot.Text = PercentText(state.Combat.Gauge);
-                    // コズミックレイは、ゲージがたまっていても自分のポータルが 2 つないと出せない。
-                    bool needsPortals = combat.Super.Effect == Airerage.Core.Skills.SkillEffect.CosmicRay
-                        && state.Combat.Gauge >= combat.SuperGaugeCost && state.Combat.PortalCount < 2;
-                    // バンクハイストは、拠点の近くでなければ出せない（THIEF の R）。
-                    bool heist = combat.Super.Effect == Airerage.Core.Skills.SkillEffect.BankHeist;
-                    bool needsBank = heist && state.Combat.Gauge >= combat.SuperGaugeCost && !state.Combat.NearBank;
-                    slot.Label = ready ? "READY!" : needsPortals ? "PORTAL x2" : needsBank ? "NEAR BANK" : slot.Name;
-                    if (heist && state.Combat.HeistTicks > 0)
-                    {
-                        // 詠唱中: 今止めたときに得る枚数と、詠唱した秒数。
-                        int chanted = state.Combat.HeistTicks - 1;
-                        slot.Text = $"+{_feed.GetConfig(local).Skills.Thief.HeistCoins(chanted)}";
-                        slot.Label = $"HEIST {chanted * SimTime.DeltaTime:0.0}s";
-                        int five = 5 * SimTime.TicksPerSecond;
-                        slot.HeistFive = chanted % five / (float)five;
-                        slot.HeistTen = chanted % (five * 2) / (float)(five * 2);
-                    }
-                }
-                else
-                {
-                    int total = combat.CooldownTicksOf(move);
-                    int left = move == AttackSlot.Special1 ? state.Combat.Special1CooldownTicksLeft : state.Combat.Special2CooldownTicksLeft;
-                    slot.Line = -1f;
-                    if (state.Combat.Holding && state.Combat.HoldSlot == move)
-                    {
-                        // 長押しでためている（セーフティボックスなら、預ける枚数）。
-                        int deposit = HoldDepositHud.DepositOf(state, _feed.GetConfig(local));
-                        int max = Mathf.Max(1, combat.Get(move).HoldMaxTicks);
-                        slot.Fill = Mathf.Clamp01(state.Combat.HoldTicks / (float)max);
-                        bool aiming = combat.Get(move).AimHold;
-                        slot.Text = deposit >= 0 ? $"-{deposit}" : aiming ? "AIM" : "HOLD";
-                        slot.Label = aiming ? slot.Name : "HOLD";
-                    }
-                    else if (chaining)
-                    {
-                        // 連続技の続きを出せる残りの時間と回数（SOLDERER のイナズマステップ）。
-                        AttackData chain = combat.Get(move);
-                        slot.Fill = Mathf.Clamp01(state.Combat.ChainTicksLeft / (float)Mathf.Max(1, chain.ChainWindowTicks));
-                        slot.Text = $"x{Mathf.Max(0, chain.ChainMax - state.Combat.ChainCount)}";
-                        slot.Label = "CHAIN";
-                    }
-                    else if (left == CombatState.CooldownWhileActive)
-                    {
-                        // 技の効果が続いている（セーフティボックスを置いている）。クールタイムは効果が終わってから。
-                        slot.Fill = 1f;
-                        slot.Text = recast ? "GUST" : "ACTIVE";
-                        slot.Label = recast ? "ACTIVE" : slot.Name;
-                    }
-                    else
-                    {
-                        slot.Fill = total <= 0 ? 1f : 1f - Mathf.Clamp01(left / (float)total);
-                        slot.Text = ready ? slot.Name : (left * SimTime.DeltaTime).ToString("0.0");
-                        slot.Label = ready ? stolen ?? string.Empty : slot.Name;
-                    }
-                    int charges = slot.MaxCharges;
-                    if (charges > 1)
-                    {
-                        // 続けて使える技（ワープポータル）: 残りの回数と、次が戻るまで。ゲージは 使える回数 ＋ 次の 1 つのたまった割合。
-                        int spent = move == AttackSlot.Special1 ? state.Combat.Special1Spent : state.Combat.Special2Spent;
-                        float next = spent > 0 && total > 0 && left > 0 ? 1f - Mathf.Clamp01(left / (float)total) : 0f;
-                        slot.Stacks = Mathf.Clamp(charges - spent + next, 0f, charges);
-                        if (left != CombatState.CooldownWhileActive && !(state.Combat.Holding && state.Combat.HoldSlot == move))
-                        {
-                            slot.Label = left > 0 && ready ? $"x{charges - spent}  {left * SimTime.DeltaTime:0.0}" : $"x{charges - spent}";
-                        }
-                    }
+                    AddHeadNotice(slot, Slots[i] == AttackSlot.Super ? SuperColor : SpecialColor);
                 }
             }
             _notices.RemoveAll(n => Time.time - n.At >= HeadNoticeSeconds);
@@ -394,6 +299,116 @@ namespace Airerage.Runtime.Presentation
             UpdatePickup(shown ? local : -1);
             UpdateItemReady(shown ? local : -1);
             _wheel.Update(_feed, shown ? local : -1);
+        }
+
+        /// <summary>
+        /// 番号 player の人の、左から index 番目（0 特殊攻撃 1・1 特殊攻撃 2・2 必殺技）の札の今の表示を slot に書く（使えるか・色のついた割合・
+        /// 虹色の線・文字・スタック。光った回数と頭上の通知は数えない）。自分の札と観戦の人の札（SpectatorBoardHud。docs/23 T10-22）で使う。
+        /// </summary>
+        public static void Describe(ISimulationFeed feed, int player, int index, Slot slot)
+        {
+            int local = player;
+            int i = index;
+            CharacterState state = feed.GetState(local);
+            CombatTuning combat = feed.GetConfig(local).Combat;
+            CharacterConfigAsset character = feed.CharacterOf(local);
+            AttackSlot move = Slots[i];
+            // 効果中にもう一度出せる技（ウインドクローク）は、効果中は「使える」として知らせない（札に GUST と出す）。
+            bool recast = move != AttackSlot.Super && ActionController.CanRecast(state, move, combat);
+            // 連続技（イナズマステップ）の続きを出せる間は、「使える」として知らせない（札に残りの回数を出す）。
+            bool chaining = move == AttackSlot.Special1 && state.Combat.ChainTicksLeft > 0;
+            bool ready = ActionController.CanUse(state, move, combat) && !recast && !chaining;
+            string moveName = combat.Get(move).Name;
+            slot.Name = string.IsNullOrEmpty(moveName) ? (move == AttackSlot.Super ? "SUPER" : $"SPECIAL {i + 1}") : moveName;
+            slot.Icon = character != null ? character.IconOf(move) : null;
+            // タレントスナッチで奪ったもの（THIEF の Q）。
+            string stolen = move == AttackSlot.Special1 ? StolenLabel(state.Combat) : null;
+            if (stolen != null)
+            {
+                slot.Icon = null;
+                if (state.Combat.StealKind != StealKind.Skill)
+                {
+                    slot.Name = StolenName(feed, state.Combat);
+                }
+            }
+            slot.Ready = ready;
+            slot.InUse = state.Action.Kind == ActionKind.Attack && state.Action.Attack == move;
+            slot.MaxCharges = move == AttackSlot.Super ? 1 : combat.MaxChargesOf(move);
+            slot.Stacks = 0f;
+            slot.HeistFive = -1f;
+            slot.HeistTen = -1f;
+            if (move == AttackSlot.Super)
+            {
+                slot.Fill = Mathf.Clamp01(state.Combat.Gauge / (float)CombatTuning.MaxGauge);
+                slot.Line = Mathf.Clamp01(combat.SuperGaugeCost / (float)CombatTuning.MaxGauge);
+                slot.Text = PercentText(state.Combat.Gauge);
+                // コズミックレイは、ゲージがたまっていても自分のポータルが 2 つないと出せない。
+                bool needsPortals = combat.Super.Effect == Airerage.Core.Skills.SkillEffect.CosmicRay
+                    && state.Combat.Gauge >= combat.SuperGaugeCost && state.Combat.PortalCount < 2;
+                // バンクハイストは、拠点の近くでなければ出せない（THIEF の R）。
+                bool heist = combat.Super.Effect == Airerage.Core.Skills.SkillEffect.BankHeist;
+                bool needsBank = heist && state.Combat.Gauge >= combat.SuperGaugeCost && !state.Combat.NearBank;
+                slot.Label = ready ? "READY!" : needsPortals ? "PORTAL x2" : needsBank ? "NEAR BANK" : slot.Name;
+                if (heist && state.Combat.HeistTicks > 0)
+                {
+                    // 詠唱中: 今止めたときに得る枚数と、詠唱した秒数。
+                    int chanted = state.Combat.HeistTicks - 1;
+                    slot.Text = $"+{feed.GetConfig(local).Skills.Thief.HeistCoins(chanted)}";
+                    slot.Label = $"HEIST {chanted * SimTime.DeltaTime:0.0}s";
+                    int five = 5 * SimTime.TicksPerSecond;
+                    slot.HeistFive = chanted % five / (float)five;
+                    slot.HeistTen = chanted % (five * 2) / (float)(five * 2);
+                }
+            }
+            else
+            {
+                int total = combat.CooldownTicksOf(move);
+                int left = move == AttackSlot.Special1 ? state.Combat.Special1CooldownTicksLeft : state.Combat.Special2CooldownTicksLeft;
+                slot.Line = -1f;
+                if (state.Combat.Holding && state.Combat.HoldSlot == move)
+                {
+                    // 長押しでためている（セーフティボックスなら、預ける枚数）。
+                    int deposit = HoldDepositHud.DepositOf(state, feed.GetConfig(local));
+                    int max = Mathf.Max(1, combat.Get(move).HoldMaxTicks);
+                    slot.Fill = Mathf.Clamp01(state.Combat.HoldTicks / (float)max);
+                    bool aiming = combat.Get(move).AimHold;
+                    slot.Text = deposit >= 0 ? $"-{deposit}" : aiming ? "AIM" : "HOLD";
+                    slot.Label = aiming ? slot.Name : "HOLD";
+                }
+                else if (chaining)
+                {
+                    // 連続技の続きを出せる残りの時間と回数（SOLDERER のイナズマステップ）。
+                    AttackData chain = combat.Get(move);
+                    slot.Fill = Mathf.Clamp01(state.Combat.ChainTicksLeft / (float)Mathf.Max(1, chain.ChainWindowTicks));
+                    slot.Text = $"x{Mathf.Max(0, chain.ChainMax - state.Combat.ChainCount)}";
+                    slot.Label = "CHAIN";
+                }
+                else if (left == CombatState.CooldownWhileActive)
+                {
+                    // 技の効果が続いている（セーフティボックスを置いている）。クールタイムは効果が終わってから。
+                    slot.Fill = 1f;
+                    slot.Text = recast ? "GUST" : "ACTIVE";
+                    slot.Label = recast ? "ACTIVE" : slot.Name;
+                }
+                else
+                {
+                    slot.Fill = total <= 0 ? 1f : 1f - Mathf.Clamp01(left / (float)total);
+                    slot.Text = ready ? slot.Name : (left * SimTime.DeltaTime).ToString("0.0");
+                    slot.Label = ready ? stolen ?? string.Empty : slot.Name;
+                }
+                int charges = slot.MaxCharges;
+                if (charges > 1)
+                {
+                    // 続けて使える技（ワープポータル）: 残りの回数と、次が戻るまで。ゲージは 使える回数 ＋ 次の 1 つのたまった割合。
+                    int spent = move == AttackSlot.Special1 ? state.Combat.Special1Spent : state.Combat.Special2Spent;
+                    float next = spent > 0 && total > 0 && left > 0 ? 1f - Mathf.Clamp01(left / (float)total) : 0f;
+                    slot.Stacks = Mathf.Clamp(charges - spent + next, 0f, charges);
+                    if (left != CombatState.CooldownWhileActive && !(state.Combat.Holding && state.Combat.HoldSlot == move))
+                    {
+                        slot.Label = left > 0 && ready ? $"x{charges - spent}  {left * SimTime.DeltaTime:0.0}" : $"x{charges - spent}";
+                    }
+                }
+            }
         }
 
         /// <summary>アイテムのクールタイムが終わって頭上に通知を出した回数（テスト用）。</summary>
@@ -552,16 +567,16 @@ namespace Airerage.Runtime.Presentation
         }
 
         // 奪ったギミック・仕掛けの名前（札の真ん中に出す）。
-        private string StolenName(in CombatState combat)
+        private static string StolenName(ISimulationFeed feed, in CombatState combat)
         {
             if (combat.StealKind == StealKind.Trap)
             {
-                IReadOnlyList<StageTrap> traps = _feed.Traps;
+                IReadOnlyList<StageTrap> traps = feed.Traps;
                 bool pitcher = traps != null && combat.StealSource >= 0 && combat.StealSource < traps.Count
                     && traps[combat.StealSource].Kind == StageTrapKind.Pitcher;
                 return pitcher ? "PITCHER" : "MISSILE";
             }
-            IReadOnlyList<StageZone> zones = _feed.Zones;
+            IReadOnlyList<StageZone> zones = feed.Zones;
             if (zones == null || combat.StealSource < 0 || combat.StealSource >= zones.Count)
             {
                 return "GIMMICK";

@@ -582,6 +582,11 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
+            if (_feed is ISpectatorBoard board && board.SpectatorBoardShown)
+            {
+                // 観戦の帯の札に OUT を出している（docs/23 T10-22）。
+                return;
+            }
             GuidePlate.DrawText(new Rect(0f, Screen.height - 120f, Screen.width, 30f),
                 Loc.T("OUT — WATCHING UNTIL THE NEXT ROUND", "脱落 —— 次のラウンドまで観戦"), _feedbackSubStyle, new Color(1f, 1f, 1f, 0.8f));
         }

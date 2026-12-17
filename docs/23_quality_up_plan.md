@@ -1206,6 +1206,54 @@ flowchart TD
   だれかが抜けると票を数え直す）。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（CONTROLS に PING の行だけが増えた）。EditMode の `SessionCommsTests`・`NetMessagesTests`・`OnlineSessionTests`・`SocialRulesTests`・`ProceduralAudioTests`・`InputSystemAdapterTests` 160/160、PlayMode の `OptionsTests`・`ResultsFlowTests`・`SandboxOnlineSmokeTests`・`NetworkFlowTests`・`GameFlowTests` 20/20。Core は変えていない。⚠️ 見た目（吹き出し・ピンの印・待機所の一覧）・音・2 台以上の PC での投票とピンは、画面のある Unity と複数の PC で確かめる（8.21）。
 
+### 6.22 T10-22 観戦の表示（O-5。2026-12-17）
+
+- ユーザーの指定: ただ大きくするのではなく、邪魔にならないように本来技の札がある位置に移し、横幅を使って大きく出す。観戦の人だけ、
+  各プレイヤーの技のクールタイムやゲージの様子も分かるように（Eternal Return のリプレイの表示を参考に）。
+- 調べたこと（出典は 7 章。観戦の表示の公式のページのいくつかは、この環境のネットワークの許可の外で読めなかった。検索の要約で補った）:
+  - **Eternal Return**（公式のヘルプの観戦・リプレイのショートカット、clip.dor.gg の記事）: 観戦とリプレイで同じ表示を使い、テンキーの
+    ＋／－で表示を出す・隠す。シーズン 12 で観戦とリプレイに戦いの記録の表示を足し、必殺技は絵で見せる。→ 帯は H ／ Y でいつでも
+    隠せ、隠すと今までの表示（右上の札・追っている人の技の札）に戻る。技は小さな札（絵・秒数・ゲージ）で見せる。
+  - **League of Legends の観戦**（PC Gamer・Red Bull の見方の案内・ESPN の LCS の HUD の作り直し）: サモナースペルのクールタイムは
+    観戦の人にだけ見せ、下の帯に 1 人 1 枚の札。LCS の HUD は必殺技とサモナースペルのクールタイムを画面に残すことを優先した。
+    → 観戦の人だけに、全員の Q・E のクールタイムと R のゲージ（出せる量の虹色の線）を出す。
+  - **Heroes of the Storm の観戦の表示**（Blizzard・GosuGamers）: 上の帯にタレントの絵、詳しい成績は開け閉めできる。
+    「ひと目で分かる情報」を目標にした。**WoW の MDI の観戦**（seramate）: 各プレイヤーの枠の下にクールタイム。
+    → 1 枚の札は 3 段（だれか・点数・技）だけにして、詳しい成績は結果の画面（T10-14）に任せる。
+  - **Valorant のコミュニティの HUD**（thespike.gg）: 情報を詰め込んだプレイヤーカードは不評で、CS 風のすっきりした札が好評。
+    **観戦のダッシュボードの論文**（KU Leuven）: 見る人の負担を抑え、何が起きているかを分かるようにする。**Deadlock の観戦の手引き**:
+    表示を隠すと選手の情報も消える。**Overwatch の観戦の要望**（Blizzard の掲示板）: 技のクールタイムを追えるように。
+    → 数は大きく、ラベルは小さく薄く。撃破されている人・抜けた人は札を暗くして一言だけ。カメラで追っている人の札は白い縁で浮かせる。
+- 作ったもの:
+  - **全員の札の帯**（`SpectatorBoardHud`。`Match_Online` に置く）: 観戦している間、画面の下の技の札の位置に、全員の札を横いっぱいに
+    並べる（左右 20 ピクセルあけ、札の間 8・チームの間 22。札は 320 × 120 を基本に、2〜4 人なら 1.15 倍まで大きく、8 人なら縮める
+    `FitScale`）。今の順位の順（`MatchResults.Rank`。チーム対戦はチームでまとまる）で、順位が変わると滑って入れ替わる。上に細い見出し
+    （左に「SPECTATING ▸ 追っている人」、右に操作の案内）。
+  - **1 枚の札**: 上の段に順位の四角（金・銀・銅・鉄）・ロゴ・名前・王冠・WANTED・AWAY（メーデー）・番号（P3）、真ん中の段に BANK
+    （ミッションサバイバルは PT）・COIN・K / F・MAX COMBO（T10-14 の成績）、下の段に Q・E・R の小さな札とアイテムバッグ（アイテムの
+    モードのとき）。技の札の中身は下の技の札と同じ計算（`SkillHud.Describe` に切り出した）: Q・E はクールタイムのたまった分と残りの
+    秒数（使えるなら技の絵か READY。続けて使える技は下の縁に点）、R はゲージの％と出せる量の虹色の線（出せるときは縁が虹色）。
+    撃破されて戻るのを待つ間は暗くして「RESPAWN 2.3」、抜けた人は「LEFT」、脱落した人は「OUT」。
+  - **追っている人**: 札を白い縁で少し浮かせ、上に「VIEWING」の小さな白い札。ほかの札の上に重ねて描く。今までどおり ← → ／ A D ／
+    十字キー ／ LB RB で順に切り替えるほか、帯を出している間は 1〜8 のキー（上の段とテンキー）と札のクリックでその人を選ぶ
+    （`ISpectatorBoard.ViewPlayer`。抜けた人は選べない）。
+  - **出す・隠す**: H ／ Y（ゲームパッドの上のボタン）。観戦の人の好みとして PlayerPrefs に残す（初めは出す。`SpectatorBoardHud.Enabled`）。
+  - **帯を出している間は描かない表示**（帯が代わりに出す）: 右上の札（`ScoreboardHud`）、下の技の札（`SkillHud`。追っている人の札）、
+    下の真ん中の「SPECTATING: 名前」（`OnlineRunner`）、ミッションサバイバルの脱落の案内（`MissionHud`）。途中から入った人の知らせ
+    （`JoinNoticeHud`）は帯の上に出す。試合の後のリプレイを見せている間と試合が終わった後は帯を出さない（結果の画面では、ほかの
+    試合中の表示と一緒に隠れる）。
+  - キャラクターと重なった札は透かす（`HudOcclusion`）。試合の始まりの演出の間は隠れ、HUD SIZE（A-7）で大きくなる（帯の幅は画面に
+    収まるように狭める）。
+  - 読み取り口 `ISpectatorBoard`（`Runtime/Presentation`。`SpectatorBoardShown`・`ViewedPlayer`・`ViewPlayer`）を `OnlineRunner` が持つ。
+- ロールバックへの影響: **C（表示だけ）**。状態を読むだけで、入力・状態・チェックサム・メッセージは変えない。観戦の人はもともと入力を
+  送らない。2.1 の表で B にも挙げた「観戦の人への送信」は要らなかった（観戦の人はホストが送る確定した入力で同じ試合を動かして
+  いて〈`SpectatorSession`〉、全員の状態を持っているので）。`Net`（`OnlineRunner`・`JoinNoticeHud`）を変えたので、**版の指紋（T10-1）が変わる**（前の版とはつながらない）。
+- 仮に決めたこと【仮】: 札の大きさと並べ方（320 × 120・最大 1.15 倍・間 8・チームの間 22）、真ん中の段の 4 つ（BANK・COIN・K / F・MAX COMBO）、
+  H ／ Y で出す・隠す、初めは出す、リプレイの再生（T10-10）には出さない（下にタイムラインがあるので。観戦の人だけ）。
+- テスト: Unity の PlayMode に `SpectatorBoardTests`（3: 順位の順に並び、全員の Q のクールタイムの秒数と R のゲージ・線が出て、帯の間は下の
+  技の札を出さず、隠すと追っている人の札に戻る／2 人は大きく 8 人は帯の幅に収まる／出す・隠すを覚えて初めは出す）。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: `Match_Online` を作り直して変わったのは `SpectatorBoard` の物体だけ、EditMode 63/63（`SessionCommsTests`・`NetMessagesTests`・`OnlineSessionTests`・`SocialRulesTests`・`InputSystemAdapterTests`）、PlayMode 33/33（`SpectatorBoardTests` の 3 件〈順位の順・技の札の中身・下の技の札と入れ替わる・帯の幅に合わせた大きさ・設定を覚える〉と、`SkillHudTests`・`GuideAndStatusTests`・`MatchReactionsTests`・`MissionModeTests`・`ResultsFlowTests`・`SandboxOnlineSmokeTests`・`NetworkFlowTests`・`GameFlowTests`）。Core は変えていない。⚠️ 未検証: 帯の見た目・クリックと 1〜8・H ／ Y の操作・2 台以上の観戦（8.22 の手順）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1439,6 +1487,18 @@ flowchart TD
 - [Supercell has added a mute emotes option in Clash Royale（Pocket Gamer）](https://www.pocketgamer.com/clash-royale/supercell-has-pulled-an-about-turn-and-added-a-mute-emotes-option-in-clash-royal)
 - [Squelch（Hearthstone Wiki）](https://hearthstone.wiki.gg/wiki/Squelch)
 - [Valorant draws irritation over a feature that annoys everyone（FandomWire）](https://fandomwire.com/valorant-draws-irritation-feature-annoy-everyone/)
+- [The full breakdown on League of Legends spectator mode（PC Gamer）](https://www.pcgamer.com/the-full-breakdown-on-league-of-legends-spectator-mode)
+- [Viewer's guide to League of Legends（Red Bull）](https://www.redbull.com/us-en/viewers-guide-to-league-of-legends)
+- [How we made the new LCS HUD（ESPN）](https://www.espn.com.au/gaming/story/_/id/29297696/how-made-new-lcs-hud)
+- [Heroes of the Storm: new observer UI（Blizzard）](https://news.blizzard.com/en-gb/heroes-of-the-storm/19982667)
+- [Blizzard unveils sleek new observer UI with help from Ahli（GosuGamers）](https://www.gosugamers.net/heroesofthestorm/news/33732-blizzard-unveils-sleak-new-observer-ui-with-help-from-ahli)
+- [MDI observer UI addon features（seramate）](https://seramate.com/news/2026/05/16/mdi-observer-ui-addon-features-1f155944)
+- [The community experiments with custom esports HUDs（thespike.gg）](https://www.thespike.gg/valorant/news/the-community-experiments-with-custom-esports-huds/272)
+- [Spectator dashboards for esports（KU Leuven、Lirias）](https://lirias.kuleuven.be/retrieve/515432)
+- [Eternal Return: 観戦・リプレイのショートカット（公式のヘルプ。韓国語）](https://support.playeternalreturn.com/hc/ko/articles/29283485087001-%EA%B4%80%EC%A0%84-%EB%A6%AC%ED%94%8C%EB%A0%88%EC%9D%B4-%EB%8B%A8%EC%B6%95%ED%82%A4)
+- [Eternal Return replay recording（clip.dor.gg）](https://clip.dor.gg/en/blog/eternal-return-replay-recording)
+- [Guide to Deadlock esports and content creation: observing and camera controls（Deadlock の掲示板）](https://forums.playdeadlock.com/resources/guide-to-deadlock-esports-and-content-creation-observing-and-camera-controls.28)
+- [OWL spectator UI suggestion: basic ability tracking（Overwatch の掲示板）](https://us.forums.blizzard.com/en/overwatch/t/owl-spectator-ui-suggestion-basic-ability-tracking/671111)
 
 ## 8. 確認の手順
 
@@ -1737,3 +1797,20 @@ flowchart TD
    「助けて！」が出て、音が低いか。画面の外の印が縁の矢印になるか。印の横の距離と名前が読めるか。煙の中・透明の敵を指しても
    「敵」にならないか。個人戦では何も出ないか。
 6. オプションの CONTROLS に PING の行があり、キーボード・ゲームパッドとも割り当てを変えられるか。
+
+### 8.22 観戦の表示（T10-22）
+
+1. ネットワーク対戦で観戦の待機所（SPECTATORS）に入って試合を見ると、画面の下（いつもの技の札の位置）に全員の札が横いっぱいに
+   並ぶか。右上の札・下の技の札・「SPECTATING: 名前」が消えているか。札が確定コインの多い順に並び、順位が変わると滑って入れ替わるか。
+2. 各札の Q・E が、技を使うとクールタイムのたまった分と残りの秒数になり、戻ると技の絵か READY になるか。R がゲージの％と虹色の線で、
+   出せる量になると縁が虹色になるか。真ん中の BANK・COIN・K / F・MAX COMBO が試合と合っているか（MAX COMBO はその試合の最長）。
+   アイテムのモードでは下の段の右にアイテムが出るか。
+3. 撃破された人の札が暗くなって「RESPAWN 秒数」になり、戻ると明るくなるか。抜けた人が「LEFT」、ミッションサバイバルで脱落した人が
+   「OUT」になるか。WANTED の人に赤い WANTED、メーデー（JUGGERNAUT の R）の間に AWAY が出るか。
+4. 追っている人の札が白い縁で浮き、上に VIEWING が出るか。← → ／ LB RB で切り替えると白い縁が移るか。1〜8 のキーと札のクリックで
+   その人に切り替わるか（抜けた人は選べないか）。
+5. H ／ Y で帯が消えて今までの表示（右上の札・追っている人の技の札・下の真ん中の案内）に戻り、もう一度押すと出るか。ゲームを
+   開き直しても隠したままか。
+6. 4 人・8 人（チーム対戦）で札が画面に収まり、チームの間が空くか。オプションの HUD SIZE を大きくしても画面からはみ出さないか。
+   キャラクターが下にいるときに札が透けるか。途中から人が入ったときの黄色い知らせが帯の上に出るか。
+7. 試合の後のリプレイと結果の画面で帯が消えるか。参加している人（観戦でない人）には今までどおりの表示しか出ないか。
