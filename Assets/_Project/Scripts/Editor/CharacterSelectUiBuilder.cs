@@ -185,6 +185,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillNames", showcase.SkillNames);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillRows", showcase.SkillRows);
             SandboxWireSceneBuilder.SetReference(screen, "_showSkillGroup", showcase.SkillGroup);
+            SandboxWireSceneBuilder.SetReference(screen, "_showPalette", showcase.Palette);
             // 技の見本（docs/23 T10-13）。部品がなければ（見本の部屋を作らないシーン）画面の枠も出さない。
             SandboxWireSceneBuilder.SetReference(screen, "_previewFrame", details.PreviewFrame);
             SandboxWireSceneBuilder.SetReference(screen, "_previewImage", details.PreviewImage);
@@ -292,6 +293,7 @@ namespace Airerage.Editor
             public Object[] SkillNames;
             public Object[] SkillRows;
             public CanvasGroup SkillGroup;
+            public PaletteSwatch Palette;
         }
 
         // 右の大きな表示（右の真ん中を基準に。原点はその左下）: 右の縦の線（RightAxis）に右寄せで、上から名前（白にキャラクターの色の縁取り）と
@@ -406,6 +408,13 @@ namespace Airerage.Editor
                 parts.SkillNames[k] = skill;
                 parts.SkillRows[k] = option;
             }
+            // 衣装の色違いの見本（V-14。技の札の左、E と R の行の横。名前は札の下に右寄せ。技の説明を出している間は技の札と一緒に薄くする）。
+            // 技の札の下に置くと、画面の高さが低い（16:10 より横長でない窓など）ときに右下のプレイヤーの札と重なるので、横に置く。
+            float swatchRight = RightAxis - SkillWidth + SkillShift - 30f;
+            float swatchWidth = 4 * 68f - 6f;
+            float swatchTop = SkillTopY - SkillStep * 1.5f + (56f + 34f) * 0.5f;
+            parts.Palette = MissionShopUiBuilder.CreatePaletteSwatch(skills.transform, "Palette", Vector2.zero,
+                new Vector2(swatchRight - swatchWidth, swatchTop), 22, true);
             return parts;
         }
 

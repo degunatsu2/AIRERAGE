@@ -18,8 +18,8 @@ namespace Airerage.Runtime.UI
     /// <summary>
     /// 日替わりのミッションとショップ（L-4。docs/23_quality_up_plan.md T10-28。NETWORK の下の MISSIONS &amp; SHOP）。
     /// - MISSIONS: 今日の 3 つ（易・中・難）と進み具合。達成していない物を決定 2 回で引き直す（1 日 1 回）。次の日まで の時間。
-    /// - PATTERNS・TITLES・MUSIC: ショップ（品ぞろえはいつも同じ）。持っていない物は決定 2 回で交換し、そのまま付ける。持っている物は決定で付ける
-    ///   （模様・称号は札に、曲はタイトルとメニューの曲に）。右下に札の見本（模様・称号）。
+    /// - PATTERNS・TITLES・MUSIC・COLORS: ショップ（品ぞろえはいつも同じ）。持っていない物は決定 2 回で交換し、そのまま付ける。持っている物は決定で付ける
+    ///   （模様・称号は札に、曲はタイトルとメニューの曲に、色違い〈V-14〉はそのキャラクターの次の試合の色に）。右下に札の見本（模様・称号）か色の見本（色違い）。
     /// 手本: Apex Legends の日替わり（易・中・難が 1 つずつ・1 日 1 回の無料の引き直し）、Marvel Snap（やり残しをためておける）、
     /// スマブラ SP のショップ（遊んで得たお金で、曲や見た目と交換）。プロフィールを書くのはこの画面と DailyMissions・ShopCatalog だけ。
     /// </summary>
@@ -29,12 +29,13 @@ namespace Airerage.Runtime.UI
         public const float RowStep = 78f;
 
         /// <summary>タブの名前。</summary>
-        public static readonly string[] TabNames = { "MISSIONS", "PATTERNS", "TITLES", "MUSIC" };
+        public static readonly string[] TabNames = { "MISSIONS", "PATTERNS", "TITLES", "MUSIC", "COLORS" };
 
         public const int MissionsTab = 0;
         public const int PatternsTab = 1;
         public const int TitlesTab = 2;
         public const int MusicTab = 3;
+        public const int ColorsTab = 4;
 
         public const string HintEnglish = "↑↓: select     Enter / A: buy · equip · reroll (press twice)     ← → / LB RB: tab     Esc / B: back";
         public const string HintJapanese = "↑↓:選択　　Enter ／ A: 交換・装備・引き直し（2回押す）　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
@@ -65,6 +66,10 @@ namespace Airerage.Runtime.UI
         [SerializeField] private CardPatternGraphic _cardPreviewPattern;
         [SerializeField] private Text _cardPreviewName;
         [SerializeField] private Text _cardPreviewTitle;
+        [Tooltip("色違いの見本（COLORS のタブ。上がいつもの色、下が選んでいる色）")]
+        [SerializeField] private GameObject _colorPreview;
+        [SerializeField] private PaletteSwatch _colorBefore;
+        [SerializeField] private PaletteSwatch _colorAfter;
 
         private readonly List<MenuOption> _rows = new List<MenuOption>();
         private readonly List<string> _items = new List<string>();
@@ -280,6 +285,23 @@ namespace Airerage.Runtime.UI
                         }
                     }
                     break;
+                case ColorsTab:
+                    // キャラクターの並び × 交換する色（2〜5 番。0・1 番は初めから使えるので品ではない）。
+                    if (_roster != null)
+                    {
+                        foreach (CharacterConfigAsset character in _roster.Characters)
+                        {
+                            if (!CharacterPalettes.HasColors(character))
+                            {
+                                continue;
+                            }
+                            for (int palette = CharacterPalettes.FreeCount; palette < CharacterPalettes.Count; palette++)
+                            {
+                                _items.Add(CharacterPalettes.Key(character.name, palette));
+                            }
+                        }
+                    }
+                    break;
             }
         }
 
@@ -364,6 +386,8 @@ namespace Airerage.Runtime.UI
                 case MusicTab:
                     return string.Equals(ShopCatalog.MusicKey(_profile.MenuMusic), key, StringComparison.Ordinal)
                         || (string.IsNullOrEmpty(key) && string.IsNullOrEmpty(_profile.MenuMusic));
+                case ColorsTab:
+                    return CharacterPalettes.TryParseKey(key, out string character, out int palette) && _profile.ColorOf(character) == palette;
                 default:
                     return false;
             }
@@ -386,6 +410,8 @@ namespace Airerage.Runtime.UI
                     StageDefinition stage = StageOf(key);
                     return stage == null ? key : japanese && !string.IsNullOrEmpty(stage.NameJa) ? stage.NameJa : stage.DisplayName;
                 }
+                case ColorsTab:
+                    return ColorName(key, japanese);
                 default:
                     return key;
             }
@@ -414,6 +440,18 @@ namespace Airerage.Runtime.UI
                     Color color = stage.Color;
                     color.a = 1f;
                     return color;
+                }
+            }
+            if (_tab == ColorsTab && CharacterPalettes.TryParseKey(key, out string character, out int palette))
+            {
+                // 衣装のいちばん目立つ色に色違いを当てた色（暗すぎる色は縁が見えないので明るくする）。
+                CharacterConfigAsset asset = CharacterAsset(character);
+                Color[] swatch = asset != null ? CharacterPalettes.SwatchOf(asset.Costume) : new Color[0];
+                if (swatch.Length > 0)
+                {
+                    Color color = CharacterPalettes.Apply(MostVivid(swatch), palette);
+                    Color.RGBToHSV(color, out float h, out float sat, out float v);
+                    return Color.HSVToRGB(h, sat, Mathf.Max(v, 0.55f));
                 }
             }
             return MenuAccents.Network;
@@ -523,6 +561,12 @@ namespace Airerage.Runtime.UI
                     }
                     break;
                 }
+                case ColorsTab:
+                    if (CharacterPalettes.TryParseKey(key, out string character, out int palette))
+                    {
+                        _profile.ChooseColor(character, palette);
+                    }
+                    break;
             }
         }
 
@@ -571,6 +615,7 @@ namespace Airerage.Runtime.UI
             bool japanese = Loc.Japanese;
             bool cardTab = _tab == PatternsTab || _tab == TitlesTab;
             ShowCardPreview(cardTab && index >= 0 ? _items[index] : null);
+            ShowColorPreview(_tab == ColorsTab && index >= 0 ? _items[index] : null);
             if (_tab == MusicTab)
             {
                 PreviewMusic(index >= 0 ? _items[index] : string.Empty);
@@ -645,6 +690,10 @@ namespace Airerage.Runtime.UI
                         ? Loc.T("The usual title theme in the title screen and menus.", "タイトルとメニューで、いつものタイトルの曲を流す。")
                         : Loc.T("Play this stage's music in the title screen and menus. Playing now as a preview.",
                             "このステージの曲を、タイトルとメニューで流す（今、試しに流しています）。");
+                case ColorsTab:
+                    return Loc.T("A color for this character's outfit. Choose it in character select with Z / X (LT / RT). "
+                        + "Your player color (the body) stays the same.",
+                        "このキャラクターの衣装の色。キャラクター選択で Z ／ X（LT ／ RT）で選ぶ。体のプレイヤーの色は変わらない。");
                 default:
                     return string.Empty;
             }
@@ -699,6 +748,70 @@ namespace Airerage.Runtime.UI
                 _cardPreviewTitle.text = CardCatalog.TitleText(title, japanese);
                 _cardPreviewTitle.font = GameFonts.Switch(_cardPreviewTitle.font, japanese);
             }
+        }
+
+        // 色違いの見本（いつもの色と、この品の色）。
+        private void ShowColorPreview(string key)
+        {
+            if (_colorPreview == null)
+            {
+                return;
+            }
+            bool shown = CharacterPalettes.TryParseKey(key, out string character, out int palette);
+            CharacterConfigAsset asset = shown ? CharacterAsset(character) : null;
+            shown = asset != null;
+            if (_colorPreview.activeSelf != shown)
+            {
+                _colorPreview.SetActive(shown);
+            }
+            if (!shown)
+            {
+                return;
+            }
+            bool japanese = Loc.Japanese;
+            _colorBefore?.Show(asset.Costume, 0, CharacterPalettes.All[0].NameIn(japanese));
+            _colorAfter?.Show(asset.Costume, palette, CharacterPalettes.All[palette].NameIn(japanese));
+        }
+
+        // 「キャラクター — 色の名前」。
+        private string ColorName(string key, bool japanese)
+        {
+            if (!CharacterPalettes.TryParseKey(key, out string character, out int palette))
+            {
+                return key;
+            }
+            return $"{CharacterName(character)} — {CharacterPalettes.All[palette].NameIn(japanese)}";
+        }
+
+        private static Color MostVivid(Color[] colors)
+        {
+            Color best = colors[0];
+            float score = -1f;
+            foreach (Color color in colors)
+            {
+                Color.RGBToHSV(color, out _, out float s, out float v);
+                if (s * v > score)
+                {
+                    score = s * v;
+                    best = color;
+                }
+            }
+            return best;
+        }
+
+        private CharacterConfigAsset CharacterAsset(string key)
+        {
+            if (_roster != null)
+            {
+                foreach (CharacterConfigAsset character in _roster.Characters)
+                {
+                    if (character != null && character.name == key)
+                    {
+                        return character;
+                    }
+                }
+            }
+            return null;
         }
 
         private string CharacterName(string key)

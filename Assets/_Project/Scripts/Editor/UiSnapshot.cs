@@ -407,6 +407,69 @@ namespace Airerage.Editor
             }
         }
 
+        /// <summary>
+        /// 衣装の色違い（docs/23 T10-28b。V-14）: ショップの COLORS のタブ（色の見本）と、キャラクター選択の右の色の見本（交換した色を含めて
+        /// 回す）。プロフィールは一時的なフォルダ。
+        /// </summary>
+        public static void CaptureColors()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "airerage-colors-snapshot-" + Guid.NewGuid().ToString("N"));
+            string previous = Airerage.Runtime.Profile.ProfileStore.DefaultFolderOverride;
+            try
+            {
+                Airerage.Runtime.Profile.ProfileStore.DefaultFolderOverride = folder;
+                MenuScreens screens = OpenMenu();
+                CharacterSelectScreen select = PrepareSelect(screens);
+                var store = Airerage.Runtime.Profile.ProfileStore.Default;
+                store.Update(profile =>
+                {
+                    profile.AddPoints(1200);
+                    for (int index = 0; index < select.Count; index++)
+                    {
+                        string name = select.CharacterAt(index).name;
+                        for (int palette = Airerage.Runtime.Presentation.CharacterPalettes.FreeCount;
+                             palette < Airerage.Runtime.Presentation.CharacterPalettes.Count; palette++)
+                        {
+                            if (index % 2 == 0 || palette == 3)
+                            {
+                                profile.Grant(Airerage.Runtime.Presentation.CharacterPalettes.Key(name, palette));
+                            }
+                        }
+                    }
+                });
+
+                MissionShopScreen shop = screens.Shop;
+                ShowOnly(screens, shop.transform);
+                shop.Store = store;
+                shop.Show();
+                shop.SwitchTab(MissionShopScreen.ColorsTab);
+                CaptureAll(screens, "Shop_Colors");
+                shop.Rows[5].Button.Select();
+                shop.ActivateRow(5);
+                CaptureAll(screens, "Shop_Colors_Bought");
+
+                ShowOnly(screens, select.transform);
+                select.SetAccent(MenuAccents.Training);
+                for (int index = 1; index < select.Count; index++)
+                {
+                    select.ShowSingle(index);
+                    for (int step = 0; step < index % 4; step++)
+                    {
+                        select.StepPalette(0, 1);
+                    }
+                    CaptureAll(screens, $"CharacterSelect_Color_{index}");
+                }
+            }
+            finally
+            {
+                Airerage.Runtime.Profile.ProfileStore.DefaultFolderOverride = previous;
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+        }
+
         /// <summary>オプションの画面（docs/15 T6-9）の 5 つのページ（GENERAL・CONTROLS・ITEMS・RULES・ACCESSIBILITY）。</summary>
         public static void CaptureOptions()
         {

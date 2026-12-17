@@ -890,7 +890,11 @@ namespace Airerage.Runtime.UI
                 devices.Add(Mouse.current);
             }
             devices.AddRange(Gamepad.all);
-            return new List<LocalPlayerSetup> { new LocalPlayerSetup(devices.ToArray(), "KEYBOARD / GAMEPAD", character) };
+            // 衣装の色違いは、キャラクター選択で決めてプロフィールに残した色（V-14）。
+            return new List<LocalPlayerSetup>
+            {
+                new LocalPlayerSetup(devices.ToArray(), "KEYBOARD / GAMEPAD", character) { Palette = _characterSelect.SavedPaletteOf(character) },
+            };
         }
 
         private void ShowStageSelect()

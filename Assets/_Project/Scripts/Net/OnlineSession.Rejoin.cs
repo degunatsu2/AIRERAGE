@@ -414,6 +414,7 @@ namespace Airerage.Net
             _lobbyNames[slot] = slot < PlayerNames.Count ? PlayerNames[slot] : string.Empty;
             _lobbyCards[slot] = slot < PlayerCards.Count ? PlayerCards[slot] : PlayerCard.None;
             _lobbyCharacters[slot] = slot < PlayerCharacters.Count ? PlayerCharacters[slot] : 0;
+            _lobbyPalettes[slot] = slot < PlayerPalettes.Count ? PlayerPalettes[slot] : 0;
             _lobbyTeams[slot] = slot < PlayerTeams.Count ? PlayerTeams[slot] : (byte)0;
             _lobbyReady[slot] = false;
             _lobbySpectators[slot] = false;
@@ -474,6 +475,7 @@ namespace Airerage.Net
             _lobbyNames[seat] = string.Empty;
             _lobbyCards[seat] = PlayerCard.None;
             _lobbyCharacters[seat] = 0;
+            _lobbyPalettes[seat] = 0;
             _lobbyStagePools[seat] = ulong.MaxValue;
             _lobbyReady[seat] = false;
             _lobbyTeams[seat] = 0;

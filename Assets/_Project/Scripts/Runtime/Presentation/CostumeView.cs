@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Airerage.Runtime.Data;
 using UnityEngine;
 
@@ -9,6 +10,7 @@ namespace Airerage.Runtime.Presentation
     /// 箱が隠れている間（復帰待ち・点滅）は、箱の子の部品も隠す（向きの印の子は CharacterView が隠す）。
     /// 文字（STORM RUNNER のゼッケンの「風」）は、ビルダーが日本語の字体（GameFonts）で作っておく。
     /// 箱の形と違う衣装（JUGGERNAUT の戦車）は、箱そのものを見せない（影だけ落とす。箱の表示のオン・オフは、隠すかどうかの合図に使い続ける）。
+    /// 色違い（V-14。CharacterPalettes）は、衣装の部品の色だけを MaterialPropertyBlock で替える（材質は共有のまま。体の箱はプレイヤーの色のまま）。
     /// </summary>
     public sealed class CostumeView : MonoBehaviour
     {
@@ -21,11 +23,19 @@ namespace Airerage.Runtime.Presentation
         [Tooltip("衣装ごとに、箱そのものを見せない（影だけ）か（同じ順。なければ見せる）")]
         [SerializeField] private bool[] _hidesBody = new bool[0];
 
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
         private Renderer[] _bodyRenderers = new Renderer[0];
+        // 色違いを塗った部品（今の衣装の、箱の子と向きの印の子の部品）。
+        private readonly List<Renderer> _painted = new List<Renderer>();
+        private MaterialPropertyBlock _block;
         private bool _shownVisible = true;
 
         /// <summary>今出している衣装（テスト用）。</summary>
         public CharacterCostume Current { get; private set; }
+
+        /// <summary>今の色違い（CharacterPalettes の番号。0 はいつもの色）。</summary>
+        public int Palette { get; private set; }
 
         /// <summary>設定する（シーンのビルダー用）。</summary>
         public void Configure(GameObject[] bodySets, GameObject[] facingSets, Renderer body, bool[] hidesBody = null)
@@ -44,7 +54,24 @@ namespace Airerage.Runtime.Presentation
         /// <summary>キャラクター character の衣装を出す（null なら箱のまま）。</summary>
         public void Show(CharacterConfigAsset character)
         {
-            Show(character != null ? character.Costume : CharacterCostume.Standard);
+            Show(character, 0);
+        }
+
+        /// <summary>キャラクター character の衣装を、色違い palette で出す（変わったときだけ入れ替えて塗り直す）。</summary>
+        public void Show(CharacterConfigAsset character, int palette)
+        {
+            CharacterCostume costume = character != null ? character.Costume : CharacterCostume.Standard;
+            palette = CharacterPalettes.HasColors(costume) ? CharacterPalettes.Clamp(palette) : 0;
+            if (costume != Current)
+            {
+                // 入れ替えると、新しい衣装の部品を今の色違い（Palette）で塗る。
+                Palette = palette;
+                Show(costume);
+            }
+            else if (palette != Palette)
+            {
+                Paint(palette);
+            }
         }
 
         public void Show(CharacterCostume costume, bool force = false)
@@ -79,6 +106,93 @@ namespace Airerage.Runtime.Presentation
             }
             _shownVisible = !_shownVisible;
             SyncVisibility();
+            Paint(Palette);
+        }
+
+        // 今の衣装の部品を色違い palette で塗る（0 ならいつもの色に戻す）。前の衣装で塗った部品は元に戻す。
+        private void Paint(int palette)
+        {
+            foreach (Renderer part in _painted)
+            {
+                if (part != null)
+                {
+                    part.SetPropertyBlock(null);
+                }
+            }
+            _painted.Clear();
+            Palette = palette;
+            int index = (int)Current;
+            AddParts(_bodySets, index);
+            AddParts(_facingSets, index);
+            if (palette == 0)
+            {
+                return;
+            }
+            foreach (Renderer part in _painted)
+            {
+                PaintPart(part, palette);
+            }
+        }
+
+        private void AddParts(GameObject[] sets, int index)
+        {
+            if (index < sets.Length && sets[index] != null)
+            {
+                _painted.AddRange(sets[index].GetComponentsInChildren<Renderer>(true));
+            }
+        }
+
+        private void PaintPart(Renderer part, int palette)
+        {
+            Material material = part != null ? part.sharedMaterial : null;
+            if (material == null || !material.HasProperty(BaseColorId))
+            {
+                // 文字（ゼッケンの「風」）など、色を頂点の色で持つ部品は塗らない。
+                return;
+            }
+            if (_block == null)
+            {
+                _block = new MaterialPropertyBlock();
+            }
+            _block.Clear();
+            _block.SetColor(BaseColorId, CharacterPalettes.Apply(material.GetColor(BaseColorId), palette));
+            part.SetPropertyBlock(_block);
+        }
+
+        /// <summary>今の部品の色（色違いを当てた色。テスト用。塗らない部品は材質の色）。</summary>
+        public Color ColorOf(Renderer part)
+        {
+            Material material = part != null ? part.sharedMaterial : null;
+            if (material == null || !material.HasProperty(BaseColorId))
+            {
+                return Color.clear;
+            }
+            return Palette == 0 ? material.GetColor(BaseColorId) : CharacterPalettes.Apply(material.GetColor(BaseColorId), Palette);
+        }
+
+        /// <summary>色を塗っている部品（テスト用）。</summary>
+        public IReadOnlyList<Renderer> PaintedParts => _painted;
+
+        /// <summary>
+        /// 体を写した複製（THIEF の分身）にも同じ色を塗る。originals は持ち主の体の部品、copies は複製した直後の体の部品
+        /// （どちらも GetComponentsInChildren の同じ並び）。複製では MaterialPropertyBlock が写らないので、同じ番号の部品に塗り直す
+        /// （分身が色で見破られないように）。
+        /// </summary>
+        public void PaintCopy(Renderer[] originals, Renderer[] copies)
+        {
+            if (Palette == 0 || originals == null || copies == null)
+            {
+                return;
+            }
+            var painted = new HashSet<Renderer>(_painted);
+            int count = Mathf.Min(originals.Length, copies.Length);
+            for (int i = 0; i < count; i++)
+            {
+                if (painted.Contains(originals[i]))
+                {
+                    PaintPart(copies[i], Palette);
+                }
+            }
         }
 
         private void LateUpdate()

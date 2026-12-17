@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Airerage.Runtime.Presentation;
 
 namespace Airerage.Runtime.Profile
 {
@@ -29,6 +30,7 @@ namespace Airerage.Runtime.Profile
         public const int PatternPrice = 800;
         public const int TitlePrice = 500;
         public const int MusicPrice = 300;
+        public const int ColorPrice = 300;
 
         /// <summary>ショップの模様（CardCatalog の並び）。</summary>
         public static List<PatternDef> Patterns()
@@ -89,6 +91,12 @@ namespace Airerage.Runtime.Profile
             {
                 kind = ShopKind.MenuMusic;
                 price = MusicPrice;
+                return true;
+            }
+            if (CharacterPalettes.TryParseKey(key, out _, out _))
+            {
+                kind = ShopKind.Color;
+                price = ColorPrice;
                 return true;
             }
             return false;

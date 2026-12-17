@@ -237,6 +237,32 @@ namespace Airerage.Net
         CharacterConfig ISimulationFeed.GetConfig(int index) => Shown.GetConfig(index);
         CharacterConfigAsset ISimulationFeed.CharacterOf(int index) => CharacterAsset(
             Running && index >= 0 && index < _session.PlayerCharacters.Count ? _session.PlayerCharacters[index] : 0);
+
+        // 試合の人ごとの衣装の色違い（V-14。開始の設定の色から、同じキャラクターで同じ色の人は後ろの人を替える。どの PC でも同じ結果。
+        // 試合が変わったら作り直す）。
+        private int[] _palettes = new int[0];
+        private int _palettesMatch = -1;
+
+        private int PaletteOf(int index)
+        {
+            if (!Running)
+            {
+                return 0;
+            }
+            int count = _session.PlayerCharacters.Count;
+            if (_palettesMatch != _session.MatchNumber || _palettes.Length != count)
+            {
+                var names = new string[count];
+                for (int p = 0; p < count; p++)
+                {
+                    CharacterConfigAsset asset = CharacterAsset(_session.PlayerCharacters[p]);
+                    names[p] = asset != null ? asset.name : string.Empty;
+                }
+                _palettes = CharacterPalettes.Resolve(names, _session.PlayerPalettes);
+                _palettesMatch = _session.MatchNumber;
+            }
+            return index >= 0 && index < _palettes.Length ? _palettes[index] : 0;
+        }
         string ISimulationFeed.LabelOf(int index) => LabelOf(index);
         int ISimulationFeed.CurrentTick => Running ? Shown.Tick : 0;
         MatchRules ISimulationFeed.Rules => Running ? Shown.Rules : null;
@@ -1034,7 +1060,7 @@ namespace Airerage.Net
                 }
                 _characterViews[p].Render(previous, current, alpha, halfExtents);
                 _characterViews[p].RenderAction(current, config.Combat, world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _characterViews[p].SetCostume(((ISimulationFeed)this).CharacterOf(p));
+                _characterViews[p].SetCostume(((ISimulationFeed)this).CharacterOf(p), PaletteOf(p));
                 _wireViews[p].Render(previous, current, alpha, wire, StageZones.IsWireCharged(current, world.ActiveZones));
                 bool cloned = SimWorldFeed.TryGetClone(world, p, out CharacterState clone);
                 _characterViews[p].RenderClone(cloned, clone, halfExtents, world.Tick, _wireViews[p]);

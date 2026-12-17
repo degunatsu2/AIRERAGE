@@ -1500,6 +1500,46 @@ flowchart TD
   前後は比べず「違う日か」だけを見る）。保存に失敗しても画面は止めない。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 160/160（新しい `MissionShopTests`〈いつも易・中・難・同じ日は同じ・朝 4 時で日が変わる・達成した枠だけ替わる・壊れた枠を作り直す・引き直しは 1 日 1 回・足し合わせといちばん良い値・目標で止める・ポイントは 1 回だけ・キャラクターのミッション・速さの文・ショップの値段・足りない／持っている物は買えない・メニューの曲は交換しないと選べない・保存して読み直す〉と、`ProfileRewardsTests`〈新しい模様 4 つのつなぎ目・ショップの品の取り方の文〉・`ProfileStoreTests`・`CareerRecordTests`・`MusicCueTests`・`ProceduralAudioTests`・`BuildFingerprintTests`）、PlayMode 31/31（新しい `MissionShopFlowTests`〈NETWORK から開く・今日の 3 つを保存・決定 2 回で交換して付ける・足りない品は変えない・MUSIC でカーソルの曲を試しに流す・戻ると試しをやめる〉と `CareerFlowTests`・`AudioTests`・`GameFlowTests`・`MenuMotionTests`・`NetworkFlowTests`・`TimeAttackTests`・`OptionsTests`）。MISSIONS・PATTERNS・TITLES・MUSIC の画面の画像を 3 つの大きさで撮り、白い背景・タブ・右上のポイント・説明の札・札の見本が収まるのを確かめた（画像の撮影はゲームの流れの部品なしでメニューを開くので、MUSIC はタイトルの曲だけになる。実際の流れで曲のあるステージが並ぶのは PlayMode のテストで確かめた）。作っている途中で、TITLE THEME の行で試しに流す曲が「いつものタイトルの曲」でなく選んでいるステージの曲になる穴を見つけて直した（`MusicPlayer.Preview` と `Previewing`）。⚠️ 未検証: 曲の切り替わりの聞こえ方・知らせの見た目・2 台以上での模様と称号の共有（8.28 の手順）。
 
+### 6.28b T10-28b キャラクターの色違い（V-14。2026-12-17）
+
+- ユーザーの指定（1 章）: ミッションの報酬のポイントで、キャラクターの色をショップで交換できる（L-4 の一部）。
+- 調べたこと（出典は 7 章）:
+  - **色の数と解放**（スト6・GGST）: スト6 は 1・2 番の色が最初から使え、3 番から先はそのキャラクターで遊ぶと増える。GGST の追加の色は有料の
+    追加データ。どちらも**色は見た目だけ**で、強さに触れない。AIRERAGE はお金では売らず、遊んでためたポイントとだけ交換する。
+  - **1 番と 2 番の差を最大に**（Fantasy Strike の掲示板の提案）: 同じキャラクター同士の対戦（ミラーマッチ）で、2 人目はたいてい 2 番の色に
+    なるので、1 番と 2 番は**いちばん見分けやすい組**にするべき。→ 1 番（RIVAL 対の色）は色相を反対へ回し、白と黒を入れ替える。
+  - **同じ色の重なりを防ぐ**（スマブラ・鉄拳・Killer Instinct）: スマブラ X は同じキャラクターの同じ色を選べず、鉄拳は 2 人目を別の衣装・色に
+    する。Killer Instinct ではミラーマッチ用の色を求める声がある。→ 試合の側が、同じキャラクターで同じ色の人がいたら**後ろの人を替える**
+    （まず対の色、次にいつもの色、それから空いている色）。どの PC でも同じ結果になる順番で決める。
+  - **だれかを見分ける色は変えない**（TV Tropes の Color-Coded Multiplayer。色で人を見分ける作り）: AIRERAGE は体の箱・頭上の札・誘導表示・
+    ミニマップの点がプレイヤーの色（チーム対戦はチームの色）なので、**色違いで変えるのは衣装の部品だけ**にした（体の箱はプレイヤーの色のまま）。
+- **色違い**（`Runtime/Presentation/CharacterPalettes`）: どのキャラクターも 6 色。0 番 DEFAULT いつもの色・1 番 RIVAL 対の色（ここまで最初から）、
+  2 番 MIDNIGHT 真夜中・3 番 SAKURA 桜・4 番 JADE 翡翠・5 番 INFERNO 灼熱（ショップで交換）。色は衣装の部品の色を色相・彩度・明度で変える規則で、
+  色のある部品は色相を回すか決まった色相へ寄せ、白・黒・灰色の部品は別の規則（明暗の反転・暗く・明るく・薄く色を付ける）にして、同じ色違いでも
+  衣装のまとまりが崩れないようにした。**STANDARD は衣装がない（箱だけ）ので色違いはない**【仮】。
+- **描き方**（`CostumeView`）: 衣装の部品の色を `MaterialPropertyBlock`（`_BaseColor`）で替える（材質は共有のまま。新しい材質を作らない）。
+  色違いを 0 番に戻すと部品の色を元に戻す。THIEF の分身は、衣装を複製した直後に同じ色を写す（`CostumeView.PaintCopy`。Unity の複製は
+  `MaterialPropertyBlock` を写さないため）。
+- **キャラクター選択**: **Z ／ X（ゲームパッドは LT ／ RT）**で色を回す（持っている色だけ。RANDOM・ルーレットの途中・色違いのないキャラクター
+  では回らない）。右の大きな表示の技の札の左（E・R の行の横）に、色の見本（衣装の主な色に色違いを当てた斜めの小さな札 4 枚と、その下に「COLOR 3/6 桜」。`PaletteSwatch`。技の札の下に置くと、高さの低い窓で右下のプレイヤーの札と重なったので横にした）。
+  決定したときに、そのキャラクターの色をプロフィールに残す（`PlayerProfile.ColorOf`・`ChooseColor`。次にそのキャラクターを選ぶとその色から）。
+  - トレーニング・シングル・タイムアタック: 1P の残した色。CPU はいつもの色。
+  - ローカル対戦: どの枠もこの PC で持っている色を選べる。残すのは 1P の色だけ【仮】（戦績と同じ）。
+  - ネットワーク対戦: 自分の PC で持っている色を選び、キャラクターと一緒に送る（`NetKind.Pick` の 3 バイト目。開始のメッセージ
+    `StartSettings.Palettes` で全員へ。切断からの復帰でも戻す）。持っているかは送る人の PC で確かめ、ホストは番号の範囲だけを確かめる
+    （見た目だけなので、ほかの人の試合に影響しない）。2 バイトの古い `Pick` は「いつもの色」として読む。
+  - リプレイ: 記録に色を入れていないので、いつもの色から（同じキャラクターの人は対の色で見分ける）。技の見本（T10-13）はいつもの色。
+- **ショップ**（`MissionShopScreen` の 5 つ目のタブ **COLORS**）: 色違いのある 7 体 × 4 色 = 28 品（300 P【仮】。全部で 8,400 P）。名前は
+  「THIEF — 桜」、札の色はその色違いのいちばん鮮やかな色。右下に「OUTFIT COLORS」の見本（いつもの色 → カーソルの色違いを並べる。買う前に試せる）。
+  交換・付ける操作は T10-28a のほかのタブと同じ（決定 2 回で交換してそのまま付ける。付けると、そのキャラクターの残した色になる）。
+- ロールバックへの影響: **B（セッションのメッセージだけ）**。色は試合の状態・入力・チェックサムに入らない（表示だけ）。`Pick` に 1 バイト、開始の
+  メッセージに色の配列を足した。`Net`・`Runtime/Flow`・`Runtime/Simulation` を変えたので**版の指紋が変わる**（違う版とは部屋に入る前に断る。T10-1）。
+  プロフィールの形式の版は 1 のまま（足した `Colors` は前のファイルでも空で読める。持っていない色の選択は読み込みで消す）。
+- 仮に決めたこと【仮】: 色の数と色合い・値段（300 P）・STANDARD に色違いがないこと・ローカル対戦で残すのは 1P の色だけ・リプレイの色。
+- 気をつけたこと: 体の箱とプレイヤーの色に触れない（人を見分ける色はそのまま）。色の重なりの直しは試合の人の並び順だけで決め、どの PC でも同じ。
+  持っていない色・範囲の外の番号は「いつもの色」に戻す（プロフィールの読み込み・受け取ったメッセージ・試合のどこでも）。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 103/103（新しい `CharacterPaletteTests`〈6 色の表・色の規則〈いつもの色は変えない・透明度・対の色で白と黒が入れ替わり赤の色相が反対へ・真夜中の色相〉・鍵の読み書き・同じキャラクターで同じ色の人を替える・持っている色だけ回る・ショップの値段とプロフィール〈持っていない色は選べない・読み込みで消す〉・衣装の部品だけを塗って体の箱を塗らない・0 番で塗りを外す・分身へ写す〉と、`NetMessagesTests`〈`Pick` の 3 バイト目と古い 2 バイト〉・`OnlineSessionTests`〈全員に色が届き、開始のメッセージで同じ色の配列になる〉・`MissionShopTests`・`ProfileRewardsTests`・`ProfileStoreTests`・`BuildFingerprintTests`）、PlayMode 24/24（新しい `MissionShopFlowTests` の COLORS〈28 品・交換・キャラクター選択で回して決定するとプロフィールに残る〉と `GameFlowTests`・`CareerFlowTests`・`NetworkFlowTests`・`TimeAttackTests`・`MenuMotionTests`）。ショップの COLORS とキャラクター選択の画像を 3 つの大きさで撮った。高さの低い窓（1421×682）で色の見本の名前が右下のプレイヤーの札に重なっていたので、見本を技の札の左へ移し、撮り直して重ならないのを確かめた。Core は変えていない。⚠️ 未検証: 試合の中の衣装の色の見え方（8.28b の手順）・2 台以上での色の共有。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1805,6 +1845,14 @@ flowchart TD
 - [Street Fighter 6 unlock colors（VideoGamer）](https://www.videogamer.com/guides/street-fighter-6-unlock-colors-how-to)
 - [How to unlock colors in Guilty Gear Strive（Gfinity）](https://www.gfinityesports.com/guilty-gear-strive/how-to-unlock-colors-in-guilty-gear-strive)
 - [Street Fighter 6 の色の解放についての意見（Steam の掲示板）](https://steamcommunity.com/app/1361210/discussions/0/4629231591254710636)
+- [How to unlock outfit colors in Street Fighter 6（eXputer）](https://exputer.com/guides/street-fighter-6-unlock-colors/)
+- [Guilty Gear Strive: how to unlock colors（GamerTweak）](https://gamertweak.com/guilty-gear-strive-unlock-colors)
+- [GGST Additional Colors #1（PlayStation Store）](https://store.playstation.com/en-us/product/UP0036-PPSA02181_00-GGSTDATACOLOR000)
+- [Alternate color order should have maximum contrast between #1 and #2（Fantasy Strike の掲示板）](https://forums.fantasystrike.com/t/alternate-color-order-should-have-maximum-contrast-between-1-and-2/92)
+- [Palette swap (SSBB)（SmashWiki）](https://ssbwiki.com/Palette_swap_(SSBB))
+- [Mirror Match（Tekken Wiki）](https://tekken.fandom.com/wiki/Mirror_Match)
+- [Mirror match exclusive colors（Killer Instinct の掲示板 Ultra Combo）](https://forums.ultra-combo.com/t/mirror-match-exclusive-colors/8605)
+- [Color-Coded Multiplayer（TV Tropes）](https://tvtropes.org/pmwiki/pmwiki.php/Main/ColorCodedMultiplayer)
 
 ## 8. 確認の手順
 
@@ -2195,3 +2243,17 @@ flowchart TD
    画面を出た後のメインメニューとタイトルでその曲が流れるか。ゲームを起動し直しても、その曲から始まるか。キャラクター選択へ行って戻ったとき、
    その曲の続きから流れるか。
 7. ネットワーク対戦（2 台以上）: ショップで交換した模様・称号が、待機所と試合の札でほかの人にも見えるか。
+
+### 8.28b キャラクターの色違い（T10-28b）
+
+1. NETWORK → MISSIONS & SHOP の COLORS のタブに、7 体 × 4 色（真夜中・桜・翡翠・灼熱）が並ぶか（STANDARD はない）。カーソルを動かすと、
+   右下の「OUTFIT COLORS」の見本で、いつもの色とカーソルの色違いが並んで変わるか。
+2. 1 つを決定 2 回で交換すると EQUIPPED になり、ポイントが 300 減るか。
+3. TRAINING（または VS CPU）のキャラクター選択で、そのキャラクターを選んで Z ／ X（ゲームパッドは LT ／ RT）を押すと、右の技の札の左の色の
+   見本と「COLOR n/6 名前」が変わり、カーソルの音が鳴るか。持っていない色（3〜6 番のうち交換していない物）は飛ばされるか。STANDARD・RANDOM
+   では色が回らず、見本が出ないか。
+4. 決定して試合に入ると、衣装の部品の色が見本どおりに変わり、体の箱はプレイヤーの色のままか。THIEF の分身（E）も同じ色か。メニューへ戻って
+   同じキャラクターを選ぶと、前に決めた色から始まるか。
+5. ローカル対戦で 2 人が同じキャラクター・同じ色を選ぶと、試合では 2 人目が対の色（白と黒が入れ替わった色）になって見分けられるか。
+6. ネットワーク対戦（2 台以上）: 色を選んで始めると、ほかの人の画面でも同じ色か。同じキャラクター・同じ色の 2 人がいるとき、全員の画面で
+   同じ人が対の色になるか。途中で切断して戻った人の色が変わらないか。

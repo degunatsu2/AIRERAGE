@@ -97,6 +97,9 @@ namespace Airerage.Net
         // ホスト: プレイヤーの番号 → ロビーで選んだキャラクターの番号（docs/13 T5-5）。
         private readonly int[] _lobbyCharacters = new int[MaxPlayers];
 
+        // ホスト: プレイヤーの番号 → 衣装の色違い（NetKind.Pick の 3 バイト目。見た目だけ。V-14。docs/23 T10-28b）。
+        private readonly int[] _lobbyPalettes = new int[MaxPlayers];
+
         // ホスト: プレイヤーの番号 → プレイヤーの札（NetKind.Card。見た目だけ。docs/23 T10-27）。自分の札。
         private readonly PlayerCard[] _lobbyCards = new PlayerCard[MaxPlayers];
         private PlayerCard _localCard;
@@ -184,6 +187,7 @@ namespace Airerage.Net
         private float _startResendTimer;
         private string _localName = string.Empty;
         private int _localCharacter;
+        private int _localPalette;
 
         // クライアント: ホストから届いたロビーの顔ぶれ（まだ届いていなければ、全員いない）。
         private LobbySlot[] _clientRoster = EmptyRoster();
@@ -266,6 +270,12 @@ namespace Airerage.Net
         public IReadOnlyList<PlayerCard> PlayerCards { get; private set; } = Array.Empty<PlayerCard>();
 
         /// <summary>
+        /// 試合の各プレイヤーの衣装の色違い（番号の順。選んだ色のまま。同じ色の重なりは表示の側が直す。見た目だけ。始まるまで空の配列。
+        /// docs/23 T10-28b）。
+        /// </summary>
+        public IReadOnlyList<int> PlayerPalettes { get; private set; } = Array.Empty<int>();
+
+        /// <summary>
         /// 自分のプレイヤーの札（プロフィールで選んだ称号と模様。docs/23 T10-27）。クライアントは、ロビーにいればすぐにホストへ送る。
         /// 試合中に変えたら、次の試合から使われる。
         /// </summary>
@@ -313,9 +323,41 @@ namespace Airerage.Net
                 }
                 else if (LocalPlayer >= 0)
                 {
-                    _link.Send(0, NetMessages.Pick(character), reliable: true);
+                    _link.Send(0, NetMessages.Pick(character, _localPalette), reliable: true);
                 }
             }
+        }
+
+        /// <summary>
+        /// 自分の衣装の色違い（CharacterPalettes の番号。見た目だけ。V-14）。クライアントは、ロビーにいればキャラクターと一緒にホストへ送る。
+        /// 使えるかどうかは送る側（自分のプロフィール）で確かめる（試合の結果には関わらないので、ホストは範囲だけを見る）。
+        /// </summary>
+        public int LocalPalette
+        {
+            get => _localPalette;
+            set
+            {
+                int palette = ClampPalette(value);
+                if (palette == _localPalette)
+                {
+                    return;
+                }
+                _localPalette = palette;
+                if (IsHost)
+                {
+                    _lobbyPalettes[_hostSlot] = palette;
+                }
+                else if (LocalPlayer >= 0)
+                {
+                    _link.Send(0, NetMessages.Pick(_localCharacter, palette), reliable: true);
+                }
+            }
+        }
+
+        // 色違いの番号の範囲の外は いつもの色。
+        private static int ClampPalette(int palette)
+        {
+            return Airerage.Runtime.Presentation.CharacterPalettes.Clamp(palette);
         }
 
         /// <summary>
@@ -1363,6 +1405,7 @@ namespace Airerage.Net
             var names = (string[])_lobbyNames.Clone();
             var cards = (PlayerCard[])_lobbyCards.Clone();
             var characters = (int[])_lobbyCharacters.Clone();
+            var palettes = (int[])_lobbyPalettes.Clone();
             var pools = (ulong[])_lobbyStagePools.Clone();
             var ready = (bool[])_lobbyReady.Clone();
             var teams = (byte[])_lobbyTeams.Clone();
@@ -1382,6 +1425,7 @@ namespace Airerage.Net
                 _lobbyNames[next] = filled ? names[from] : string.Empty;
                 _lobbyCards[next] = filled ? cards[from] : PlayerCard.None;
                 _lobbyCharacters[next] = filled ? characters[from] : 0;
+                _lobbyPalettes[next] = filled ? palettes[from] : 0;
                 _lobbyStagePools[next] = filled ? pools[from] : ulong.MaxValue;
                 _lobbyReady[next] = filled && ready[from];
                 _lobbyTeams[next] = filled ? teams[from] : (byte)0;
@@ -1557,10 +1601,16 @@ namespace Airerage.Net
                 PlayerCard card = p == _hostSlot ? _localCard : _lobbyCards[p];
                 cards[p] = card.Title << 8 | card.Pattern;
             }
+            // 衣装の色違い（見た目だけ。選んだ色のまま送り、重なりは表示の側が CharacterPalettes.Resolve で直す。docs/23 T10-28b）。
+            var palettes = new int[count];
+            for (int p = 0; p < count; p++)
+            {
+                palettes[p] = ClampPalette(p == _hostSlot ? _localPalette : _lobbyPalettes[p]);
+            }
             string json = JsonUtility.ToJson(new StartSettings
             {
                 Characters = configs, Picks = picks, CharacterIds = ids, Match = rules, Names = names, Stage = stage, Teams = teams, Items = items,
-                Cards = cards,
+                Cards = cards, Palettes = palettes,
             });
             byte[] start = NetMessages.Start(count, match, json);
             for (int p = 0; p < MaxPlayers; p++)
@@ -2041,6 +2091,7 @@ namespace Airerage.Net
             }
             PlayerNames = names;
             PlayerCards = CardsOf(settings, playerCount);
+            PlayerPalettes = PalettesOf(settings, playerCount);
             PlayerCharacters = (int[])settings.CharacterIds.Clone();
             MatchNumber = match;
             // 前の試合の再戦の投票とピンを残さない（docs/23 T10-21）。
@@ -2263,6 +2314,7 @@ namespace Airerage.Net
                     _lobbyNames[player] = string.Empty;
                     _lobbyCards[player] = PlayerCard.None;
                     _lobbyCharacters[player] = 0;
+                    _lobbyPalettes[player] = 0;
                     _lobbyStagePools[player] = ulong.MaxValue;
                     _lobbyReady[player] = false;
                     _lobbyTeams[player] = 0;
@@ -2319,6 +2371,7 @@ namespace Airerage.Net
                             _lobbyNames[p] = string.Empty;
                             _lobbyCards[p] = PlayerCard.None;
                             _lobbyCharacters[p] = 0;
+                            _lobbyPalettes[p] = 0;
                             _lobbyStagePools[p] = ulong.MaxValue;
                             _lobbyReady[p] = false;
                             _lobbyTeams[p] = 0;
@@ -2515,6 +2568,7 @@ namespace Airerage.Net
                     if (picker >= 0)
                     {
                         _lobbyCharacters[picker] = ClampCharacter(NetMessages.ReadPick(e.Data));
+                        _lobbyPalettes[picker] = ClampPalette(NetMessages.ReadPickPalette(e.Data));
                         BroadcastLobby();
                     }
                     break;
@@ -2646,9 +2700,9 @@ namespace Airerage.Net
                             {
                                 _link.Send(0, NetMessages.Card(_localCard), reliable: true);
                             }
-                            if (_localCharacter != 0)
+                            if (_localCharacter != 0 || _localPalette != 0)
                             {
-                                _link.Send(0, NetMessages.Pick(_localCharacter), reliable: true);
+                                _link.Send(0, NetMessages.Pick(_localCharacter, _localPalette), reliable: true);
                             }
                             if (_localStagePool != ulong.MaxValue)
                             {
@@ -3071,6 +3125,20 @@ namespace Airerage.Net
 
             /// <summary>プレイヤーごとの札（称号の番号 × 256 ＋ 模様の番号。見た目だけ。なければ札なし。docs/23 T10-27）。</summary>
             public int[] Cards;
+
+            /// <summary>プレイヤーごとの衣装の色違い（CharacterPalettes の番号。見た目だけ。なければ いつもの色。docs/23 T10-28b）。</summary>
+            public int[] Palettes;
+        }
+
+        // 開始の設定の、プレイヤーごとの色違い（見た目だけなので、範囲の外は いつもの色として読む）。
+        private static int[] PalettesOf(StartSettings settings, int playerCount)
+        {
+            var palettes = new int[playerCount];
+            for (int p = 0; p < playerCount && settings.Palettes != null && p < settings.Palettes.Length; p++)
+            {
+                palettes[p] = ClampPalette(settings.Palettes[p]);
+            }
+            return palettes;
         }
 
         // 開始の設定の、プレイヤーごとの札（見た目だけなので、知らない番号は「なし」として読む）。

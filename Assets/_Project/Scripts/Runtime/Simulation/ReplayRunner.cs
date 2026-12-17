@@ -88,6 +88,8 @@ namespace Airerage.Runtime.Simulation
         private ReplayTimelineScan _scan;
         private CharacterState[] _previous = new CharacterState[0];
         private CharacterConfigAsset[] _characters = new CharacterConfigAsset[0];
+        // 衣装の色違い（V-14。記録に色は入れていないので いつもの色から。同じキャラクターの人は見分けがつくように後ろの人を替える）。
+        private int[] _palettes = new int[0];
         private string _path;
         private string _title = string.Empty;
         private string _failure;
@@ -384,6 +386,12 @@ namespace Airerage.Runtime.Simulation
             {
                 _characters[p] = FindCharacter(p);
             }
+            var paletteNames = new string[count];
+            for (int p = 0; p < count; p++)
+            {
+                paletteNames[p] = _characters[p] != null ? _characters[p].name : string.Empty;
+            }
+            _palettes = CharacterPalettes.Resolve(paletteNames, null);
             for (int p = 0; p < _characterViews.Length; p++)
             {
                 _characterViews[p].gameObject.SetActive(p < count);
@@ -890,7 +898,7 @@ namespace Airerage.Runtime.Simulation
                 CharacterConfig config = _world.GetConfig(p);
                 _characterViews[p].Render(_previous[p], current, alpha, config.Movement.HalfExtents.ToUnity());
                 _characterViews[p].RenderAction(current, config.Combat, _world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _characterViews[p].SetCostume(CharacterOf(p));
+                _characterViews[p].SetCostume(CharacterOf(p), p < _palettes.Length ? _palettes[p] : 0);
                 _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, _world.ActiveZones));
                 bool cloned = SimWorldFeed.TryGetClone(_world, p, out CharacterState clone);
                 _characterViews[p].RenderClone(cloned, clone, config.Movement.HalfExtents.ToUnity(), _world.Tick, _wireViews[p]);

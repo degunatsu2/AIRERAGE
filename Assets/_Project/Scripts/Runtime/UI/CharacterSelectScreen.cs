@@ -6,6 +6,8 @@ using Airerage.Core.Common;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Profile;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
@@ -20,6 +22,9 @@ namespace Airerage.Runtime.UI
     /// - 左の白い背景にキャラクターの名前の札の縦の一覧（最後は RANDOM）。札の上には人ごとの色の枠と「1P」などの札（カーソル）。
     /// - 右に、選んでいる人（FocusSlot）のカーソルのキャラクターを大きく（番号と状態、ロゴ、名前、ハッシュタグ、Q・E・R の技の名前）。
     /// - 右下にプレイヤーの札（ロゴ、名前、ハッシュタグ、状態）を横に並べる。
+    /// - 衣装の色違い（V-14。CharacterPalettes）は Z ／ X（ゲームパッドは LT ／ RT）で回す（右の大きな表示に色の見本）。使える色はこの PC の
+    ///   プロフィールの物（0・1 番と、ショップで交換した色）。1P（ネットワーク対戦は自分）が決めた色はプロフィールに残し、次からの初めの色に
+    ///   する。同じキャラクターで同じ色の人がいたら、試合の側が後ろの人の色を替える（CharacterPalettes.Resolve）。
     /// - 技の説明はふだんは出さず、F1（ゲームパッドは Select）を押すと下からせり出す（もう一度で引っ込む。押した人のカーソルの
     ///   キャラクター）。
     /// - 操作は機器を直接読む（同時に何人もが別のカーソルを動かすため）: 移動は 矢印・WASD ／ 十字キー・左スティック、決定は
@@ -133,6 +138,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MenuOption[] _showSkillRows = new MenuOption[0];
         [Tooltip("右の技の名前の札の束（技の説明を出している間は薄くする。見本の画面と重なるため）")]
         [SerializeField] private CanvasGroup _showSkillGroup;
+        [Tooltip("衣装の色違いの見本（V-14。色違いのあるキャラクターのときだけ）")]
+        [SerializeField] private PaletteSwatch _showPalette;
         [Header("技の見本（docs/23 T10-13、A-2）")]
         [Tooltip("技の動きの見本を絵に写す部品（メニューのシーンの画面の外の部屋）")]
         [SerializeField] private SkillPreview _preview;
@@ -199,6 +206,9 @@ namespace Airerage.Runtime.UI
 
         /// <summary>ネットワーク対戦: 自分のカーソルのキャラクターが変わった。</summary>
         public event Action<int> NetworkHovered;
+
+        /// <summary>ネットワーク対戦: 自分の衣装の色違い（CharacterPalettes の番号。V-14）が変わった。</summary>
+        public event Action<int> NetworkPaletteChanged;
 
         /// <summary>ネットワーク対戦: 自分の READY が変わった。</summary>
         public event Action<bool> NetworkReadyChanged;
@@ -338,7 +348,11 @@ namespace Airerage.Runtime.UI
             {
                 if (slot.Joined)
                 {
-                    players.Add(new LocalPlayerSetup(slot.Devices, slot.DeviceName, slot.Character) { Team = _teamMode ? slot.Team : (byte)0 });
+                    players.Add(new LocalPlayerSetup(slot.Devices, slot.DeviceName, slot.Character)
+                    {
+                        Team = _teamMode ? slot.Team : (byte)0,
+                        Palette = slot.Palette,
+                    });
                 }
             }
             var level = (Airerage.Core.Ai.CpuLevel)Mathf.Clamp(PlayerPrefs.GetInt(CpuLevelScreen.PreferenceKey, (int)Airerage.Core.Ai.CpuLevel.Normal),
@@ -618,6 +632,9 @@ namespace Airerage.Runtime.UI
 
             // チーム対戦のチーム（ローカル対戦。1〜4。T9-6）。
             public byte Team = 1;
+
+            // 衣装の色違い（CharacterPalettes の番号。V-14）。
+            public int Palette;
         }
 
         // 機器のまとまり 1 つの、このフレームの操作。
@@ -630,10 +647,11 @@ namespace Airerage.Runtime.UI
             public bool ToggleMode;
             public bool CycleTeam;
             public bool CycleCpu;
+            public int PaletteStep;
             public int Dx;
             public int Dy;
 
-            public bool Any => Confirm || Back || Details || ToggleTime || ToggleMode || CycleTeam || CycleCpu || Dx != 0 || Dy != 0;
+            public bool Any => Confirm || Back || Details || ToggleTime || ToggleMode || CycleTeam || CycleCpu || PaletteStep != 0 || Dx != 0 || Dy != 0;
         }
 
         private void Awake()
@@ -702,6 +720,7 @@ namespace Airerage.Runtime.UI
             Slot slot = _slots[0];
             slot.Joined = true;
             slot.Character = _roster.Clamp(initial);
+            slot.Palette = InitialPalette(0, slot.Character);
             slot.DeviceName = "TRAINING";
             Refresh();
         }
@@ -758,6 +777,7 @@ namespace Airerage.Runtime.UI
                 slot.Devices = player.Devices;
                 slot.DeviceName = player.DeviceName;
                 slot.Character = _roster.Clamp(player.Character);
+                slot.Palette = CharacterPalettes.Clamp(player.Palette);
                 slot.Team = player.Team != 0 ? player.Team : (byte)1;
                 slot.Ready = false;
             }
@@ -774,7 +794,9 @@ namespace Airerage.Runtime.UI
             Slot slot = _slots[_localSlot];
             slot.Joined = true;
             slot.Character = _roster.Clamp(initial);
+            slot.Palette = InitialPalette(_localSlot, slot.Character);
             slot.DeviceName = "YOU";
+            NetworkPaletteChanged?.Invoke(slot.Palette);
             Refresh();
         }
 
@@ -841,6 +863,7 @@ namespace Airerage.Runtime.UI
         {
             gameObject.SetActive(true);
             Mode = mode;
+            _profile = ProfileStore.Default.Load();
             UseJapaneseFont();
             _detailsSlot = -1;
             _detailsOpen = 0f;
@@ -863,6 +886,7 @@ namespace Airerage.Runtime.UI
                 slot.Devices = new InputDevice[0];
                 slot.DeviceName = string.Empty;
                 slot.Character = 0;
+                slot.Palette = 0;
                 slot.Ready = false;
                 slot.Rolling = false;
             }
@@ -991,6 +1015,7 @@ namespace Airerage.Runtime.UI
                 ToggleMode = k.mKey.wasPressedThisFrame,
                 CycleTeam = k.qKey.wasPressedThisFrame,
                 CycleCpu = k.cKey.wasPressedThisFrame,
+                PaletteStep = k.zKey.wasPressedThisFrame ? -1 : k.xKey.wasPressedThisFrame ? 1 : 0,
                 Dx = Pressed(k.aKey, k.leftArrowKey) ? -1 : Pressed(k.dKey, k.rightArrowKey) ? 1 : 0,
                 Dy = Pressed(k.wKey, k.upArrowKey) ? -1 : Pressed(k.sKey, k.downArrowKey) ? 1 : 0,
             };
@@ -1007,6 +1032,7 @@ namespace Airerage.Runtime.UI
                 ToggleMode = g.buttonWest.wasPressedThisFrame,
                 CycleTeam = g.rightShoulder.wasPressedThisFrame,
                 CycleCpu = g.leftShoulder.wasPressedThisFrame,
+                PaletteStep = g.leftTrigger.wasPressedThisFrame ? -1 : g.rightTrigger.wasPressedThisFrame ? 1 : 0,
                 Dx = Pressed(g.dpad.left, g.leftStick.left) ? -1 : Pressed(g.dpad.right, g.leftStick.right) ? 1 : 0,
                 Dy = Pressed(g.dpad.up, g.leftStick.up) ? -1 : Pressed(g.dpad.down, g.leftStick.down) ? 1 : 0,
             };
@@ -1086,6 +1112,10 @@ namespace Airerage.Runtime.UI
                 // 決定の演出の途中にもう一度押したら、すぐ進む。
                 FireSingle();
             }
+            else if (intent.PaletteStep != 0 && !slot.Ready)
+            {
+                StepPalette(slotIndex, intent.PaletteStep);
+            }
             else if ((intent.Dx != 0 || intent.Dy != 0) && !slot.Ready)
             {
                 SetCharacter(slotIndex, Move(slot.Character, intent.Dx, intent.Dy));
@@ -1114,6 +1144,7 @@ namespace Airerage.Runtime.UI
             slot.Character = JoinedCount == 1
                 ? _roster.Clamp(PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0))
                 : free % _roster.Count;
+            slot.Palette = InitialPalette(free, slot.Character);
             slot.Ready = false;
             // チーム対戦なら、人数の少ないほう（RED と BLUE）に入る。参加して人と CPU が上限を超えたら CPU を減らす。
             int red = 0;
@@ -1176,6 +1207,7 @@ namespace Airerage.Runtime.UI
             Slot slot = _slots[slotIndex];
             UiSounds.Find().Play(SoundId.UiCharacterDecide);
             slot.Ready = true;
+            RememberPalette(slotIndex);
             // 決めた札がつぶれて戻り、光って火花が散る（メインメニューの札と同じ決定の演出 B10）。
             if (slot.Character < _iconOptions.Length && _iconOptions[slot.Character] != null)
             {
@@ -1250,6 +1282,8 @@ namespace Airerage.Runtime.UI
                 return;
             }
             slot.Character = character;
+            // 色は、そのキャラクターで前に選んだ色（プロフィールの持ち主の枠だけ。ほかは いつもの色）から。
+            slot.Palette = InitialPalette(slotIndex, character);
             if (!quiet)
             {
                 UiSounds.Find().Play(SoundId.UiMove);
@@ -1258,11 +1292,99 @@ namespace Airerage.Runtime.UI
             if (Mode == SelectMode.Network && slotIndex == _localSlot && character != RandomIndex)
             {
                 NetworkHovered?.Invoke(character);
+                NetworkPaletteChanged?.Invoke(slot.Palette);
             }
             if (_detailsSlot == slotIndex)
             {
                 ShowDetails(character);
             }
+        }
+
+        // プロフィール（色違いを使えるか。開くたびに読み直す）。
+        private PlayerProfile _profile = new PlayerProfile();
+
+        /// <summary>枠 slotIndex の衣装の色違い（CharacterPalettes の番号。テスト用）。</summary>
+        public int PaletteOf(int slotIndex) => slotIndex >= 0 && slotIndex < _slots.Length ? _slots[slotIndex].Palette : 0;
+
+        /// <summary>
+        /// 色違いをプロフィールに残す枠か（トレーニング・シングルは 1P、ネットワーク対戦は自分、ローカル対戦は 1P。この PC の持ち主として扱う）。
+        /// </summary>
+        private bool ProfileSlot(int slotIndex)
+        {
+            return Mode == SelectMode.Network ? slotIndex == _localSlot : slotIndex == 0;
+        }
+
+        // キャラクター character にしたときの初めの色（プロフィールの持ち主の枠は前に選んだ色、ほかは いつもの色）。
+        private int InitialPalette(int slotIndex, int character)
+        {
+            if (character < 0 || character >= Count || !ProfileSlot(slotIndex))
+            {
+                return 0;
+            }
+            CharacterConfigAsset asset = _roster.Get(character);
+            return CharacterPalettes.HasColors(asset) ? _profile.ColorOf(asset.name) : 0;
+        }
+
+        /// <summary>
+        /// 枠 slotIndex の色違いを、使える色の中で step（+1 ／ -1）だけ回す（RANDOM と色違いのないキャラクターでは何もしない）。
+        /// </summary>
+        public void StepPalette(int slotIndex, int step)
+        {
+            Slot slot = _slots[slotIndex];
+            if (slot.Character < 0 || slot.Character >= Count || slot.Rolling)
+            {
+                return;
+            }
+            CharacterConfigAsset asset = _roster.Get(slot.Character);
+            if (!CharacterPalettes.HasColors(asset))
+            {
+                return;
+            }
+            int next = CharacterPalettes.Step(_profile, asset.name, slot.Palette, step);
+            if (next == slot.Palette)
+            {
+                return;
+            }
+            slot.Palette = next;
+            UiSounds.Find().Play(SoundId.UiMove);
+            if (Mode == SelectMode.Network && slotIndex == _localSlot)
+            {
+                NetworkPaletteChanged?.Invoke(next);
+            }
+            Refresh();
+        }
+
+        // 決めた色を、次からの初めの色としてプロフィールに残す（持ち主の枠だけ。変わったときだけ書く）。
+        private void RememberPalette(int slotIndex)
+        {
+            Slot slot = _slots[slotIndex];
+            if (!ProfileSlot(slotIndex) || slot.Character < 0 || slot.Character >= Count)
+            {
+                return;
+            }
+            CharacterConfigAsset asset = _roster.Get(slot.Character);
+            if (!CharacterPalettes.HasColors(asset) || _profile.ColorOf(asset.name) == slot.Palette)
+            {
+                return;
+            }
+            ProfileStore store = ProfileStore.Default;
+            PlayerProfile saved = store.Load();
+            if (saved.ChooseColor(asset.name, slot.Palette))
+            {
+                store.Save(saved);
+                _profile = saved;
+            }
+        }
+
+        /// <summary>プロフィールに残した、キャラクター character の色（シングルモード・タイムアタックの自分の色）。</summary>
+        public int SavedPaletteOf(int character)
+        {
+            if (character < 0 || character >= Count)
+            {
+                return 0;
+            }
+            CharacterConfigAsset asset = _roster.Get(character);
+            return CharacterPalettes.HasColors(asset) ? ProfileStore.Default.Load().ColorOf(asset.name) : 0;
         }
 
         /// <summary>
@@ -1363,16 +1485,16 @@ namespace Airerage.Runtime.UI
             if (Mode == SelectMode.Local)
             {
                 LocalizedText.Show(_hint,
-                    "ENTER / A: JOIN, READY     ESC / B: BACK     F1 / SELECT: DETAILS     T / Y: TIME LIMIT\n"
+                    "ENTER / A: JOIN, READY     ESC / B: BACK     F1 / SELECT: DETAILS     T / Y: TIME LIMIT     Z X / LT RT: COLOR\n"
                     + "M / X: MODE (FREE FOR ALL / TEAM)     C / LB: CPU     Q / RB: MY TEAM",
-                    "Enter ／ A: 参加・決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明　　T ／ Y: 制限時間\n"
+                    "Enter ／ A: 参加・決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明　　T ／ Y: 制限時間　　Z X ／ LT RT: 色\n"
                     + "M ／ X: 個人戦 ／ チーム対戦　　C ／ LB: CPU の数　　Q ／ RB: 自分のチーム");
             }
             else
             {
                 // 1 人で選ぶ画面は、最後に触った機器のキー ／ ボタンだけを出す（U-8。ローカル対戦は機器が人ごとに違うので両方）。
-                LocalizedText.ShowPrompt(_hint, "ENTER / A: OK     ESC / B: BACK     F1 / SELECT: DETAILS",
-                    "Enter ／ A: 決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明");
+                LocalizedText.ShowPrompt(_hint, "ENTER / A: OK     ESC / B: BACK     F1 / SELECT: DETAILS     Z X / LT RT: COLOR",
+                    "Enter ／ A: 決定　　Esc ／ B: 戻る　　F1 ／ SELECT: 技の説明　　Z X ／ LT RT: 色");
                 _hintDevice = InputPrompts.Active;
             }
         }
@@ -1659,6 +1781,7 @@ namespace Airerage.Runtime.UI
             {
                 stroke.SetAccent(theme);
             }
+            RefreshPaletteSwatch(focus, index, character);
             if (index != _showIndex)
             {
                 // キャラクターが変わった: ロゴが伸び、名前が右から寄って 1 文字ずつはねる。
@@ -1672,6 +1795,28 @@ namespace Airerage.Runtime.UI
                     rise.Play();
                 }
             }
+        }
+
+        // 右の大きな表示の色違いの見本（色違いのあるキャラクターで、ルーレットの途中でないとき）。
+        private void RefreshPaletteSwatch(int focus, int index, CharacterConfigAsset character)
+        {
+            if (_showPalette == null)
+            {
+                return;
+            }
+            Slot slot = _slots[focus];
+            bool shown = character != null && index == slot.Character && CharacterPalettes.HasColors(character);
+            if (_showPalette.gameObject.activeSelf != shown)
+            {
+                _showPalette.gameObject.SetActive(shown);
+            }
+            if (!shown)
+            {
+                return;
+            }
+            int palette = CharacterPalettes.Clamp(slot.Palette);
+            string name = CharacterPalettes.All[palette].NameIn(_language == GameLanguage.Japanese);
+            _showPalette.Show(character.Costume, palette, $"{Loc.T("COLOR", "カラー")} {palette + 1}/{CharacterPalettes.Count}  {name}");
         }
 
         private void AnimateShowcase()

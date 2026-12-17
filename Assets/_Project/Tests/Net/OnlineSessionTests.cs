@@ -493,6 +493,29 @@ namespace Airerage.Net.Tests
         }
 
         [Test]
+        public void OutfitColors_ReachEveryone_AndDoNotChangeTheMatch()
+        {
+            // 衣装の色違い（docs/23 T10-28b V-14）: キャラクターと一緒にホストへ送り、開始のメッセージで全員へ。見た目だけなので
+            // シミュレーションには入らず、範囲の外は いつもの色。
+            OnlineSession host = Host();
+            host.LocalPalette = 3;
+            OnlineSession first = Join(host);
+            first.LocalPalette = 2;
+            OnlineSession second = Join(host);
+            second.LocalPalette = 99;
+            PumpUntil(() => first.LocalPlayer >= 0 && second.LocalPlayer >= 0);
+            Assert.That(second.LocalPalette, Is.Zero, "範囲の外は いつもの色");
+            PumpFrames(10);
+
+            host.StartMatch();
+            PumpUntil(() => _sessions.TrueForAll(s => s.State == OnlineSession.SessionState.Running));
+            foreach (OnlineSession session in _sessions)
+            {
+                Assert.That(session.PlayerPalettes, Is.EqualTo(new[] { 3, 2, 0 }), $"プレイヤー {session.LocalPlayer} の色の表");
+            }
+        }
+
+        [Test]
         public void EachPlayer_UsesTheCharacterTheyPicked_AndStaysInSync()
         {
             // キャラクターの選択（docs/13 T5-5）: ロビーで選んだ番号をホストへ送り、ホストが開始のメッセージで各自の調整値を全員へ送る。

@@ -219,12 +219,15 @@ namespace Airerage.Runtime.Presentation
         public RingGaugeView WaveGauge => _waveGauge;
         public CostumeView Costume => _costume;
 
-        /// <summary>キャラクター character の衣装を出す（試合の仕組みが毎フレーム呼ぶ。変わったときだけ入れ替える）。</summary>
-        public void SetCostume(CharacterConfigAsset character)
+        /// <summary>
+        /// キャラクター character の衣装を、色違い palette（CharacterPalettes の番号。V-14）で出す（試合の仕組みが毎フレーム呼ぶ。
+        /// 変わったときだけ入れ替えて塗り直す）。
+        /// </summary>
+        public void SetCostume(CharacterConfigAsset character, int palette = 0)
         {
             if (_costume != null)
             {
-                _costume.Show(character);
+                _costume.Show(character, palette);
             }
         }
 
@@ -798,6 +801,7 @@ namespace Airerage.Runtime.Presentation
         private Transform _cloneFacing;
         private LineRenderer _cloneWire;
         private CharacterCostume _cloneCostume;
+        private int _clonePalette;
         private Vector3 _cloneFrom;
         private Vector3 _cloneTo;
         private float _cloneChangedAt;
@@ -824,9 +828,10 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             CharacterCostume costume = _costume != null ? _costume.Current : CharacterCostume.Standard;
-            if (_clone == null || costume != _cloneCostume)
+            int palette = _costume != null ? _costume.Palette : 0;
+            if (_clone == null || costume != _cloneCostume || palette != _clonePalette)
             {
-                BuildClone(costume);
+                BuildClone(costume, palette);
             }
             Vector3 target = clone.Position.ToUnity();
             if (!_clone.activeSelf || _cloneTick == int.MinValue)
@@ -856,8 +861,8 @@ namespace Airerage.Runtime.Presentation
             RenderCloneWire(clone, position, wire);
         }
 
-        // 体の見た目を写す（隠した親の下で複製し、動き出す前にスクリプトと線を外す）。衣装が変わったら作り直す。
-        private void BuildClone(CharacterCostume costume)
+        // 体の見た目を写す（隠した親の下で複製し、動き出す前にスクリプトと線を外す）。衣装か色違いが変わったら作り直す。
+        private void BuildClone(CharacterCostume costume, int palette)
         {
             if (_clone != null)
             {
@@ -866,6 +871,11 @@ namespace Airerage.Runtime.Presentation
             var holder = new GameObject("CloneHolder");
             holder.SetActive(false);
             GameObject copy = Instantiate(gameObject, holder.transform);
+            if (_costume != null)
+            {
+                // 色違いは MaterialPropertyBlock なので複製に写らない。外す前の同じ並びの部品へ塗り直す。
+                _costume.PaintCopy(GetComponentsInChildren<Renderer>(true), copy.GetComponentsInChildren<Renderer>(true));
+            }
             foreach (MonoBehaviour behaviour in copy.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 DestroyImmediate(behaviour);
@@ -887,6 +897,7 @@ namespace Airerage.Runtime.Presentation
             Destroy(holder);
             _clone = copy;
             _cloneCostume = costume;
+            _clonePalette = palette;
             _cloneFacing = _facingMarker != null ? copy.transform.Find(_facingMarker.name) : null;
         }
 

@@ -387,6 +387,13 @@ namespace Airerage.Net
                     PlayerPrefs.SetInt(CharacterRoster.SelectedPreferenceKey, character);
                 }
             };
+            _characterSelect.NetworkPaletteChanged += palette =>
+            {
+                if (_open && Session != null)
+                {
+                    Session.LocalPalette = palette;
+                }
+            };
             _characterSelect.NetworkReadyChanged += ready =>
             {
                 if (_open && Session != null)

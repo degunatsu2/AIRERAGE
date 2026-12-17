@@ -67,6 +67,9 @@ namespace Airerage.Runtime.Simulation
         private int _player;
         private CharacterState _previous;
         private CharacterConfigAsset _playerCharacter;
+        // 自分の衣装の色違い（V-14。キャラクター選択で決めてプロフィールに残した色。キャラクターを替えたら読み直す）。
+        private CharacterConfigAsset _paletteOf;
+        private int _playerPalette;
         private int _rosterIndex;
         private float _accumulator;
         private bool _dummiesAttack;
@@ -159,6 +162,19 @@ namespace Airerage.Runtime.Simulation
         CharacterState ISimulationFeed.GetState(int index) => _world.GetState(index);
         CharacterConfig ISimulationFeed.GetConfig(int index) => _world.GetConfig(index);
         CharacterConfigAsset ISimulationFeed.CharacterOf(int index) => index == _player ? _playerCharacter : _character;
+
+        // 自分の衣装の色違い（ダミーは いつもの色の STANDARD なので重ならない）。
+        private int PlayerPalette()
+        {
+            if (_playerCharacter != _paletteOf)
+            {
+                _paletteOf = _playerCharacter;
+                _playerPalette = CharacterPalettes.HasColors(_playerCharacter)
+                    ? Airerage.Runtime.Profile.ProfileStore.Default.Load().ColorOf(_playerCharacter.name)
+                    : 0;
+            }
+            return _playerPalette;
+        }
         string ISimulationFeed.LabelOf(int index) => index == _player ? "PLAYER" : $"DUMMY {index - _player}";
         MatchRules ISimulationFeed.Rules => _world?.Rules;
         MatchState ISimulationFeed.Match => _world != null ? _world.Match : MatchState.None;
@@ -458,7 +474,7 @@ namespace Airerage.Runtime.Simulation
             {
                 _characterView.Render(_previous, current, alpha, PlayerConfig.Movement.HalfExtents.ToUnity());
                 _characterView.RenderAction(current, PlayerConfig.Combat, _world.Rules.RespawnDelayTicks, PlayerConfig.Movement, PlayerConfig.Skills);
-                _characterView.SetCostume(_playerCharacter);
+                _characterView.SetCostume(_playerCharacter, PlayerPalette());
                 bool cloned = SimWorldFeed.TryGetClone(_world, _player, out CharacterState clone);
                 _characterView.RenderClone(cloned, clone, PlayerConfig.Movement.HalfExtents.ToUnity(), _world.Tick, _wireView);
             }

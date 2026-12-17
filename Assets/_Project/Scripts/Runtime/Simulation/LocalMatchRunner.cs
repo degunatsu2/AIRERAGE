@@ -75,6 +75,8 @@ namespace Airerage.Runtime.Simulation
         private SimWorld _world;
         private SimInput[] _tickInputs = new SimInput[0];
         private CpuPlayer[] _cpus = new CpuPlayer[0];
+        // 人ごとの衣装の色違い（V-14。見た目だけ。同じキャラクターで同じ色の人は後ろの人を替えた後の色）。
+        private int[] _palettes = new int[0];
         private CharacterState[] _previous = new CharacterState[0];
         // 100 枚のコインを取った人に JACKPOT の演出を出す（2026-11-25 の要望）。
         private JackpotPickupWatch _jackpotWatch = new JackpotPickupWatch();
@@ -234,6 +236,9 @@ namespace Airerage.Runtime.Simulation
         public CharacterState GetState(int index) => Shown.GetState(index);
         CharacterConfig ISimulationFeed.GetConfig(int index) => Shown.GetConfig(index);
         public CharacterConfigAsset CharacterOf(int index) => index >= 0 && index < _players.Count ? _roster.Get(_players[index].Character) : null;
+
+        /// <summary>人 index の衣装の色違い（CharacterPalettes の番号。V-14。テスト用にも公開）。</summary>
+        public int PaletteOf(int index) => index >= 0 && index < _palettes.Length ? _palettes[index] : 0;
         public string LabelOf(int index) => IsCpu(index) ? $"CPU{index + 1}" : $"P{index + 1}";
 
         /// <summary>キャラクター index を CPU が操作しているか（ICpuRoster）。</summary>
@@ -377,6 +382,16 @@ namespace Airerage.Runtime.Simulation
                 _assets.Add(asset);
                 _inputs.Add(new InputSystemAdapter(asset));
             }
+            // 色違い: 選んだ色（CPU は いつもの色）から、同じキャラクターで同じ色の人がいないように後ろの人を替える。
+            var paletteNames = new List<string>();
+            var wanted = new List<int>();
+            foreach (LocalPlayerSetup player in _players)
+            {
+                CharacterConfigAsset asset = _roster.Get(player.Character);
+                paletteNames.Add(asset != null ? asset.name : string.Empty);
+                wanted.Add(player.IsCpu ? 0 : player.Palette);
+            }
+            _palettes = CharacterPalettes.Resolve(paletteNames, wanted);
             if (_timeAttack && _players.Count > 0)
             {
                 _best = LoadBest();
@@ -836,7 +851,7 @@ namespace Airerage.Runtime.Simulation
                 CharacterConfig config = world.GetConfig(p);
                 _characterViews[p].Render(previous, current, alpha, config.Movement.HalfExtents.ToUnity());
                 _characterViews[p].RenderAction(current, config.Combat, world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _characterViews[p].SetCostume(CharacterOf(p));
+                _characterViews[p].SetCostume(CharacterOf(p), PaletteOf(p));
                 _wireViews[p].Render(previous, current, alpha, config.Wire, StageZones.IsWireCharged(current, world.ActiveZones));
                 bool cloned = SimWorldFeed.TryGetClone(world, p, out CharacterState clone);
                 _characterViews[p].RenderClone(cloned, clone, config.Movement.HalfExtents.ToUnity(), world.Tick, _wireViews[p]);

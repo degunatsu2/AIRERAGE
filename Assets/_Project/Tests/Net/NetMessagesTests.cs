@@ -171,6 +171,13 @@ namespace Airerage.Net.Tests
             Assert.That(NetMessages.KindOf(data), Is.EqualTo(NetKind.Pick));
             Assert.That(NetMessages.ReadPick(data), Is.EqualTo(2));
             Assert.That(NetMessages.ReadPick(NetMessages.Pick(-3)), Is.Zero);
+            // 衣装の色違い（docs/23 T10-28b）: 3 バイト目。色のない 2 バイトの形は いつもの色。
+            byte[] colored = NetMessages.Pick(4, 3);
+            Assert.That(NetMessages.ReadPick(colored), Is.EqualTo(4));
+            Assert.That(NetMessages.ReadPickPalette(colored), Is.EqualTo(3));
+            Assert.That(NetMessages.ReadPickPalette(data), Is.Zero);
+            Assert.That(NetMessages.ReadPickPalette(new[] { (byte)NetKind.Pick, (byte)2 }), Is.Zero);
+            Assert.Throws<FormatException>(() => NetMessages.ReadPickPalette(new[] { (byte)NetKind.Pick }));
         }
 
         [Test]

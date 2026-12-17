@@ -59,6 +59,9 @@ namespace Airerage.Runtime.Profile
         /// <summary>タイトルとメニューで流すステージの曲（L-4 のショップ。ステージのシーンの名前。空ならいつものタイトルの曲）。</summary>
         public string MenuMusic = string.Empty;
 
+        /// <summary>キャラクターごとに最後に選んだ色違い（V-14。キャラクター選択で選ぶ。ChooseColor で変える）。</summary>
+        public List<ColorChoice> Colors = new List<ColorChoice>();
+
         /// <summary>この版より新しいビルドが書いたファイルだった（知らない項目を消さないように、保存しない。ProfileStore.Save）。</summary>
         [NonSerialized] public bool FromNewerVersion;
 
@@ -185,6 +188,32 @@ namespace Airerage.Runtime.Profile
             return true;
         }
 
+        /// <summary>キャラクター character（アセットの名前）に最後に選んだ色違い（選んでいない・今は使えない色なら 0）。</summary>
+        public int ColorOf(string character)
+        {
+            ColorChoice found = Colors.Find(choice => string.Equals(choice.Character, character, StringComparison.Ordinal));
+            if (found == null || !Airerage.Runtime.Presentation.CharacterPalettes.Owns(this, character, found.Palette))
+            {
+                return 0;
+            }
+            return found.Palette;
+        }
+
+        /// <summary>キャラクター character の色違いを palette にする（使えない色なら何も変えずに false。0 は記録を消す）。</summary>
+        public bool ChooseColor(string character, int palette)
+        {
+            if (string.IsNullOrEmpty(character) || !Airerage.Runtime.Presentation.CharacterPalettes.Owns(this, character, palette))
+            {
+                return false;
+            }
+            Colors.RemoveAll(choice => string.Equals(choice.Character, character, StringComparison.Ordinal));
+            if (palette != 0)
+            {
+                Colors.Add(new ColorChoice { Character = character, Palette = palette });
+            }
+            return true;
+        }
+
         /// <summary>ステージ stage・キャラクター character の自己ベスト（なければ null。複製を返す）。</summary>
         public TimeAttackRecord BestTime(string stage, string character)
         {
@@ -287,6 +316,11 @@ namespace Airerage.Runtime.Profile
             {
                 MenuMusic = string.Empty;
             }
+            // 色違い: 空・同じキャラクターの 2 件目・使えない色を外す。
+            Colors = Colors ?? new List<ColorChoice>();
+            var colored = new HashSet<string>(StringComparer.Ordinal);
+            Colors.RemoveAll(choice => choice == null || string.IsNullOrEmpty(choice.Character) || !colored.Add(choice.Character)
+                || choice.Palette == 0 || !Airerage.Runtime.Presentation.CharacterPalettes.Owns(this, choice.Character, choice.Palette));
             // タイムアタックの記録: 値のおかしい記録を外し、同じ組が 2 件あれば速い方だけ残す。
             if (TimeAttack == null)
             {
@@ -312,5 +346,16 @@ namespace Airerage.Runtime.Profile
             }
             TimeAttack = best;
         }
+    }
+
+    /// <summary>キャラクターごとの色違いの選択（V-14）。</summary>
+    [Serializable]
+    public sealed class ColorChoice
+    {
+        /// <summary>キャラクター（CharacterConfigAsset の名前）。</summary>
+        public string Character = string.Empty;
+
+        /// <summary>色違いの番号（CharacterPalettes。1〜5）。</summary>
+        public int Palette;
     }
 }

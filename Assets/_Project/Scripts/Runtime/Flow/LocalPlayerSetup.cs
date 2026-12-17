@@ -28,6 +28,9 @@ namespace Airerage.Runtime.Flow
         /// <summary>チーム対戦のチーム（1〜4。0 なら個人戦。docs/19 T9-6）。</summary>
         public byte Team { get; set; }
 
+        /// <summary>衣装の色違い（CharacterPalettes の番号。見た目だけ。V-14。同じ色の重なりは試合の側が直す）。</summary>
+        public int Palette { get; set; }
+
         /// <summary>CPU が操作するか（シングルモード。docs/16 T7-2）。</summary>
         public bool IsCpu { get; private set; }
 

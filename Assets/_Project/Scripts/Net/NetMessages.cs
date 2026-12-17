@@ -494,16 +494,30 @@ namespace Airerage.Net
             return mask;
         }
 
-        /// <summary>選んだキャラクターの番号（0〜255）。</summary>
-        public static byte[] Pick(int character)
+        /// <summary>
+        /// 選んだキャラクターの番号（0〜255）と衣装の色違い（CharacterPalettes の番号。見た目だけ。V-14。docs/23 T10-28b）。
+        /// </summary>
+        public static byte[] Pick(int character, int palette = 0)
         {
-            return new[] { (byte)NetKind.Pick, (byte)Math.Max(0, Math.Min(byte.MaxValue, character)) };
+            return new[]
+            {
+                (byte)NetKind.Pick,
+                (byte)Math.Max(0, Math.Min(byte.MaxValue, character)),
+                (byte)Math.Max(0, Math.Min(byte.MaxValue, palette)),
+            };
         }
 
         public static int ReadPick(byte[] data)
         {
             Expect(data, NetKind.Pick, 2);
             return data[1];
+        }
+
+        /// <summary>Pick の色違い（色のない 2 バイトの形なら 0。見た目だけなので、範囲の外は受けた側が いつもの色にする）。</summary>
+        public static int ReadPickPalette(byte[] data)
+        {
+            Expect(data, NetKind.Pick, 2);
+            return data.Length >= 3 ? data[2] : 0;
         }
 
         /// <summary>
