@@ -38,7 +38,7 @@ CF とギルティギア ストライヴのメインメニューを参考に）�
 | **C. ロールバックの記録を読むだけ**（通信は変えない） | V-1、V-2、V-4、O-4、A-2、U-3 の表示、O-5 | 予測（まだ確定していない入力）で動いた結果を使うと、巻き戻しで消える「幻の名場面」や、二重に数えた成績が出る | **確定したティック・確定した入力だけ**を記録して使う（`RollbackSession.TickConfirmed` と同じ流れ）。V-1 のスローは見た目だけ（保存したティックの状態を遅く再生する）。シミュレーションの時間（60Hz）は遅くしない |
 | **D. 影響なし** | A-1、A-3（オフライン）、A-5〜A-8、U-4、U-6〜U-8、V-7〜V-10、V-13、L-1〜L-5 | 画面・設定・保存だけ | 見た目の処理から状態を書き換えない |
 
-（作ってみて分かったこと: L-2 の札はネットワーク対戦で人に見せるため、待機所と開始のメッセージで送る。B に近いが、試合中は何も送らず、シミュレーションにも入らない。6.27）
+（作ってみて分かったこと: L-2 の札はネットワーク対戦で人に見せるため、待機所と開始のメッセージで送る。B に近いが、試合中は何も送らず、シミュレーションにも入らない。6.27。L-4 のミッションとショップは D のまま。ショップの模様と称号は L-2 の札の番号で送る。6.28）
 
 ### 2.2 守ること（バグとゲームの進行への影響を防ぐ）
 
@@ -1446,6 +1446,60 @@ flowchart TD
   その後に数える（数え直しても同じ報酬を 2 回渡さない）。保存に失敗しても試合は止めない（警告のログ）。
 - 確かめたこと: ✅ 自動テスト済み（dotnet。Core 941/941）、✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 200/200（`ProfileRewardsTests`〈実績を解く・同じ物を 2 回渡さない・熟練度の段階・持っていない札は付けない〉、`NetMessagesTests`〈待機所の札・札のメッセージの往復・知らない番号〉、`OnlineSessionTests`〈待機所と試合で全員に同じ札〉と、`CareerRecordTests`・`ProfileStoreTests`・`ProceduralAudioTests`・`PlayerStatusPlateTests`・`ScoreboardTests`・`MatchIntroTests` など）、PlayMode 33/33（`CareerFlowTests`・`TutorialFlowTests`・`NetworkFlowTests`・`RoomListFlowTests`・`GameFlowTests`・`MenuMotionTests` など）。PROFILE の ACHIEVEMENTS・CARD の画面の画像を撮って、5 つのタブが白い背景に収まるのを確かめた。撮った画像で、札の見本の模様が描かれていないのを見つけて直した（模様の部品 `CardPatternGraphic` に描く部品 `CanvasRenderer` が付いていなかった。`[RequireComponent]` を付けてシーンを作り直した）。効果音の合成の変数の名前の重なり（CS0136）も直した。⚠️ 未検証: 知らせの見た目と音・右上の札と待機所の模様の見え方・2 台以上での札の共有（8.27 の手順）。
 
+### 6.28 T10-28a 日替わりのミッションとショップ（L-4。2026-12-17）
+
+- ユーザーの指定（1 章）: 日替わりのミッションの報酬でポイントがもらえ、ポイントでキャラクターの色・BGM・L-2 の札の模様などのコレクションを
+  ショップで交換できる。キャラクターの色（V-14）は次の T10-28b で作り、ここではミッション・ポイント・ショップ（模様・称号・メニューの曲）を作った。
+- 調べたこと（出典は 7 章）:
+  - **日替わりのミッション**（Game Developer の「What drives retention」、Apex Legends・Battlefield の日替わりと引き直し、Fall Guys の日替わりへの
+    批判、PC Gamer の「日替わりは苦行」、外の記事の「良い日替わりは放っておいてくれる」）: 毎日のログインを義務にすると嫌われる。良い作り方は
+    (1) **易・中・難を 1 つずつ**（Apex Legends。どれか 1 つは数分で終わる）、(2) **1 日 1 回、無料で引き直せる**（Apex Legends・Battlefield。
+    苦手なキャラクターや気の進まない目標を外せる）、(3) **やり残しは消さない**（遊ばない日があっても損をしない。Marvel Snap などがためておける）、
+    (4) **普通に遊べば進む目標**（「わざと負ける」「味方の邪魔をする」ような、試合を壊す目標は入れない。Fall Guys の日替わりの批判は運だけの目標と
+    試合を歪める目標）、(5) 進み具合と残りの時間をいつも見せる。
+  - **ショップ**（スマブラ SP のショップと、Fortnite のアイテムショップへの批判、スト6・GGST の色の解放、Steam の掲示板の意見）: **品ぞろえを
+    いつも同じにする**（入れ替わる品は「今買わないと消える」と急かし、遊ぶ人に嫌われる。Fortnite の入れ替わりへの不満。スマブラ SP の曲と
+    見た目は一度入れば消えない）。**買う前に試せる**（曲は試しに流し、模様と称号は札の見本に付けて見せる）。**強さは売らない**（見た目だけ）。
+    値段は「数日に 1 つ」交換できるくらい（ミッションを全部こなすと 1 日 600 P、品の合計は約 15,000 P で、およそ 25 日で全部そろう）。
+- **ミッション**（`Runtime/Profile/DailyMissions`）:
+  - いつも 3 つ（易 100 P・中 200 P・難 300 P【仮】）。22 種類から、日・枠・引き直した回数・プロフィールを作った日時で決める（同じ日に開き直しても
+    同じ。乱数は `System.Random` に決まった種を渡す。`string.GetHashCode` は実行ごとに変わるので使わない）。1 日の変わり目はこの PC の時計の
+    **朝 4 時**【仮】（夜遅くに遊んでいる途中で変わらないように）。
+  - 例: 易「試合を 2 回遊ぶ」「相手を 3 回撃破する」「ワイヤーを 60 回つなぐ」、中「試合に 1 回勝つ」「5 ヒットのコンボを決める」「（キャラクター）で
+    試合を 2 回遊ぶ」「ジャストガードを 5 回」、難「1 試合で 3 回撃破」「FATAL を 3 回」「自分の力で 30 m/s」「15 秒続けて地面に足をつけない」
+    「タイムアタックを 1 回クリア」。速さはのけぞり中の速さを数えない今までの成績（`MatchStatsRules.CountsSpeed`）なので、「自分の力で」。
+  - 進み具合: 足し合わせる物（撃破・威力・コイン…。1 試合で目標より多く進んでも目標で止める）と、1 試合のいちばん良い値の物（コンボ・1 試合の
+    撃破・速さ・空中の時間）。数えるのは**戦績に足した試合だけ**（T10-15 の `CareerRecorder`。観戦・CPU だけの試合は数えない）と、タイムアタックの
+    クリア（`LocalMatchRunner` が記録を残すとき）。
+  - 達成したらすぐポイントを渡す（`PlayerProfile.AddPoints`）。同じミッションの報酬は 2 回渡さない（`Done`）。達成した枠だけが次の日に替わり、
+    やり残しは残る。引き直しは 1 日 1 回、達成していない枠だけ。壊れた枠（知らないミッション・難しさの違う枠）は作り直す。
+  - 知らせ: 試合の後の知らせ（`RewardToastHud`）に「MISSION COMPLETE ＋100 P」（緑の札。熟練度のレベルの次、実績の前）。
+- **ショップ**（`Runtime/Profile/ShopCatalog`）: 品ぞろえはいつも同じ。交換は `PlayerProfile.TrySpend`（足りない・持っている物は何も変えない）。
+  - 札の模様 10 個（800 P）: 新しい形 4 つ（青海波・桜・タータン・三角）と今の形の色違い 6 つ（ネオン・オーロラ・マグマ・カーボン・マトリックス・
+    ソーラー）。`CardCatalog` の一覧の最後に足した（ネットワーク対戦で送る番号は今までの物が変わらない）。
+  - 称号 8 個（500 P）: SKY PIRATE 空賊・COIN COLLECTOR コイン収集家・命知らず・WIRE ADDICT ワイヤー中毒・夜更かし・目立ちたがり・
+    GENTLE SOUL 紳士・UNDERDOG 下克上。
+  - **メニューの曲**（300 P。曲のあるステージ 10 個）: タイトルとメニューで流す曲を、ステージの曲に替える（`PlayerProfile.MenuMusic`。曲を鳴らす
+    `MusicPlayer.MenuStage`。曲のファイルを読めないときは、いつものタイトルの曲）。いつものタイトルの曲はいつでも選べる。
+- **画面**（`MissionShopScreen`。NETWORK の下のページの最後の **MISSIONS & SHOP**。絵は買い物袋 `MenuIcon.Shape.Bag`。PROFILE と同じ並び）:
+  - タブは MISSIONS・PATTERNS・TITLES・MUSIC（← → ／ LB RB ／ クリック）。右上に持っているポイントの札。
+  - MISSIONS: 3 つの文と進み具合（DONE）、右に報酬・次のミッションまでの時間・引き直せるか。決定 2 回で引き直す。
+  - ショップのタブ: 値段・OWNED・EQUIPPED。持っていない物は**決定 2 回で交換**して、そのまま付ける（間違えて使わない。1 回目は「もう一度押すと
+    800 P で交換します」）。足りないときは「あと n P」と出して何も変えない。持っている物は決定で付ける。PATTERNS・TITLES は右下に、カーソルの物を
+    付けたときの札の見本（PROFILE の CARD と同じ部品 `ProfileUiBuilder.CreateCardPreview`）。
+  - MUSIC: カーソルを合わせた曲を**試しに流す**（`MusicPlayer.Preview`。持っていない曲も。TITLE THEME の行はいつものタイトルの曲）。画面を出ると
+    試しをやめて、選んでいる曲に戻る。
+  - 取り方の文（PROFILE の CARD）: ショップの品は「ショップで 800 P と交換できます（NETWORK → MISSIONS & SHOP）」。
+- ロールバックへの影響: **D（影響なし）**。プロフィールの保存と画面だけ（試合の状態・入力・メッセージに触れない）。ショップの模様と称号はネットワーク
+  対戦では今の札の番号（T10-27）で送る。タイムアタックのクリアを数えるために `Runtime/Simulation/LocalMatchRunner` を変えたので**版の指紋が変わる**
+  （結果は変わらない）。プロフィールの形式の版は 1 のまま（足した項目は前のファイルでも初めの値で読める）。
+- 仮に決めたこと【仮】: ポイントの量・値段・1 日の変わり目（朝 4 時）・ミッションの種類と目標、ローカル対戦は 1P だけ（戦績と同じ）。ポイントと
+  持ち物は PC の中だけ（D-106。ランキングと同じ時に Cloud Save へ）。
+- 気をつけたこと: 試合の強さに一切触れない（ミッションは結果を読むだけ）。ポイントは負にならず、上限で止める。PC の時計を変えると日が
+  変わったとみなす（ポイントは見た目との交換だけで、ほかの人の試合に影響しないので防がない。時計を進めすぎて戻した人が何日も止まらないように、
+  前後は比べず「違う日か」だけを見る）。保存に失敗しても画面は止めない。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 160/160（新しい `MissionShopTests`〈いつも易・中・難・同じ日は同じ・朝 4 時で日が変わる・達成した枠だけ替わる・壊れた枠を作り直す・引き直しは 1 日 1 回・足し合わせといちばん良い値・目標で止める・ポイントは 1 回だけ・キャラクターのミッション・速さの文・ショップの値段・足りない／持っている物は買えない・メニューの曲は交換しないと選べない・保存して読み直す〉と、`ProfileRewardsTests`〈新しい模様 4 つのつなぎ目・ショップの品の取り方の文〉・`ProfileStoreTests`・`CareerRecordTests`・`MusicCueTests`・`ProceduralAudioTests`・`BuildFingerprintTests`）、PlayMode 31/31（新しい `MissionShopFlowTests`〈NETWORK から開く・今日の 3 つを保存・決定 2 回で交換して付ける・足りない品は変えない・MUSIC でカーソルの曲を試しに流す・戻ると試しをやめる〉と `CareerFlowTests`・`AudioTests`・`GameFlowTests`・`MenuMotionTests`・`NetworkFlowTests`・`TimeAttackTests`・`OptionsTests`）。MISSIONS・PATTERNS・TITLES・MUSIC の画面の画像を 3 つの大きさで撮り、白い背景・タブ・右上のポイント・説明の札・札の見本が収まるのを確かめた（画像の撮影はゲームの流れの部品なしでメニューを開くので、MUSIC はタイトルの曲だけになる。実際の流れで曲のあるステージが並ぶのは PlayMode のテストで確かめた）。作っている途中で、TITLE THEME の行で試しに流す曲が「いつものタイトルの曲」でなく選んでいるステージの曲になる穴を見つけて直した（`MusicPlayer.Preview` と `Previewing`）。⚠️ 未検証: 曲の切り替わりの聞こえ方・知らせの見た目・2 台以上での模様と称号の共有（8.28 の手順）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1735,6 +1789,22 @@ flowchart TD
 - [Account leveling FAQ（Valorant のサポート）](https://support.riotgames.com/en-us/valorant/gameplay/account-leveling-faq)
 - [Fall Guys is adding nameplates and titles in Season 2（GamesRadar+）](https://gamesradar.com/fall-guys-is-adding-nameplates-and-titles-in-season-2)
 - [Fall Guys nameplate, nickname（Engadget）](https://www.engadget.com/fall-guys-nameplate-nickname-gauntlet-mode-update-111053191.html)
+
+- [What drives retention（Game Developer）](https://www.gamedeveloper.com/business/what-drives-retention)
+- [The best daily quests know when to leave you alone（Out of Games）](https://outof.games/news/9981-the-best-daily-quests-know-when-to-leave-you-alone/)
+- [How to design daily challenges that keep players coming back（Bugnet）](https://bugnet.io/blog/how-to-design-daily-challenges-that-keep-players-coming-back)
+- [Daily quests aren't fun, they're tedious（PC Gamer）](https://www.pcgamer.com/uk/daily-quests-arent-fun-theyre-tedious)
+- [Apex Legends gets a firing range and daily challenge re-rolls（PC Gamer）](https://pcgamer.com/apex-legends-gets-a-firing-range-and-daily-challenge-re-rolls)
+- [How challenge types and rerolling work in Apex Legends Season 9（Gamepur）](https://www.gamepur.com/guides/how-challenge-types-and-rerolling-work-in-apex-legends-season-9-legacy)
+- [Feature spotlight: challenge rerolling（Battlefield のお知らせ、EA の掲示板）](https://forums.ea.com/blog/battlefield-game-info-hub-en/feature-spotlight---challenge-rerolling/12851694)
+- [A case against Fall Guys' new randomized daily challenges（Punished Backlog）](https://punishedbacklog.com/a-case-against-fall-guys-new-randomized-daily-challenges)
+- [Shop（SmashWiki。スマブラ SP のショップ）](https://ssbwiki.com/Shop)
+- [Super Smash Bros. Ultimate: how to get gold and what to buy（Dignitas）](https://dignitas.gg/articles/blogs/smash/13300/super-smash-bros-ultimate-how-to-get-gold-and-what-to-buy)
+- [Fortnite players blast item shop over rotation issues（Dexerto）](https://dexerto.com/fortnite/fortnite-players-blast-ridiculous-item-shop-over-rotation-issues-2571203)
+- [Street Fighter 6: how to unlock costumes and colors（Windows Central）](https://www.windowscentral.com/gaming/street-fighter-6-how-to-unlock-costumes-and-colors)
+- [Street Fighter 6 unlock colors（VideoGamer）](https://www.videogamer.com/guides/street-fighter-6-unlock-colors-how-to)
+- [How to unlock colors in Guilty Gear Strive（Gfinity）](https://www.gfinityesports.com/guilty-gear-strive/how-to-unlock-colors-in-guilty-gear-strive)
+- [Street Fighter 6 の色の解放についての意見（Steam の掲示板）](https://steamcommunity.com/app/1361210/discussions/0/4629231591254710636)
 
 ## 8. 確認の手順
 
@@ -2107,3 +2177,21 @@ flowchart TD
 8. ネットワーク対戦（2 台以上）: 待機所のそれぞれの札に、その人が付けた模様と称号（名前の上）が出るか。札を変えて待機所に入り直すと
    変わるか。試合の右上の札・結果の札・紹介の札にも、ほかの人の模様が出るか。札を付けていない人は今までどおりか。
 9. タイムアタックで記録を出す・チュートリアルを終えると、対応する実績（SPEEDRUNNER の進み具合・GRADUATE）が進むか。
+
+### 8.28 日替わりのミッションとショップ（T10-28a）
+
+1. メインメニューの NETWORK を開くと、下のページの最後に MISSIONS & SHOP（買い物袋の絵）があるか。開くと、白い背景にタブ（MISSIONS・
+   PATTERNS・TITLES・MUSIC）、右上に持っているポイントの札が出るか。
+2. MISSIONS: 易・中・難の 3 つの文と「0 / 2」のような進み具合が出るか。右に報酬のポイント・次のミッションまでの時間・引き直せるかが出るか。
+   画面を閉じて開き直しても、同じミッションか。
+3. 達成していないミッションで Enter ／ A を 1 回押すと「もう一度押すと引き直します」、もう 1 回押すと別のミッションに替わるか。ほかの行でもう一度
+   引き直そうとすると「今日はもう引き直しました」になるか。
+4. VS CPU を 1〜2 試合遊ぶ。結果の画面からメニューへ戻る間に「MISSION COMPLETE ＋100 P」の緑の札が出るか（達成したとき）。もう一度開くと
+   進み具合が進み、達成した物は DONE、右上のポイントが増えているか。タイムアタックでクリアすると「タイムアタックを 1 回クリア」が進むか。
+5. PATTERNS・TITLES: 右下の札の見本に、カーソルの模様・称号が付いて見えるか。ポイントが足りない品で決定すると「あと n P」と出て何も変わらないか。
+   足りる品は 1 回目に「もう一度押すと 800 P で交換します」、2 回目で交換して EQUIPPED になり、右上のポイントが減るか。PROFILE の CARD にも
+   付いたままか。新しい模様 4 つ（青海波・桜・タータン・三角）が札の中で途切れずに敷き詰められているか。
+6. MUSIC: カーソルを動かすと、その曲が試しに流れるか（持っていない曲も）。TITLE THEME ではいつものタイトルの曲になるか。曲を交換して付けると、
+   画面を出た後のメインメニューとタイトルでその曲が流れるか。ゲームを起動し直しても、その曲から始まるか。キャラクター選択へ行って戻ったとき、
+   その曲の続きから流れるか。
+7. ネットワーク対戦（2 台以上）: ショップで交換した模様・称号が、待機所と試合の札でほかの人にも見えるか。

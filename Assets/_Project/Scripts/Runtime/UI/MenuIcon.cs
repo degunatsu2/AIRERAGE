@@ -45,6 +45,9 @@ namespace Airerage.Runtime.UI
 
             /// <summary>部屋の札の一覧（NETWORK の下の ROOM LIST。docs/23 T10-24）。</summary>
             List,
+
+            /// <summary>買い物袋（NETWORK の下の MISSIONS &amp; SHOP。docs/23 T10-28）。</summary>
+            Bag,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -375,6 +378,28 @@ namespace Airerage.Runtime.UI
                         Disc(vh, new Vector2(-10f, y), 1.8f, 10);
                         Quad(vh, P(new Vector2(-6f + shift, y - 2.2f)), P(new Vector2(-4.5f + shift, y + 2.2f)),
                             P(new Vector2(11f + shift, y + 2.2f)), P(new Vector2(9.5f + shift, y - 2.2f)));
+                    }
+                    break;
+                }
+                case Shape.Bag:
+                {
+                    // 下が広い買い物袋と持ち手、中に金貨。選ぶと、1.1 秒ごとに上から金貨が袋へ落ち、袋が小さく弾む。
+                    float phase = _selected ? Mathf.Repeat(t, 1.1f) / 1.1f : 1f;
+                    float squash = _selected && phase > 0.55f ? Mathf.Sin(Mathf.Clamp01((phase - 0.55f) / 0.3f) * Mathf.PI) * 1.2f : 0f;
+                    var bl = new Vector2(-9f, -11f);
+                    var br = new Vector2(9f, -11f);
+                    var tr = new Vector2(7.5f, 4f - squash);
+                    var tl = new Vector2(-7.5f, 4f - squash);
+                    Line(vh, bl, br, w);
+                    Line(vh, br, tr, w);
+                    Line(vh, tr, tl, w);
+                    Line(vh, tl, bl, w);
+                    Arc(vh, new Vector2(0f, 4f - squash), 4.2f, 0f, 180f, w, 12);
+                    Circle(vh, new Vector2(0f, -4f), 3f, w * 0.8f, 16);
+                    if (_selected && phase < 0.55f)
+                    {
+                        float fall = UiEase.InCubic(phase / 0.55f);
+                        Disc(vh, new Vector2(0f, Mathf.Lerp(15f, 1f, fall)), 2.2f, 10);
                     }
                     break;
                 }

@@ -360,6 +360,53 @@ namespace Airerage.Editor
             }
         }
 
+        /// <summary>日替わりのミッションとショップ（docs/23 T10-28。NETWORK の下の MISSIONS &amp; SHOP）の 4 つのタブ。</summary>
+        public static void CaptureShop()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "airerage-shop-snapshot-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new Airerage.Runtime.Profile.ProfileStore(folder);
+                var now = new DateTime(2026, 12, 17, 21, 30, 0, DateTimeKind.Local);
+                store.Update(profile =>
+                {
+                    Airerage.Runtime.Profile.DailyMissions.Refresh(profile, now);
+                    profile.Missions[0].Progress = 1;
+                    profile.Missions[2].Done = true;
+                    profile.Missions[2].Progress = Airerage.Runtime.Profile.DailyMissions.Find(profile.Missions[2].Key).Goal;
+                    profile.AddPoints(2350);
+                    List<Airerage.Runtime.Profile.PatternDef> patterns = Airerage.Runtime.Profile.ShopCatalog.Patterns();
+                    profile.Grant(patterns[1].Key);
+                    profile.ChoosePattern(patterns[1].Key);
+                    profile.Grant(Airerage.Runtime.Profile.ShopCatalog.Titles()[0].Key);
+                });
+
+                MenuScreens screens = OpenMenu();
+                MissionShopScreen screen = screens.Shop;
+                ShowOnly(screens, screen.transform);
+                screen.Store = store;
+                screen.Clock = () => now;
+                screen.Show();
+                CaptureAll(screens, "Shop_Missions");
+                screen.ActivateRow(1);
+                CaptureAll(screens, "Shop_Missions_Reroll");
+                screen.SwitchTab(MissionShopScreen.PatternsTab);
+                screen.Rows[3].Button.Select();
+                CaptureAll(screens, "Shop_Patterns");
+                screen.SwitchTab(MissionShopScreen.TitlesTab);
+                CaptureAll(screens, "Shop_Titles");
+                screen.SwitchTab(MissionShopScreen.MusicTab);
+                CaptureAll(screens, "Shop_Music");
+            }
+            finally
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+        }
+
         /// <summary>オプションの画面（docs/15 T6-9）の 5 つのページ（GENERAL・CONTROLS・ITEMS・RULES・ACCESSIBILITY）。</summary>
         public static void CaptureOptions()
         {

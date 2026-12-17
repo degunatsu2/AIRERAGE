@@ -520,8 +520,9 @@ namespace Airerage.Runtime.Simulation
             RecordStore.Update(profile =>
             {
                 newRecord = profile.RecordTimeAttack(record);
-                // 実績（タイムアタックのクリアの数。docs/23 6.27）。
-                notices = Airerage.Runtime.Profile.ProfileRewards.Refresh(profile, Airerage.Runtime.Tutorial.TutorialRecord.Completed, DateTime.UtcNow);
+                // 日替わりのミッション（クリアの数。docs/23 6.28）と実績（クリアの数。6.27）。
+                notices = Airerage.Runtime.Profile.DailyMissions.RecordTimeAttackClear(profile, DateTime.Now);
+                notices.AddRange(Airerage.Runtime.Profile.ProfileRewards.Refresh(profile, Airerage.Runtime.Tutorial.TutorialRecord.Completed, DateTime.UtcNow));
             });
             if (notices != null && notices.Count > 0)
             {

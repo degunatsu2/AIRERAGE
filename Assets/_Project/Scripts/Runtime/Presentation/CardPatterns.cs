@@ -112,6 +112,27 @@ namespace Airerage.Runtime.Presentation
                     float dist = Mathf.Sqrt(cu * cu + cv * cv);
                     return Mathf.Max(Band(dist - 0.15f, 0.028f, aa), Band(dist, 0.05f, aa, true));
                 }
+                case CardPatternShape.Seigaiha:
+                    return Seigaiha(u, v, aa);
+                case CardPatternShape.Sakura:
+                    return Sakura(u, v, aa);
+                case CardPatternShape.Plaid:
+                {
+                    // タータン（1 単位ごとに太い帯と細い線。縦と横が重なる所は濃い）。
+                    float bu = Mathf.Max(Band(Frac(u) - 0.2f, 0.13f, aa), Band(Frac(u) - 0.68f, 0.025f, aa));
+                    float bv = Mathf.Max(Band(Frac(v) - 0.2f, 0.13f, aa), Band(Frac(v) - 0.68f, 0.025f, aa));
+                    return 0.55f * (bu + bv) - 0.1f * bu * bv;
+                }
+                case CardPatternShape.Triangles:
+                {
+                    // 三角（0.5 単位の段。上向きの三角を、段ごとに半分ずらして並べる）。
+                    float row = Mathf.Floor(v * 2f);
+                    float fx = Frac(u * 2f + (Mathf.Abs(row % 2f) > 0.5f ? 0.5f : 0f));
+                    float fy = Frac(v * 2f);
+                    float slope = (1f - 2f * Mathf.Abs(fx - 0.5f) - fy) / 2.236f;
+                    float inside = Mathf.Min(slope, fy) * 0.5f;
+                    return Mathf.Clamp01((inside - 0.03f) / aa + 0.5f);
+                }
                 default:
                     return 0f;
             }
@@ -192,6 +213,53 @@ namespace Airerage.Runtime.Presentation
         {
             float distance = inside ? d : Mathf.Abs(d);
             return Mathf.Clamp01((halfWidth - distance) / aa + 0.5f);
+        }
+
+        // 青海波: 半径 0.5 の扇を 1 単位ごと・0.25 単位の段で半分ずらして重ね（下の段が手前）、4 重の輪の線を描く。
+        private static float Seigaiha(float u, float v, float aa)
+        {
+            const float radius = 0.5f;
+            const float rowStep = 0.25f;
+            int top = Mathf.FloorToInt(v / rowStep);
+            int bottom = Mathf.FloorToInt((v - radius) / rowStep);
+            for (int row = bottom; row <= top; row++)
+            {
+                float cy = row * rowStep;
+                float offset = (row & 1) != 0 ? 0.5f : 0f;
+                float cx = Mathf.Floor(u - offset + 0.5f) + offset;
+                float du = u - cx;
+                float dv = v - cy;
+                float dist = Mathf.Sqrt(du * du + dv * dv);
+                if (dist < radius)
+                {
+                    // 扇の外の縁も線にして、重なりの境目を見せる。
+                    float ring = (Frac(dist * 8f) - 0.5f) / 8f;
+                    return Mathf.Max(Band(ring, 0.018f, aa), Band(dist - radius, 0.02f, aa));
+                }
+            }
+            return 0f;
+        }
+
+        // 桜: 1 単位ごとと、その真ん中に 5 枚の花びらの花。花びらの先にくぼみ、真ん中に小さな穴。2 単位ごとに向きを変える。
+        private static float Sakura(float u, float v, float aa)
+        {
+            float best = 0f;
+            for (int k = 0; k < 2; k++)
+            {
+                float su = u + k * 0.5f;
+                float sv = v + k * 0.5f;
+                float cu = Frac(su) - 0.5f;
+                float cv = Frac(sv) - 0.5f;
+                float turn = (Mathf.Abs(Mathf.Floor(su) + Mathf.Floor(sv)) % 2f) * 0.6f + k * 0.3f;
+                float r = Mathf.Sqrt(cu * cu + cv * cv);
+                float angle = Mathf.Atan2(cv, cu) + turn;
+                float lobe = Mathf.Abs(Mathf.Cos(angle * 2.5f));
+                float edge = (k == 0 ? 0.2f : 0.12f) * (0.45f + 0.55f * lobe) * (1f - 0.22f * Mathf.Pow(lobe, 24f));
+                float petal = Band(r, edge, aa, true);
+                float hole = Band(r, k == 0 ? 0.028f : 0.018f, aa, true);
+                best = Mathf.Max(best, petal * (1f - hole));
+            }
+            return best;
         }
 
         // ±1 の四角い波（境目はなめらか）。x は 1 ごとにくり返し、0〜0.5 が +1。

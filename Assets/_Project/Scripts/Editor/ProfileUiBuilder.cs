@@ -136,6 +136,52 @@ namespace Airerage.Editor
             bars.gameObject.SetActive(false);
 
             // 右下: 札の見本（CARD のタブ。今の札に、選んでいる称号か模様を当てた姿。L-2）。
+            CardPreviewParts card = CreateCardPreview(panel);
+
+            MenuUiBuilder.CreateHint(panel, ProfileScreen.HintEnglish, ProfileScreen.HintJapanese);
+
+            var screen = panel.gameObject.AddComponent<ProfileScreen>();
+            SandboxWireSceneBuilder.SetReference(screen, "_template", template);
+            SandboxWireSceneBuilder.SetReference(screen, "_content", content);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_tabs", tabs);
+            SandboxWireSceneBuilder.SetReference(screen, "_tabLine", line.rectTransform);
+            SandboxWireSceneBuilder.SetReference(screen, "_heading", heading);
+            SandboxWireSceneBuilder.SetReference(screen, "_description", description);
+            SandboxWireSceneBuilder.SetReference(screen, "_panel", side);
+            SandboxWireSceneBuilder.SetReference(screen, "_roster", roster);
+            SandboxWireSceneBuilder.SetReference(screen, "_barsRoot", bars.gameObject);
+            SandboxWireSceneBuilder.SetReference(screen, "_barsTitle", barsTitle);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_barLabels", labels);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_barFills", fills);
+            SandboxWireSceneBuilder.SetReferenceArray(screen, "_barValues", values);
+            card.Assign(screen);
+            panel.gameObject.SetActive(false);
+            return screen;
+        }
+
+        /// <summary>札の見本の部品（PROFILE の CARD のタブと、ショップの PATTERNS・TITLES のタブ）。</summary>
+        internal struct CardPreviewParts
+        {
+            public GameObject Root;
+            public SlantedPlate Plate;
+            public CardPatternGraphic Pattern;
+            public Text Name;
+            public Text Title;
+
+            /// <summary>画面 screen の _cardPreview〜 に設定する。</summary>
+            public void Assign(Object screen)
+            {
+                SandboxWireSceneBuilder.SetReference(screen, "_cardPreview", Root);
+                SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewPlate", Plate);
+                SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewPattern", Pattern);
+                SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewName", Name);
+                SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewTitle", Title);
+            }
+        }
+
+        /// <summary>右下の札の見本（暗い斜めの札・模様・名前・称号）を panel に作る（隠しておく）。</summary>
+        internal static CardPreviewParts CreateCardPreview(RectTransform panel)
+        {
             RectTransform preview = MenuUiBuilder.CreateFull(panel, "CardPreview");
             preview.anchorMin = preview.anchorMax = new Vector2(1f, 0f);
             preview.pivot = new Vector2(1f, 0f);
@@ -162,6 +208,7 @@ namespace Airerage.Editor
             patternRect.anchorMax = Vector2.one;
             patternRect.offsetMin = Vector2.zero;
             patternRect.offsetMax = Vector2.zero;
+            // 描く部品（CanvasRenderer）は CardPatternGraphic の RequireComponent で付く。
             var pattern = patternGo.AddComponent<CardPatternGraphic>();
             pattern.Configure(CardPreviewSlant, 4f, 14f);
             pattern.raycastTarget = false;
@@ -174,30 +221,15 @@ namespace Airerage.Editor
             Text cardTitle = MenuUiBuilder.CreateText(cardRect, "Title", "TITLE", 24, FontStyle.Bold, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(54f, -32f), new Vector2(CardPreviewSize.x - 110f, 34f), new Color(1f, 0.86f, 0.45f));
             preview.gameObject.SetActive(false);
+            return new CardPreviewParts
+            {
+                Root = preview.gameObject,
+                Plate = cardPlate,
+                Pattern = pattern,
+                Name = cardName,
+                Title = cardTitle,
+            };
 
-            MenuUiBuilder.CreateHint(panel, ProfileScreen.HintEnglish, ProfileScreen.HintJapanese);
-
-            var screen = panel.gameObject.AddComponent<ProfileScreen>();
-            SandboxWireSceneBuilder.SetReference(screen, "_template", template);
-            SandboxWireSceneBuilder.SetReference(screen, "_content", content);
-            SandboxWireSceneBuilder.SetReferenceArray(screen, "_tabs", tabs);
-            SandboxWireSceneBuilder.SetReference(screen, "_tabLine", line.rectTransform);
-            SandboxWireSceneBuilder.SetReference(screen, "_heading", heading);
-            SandboxWireSceneBuilder.SetReference(screen, "_description", description);
-            SandboxWireSceneBuilder.SetReference(screen, "_panel", side);
-            SandboxWireSceneBuilder.SetReference(screen, "_roster", roster);
-            SandboxWireSceneBuilder.SetReference(screen, "_barsRoot", bars.gameObject);
-            SandboxWireSceneBuilder.SetReference(screen, "_barsTitle", barsTitle);
-            SandboxWireSceneBuilder.SetReferenceArray(screen, "_barLabels", labels);
-            SandboxWireSceneBuilder.SetReferenceArray(screen, "_barFills", fills);
-            SandboxWireSceneBuilder.SetReferenceArray(screen, "_barValues", values);
-            SandboxWireSceneBuilder.SetReference(screen, "_cardPreview", preview.gameObject);
-            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewPlate", cardPlate);
-            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewPattern", pattern);
-            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewName", cardName);
-            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewTitle", cardTitle);
-            panel.gameObject.SetActive(false);
-            return screen;
         }
     }
 }

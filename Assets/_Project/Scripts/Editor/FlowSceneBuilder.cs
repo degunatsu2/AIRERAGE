@@ -667,6 +667,10 @@ namespace Airerage.Editor
             ProfileScreen profile = ProfileUiBuilder.Create(canvas.transform,
                 SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
             SandboxWireSceneBuilder.SetReference(screens, "_profile", profile);
+            // 日替わりのミッションとショップ（docs/23 T10-28。NETWORK の下の MISSIONS & SHOP）。
+            MissionShopScreen shop = MissionShopUiBuilder.Create(canvas.transform,
+                SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
+            SandboxWireSceneBuilder.SetReference(screens, "_shop", shop);
             // 公開の部屋の一覧と QUICK MATCH（docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST）。部屋に入れたら待機所へ引き継ぐ。
             Airerage.Net.RoomListScreen roomList = RoomListUiBuilder.Create(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_roomList", roomList);
@@ -755,6 +759,9 @@ namespace Airerage.Editor
             new SubMenuEntry(SubMenuScreen.Profile, "PROFILE", MenuIcon.Shape.Person, "CAREER STATS", "戦績",
                 "Your career: wins, knockouts and damage by mode and character, your most used moves, and recent matches.",
                 "自分の戦績。試合の種類とキャラクターごとの勝ち・撃破・威力、よく使う技、最近の試合。"),
+            new SubMenuEntry(SubMenuScreen.Shop, "MISSIONS & SHOP", MenuIcon.Shape.Bag, "DAILY / SHOP", "日替わり・交換",
+                "Three daily missions earn points. Spend them on card patterns, titles and menu music. Nothing here changes how strong you are.",
+                "日替わりのミッション 3 つでポイントをもらい、札の模様・称号・メニューの曲と交換する。強さは変わらない。"),
         };
 
         // メインメニューの下のページ（docs/23 T10-2）: メインメニューと同じ白い背景・左上の見出し・斜めの札（››› と札の右の小さな説明・左の絵・

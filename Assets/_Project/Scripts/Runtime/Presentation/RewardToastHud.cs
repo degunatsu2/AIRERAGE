@@ -38,6 +38,7 @@ namespace Airerage.Runtime.Presentation
         private static readonly Color Gold = new Color(1f, 0.8f, 0.28f);
         private static readonly Color Cyan = new Color(0.36f, 0.92f, 1f);
         private static readonly Color Violet = new Color(0.78f, 0.55f, 1f);
+        private static readonly Color Mint = new Color(0.4f, 0.95f, 0.55f);
 
         private readonly Queue<RewardNotice> _queue = new Queue<RewardNotice>();
         private RewardNotice _current;
@@ -224,9 +225,13 @@ namespace Airerage.Runtime.Presentation
             Fill(new Rect(c.x - side * 0.5f - 3f, c.y - side * 0.5f - 3f, side + 6f, side + 6f), new Color(accent.r, accent.g, accent.b, alpha));
             Fill(new Rect(c.x - side * 0.5f, c.y - side * 0.5f, side, side), new Color(Back.r, Back.g, Back.b, alpha));
             GUI.matrix = baseMatrix;
-            string level = notice.Level > 0 ? notice.Level.ToString(System.Globalization.CultureInfo.InvariantCulture) : "★";
+            // ミッションは「P」ともらったポイント、熟練度はレベルの数。
+            bool mission = notice.Kind == RewardNoticeKind.Mission;
+            string level = mission ? "P"
+                : notice.Level > 0 ? notice.Level.ToString(System.Globalization.CultureInfo.InvariantCulture) : "★";
+            string tag = mission ? "+" + notice.Points.ToString(System.Globalization.CultureInfo.InvariantCulture) : "LV";
             GuidePlate.DrawText(new Rect(icon.x - 8f, icon.y + 6f, icon.width + 16f, icon.height - 12f), level, _level, new Color(1f, 1f, 1f, alpha));
-            GuidePlate.DrawText(new Rect(icon.x - 8f, icon.yMax - 20f, icon.width + 16f, 16f), "LV", _levelTag, new Color(accent.r, accent.g, accent.b, alpha));
+            GuidePlate.DrawText(new Rect(icon.x - 8f, icon.yMax - 20f, icon.width + 16f, 16f), tag, _levelTag, new Color(accent.r, accent.g, accent.b, alpha));
         }
 
         /// <summary>種類の見出し（実績を達成・熟練度アップ・熟練度の報酬）。</summary>
@@ -238,6 +243,8 @@ namespace Airerage.Runtime.Presentation
                     return japanese ? "熟練度アップ" : "MASTERY LEVEL UP";
                 case RewardNoticeKind.MasteryReward:
                     return japanese ? "熟練度の報酬" : "MASTERY REWARD";
+                case RewardNoticeKind.Mission:
+                    return japanese ? "ミッション達成" : "MISSION COMPLETE";
                 default:
                     return string.IsNullOrEmpty(notice.Key)
                         ? japanese ? "実績を達成" : "ACHIEVEMENTS UNLOCKED"
@@ -278,6 +285,8 @@ namespace Airerage.Runtime.Presentation
                 }
                 case RewardNoticeKind.MasteryReward:
                     return japanese ? $"熟練度レベル {notice.Level} の報酬" : $"MASTERY LV {notice.Level} REWARD";
+                case RewardNoticeKind.Mission:
+                    return japanese ? $"+{notice.Points:N0} P  NETWORK → MISSIONS & SHOP で交換" : $"+{notice.Points:N0} P  SPEND IN NETWORK > MISSIONS & SHOP";
                 default:
                     if (string.IsNullOrEmpty(notice.Key))
                     {
@@ -313,6 +322,8 @@ namespace Airerage.Runtime.Presentation
                     return Cyan;
                 case RewardNoticeKind.MasteryReward:
                     return Violet;
+                case RewardNoticeKind.Mission:
+                    return Mint;
                 default:
                     return Gold;
             }

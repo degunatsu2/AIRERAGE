@@ -16,6 +16,8 @@ namespace Airerage.Runtime.Audio
     /// （ユーザーの要望、2026-11-07）。メニューの外へ出たときや、ほかの画面（ネットワーク対戦の待機所など）で頭から鳴らしたときは、
     /// 止めた所を忘れる。
     /// ループは LoopingMusic が、サンプルの単位でつなぐ（前奏は 1 回だけ）。音量はオプションの BGM の音量（GameSettings）を掛ける。
+    /// タイトルの曲は、ショップで交換したステージの曲に替えられる（L-4。docs/23 6.28。MenuStage。ショップの MUSIC のタブでカーソルを
+    /// 合わせている間は、その曲を試しに流す PreviewStage）。曲のないステージ・鳴らせない曲なら、いつものタイトルの曲。
     /// </summary>
     public sealed class MusicPlayer : MonoBehaviour
     {
@@ -48,6 +50,20 @@ namespace Airerage.Runtime.Audio
         // キャラクター選択か。
         private int _resumeAt = -1;
         private bool _lastSelectWasCharacter;
+        // 今のタイトルの曲（いつもの曲か、ショップで選んだステージの曲）。
+        private MusicCue _titleCue;
+
+        /// <summary>タイトルとメニューで流すステージの曲（ステージのシーンの名前。空ならいつもの曲。起動時にプロフィールから読む）。</summary>
+        public string MenuStage { get; set; } = string.Empty;
+
+        /// <summary>ショップで試しに流しているか（MenuStage より先に PreviewStage を使う）。</summary>
+        public bool Previewing { get; private set; }
+
+        /// <summary>ショップで試しに流しているステージの曲（試していない・いつものタイトルの曲を試しているときは空）。</summary>
+        public string PreviewStage { get; private set; } = string.Empty;
+
+        /// <summary>今のタイトルの曲（テスト用）。</summary>
+        public MusicCue TitleCue => _titleCue;
 
         /// <summary>今鳴らしている曲（止めているあいだ、小さくして止める途中は null）。</summary>
         public MusicCue Current => _cue != null && _cue == _wanted ? _cue : null;
@@ -74,6 +90,8 @@ namespace Airerage.Runtime.Audio
         {
             _music = new LoopingMusic(gameObject, this);
             ApplySettings(GameSettings.Load());
+            // ショップで選んだメニューの曲（読めなければいつもの曲。読み込みの失敗は ProfileStore がログに書く）。
+            MenuStage = Profile.ProfileStore.Default.Load().MenuMusic ?? string.Empty;
         }
 
         private void Update()
@@ -99,7 +117,7 @@ namespace Airerage.Runtime.Audio
             {
                 // タイトルの曲から選択の曲へ移るときは、止めた位置を覚える（キャラクター選択から戻ったら続きから鳴らす）。選択の曲を
                 // 止めるときは、覚えた位置をそのまま残す。
-                if (_cue == _menuMusic)
+                if (_cue == _titleCue)
                 {
                     _resumeAt = _wanted != null ? _music.Position : -1;
                 }
@@ -107,13 +125,13 @@ namespace Airerage.Runtime.Audio
             }
             if (_cue == null && _wanted != null)
             {
-                if (_wanted == _menuMusic && _resumeAt >= 0 && _lastSelectWasCharacter && _menus != null && _menus.ShowingMain)
+                if (_wanted == _titleCue && _resumeAt >= 0 && _lastSelectWasCharacter && _menus != null && _menus.ShowingMain)
                 {
-                    Resume(_menuMusic, _resumeAt);
+                    Resume(_titleCue, _resumeAt);
                 }
                 else
                 {
-                    if (_wanted == _menuMusic)
+                    if (_wanted == _titleCue)
                     {
                         _resumeAt = -1;
                     }
@@ -154,16 +172,50 @@ namespace Airerage.Runtime.Audio
                 _menus = FindFirstObjectByType<MenuScreens>();
             }
             MenuTrack track = _menus != null ? _menus.Music : MenuTrack.None;
+            _titleCue = ChooseTitleCue();
             switch (track)
             {
                 case MenuTrack.Title:
-                    return Playable(_menuMusic);
+                    return _titleCue;
                 case MenuTrack.Select:
                     MusicCue select = Playable(_selectMusic);
-                    return select != null ? select : Playable(_menuMusic);
+                    return select != null ? select : _titleCue;
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// ショップの MUSIC のタブで、ステージ stage の曲を試しに流す（空ならいつものタイトルの曲。選んでいる曲が別でも）。StopPreview まで続く。
+        /// </summary>
+        public void Preview(string stage)
+        {
+            Previewing = true;
+            PreviewStage = stage ?? string.Empty;
+        }
+
+        /// <summary>試しに流すのをやめる（選んでいるタイトルの曲に戻る）。</summary>
+        public void StopPreview()
+        {
+            Previewing = false;
+            PreviewStage = string.Empty;
+        }
+
+        // タイトルの曲: 試している曲 → ショップで選んだ曲 → いつもの曲（曲のないステージ・鳴らせない曲は飛ばす）。
+        private MusicCue ChooseTitleCue()
+        {
+            MusicCue chosen = Previewing ? StageMusic(PreviewStage) : StageMusic(MenuStage);
+            return chosen != null ? chosen : Playable(_menuMusic);
+        }
+
+        private MusicCue StageMusic(string stage)
+        {
+            if (string.IsNullOrEmpty(stage) || _flow == null)
+            {
+                return null;
+            }
+            StageDefinition definition = _flow.FindStage(stage);
+            return definition != null ? Playable(definition.Music) : null;
         }
 
         // 鳴らせる曲ならそのまま、鳴らせない（曲のファイルを読み込めていない）ならエラーを 1 回出して null。

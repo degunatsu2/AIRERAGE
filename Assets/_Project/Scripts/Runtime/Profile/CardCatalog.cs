@@ -19,6 +19,11 @@ namespace Airerage.Runtime.Profile
         Stars = 10,
         Rays = 11,
         Coins = 12,
+        // ショップの模様（L-4。T10-28）。
+        Seigaiha = 13,
+        Sakura = 14,
+        Plaid = 15,
+        Triangles = 16,
     }
 
     /// <summary>称号 1 つ（L-2。実績と熟練度の報酬）。</summary>
@@ -159,6 +164,15 @@ namespace Airerage.Runtime.Profile
                         Mastery.TierJapanese(tier, epithet.Ja)));
                 }
             }
+            // ショップの称号（L-4。ShopCatalog。番号はネットワーク対戦で送るので、足すときはいつも最後に）。
+            titles.Add(new TitleDef("title.shop.skypirate", "SKY PIRATE", "空賊"));
+            titles.Add(new TitleDef("title.shop.coincollector", "COIN COLLECTOR", "コイン収集家"));
+            titles.Add(new TitleDef("title.shop.daredevil", "DAREDEVIL", "命知らず"));
+            titles.Add(new TitleDef("title.shop.wireaddict", "WIRE ADDICT", "ワイヤー中毒"));
+            titles.Add(new TitleDef("title.shop.nightowl", "NIGHT OWL", "夜更かし"));
+            titles.Add(new TitleDef("title.shop.showboat", "SHOWBOAT", "目立ちたがり"));
+            titles.Add(new TitleDef("title.shop.gentlesoul", "GENTLE SOUL", "紳士"));
+            titles.Add(new TitleDef("title.shop.underdog", "UNDERDOG", "下克上"));
             return titles;
         }
 
@@ -215,6 +229,17 @@ namespace Airerage.Runtime.Profile
             patterns.Add(MasteryPattern("Solderer", CardPatternShape.Zigzag, 0x0E2B3A, 0x5CE0FF));
             patterns.Add(MasteryPattern("Thief", CardPatternShape.Checker, 0x2E1D0E, 0xBD783D));
             patterns.Add(MasteryPattern("Juggernaut", CardPatternShape.Hex, 0x1F2A12, 0x80A34D));
+            // ショップの模様（L-4。ShopCatalog。番号はネットワーク対戦で送るので、足すときはいつも最後に）。
+            patterns.Add(new PatternDef("pattern.shop.seigaiha", "SEIGAIHA", "青海波", CardPatternShape.Seigaiha, 0x0B2E4F, 0x6FD3FF));
+            patterns.Add(new PatternDef("pattern.shop.sakura", "SAKURA", "桜吹雪", CardPatternShape.Sakura, 0x4A1838, 0xFFB7D5));
+            patterns.Add(new PatternDef("pattern.shop.tartan", "TARTAN", "タータン", CardPatternShape.Plaid, 0x5A1010, 0xFFC24A));
+            patterns.Add(new PatternDef("pattern.shop.prism", "PRISM", "プリズム", CardPatternShape.Triangles, 0x1B1446, 0x9D8CFF));
+            patterns.Add(new PatternDef("pattern.shop.neon", "NEON GRID", "ネオン格子", CardPatternShape.Grid, 0x1A0B2E, 0xFF3DF2));
+            patterns.Add(new PatternDef("pattern.shop.aurora", "AURORA", "オーロラ", CardPatternShape.Waves, 0x0B1E2E, 0x7CFFB2));
+            patterns.Add(new PatternDef("pattern.shop.magma", "MAGMA", "マグマ", CardPatternShape.Zigzag, 0x2A0A05, 0xFF5A1F));
+            patterns.Add(new PatternDef("pattern.shop.carbon", "CARBON", "カーボン", CardPatternShape.Checker, 0x141414, 0x6A6A6A));
+            patterns.Add(new PatternDef("pattern.shop.matrix", "MATRIX", "電脳", CardPatternShape.Circuit, 0x031A0A, 0x00FF66));
+            patterns.Add(new PatternDef("pattern.shop.solar", "SOLAR FLARE", "太陽", CardPatternShape.Rays, 0x3A1400, 0xFF9E1F));
             return patterns;
         }
     }

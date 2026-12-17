@@ -69,6 +69,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MonoBehaviour _replayShare;
         [Tooltip("自分の戦績の画面（docs/23 T10-15。NETWORK の下の PROFILE。なくてもよい）")]
         [SerializeField] private ProfileScreen _profile;
+        [Tooltip("日替わりのミッションとショップ（docs/23 T10-28。NETWORK の下の MISSIONS & SHOP。なくてもよい）")]
+        [SerializeField] private MissionShopScreen _shop;
         [Tooltip("公開の部屋の一覧と QUICK MATCH の画面（IRoomListMenu。docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST。なくてもよい）")]
         [SerializeField] private MonoBehaviour _roomList;
 
@@ -212,6 +214,11 @@ namespace Airerage.Runtime.UI
             {
                 // 戦績（docs/23 T10-15）から戻る → NETWORK の下のページ。
                 _profile.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, SubMenuScreen.Profile));
+            }
+            if (_shop != null)
+            {
+                // ミッションとショップ（docs/23 T10-28）から戻る → NETWORK の下のページ。
+                _shop.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, SubMenuScreen.Shop));
             }
             if (RoomList != null)
             {
@@ -589,6 +596,9 @@ namespace Airerage.Runtime.UI
         /// <summary>自分の戦績の画面（docs/23 T10-15。なければ null）。</summary>
         public ProfileScreen Profile => _profile;
 
+        /// <summary>日替わりのミッションとショップ（なければ null）。</summary>
+        public MissionShopScreen Shop => _shop;
+
         // 下のページを出すか（項目が 2 つ以上あるときだけ。1 つならメインメニューの項目からその項目へ直接進む）。
         private static bool UsesPage(SubMenuScreen page) => page != null && page.Count > 1;
 
@@ -673,6 +683,14 @@ namespace Airerage.Runtime.UI
                         HideAll();
                         _flow?.MarkTitlePassed();
                         _profile.Show();
+                    });
+                    break;
+                case SubMenuScreen.Shop when _shop != null:
+                    Go(TransitionKind.Gust, 1, _networkMenu.Option(key), () =>
+                    {
+                        HideAll();
+                        _flow?.MarkTitlePassed();
+                        _shop.Show();
                     });
                     break;
                 default:
@@ -923,6 +941,10 @@ namespace Airerage.Runtime.UI
             if (_profile != null)
             {
                 _profile.Hide();
+            }
+            if (_shop != null)
+            {
+                _shop.Hide();
             }
             _replaysFromShare = false;
             if (ReplayShare != null && ReplayShare.IsShowing)

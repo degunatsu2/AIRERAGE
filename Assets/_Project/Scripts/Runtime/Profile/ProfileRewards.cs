@@ -14,6 +14,9 @@ namespace Airerage.Runtime.Profile
 
         /// <summary>熟練度の報酬（称号・札の模様）をもらった。</summary>
         MasteryReward,
+
+        /// <summary>日替わりのミッションを達成した（ポイントつき。L-4）。</summary>
+        Mission,
     }
 
     /// <summary>達成・レベルアップ・報酬の知らせ 1 つ（RewardToastHud が出す）。</summary>
@@ -35,8 +38,11 @@ namespace Airerage.Runtime.Profile
         public string Character = string.Empty;
         public string CharacterName = string.Empty;
 
-        /// <summary>熟練度のレベル（MasteryLevel・MasteryReward のとき）。</summary>
+        /// <summary>熟練度のレベル（MasteryLevel・MasteryReward のとき）。ミッションのときは目標。</summary>
         public int Level;
+
+        /// <summary>もらったポイント（Mission のとき）。</summary>
+        public int Points;
     }
 
     /// <summary>
@@ -123,8 +129,21 @@ namespace Airerage.Runtime.Profile
                     notice.CharacterName = characterName ?? string.Empty;
                 }
             }
+            // 日替わりのミッション（L-4）: 戦績に足した試合だけを数える。日の変わり目はこの PC の時計。ポイントは買い物に使うので、
+            // 知らせが多くてもまとめられないように、レベルアップの次（実績より前）に並べる。
+            List<RewardNotice> missions = DailyMissions.RecordMatch(profile, summary, utcNow.ToLocalTime(), CharacterNameOf(summary, characterName));
+            result.Notices.AddRange(missions);
             result.Notices.AddRange(rewards);
             return result;
+        }
+
+        private static Func<string, string> CharacterNameOf(MatchSummary summary, string characterName)
+        {
+            if (string.IsNullOrEmpty(characterName))
+            {
+                return null;
+            }
+            return key => string.Equals(key, summary.Character, StringComparison.Ordinal) ? characterName : key;
         }
 
         /// <summary>キャラクター character の熟練度のレベル（遊んでいなければ 1）。</summary>
@@ -187,6 +206,11 @@ namespace Airerage.Runtime.Profile
                 {
                     return japanese ? $"実績「{def.NameJa}」: {def.DescJa}" : $"Achievement \"{def.NameEn}\": {def.DescEn}";
                 }
+            }
+            if (ShopCatalog.TryPrice(key, out _, out int price))
+            {
+                return japanese ? $"ショップで {price:N0} P と交換できます（NETWORK → MISSIONS & SHOP）。"
+                    : $"Buy it in the shop for {price:N0} P (NETWORK → MISSIONS & SHOP).";
             }
             string character = null;
             int level = 0;

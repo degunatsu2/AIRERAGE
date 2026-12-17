@@ -44,6 +44,21 @@ namespace Airerage.Runtime.Profile
         /// <summary>札の模様（L-2。CardCatalog の鍵。空か持っていなければ無地）。</summary>
         public string Pattern = string.Empty;
 
+        /// <summary>出ている日替わりのミッション（L-4。DailyMissions。いつも 3 つ）。</summary>
+        public List<MissionSlot> Missions = new List<MissionSlot>();
+
+        /// <summary>ミッションを最後に入れ替えた日（DailyMissions.DayOf）。</summary>
+        public string MissionDay = string.Empty;
+
+        /// <summary>ミッションを最後に引き直した日（1 日 1 回）。</summary>
+        public string RerollDay = string.Empty;
+
+        /// <summary>引き直した回数（次のミッションを選ぶ種に使う）。</summary>
+        public int Rerolls;
+
+        /// <summary>タイトルとメニューで流すステージの曲（L-4 のショップ。ステージのシーンの名前。空ならいつものタイトルの曲）。</summary>
+        public string MenuMusic = string.Empty;
+
         /// <summary>この版より新しいビルドが書いたファイルだった（知らない項目を消さないように、保存しない。ProfileStore.Save）。</summary>
         [NonSerialized] public bool FromNewerVersion;
 
@@ -156,6 +171,20 @@ namespace Airerage.Runtime.Profile
             return true;
         }
 
+        /// <summary>
+        /// タイトルとメニューの曲をステージ stageScene の曲にする（空はいつものタイトルの曲）。ショップで交換していない曲は選べない（false）。
+        /// </summary>
+        public bool ChooseMenuMusic(string stageScene)
+        {
+            stageScene = stageScene ?? string.Empty;
+            if (stageScene.Length > 0 && !Owns(ShopCatalog.MusicKey(stageScene)))
+            {
+                return false;
+            }
+            MenuMusic = stageScene;
+            return true;
+        }
+
         /// <summary>ステージ stage・キャラクター character の自己ベスト（なければ null。複製を返す）。</summary>
         public TimeAttackRecord BestTime(string stage, string character)
         {
@@ -237,6 +266,26 @@ namespace Airerage.Runtime.Profile
             if (Pattern.Length > 0 && !Owns(Pattern))
             {
                 Pattern = string.Empty;
+            }
+            // 日替わりのミッション: 壊れた枠は DailyMissions.Refresh が作り直す。交換していない曲は選べない。
+            Missions = Missions ?? new List<MissionSlot>();
+            foreach (MissionSlot slot in Missions)
+            {
+                if (slot != null)
+                {
+                    slot.Key = slot.Key ?? string.Empty;
+                    slot.Character = slot.Character ?? string.Empty;
+                    slot.Day = slot.Day ?? string.Empty;
+                    slot.Progress = Math.Max(0, slot.Progress);
+                }
+            }
+            MissionDay = MissionDay ?? string.Empty;
+            RerollDay = RerollDay ?? string.Empty;
+            Rerolls = Math.Max(0, Rerolls);
+            MenuMusic = MenuMusic ?? string.Empty;
+            if (MenuMusic.Length > 0 && !Owns(ShopCatalog.MusicKey(MenuMusic)))
+            {
+                MenuMusic = string.Empty;
             }
             // タイムアタックの記録: 値のおかしい記録を外し、同じ組が 2 件あれば速い方だけ残す。
             if (TimeAttack == null)
