@@ -39,6 +39,12 @@ namespace Airerage.Runtime.UI
 
             /// <summary>はためく旗（SINGLE の下の TUTORIAL。docs/23 T10-19）。</summary>
             Flag,
+
+            /// <summary>稲妻（NETWORK の下の QUICK MATCH。docs/23 T10-24）。</summary>
+            Bolt,
+
+            /// <summary>部屋の札の一覧（NETWORK の下の ROOM LIST。docs/23 T10-24）。</summary>
+            List,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -333,6 +339,42 @@ namespace Airerage.Runtime.UI
                         float k = Mathf.Repeat(t * 1.4f, 1f);
                         Disc(vh, Vector2.Lerp(from, up, k), 1.5f, 10);
                         Disc(vh, Vector2.Lerp(from, down, k), 1.5f, 10);
+                    }
+                    break;
+                }
+                case Shape.Bolt:
+                {
+                    // 斜めに折れた稲妻（すぐ始まる印）。選ぶと、稲妻の周りに小さな火花が瞬く。
+                    var a = new Vector2(3.5f, 12f);
+                    var b = new Vector2(-6f, -1f);
+                    var c = new Vector2(1.5f, -1f);
+                    var d = new Vector2(-3.5f, -12f);
+                    var e = new Vector2(6f, 1.5f);
+                    var f = new Vector2(-1.5f, 1.5f);
+                    // 上の三角（a・b・c の間を f で太らせる）と下の三角。
+                    Quad(vh, P(a), P(b), P(f), P(f));
+                    Quad(vh, P(b), P(c), P(f), P(f));
+                    Quad(vh, P(c), P(e), P(d), P(d));
+                    Quad(vh, P(f), P(e), P(c), P(c));
+                    if (_selected)
+                    {
+                        float k = Mathf.Repeat(t * 2.2f, 1f);
+                        float spark = Mathf.Sin(k * Mathf.PI) * 1.6f;
+                        Disc(vh, new Vector2(-9f, 8f), spark, 8);
+                        Disc(vh, new Vector2(9f, -7f), Mathf.Sin(Mathf.Repeat(k + 0.5f, 1f) * Mathf.PI) * 1.6f, 8);
+                    }
+                    break;
+                }
+                case Shape.List:
+                {
+                    // 3 枚の斜めの札が並んだ一覧（左に小さな点）。選ぶと、札が上から順に少し右へ出る。
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float y = 7.5f - i * 7.5f;
+                        float shift = _selected ? Mathf.Max(0f, Mathf.Sin(Mathf.Clamp01(t * 3f - i * 0.25f) * Mathf.PI)) * 2.2f : 0f;
+                        Disc(vh, new Vector2(-10f, y), 1.8f, 10);
+                        Quad(vh, P(new Vector2(-6f + shift, y - 2.2f)), P(new Vector2(-4.5f + shift, y + 2.2f)),
+                            P(new Vector2(11f + shift, y + 2.2f)), P(new Vector2(9.5f + shift, y - 2.2f)));
                     }
                     break;
                 }

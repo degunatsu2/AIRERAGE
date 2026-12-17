@@ -11,5 +11,11 @@ namespace Airerage.Runtime.UI
 
         /// <summary>開く（つながっていなければホスト・参加の画面、つながっていれば今の段階の画面）。</summary>
         void Open();
+
+        /// <summary>
+        /// 抜けたときに戻る NETWORK の下のページの項目（SubMenuScreen の鍵。ONLINE MATCH・QUICK MATCH・ROOM LIST のどれから入ったか。
+        /// docs/23 T10-24）。
+        /// </summary>
+        string ReturnKey { get; set; }
     }
 }

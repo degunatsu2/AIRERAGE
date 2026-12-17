@@ -33,6 +33,19 @@ namespace Airerage.Net
 
         public const ushort DefaultPort = 7777;
 
+        /// <summary>QUICK MATCH で 1 回に入ってみる部屋の数。</summary>
+        public const int QuickMatchTries = 3;
+
+        /// <summary>QUICK MATCH で探す回数（見つからなければ、少し待ってもう一度探してから部屋を立てる）。</summary>
+        public const int QuickMatchRounds = 2;
+
+        /// <summary>探し直す前に待つ時間（ミリ秒。この間でばらばらに）【仮】。</summary>
+        public const int QuickMatchRetryMinMs = 1000;
+        public const int QuickMatchRetryMaxMs = 2500;
+
+        /// <summary>QUICK MATCH で入ってみた部屋から返事を待つ時間【仮】。</summary>
+        public const float QuickJoinTimeoutSeconds = 8f;
+
         [Tooltip("選べるキャラクターの一覧（全員が同じビルドのこと）")]
         [SerializeField] private CharacterRoster _roster;
         [Tooltip("ロールバックの設定（OnlineRunner と同じ値。D-34）")]
@@ -44,6 +57,9 @@ namespace Airerage.Net
         private GameFlow _flow;
         private int _pumpedFrame = -1;
         private int _request;
+        private IRoomDirectory _roomDirectory = new UnityLobbyDirectory();
+        private PublicRoom _publicRoom;
+        private int _quickMatch;
 
         /// <summary>今の接続（つながっていなければ null）。</summary>
         public OnlineSession Session => _session;
@@ -62,6 +78,36 @@ namespace Airerage.Net
 
         /// <summary>参加コードのサービス（テストでは偽物に差し替える）。</summary>
         public IRelayBackend RelayBackend { get; set; } = new UnityRelayBackend();
+
+        /// <summary>公開の部屋の一覧のサービス（docs/23 T10-24。テストでは偽物に差し替える）。</summary>
+        public IRoomDirectory RoomDirectory
+        {
+            get => _roomDirectory;
+            set
+            {
+                _publicRoom?.Abandon();
+                _publicRoom = null;
+                _roomDirectory = value ?? new UnityLobbyDirectory();
+            }
+        }
+
+        /// <summary>
+        /// ホスト: 部屋を公開の一覧に載せるか（待機所の ROOM: PUBLIC。参加コードの部屋だけ。docs/23 T10-24）。抜けると元に戻る（次の部屋は
+        /// 非公開から）。ROOM LIST の HOST PUBLIC ROOM と QUICK MATCH で立てた部屋は初めから公開。
+        /// </summary>
+        public bool PublicRoomWanted { get; set; }
+
+        /// <summary>この部屋が公開の一覧に載っているか。</summary>
+        public bool PublicRoomListed => _publicRoom != null && _publicRoom.IsListed;
+
+        /// <summary>公開の一覧に載せられなかった理由（なければ空）。</summary>
+        public string PublicRoomProblem => _publicRoom != null ? _publicRoom.Problem : string.Empty;
+
+        /// <summary>QUICK MATCH で部屋を探している・入ろうとしている途中か（docs/23 T10-24。O-2）。</summary>
+        public bool QuickMatching { get; private set; }
+
+        /// <summary>QUICK MATCH で立てた部屋か（だれも見つからなかったので、自分が公開の部屋を立てて待っている）。</summary>
+        public bool QuickMatchHost { get; private set; }
 
         public CharacterRoster Roster => _roster;
 
@@ -93,6 +139,7 @@ namespace Airerage.Net
 
         private void OnDestroy()
         {
+            _publicRoom?.Abandon();
             _session?.Dispose();
             _session = null;
             Application.runInBackground = _backgroundDefault;
@@ -202,10 +249,10 @@ namespace Airerage.Net
             return e is RequestFailedException || e is ServicesInitializationException || e is ArgumentException;
         }
 
-        // サービスへの問い合わせを始める（前の問い合わせの結果は捨てる）。
+        // サービスへの問い合わせを始める（前の問い合わせの結果は捨てる。QUICK MATCH の途中なら、QUICK MATCH は続ける）。
         private int BeginRequest(string message)
         {
-            Leave();
+            CloseSession();
             Busy = true;
             Message = message;
             return _request;
@@ -221,8 +268,21 @@ namespace Airerage.Net
             return false;
         }
 
-        /// <summary>接続を閉じる（ロビーから抜ける、試合をやめる）。問い合わせ中なら、その結果は捨てる。</summary>
+        /// <summary>
+        /// 接続を閉じる（ロビーから抜ける、試合をやめる）。問い合わせ中なら、その結果は捨てる。QUICK MATCH の途中ならやめ、公開の一覧に
+        /// 載せていた部屋は外す。
+        /// </summary>
         public void Leave()
+        {
+            _quickMatch++;
+            QuickMatching = false;
+            QuickMatchHost = false;
+            PublicRoomWanted = false;
+            _publicRoom?.Abandon();
+            CloseSession();
+        }
+
+        private void CloseSession()
         {
             _request++;
             Busy = false;
@@ -256,6 +316,182 @@ namespace Airerage.Net
         }
 
         /// <summary>
+        /// 公開の部屋の一覧（docs/23 T10-24。O-1）から、同じ版の部屋を探す（サービスが断ったら例外。呼ぶ側が理由を出す）。並びは
+        /// RoomPicker.ForList（すぐ遊べる部屋・人の多い部屋から）。
+        /// </summary>
+        public async Task<IReadOnlyList<RoomListing>> FindRoomsAsync()
+        {
+            string version = BuildFingerprint.Value;
+            IReadOnlyList<RoomListing> rooms = await _roomDirectory.FindAsync(version);
+            return RoomPicker.ForList(rooms, version, _publicRoom != null ? _publicRoom.Id : string.Empty);
+        }
+
+        /// <summary>公開の部屋を立てる（参加コードの部屋を作り、一覧に載せる。ROOM LIST の HOST PUBLIC ROOM）。</summary>
+        public async Task<bool> HostPublic(string playerName, int character)
+        {
+            if (!await HostOnline(playerName, character))
+            {
+                return false;
+            }
+            PublicRoomWanted = true;
+            return true;
+        }
+
+        /// <summary>一覧で選んだ部屋に入る（参加コードで入るのと同じ）。</summary>
+        public Task<bool> JoinRoom(RoomListing room, string playerName, int character)
+        {
+            return JoinOnline(room.JoinCode, playerName, character);
+        }
+
+        /// <summary>
+        /// QUICK MATCH（docs/23 T10-24。O-2）: 同じ版の公開の部屋を探して、すぐ遊べる部屋・人の多い部屋から順に入ってみる（3 つまで）。
+        /// 見つからなければ少し待ってもう一度探し（同時に探した人どうしが別々の部屋を立てないように）、それでもなければ自分が公開の部屋を
+        /// 立てて待つ（Steam の「探して、なければ作る」・Unity の Quick Join の「失敗したら部屋を作ってホストになる」と同じ流れ）。
+        /// 入れたら（待機所の知らせが届いたら）true。途中で Leave したら false。様子は Message。
+        /// </summary>
+        public async Task<bool> QuickMatch(string playerName, int character)
+        {
+            Leave();
+            int token = _quickMatch;
+            QuickMatching = true;
+            Message = Loc.T("Searching for a room...", "部屋を探しています……");
+            try
+            {
+                string version = BuildFingerprint.Value;
+                for (int round = 0; round < QuickMatchRounds; round++)
+                {
+                    IReadOnlyList<RoomListing> rooms;
+                    try
+                    {
+                        rooms = await _roomDirectory.FindAsync(version);
+                    }
+                    catch (Exception e) when (IsServiceError(e))
+                    {
+                        if (token == _quickMatch)
+                        {
+                            Message = Loc.T($"Could not search for rooms: {e.Message}", $"部屋を探せませんでした: {e.Message}");
+                            Debug.LogWarning($"{name}: {Message}\n{e}", this);
+                        }
+                        return false;
+                    }
+                    if (token != _quickMatch)
+                    {
+                        return false;
+                    }
+                    foreach (RoomListing room in RoomPicker.ForQuickMatch(rooms, version, QuickMatchTries))
+                    {
+                        Message = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} の部屋に入っています……");
+                        if (await TryQuickJoin(room, playerName, character, token))
+                        {
+                            return true;
+                        }
+                        if (token != _quickMatch)
+                        {
+                            return false;
+                        }
+                    }
+                    if (round + 1 < QuickMatchRounds)
+                    {
+                        // 同時に探した人どうしが、それぞれ部屋を立てないように、ばらばらの時間だけ待って探し直す。
+                        Message = Loc.T("Searching for a room...", "部屋を探しています……");
+                        await Task.Delay(UnityEngine.Random.Range(QuickMatchRetryMinMs, QuickMatchRetryMaxMs));
+                        if (token != _quickMatch)
+                        {
+                            return false;
+                        }
+                    }
+                }
+                Message = Loc.T("No open rooms. Opening a public room...", "空いている部屋がないので、公開の部屋を立てています……");
+                if (!await HostOnline(playerName, character) || token != _quickMatch)
+                {
+                    return false;
+                }
+                PublicRoomWanted = true;
+                QuickMatchHost = true;
+                return true;
+            }
+            finally
+            {
+                if (token == _quickMatch)
+                {
+                    QuickMatching = false;
+                }
+            }
+        }
+
+        // QUICK MATCH で 1 つの部屋に入ってみる: 参加コードでつなぎ、ホストから待機所の知らせが届くまで待つ（満員・版の違い・消えた部屋なら
+        // 閉じて false）。
+        private async Task<bool> TryQuickJoin(RoomListing room, string playerName, int character, int token)
+        {
+            if (!await JoinOnline(room.JoinCode, playerName, character))
+            {
+                Debug.Log($"{name}: QUICK MATCH: {room} に入れませんでした: {Message}", this);
+                return false;
+            }
+            Message = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} の部屋に入っています……");
+            float start = Time.realtimeSinceStartup;
+            while (token == _quickMatch && _session != null)
+            {
+                switch (_session.State)
+                {
+                    case OnlineSession.SessionState.Lobby:
+                    case OnlineSession.SessionState.Loading:
+                    case OnlineSession.SessionState.Running:
+                        return true;
+                    case OnlineSession.SessionState.Ended:
+                        Debug.Log($"{name}: QUICK MATCH: {room} に断られました: {_session.Status}", this);
+                        CloseSession();
+                        return false;
+                }
+                if (Time.realtimeSinceStartup - start > QuickJoinTimeoutSeconds)
+                {
+                    Debug.Log($"{name}: QUICK MATCH: {room} から {QuickJoinTimeoutSeconds} 秒返事がないので、次を探します", this);
+                    CloseSession();
+                    return false;
+                }
+                await Task.Delay(50);
+            }
+            return false;
+        }
+
+        // ホストの公開の部屋を一覧に載せておく（載せたい中身を毎フレーム渡す）。
+        private void UpdatePublicRoom(float deltaTime)
+        {
+            RoomListing? desired = DesiredListing();
+            if (desired == null && _publicRoom == null)
+            {
+                return;
+            }
+            _publicRoom ??= new PublicRoom(_roomDirectory);
+            _publicRoom.Update(deltaTime, desired);
+        }
+
+        // 今載せたい中身（ホストが公開を選んだ、参加コードの部屋で、つながっている間。そうでなければ null）。
+        private RoomListing? DesiredListing()
+        {
+            OnlineSession session = _session;
+            if (!PublicRoomWanted || session == null || !session.IsHost || session.JoinCode.Length == 0)
+            {
+                return null;
+            }
+            RoomStage stage;
+            switch (session.State)
+            {
+                case OnlineSession.SessionState.Lobby:
+                    stage = session.Phase == LobbyPhase.Waiting ? RoomStage.Waiting : RoomStage.Selecting;
+                    break;
+                case OnlineSession.SessionState.Loading:
+                case OnlineSession.SessionState.Running:
+                    stage = RoomStage.InMatch;
+                    break;
+                default:
+                    return null;
+            }
+            return new RoomListing(string.Empty, RoomListing.DisplayName(session.LocalName), session.JoinCode, BuildFingerprint.Value, session.LobbyPlayerCount,
+                session.TeamMode, stage, session.Rules.Preset, (int)session.Items.Mode, 0L);
+        }
+
+        /// <summary>
         /// 送受信を進める（試合中は OnlineRunner が自分の入力を渡して毎フレーム呼ぶ。呼ばれなかったフレームは、ここが入力なしで進める）。
         /// </summary>
         public void Pump(float deltaTime, Func<int, SimInput> localInput)
@@ -271,6 +507,7 @@ namespace Airerage.Net
 
         private void LateUpdate()
         {
+            UpdatePublicRoom(Time.unscaledDeltaTime);
             if (_session == null)
             {
                 return;
@@ -300,7 +537,7 @@ namespace Airerage.Net
 
         private bool Open(Func<OnlineSession> open, string playerName, int character)
         {
-            Leave();
+            CloseSession();
             try
             {
                 _session = open();

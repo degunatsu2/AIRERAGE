@@ -667,6 +667,10 @@ namespace Airerage.Editor
             ProfileScreen profile = ProfileUiBuilder.Create(canvas.transform,
                 SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
             SandboxWireSceneBuilder.SetReference(screens, "_profile", profile);
+            // 公開の部屋の一覧と QUICK MATCH（docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST）。部屋に入れたら待機所へ引き継ぐ。
+            Airerage.Net.RoomListScreen roomList = RoomListUiBuilder.Create(canvas.transform);
+            SandboxWireSceneBuilder.SetReference(screens, "_roomList", roomList);
+            SandboxWireSceneBuilder.SetReference(roomList, "_online", online);
             // 終了の確認（いちばん手前に出すため、ほかの画面の後に作る）。
             QuitConfirmDialog quitDialog = MenuUiBuilder.CreateQuitDialog(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_quitDialog", quitDialog);
@@ -682,6 +686,7 @@ namespace Airerage.Editor
             transition.Configure((RectTransform)canvas.transform, new[] { quitDialog.gameObject }, camera.GetComponent<MenuCameraDrift>());
             SandboxWireSceneBuilder.SetReference(screens, "_transition", transition);
             SandboxWireSceneBuilder.SetReference(online, "_transition", transition);
+            SandboxWireSceneBuilder.SetReference(roomList, "_transition", transition);
             // クリックした所の火花（2026-11-07）: 画面の切り替えの写しより手前。
             MenuUiBuilder.CreateClickSparks(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_title", title.gameObject);
@@ -736,6 +741,12 @@ namespace Airerage.Editor
 
         private static readonly SubMenuEntry[] NetworkEntries =
         {
+            new SubMenuEntry(SubMenuScreen.QuickMatch, "QUICK MATCH", MenuIcon.Shape.Bolt, "JOIN NOW", "すぐ対戦",
+                "Join the public room that can start soonest. If there is none, open a public room and wait for players.",
+                "すぐ遊べる公開の部屋に入る。なければ公開の部屋を立てて、参加者を待つ。"),
+            new SubMenuEntry(SubMenuScreen.RoomList, "ROOM LIST", MenuIcon.Shape.List, "PUBLIC ROOMS", "公開の部屋",
+                "Browse public rooms of this version: players, solo or team, rules and items. Or open your own public room.",
+                "同じ版の公開の部屋を一覧で見る（人数・個人戦かチーム対戦か・ルール・アイテム）。自分で公開の部屋を立てることもできる。"),
             new SubMenuEntry(SubMenuScreen.OnlineMatch, "ONLINE MATCH", MenuIcon.Shape.Signal, "JOIN CODE / LAN", "参加コード・LAN",
                 "Online with a join code, or on your LAN. Up to 8 players.", "参加コードかLANで、最大8人で対戦する。"),
             new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, "SEND / RECEIVE", "送る・受け取る",

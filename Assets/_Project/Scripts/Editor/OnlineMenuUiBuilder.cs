@@ -157,6 +157,8 @@ namespace Airerage.Editor
             // 試合のルールのプリセット（docs/23_quality_up_plan.md 6.5。オプションの RULES と同じ設定。ホストが選ぶ）。
             MenuOption rules = WaitingItem(waiting, "Rules", "RULES: STANDARD", ref rowY, row, "RULE SET", "ルール");
             MenuOption timeLimit = WaitingItem(waiting, "TimeLimit", "TIME LIMIT: ON", ref rowY, row, "TIMER", "制限時間");
+            // 公開の一覧に載せるか（ホストの参加コードの部屋だけ。docs/23 T10-24）。
+            MenuOption visibility = WaitingItem(waiting, "Visibility", "ROOM: PRIVATE", ref rowY, row, "ROOM LIST", "公開");
             MenuOption copyCode = WaitingItem(waiting, "CopyCode", "COPY JOIN CODE", ref rowY, row, "CLIPBOARD", "コピー");
             MenuOption leave = WaitingItem(waiting, "Leave", "LEAVE", ref rowY, row, "EXIT ROOM", "退室");
             Text waitingMessage = MenuUiBuilder.CreateText(waiting, "Message", string.Empty, 26, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
@@ -217,6 +219,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(menu, "_dropRate", dropRate);
             SandboxWireSceneBuilder.SetReference(menu, "_dropPool", dropPool);
             SandboxWireSceneBuilder.SetReference(menu, "_itemSelect", itemSelect);
+            SandboxWireSceneBuilder.SetReference(menu, "_visibility", visibility);
             SandboxWireSceneBuilder.SetReference(menu, "_copyCode", copyCode);
             SandboxWireSceneBuilder.SetReference(menu, "_leave", leave);
             SandboxWireSceneBuilder.SetReference(menu, "_waitingMessage", waitingMessage);

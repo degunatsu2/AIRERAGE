@@ -154,7 +154,7 @@ flowchart TD
 | No | 内容 | 推奨 | 状態 |
 |---|---|---|---|
 | D-102 | ランキング（M-4 のクリアタイム・O-3 のランク）を置く所 | Unity Gaming Services の Leaderboards（パッケージ `com.unity.services.leaderboards` の追加が要る。ダッシュボードでの有効化はユーザー）。友達の間のゲームなので、記録はクライアントから送る（不正の対策は「ありえない記録」をはじく程度） | 未決定（パッケージの追加の承認待ち） |
-| D-103 | 公開の部屋の一覧（O-1）と自動のマッチング（O-2） | 入っている Multiplayer Services 2.3.3 の Lobby を使う（追加のパッケージは要らない）。部屋の一覧は Lobby の検索、自動のマッチングは「空いている公開の部屋に入り、なければ自分が公開の部屋を立てる」（人が少ないうちはマッチメイカーより待たない）。参加コードだけを使う決定（D-16）を変えることになる | 未決定 |
+| D-103 | 公開の部屋の一覧（O-1）と自動のマッチング（O-2） | 入っている Multiplayer Services 2.3.3 の Lobby を使う（追加のパッケージは要らない）。部屋の一覧は Lobby の検索、自動のマッチングは「空いている公開の部屋に入り、なければ自分が公開の部屋を立てる」（人が少ないうちはマッチメイカーより待たない）。参加コードだけを使う決定（D-16）を変えることになる | 推奨で仮に作った（T10-24。部屋は初めは非公開で、公開を選んだ部屋だけ一覧に出す。6.24）。ユーザーの決定待ち |
 | D-104 | フレンドの招待（O-6） | itch のアプリには招待の仕組みがない。Unity の Friends（パッケージの追加が要る）か、「招待の文（参加コードつき）をコピー」してチャットに貼る | 未決定 |
 | D-105 | キャラクターの本番の見た目（V-13）の作り方 | アイテムと同じ Blender のスクリプトで、体の部品を組み合わせた 3D モデルとアニメーション（ロボット・メカの寄りの見た目なら作りやすい）。または CC0 の人型のパックを使う（ユーザーが zip を push） | 未決定 |
 | D-106 | ポイント・持ち物（L-4）の保存 | 初めはローカル（PC の中。プロフィールのファイル）。ランキングと同じ時に Cloud Save（パッケージの追加が要る）へ同期 | 推奨で仮に作る |
@@ -1324,6 +1324,68 @@ flowchart TD
   戻る・2 人の試合で 1 人で待って戻る・閉じた人は戻れない）と `NetMessagesTests.RejoinMessages_RoundTrip`。
 - 確かめたこと: ✅ 自動テスト済み（dotnet。Core 939/939）、✅ Unity のバッチモードで確認済み（クラウド。EditMode のネットワークと巻き戻しのテスト 82/82、PlayMode のネットワーク対戦・メニュー・結果の画面のテスト 32/32）。PlayMode のテストで、ホストだけで始めた練習の試合が「1 人になったら終える」処理で終わってしまう不具合を見つけて直した（途切れた人がいるときだけ待って終える）。
 
+### 6.24 T10-24 部屋の一覧・自動のマッチング（O-1・O-2。2026-12-17）
+
+- ユーザーの指定（1 章）: O-1 公開の部屋の一覧（参加コードを知らなくても、遊べる部屋を見つけて入れる）、O-2 自動のマッチング（ボタン 1 つで
+  だれかと遊べる）。NETWORK の下のページに置く。
+- 調べたこと（出典は 7 章）:
+  - **Unity の Lobby（Multiplayer Services 2.3.3 の中にある。追加のパッケージは要らない）**: 部屋（ロビー）を公開・非公開で作り、公開の部屋は
+    索引の付いた欄（文字 S1〜S5・数 N1〜N5）で絞って検索できる。データは 20 個まで、索引の付いた値は 128 バイトまで。プレイヤーごとの
+    回数の制限がある（検索・参加は 1 秒に 1 回、作るのは 1 分に 20 回、更新は 1 分に 60 回、生きている知らせは 30 秒に 5 回まで）。生きている
+    知らせが止まった部屋はしばらくして一覧から外れる。公式の Quick Join は「条件に合う部屋に入る。なければ（時間切れで）自分が部屋を作って
+    ホストになる」。回数の制限に当たったとき（429）の対策は「間を空けてやり直す」。
+  - **Steam のマッチメイキング**（公式の文書）: 「条件で部屋を探して入る。なければ自分が部屋を作って待つ」のがいちばん簡単な自動のマッチング。
+  - **Among Us**: 公開の部屋の一覧（マップ・人数・インポスターの数・言語・チャットの種類で絞る）。絞り込みを重ねると全部消えて「人がいない」と
+    思われる問題があった（2019 年のアップデートで直した）。→ 絞り込みは付けず、全部を並べる。
+  - **スマブラ SP のバトルアリーナ**: 部屋を公開（だれでも／フレンドだけ）で立て、一覧から形式（ルール・人数）を見て入るか、部屋の ID で入る。
+    → 一覧の札に人数・個人戦かチーム対戦か・今の段階、選んだ部屋のルールとアイテムを出す。参加コードで入る道（ONLINE MATCH）は残す。
+  - **小さい人数のゲームの経験談**（Hyper Jam の開発者・インディーのマッチメイキングの比較・itch.io の書き込み）: 人が少ないうちは、
+    スキルで分けるマッチメイカーより「すぐ遊べる部屋に人を集める」ほうが待たない。空の一覧を見ると「このゲームは死んでいる」と思って帰って
+    しまう。→ 並べ方は「待機所の部屋 → 選択中 → 試合中、同じなら人の多い順」。一覧が空なら「部屋を立てると QUICK MATCH の人が入ってくる」と
+    案内し、QUICK MATCH はなければ自分が公開の部屋を立てて待つ（待っている人どうしが集まる）。
+- 作ったもの（Net）:
+  - **公開の部屋の一覧のサービス**（`RoomDirectory.cs`）: 一覧の 1 件 `RoomListing`（ホストの名前・参加コード・版の指紋・人数・個人戦か
+    チーム対戦か・段階〈待機所・選択中・試合中〉・ルール・アイテム）。Lobby の部屋のデータとの変換 `RoomListingCodec`（版は S1、段階は S2、
+    人数は N1、チーム対戦は N2 の索引。参加コードは部屋の外からも読める公開の欄。一覧から入れるようにするためで、載せるのは公開を選んだ部屋だけ）。並べ方と QUICK MATCH で
+    入ってみる部屋の選び方 `RoomPicker`（ほかの版・満員・同じ参加コードは除く。QUICK MATCH は個人戦で 4 人そろった部屋も除く）。サービスの
+    窓口 `IRoomDirectory`（テストは偽物）と本物の `UnityLobbyDirectory`（匿名のサインインは Relay と同じ `ServiceSignIn`）。
+  - **ホストの部屋を載せておく**（`PublicRoom`）: 部屋の中身（人数・段階など）が変わったら載せ直す（2 秒に 1 回まで）、10 秒ごとに生きている
+    知らせ、公開をやめる・部屋を閉じると外す。失敗したら 2 秒から倍々に最長 30 秒あけてやり直し、知らせが 3 回続けて失敗したら部屋が消えたと
+    みなして載せ直す。ゲームを終えるときは外す求めだけを送る（届かなくても、知らせが止まった部屋はサービスが外す）。問い合わせは同時に 1 つ。
+  - **OnlineConnection**: `FindRoomsAsync`（同じ版の部屋）、`HostPublic`（参加コードの部屋を立てて公開）、`JoinRoom`（選んだ部屋の参加コードで
+    入る）、`QuickMatch`（同じ版の部屋を人の多い順に 3 つまで入ってみる。部屋の待機所の知らせが 8 秒届かなければ次へ。だめなら 1〜2.5 秒の
+    ばらばらの時間を待って探し直し〈同時に探した人どうしが別々に部屋を立てないように〉、それでもなければ公開の部屋を立てて待つ）。抜けると
+    QUICK MATCH をやめ、一覧から外し、次の部屋は非公開から。
+  - **待機所の ROOM: PRIVATE ／ PUBLIC**（ホストで参加コードの部屋だけ）: 選ぶと公開・非公開を切り替える。上の文に「公開: ROOM LIST に
+    載っています」「QUICK MATCH: 参加者を待っています」「公開: まだ一覧に載っていません（理由）」。
+- 作ったもの（画面）:
+  - NETWORK の下のページの先頭に **QUICK MATCH**（稲妻の絵）と **ROOM LIST**（札の一覧の絵）。ONLINE MATCH・REPLAY SHARE・PROFILE は後ろへ。
+  - `RoomListScreen`（`RoomListUiBuilder`。白い全面の背景）: ROOM LIST は左に部屋の札 6 枚（札の右に「3/8 個人戦 待機中」）、右に名前・
+    QUICK MATCH・HOST PUBLIC ROOM・REFRESH・BACK と、選んでいる部屋のくわしいこと（ホスト・ルール・アイテム・形式・入ったらどうなるか）。
+    6 秒ごとに読み直し（選んでいた部屋は選んだまま）。QUICK MATCH は大きな「さがしています…」と経過時間、CANCEL（探すのをやめる）と
+    見つからなかったときの RETRY。部屋に入れたら（待機所の知らせが届いたら）待機所へ引き継ぐ。入れなかったら理由を出して一覧に残る。
+  - 待機所から抜ける（LEAVE・BACK）と、QUICK MATCH・ROOM LIST から来た人は、来た NETWORK の下のページの項目へ戻る（参加コードの画面ではない）。
+- ロールバックへの影響: **B（セッションの外。部屋に入る道が増えるだけ）**。入った後は今までの参加コードの部屋と同じ（版の照合 T10-1 も
+  そのまま効く。一覧はそもそも同じ版の部屋しか出さない）。試合のメッセージとシミュレーションは変えていない。`Net` を変えたので
+  **版の指紋が変わる**。
+- 判断事項: **D-103 は【仮】で作った**（ユーザーの決定待ち）。Lobby は入っている Multiplayer Services 2.3.3 の中にあり、パッケージは足して
+  いない。部屋は今までどおり**初めは非公開**（ONLINE MATCH の HOST ONLINE で立てた部屋は一覧に出ない）。公開になるのは、ROOM LIST の
+  HOST PUBLIC ROOM・QUICK MATCH で立てた部屋と、待機所で ROOM: PUBLIC にした部屋だけ。D-16（参加コードだけ）は、公開を選んだ部屋だけ
+  変わる。LAN の部屋は一覧に出せない（参加コードがない）。
+- 仮に決めたこと【仮】: 載せ直しは 2 秒に 1 回まで、生きている知らせは 10 秒ごと、一覧の読み直しは 6 秒ごと（REFRESH は 1.5 秒あける）、
+  一覧は 25 件読んで 6 件まで出す、QUICK MATCH は 3 部屋 × 2 回・あいだに 1〜2.5 秒・1 部屋の返事を 8 秒待つ。絞り込みはなし（人が少ない
+  うちは全部並べる。Among Us の教訓）。部屋の名前はホストの名前。
+- 気をつけたこと: 一覧のサービスに問い合わせられない（プロジェクトの設定がない・つながらない）ときは理由を出し、参加コードの道は今までどおり
+  使える。QUICK MATCH の途中で CANCEL・BACK したら、届いた結果は捨てる（つないだ接続も閉じる）。ホストがゲームを終えるときも一覧から
+  外す（外す求めが届かなくても、知らせが止まった部屋はサービスが外す）。満員の部屋は一覧に出さない。
+- テスト: Unity の EditMode に `RoomDirectoryTests`（9: データの行き来・壊れた部屋を読まない・名前とコードを整える・並べ方・QUICK MATCH の
+  選び方・載せる／載せ直しは 2 秒に 1 回／10 秒ごとの知らせ／外す・失敗したら間を空けてやり直し 3 回続けて失敗したら載せ直す・やり直しを
+  待つ間でも外す・ゲームを終えるときに外す・載せる途中でやめたら載った後に外す）。PlayMode に `RoomListFlowTests`（3: QUICK MATCH が人の多い
+  部屋から入ってみて、探し直し、なければ公開の部屋を立てて待機所へ・ROOM: PUBLIC で外す／載せ直す・抜けたら外す／ROOM LIST の空の案内・
+  並べ方・選んだ部屋のコードで入る・断られた理由／HOST PUBLIC ROOM で載せる・待機所の LEAVE で ROOM LIST へ戻って外す）。一覧のサービスと
+  Relay は偽物（本物の Lobby にはクラウドから問い合わせていない）。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 76/76（`RoomDirectoryTests` 9 件〈データの往復・壊れた部屋を捨てる・並べ方・満員を飛ばす・載せ直しの間引きと生きている知らせ・失敗の後の待ちと載せ直し・待っている間に外す・閉じる・載せている途中で閉じる〉と、`NetMessagesTests`・`OnlineSessionTests`・`RelaySessionTests`・`TransportLinkTests`）、PlayMode 34/34（`RoomListFlowTests` 3 件〈QUICK MATCH が人の多い部屋から試して公開の部屋を立てる・ROOM LIST の空の説明と並びと失敗の知らせ・公開の部屋を立てて待機所から ROOM LIST へ戻る〉と、`OnlineCodeTests`・`NetworkFlowTests`・`ReplayShareFlowTests`・`CareerFlowTests`・`MenuMotionTests`・`GameFlowTests`・`TutorialFlowTests`・`SandboxOnlineSmokeTests`）。テストで、ROOM LIST から入った待機所の LEAVE が参加コードの画面へ戻っていたのを見つけて直した（来た項目へ戻る）。Core は変えていない。⚠️ 本物の Lobby と 2 台以上の PC での確認・画面の見た目はユーザー待ち（8.24）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1581,6 +1643,23 @@ flowchart TD
 - [What happens when I leave or get disconnected from a Competitive Match in Rocket League?（Epic Games のヘルプ）](https://www.epicgames.com/help/c-202300000001622/c-202300000001682/what-happens-when-i-leave-or-get-disconnected-from-a-competitive-match-in-rocket-league-a202300000010289)
 - [Please extend rejoin time（Overwatch の掲示板）](https://us.forums.blizzard.com/en/overwatch/t/please-extend-rejoin-time/1007231)
 - [Rejoin match function not working（Overwatch の掲示板）](https://us.forums.blizzard.com/en/overwatch/t/rejoin-match-function-not-working/400447)
+
+- [Rate limits（Unity Multiplayer Services）](https://docs.unity.com/en-us/mps-sdk/rate-limits)
+- [Quick join（Unity Lobby）](https://docs.unity.com/en-us/lobby/quick-join)
+- [Matchmake with Lobby（Unity Multiplayer Services）](https://docs.unity.com/en-us/mps-sdk/matchmake-lobby)
+- [Join a session（Unity Multiplayer Services）](https://docs.unity.com/en-us/mps-sdk/join-session)
+- [Session states（Unity Multiplayer Services）](https://docs.unity.com/en-us/mps-sdk/session-states)
+- [Lobby data and player data（Unity Lobby）](https://docs.unity.com/en-us/lobby/lobby-data-and-player-data)
+- [Why do I get a Rate Limited error when using the Multiplayer Services package?（Unity のサポート）](https://support.unity.com/hc/en-us/articles/44211431350292-Why-do-I-get-a-Rate-Limited-error-when-using-the-Multiplayer-Services-package)
+- [Steam Matchmaking & Lobbies（Steamworks の文書）](https://partner.steamgames.com/doc/features/multiplayer/matchmaking)
+- [Matchmaker vs server browser for indie games（Supercraft）](https://crux.supercraft.host/blog/matchmaker-vs-server-browser-indie-games/)
+- [How indie developer Bit Dragon tackled cross-platform play in Hyper Jam（Unreal Engine の技術ブログ）](https://www.unrealengine.com/en-US/tech-blog/how-indie-developer-bit-dragon-tackled-cross-platform-play-in-hyper-jam)
+- [Finding lobbies and friends（Among Us のガイド、ludo.guide）](https://www.ludo.guide/guide/among-us/community-social-aspects/9-1-finding-lobbies-friends)
+- [First 2019 update（Innersloth。Among Us の公開の部屋の絞り込み）](https://innersloth.com/first-2019-update)
+- [Battle Arena（Super Smash Bros. Wiki）](https://supersmashbros.fandom.com/wiki/Battle_Arena)
+- [スマブラ SP のバトルアリーナ（Nintendo のサポート）](https://en-americas-support.nintendo.com/app/answers/detail/a_id/42835/p/897/c/950)
+- [itch.io の書き込み（空の一覧と人の少ないマルチプレイヤー）](https://itch.io/post/8439820)
+- BossRoom（Unity のサンプル）の `LobbyServiceFacade`（生きている知らせの間隔と回数の制限の扱い）
 
 ## 8. 確認の手順
 
@@ -1912,4 +1991,27 @@ flowchart TD
 5. 戻る途中に試合が終わった（ホストが BACK ROOM で待機所へ戻った）ときに、戻る人が待機所に入るか、「試合が終わっていたので戻れません
    でした」になるか（止まったままにならないか）。
 6. 戻った人の試合の記録（REPLAYS の RECENT）が、抜けていた間も含めて最後まで再生できるか。
+
+### 8.24 部屋の一覧と自動のマッチング（T10-24）
+
+前もって: Unity のダッシュボードで、このプロジェクトの Lobby が有効になっていること（参加コードの Relay と同じプロジェクト）。2 台以上の PC
+（同じ版）を使う。
+
+1. メインメニューの NETWORK で、下のページの先頭に QUICK MATCH（稲妻の絵）と ROOM LIST（札の一覧の絵）が出るか。選んだときの絵の動き
+   （稲妻の火花・札が順に右へ出る）が変でないか。
+2. PC 1 で ROOM LIST を開く。部屋がなければ「今は公開の部屋がありません。HOST PUBLIC ROOM で部屋を立てると……」の案内が出るか。HOST PUBLIC
+   ROOM で待機所に入り、上の文に「公開: ROOM LIST に載っています」、項目に ROOM: PUBLIC が出るか。
+3. PC 2 で ROOM LIST を開くと、PC 1 の部屋がホストの名前で出て、札の右に「1/8 個人戦 待機中」、右にルール・アイテムが出るか（6 秒ほどで
+   出なければ REFRESH）。選んで決定すると PC 1 の部屋の待機所に入るか。PC 1 の一覧の札の人数が 2/8 に変わるか（PC 3 があれば、その一覧で）。
+4. PC 1 の待機所で ROOM: PUBLIC を選んで PRIVATE にすると、PC 2（いったん抜けて ROOM LIST）の一覧から 10 秒ほどで消えるか。PUBLIC に戻すと
+   また出るか。ONLINE MATCH の HOST ONLINE で立てた部屋は、初めは一覧に出ないか。
+5. PC 1 が待機所から抜ける（LEAVE）と、来た ROOM LIST の項目に戻り、PC 2 の一覧から部屋が消えるか。PC 1 がゲームごと閉じたときも、1 分
+   ほどで一覧から消えるか。
+6. QUICK MATCH: PC 1 で QUICK MATCH を選ぶと「さがしています…」の後、部屋がなければ公開の部屋を立てて待機所に入り「QUICK MATCH: 参加者を
+   待っています」が出るか。PC 2 で QUICK MATCH を選ぶと、PC 1 の部屋に自動で入るか。2 台で同時に QUICK MATCH を押したとき、別々の部屋に
+   分かれずに 1 つの部屋に集まるか（何回か試す。分かれることがあれば教えてください）。探している間の CANCEL でやめられるか。
+7. 試合中の部屋は「試合中」として一覧に出て、入ると今の試合が終わるまで待機所で待つか（途中からの入室と同じ）。個人戦で 4 人そろった部屋に
+   QUICK MATCH の人が入ってこないか。
+8. ネットワークが切れている・Lobby が有効でないときに、一覧と QUICK MATCH が理由を出して止まり、ONLINE MATCH の参加コードは今までどおり
+   使えるか。
 

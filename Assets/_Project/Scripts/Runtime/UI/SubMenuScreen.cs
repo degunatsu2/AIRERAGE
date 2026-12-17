@@ -28,6 +28,12 @@ namespace Airerage.Runtime.UI
         /// <summary>NETWORK の下: 参加コード・LAN の接続の画面（今のネットワーク対戦のメニュー）。</summary>
         public const string OnlineMatch = "ONLINE_MATCH";
 
+        /// <summary>NETWORK の下: 自動のマッチング（空いている公開の部屋に入り、なければ公開の部屋を立てる。docs/23 T10-24。O-2）。</summary>
+        public const string QuickMatch = "QUICK_MATCH";
+
+        /// <summary>NETWORK の下: 公開の部屋の一覧（選んで入る・公開の部屋を立てる。docs/23 T10-24。O-1）。</summary>
+        public const string RoomList = "ROOM_LIST";
+
         /// <summary>NETWORK の下: リプレイの共有（共有コードで友だちと送り合う。docs/23 T10-12）。</summary>
         public const string ReplayShare = "REPLAY_SHARE";
 

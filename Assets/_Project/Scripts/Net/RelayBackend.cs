@@ -58,7 +58,16 @@ namespace Airerage.Net
             return allocation.ToRelayServerData(ConnectionType);
         }
 
-        private static async Task SignInAsync()
+        private static Task SignInAsync()
+        {
+            return ServiceSignIn.EnsureAsync();
+        }
+    }
+
+    /// <summary>Unity Gaming Services の初期化と匿名のサインイン（Relay と部屋の一覧で共通。済んでいれば何もしない）。</summary>
+    public static class ServiceSignIn
+    {
+        public static async Task EnsureAsync()
         {
             if (UnityServices.State != ServicesInitializationState.Initialized)
             {

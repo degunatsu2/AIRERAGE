@@ -96,6 +96,8 @@ namespace Airerage.Net
         [SerializeField] private MenuOption _dropPool;
         [Tooltip("アイテムを選ぶ画面（メニューの画面のものを使う）")]
         [SerializeField] private ItemSelectScreen _itemSelect;
+        [Tooltip("ホスト: 部屋を公開の一覧に載せるか（ROOM: PRIVATE ／ PUBLIC。参加コードの部屋だけ。docs/23 T10-24）")]
+        [SerializeField] private MenuOption _visibility;
         [SerializeField] private MenuOption _copyCode;
         [SerializeField] private MenuOption _leave;
         [SerializeField] private Text _waitingMessage;
@@ -182,8 +184,17 @@ namespace Airerage.Net
         public MenuOption JoinOnlineButton => _joinOnline;
         public MenuOption CopyCodeButton => _copyCode;
 
+        /// <summary>待機所の ROOM: PRIVATE ／ PUBLIC（docs/23 T10-24。テスト用）。</summary>
+        public MenuOption VisibilityButton => _visibility;
+
+        /// <summary>抜けたときに戻る NETWORK の下のページの項目（docs/23 T10-24）。</summary>
+        public string ReturnKey { get; set; } = SubMenuScreen.OnlineMatch;
+
         /// <summary>接続の画面の BACK（テスト用）。</summary>
         public MenuOption BackButton => _back;
+
+        /// <summary>待機所の LEAVE（テスト用）。</summary>
+        public MenuOption LeaveButton => _leave;
         public InputField CodeField => _code;
 
         /// <summary>今の接続の画面の文（テスト用）。</summary>
@@ -296,6 +307,16 @@ namespace Airerage.Net
                     _copiedCode = Session.JoinCode;
                 }
             });
+            if (_visibility != null)
+            {
+                _visibility.Clicked.AddListener(() =>
+                {
+                    if (Connection != null && Session != null && Session.IsHost && Session.JoinCode.Length > 0)
+                    {
+                        Connection.PublicRoomWanted = !Connection.PublicRoomWanted;
+                    }
+                });
+            }
             _leave.Clicked.AddListener(Leave);
             _team.Clicked.AddListener(() =>
             {
@@ -406,7 +427,11 @@ namespace Airerage.Net
         // 待機所の右の列の項目（上からの順）。
         private MenuOption[] WaitingOptions()
         {
-            return new[] { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _rules, _timeLimit, _copyCode, _leave };
+            if (_visibility == null)
+            {
+                return new[] { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _rules, _timeLimit, _copyCode, _leave };
+            }
+            return new[] { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _rules, _timeLimit, _visibility, _copyCode, _leave };
         }
 
         // アイテムの項目と、アイテムを選ぶ画面の操作をつなぐ（docs/20_item_plan.md）。
@@ -626,6 +651,13 @@ namespace Airerage.Net
         private void Leave()
         {
             _lastStatus = string.Empty;
+            if (ReturnKey != SubMenuScreen.OnlineMatch)
+            {
+                // QUICK MATCH・ROOM LIST から来た人は、接続の画面（参加コード・LAN）でなく、来た NETWORK の下のページの項目へ戻る
+                // （docs/23 T10-24）。
+                Close();
+                return;
+            }
             Connection?.Leave();
         }
 
@@ -951,6 +983,8 @@ namespace Airerage.Net
             // 試合のルール（docs/23 6.5）: だれでも見える（決めるのはホスト）。
             _rules.gameObject.SetActive(waiting);
             _copyCode.gameObject.SetActive(session.JoinCode.Length > 0);
+            // 公開の一覧に載せるか（ホストの参加コードの部屋だけ。docs/23 T10-24）。
+            _visibility?.gameObject.SetActive(session.IsHost && session.JoinCode.Length > 0);
             // 出ている項目だけを上から詰めて並べる（項目の位置は MenuOption が覚えているので、作り直さずに y だけ変える）。項目が多いときは、
             // 下の文に重ならないように、項目を低くして詰める（アイテムの項目を足して、最大 13。2026-11-05）。
             int shown = 0;
@@ -1238,6 +1272,11 @@ namespace Airerage.Net
                     : Loc.T($"CONNECTED AS {session.LocalPlayer + 1}P.   JOIN CODE: {session.JoinCode}",
                         $"{session.LocalPlayer + 1}P として参加中　参加コード: {session.JoinCode}");
                 _copyCode.SetLabel(_copiedCode == session.JoinCode ? "CODE COPIED!" : "COPY JOIN CODE");
+                if (session.IsHost && Connection != null)
+                {
+                    _waitingInfo.text += PublicRoomNote(Connection);
+                    _visibility?.SetLabel(Connection.PublicRoomWanted ? "ROOM: PUBLIC" : "ROOM: PRIVATE");
+                }
             }
             else
             {
@@ -1248,6 +1287,26 @@ namespace Airerage.Net
             }
             _waitingMessage.text = ComposeWaitingMessage(session, teamMode, waiting, running, players, out bool problem);
             _waitingMessage.color = problem ? ProblemOnWhite : Ink;
+        }
+
+        // 公開の部屋の様子（待機所の上の行の後ろ。docs/23 T10-24）。
+        private static string PublicRoomNote(OnlineConnection connection)
+        {
+            if (!connection.PublicRoomWanted)
+            {
+                return string.Empty;
+            }
+            if (connection.PublicRoomProblem.Length > 0 && !connection.PublicRoomListed)
+            {
+                return Loc.T($"   PUBLIC: NOT LISTED YET ({connection.PublicRoomProblem})", $"　公開: まだ一覧に載っていません（{connection.PublicRoomProblem}）");
+            }
+            if (!connection.PublicRoomListed)
+            {
+                return Loc.T("   PUBLIC: LISTING...", "　公開: 一覧に載せています……");
+            }
+            return connection.QuickMatchHost
+                ? Loc.T("   QUICK MATCH: WAITING FOR PLAYERS", "　QUICK MATCH: 参加者を待っています")
+                : Loc.T("   PUBLIC: LISTED IN ROOM LIST", "　公開: ROOM LIST に載っています");
         }
 
         // アイテムの項目の文字と、ホストだけが選べる項目（ほかの人は見るだけ）。

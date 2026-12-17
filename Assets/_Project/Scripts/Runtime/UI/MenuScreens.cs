@@ -69,6 +69,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MonoBehaviour _replayShare;
         [Tooltip("自分の戦績の画面（docs/23 T10-15。NETWORK の下の PROFILE。なくてもよい）")]
         [SerializeField] private ProfileScreen _profile;
+        [Tooltip("公開の部屋の一覧と QUICK MATCH の画面（IRoomListMenu。docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST。なくてもよい）")]
+        [SerializeField] private MonoBehaviour _roomList;
 
         private GameFlow _flow;
         private IDisposable _anyButton;
@@ -210,6 +212,11 @@ namespace Airerage.Runtime.UI
             {
                 // 戦績（docs/23 T10-15）から戻る → NETWORK の下のページ。
                 _profile.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, SubMenuScreen.Profile));
+            }
+            if (RoomList != null)
+            {
+                // 部屋の一覧・QUICK MATCH（docs/23 T10-24）から戻る → NETWORK の下のページのその項目。
+                RoomList.BackRequested += key => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, key));
             }
             if (ReplayShare != null)
             {
@@ -643,6 +650,15 @@ namespace Airerage.Runtime.UI
                 case SubMenuScreen.OnlineMatch:
                     OpenOnline(_networkMenu.Option(key));
                     break;
+                case SubMenuScreen.QuickMatch when RoomList != null:
+                case SubMenuScreen.RoomList when RoomList != null:
+                    Go(TransitionKind.Gust, 1, _networkMenu.Option(key), () =>
+                    {
+                        HideAll();
+                        _flow?.MarkTitlePassed();
+                        RoomList.Open(key == SubMenuScreen.QuickMatch);
+                    });
+                    break;
                 case SubMenuScreen.ReplayShare when ReplayShare != null:
                     Go(TransitionKind.Gust, 1, _networkMenu.Option(key), () =>
                     {
@@ -693,6 +709,7 @@ namespace Airerage.Runtime.UI
                 Go(TransitionKind.Gust, 1, origin, () =>
                 {
                     HideAll();
+                    Online.ReturnKey = SubMenuScreen.OnlineMatch;
                     Online.Open();
                 });
             }
@@ -759,6 +776,9 @@ namespace Airerage.Runtime.UI
         /// <summary>リプレイの共有の画面（なければ null。docs/23 T10-12）。</summary>
         public IReplayShareMenu ReplayShare => _replayShare as IReplayShareMenu;
 
+        /// <summary>公開の部屋の一覧と QUICK MATCH の画面（なければ null。docs/23 T10-24）。</summary>
+        public IRoomListMenu RoomList => _roomList as IRoomListMenu;
+
         /// <summary>
         /// ネットワーク対戦のメニューから、メインメニューの NETWORK へ戻る。ほかの画面から戻るときと同じ逆向きの風で切り替える（hideOnline は
         /// 入れ替えの瞬間にネットワーク対戦の画面を隠す処理。切り替えの前に隠すと、出ていく画面の写しが作れない。2026-11-08 の指摘）。
@@ -770,8 +790,12 @@ namespace Airerage.Runtime.UI
                 hideOnline?.Invoke();
                 if (UsesPage(_networkMenu))
                 {
-                    // NETWORK の下のページから来たので、そのページの ONLINE MATCH へ戻る（docs/23 T10-2）。
-                    ShowPage(_networkMenu, SubMenuScreen.OnlineMatch);
+                    // NETWORK の下のページから来たので、そのページの入ってきた項目（ONLINE MATCH・QUICK MATCH・ROOM LIST）へ戻る
+                    // （docs/23 T10-2・T10-24）。
+                    string key = Online != null && !string.IsNullOrEmpty(Online.ReturnKey) && _networkMenu.Has(Online.ReturnKey)
+                        ? Online.ReturnKey
+                        : SubMenuScreen.OnlineMatch;
+                    ShowPage(_networkMenu, key);
                 }
                 else
                 {
@@ -904,6 +928,10 @@ namespace Airerage.Runtime.UI
             if (ReplayShare != null && ReplayShare.IsShowing)
             {
                 ReplayShare.Close();
+            }
+            if (RoomList != null && RoomList.IsShowing)
+            {
+                RoomList.Close();
             }
             if (_itemSelect != null && _itemsFromOptions)
             {
