@@ -8,6 +8,7 @@ using Airerage.Runtime.DebugTools;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.Tutorial;
 using Airerage.Runtime.UI;
 using Unity.Cinemachine;
 using UnityEditor;
@@ -34,6 +35,8 @@ namespace Airerage.Editor
     /// - Match_Online: ネットワーク対戦の試合の仕組み（App の接続を使う OnlineRunner、結果の項目。T6-7、T6-8）。ステージのシーンに重ねる。
     /// - Match_Replay: リプレイの再生の仕組み（ReplayRunner、8 人分の表示、ステージ全体か 1 人を追うカメラ、HUD、タイムラインの表示、
     ///   一時停止、結果の項目。docs/23 T10-10）。ステージのシーンに重ねる。
+    /// - Match_Tutorial: チュートリアルの仕組み（トレーニングと同じ実行で STANDARD・的 1 体・アイテムなし、TutorialDirector、一時停止。
+    ///   docs/23 T10-19）。最初のステージ（ATHLETIC）に重ねる。
     /// ステージの設定（StageDefinition）と一覧（StageCatalog）も作る。
     /// </summary>
     public static class FlowSceneBuilder
@@ -45,6 +48,7 @@ namespace Airerage.Editor
         public const string LocalScenePath = "Assets/_Project/Scenes/Modes/Match_Local.unity";
         public const string OnlineMatchScenePath = "Assets/_Project/Scenes/Modes/Match_Online.unity";
         public const string ReplayScenePath = "Assets/_Project/Scenes/Modes/Match_Replay.unity";
+        public const string TutorialScenePath = "Assets/_Project/Scenes/Modes/Match_Tutorial.unity";
         public const string StageFolder = "Assets/_Project/Data/Stages";
         public const string AthleticStageAssetPath = StageFolder + "/Athletic.asset";
         public const string StageCatalogPath = StageFolder + "/StageCatalog.asset";
@@ -64,7 +68,7 @@ namespace Airerage.Editor
             {
                 order.Add(StageSceneBuilder.ScenePathOf(layout));
             }
-            order.AddRange(new[] { TrainingScenePath, LocalScenePath, OnlineMatchScenePath, ReplayScenePath });
+            order.AddRange(new[] { TrainingScenePath, LocalScenePath, OnlineMatchScenePath, ReplayScenePath, TutorialScenePath });
             return order.ToArray();
         }
 
@@ -73,7 +77,7 @@ namespace Airerage.Editor
         [MenuItem("Airerage/ゲームの流れのシーンを作り直す")]
         private static void BuildFromMenu()
         {
-            if (!EditorUtility.DisplayDialog("ゲームの流れ", "App・Menu・ステージ・Match_Training・Match_Local・Match_Online・Match_Replay を作り直します。シーンを手で編集した内容は消えます。",
+            if (!EditorUtility.DisplayDialog("ゲームの流れ", "App・Menu・ステージ・Match_Training・Match_Local・Match_Online・Match_Replay・Match_Tutorial を作り直します。シーンを手で編集した内容は消えます。",
                     "作り直す", "やめる"))
             {
                 return;
@@ -96,10 +100,11 @@ namespace Airerage.Editor
             BuildLocal();
             BuildOnlineMatch();
             BuildReplay();
+            BuildTutorial();
             BuildMenu();
             BuildApp();
             ArrangeBuildSettings();
-            Debug.Log("FlowSceneBuilder: App、Menu、ステージ、Match_Training、Match_Local、Match_Online、Match_Replay を作った");
+            Debug.Log("FlowSceneBuilder: App、Menu、ステージ、Match_Training、Match_Local、Match_Online、Match_Replay、Match_Tutorial を作った");
         }
 
         /// <summary>メニューのシーン（Menu）だけを作り直す（メニューの画面を直したときの近道。ステージと試合のシーンは作らない。docs/23）。</summary>
@@ -110,7 +115,7 @@ namespace Airerage.Editor
         }
 
         /// <summary>
-        /// 試合のシーン（Match_Training・Match_Local・Match_Online・Match_Replay）とメニュー（Menu）だけを作り直す（一時停止と結果の画面・
+        /// 試合のシーン（Match_Training・Match_Local・Match_Online・Match_Replay・Match_Tutorial）とメニュー（Menu）だけを作り直す（一時停止と結果の画面・
         /// 試合の表示を直したときの近道。ステージは作らない。docs/23）。ビルドの設定の順も整える。
         /// </summary>
         public static void BuildMatchesAndMenu()
@@ -120,9 +125,10 @@ namespace Airerage.Editor
             BuildLocal();
             BuildOnlineMatch();
             BuildReplay();
+            BuildTutorial();
             BuildMenu();
             ArrangeBuildSettings();
-            Debug.Log("FlowSceneBuilder: Match_Training、Match_Local、Match_Online、Match_Replay、Menu を作った");
+            Debug.Log("FlowSceneBuilder: Match_Training、Match_Local、Match_Online、Match_Replay、Match_Tutorial、Menu を作った");
         }
 
         private static void BuildAthleticStage()
@@ -207,6 +213,62 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
             MenuUiBuilder.CreatePauseMenu(runner, inputActions);
             Save(scene, TrainingScenePath);
+        }
+
+        // チュートリアルの仕組み（A-1。docs/23 T10-19）: トレーニングと同じ実行（SimulationRunner）を、前に選んだキャラクターを使わない設定で置く
+        // （STANDARD・アイテムなし・時間の制限なし・決まった乱数の種）。的は 1 体（ステージの 2 番目の出現位置 (5, 1)）。デバッグ表示・練習場の機能・
+        // 告知（タイマーの右。チュートリアルの札と重なる）は置かない。
+        private static void BuildTutorial()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Object.DestroyImmediate(Object.FindFirstObjectByType<Light>().gameObject);
+
+            var character = SandboxWireSceneBuilder.LoadOrCreateCharacterConfig();
+            InputActionAsset inputActions = LoadInputActions();
+            Material characterMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Character", new Color(0.95f, 0.55f, 0.2f));
+            Material wireMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
+            Material attachedAnchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
+            Material dummyMaterial = SandboxWireSceneBuilder.LoadDummyMaterial();
+
+            CharacterView characterView = SandboxWireSceneBuilder.CreateCharacterView("Character", characterMaterial, Vector3.zero);
+            var dummyViews = new Object[] { SandboxWireSceneBuilder.CreateCharacterView("Dummy1", dummyMaterial, Vector3.zero) };
+            WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null, wireMaterial, attachedAnchorMaterial);
+            SandboxWireSceneBuilder.CreateFollowCamera(characterView.transform, inputActions);
+            AimIndicatorView aimIndicator = SandboxWireSceneBuilder.CreateAimIndicator();
+            Camera camera = Object.FindFirstObjectByType<Camera>();
+            EnablePostProcessing(camera);
+
+            var runner = new GameObject("Simulation").AddComponent<SimulationRunner>();
+            SandboxWireSceneBuilder.SetReference(runner, "_character", character);
+            SandboxWireSceneBuilder.SetReference(runner, "_roster", SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(character));
+            SandboxWireSceneBuilder.SetBool(runner, "_rememberCharacter", false);
+            SandboxWireSceneBuilder.SetReference(runner, "_inputActions", inputActions);
+            SandboxWireSceneBuilder.SetReference(runner, "_characterView", characterView);
+            SandboxWireSceneBuilder.SetReference(runner, "_wireView", wireView);
+            SandboxWireSceneBuilder.SetReference(runner, "_aimIndicator", aimIndicator);
+            SandboxWireSceneBuilder.SetReference(runner, "_camera", camera);
+            SandboxWireSceneBuilder.SetReferenceArray(runner, "_dummyViews", dummyViews);
+
+            SandboxWireSceneBuilder.CreateMissIndicator(runner, camera);
+            GameAudio audio = SandboxWireSceneBuilder.CreateAudio(runner);
+            SandboxWireSceneBuilder.CreateComboHud(runner);
+            SandboxWireSceneBuilder.CreateSkillHud(runner, audio);
+            SandboxWireSceneBuilder.CreateMatchHud(runner, audio);
+            EdgeGuideLayer guides = SandboxWireSceneBuilder.CreateEdgeGuides();
+            SandboxWireSceneBuilder.CreateCoinViews(runner, guides);
+            SandboxWireSceneBuilder.CreateBankView(runner, audio, guides);
+            CreateSurfaceImpacts(runner, camera, audio);
+            SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
+            SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
+
+            var director = new GameObject("Tutorial").AddComponent<TutorialDirector>();
+            SandboxWireSceneBuilder.SetReference(director, "_runner", runner);
+            SandboxWireSceneBuilder.SetReference(director, "_inputActions", inputActions);
+            SandboxWireSceneBuilder.SetReference(director, "_audio", audio);
+            SandboxWireSceneBuilder.SetReference(director, "_guides", guides);
+            SandboxWireSceneBuilder.SetReference(director, "_lineMaterial", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"));
+            MenuUiBuilder.CreatePauseMenu(runner, inputActions);
+            Save(scene, TutorialScenePath);
         }
 
         // 練習場の機能（A-3。docs/23 T10-18）: 位置の保存と呼び出し・ダミーの行動の録画と再生・吹っ飛びの予測線・当たり判定（TrainingOverlay）。
@@ -649,6 +711,9 @@ namespace Airerage.Editor
 
         private static readonly SubMenuEntry[] SingleEntries =
         {
+            new SubMenuEntry(SubMenuScreen.Tutorial, "TUTORIAL", MenuIcon.Shape.Flag, "FIRST FLIGHT", "はじめての空中戦",
+                "Learn the basics one at a time: move, wire, attack, guard, skills, coins and the bank. About 3 minutes.",
+                "移動・ワイヤー・攻撃・ガード・技・コイン・拠点を1つずつ覚える。約3分。"),
             new SubMenuEntry(SubMenuScreen.VsCpu, "VS CPU", MenuIcon.Shape.Robot, "VS 3 CPUs", "CPU3体と対戦",
                 "Battle 3 CPUs. Four difficulty levels.", "CPU3体と対戦する。強さは4段階。"),
             new SubMenuEntry(SubMenuScreen.TimeAttack, "TIME ATTACK", MenuIcon.Shape.Stopwatch, "BEAT THE CLOCK", "全コイン回収",

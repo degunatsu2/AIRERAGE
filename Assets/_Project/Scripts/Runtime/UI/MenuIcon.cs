@@ -36,6 +36,9 @@ namespace Airerage.Runtime.UI
 
             /// <summary>共有の印（3 つの点を線でつなぐ。NETWORK の下の REPLAY SHARE。docs/23 T10-12）。</summary>
             Share,
+
+            /// <summary>はためく旗（SINGLE の下の TUTORIAL。docs/23 T10-19）。</summary>
+            Flag,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -286,6 +289,32 @@ namespace Airerage.Runtime.UI
                     float pulse = _selected ? 1f + 0.12f * Mathf.Sin(t * 6f) : 1f;
                     Quad(vh, P(new Vector2(-3f, -3.6f) * pulse), P(new Vector2(-3f, 3.6f) * pulse), P(new Vector2(4.2f, 0f) * pulse),
                         P(new Vector2(4.2f, 0f) * pulse));
+                    break;
+                }
+                case Shape.Flag:
+                {
+                    // 旗竿と、はためく三角の旗（最初の一歩の印）。選ぶと旗が波打ち、竿の先の玉が光る。
+                    var foot = new Vector2(-8f, -11f);
+                    var top = new Vector2(-8f, 11f);
+                    Line(vh, foot, top, w);
+                    Disc(vh, top + new Vector2(0f, 1.2f), _selected ? 2.2f : 1.6f, 12);
+                    Line(vh, foot + new Vector2(-4f, 0f), foot + new Vector2(4f, 0f), w);
+                    const int folds = 6;
+                    float wave = _selected ? t * 6f : 0f;
+                    Vector2 prevTop = new Vector2(-8f, 10f);
+                    Vector2 prevBottom = new Vector2(-8f, 0f);
+                    for (int i = 1; i <= folds; i++)
+                    {
+                        float u = (float)i / folds;
+                        float x = -8f + 18f * u;
+                        float sway = Mathf.Sin(wave - u * 3.2f) * 1.6f * u;
+                        float half = 5f * (1f - u);
+                        var nowTop = new Vector2(x, 5f + half + sway);
+                        var nowBottom = new Vector2(x, 5f - half + sway);
+                        Quad(vh, P(prevBottom), P(prevTop), P(nowTop), P(nowBottom));
+                        prevTop = nowTop;
+                        prevBottom = nowBottom;
+                    }
                     break;
                 }
                 case Shape.Share:

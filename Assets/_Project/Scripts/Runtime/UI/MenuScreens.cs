@@ -172,7 +172,7 @@ namespace Airerage.Runtime.UI
             {
                 if (UsesPage(_singleMenu))
                 {
-                    Go(TransitionKind.Gust, 1, _single, () => ShowPage(_singleMenu, null));
+                    Go(TransitionKind.Gust, 1, _single, () => ShowPage(_singleMenu, SingleFocus()));
                 }
                 else
                 {
@@ -433,6 +433,7 @@ namespace Airerage.Runtime.UI
             }
             bool selectReturn = _flow != null && _flow.ConsumeLocalSelectReturn();
             bool replaysReturn = _flow != null && _flow.ConsumeReplaysReturn();
+            bool tutorialReturn = _flow != null && _flow.ConsumeTutorialReturn();
             if (Online != null && Online.IsConnected)
             {
                 // つながったまま試合から戻った（ネットワーク対戦のメニューが、今の段階の画面を出す）。
@@ -446,6 +447,12 @@ namespace Airerage.Runtime.UI
                 _flow.MarkTitlePassed();
                 HideAll();
                 _replays.Show(_flow.ReplayPath);
+            }
+            else if (tutorialReturn && UsesPage(_singleMenu))
+            {
+                // チュートリアルから戻った: SINGLE の下のページへ（終えていれば VS CPU、まだなら TUTORIAL を選んで。docs/23 T10-19）。
+                _flow.MarkTitlePassed();
+                ShowPage(_singleMenu, SingleFocus());
             }
             else if (selectReturn && _flow.LocalTimeAttack)
             {
@@ -586,11 +593,28 @@ namespace Airerage.Runtime.UI
             page.Show(focus);
         }
 
+        // SINGLE の下のページを開いたときに選んでおく項目: チュートリアルをまだ終えていなければ TUTORIAL、終えていれば VS CPU（docs/23 T10-19）。
+        private string SingleFocus()
+        {
+            if (_singleMenu == null)
+            {
+                return null;
+            }
+            if (!Airerage.Runtime.Tutorial.TutorialRecord.Completed && _singleMenu.Has(SubMenuScreen.Tutorial))
+            {
+                return SubMenuScreen.Tutorial;
+            }
+            return _singleMenu.Has(SubMenuScreen.VsCpu) ? SubMenuScreen.VsCpu : null;
+        }
+
         // SINGLE の下のページの項目を決めた。
         private void ChooseSingle(string key)
         {
             switch (key)
             {
+                case SubMenuScreen.Tutorial:
+                    Run(flow => flow.StartTutorial());
+                    break;
                 case SubMenuScreen.VsCpu:
                     StartVsCpu(_singleMenu.Option(key));
                     break;

@@ -40,7 +40,10 @@ namespace Airerage.Runtime.UI
         private readonly List<Behaviour> _hiddenHuds = new List<Behaviour>();
 
         // 開いている間に止める表示の名前空間（OnGUI で描く試合の表示と、トレーニングの表示）。
-        private static readonly string[] HudNamespaces = { "Airerage.Runtime.Presentation", "Airerage.Runtime.DebugTools" };
+        private static readonly string[] HudNamespaces =
+        {
+            "Airerage.Runtime.Presentation", "Airerage.Runtime.DebugTools", "Airerage.Runtime.Tutorial",
+        };
 
         /// <summary>開いている間に止めている表示の数（テスト用）。</summary>
         public int HiddenHudCount => _hiddenHuds.Count;

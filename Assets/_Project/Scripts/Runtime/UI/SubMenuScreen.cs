@@ -16,6 +16,9 @@ namespace Airerage.Runtime.UI
         /// <summary>SINGLE の下: CPU と対戦（今のシングルモード）。</summary>
         public const string VsCpu = "VS_CPU";
 
+        /// <summary>SINGLE の下: チュートリアル（ATHLETIC で移動・ワイヤー・攻撃・ガード・技・コイン・拠点を 1 つずつ。docs/23 T10-19）。</summary>
+        public const string Tutorial = "TUTORIAL";
+
         /// <summary>SINGLE の下: タイムアタック（1 人でステージのコインを全部集めるまでの時間。docs/23 T10-8）。</summary>
         public const string TimeAttack = "TIME_ATTACK";
 

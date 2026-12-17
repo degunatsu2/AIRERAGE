@@ -1034,6 +1034,69 @@ flowchart TD
   動いて自分は止まり、再生で向きに合わせて同じ向きか反転して動く／`Mirror` は横の向きだけを反転し、2 回で元に戻る）。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: PlayMode の `TrainingToolsTests`（6 件）と、トレーニング・カメラ・流れのテスト（`DebugToolsTests`・`GameFlowTests`・`PauseMenuTests`・`SingleModeTests`・`ReplayViewerTests`）がすべて成功。シーンの作り直しも成功（Match_Training に `TrainingTools` と `TrainingOverlay`）。初めの実行で、録画の後にダミーがまだ滑っている間に再生を始めて反転の向きを取り違えるテストの待ち方の誤りが見つかり、止まるまで待つように直した。⚠️ 未検証: 左下の一覧・線の見た目・ゲームパッドの SELECT の操作（画面がないので見られない）。手順は 8.18。
 
+### 6.19 T10-19 チュートリアル（A-1。2026-12-17）
+
+- 調べたこと（出典は 7 章）:
+  - **スーパーマリオブラザーズの 1-1**（宮本茂さんの解説。Game Developer・SoraNews24・BGR）: 文の説明を使わず、安全な場所で 1 つの
+    ことをやらせてから、少しずつ組み合わせる。最初の敵とブロックの置き方で「やってみたら分かる」ようにしている。→ 1 つの手順に 1 つの
+    こと。文は 1 行、場所は光る輪と動く「›」で見せる。
+  - **Titanfall 2 の Pilot's Gauntlet**（Titanfall Wiki・StrategyWiki・Prima Games・Game Developer と PC Gamer のインタビュー・VICE）:
+    壁走り・二段ジャンプ・スライドを、1 つずつ短い区間で教え、最後に通しのコース（タイムと順位表）で組み合わせる。移動の気持ちよさ
+    （速さ）を最初に体験させる。→ 走る → 跳ぶ → ワイヤー → 巻き取り → 振り子の順。振り子は「外したときの速さ」を数字で出し、
+    16 m/s を越えたら達成（速さそのものをご褒美にする）。
+  - **Skullgirls のチュートリアル**（Game Developer・Siliconera・Giant Bomb）と、**2D 格闘ゲームのチュートリアルの設計の指針**
+    （FDG 2023 の論文。academia.edu）: 操作だけでなく「何のためにあるか」を教える。できたらすぐ褒め、失敗してもすぐやり直せる。
+    → 手順ごとに「なぜ」を 1 行（例: ガードは一瞬だけで続けては構えられない、確定したコインはもう落とさない）。
+  - **ストリートファイター 6 のチュートリアルとキャラクターガイド**（Infil の SF6 のベータとレビュー・TheSixthAxis・TheGamer）:
+    操作の名前ではなく、押すボタンの絵を出す。説明の後ろで実演が動く。初心者向けの導線をメニューの最初に置く。→ キーは今の割り当ての
+    名前（オプションで変えたキー・ゲームパッドの絵の名前。U-8 の機器の切り替えに従う）を札にして、押す拍子に沈む。押し続ける操作は
+    沈んだままで満ちていく線。メニューは、まだ終えていなければ SINGLE の下のページで TUTORIAL を選んである。
+  - **Celeste**（primedpixel の Celeste のレベルデザインの記事・USgamer・Game Developer の「見えないチュートリアル」）: 文を最小に
+    して、危なくない場所で何度でも試させる。詰まった人にだけ助けを出す。→ 撃破の心配のない中央の島の上でやる。15 秒進まなければ
+    ヒントを出す。知っている人は Tab ／ SELECT の長押しで飛ばせる（Game Developer と PC Gamer のチュートリアルの作り方の記事:
+    慣れた人に強制しない）。
+- 作ったもの:
+  - **入口**: メインメニューの SINGLE の下のページの先頭に TUTORIAL（旗の絵 `MenuIcon.Shape.Flag`、小さな説明「はじめての空中戦」）。
+    まだ終えていなければ SINGLE の下のページは TUTORIAL を選んだ状態で開き、終えた後は VS CPU を選んだ状態で開く（`TutorialRecord`。
+    PlayerPrefs）。終えるか一時停止のメニューで抜けると、SINGLE の下のページへ戻る（`GameFlow.ConsumeTutorialReturn`）。
+  - **場所と相手**: ATHLETIC・STANDARD・的 1 体・アイテムなし・時間の制限なし（`Match_Tutorial`。トレーニングと同じ `SimulationRunner`
+    で、前に選んだキャラクターを使わない。練習場の機能・デバッグ表示は置かない）。シーンは `FlowSceneBuilder.BuildTutorial`。
+  - **10 の手順**（Core の `TutorialCourse.Athletic`。順番・場所・回数はデータ）: MOVE（走って光る輪へ）→ JUMP（空中ジャンプで高い
+    輪へ）→ WIRE（左上の菱形のアンカーにつなぐ）→ REEL（つないだまま上で巻き取って輪へ）→ SWING（振って外し、16 m/s 以上で飛ぶ）
+    → ATTACK（的に 3 回当てる）→ GUARD（的の攻撃を 2 回防ぐ）→ SKILLS（Q と E を 1 回ずつ）→ COINS（コインを 3 枚拾う。島の真ん中の
+    ジャンプ台で縦に並んだコインの中を打ち上がる）→ BANK（光の柱の拠点に触れて確定）。
+  - **進み方の判定**（Core の `TutorialProgress`。毎ティックの状態の写しを読むだけで、シミュレーションには書かない）: 輪は体の箱が
+    輪に重なったら。当てた数は的の `LastDamagedTick` が変わった回数。防いだ数は自分の `GuardedCount`＋`JustGuardCount` が増えた数。
+    コインは手順の間に消えたフィールドのコインのうち、消える前に自分から 2.5m 以内にあったもの（期限切れやほかの消え方は数えない）。
+    確定は `Banked` が増えたら（所持が 0 なら「先にコインを拾おう」と出す）。振り子は外してから 0.5 秒の間に、空中で速さが基準を越えたら。
+  - **ガードの手順の的**: ガードの手順の間だけ、近くにいる自分へ地上技を出す（トレーニングのダミーの再生と同じ `IDummyInputSource`）。
+    攻撃が当たる瞬間の 1 秒前から頭の上に「!」と縮む輪を出し、最後の 0.4 秒は赤く脈打つ「ガード!」（押す合図）。STANDARD のガードは
+    押した瞬間から 0.5 秒だけ構えて、終わってから 2 秒は構えられないので、赤の間に押せば当たる瞬間を覆い、攻撃の間隔はガードの長さ＋
+    クールタイム＋余裕（自分のキャラクターの値から求める。3.2 秒）にした（2 回とも必ず構え直せる）。ほかの手順では的は立っているだけ。
+  - **表示**（`TutorialDirector`。OnGUI）: 上の真ん中の札に「TUTORIAL 3 / 10」と手順の点、見出し、進み（回数・Q✓ E✓・外したときの
+    速さ）、操作の文（キーの札が押す拍子に沈む）、「なぜ」の 1 行、15 秒進まなければ HINT。目的の場所には光る輪・菱形と、自分から
+    そこへ流れる「›」（`TutorialMarkers`）、画面の外なら画面の端の札。できたら真ん中に「CLEAR!」と音。最後に、かかった時間・飛ばした
+    数・試合のルールの 3 行（撃破はステージの外へ出したとき、確定したコインの多い人が勝つ、拠点は 40 秒ごとに移る）と、次にやること
+    （Enter ／ A でメニューへ、Tab ／ SELECT で練習を続ける）の札。
+  - 一時停止のメニューを開いている間は、チュートリアルの表示を隠し、飛ばす操作も受け付けない（`PauseMenu` の隠す表示に
+    `Airerage.Runtime.Tutorial` を足した）。
+- ロールバックへの影響: **D（なし）**。オフラインだけで、進み方は状態を読むだけ。的の入力の差し替えはトレーニングのダミーの再生と
+  同じ口。ただし Core に `Core/Tutorial` を足し、`Runtime/Flow` の `GameFlow` を変えたので、版の指紋（T10-1）は変わる（前の版とは
+  ネットワーク対戦でつながらない。全員が同じ版に更新すればよい）。
+- 守ったこと: チュートリアルの判定と表示はシミュレーションに書かない（的の入力の差し替えは、ガードの手順の間だけ）。終えた記録は
+  チュートリアルの外のどこにも影響しない（プロフィール・戦績・リプレイには入れない）。Tab と SELECT は試合の操作に使っていない
+  （Tab は Debug の地図だけ）。コースの輪が地形に埋まっていないこと・光らせるアンカーがステージにあることをテストで確かめる。
+- 仮に決めたこと【仮】: 手順の順番と場所・回数、振り子の基準 16 m/s と 0.5 秒、ヒントまで 15 秒、飛ばす長押し 0.5 秒、的の攻撃の
+  間隔の余裕 0.67 秒・「!」の長さ 1 秒・赤の長さ 0.4 秒、コインを拾ったとみなす距離 2.5m、終えた記録は 1 つ（キャラクター・ステージを
+  選ぶチュートリアルはない。STANDARD と ATHLETIC だけ）。
+- テスト: dotnet の `TutorialProgressTests`（14: 手順ごとの判定・飛ばす・コースの順番と、本物の `SimWorld` の物理で走って届く・1 回の
+  ジャンプでは届かず空中ジャンプで届く・跳んで撃つとアンカーにつながる・つないで上を押すと巻き取って輪へ・外したときの速さで振り子が
+  達成）。Unity の PlayMode に `TutorialFlowTests`（3: SINGLE の下のページの先頭に TUTORIAL があって選んであり、入ると ATHLETIC・
+  STANDARD・的 1 体・アイテムなし・時間の制限なし・練習場の機能なしで始まり、輪に触れると進み、最後まで進むと終えた記録が残って
+  SINGLE の下のページへ戻り VS CPU を選んである／攻撃の手順では的は攻撃せず、ガードの手順では「!」を出してから攻撃し、赤の間に
+  押すと 2 回防げて次へ／コースの輪が地形に埋まっておらず、アンカーがステージにあり、自分と的が前提の位置に出る）。
+- 確かめたこと: ✅ 自動テスト済み（dotnet）: `TutorialProgressTests` 14 件を含む Core のテスト 929 件がすべて成功。✅ Unity のバッチモードで確認済み（クラウド）: シーンの作り直し（`Match_Tutorial` とメニューの TUTORIAL）が成功し、PlayMode の `TutorialFlowTests`（3 件）と、流れ・一時停止・シングル・タイムアタック・リプレイ・練習場のテスト（`GameFlowTests`・`SingleModeTests`・`TimeAttackTests`・`ReplayViewerTests`・`TrainingToolsTests`）の 16 件がすべて成功。作る途中で、STANDARD のガードは押した瞬間から 0.5 秒だけ構える作り（押し続けても延びない）なのに、初めの文が「押している間ガード」で、的の攻撃の間隔（1.8 秒）がガードのクールタイム（2 秒）より短く 2 回目を防げないことに気づき、文と「!」の出し方と間隔を直した。⚠️ 未検証: 札・キーの絵・輪と「›」・「!」の見た目と、手順の難しさ（画面がないので見られない。OnGUI の表示はバッチモードでは撮れない）。手順は 8.19。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1218,6 +1281,30 @@ flowchart TD
 - [Guilty Gear -Strive- の練習の使い方（Attack of the Fanboy）](https://attackofthefanboy.com/guides/guilty-gear-strive-how-to-use-training-mode/)
 - [練習の機能が良い格闘ゲーム（GameRant）](https://gamerant.com/best-training-modes-fighting-games/)
 - [What makes tutorial modes useful（Medium）](https://litetheironman.medium.com/what-makes-tutorial-modes-useful-d87d24a99fa1)
+
+- [How Miyamoto built Super Mario Bros.' legendary World 1-1（Game Developer）](https://gamedeveloper.com/design/how-miyamoto-built-i-super-mario-bros-i-legendary-world-1-1)
+- [Super Mario Bros. creator explains how and why he designed World 1-1（SoraNews24）](https://soranews24.com/2015/09/09/super-mario-bros-creator-explains-how-and-why-he-designed-world-1-1-of-the-8-bit-classic-%E3%80%90video%E3%80%91/)
+- [Super Mario Bros. World 1-1 design（BGR）](https://bgr.com/general/super-mario-bros-world-1-1-design/)
+- [The Pilot's Gauntlet（Titanfall Wiki）](https://titanfall.wiki.gg/The_Pilot%27s_Gauntlet)
+- [Titanfall 2 / The Pilot's Gauntlet（StrategyWiki）](https://strategywiki.org/wiki/Titanfall_2/The_Pilot%27s_Gauntlet)
+- [The Pilot's Gauntlet（Prima Games）](https://primagames.com/eguides/titanfall-2-eguide/single-player-campaign/the-pilots-gauntlet)
+- [Designer interview: getting Titanfall's controls just right（Game Developer）](https://www.gamedeveloper.com/design/designer-interview-getting-i-titanfall-i-s-controls-just-right)
+- [Titanfall 2 interview on mechs, modes and the new campaign（PC Gamer）](https://www.pcgamer.com/titanfall-2-interview-on-mechs-modes-and-the-new-campaign)
+- [Titanfall 2 shows that creativity can still triumph（VICE）](https://www.vice.com/en/article/titanfall-2-shows-that-creativity-can-still-triumph/)
+- [Celebrating the tutorial design of Skullgirls（Game Developer）](https://gamedeveloper.com/design/celebrating-the-tutorial-design-of-skullgirls)
+- [Skullgirls playtest: a really good teacher（Siliconera）](https://www.siliconera.com/skullgirls-playtest-a-really-good-teacher/)
+- [I suck at fighting games: Skullgirls 2nd Encore（Giant Bomb）](https://www.giantbomb.com/profile/perfidioussinn/blog/i-suck-at-fighting-games-skullgirls-2nd-encore/114441/)
+- [Tutorial Level Design Guidelines for 2D Fighting Games（FDG 2023、academia.edu）](https://www.academia.edu/101697473/Tutorial_Level_Design_Guidelines_for_2D_Fighting_Games)
+- [Street Fighter 6 review（Infil）](https://words.infil.net/w04-sf6review-p6.html)
+- [Street Fighter 6 preview: Fighting Ground, training mode, arcade（TheSixthAxis）](https://www.thesixthaxis.com/2023/05/02/street-fighter-6-preview-fighting-grounds-training-mode-arcade-meta/)
+- [Street Fighter 6's tutorials for newcomers（TheGamer）](https://www.thegamer.com/street-fighter-6-fighting-game-tutorials-newcomers-capcom/)
+- [Lessons I've learnt from Celeste's level design（primedpixel）](https://primedpixel.github.io/posts/lessons-ive-learnt-from-celestes-level-design/)
+- [How Celeste was designed with speedrunning in mind（USgamer）](https://www.usgamer.net/articles/how-celeste-was-designed-with-speedrunning-in-mind)
+- [Methods of creating invisible tutorials（Game Developer）](https://gamedeveloper.com/design/methods-of-creating-invisible-tutorials)
+- [Important tips for effective tutorial game design（Game Developer）](https://gamedeveloper.com/design/important-tips-for-effective-tutorial-game-design)
+- [The 4 required parts of any game tutorial（Game Developer）](https://www.gamedeveloper.com/game-platforms/the-4-required-parts-of-any-game-tutorial)
+- [How developers build the tutorials you skip（PC Gamer）](https://www.pcgamer.com/au/how-developers-build-the-tutorials-you-skip/)
+- [Video game tutorials are awful（SUPERJUMP）](https://www.superjumpmagazine.com/video-game-tutorials-are-awful/)
 
 ## 8. 確認の手順
 
@@ -1466,3 +1553,23 @@ flowchart TD
 7. 5・6 の ON/OFF がトレーニングを出て入り直しても覚えているか。ゲームパッドで SELECT を押している間はキャラクターが動かず、
    カメラのズームも変わらず、SELECT と十字キー・LB・RB で 1〜6 と同じことができるか。一時停止のメニューを開いている間に
    SELECT を押して離しても、メニューの下でキャラクターが動き出さないか。
+
+### 8.19 チュートリアル（T10-19）
+
+1. オプションを初めのまま（チュートリアルを一度も終えていない）でメインメニューの SINGLE を選ぶと、下のページの先頭に TUTORIAL
+   （旗の絵）があり、選んだ状態で開くか。旗が選んだときに揺れるか。
+2. TUTORIAL を選ぶと、ゲートの演出の後に ATHLETIC で STANDARD・的 1 体だけで始まり、上の真ん中に「TUTORIAL 1 / 10」の札が出るか。
+   札の操作の文のキーが、今の割り当て（オプションで変えたキー・ゲームパッドならゲームパッドの名前）になっていて、押す拍子に沈むか。
+   右上の札・左上のミニマップ・技の札と重ならないか。
+3. 光る輪と「›」の流れが行き先を示し、輪に触れると「CLEAR!」と音で次へ進むか。JUMP は 1 回のジャンプでは届かず、空中ジャンプで
+   届くか。WIRE で左上の菱形のアンカーが光り、つなぐと進むか。REEL は押し続けた上で巻き取って輪に届くか。SWING で外したときの
+   速さが出て、16 m/s 以上で進むか（難しすぎないか）。
+4. ATTACK で的に 3 回当てると進むか。GUARD で的に近づくと、頭の上に黄色の「!」と縮む輪が出て、赤い「ガード!」の間にガードを押すと
+   防げるか（黄色のうちに押すと当たる前に終わるか）。2 回防ぐと進むか。攻撃の間隔は長すぎ・短すぎないか。
+5. SKILLS で Q と E を押すと ✓ が付いて進むか。COINS で島の真ん中のジャンプ台に乗ると、コインの中を打ち上がって 3 枚で進むか。
+   BANK で光の柱（拠点）に触れるとコインが確定して進むか（所持が 0 のときは「先にコインを拾おう」と出るか）。
+6. 15 秒進まないと HINT が出るか。Tab（ゲームパッドは SELECT）を長押しすると、右下の線が満ちてその手順を飛ばすか。
+7. 最後まで進むと、かかった時間・飛ばした数・3 行のルールの札が出て、Enter ／ A でメニューの SINGLE の下のページへ戻り、今度は
+   VS CPU を選んだ状態か。Tab ／ SELECT で札を閉じてそのまま練習できるか。
+8. 途中で Esc ／ Start の一時停止のメニューを開くと、チュートリアルの札が隠れ、Tab ／ SELECT が効かないか。一時停止から抜けると
+   SINGLE の下のページへ戻るか。日本語 ／ ENGLISH の両方で文がはみ出さないか。
