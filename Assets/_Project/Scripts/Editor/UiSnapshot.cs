@@ -281,7 +281,7 @@ namespace Airerage.Editor
 
         /// <summary>
         /// 自分の戦績（docs/23 T10-15）: 一時的なプロフィールに、遊び方とキャラクターの違う試合を入れて、OVERVIEW・CHARACTERS・HISTORY の
-        /// タブを撮る（行の並び・右の見出しと説明・横棒）。
+        /// タブを撮る（行の並び・右の見出しと説明・横棒）。ACHIEVEMENTS と CARD（T10-27）も撮る。
         /// </summary>
         public static void CaptureProfile()
         {
@@ -323,6 +323,29 @@ namespace Airerage.Editor
                 CaptureAll(screens, "Profile_Characters");
                 screen.SwitchTab(2);
                 CaptureAll(screens, "Profile_History");
+                // 実績（docs/23 T10-27 L-1）と札（L-2）。開いたときに戦績から実績を解いている。
+                screen.SwitchTab(3);
+                CaptureAll(screens, "Profile_Achievements");
+                screen.SwitchTab(4);
+                for (int i = 0; i < screen.Rows.Count; i++)
+                {
+                    if (screen.CardItemAt(i).IsTitle && !string.IsNullOrEmpty(screen.CardItemAt(i).Key) && screen.Profile.Owns(screen.CardItemAt(i).Key))
+                    {
+                        screen.ActivateRow(i);
+                        break;
+                    }
+                }
+                for (int i = 0; i < screen.Rows.Count; i++)
+                {
+                    if (!screen.CardItemAt(i).IsTitle && screen.CardItemAt(i).Key != Airerage.Runtime.Profile.CardCatalog.PlainPattern
+                        && screen.Profile.Owns(screen.CardItemAt(i).Key))
+                    {
+                        screen.ActivateRow(i);
+                        screen.Rows[i].Button.Select();
+                        break;
+                    }
+                }
+                CaptureAll(screens, "Profile_Card");
                 // 何も遊んでいないとき。
                 screen.Store = new Airerage.Runtime.Profile.ProfileStore(Path.Combine(folder, "Empty"));
                 screen.Show();

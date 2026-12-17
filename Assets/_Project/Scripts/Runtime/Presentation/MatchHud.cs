@@ -65,6 +65,7 @@ namespace Airerage.Runtime.Presentation
         private GUIStyle _stageSub;
         private GUIStyle _plateName;
         private GUIStyle _plateSub;
+        private GUIStyle _plateTitle;
         private GUIStyle _loading;
         private Texture2D _gaugeGradient;
         private float _overtimeAt = -1f;
@@ -644,7 +645,8 @@ namespace Airerage.Runtime.Presentation
                     float x = Mathf.Lerp(width + 40f + i * 60f, target, k);
                     CharacterConfigAsset character = _feed.CharacterOf(i);
                     DrawPlate(new Rect(x, y, plateWidth, plateHeight), _feed.ColorOf(i), _feed.LabelOf(i),
-                        character != null ? character.DisplayName : string.Empty, 1f - labelsOut, baseMatrix);
+                        character != null ? character.DisplayName : string.Empty, 1f - labelsOut, baseMatrix,
+                        Airerage.Runtime.Profile.PlayerCards.Of(_feed, i));
                 }
             }
 
@@ -658,8 +660,10 @@ namespace Airerage.Runtime.Presentation
             GUI.matrix = baseMatrix;
         }
 
-        // 斜めの札（裏の札つき。メニューの札と同じ形）: プレイヤーの色の面に、名前とキャラクターの名前。
-        private void DrawPlate(Rect rect, Color color, string label, string sub, float alpha, Matrix4x4 baseMatrix)
+        // 斜めの札（裏の札つき。メニューの札と同じ形）: プレイヤーの色の面に、名前とキャラクターの名前。プレイヤーの札（L-2。docs/23 6.27）が
+        // あれば、面に模様を薄く重ね、札の左上に称号の小さな札を出す。
+        private void DrawPlate(Rect rect, Color color, string label, string sub, float alpha, Matrix4x4 baseMatrix,
+            Airerage.Runtime.Profile.PlayerCard card = default)
         {
             // 横へずらす斜め（下ほど左へ）。札の真ん中を中心に。
             Matrix4x4 shear = Matrix4x4.identity;
@@ -670,8 +674,34 @@ namespace Airerage.Runtime.Presentation
             GUI.DrawTexture(new Rect(rect.x + 6f, rect.y + 5f, rect.width, rect.height), Texture2D.whiteTexture);
             GUI.color = new Color(color.r, color.g, color.b, alpha);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            if (card.Pattern != 0)
+            {
+                // 模様は札の色の上で読めるように、模様の地の色（暗い色）で重ねる。
+                Airerage.Runtime.Profile.PatternDef pattern = card.PatternDef;
+                CardPatterns.DrawTiled(rect, pattern.Shape, CardPatterns.ToColor(pattern.Base, 0.32f * alpha), rect.height * 0.16f);
+            }
             GUI.color = new Color(1f, 1f, 1f, 0.9f * alpha);
             GUI.DrawTexture(new Rect(rect.x, rect.yMax - 3f, rect.width, 3f), Texture2D.whiteTexture);
+            string title = card.Title != 0
+                ? Airerage.Runtime.Profile.CardCatalog.TitleText(card.TitleDef, Airerage.Runtime.Settings.Loc.Japanese)
+                : string.Empty;
+            if (title.Length > 0)
+            {
+                // 称号の小さな札（黒い面に白い文字。札の左上から上へはみ出す）。
+                bool japanese = Airerage.Runtime.Settings.Loc.Japanese;
+                GUIStyle style = _plateTitle;
+                style.font = GameFonts.For(FontStyle.Bold, japanese);
+                float tagHeight = rect.height * 0.34f;
+                float tagWidth = Mathf.Min(rect.width * 0.9f, style.CalcSize(new GUIContent(title)).x + tagHeight * 1.2f);
+                var tag = new Rect(rect.x + rect.height * 0.25f, rect.y - tagHeight * 0.62f, tagWidth, tagHeight);
+                GUI.color = new Color(0.05f, 0.06f, 0.09f, 0.92f * alpha);
+                GUI.DrawTexture(tag, Texture2D.whiteTexture);
+                GUI.color = new Color(color.r, color.g, color.b, alpha);
+                GUI.DrawTexture(new Rect(tag.x, tag.y, 3f, tag.height), Texture2D.whiteTexture);
+                GUI.matrix = baseMatrix;
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.Label(tag, title, style);
+            }
             GUI.matrix = baseMatrix;
             GUI.color = new Color(1f, 1f, 1f, alpha);
             GUI.Label(new Rect(rect.x, rect.y + rect.height * 0.04f, rect.width, rect.height * 0.62f), label, _plateName);
@@ -1051,6 +1081,8 @@ namespace Airerage.Runtime.Presentation
             _stageSub = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.JapaneseBold, fontSize = Mathf.RoundToInt(h * 0.024f), alignment = TextAnchor.UpperLeft });
             _plateName = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.03f), alignment = TextAnchor.MiddleCenter });
             _plateSub = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBold, fontSize = Mathf.RoundToInt(h * 0.016f), alignment = TextAnchor.MiddleCenter });
+            _plateTitle = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBold, fontSize = Mathf.RoundToInt(h * 0.0135f), alignment = TextAnchor.MiddleCenter,
+                clipping = TextClipping.Overflow });
             _loading = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBold, fontSize = Mathf.RoundToInt(h * 0.026f), alignment = TextAnchor.MiddleRight });
         }
 
@@ -1187,7 +1219,8 @@ namespace Airerage.Runtime.Presentation
                     look.ShownBank = states[index].Mission.Points;
                 }
                 _resultPlate.Draw(new Rect(plateX, y, plateWidth, plateHeight), rank, scored, _feed.LabelOf(index), _feed.ColorOf(index),
-                    states[index], crown, look, new Color(1f, 0.85f, 0.2f), ScoreboardHud.LogoOf(_feed, index), abbreviate: false);
+                    states[index], crown, look, new Color(1f, 0.85f, 0.2f), ScoreboardHud.LogoOf(_feed, index), abbreviate: false,
+                    pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index));
                 DrawStatsRow(new Rect(statsX, y, statsWidth, plateHeight), index, states[index], best);
                 DrawSocialMarks(area.x, y, plateHeight, index);
                 y += plateHeight + rowGap;

@@ -54,6 +54,9 @@ namespace Airerage.Runtime.Profile
         /// <summary>称号を得た回数（番号が MatchAward の値）。</summary>
         public int[] Awards = new int[AwardSlots];
 
+        /// <summary>遊んだステージ（StageDefinition.SceneName。初めて遊んだ順。重なりなし。L-1 の実績）。</summary>
+        public List<string> Stages = new List<string>();
+
         /// <summary>試合の種類 mode の合計。</summary>
         public CareerTotals Of(CareerMode mode)
         {
@@ -110,6 +113,10 @@ namespace Airerage.Runtime.Profile
                     }
                 }
             }
+            if (!string.IsNullOrEmpty(copy.Stage) && !Stages.Contains(copy.Stage))
+            {
+                Stages.Add(copy.Stage);
+            }
             Recent.Insert(0, copy);
             if (Recent.Count > RecentLimit)
             {
@@ -144,6 +151,17 @@ namespace Airerage.Runtime.Profile
                 match.Normalize();
             }
             Awards = Saturating.Resize(Awards, AwardSlots);
+            Stages = Stages ?? new List<string>();
+            var stages = new HashSet<string>(StringComparer.Ordinal);
+            Stages.RemoveAll(stage => string.IsNullOrEmpty(stage) || !stages.Add(stage));
+            // 前の版のファイル（ステージの一覧がない）: 最近の試合から分かる分だけ足す。
+            foreach (MatchSummary match in Recent)
+            {
+                if (!string.IsNullOrEmpty(match.Stage) && stages.Add(match.Stage))
+                {
+                    Stages.Add(match.Stage);
+                }
+            }
         }
 
         private static CareerTotals Normalized(CareerTotals totals)
@@ -187,6 +205,24 @@ namespace Airerage.Runtime.Profile
         /// <summary>自己最高: 1 試合で確定したコイン。</summary>
         public int MostBanked;
 
+        /// <summary>ジャストガードで受けた数（Guards にも入っている。L-1 の実績。docs/23 6.27）。</summary>
+        public int JustGuards;
+
+        /// <summary>FATAL として当てた数。</summary>
+        public int Fatals;
+
+        /// <summary>撃破されずに勝った試合の数。</summary>
+        public int FlawlessWins;
+
+        /// <summary>チーム対戦で勝った試合の数。</summary>
+        public int TeamWins;
+
+        /// <summary>ミッションサバイバルで勝った試合の数。</summary>
+        public int MissionWins;
+
+        /// <summary>自己最高: 地面に足をつけずに飛び続けた時間（ティック）。</summary>
+        public int LongestAirTicks;
+
         /// <summary>勝率（0〜1。試合がなければ 0）。</summary>
         public float WinRate => Matches > 0 ? (float)Wins / Matches : 0f;
 
@@ -212,6 +248,21 @@ namespace Airerage.Runtime.Profile
             MostKnockouts = Math.Max(MostKnockouts, match.Knockouts);
             MostDamage = Math.Max(MostDamage, match.Damage);
             MostBanked = Math.Max(MostBanked, match.CoinsBanked);
+            JustGuards = Saturating.Add(JustGuards, match.JustGuards);
+            Fatals = Saturating.Add(Fatals, match.Fatals);
+            if (match.Flawless)
+            {
+                FlawlessWins = Saturating.Add(FlawlessWins, 1);
+            }
+            if (match.Won && match.Teams > 0)
+            {
+                TeamWins = Saturating.Add(TeamWins, 1);
+            }
+            if (match.Won && match.Missions)
+            {
+                MissionWins = Saturating.Add(MissionWins, 1);
+            }
+            LongestAirTicks = Math.Max(LongestAirTicks, match.LongestAirTicks);
         }
 
         internal void Normalize()
@@ -232,6 +283,12 @@ namespace Airerage.Runtime.Profile
             MostKnockouts = Math.Max(0, MostKnockouts);
             MostDamage = Math.Max(0, MostDamage);
             MostBanked = Math.Max(0, MostBanked);
+            JustGuards = Math.Max(0, JustGuards);
+            Fatals = Math.Max(0, Fatals);
+            FlawlessWins = Math.Min(Math.Max(0, FlawlessWins), Wins);
+            TeamWins = Math.Min(Math.Max(0, TeamWins), Wins);
+            MissionWins = Math.Min(Math.Max(0, MissionWins), Wins);
+            LongestAirTicks = Math.Max(0, LongestAirTicks);
         }
     }
 

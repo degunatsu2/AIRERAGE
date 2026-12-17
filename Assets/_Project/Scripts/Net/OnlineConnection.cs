@@ -543,6 +543,8 @@ namespace Airerage.Net
                 _session = open();
                 _session.LocalName = playerName;
                 _session.LocalCharacter = Mathf.Clamp(character, 0, _roster.Count - 1);
+                // プレイヤーの札（プロフィールで選んだ称号と模様。見た目だけ。docs/23 T10-27）。
+                _session.LocalCard = Airerage.Runtime.Profile.PlayerCard.Of(Airerage.Runtime.Profile.ProfileStore.Default.Load());
                 // RANDOM で選んでよいステージ（オプションの RANDOM STAGES。ホストは全員の共通のステージから選ぶ）。
                 _session.LocalStagePool = RandomStagePool.Mask(_flow != null && _flow.Stages != null ? _flow.Stages.Stages : null);
                 // アイテム（docs/20_item_plan.md）: 自分の初期アイテムと、ホストならドロップするアイテム・初期アイテム数・ドロップ頻度の

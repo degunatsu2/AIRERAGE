@@ -97,6 +97,10 @@ namespace Airerage.Net
         // ホスト: プレイヤーの番号 → ロビーで選んだキャラクターの番号（docs/13 T5-5）。
         private readonly int[] _lobbyCharacters = new int[MaxPlayers];
 
+        // ホスト: プレイヤーの番号 → プレイヤーの札（NetKind.Card。見た目だけ。docs/23 T10-27）。自分の札。
+        private readonly PlayerCard[] _lobbyCards = new PlayerCard[MaxPlayers];
+        private PlayerCard _localCard;
+
         // ホスト: プレイヤーの番号 → RANDOM で選んでよいステージの番号のビット（NetKind.StagePool。届くまではすべて）。
         private readonly ulong[] _lobbyStagePools = new ulong[MaxPlayers];
         private ulong _localStagePool = ulong.MaxValue;
@@ -257,6 +261,35 @@ namespace Airerage.Net
 
         /// <summary>試合の各プレイヤーのチーム（番号の順。1〜4。個人戦なら 0。始まるまで空の配列。docs/19）。</summary>
         public IReadOnlyList<byte> PlayerTeams { get; private set; } = Array.Empty<byte>();
+
+        /// <summary>試合の各プレイヤーの札（番号の順。見た目だけ。始まるまで空の配列。docs/23 T10-27）。</summary>
+        public IReadOnlyList<PlayerCard> PlayerCards { get; private set; } = Array.Empty<PlayerCard>();
+
+        /// <summary>
+        /// 自分のプレイヤーの札（プロフィールで選んだ称号と模様。docs/23 T10-27）。クライアントは、ロビーにいればすぐにホストへ送る。
+        /// 試合中に変えたら、次の試合から使われる。
+        /// </summary>
+        public PlayerCard LocalCard
+        {
+            get => _localCard;
+            set
+            {
+                if (value.Equals(_localCard))
+                {
+                    return;
+                }
+                _localCard = value;
+                if (IsHost)
+                {
+                    _lobbyCards[_hostSlot] = value;
+                    BroadcastLobby();
+                }
+                else if (LocalPlayer >= 0)
+                {
+                    _link.Send(0, NetMessages.Card(value), reliable: true);
+                }
+            }
+        }
 
         /// <summary>
         /// 自分が選んだキャラクターの番号（CharacterRoster の番号。docs/13 T5-5）。クライアントは、ロビーにいればすぐにホストへ送る。
@@ -962,7 +995,8 @@ namespace Airerage.Net
                     string name = p == _hostSlot ? _localName : connected ? _lobbyNames[p] : string.Empty;
                     slots[p] = new LobbySlot(connected, name, connected ? _lobbyCharacters[p] : 0,
                         connected && _lobbyReady[p], connected && _teamMode && !spectator ? _lobbyTeams[p] : (byte)0, spectator,
-                        connected && _lobbyLate[p], connected && (p == _hostSlot ? _localItemSelecting : _lobbyItemSelecting[p]));
+                        connected && _lobbyLate[p], connected && (p == _hostSlot ? _localItemSelecting : _lobbyItemSelecting[p]),
+                        !connected ? PlayerCard.None : p == _hostSlot ? _localCard : _lobbyCards[p]);
                 }
                 return slots;
             }
@@ -1327,6 +1361,7 @@ namespace Airerage.Net
             }
             var peers = (int[])_playerPeer.Clone();
             var names = (string[])_lobbyNames.Clone();
+            var cards = (PlayerCard[])_lobbyCards.Clone();
             var characters = (int[])_lobbyCharacters.Clone();
             var pools = (ulong[])_lobbyStagePools.Clone();
             var ready = (bool[])_lobbyReady.Clone();
@@ -1345,6 +1380,7 @@ namespace Airerage.Net
                 int from = filled ? order[next] : -1;
                 _playerPeer[next] = filled ? peers[from] : -1;
                 _lobbyNames[next] = filled ? names[from] : string.Empty;
+                _lobbyCards[next] = filled ? cards[from] : PlayerCard.None;
                 _lobbyCharacters[next] = filled ? characters[from] : 0;
                 _lobbyStagePools[next] = filled ? pools[from] : ulong.MaxValue;
                 _lobbyReady[next] = filled && ready[from];
@@ -1514,9 +1550,17 @@ namespace Airerage.Net
                     items[p * Airerage.Core.Items.ItemCatalog.BagSlots + i] = (int)own[i];
                 }
             }
+            // プレイヤーの札（見た目だけ。称号の番号 × 256 ＋ 模様の番号。docs/23 T10-27）。
+            var cards = new int[count];
+            for (int p = 0; p < count; p++)
+            {
+                PlayerCard card = p == _hostSlot ? _localCard : _lobbyCards[p];
+                cards[p] = card.Title << 8 | card.Pattern;
+            }
             string json = JsonUtility.ToJson(new StartSettings
             {
                 Characters = configs, Picks = picks, CharacterIds = ids, Match = rules, Names = names, Stage = stage, Teams = teams, Items = items,
+                Cards = cards,
             });
             byte[] start = NetMessages.Start(count, match, json);
             for (int p = 0; p < MaxPlayers; p++)
@@ -1996,6 +2040,7 @@ namespace Airerage.Net
                 names[p] = settings.Names != null && p < settings.Names.Length ? SanitizeName(settings.Names[p]) : string.Empty;
             }
             PlayerNames = names;
+            PlayerCards = CardsOf(settings, playerCount);
             PlayerCharacters = (int[])settings.CharacterIds.Clone();
             MatchNumber = match;
             // 前の試合の再戦の投票とピンを残さない（docs/23 T10-21）。
@@ -2216,6 +2261,7 @@ namespace Airerage.Net
                     }
                     _playerPeer[player] = e.Peer;
                     _lobbyNames[player] = string.Empty;
+                    _lobbyCards[player] = PlayerCard.None;
                     _lobbyCharacters[player] = 0;
                     _lobbyStagePools[player] = ulong.MaxValue;
                     _lobbyReady[player] = false;
@@ -2271,6 +2317,7 @@ namespace Airerage.Net
                             _playerPeer[p] = -1;
                             _versionOk[p] = false;
                             _lobbyNames[p] = string.Empty;
+                            _lobbyCards[p] = PlayerCard.None;
                             _lobbyCharacters[p] = 0;
                             _lobbyStagePools[p] = ulong.MaxValue;
                             _lobbyReady[p] = false;
@@ -2429,6 +2476,19 @@ namespace Airerage.Net
                     }
                     break;
 
+                case NetKind.Card:
+                    int carder = PlayerOfPeer(e.Peer);
+                    if (carder >= 0 && _versionOk[carder])
+                    {
+                        PlayerCard card = NetMessages.ReadCard(e.Data);
+                        if (!card.Equals(_lobbyCards[carder]))
+                        {
+                            _lobbyCards[carder] = card;
+                            BroadcastLobby();
+                        }
+                    }
+                    break;
+
                 case NetKind.StagePool:
                     int pooler = PlayerOfPeer(e.Peer);
                     if (pooler >= 0)
@@ -2582,6 +2642,10 @@ namespace Airerage.Net
                             _link.Send(0, NetMessages.Version(LocalFingerprint), reliable: true);
                             // 名前がなくても送る（途中から入ったとき、ホストがこれを受けて全員に知らせる）。
                             _link.Send(0, NetMessages.Hello(_localName), reliable: true);
+                            if (!_localCard.IsEmpty)
+                            {
+                                _link.Send(0, NetMessages.Card(_localCard), reliable: true);
+                            }
                             if (_localCharacter != 0)
                             {
                                 _link.Send(0, NetMessages.Pick(_localCharacter), reliable: true);
@@ -2608,7 +2672,7 @@ namespace Airerage.Net
                             for (int p = 0; p < MaxPlayers && p < roster.Length; p++)
                             {
                                 _clientRoster[p] = new LobbySlot(roster[p].Connected, SanitizeName(roster[p].Name), roster[p].Character,
-                                    roster[p].Ready, roster[p].Team, roster[p].Spectator, roster[p].Late, roster[p].ItemSelecting);
+                                    roster[p].Ready, roster[p].Team, roster[p].Spectator, roster[p].Late, roster[p].ItemSelecting, roster[p].Card);
                             }
                             _clientTeamMode = teamMode;
                             _clientPhase = phase;
@@ -3004,6 +3068,21 @@ namespace Airerage.Net
 
             /// <summary>プレイヤーごとの、プリアイテムで持って始めるアイテム（人ごとに 3 つ。ItemId。なしは 0。なければアイテムなし）。</summary>
             public int[] Items;
+
+            /// <summary>プレイヤーごとの札（称号の番号 × 256 ＋ 模様の番号。見た目だけ。なければ札なし。docs/23 T10-27）。</summary>
+            public int[] Cards;
+        }
+
+        // 開始の設定の、プレイヤーごとの札（見た目だけなので、知らない番号は「なし」として読む）。
+        private static PlayerCard[] CardsOf(StartSettings settings, int playerCount)
+        {
+            var cards = new PlayerCard[playerCount];
+            for (int p = 0; p < playerCount && settings.Cards != null && p < settings.Cards.Length; p++)
+            {
+                int value = settings.Cards[p];
+                cards[p] = value <= 0 ? PlayerCard.None : new PlayerCard(value >> 8, value & 0xFF);
+            }
+            return cards;
         }
 
         // 開始の設定の、プレイヤー p のアイテム（範囲の外なら FormatException。違うビルドどうしなど）。

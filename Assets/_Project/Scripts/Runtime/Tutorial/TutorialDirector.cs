@@ -227,6 +227,13 @@ namespace Airerage.Runtime.Tutorial
                 _finishedAt = Time.unscaledTime;
                 TutorialRecord.Completed = true;
                 Play(SoundId.Finish);
+                // 実績 GRADUATE（docs/23 6.27）。プロフィールに書けなくてもチュートリアルは終わる（ProfileStore が記録を残す）。
+                System.Collections.Generic.List<Profile.RewardNotice> notices = null;
+                Profile.ProfileStore.Default.Update(profile => notices = Profile.ProfileRewards.Refresh(profile, true, System.DateTime.UtcNow));
+                if (notices != null && notices.Count > 0)
+                {
+                    Presentation.RewardToastHud.Find().Show(notices);
+                }
             }
         }
 

@@ -58,6 +58,8 @@ namespace Airerage.Runtime.Audio
             // 待機所の定型文とエモート（docs/23 T10-21）。
             _clips[SoundId.ChatBlip] = ProceduralAudio.CreateClip(SoundId.ChatBlip);
             _clips[SoundId.EmotePop] = ProceduralAudio.CreateClip(SoundId.EmotePop);
+            // 実績・報酬の知らせ（docs/23 T10-27）。
+            _clips[SoundId.AchievementUnlock] = ProceduralAudio.CreateClip(SoundId.AchievementUnlock);
             ApplySettings(GameSettings.Load());
         }
 

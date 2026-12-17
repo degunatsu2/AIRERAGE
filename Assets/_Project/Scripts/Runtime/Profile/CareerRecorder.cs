@@ -47,6 +47,9 @@ namespace Airerage.Runtime.Profile
         /// <summary>最後に数えた試合（数えていなければ null。テスト用）。</summary>
         public MatchSummary LastRecorded { get; private set; }
 
+        /// <summary>最後に数えた試合の熟練度と報酬（数えていなければ null。テスト用）。</summary>
+        public MatchRewards LastRewards { get; private set; }
+
         /// <summary>試合を数えた。</summary>
         public event Action<MatchSummary> Recorded;
 
@@ -106,13 +109,21 @@ namespace Airerage.Runtime.Profile
                 Debug.LogWarning($"{name}: 戦績に数える試合のまとめを作れませんでした（自分 {me}、{count} 人）", this);
                 return;
             }
-            bool recorded = false;
+            // 戦績に足し、熟練度（L-3）・実績（L-1）の報酬を確かめる（docs/23 6.27）。知らせは App の RewardToastHud が出す。
+            MatchRewards rewards = null;
             ProfileStore store = _career.CareerStore ?? ProfileStore.Default;
-            store.Update(profile => recorded = profile.Career.Record(summary));
-            if (recorded)
+            string characterName = character != null ? character.DisplayName : string.Empty;
+            store.Update(profile => rewards = ProfileRewards.RecordMatch(profile, summary, Tutorial.TutorialRecord.Completed, DateTime.UtcNow,
+                characterName));
+            if (rewards != null && rewards.Recorded)
             {
                 LastRecorded = summary;
+                LastRewards = rewards;
                 Recorded?.Invoke(summary);
+                if (rewards.Notices.Count > 0)
+                {
+                    RewardToastHud.Find().Show(rewards.Notices);
+                }
             }
         }
 

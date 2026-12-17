@@ -41,7 +41,7 @@ namespace Airerage.Net
     /// SpawnPointAuthoring）で、待っていた試合を始める（BeginPending）。接続の画面と待機所は出さない。Quit で接続を閉じてメニューへ。
     /// </summary>
     public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu, IInstantReplaySource,
-        Airerage.Runtime.Profile.ICareerSource, ISocialFeed, IRematchVote, ISpectatorBoard
+        Airerage.Runtime.Profile.ICareerSource, ISocialFeed, IRematchVote, ISpectatorBoard, Airerage.Runtime.Profile.IPlayerCards
     {
         [Tooltip("一覧がないときのキャラクター")]
         [SerializeField] private CharacterConfigAsset _character;
@@ -129,6 +129,13 @@ namespace Airerage.Net
 
         /// <summary>戦績（U-4。docs/23 6.15）に数える自分の番号（観戦・途中から入って見ている間は数えない）。</summary>
         public int CareerPlayer => Running && !_session.IsSpectating ? _session.LocalPlayer : -1;
+
+        /// <summary>プレイヤーの札（L-2。開始のメッセージで受け取った全員の札。見た目だけ。docs/23 6.27）。</summary>
+        public Airerage.Runtime.Profile.PlayerCard CardOf(int index)
+        {
+            IReadOnlyList<Airerage.Runtime.Profile.PlayerCard> cards = _session != null ? _session.PlayerCards : null;
+            return cards != null && index >= 0 && index < cards.Count ? cards[index] : Airerage.Runtime.Profile.PlayerCard.None;
+        }
 
         /// <summary>戦績の試合の種類（ネットワーク対戦）。</summary>
         public Airerage.Runtime.Profile.CareerMode CareerMode => Airerage.Runtime.Profile.CareerMode.Network;

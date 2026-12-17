@@ -91,9 +91,77 @@ namespace Airerage.Core.Tests.Match
         {
             List<PlayerStats> stats = Empty(2);
             var states = new CharacterState[2];
+            // 地面に立たせる（飛び続けた時間を数えないように）。
+            states[0].Grounded = true;
+            states[1].Grounded = true;
             MatchStatsRules.Step(stats, states, null, new[] { Hit(-1, 1, 5), Hit(1, 1, 5), Hit(0, 7, 5), Hit(5, 0, 5) }, null, 100, true);
             Assert.That(stats[0], Is.EqualTo(default(PlayerStats)));
             Assert.That(stats[1], Is.EqualTo(default(PlayerStats)));
+        }
+
+        [Test]
+        public void FatalHits_CountForTheAttacker_ButNotWhenGuarded()
+        {
+            List<PlayerStats> stats = Empty(2);
+            var states = new CharacterState[2];
+            var data = new AttackHit { Damage = 12 };
+            var fatal = new AttackPower(1.5f, 0, 0, true);
+            MatchStatsRules.Step(stats, states, null, new[]
+            {
+                new HitRecord(0, 1, AttackSlot.AirSide, 0, data, 1, fatal),
+                new HitRecord(0, 1, AttackSlot.AirSide, 0, data, 1, fatal, HitResult.Guarded),
+                Hit(0, 1, 5),
+            }, null, 100, true);
+            Assert.That(stats[0].Fatals, Is.EqualTo(1), "ガードされた FATAL を数えた");
+            Assert.That(stats[0].Hits, Is.EqualTo(2));
+            Assert.That(stats[1].Fatals, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AirTime_CountsWhileOffTheGround_AndKeepsTheLongest()
+        {
+            List<PlayerStats> stats = Empty(1);
+            var states = new CharacterState[1];
+            for (int t = 0; t < 30; t++)
+            {
+                MatchStatsRules.Step(stats, states, null, null, null, 100 + t, true);
+            }
+            Assert.That(stats[0].AirTicks, Is.EqualTo(30));
+            Assert.That(stats[0].LongestAirTicks, Is.EqualTo(30));
+            // のけぞりと壁の張り付きの間は続ける。
+            states[0].Action.Kind = ActionKind.Hitstun;
+            states[0].WallSide = 1;
+            MatchStatsRules.Step(stats, states, null, null, null, 200, true);
+            Assert.That(stats[0].AirTicks, Is.EqualTo(31), "のけぞり・壁で途切れた");
+            // 地面に立つと 0 から。いちばん長い値は残る。
+            states[0] = default;
+            states[0].Grounded = true;
+            MatchStatsRules.Step(stats, states, null, null, null, 201, true);
+            Assert.That(stats[0].AirTicks, Is.EqualTo(0));
+            Assert.That(stats[0].LongestAirTicks, Is.EqualTo(31));
+            for (int t = 0; t < 5; t++)
+            {
+                states[0].Grounded = false;
+                MatchStatsRules.Step(stats, states, null, null, null, 202 + t, true);
+            }
+            Assert.That(stats[0].AirTicks, Is.EqualTo(5));
+            Assert.That(stats[0].LongestAirTicks, Is.EqualTo(31), "短い記録で上書きした");
+            // 梯子・復帰待ち・捕まっている間は続けない。
+            states[0].OnLadder = true;
+            MatchStatsRules.Step(stats, states, null, null, null, 300, true);
+            Assert.That(stats[0].AirTicks, Is.EqualTo(0), "梯子");
+            states[0].OnLadder = false;
+            states[0].Combat.RespawnTicksLeft = 10;
+            MatchStatsRules.Step(stats, states, null, null, null, 301, true);
+            Assert.That(stats[0].AirTicks, Is.EqualTo(0), "復帰待ち");
+            states[0].Combat.RespawnTicksLeft = 0;
+            states[0].Combat.CaptureTicks = 4;
+            MatchStatsRules.Step(stats, states, null, null, null, 302, true);
+            Assert.That(stats[0].AirTicks, Is.EqualTo(0), "捕まっている");
+            // 試合の外は数えない。
+            states[0].Combat.CaptureTicks = 0;
+            MatchStatsRules.Step(stats, states, null, null, null, 303, false);
+            Assert.That(stats[0].AirTicks, Is.EqualTo(0));
         }
 
         [Test]

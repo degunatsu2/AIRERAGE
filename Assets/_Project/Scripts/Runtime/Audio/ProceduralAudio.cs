@@ -322,6 +322,12 @@ namespace Airerage.Runtime.Audio
 
         /// <summary>待機所の定型文が届いた（U-9）: 小さく短い 2 音の「ピロッ」（三角波。メニューのカーソルの音より柔らかい）。</summary>
         ChatBlip,
+
+        /// <summary>
+        /// 実績を達成した・報酬をもらった（L-1。docs/23 T10-27）: 上がる 3 音（G5・D6・G6）の柔らかい鐘（三角波の芯と、少しずらした倍音）と、
+        /// きらめく高い音の粒。試合の結果の画面の上で鳴るので、ほかの効果音より短く控えめに。
+        /// </summary>
+        AchievementUnlock,
     }
 
     /// <summary>
@@ -1202,6 +1208,28 @@ namespace Airerage.Runtime.Audio
                     AddTone(b, r, 0f, 0.07f, NoteFrequency(81), NoteFrequency(81), Wave.Triangle, 0.26f, 0.002f, 0.03f);
                     AddTone(b, r, 0.065f, 0.16f, NoteFrequency(86), NoteFrequency(86), Wave.Triangle, 0.26f, 0.002f, 0.08f);
                     break;
+                case SoundId.AchievementUnlock:
+                {
+                    b = new float[Samples(1.1f, r)];
+                    int[] unlockChime = { 79, 86, 91 }; // G5 D6 G6
+                    for (int i = 0; i < unlockChime.Length; i++)
+                    {
+                        float f = NoteFrequency(unlockChime[i]);
+                        float at = i * 0.07f;
+                        bool last = i == unlockChime.Length - 1;
+                        AddTone(b, r, at, last ? 0.95f : 0.3f, f, f, Wave.Triangle, last ? 0.3f : 0.24f, 0.002f, last ? 0.4f : 0.1f);
+                        // 鐘らしさ: 整数倍から少しずれた倍音を、早く減衰させる。
+                        AddTone(b, r, at, last ? 0.7f : 0.22f, f * 2.76f, f * 2.76f, Wave.Sine, 0.06f, 0.001f, last ? 0.18f : 0.06f);
+                    }
+                    // きらめく高い音の粒（決まった乱数で同じ並び）。
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float f = 3800f + (float)rng.NextDouble() * 2600f;
+                        float start = 0.16f + i * 0.07f + (float)rng.NextDouble() * 0.03f;
+                        AddTone(b, r, start, 0.12f, f, f, Wave.Sine, 0.03f + 0.02f * (float)rng.NextDouble(), 0.001f, 0.05f);
+                    }
+                    break;
+                }
                 case SoundId.SpeedWind:
                     // 継ぎ目なく繰り返すので、終わりを消していく Finish を通さない。
                     return WindLoop(rng, r);

@@ -6,6 +6,7 @@ using Airerage.Core.Input;
 using Airerage.Core.Match;
 using Airerage.Core.Rollback;
 using Airerage.Core.Simulation;
+using Airerage.Runtime.Profile;
 using Airerage.Runtime.Settings;
 using UnityEngine;
 
@@ -411,6 +412,7 @@ namespace Airerage.Net
             _versionOk[slot] = true;
             // 試合が終わって待機所へ戻ったときのために、試合の名前・キャラクター・チームを待機所の値へ戻す。
             _lobbyNames[slot] = slot < PlayerNames.Count ? PlayerNames[slot] : string.Empty;
+            _lobbyCards[slot] = slot < PlayerCards.Count ? PlayerCards[slot] : PlayerCard.None;
             _lobbyCharacters[slot] = slot < PlayerCharacters.Count ? PlayerCharacters[slot] : 0;
             _lobbyTeams[slot] = slot < PlayerTeams.Count ? PlayerTeams[slot] : (byte)0;
             _lobbyReady[slot] = false;
@@ -470,6 +472,7 @@ namespace Airerage.Net
             _playerPeer[seat] = -1;
             _versionOk[seat] = false;
             _lobbyNames[seat] = string.Empty;
+            _lobbyCards[seat] = PlayerCard.None;
             _lobbyCharacters[seat] = 0;
             _lobbyStagePools[seat] = ulong.MaxValue;
             _lobbyReady[seat] = false;

@@ -793,7 +793,8 @@ namespace Airerage.Runtime.Presentation
                 var area = new Rect(rect.x - _plate.CrownWidth, rect.y, rect.width + _plate.CrownWidth, rect.height);
                 HudFade.Begin(_occlusion.AlphaFor(this, index, HudScale.ToScreen(area)));
                 _plate.Draw(rect, _ranks[index], _scored[index], _feed.LabelOf(index), _feed.ColorOf(index), _feed.GetState(index),
-                    IsLeader(_feed, index), CurrentLook(index), _bankColor, LogoOf(_feed, index), bag);
+                    IsLeader(_feed, index), CurrentLook(index), _bankColor, LogoOf(_feed, index), bag,
+                    pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index));
                 HudFade.End();
             }
             GUI.matrix = matrix;

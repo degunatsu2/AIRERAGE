@@ -58,6 +58,18 @@ namespace Airerage.Core.Match
 
         public int UsesSuper;
 
+        /// <summary>FATAL として当てた回数（HitRecord.IsFatalHit。L-1 の実績。docs/23 6.27）。</summary>
+        public int Fatals;
+
+        /// <summary>
+        /// 地面に足をつけずにいるティック数（今続いている分。L-1 の実績「落ちずに飛び続ける」。docs/23 6.27）。地面に立つ・梯子につかまる・
+        /// 撃破されて復帰を待つ・試合から外れる・捕まると 0 に戻る。壁の張り付き・のけぞりの間は続ける。
+        /// </summary>
+        public int AirTicks;
+
+        /// <summary>AirTicks のいちばん長かった値（ティック）。</summary>
+        public int LongestAirTicks;
+
         /// <summary>技を数える攻撃の種類の数（AttackSlot の Ground〜Super）。</summary>
         public const int MoveSlots = 8;
 
@@ -104,7 +116,8 @@ namespace Airerage.Core.Match
                 && Guards == other.Guards && JustGuards == other.JustGuards
                 && UsesGround == other.UsesGround && UsesAirNeutral == other.UsesAirNeutral && UsesAirSide == other.UsesAirSide
                 && UsesAirUp == other.UsesAirUp && UsesAirDown == other.UsesAirDown && UsesSpecial1 == other.UsesSpecial1
-                && UsesSpecial2 == other.UsesSpecial2 && UsesSuper == other.UsesSuper;
+                && UsesSpecial2 == other.UsesSpecial2 && UsesSuper == other.UsesSuper
+                && Fatals == other.Fatals && AirTicks == other.AirTicks && LongestAirTicks == other.LongestAirTicks;
         }
 
         public override bool Equals(object obj)
@@ -115,7 +128,8 @@ namespace Airerage.Core.Match
         public override int GetHashCode()
         {
             return HashCode.Combine(HashCode.Combine(Hits, Damage, MaxCombo, Wires), HashCode.Combine(CoinsEarned, CoinsBanked, TopSpeedCm, Guards, JustGuards),
-                HashCode.Combine(UsesGround, UsesAirNeutral, UsesAirSide, UsesAirUp, UsesAirDown, UsesSpecial1, UsesSpecial2, UsesSuper));
+                HashCode.Combine(HashCode.Combine(UsesGround, UsesAirNeutral, UsesAirSide, UsesAirUp, UsesAirDown, UsesSpecial1, UsesSpecial2, UsesSuper),
+                    Fatals, AirTicks, LongestAirTicks));
         }
 
         public static bool operator ==(PlayerStats a, PlayerStats b)
@@ -131,7 +145,8 @@ namespace Airerage.Core.Match
         public override string ToString()
         {
             return $"hits={Hits} dmg={Damage} combo={MaxCombo} wires={Wires} earned={CoinsEarned} banked={CoinsBanked} top={TopSpeedCm}cm/s guards={Guards} just={JustGuards} "
-                + $"uses={UsesGround}/{UsesAirNeutral}/{UsesAirSide}/{UsesAirUp}/{UsesAirDown}/{UsesSpecial1}/{UsesSpecial2}/{UsesSuper}";
+                + $"uses={UsesGround}/{UsesAirNeutral}/{UsesAirSide}/{UsesAirUp}/{UsesAirDown}/{UsesSpecial1}/{UsesSpecial2}/{UsesSuper} "
+                + $"fatals={Fatals} air={AirTicks}/{LongestAirTicks}";
         }
     }
 }

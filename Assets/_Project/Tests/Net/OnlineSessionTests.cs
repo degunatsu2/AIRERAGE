@@ -468,6 +468,31 @@ namespace Airerage.Net.Tests
         }
 
         [Test]
+        public void PlayerCards_AreSharedInTheLobby_AndInTheMatch()
+        {
+            // プレイヤーの札（docs/23 T10-27 L-2）: 待機所の札と開始のメッセージで全員へ。シミュレーションには入らない。
+            var hostCard = new Airerage.Runtime.Profile.PlayerCard(1, 1);
+            var clientCard = new Airerage.Runtime.Profile.PlayerCard(2, 3);
+            OnlineSession host = Host();
+            host.LocalCard = hostCard;
+            OnlineSession first = Join(host);
+            first.LocalCard = clientCard;
+            OnlineSession second = Join(host);
+            PumpUntil(() => first.LocalPlayer >= 0 && second.LocalPlayer >= 0);
+            PumpUntil(() => second.Roster[1].Card.Equals(clientCard) && second.Roster[0].Card.Equals(hostCard));
+            Assert.That(host.Roster[1].Card, Is.EqualTo(clientCard), "ホストの待機所");
+            Assert.That(host.Roster[2].Card.IsEmpty, Is.True, "札のない人");
+
+            host.StartMatch();
+            PumpUntil(() => _sessions.TrueForAll(s => s.State == OnlineSession.SessionState.Running));
+            var expected = new[] { hostCard, clientCard, Airerage.Runtime.Profile.PlayerCard.None };
+            foreach (OnlineSession session in _sessions)
+            {
+                Assert.That(session.PlayerCards, Is.EqualTo(expected), $"プレイヤー {session.LocalPlayer} の札の表");
+            }
+        }
+
+        [Test]
         public void EachPlayer_UsesTheCharacterTheyPicked_AndStaysInSync()
         {
             // キャラクターの選択（docs/13 T5-5）: ロビーで選んだ番号をホストへ送り、ホストが開始のメッセージで各自の調整値を全員へ送る。

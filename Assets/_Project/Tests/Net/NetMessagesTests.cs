@@ -106,6 +106,31 @@ namespace Airerage.Net.Tests
         }
 
         [Test]
+        public void Lobby_CarriesEachPlayersCard_AndCardMessagesRoundTrip()
+        {
+            // プレイヤーの札（docs/23 T10-27 L-2）: 称号と模様の番号を待機所の札ごとに送る。シミュレーションには入れない。
+            var card = new Airerage.Runtime.Profile.PlayerCard(3, 2);
+            var slots = new[] { new LobbySlot(true, "HOST", 0, false, 0, false, false, false, card), new LobbySlot(true, "B") };
+            LobbySlot[] read = NetMessages.ReadLobby(NetMessages.Lobby(slots));
+            Assert.That(read[0].Card, Is.EqualTo(card), "札が届く");
+            Assert.That(read[0], Is.EqualTo(slots[0]));
+            Assert.That(read[1].Card.IsEmpty, Is.True, "札のない人は空");
+            Assert.That(read[1].Name, Is.EqualTo("B"), "札の後ろの名前も読める");
+
+            byte[] message = NetMessages.Card(card);
+            Assert.That(NetMessages.KindOf(message), Is.EqualTo(NetKind.Card));
+            Assert.That(NetMessages.ReadCard(message), Is.EqualTo(card));
+
+            // 知らない番号（新しい版の称号など）は「なし」として読む。
+            message[1] = 0xFF;
+            message[2] = 0xFF;
+            message[3] = 0xFF;
+            Assert.That(NetMessages.ReadCard(message).IsEmpty, Is.True);
+            Assert.Throws<FormatException>(() => NetMessages.ReadCard(NetMessages.Welcome(1)));
+            Assert.Throws<FormatException>(() => NetMessages.ReadCard(new byte[] { (byte)NetKind.Card, 1 }));
+        }
+
+        [Test]
         public void Start_RoundTripsCountAndConfig()
         {
             byte[] data = NetMessages.Start(4, 7, "{\"a\":\"ワイヤー\"}");

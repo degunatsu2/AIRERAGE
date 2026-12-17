@@ -19,9 +19,10 @@ using UnityEngine.UI;
 namespace Airerage.Runtime.UI
 {
     /// <summary>
-    /// 自分の戦績（U-4。docs/23_quality_up_plan.md T10-15。NETWORK の下の PROFILE）。
-    /// - 上のタブ: OVERVIEW（全体と試合の種類ごと）・CHARACTERS（キャラクターごと。試合の多い順）・HISTORY（最近の 20 試合）。
-    ///   ← → ／ LB RB とクリックで切り替える。
+    /// 自分の戦績（U-4。docs/23_quality_up_plan.md T10-15。NETWORK の下の PROFILE）と、実績（L-1）・プレイヤーの札（L-2）・熟練度（L-3。T10-27）。
+    /// - 上のタブ: OVERVIEW（全体と試合の種類ごと）・CHARACTERS（キャラクターごと。試合の多い順。熟練度のレベル）・HISTORY（最近の 20 試合）・
+    ///   ACHIEVEMENTS（実績。見ていない物が上。進み具合の横棒と報酬）・CARD（称号と模様を選ぶ。右に札の見本）。← → ／ LB RB とクリックで切り替える。
+    /// - 開いたときに、まだ渡していない実績と熟練度の報酬を渡す（前の版で遊んだ分も数え直す。ProfileRewards.Refresh）。
     /// - 左の行を選ぶと、右に見出しの札と、数字の説明の札、下に横棒のグラフ（OVERVIEW はよく使うキャラクター、CHARACTERS はよく使う技）。
     /// 手本: Overwatch の経歴（全体と遊び方ごとの勝率、よく使うヒーローを遊んだ時間の順に棒で）、スマブラの記録（ファイターごとの使った回数と
     /// 撃破、自己最高）、Brawlhalla の統計（レジェンドごとの試合・勝ち・ダメージ・撃破・落ちた数）。
@@ -39,10 +40,22 @@ namespace Airerage.Runtime.UI
         public const int BarCount = 3;
 
         /// <summary>タブの名前。</summary>
-        public static readonly string[] TabNames = { "OVERVIEW", "CHARACTERS", "HISTORY" };
+        public static readonly string[] TabNames = { "OVERVIEW", "CHARACTERS", "HISTORY", "ACHIEVEMENTS", "CARD" };
 
-        public const string HintEnglish = "↑↓: select     ← → / LB RB: tab     Esc / B: back";
-        public const string HintJapanese = "↑↓:選択　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+        /// <summary>実績のタブ（L-1。docs/23 6.27）。</summary>
+        public const int AchievementsTab = 3;
+
+        /// <summary>プレイヤーの札のタブ（L-2。称号と模様を選ぶ）。</summary>
+        public const int CardTab = 4;
+
+        public const string HintEnglish = "↑↓: select     Enter / A: equip (CARD)     ← → / LB RB: tab     Esc / B: back";
+        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 装備（CARD）　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+
+        // 札の見本に出す名前（OnlineConnection.PlayerNameKey と同じ。Runtime から Net を参照しないので文字で）。
+        private const string PlayerNameKey = "Airerage.PlayerName";
+
+        // 持っていない物・達成していない実績の色。
+        private static readonly Color LockedAccent = new Color(0.55f, 0.58f, 0.66f);
 
         // OVERVIEW の行（全体と試合の種類）。
         private static readonly string[] OverviewRows = { "ALL MATCHES", "VS CPU", "LOCAL", "NETWORK" };
@@ -75,11 +88,26 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text[] _barValues = new Text[0];
         [Tooltip("横棒のいちばん長い幅（下地の幅が分からないときだけ。ふつうは下地の幅）")]
         [SerializeField] private float _barWidth = 380f;
+        [Tooltip("札の見本（CARD のタブだけ出す。L-2）")]
+        [SerializeField] private GameObject _cardPreview;
+        [Tooltip("札の見本の面")]
+        [SerializeField] private SlantedPlate _cardPreviewPlate;
+        [Tooltip("札の見本の模様")]
+        [SerializeField] private CardPatternGraphic _cardPreviewPattern;
+        [Tooltip("札の見本の名前")]
+        [SerializeField] private Text _cardPreviewName;
+        [Tooltip("札の見本の称号")]
+        [SerializeField] private Text _cardPreviewTitle;
 
         private readonly List<MenuOption> _rows = new List<MenuOption>();
         // CHARACTERS のタブの行のキャラクター（ロスターの順を試合の多い順に並べ替えた物）。
         private readonly List<CharacterConfigAsset> _characters = new List<CharacterConfigAsset>();
+        // ACHIEVEMENTS のタブの行の実績（見ていない物が上）と、CARD のタブの行（称号と模様）。
+        private readonly List<AchievementDef> _achievements = new List<AchievementDef>();
+        private readonly List<CardItem> _cardItems = new List<CardItem>();
         private ProfileStore _store;
+        private PlayerProfile _profile = new PlayerProfile();
+        private bool _tutorialDone;
         private CareerRecord _career = new CareerRecord();
         private GameFlow _flow;
         private int _tab;
@@ -121,6 +149,37 @@ namespace Airerage.Runtime.UI
         /// <summary>横棒の名前（出している分。テスト用）。</summary>
         public string BarLabel(int index) => index >= 0 && index < _barLabels.Length && _barLabels[index] != null ? _barLabels[index].text : string.Empty;
 
+        /// <summary>開いているプロフィール（テスト用）。</summary>
+        public PlayerProfile Profile => _profile;
+
+        /// <summary>札の見本を出しているか。</summary>
+        public bool CardPreviewShown => _cardPreview != null && _cardPreview.activeSelf;
+
+        /// <summary>札の見本の称号の文字（テスト用）。</summary>
+        public string CardPreviewTitle => _cardPreviewTitle != null ? _cardPreviewTitle.text : string.Empty;
+
+        /// <summary>札の見本の模様（無地は null。テスト用）。</summary>
+        public PatternDef CardPreviewPattern => _cardPreviewPattern != null ? _cardPreviewPattern.Pattern : null;
+
+        /// <summary>CARD のタブの行（称号か模様と、その鍵）。</summary>
+        public readonly struct CardItem
+        {
+            public readonly bool IsTitle;
+            public readonly string Key;
+
+            public CardItem(bool isTitle, string key)
+            {
+                IsTitle = isTitle;
+                Key = key ?? string.Empty;
+            }
+        }
+
+        /// <summary>CARD のタブの行 index（テスト用）。</summary>
+        public CardItem CardItemAt(int index) => _cardItems[index];
+
+        /// <summary>ACHIEVEMENTS のタブの行 index の実績（テスト用）。</summary>
+        public AchievementDef AchievementAt(int index) => _achievements[index];
+
         private void Awake()
         {
             if (_template == null || _content == null)
@@ -149,7 +208,16 @@ namespace Airerage.Runtime.UI
         {
             gameObject.SetActive(true);
             _flow = _flow != null ? _flow : FindFirstObjectByType<GameFlow>();
-            _career = Store.Load().Career ?? new CareerRecord();
+            _profile = Store.Load();
+            _tutorialDone = Airerage.Runtime.Tutorial.TutorialRecord.Completed;
+            // まだ渡していない実績と熟練度の報酬を渡す（前の版で遊んだ分・後から足した実績も、通算から数え直して達成にする。L-1・L-3）。
+            List<RewardNotice> notices = ProfileRewards.Refresh(_profile, _tutorialDone, DateTime.UtcNow);
+            if (notices.Count > 0)
+            {
+                Store.Save(_profile);
+                RewardToastHud.Find().Show(notices);
+            }
+            _career = _profile.Career ?? new CareerRecord();
             _tab = 0;
             _selected = -1;
             _shownAtFrame = Time.frameCount;
@@ -161,7 +229,7 @@ namespace Airerage.Runtime.UI
             gameObject.SetActive(false);
         }
 
-        /// <summary>タブ tab（0〜2）に切り替える。</summary>
+        /// <summary>タブ tab（0〜4）に切り替える。</summary>
         public void SwitchTab(int tab)
         {
             tab = Mathf.Clamp(tab, 0, TabNames.Length - 1);
@@ -180,12 +248,22 @@ namespace Airerage.Runtime.UI
         {
             _template.gameObject.SetActive(false);
             _characters.Clear();
+            _achievements.Clear();
+            _cardItems.Clear();
             int count;
             switch (_tab)
             {
                 case 1:
                     SortCharacters();
                     count = _characters.Count;
+                    break;
+                case AchievementsTab:
+                    SortAchievements();
+                    count = _achievements.Count;
+                    break;
+                case CardTab:
+                    BuildCardItems();
+                    count = _cardItems.Count;
                     break;
                 case 2:
                     count = _career.Recent.Count;
@@ -268,7 +346,117 @@ namespace Airerage.Runtime.UI
             row.gameObject.SetActive(true);
             row.Selected += () => Describe(index);
             row.Cancelled += () => Cancelled?.Invoke();
+            row.Clicked.AddListener(() => Activate(index));
             return row;
+        }
+
+        // 実績: 見ていない（NEW の）物を上に、ほかは一覧の順（分類ごと）。
+        private void SortAchievements()
+        {
+            foreach (AchievementDef def in Achievements.All)
+            {
+                if (IsNew(def.Key))
+                {
+                    _achievements.Add(def);
+                }
+            }
+            foreach (AchievementDef def in Achievements.All)
+            {
+                if (!IsNew(def.Key))
+                {
+                    _achievements.Add(def);
+                }
+            }
+        }
+
+        private bool IsNew(string key)
+        {
+            AchievementUnlock unlock = _profile.Achievements.Find(a => string.Equals(a.Key, key, StringComparison.Ordinal));
+            return unlock != null && !unlock.Seen;
+        }
+
+        // 札: 称号（なし → 持っている物 → 持っていない物）と模様（無地 → 持っている物 → 持っていない物）。持っていない熟練度の称号は、
+        // キャラクターごとに次の段だけ（32 個並ぶと探しにくいので）。
+        private void BuildCardItems()
+        {
+            _cardItems.Add(new CardItem(true, CardCatalog.NoTitle));
+            AddCardItems(true, true);
+            AddCardItems(true, false);
+            _cardItems.Add(new CardItem(false, CardCatalog.PlainPattern));
+            AddCardItems(false, true);
+            AddCardItems(false, false);
+        }
+
+        private void AddCardItems(bool titles, bool owned)
+        {
+            int count = titles ? CardCatalog.Titles.Count : CardCatalog.Patterns.Count;
+            for (int i = 1; i < count; i++)
+            {
+                string key = titles ? CardCatalog.Titles[i].Key : CardCatalog.Patterns[i].Key;
+                if (_profile.Owns(key) != owned)
+                {
+                    continue;
+                }
+                if (!owned && titles && ProfileRewards.TryParseMasteryTitle(key, out string character, out int tier) && tier > 1
+                    && !_profile.Owns(Mastery.TitleKey(character, tier - 1)))
+                {
+                    continue;
+                }
+                _cardItems.Add(new CardItem(titles, key));
+            }
+        }
+
+        private bool Owned(CardItem item)
+        {
+            return item.IsTitle
+                ? item.Key.Length == 0 || _profile.Owns(item.Key)
+                : item.Key == CardCatalog.PlainPattern || _profile.Owns(item.Key);
+        }
+
+        private bool Equipped(CardItem item)
+        {
+            PlayerCard card = PlayerCard.Of(_profile);
+            return item.IsTitle ? CardCatalog.TitleIndex(item.Key) == card.Title : CardCatalog.PatternIndex(item.Key) == card.Pattern;
+        }
+
+        private static string CardItemName(CardItem item, bool japanese)
+        {
+            if (item.IsTitle)
+            {
+                return item.Key.Length == 0 ? Loc.T("NO TITLE", "称号なし") : CardCatalog.TitleText(CardCatalog.Title(item.Key), japanese);
+            }
+            return CardCatalog.PatternText(CardCatalog.Pattern(item.Key), japanese);
+        }
+
+        // 行を決定した: CARD のタブなら、持っている称号・模様を装備する（ほかのタブは何もしない）。
+        private void Activate(int index)
+        {
+            if (_tab != CardTab || index < 0 || index >= _cardItems.Count)
+            {
+                return;
+            }
+            CardItem item = _cardItems[index];
+            if (!Owned(item) || Equipped(item))
+            {
+                return;
+            }
+            bool changed = item.IsTitle ? _profile.ChooseTitle(item.Key) : _profile.ChoosePattern(item.Key);
+            if (!changed)
+            {
+                return;
+            }
+            Store.Save(_profile);
+            for (int i = 0; i < RowCount && i < _rows.Count; i++)
+            {
+                FillRow(_rows[i], i);
+            }
+            Describe(index);
+        }
+
+        /// <summary>CARD のタブの行 index を決定する（テスト用。クリック・Enter と同じ）。</summary>
+        public void ActivateRow(int index)
+        {
+            Activate(index);
         }
 
         // 行の名前と、札の右の小さな説明（勝ち ／ 試合、順位など）。
@@ -281,10 +469,11 @@ namespace Airerage.Runtime.UI
                     CharacterConfigAsset character = _characters[index];
                     CharacterCareer career = _career.CharacterOf(character.name);
                     row.SetLabel(character.DisplayName);
-                    string sub = career != null && career.Totals.Matches > 0
-                        ? $"{career.Totals.Matches} / {Percent(career.Totals.WinRate)}"
-                        : "-";
-                    row.SetSub(sub, career != null && career.Totals.Matches > 0 ? $"{career.Totals.Matches}戦 {Percent(career.Totals.WinRate)}" : "未使用");
+                    bool played = career != null && career.Totals.Matches > 0;
+                    // 熟練度のレベル（L-3）も。
+                    int level = ProfileRewards.LevelOf(_career, character.name);
+                    string sub = played ? $"LV{level}  {career.Totals.Matches} / {Percent(career.Totals.WinRate)}" : "-";
+                    row.SetSub(sub, played ? $"Lv{level}  {career.Totals.Matches}戦 {Percent(career.Totals.WinRate)}" : "未使用");
                     row.SetAccent(Opaque(character.ThemeColor), true);
                     break;
                 }
@@ -297,6 +486,47 @@ namespace Airerage.Runtime.UI
                     row.SetLabel($"{when}  {(stage != null ? stage.DisplayName : match.Stage)}");
                     row.SetSub(PlaceShort(match), PlaceShort(match));
                     row.SetAccent(stage != null ? Opaque(stage.Color) : MenuAccents.Network, true);
+                    break;
+                }
+                case AchievementsTab:
+                {
+                    AchievementDef def = _achievements[index];
+                    bool unlocked = _profile.HasAchievement(def.Key);
+                    row.SetLabel(Loc.Japanese ? def.NameJa : def.NameEn);
+                    if (IsNew(def.Key))
+                    {
+                        row.SetSub("NEW!", "NEW!");
+                    }
+                    else if (unlocked)
+                    {
+                        row.SetSub("DONE", "達成");
+                    }
+                    else
+                    {
+                        string progress = Achievements.ProgressText(def, Achievements.Progress(def, _profile, _tutorialDone));
+                        row.SetSub(progress, progress);
+                    }
+                    row.SetAccent(unlocked ? GroupAccent(def.Group) : LockedAccent, true);
+                    break;
+                }
+                case CardTab:
+                {
+                    CardItem item = _cardItems[index];
+                    bool owned = Owned(item);
+                    row.SetLabel(CardItemName(item, Loc.Japanese));
+                    if (Equipped(item))
+                    {
+                        row.SetSub("EQUIPPED", "装備中");
+                    }
+                    else if (owned)
+                    {
+                        row.SetSub(item.IsTitle ? "TITLE" : "PATTERN", item.IsTitle ? "称号" : "模様");
+                    }
+                    else
+                    {
+                        row.SetSub("LOCKED", "未入手");
+                    }
+                    row.SetAccent(owned ? CardAccent(item) : LockedAccent, true);
                     break;
                 }
                 default:
@@ -324,6 +554,37 @@ namespace Airerage.Runtime.UI
                 default:
                     return _career.All;
             }
+        }
+
+        /// <summary>実績の分類の色。</summary>
+        public static Color GroupAccent(AchievementGroup group)
+        {
+            switch (group)
+            {
+                case AchievementGroup.Victory:
+                    return new Color(1f, 0.8f, 0.25f);
+                case AchievementGroup.Combat:
+                    return new Color(1f, 0.42f, 0.42f);
+                case AchievementGroup.Movement:
+                    return new Color(0.35f, 0.9f, 1f);
+                case AchievementGroup.Coins:
+                    return new Color(1f, 0.9f, 0.3f);
+                case AchievementGroup.Explore:
+                    return new Color(0.7f, 0.56f, 1f);
+                default:
+                    return MenuAccents.Network;
+            }
+        }
+
+        // 札の行の色（称号は金、模様は模様の色）。
+        private static Color CardAccent(CardItem item)
+        {
+            if (item.IsTitle)
+            {
+                return new Color(1f, 0.82f, 0.36f);
+            }
+            PatternDef pattern = CardCatalog.Pattern(item.Key);
+            return pattern.Shape == CardPatternShape.Plain ? MenuAccents.Network : CardPatterns.ToColor(pattern.Ink);
         }
 
         private static Color OverviewAccent(int index)
@@ -374,6 +635,7 @@ namespace Airerage.Runtime.UI
         private void Describe(int index)
         {
             _selected = index;
+            ShowCardPreview(_tab == CardTab && index >= 0 ? _cardItems[index] : (CardItem?)null);
             if (index < 0)
             {
                 ShowHeading("PROFILE", MenuAccents.Network);
@@ -391,8 +653,36 @@ namespace Airerage.Runtime.UI
                     accent = Opaque(character.ThemeColor);
                     ShowHeading(character.DisplayName, accent);
                     CharacterCareer career = _career.CharacterOf(character.name);
-                    _description?.Show(CharacterText(career), accent);
+                    _description?.Show(CharacterText(character, career), accent);
                     ShowMoveBars(character, career, accent);
+                    break;
+                }
+                case AchievementsTab:
+                {
+                    AchievementDef def = _achievements[index];
+                    bool unlocked = _profile.HasAchievement(def.Key);
+                    accent = GroupAccent(def.Group);
+                    ShowHeading(def.NameEn, accent);
+                    _description?.Show(AchievementText(def, unlocked), accent);
+                    float ratio = unlocked ? 1f : Achievements.Ratio(def, _profile, _tutorialDone);
+                    string value = unlocked ? Loc.T("DONE", "達成") : Achievements.ProgressText(def, Achievements.Progress(def, _profile, _tutorialDone));
+                    ShowBars(Loc.T("PROGRESS", "進み具合"), new[] { Loc.Japanese ? def.NameJa : def.NameEn }, new[] { accent }, new[] { ratio },
+                        new[] { value });
+                    // 見た実績は NEW を外す（並びは次に開くまで変えない）。
+                    if (_profile.MarkSeen(def.Key))
+                    {
+                        Store.Save(_profile);
+                        FillRow(_rows[index], index);
+                    }
+                    break;
+                }
+                case CardTab:
+                {
+                    CardItem item = _cardItems[index];
+                    accent = Owned(item) ? CardAccent(item) : LockedAccent;
+                    ShowHeading(item.IsTitle ? "TITLE" : "PATTERN", accent);
+                    _description?.Show(CardItemText(item), accent);
+                    HideBars();
                     break;
                 }
                 case 2:
@@ -445,6 +735,8 @@ namespace Airerage.Runtime.UI
             AppendTotals(text, totals);
             if (all)
             {
+                text.Append('\n').Append(Loc.T($"ACHIEVEMENTS {_profile.Achievements.Count} / {Achievements.All.Count}",
+                    $"実績 {_profile.Achievements.Count} / {Achievements.All.Count}"));
                 string awards = AwardsText();
                 if (awards.Length > 0)
                 {
@@ -500,15 +792,140 @@ namespace Airerage.Runtime.UI
             return text.ToString();
         }
 
-        private string CharacterText(CharacterCareer career)
+        private string CharacterText(CharacterConfigAsset character, CharacterCareer career)
         {
             if (career == null || career.Totals.Matches == 0)
             {
                 return Loc.T("Not played yet.", "まだ使っていません。");
             }
             var text = new StringBuilder();
+            AppendMastery(text, character, career);
+            text.Append('\n');
             AppendTotals(text, career.Totals);
             return text.ToString();
+        }
+
+        // 熟練度（L-3）: レベルと経験値、次の報酬。
+        private static void AppendMastery(StringBuilder text, CharacterConfigAsset character, CharacterCareer career)
+        {
+            long xp = Mastery.Xp(career.Totals);
+            Mastery.Progress(xp, out int level, out long into, out long span);
+            bool max = level >= Mastery.MaxLevel;
+            string progress = max ? "MAX" : $"{into} / {span} XP";
+            text.Append(Loc.T($"MASTERY LV {level}   {progress}", $"熟練度 Lv{level}   {(max ? "最大" : $"{into} / {span} XP")}"));
+            int next = NextRewardLevel(level);
+            if (next > 0 && Mastery.TryEpithet(character.name, out Mastery.Epithet epithet))
+            {
+                string reward = next == Mastery.PatternLevel
+                    ? Mastery.PatternKey(epithet.Character)
+                    : Mastery.TitleKey(epithet.Character, Array.IndexOf(Mastery.TitleLevels, next) + 1);
+                text.Append(Loc.T($"   NEXT LV {next}: {ProfileRewards.RewardText(reward, false)}",
+                    $"   次の Lv{next}: {ProfileRewards.RewardText(reward, true)}"));
+            }
+        }
+
+        // level より上で、報酬のあるいちばん近いレベル（なければ 0）。
+        private static int NextRewardLevel(int level)
+        {
+            if (level < Mastery.PatternLevel)
+            {
+                return Mastery.PatternLevel;
+            }
+            foreach (int needed in Mastery.TitleLevels)
+            {
+                if (needed > level)
+                {
+                    return needed;
+                }
+            }
+            return 0;
+        }
+
+        // 実績の説明: 名前（日本語の設定は日本語）・条件・進み具合・報酬・達成した日。
+        private string AchievementText(AchievementDef def, bool unlocked)
+        {
+            bool japanese = Loc.Japanese;
+            var text = new StringBuilder();
+            text.Append(japanese ? def.NameJa : def.NameEn).Append('\n');
+            text.Append(japanese ? def.DescJa : def.DescEn);
+            if (!string.IsNullOrEmpty(def.Reward))
+            {
+                text.Append('\n').Append(Loc.T("REWARD  ", "報酬  ")).Append(ProfileRewards.RewardText(def.Reward, japanese));
+            }
+            AchievementUnlock unlock = _profile.Achievements.Find(a => string.Equals(a.Key, def.Key, StringComparison.Ordinal));
+            if (unlocked && unlock != null && DateTime.TryParse(unlock.Date, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime date))
+            {
+                text.Append('\n').Append(Loc.T("UNLOCKED  ", "達成  ")).Append(date.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture));
+            }
+            int done = _profile.Achievements.Count;
+            text.Append('\n').Append(Loc.T($"ACHIEVEMENTS {done} / {Achievements.All.Count}", $"実績 {done} / {Achievements.All.Count}"));
+            return text.ToString();
+        }
+
+        // 札の行の説明: 名前・装備しているか・手に入れ方。
+        private string CardItemText(CardItem item)
+        {
+            bool japanese = Loc.Japanese;
+            var text = new StringBuilder();
+            text.Append(CardItemName(item, japanese)).Append('\n');
+            if (Equipped(item))
+            {
+                text.Append(Loc.T("Equipped. Shown on your card in network matches and on the 1P card in local matches.",
+                    "装備しています。ネットワーク対戦の札と、ローカルの試合の 1P の札に出ます。"));
+            }
+            else if (Owned(item))
+            {
+                text.Append(Loc.T("Press Enter / A to equip.", "Enter ／ A で装備します。"));
+            }
+            else
+            {
+                text.Append(Loc.T("LOCKED  ", "未入手  ")).Append(ProfileRewards.SourceText(item.Key, japanese, CharacterName));
+            }
+            return text.ToString();
+        }
+
+        // 札の見本（CARD のタブ）: 今の札に、選んでいる行の称号か模様を試しに当てた姿（持っていない物も見られる）。
+        private void ShowCardPreview(CardItem? hovered)
+        {
+            if (_cardPreview == null)
+            {
+                return;
+            }
+            bool shown = hovered.HasValue;
+            if (_cardPreview.activeSelf != shown)
+            {
+                _cardPreview.SetActive(shown);
+            }
+            if (!shown)
+            {
+                return;
+            }
+            PlayerCard card = PlayerCard.Of(_profile);
+            CardItem item = hovered.Value;
+            TitleDef title = item.IsTitle ? CardCatalog.Title(item.Key) : card.TitleDef;
+            PatternDef pattern = item.IsTitle ? card.PatternDef : CardCatalog.Pattern(item.Key);
+            bool japanese = Loc.Japanese;
+            if (_cardPreviewPattern != null)
+            {
+                _cardPreviewPattern.SetPattern(pattern, 0.34f);
+            }
+            if (_cardPreviewPlate != null)
+            {
+                _cardPreviewPlate.color = pattern.Shape == CardPatternShape.Plain
+                    ? new Color(0.09f, 0.1f, 0.16f, 1f)
+                    : CardPatterns.ToColor(pattern.Base);
+            }
+            if (_cardPreviewName != null)
+            {
+                string name = PlayerPrefs.GetString(PlayerNameKey, string.Empty).Trim();
+                _cardPreviewName.text = name.Length > 0 ? name : "PLAYER";
+            }
+            if (_cardPreviewTitle != null)
+            {
+                string text = CardCatalog.TitleText(title, japanese);
+                _cardPreviewTitle.text = text;
+                _cardPreviewTitle.font = GameFonts.Switch(_cardPreviewTitle.font, japanese);
+            }
         }
 
         private string MatchText(MatchSummary match, StageDefinition stage)

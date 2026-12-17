@@ -35,7 +35,7 @@ namespace Airerage.Runtime.Simulation
     /// ステージの地形・範囲・ギミック・コインの出現地点・拠点・出現位置は、読み込んだステージのシーンから探す（D-66）。
     /// </summary>
     public sealed class LocalMatchRunner : MonoBehaviour, ISimulationFeed, IMatchControls, IPauseTarget, ICpuRoster, ILocalAimSource, ILocalItemMenu,
-        ITimeAttackFeed, IInstantReplaySource, Airerage.Runtime.Profile.ICareerSource
+        ITimeAttackFeed, IInstantReplaySource, Airerage.Runtime.Profile.ICareerSource, Airerage.Runtime.Profile.IPlayerCards
     {
         /// <summary>試合に出られる人数（人は機器ごとに 4 人まで、残りは CPU。チーム対戦で 8 人まで。docs/19 T9-6・D-85）。</summary>
         public const int MaxPlayers = 8;
@@ -154,19 +154,21 @@ namespace Airerage.Runtime.Simulation
         {
             get
             {
-                if (_timeAttack)
-                {
-                    return -1;
-                }
-                for (int i = 0; i < _players.Count; i++)
-                {
-                    if (!_players[i].IsCpu)
-                    {
-                        return i;
-                    }
-                }
-                return -1;
+                return _timeAttack ? -1 : FirstHuman();
             }
+        }
+
+        // 1 人目の人（CPU でない人）の番号（いなければ -1）。
+        private int FirstHuman()
+        {
+            for (int i = 0; i < _players.Count; i++)
+            {
+                if (!_players[i].IsCpu)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         /// <summary>戦績の試合の種類（シングルモードは VS CPU、ほかはローカル対戦）。</summary>
@@ -178,6 +180,27 @@ namespace Airerage.Runtime.Simulation
 
         /// <summary>戦績を書くプロフィール（タイムアタックの記録と同じ所）。</summary>
         public Airerage.Runtime.Profile.ProfileStore CareerStore => RecordStore;
+
+        /// <summary>
+        /// プレイヤーの札（L-2。docs/23 6.27）: 1 人目の人（戦績に数える人と同じ）だけがこの PC のプロフィールの札を持つ【仮】。CPU とほかの人は札なし。
+        /// 札は試合の初めに 1 回だけ読む（試合中にプロフィールを変えても変わらない）。
+        /// </summary>
+        public Airerage.Runtime.Profile.PlayerCard CardOf(int index)
+        {
+            if (index < 0 || index != FirstHuman())
+            {
+                return Airerage.Runtime.Profile.PlayerCard.None;
+            }
+            if (!_cardLoaded)
+            {
+                _cardLoaded = true;
+                _card = Airerage.Runtime.Profile.PlayerCard.Of(RecordStore.Load());
+            }
+            return _card;
+        }
+
+        private Airerage.Runtime.Profile.PlayerCard _card;
+        private bool _cardLoaded;
 
         /// <summary>ゲームの入力を止めるか（一時停止のメニューを開いている間。IPauseTarget）。</summary>
         public bool InputBlocked
@@ -493,7 +516,17 @@ namespace Airerage.Runtime.Simulation
         {
             Airerage.Runtime.Profile.TimeAttackRecord record = _run.ToRecord(_stageKey, CharacterKey, BuildFingerprint.Value, DateTime.UtcNow);
             bool newRecord = false;
-            RecordStore.Update(profile => newRecord = profile.RecordTimeAttack(record));
+            System.Collections.Generic.List<Airerage.Runtime.Profile.RewardNotice> notices = null;
+            RecordStore.Update(profile =>
+            {
+                newRecord = profile.RecordTimeAttack(record);
+                // 実績（タイムアタックのクリアの数。docs/23 6.27）。
+                notices = Airerage.Runtime.Profile.ProfileRewards.Refresh(profile, Airerage.Runtime.Tutorial.TutorialRecord.Completed, DateTime.UtcNow);
+            });
+            if (notices != null && notices.Count > 0)
+            {
+                Airerage.Runtime.Presentation.RewardToastHud.Find().Show(notices);
+            }
             _run.MarkSaved(newRecord);
             if (newRecord)
             {

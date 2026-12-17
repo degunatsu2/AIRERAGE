@@ -52,6 +52,15 @@ namespace Airerage.Runtime.Profile
         public int CoinsBanked;
         public int TopSpeedCm;
 
+        /// <summary>ジャストガードで受けた数（Guards にも入っている。L-1 の実績）。</summary>
+        public int JustGuards;
+
+        /// <summary>FATAL として当てた数（L-1 の実績）。</summary>
+        public int Fatals;
+
+        /// <summary>地面に足をつけずに飛び続けたいちばん長い時間（ティック。L-1 の実績）。</summary>
+        public int LongestAirTicks;
+
         /// <summary>試合の時間（ティック。カウントダウンと結果の画面は入れない）。</summary>
         public int Ticks;
 
@@ -60,6 +69,9 @@ namespace Airerage.Runtime.Profile
 
         /// <summary>得た称号（MatchAward の値）。</summary>
         public int[] Awards = new int[0];
+
+        /// <summary>撃破されずに勝った（L-1 の実績）。</summary>
+        public bool Flawless => Won && Falls == 0;
 
         /// <summary>日時（ローカルの時刻。読めなければ null）。</summary>
         public DateTime? LocalDate
@@ -112,6 +124,9 @@ namespace Airerage.Runtime.Profile
                 CoinsEarned = mine.CoinsEarned,
                 CoinsBanked = mine.CoinsBanked,
                 TopSpeedCm = mine.TopSpeedCm,
+                JustGuards = mine.JustGuards,
+                Fatals = mine.Fatals,
+                LongestAirTicks = mine.LongestAirTicks,
                 Ticks = Math.Max(0, ticks),
             };
             for (int i = 0; i < CharacterCareer.MoveSlots; i++)
@@ -212,6 +227,9 @@ namespace Airerage.Runtime.Profile
             CoinsEarned = Math.Max(0, CoinsEarned);
             CoinsBanked = Math.Max(0, CoinsBanked);
             TopSpeedCm = Math.Max(0, TopSpeedCm);
+            JustGuards = Math.Max(0, JustGuards);
+            Fatals = Math.Max(0, Fatals);
+            LongestAirTicks = Math.Max(0, LongestAirTicks);
             Ticks = Math.Max(0, Ticks);
             Uses = Saturating.Resize(Uses, CharacterCareer.MoveSlots);
             Awards = Awards ?? new int[0];

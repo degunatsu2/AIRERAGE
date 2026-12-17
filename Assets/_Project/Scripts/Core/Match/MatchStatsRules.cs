@@ -61,6 +61,18 @@ namespace Airerage.Core.Match
                         s.AddUse(state.Action.Attack);
                     }
                 }
+                if (StaysAirborne(state))
+                {
+                    s.AirTicks++;
+                    if (s.AirTicks > s.LongestAirTicks)
+                    {
+                        s.LongestAirTicks = s.AirTicks;
+                    }
+                }
+                else
+                {
+                    s.AirTicks = 0;
+                }
                 if (CountsSpeed(state, tick))
                 {
                     int speed = SpeedCm(state);
@@ -80,6 +92,17 @@ namespace Airerage.Core.Match
         public static bool StartsAttack(in CharacterState before, in CharacterState after)
         {
             return after.Action.Kind == ActionKind.Attack && after.Combat.AttackSerial != before.Combat.AttackSerial;
+        }
+
+        /// <summary>
+        /// 地面に足をつけずに飛び続けている状態か（PlayerStats.AirTicks を続ける）。地面・梯子・撃破の後の復帰待ち・抜けた・脱落・メーデー・
+        /// 捕まっている間は続けない。
+        /// </summary>
+        public static bool StaysAirborne(in CharacterState state)
+        {
+            CombatState combat = state.Combat;
+            return !state.Grounded && !state.OnLadder && combat.RespawnTicksLeft <= 0 && !combat.HasLeft && !combat.Eliminated
+                && !combat.IsAway && combat.CaptureTicks <= 0;
         }
 
         /// <summary>この状態の速さを、最高速度に数えるか（自分で動いている間だけ）。</summary>
@@ -163,6 +186,10 @@ namespace Airerage.Core.Match
             }
             PlayerStats a = stats[attacker];
             a.Hits++;
+            if (hit.IsFatalHit)
+            {
+                a.Fatals++;
+            }
             a.Damage += Math.Max(0, hit.Damage);
             CombatState target = states[victim].Combat;
             if (target.HasLastAttacker && target.LastAttacker == attacker && target.ComboCount > a.MaxCombo)

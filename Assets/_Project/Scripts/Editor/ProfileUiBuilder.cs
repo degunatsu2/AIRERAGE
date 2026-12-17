@@ -7,8 +7,8 @@ namespace Airerage.Editor
 {
     /// <summary>
     /// 自分の戦績（docs/23 T10-15。NETWORK の下の PROFILE）の画面を作る: 左にメインメニューと同じ白い背景と見出し「PROFILE」、その下に
-    /// タブ（OVERVIEW・CHARACTERS・HISTORY）と行のスクロール（行は実行中に札の元から複製する。リプレイの一覧と同じ並び）。右に見出しの札と
-    /// 数字の説明の札、右下に横棒のグラフ（よく使うキャラクター・よく使う技）。
+    /// タブ（OVERVIEW・CHARACTERS・HISTORY・ACHIEVEMENTS・CARD）と行のスクロール（行は実行中に札の元から複製する。リプレイの一覧と同じ並び）。
+    /// 右に見出しの札と数字の説明の札、右下に横棒のグラフ（よく使うキャラクター・よく使う技・実績の進み具合）と、CARD のタブの札の見本（T10-27）。
     /// </summary>
     internal static class ProfileUiBuilder
     {
@@ -21,6 +21,13 @@ namespace Airerage.Editor
         private const float BarValueWidth = 150f;
         private const float BarRowHeight = 50f;
 
+        // タブの字の大きさ。
+        private const int TabFontSize = 19;
+
+        // 札の見本の大きさと斜め。
+        private static readonly Vector2 CardPreviewSize = new Vector2(600f, 150f);
+        private const float CardPreviewSlant = 0.26f;
+
         public static ProfileScreen Create(Transform canvas, CharacterRoster roster)
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "Profile");
@@ -28,16 +35,21 @@ namespace Airerage.Editor
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "PROFILE", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
 
-            // タブ（押すと切り替える。← → ／ LB RB でも）。今のタブの下に線。いちばん右のタブが白い背景の帯にかからない幅（リプレイの一覧と同じ字）。
+            // タブ（押すと切り替える。← → ／ LB RB でも）。今のタブの下に線。いちばん右のタブが白い背景の外へ出ない幅。
+            // 字の幅に 22 の間をあける（2026-12-15 の画像で詰まっていた）。タブが 5 つになったので字を 21 → 19 に（T10-27）。
             string[] tabNames = ProfileScreen.TabNames;
-            // 字の幅（OVERVIEW 139・CHARACTERS 173・HISTORY 108）に 20 あまりの間をあける（2026-12-15 の画像で詰まっていた）。
-            float[] tabX = { 96f, 258f, 452f };
-            float[] tabWidth = { 150f, 182f, 120f };
             var tabs = new Object[tabNames.Length];
+            float tabX = 96f;
+            float firstWidth = 0f;
             for (int i = 0; i < tabNames.Length; i++)
             {
-                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{tabNames[i]}", tabNames[i], 21, FontStyle.BoldAndItalic,
-                    TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(tabX[i], -160f), new Vector2(tabWidth[i], 44f), MenuUiBuilder.Ink, false);
+                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{tabNames[i]}", tabNames[i], TabFontSize, FontStyle.BoldAndItalic,
+                    TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(tabX, -160f), new Vector2(400f, 44f), MenuUiBuilder.Ink, false);
+                // 字の幅（字体が読めないときは 1 文字 16 の見当）。
+                float width = Mathf.Ceil(tab.preferredWidth > 1f ? tab.preferredWidth : tabNames[i].Length * 16f) + 6f;
+                tab.rectTransform.sizeDelta = new Vector2(width, 44f);
+                firstWidth = i == 0 ? width : firstWidth;
+                tabX += width + 22f;
                 tab.raycastTarget = true;
                 Button button = tab.gameObject.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
@@ -46,8 +58,8 @@ namespace Airerage.Editor
             }
             Image line = MenuUiBuilder.CreateFill(panel, "TabLine", MenuAccents.Network, new Vector2(0f, 1f), new Vector2(0f, 1f));
             line.rectTransform.pivot = new Vector2(0f, 0.5f);
-            line.rectTransform.anchoredPosition = new Vector2(tabX[0], -200f);
-            line.rectTransform.sizeDelta = new Vector2(tabWidth[0], 4f);
+            line.rectTransform.anchoredPosition = new Vector2(96f, -200f);
+            line.rectTransform.sizeDelta = new Vector2(firstWidth, 4f);
             line.raycastTarget = false;
 
             // 行のスクロール（札の左の縁を見出しの 1 文字目の線にそろえる）。
@@ -123,6 +135,46 @@ namespace Airerage.Editor
             }
             bars.gameObject.SetActive(false);
 
+            // 右下: 札の見本（CARD のタブ。今の札に、選んでいる称号か模様を当てた姿。L-2）。
+            RectTransform preview = MenuUiBuilder.CreateFull(panel, "CardPreview");
+            preview.anchorMin = preview.anchorMax = new Vector2(1f, 0f);
+            preview.pivot = new Vector2(1f, 0f);
+            preview.anchoredPosition = new Vector2(-120f, 170f);
+            preview.sizeDelta = CardPreviewSize;
+            Text caption = MenuUiBuilder.CreateText(preview, "Caption", "YOUR CARD", 20, FontStyle.BoldAndItalic, TextAnchor.LowerLeft,
+                new Vector2(0f, 1f), new Vector2(24f, 34f), new Vector2(400f, 30f), Color.white);
+            MenuUiBuilder.Localize(caption, "札の見本");
+            var cardGo = new GameObject("CardPlate", typeof(RectTransform));
+            cardGo.transform.SetParent(preview, false);
+            var cardRect = (RectTransform)cardGo.transform;
+            cardRect.anchorMin = Vector2.zero;
+            cardRect.anchorMax = Vector2.one;
+            cardRect.offsetMin = Vector2.zero;
+            cardRect.offsetMax = Vector2.zero;
+            var cardPlate = cardGo.AddComponent<SlantedPlate>();
+            cardPlate.Configure(CardPreviewSlant, 4f, new Color(0.09f, 0.1f, 0.16f, 1f), MenuAccents.Network);
+            cardPlate.ConfigureBack(1f, new Vector2(-12f, -10f));
+            cardPlate.raycastTarget = false;
+            var patternGo = new GameObject("Pattern", typeof(RectTransform));
+            patternGo.transform.SetParent(cardRect, false);
+            var patternRect = (RectTransform)patternGo.transform;
+            patternRect.anchorMin = Vector2.zero;
+            patternRect.anchorMax = Vector2.one;
+            patternRect.offsetMin = Vector2.zero;
+            patternRect.offsetMax = Vector2.zero;
+            var pattern = patternGo.AddComponent<CardPatternGraphic>();
+            pattern.Configure(CardPreviewSlant, 4f, 14f);
+            pattern.raycastTarget = false;
+            Text cardName = MenuUiBuilder.CreateText(cardRect, "Name", "PLAYER", 44, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
+                new Vector2(0f, 0.5f), new Vector2(70f, 18f), new Vector2(CardPreviewSize.x - 110f, 60f), Color.white);
+            cardName.resizeTextForBestFit = true;
+            cardName.resizeTextMinSize = 20;
+            cardName.resizeTextMaxSize = 44;
+            cardName.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Text cardTitle = MenuUiBuilder.CreateText(cardRect, "Title", "TITLE", 24, FontStyle.Bold, TextAnchor.MiddleLeft,
+                new Vector2(0f, 0.5f), new Vector2(54f, -32f), new Vector2(CardPreviewSize.x - 110f, 34f), new Color(1f, 0.86f, 0.45f));
+            preview.gameObject.SetActive(false);
+
             MenuUiBuilder.CreateHint(panel, ProfileScreen.HintEnglish, ProfileScreen.HintJapanese);
 
             var screen = panel.gameObject.AddComponent<ProfileScreen>();
@@ -139,6 +191,11 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_barLabels", labels);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_barFills", fills);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_barValues", values);
+            SandboxWireSceneBuilder.SetReference(screen, "_cardPreview", preview.gameObject);
+            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewPlate", cardPlate);
+            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewPattern", pattern);
+            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewName", cardName);
+            SandboxWireSceneBuilder.SetReference(screen, "_cardPreviewTitle", cardTitle);
             panel.gameObject.SetActive(false);
             return screen;
         }

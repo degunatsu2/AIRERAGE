@@ -264,6 +264,7 @@ namespace Airerage.Net
                 _slotHostIcons[p].gameObject.SetActive(false);
                 _slotYouIcons[p].gameObject.SetActive(false);
             }
+            CreateCardParts();
             // 参加コードは英数字の大文字で入れる（小文字で打っても大文字にする）。
             _code.onValidateInput = (text, index, c) => char.IsLetterOrDigit(c) && c < 128 ? char.ToUpperInvariant(c) : '\0';
             _hostOnline.Clicked.AddListener(HostOnline);
@@ -1212,6 +1213,7 @@ namespace Airerage.Net
                     _slotPlates[p].BorderColor = EmptyBorder;
                     _slotNames[p].text = Loc.T("WAITING...", "待機中……");
                     _slotNames[p].color = new Color(1f, 1f, 1f, 0.45f);
+                    ApplyCard(p, Airerage.Runtime.Profile.PlayerCard.None, compact: false);
                     PlaceMarks(p, false, false, false);
                     _slotStates[p].text = string.Empty;
                     y -= RowHeight + RowGap;
@@ -1425,6 +1427,7 @@ namespace Airerage.Net
             _slotPlates[p].color = JoinedFill;
             _slotNames[p].text = SlotLabel(slot, p);
             _slotNames[p].color = Color.white;
+            ApplyCard(p, slot.Card, compact);
             PlaceMarks(p, p == session.HostSlot, p == session.LocalPlayer, compact);
             string state;
             bool bright;
@@ -1462,6 +1465,92 @@ namespace Airerage.Net
             _slotPlates[p].BorderColor = selected ? Color.white : bright ? color : new Color(color.r, color.g, color.b, 0.5f);
             _slotStates[p].text = state;
             _slotStates[p].color = bright ? color : new Color(1f, 1f, 1f, 0.6f);
+        }
+
+        // プレイヤーの札（L-2。docs/23 6.27）の部品: 札の模様と称号の文字。シーンを作り直さずに済むように、始めに札ごとに作る。
+        private CardPatternGraphic[] _slotPatterns = new CardPatternGraphic[0];
+        private Text[] _slotTitles = new Text[0];
+
+        private void CreateCardParts()
+        {
+            _slotPatterns = new CardPatternGraphic[OnlineSession.MaxPlayers];
+            _slotTitles = new Text[OnlineSession.MaxPlayers];
+            for (int p = 0; p < OnlineSession.MaxPlayers; p++)
+            {
+                var plate = (RectTransform)_slotPlates[p].transform;
+                var patternObject = new GameObject("CardPattern", typeof(RectTransform), typeof(CanvasRenderer), typeof(CardPatternGraphic));
+                var patternRect = (RectTransform)patternObject.transform;
+                patternRect.SetParent(plate, false);
+                patternRect.anchorMin = Vector2.zero;
+                patternRect.anchorMax = Vector2.one;
+                patternRect.offsetMin = Vector2.zero;
+                patternRect.offsetMax = Vector2.zero;
+                // 札の面の上・文字の下に。
+                patternRect.SetAsFirstSibling();
+                var pattern = patternObject.GetComponent<CardPatternGraphic>();
+                pattern.raycastTarget = false;
+                pattern.Configure(_slotPlates[p].Slant, 3f, CardPatternUnit);
+                pattern.SetPattern(null, 0f);
+                _slotPatterns[p] = pattern;
+
+                var titleObject = new GameObject("CardTitle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+                var titleRect = (RectTransform)titleObject.transform;
+                titleRect.SetParent(plate, false);
+                titleRect.anchorMin = titleRect.anchorMax = titleRect.pivot = new Vector2(0f, 0.5f);
+                titleRect.anchoredPosition = new Vector2(134f, -16f);
+                titleRect.sizeDelta = new Vector2(380f, 20f);
+                var title = titleObject.GetComponent<Text>();
+                title.fontSize = 15;
+                title.fontStyle = FontStyle.Bold;
+                title.alignment = TextAnchor.MiddleLeft;
+                title.horizontalOverflow = HorizontalWrapMode.Overflow;
+                title.verticalOverflow = VerticalWrapMode.Overflow;
+                title.raycastTarget = false;
+                title.color = new Color(1f, 0.86f, 0.45f, 0.95f);
+                GameFonts.Use(title);
+                title.text = string.Empty;
+                titleObject.SetActive(false);
+                _slotTitles[p] = title;
+            }
+        }
+
+        /// <summary>札の模様の 1 単位のピクセル（待機所の札）。</summary>
+        private const float CardPatternUnit = 9f;
+
+        /// <summary>待機所の札の模様の濃さ。</summary>
+        private const float CardPatternAlpha = 0.3f;
+
+        // 札 p に、プレイヤーの札の模様と称号を出す（compact の観戦の列は模様だけ。称号があるときは名前を少し上へ）。
+        private void ApplyCard(int p, Airerage.Runtime.Profile.PlayerCard card, bool compact)
+        {
+            if (p >= _slotPatterns.Length)
+            {
+                return;
+            }
+            Airerage.Runtime.Profile.PatternDef pattern = card.Pattern != 0 ? card.PatternDef : null;
+            if (_slotPatterns[p].Pattern != pattern)
+            {
+                _slotPatterns[p].SetPattern(pattern, CardPatternAlpha);
+            }
+            bool japanese = Loc.Japanese;
+            string title = !compact && card.Title != 0 ? Airerage.Runtime.Profile.CardCatalog.TitleText(card.TitleDef, japanese) : string.Empty;
+            bool shown = title.Length > 0;
+            if (_slotTitles[p].gameObject.activeSelf != shown)
+            {
+                _slotTitles[p].gameObject.SetActive(shown);
+            }
+            if (shown)
+            {
+                if (_slotTitles[p].text != title)
+                {
+                    _slotTitles[p].text = title;
+                    _slotTitles[p].font = GameFonts.Switch(_slotTitles[p].font, japanese);
+                }
+                // 名前を上の段へ（称号が下の段）。
+                var name = (RectTransform)_slotNames[p].transform;
+                name.anchoredPosition = new Vector2(130f, 9f);
+                name.sizeDelta = new Vector2(420f, 34f);
+            }
         }
 
         // 見出し index（スクロールの中身の y に置く）の色・文字・大きさ。

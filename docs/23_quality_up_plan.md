@@ -38,6 +38,8 @@ CF とギルティギア ストライヴのメインメニューを参考に）�
 | **C. ロールバックの記録を読むだけ**（通信は変えない） | V-1、V-2、V-4、O-4、A-2、U-3 の表示、O-5 | 予測（まだ確定していない入力）で動いた結果を使うと、巻き戻しで消える「幻の名場面」や、二重に数えた成績が出る | **確定したティック・確定した入力だけ**を記録して使う（`RollbackSession.TickConfirmed` と同じ流れ）。V-1 のスローは見た目だけ（保存したティックの状態を遅く再生する）。シミュレーションの時間（60Hz）は遅くしない |
 | **D. 影響なし** | A-1、A-3（オフライン）、A-5〜A-8、U-4、U-6〜U-8、V-7〜V-10、V-13、L-1〜L-5 | 画面・設定・保存だけ | 見た目の処理から状態を書き換えない |
 
+（作ってみて分かったこと: L-2 の札はネットワーク対戦で人に見せるため、待機所と開始のメッセージで送る。B に近いが、試合中は何も送らず、シミュレーションにも入らない。6.27）
+
 ### 2.2 守ること（バグとゲームの進行への影響を防ぐ）
 
 1. **版の照合**: 接続の最初（Hello）に「シミュレーションの版」（状態の形式・入力の形式・ルールとキャラクターの値の指紋）を送り、ホストと違えば
@@ -1386,6 +1388,64 @@ flowchart TD
   Relay は偽物（本物の Lobby にはクラウドから問い合わせていない）。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 76/76（`RoomDirectoryTests` 9 件〈データの往復・壊れた部屋を捨てる・並べ方・満員を飛ばす・載せ直しの間引きと生きている知らせ・失敗の後の待ちと載せ直し・待っている間に外す・閉じる・載せている途中で閉じる〉と、`NetMessagesTests`・`OnlineSessionTests`・`RelaySessionTests`・`TransportLinkTests`）、PlayMode 34/34（`RoomListFlowTests` 3 件〈QUICK MATCH が人の多い部屋から試して公開の部屋を立てる・ROOM LIST の空の説明と並びと失敗の知らせ・公開の部屋を立てて待機所から ROOM LIST へ戻る〉と、`OnlineCodeTests`・`NetworkFlowTests`・`ReplayShareFlowTests`・`CareerFlowTests`・`MenuMotionTests`・`GameFlowTests`・`TutorialFlowTests`・`SandboxOnlineSmokeTests`）。テストで、ROOM LIST から入った待機所の LEAVE が参加コードの画面へ戻っていたのを見つけて直した（来た項目へ戻る）。Core は変えていない。⚠️ 本物の Lobby と 2 台以上の PC での確認・画面の見た目はユーザー待ち（8.24）。
 
+### 6.27 T10-27 実績・称号とプレイヤーの札・熟練度（L-1・L-2・L-3。2026-12-17）
+
+- ユーザーの指定（1 章）: L-1 実績、L-2 称号とプレイヤーの札（人に見せる名刺）、L-3 キャラクターの熟練度。報酬は見た目だけで、強さは変えない。
+- 調べたこと（出典は 7 章）:
+  - **実績の作り方**（Game Developer の「The Cake Is Not a Lie」、Google Play Games の実績の指針、Xbox の実績の作り方）: 実績は「遊び方を
+    教える」「長く遊ぶ目標」「ほかの遊び方へ誘う」の 3 つの役に分ける。最初の数分で 1 つ取れるもの（初めての 1 つは祝う）、段階のある
+    もの（10 → 25 → 100）、少し難しい技の目標（FATAL・長いコンボ・速さ）を混ぜる。説明は条件をそのまま書く（隠さない）。運だけ・苦行だけ
+    （同じことを何千回）の実績と、勝ち負けを左右する報酬は嫌われる。進み具合（12 / 25）を見せると続けやすい。
+  - **熟練度**（Overwatch 2 のヒーローの熟練度と称号・名前の札、Apex Legends の武器の熟練度、Valorant のアカウントのレベル）: 試合を最後まで
+    遊ぶ・勝つ・活躍で経験値がたまり、キャラクターごとにレベルが上がる。報酬は見た目（札・称号・模様）だけ。前に遊んだ分も数える
+    （Overwatch 2 は導入時に前の記録からレベルを付けた）。レベルが上がるにつれて次までが少しずつ長くなるが、上限を決めて終わりを見せる。
+  - **称号と札**（スト6 の称号、Valorant のプレイヤーカードと称号、Fall Guys のネームプレートと称号、Overwatch 2 の名前の札）: 札は名前の
+    後ろの絵（模様）と、名前の上・下の短い称号の 2 つを別々に選ぶ。待機所・試合の始まりの紹介・結果で人に見せる。称号は実績と熟練度の
+    報酬で、何で取ったかが分かるとうれしい（取り方を見せる）。
+- **数え方**（`Runtime/Profile`）:
+  - 実績と熟練度の**進み具合は保存しない**。戦績（T10-15 の `CareerRecord`）から毎回数える（`Achievements.Progress`）。保存するのは解いた実績
+    （鍵と日時、見たかどうか）と、もらった報酬（`PlayerProfile.Owned`）だけ。なので、**前に遊んだ試合も数える**（このビルドで初めて開くと、
+    今までの戦績で解ける実績がまとめて解ける）。戦績に足りなかった値は足した: 試合ごとの FATAL の数・ジャストガード・ずっと空中にいた最長の
+    時間（Core の `PlayerStats.Fatals`・`AirTicks`・`LongestAirTicks`。数えるのは今までの成績と同じ `MatchStatsRules`。チェックサムには入れない）、
+    遊んだステージの一覧、無傷の勝ち・チーム対戦の勝ち・ミッションサバイバルの勝ち。前の版の試合はこれらが 0 なので、その実績だけは新しい
+    試合から数える。
+  - **実績 37 個**（`Achievements`。6 つの分類: PLAY・VICTORY・COMBAT・MOVEMENT・COINS・EXPLORE）: 試合の数（1・10・25・100）、勝ち
+    （1・25・100、無傷・チーム対戦・ミッションサバイバル・CPU・MVP）、撃破（50・300・1 試合に 3）、FATAL 10 回、威力の合計、コンボ 5・12、
+    ガード 300・ジャストガード 50、速さ 30・38 m/s、ワイヤー 1000・10000 回、空中に 20・60 秒、確定したコイン（合計 1000・20000、1 試合に 300）、
+    チュートリアル、8 体のキャラクター・10 のステージ、ネットワーク対戦、タイムアタックを 5 ステージ、熟練度 10・20。報酬は 25 個の称号と
+    12 個の模様（実績ごとに 1 つか、なし）。
+  - **熟練度**（`Mastery`）: キャラクターごとの経験値 = 試合 100 ＋ 勝ち 150 ＋ 撃破 25 ＋ 威力 4 ごとに 1 ＋ 確定したコイン 4 枚ごとに 1。
+    レベル 20 まで（Lv2 までは 500、その先は 1 つごとに 100 ずつ長くなる。Lv20 まで合わせて 26600。1 試合でおよそ 200〜400）。Lv2 でそのキャラクターの模様、Lv5・10・15・20 で称号（二つ名と、精鋭の・
+    歴戦の・伝説の。例: SOLDERER は「雷光」→「伝説の雷光」）。
+  - **報酬を渡す**（`ProfileRewards`）: 試合の結果を戦績に足したとき（`CareerRecorder`）・タイムアタックの記録・チュートリアルを終えたとき・PROFILE を
+    開いたときに数え直し、解けた実績と上がったレベルを知らせる。同じ報酬は 2 回渡さない（`Grant` が持っている物を断る）。持っていない称号と
+    模様は選べない（読み込みのときも外す）。
+- **知らせ** `RewardToastHud`: 画面の下の真ん中に「ACHIEVEMENT UNLOCKED」「MASTERY LV5」の札を 1 つずつ（入る 0.35 秒・3.4 秒・出る 0.4 秒）。4 つより多いと
+  残りを「ほか n 個」にまとめる。新しい音 `SoundId.AchievementUnlock`。App のシーンに置くので、結果の画面からメニューへ戻っても続きが出る。
+- **札**（L-2。`CardCatalog`・`PlayerCard`）: 称号 1 つと模様 1 つ。模様は 12 の形（斜線・山形・網点・格子・六角・波・稲妻・市松・回路・星・
+  光芒・金貨）を数式で描き、128 ピクセルの絵を敷き詰める（`CardPatterns`。端がつながる形だけ）。キャラクターの熟練度の模様 8 つはその
+  キャラクターの色と形。
+  - 出る所: 右上の札と結果の札（模様を薄く。`PlayerStatusPlate`）、試合の始まりの紹介の札（模様と称号の札）、待機所の札（模様と、名前の上の
+    称号。`OnlineMenu`）、PROFILE の札の見本。右上の札には称号を出さない【仮】（狭いのでコインの数を優先）。
+  - ネットワーク対戦: 自分の札は番号 3 バイト（称号 2・模様 1）。待機所に入ると新しいメッセージ `NetKind.Card` でホストへ送り、ホストが待機所の
+    知らせ（`LobbySlot.Card`）と開始のメッセージ（`StartSettings.Cards`）で全員へ。**シミュレーションには入れない**（入力にも状態にも入らない。
+    試合の結果を変えない）。知らない番号（新しい版の称号）は「なし」として読む。
+  - ローカル対戦・シングルモード: 札は最初の人（1P）だけ【仮】（ほかの人と CPU にはプロフィールがない）。リプレイには札を入れない。
+- **PROFILE の画面**（`ProfileScreen`）: タブを 5 つに（OVERVIEW・CHARACTERS・HISTORY・**ACHIEVEMENTS**・**CARD**）。
+  - ACHIEVEMENTS: 新しく解けたもの（NEW!）を先頭に、分類の色で並べる。右に条件・報酬・進み具合の横棒。カーソルを合わせると見たことにする。
+  - CARD: 称号なし → 持っている称号 → まだの称号（熟練度はキャラクターごとに次の段階だけ）→ 無地 → 持っている模様 → まだの模様。決定で
+    付ける（EQUIPPED）。カーソルの物を付けたときの札の見本を右下に出し、まだの物は取り方（実績の名前と条件・熟練度のレベル）を出す。
+  - CHARACTERS の行の右に熟練度のレベル、右の説明に経験値と次の報酬。OVERVIEW に実績の数（n / 37）。
+- ロールバックへの影響: **L-1・L-3 は D（影響なし。保存と画面だけ）**。数える値を Core の成績に足したが、成績はチェックサムにも状態の形式
+  （`StateCodec`）にも入らない。**L-2 の札は B（セッションのメッセージ）**: 待機所と開始のメッセージに札を足し、`NetKind.Card` を足した。
+  試合中は何も送らない。`Core` と `Net` を変えたので**版の指紋が変わる**。状態の形式は版 41 のまま、プロフィールの形式の版も 1 のまま（足した
+  項目は前のファイルでも初めの値で読める）。
+- 仮に決めたこと【仮】: 経験値の配分・レベル 20 まで・報酬のレベル、実績の目標の数、称号を右上の札に出さない、ローカルの札は 1P だけ、
+  リプレイに札なし、知らせの時間。L-4（ショップ）で、ポイントで模様を交換できるようにする予定。
+- 気をつけたこと: 報酬は見た目だけ（試合の強さ・コイン・ゲージに一切触れない）。試合の結果の記録（戦績）は今までと同じ 1 回だけで、実績は
+  その後に数える（数え直しても同じ報酬を 2 回渡さない）。保存に失敗しても試合は止めない（警告のログ）。
+- 確かめたこと: ✅ 自動テスト済み（dotnet。Core 941/941）、✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 200/200（`ProfileRewardsTests`〈実績を解く・同じ物を 2 回渡さない・熟練度の段階・持っていない札は付けない〉、`NetMessagesTests`〈待機所の札・札のメッセージの往復・知らない番号〉、`OnlineSessionTests`〈待機所と試合で全員に同じ札〉と、`CareerRecordTests`・`ProfileStoreTests`・`ProceduralAudioTests`・`PlayerStatusPlateTests`・`ScoreboardTests`・`MatchIntroTests` など）、PlayMode 33/33（`CareerFlowTests`・`TutorialFlowTests`・`NetworkFlowTests`・`RoomListFlowTests`・`GameFlowTests`・`MenuMotionTests` など）。PROFILE の ACHIEVEMENTS・CARD の画面の画像を撮って、5 つのタブが白い背景に収まるのを確かめた。撮った画像で、札の見本の模様が描かれていないのを見つけて直した（模様の部品 `CardPatternGraphic` に描く部品 `CanvasRenderer` が付いていなかった。`[RequireComponent]` を付けてシーンを作り直した）。効果音の合成の変数の名前の重なり（CS0136）も直した。⚠️ 未検証: 知らせの見た目と音・右上の札と待機所の模様の見え方・2 台以上での札の共有（8.27 の手順）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1660,6 +1720,21 @@ flowchart TD
 - [スマブラ SP のバトルアリーナ（Nintendo のサポート）](https://en-americas-support.nintendo.com/app/answers/detail/a_id/42835/p/897/c/950)
 - [itch.io の書き込み（空の一覧と人の少ないマルチプレイヤー）](https://itch.io/post/8439820)
 - BossRoom（Unity のサンプル）の `LobbyServiceFacade`（生きている知らせの間隔と回数の制限の扱い）
+
+- [The Cake Is Not a Lie: How to Design Effective Achievements（Game Developer）](https://www.gamedeveloper.com/design/the-cake-is-not-a-lie-how-to-design-effective-achievements)
+- [Achievements（Google Play Games Services の指針）](https://developer.android.com/games/pgs/achievements)
+- [Xbox の実績の作り方（Xbox Wire）](https://news.xbox.com/en-us/?p=131615)
+- [Overwatch 2 player progression（Dexerto）](https://dexerto.com/overwatch/overwatch-2-player-progression-2244123)
+- [Overwatch 2 new player progression system explained（Charlie INTEL）](https://charlieintel.com/overwatch-2/overwatch-2-new-player-progression-system-explained-258604)
+- [Overwatch 2 のヒーローの熟練度（Blizzard のお知らせ）](https://overwatch.blizzard.com/en-us/news/24224138)
+- [Apex Legends' new long-term progression system（GamesRadar+）](https://www.gamesradar.com/apex-legends-new-long-term-progression-system-lets-you-master-guns-to-get-free-legendary-skins)
+- [Apex weapon mastery explained（esports.gg）](https://esports.gg/news/apex-legends/apex-weapon-mastery-explained-up-to-100-levels-and-unlockable-legendary-skins)
+- [Street Fighter 6: how to change profile titles（Push Square）](https://www.pushsquare.com/guides/street-fighter-6-how-to-change-profile-titles)
+- [Player Card（Valorant Wiki）](https://valorant.fandom.com/wiki/Player_Card)
+- [Valorant player titles（bo3.gg）](https://bo3.gg/valorant/articles/valorant-player-titles-what-they-are-and-how-to-get-them)
+- [Account leveling FAQ（Valorant のサポート）](https://support.riotgames.com/en-us/valorant/gameplay/account-leveling-faq)
+- [Fall Guys is adding nameplates and titles in Season 2（GamesRadar+）](https://gamesradar.com/fall-guys-is-adding-nameplates-and-titles-in-season-2)
+- [Fall Guys nameplate, nickname（Engadget）](https://www.engadget.com/fall-guys-nameplate-nickname-gauntlet-mode-update-111053191.html)
 
 ## 8. 確認の手順
 
@@ -2015,3 +2090,20 @@ flowchart TD
 8. ネットワークが切れている・Lobby が有効でないときに、一覧と QUICK MATCH が理由を出して止まり、ONLINE MATCH の参加コードは今までどおり
    使えるか。
 
+### 8.27 実績・称号と札・熟練度（T10-27）
+
+1. NETWORK の下のページの PROFILE を開く。今までに遊んだ試合があれば、画面の下の真ん中に「ACHIEVEMENT UNLOCKED」の札が 1 つずつ出て
+   （4 つより多いと「ほか n 個」）、鐘のような音が鳴るか。もう一度開いても同じ知らせが出ないか。
+2. 上のタブが OVERVIEW・CHARACTERS・HISTORY・ACHIEVEMENTS・CARD の 5 つで、白い背景の中に収まって読めるか。←→ ／ LB RB で切り替わるか。
+3. ACHIEVEMENTS: 新しく解けた物に NEW!、解けた物に DONE、まだの物に「12 / 25」のような進み具合が出るか。右の説明に条件・報酬・横棒が出るか。
+   カーソルを合わせた物は、次に開いたときに NEW! が消えているか。
+4. CHARACTERS: 行の右に「LV3 12 / 50%」のように熟練度のレベルが出て、右の説明に経験値と次の報酬が出るか。OVERVIEW に「ACHIEVEMENTS n / 37」。
+5. CARD: 右下の札の見本が、カーソルの称号・模様を付けたときの見た目になるか（模様は札の中に薄く敷き詰め、称号は名前の下の金色）。まだ持って
+   いない物は LOCKED と取り方（実績の名前と条件、熟練度のレベル）が出るか。持っている物を Enter ／ A ／ クリックで付けると EQUIPPED に変わり、
+   画面を閉じて開き直しても付いたままか。
+6. 試合（VS CPU）を 1 回遊ぶ。結果の画面からメニューへ戻る間に、解けた実績と熟練度のレベル（「MASTERY LV2」など）の知らせが出るか。
+   熟練度の Lv2 でそのキャラクターの模様がもらえるか。
+7. 試合の右上の札と結果の札に、付けた模様が薄く出るか（文字が読みにくくならないか）。試合の始まりの紹介の札に、模様と称号が出るか。
+8. ネットワーク対戦（2 台以上）: 待機所のそれぞれの札に、その人が付けた模様と称号（名前の上）が出るか。札を変えて待機所に入り直すと
+   変わるか。試合の右上の札・結果の札・紹介の札にも、ほかの人の模様が出るか。札を付けていない人は今までどおりか。
+9. タイムアタックで記録を出す・チュートリアルを終えると、対応する実績（SPEEDRUNNER の進み具合・GRADUATE）が進むか。

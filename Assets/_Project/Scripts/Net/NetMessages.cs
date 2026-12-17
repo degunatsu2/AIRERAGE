@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using Airerage.Core.Input;
+using Airerage.Runtime.Profile;
 
 namespace Airerage.Net
 {
@@ -128,6 +129,12 @@ namespace Airerage.Net
 
         /// <summary>ホスト → 戻ろうとした人: 戻れない（理由。試合が終わった・合言葉が違うなど）。</summary>
         RejoinDenied = 28,
+
+        /// <summary>
+        /// クライアント → ホスト: 自分のプレイヤーの札（称号の番号 2 バイトと模様の番号 1 バイト。CardCatalog の番号。docs/23 T10-27）。
+        /// Hello の後と、プロフィールで変えたときに送る。見た目だけで、シミュレーションには入らない。知らない番号は「なし」として読む。
+        /// </summary>
+        Card = 29,
     }
 
     /// <summary>戻れない理由（RejoinDenied。A-12）。</summary>
@@ -315,9 +322,13 @@ namespace Airerage.Net
         /// <summary>アイテムを選ぶ画面を開いているか（待機所に入ったまま。状態は「アイテム選択中……」。docs/20_item_plan.md）。</summary>
         public readonly bool ItemSelecting;
 
+        /// <summary>プレイヤーの札（称号と模様。見た目だけ。docs/23 T10-27）。</summary>
+        public readonly PlayerCard Card;
+
         public LobbySlot(bool connected, string name, int character = 0, bool ready = false, byte team = 0, bool spectator = false,
-            bool late = false, bool itemSelecting = false)
+            bool late = false, bool itemSelecting = false, PlayerCard card = default)
         {
+            Card = card;
             ItemSelecting = itemSelecting;
             Connected = connected;
             Name = name ?? string.Empty;
@@ -334,7 +345,8 @@ namespace Airerage.Net
         public bool Equals(LobbySlot other)
         {
             return Connected == other.Connected && Name == other.Name && Character == other.Character && Ready == other.Ready
-                && Team == other.Team && Spectator == other.Spectator && Late == other.Late && ItemSelecting == other.ItemSelecting;
+                && Team == other.Team && Spectator == other.Spectator && Late == other.Late && ItemSelecting == other.ItemSelecting
+                && Card.Equals(other.Card);
         }
 
         public override bool Equals(object obj)
@@ -344,13 +356,13 @@ namespace Airerage.Net
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(Connected, Name, Character, Ready, Team, Spectator, Late, ItemSelecting);
+            return HashCode.Combine(HashCode.Combine(Connected, Name, Character, Ready, Team, Spectator, Late, ItemSelecting), Card);
         }
 
         public override string ToString()
         {
             return Connected
-                ? $"[{Name} #{Character}{(Team != 0 ? $" team {Team}" : string.Empty)}{(Spectator ? " spectator" : string.Empty)}{(Late ? " late" : string.Empty)}{(Ready ? " ready" : string.Empty)}]"
+                ? $"[{Name} #{Character}{(Team != 0 ? $" team {Team}" : string.Empty)}{(Spectator ? " spectator" : string.Empty)}{(Late ? " late" : string.Empty)}{(Ready ? " ready" : string.Empty)}{(Card.IsEmpty ? string.Empty : $" {Card}")}]"
                 : "[-]";
         }
     }
@@ -446,6 +458,19 @@ namespace Airerage.Net
             return Encoding.UTF8.GetString(data, 1, data.Length - 1);
         }
 
+        /// <summary>プレイヤーの札（称号の番号を下位から 2 バイト、模様の番号 1 バイト。docs/23 T10-27）。</summary>
+        public static byte[] Card(PlayerCard card)
+        {
+            return new[] { (byte)NetKind.Card, (byte)(card.Title & 0xFF), (byte)(card.Title >> 8), card.Pattern };
+        }
+
+        /// <summary>札を読む（知らない番号は「なし」）。</summary>
+        public static PlayerCard ReadCard(byte[] data)
+        {
+            Expect(data, NetKind.Card, 4);
+            return new PlayerCard(data[1] | data[2] << 8, data[3]);
+        }
+
         /// <summary>RANDOM で選んでよいステージの番号のビット。</summary>
         public static byte[] StagePool(ulong mask)
         {
@@ -483,7 +508,8 @@ namespace Airerage.Net
 
         /// <summary>
         /// ロビーの顔ぶれと段階（段階、ホストが選んでいるステージの番号、チーム対戦か、ホストの番号、番号の順に つながっているか・
-        /// キャラクターの番号・準備完了か・チームの番号・観戦か・途中から入ったか・アイテムを選んでいるか・プレイヤーネームの UTF-8、
+        /// キャラクターの番号・準備完了か・チームの番号・観戦か・途中から入ったか・アイテムを選んでいるか・札（称号 2 バイト・模様 1 バイト。
+        /// docs/23 T10-27）・プレイヤーネームの UTF-8、
         /// アイテムのルール（モード・初期アイテム数・ドロップ頻度・ドロップするアイテムのビット 8 バイト）、最後に試合のルール（プリセットの
         /// 番号と CustomRules の RowCount バイト。docs/23 6.5））。
         /// </summary>
@@ -512,6 +538,8 @@ namespace Airerage.Net
                     writer.Write(slot.Spectator);
                     writer.Write(slot.Late);
                     writer.Write(slot.ItemSelecting);
+                    writer.Write(slot.Card.Title);
+                    writer.Write(slot.Card.Pattern);
                     writer.Write((byte)Math.Min(name.Length, byte.MaxValue));
                     writer.Write(name, 0, Math.Min(name.Length, byte.MaxValue));
                 }
@@ -562,7 +590,7 @@ namespace Airerage.Net
             out bool matchRunning, out LobbyItems items, out LobbyRules matchRules)
         {
             const int header = 7;
-            const int slotHeader = 8;
+            const int slotHeader = 11;
             Expect(data, NetKind.Lobby, header);
             int count = data[1];
             if (data[2] > (byte)LobbyPhase.StageSelect)
@@ -593,9 +621,11 @@ namespace Airerage.Net
                 bool spectator = data[offset + 4] != 0;
                 bool late = data[offset + 5] != 0;
                 bool itemSelecting = data[offset + 6] != 0;
-                int length = data[offset + 7];
+                // 札は見た目だけなので、知らない番号は「なし」として読む（PlayerCard が範囲の外を外す）。
+                var card = new PlayerCard(data[offset + 7] | data[offset + 8] << 8, data[offset + 9]);
+                int length = data[offset + 10];
                 slots[i] = new LobbySlot(connected, Encoding.UTF8.GetString(data, offset + slotHeader, length), character, ready, team, spectator,
-                    late, itemSelecting);
+                    late, itemSelecting, card);
                 offset += slotHeader + length;
             }
             const int itemBytes = 11;

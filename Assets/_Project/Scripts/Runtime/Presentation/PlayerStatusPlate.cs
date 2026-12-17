@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.Profile;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -193,6 +194,8 @@ namespace Airerage.Runtime.Presentation
         private readonly Texture2D[] _icons;
         private readonly Texture2D _star;
         private readonly Texture2D _chevron;
+        // プレイヤーの札の模様（L-2。上の段の形で切り抜いて焼く。初めて使うときに作る）。
+        private readonly Dictionary<CardPatternShape, Texture2D> _patterns = new Dictionary<CardPatternShape, Texture2D>();
         private readonly GUIContent _content = new GUIContent();
         private GUIStyle _rank;
         private GUIStyle _number;
@@ -418,7 +421,7 @@ namespace Airerage.Runtime.Presentation
         /// アイテムバッグを出すか、abbreviate は大きな数を短く書くか（結果の画面は正確な数）。
         /// </summary>
         public void Draw(Rect rect, int rank, bool scored, string name, Color color, in CharacterState state, bool crown, Look look, Color bankColor,
-            Texture2D logo = null, bool showBag = false, bool abbreviate = true)
+            Texture2D logo = null, bool showBag = false, bool abbreviate = true, PatternDef pattern = null)
         {
             EnsureStyles();
             rect.position += look.Shake;
@@ -432,6 +435,12 @@ namespace Airerage.Runtime.Presentation
             // 裏の札（縁の色。札の真ん中を中心に少し回して、左下へずらす）。
             DrawBackPlate(drawRect, frame, sx, sy);
             DrawTexture(drawRect, _fill, Back);
+            // プレイヤーの札の模様（L-2。上の段に薄く。文字が読めるように）。
+            Texture2D patternTexture = pattern != null ? PatternTexture(pattern.Shape) : null;
+            if (patternTexture != null)
+            {
+                DrawTexture(drawRect, patternTexture, CardPatterns.ToColor(pattern.Ink, PatternAlpha * (1f - 0.7f * look.Gray)));
+            }
             if (look.Gray > 0f)
             {
                 DrawTexture(drawRect, _fill, new Color(0f, 0f, 0f, 0.45f * look.Gray));
@@ -927,8 +936,38 @@ namespace Airerage.Runtime.Presentation
             return (h & 0xFFFF) / 65535f;
         }
 
+        /// <summary>札の模様を重ねる濃さ（模様の色の透明度）。</summary>
+        public const float PatternAlpha = 0.24f;
+
+        /// <summary>札の模様の 1 単位の大きさ（倍率 1 の座標）。</summary>
+        public const float PatternUnit = 12f;
+
+        // 模様 shape を、上の段（名前の段）の形で切り抜いて焼いた絵（無地は null）。
+        private Texture2D PatternTexture(CardPatternShape shape)
+        {
+            if (shape == CardPatternShape.Plain)
+            {
+                return null;
+            }
+            if (_patterns.TryGetValue(shape, out Texture2D texture) && texture != null)
+            {
+                return texture;
+            }
+            float aa = 1f / (PatternUnit * _scale);
+            texture = Bake($"StatusPlatePattern{shape}", (x, y) =>
+                White(FillAlpha(x, y, _scale) * Mathf.Clamp01((DividerY - y) * _scale + 0.5f)
+                    * CardPatterns.Coverage(shape, x / PatternUnit, y / PatternUnit, aa)));
+            _patterns[shape] = texture;
+            return texture;
+        }
+
         public void Dispose()
         {
+            foreach (Texture2D texture in _patterns.Values)
+            {
+                Object.Destroy(texture);
+            }
+            _patterns.Clear();
             Object.Destroy(_fill);
             Object.Destroy(_frame);
             Object.Destroy(_separatorsBag);
