@@ -83,6 +83,22 @@ namespace Airerage.Net
         /// 前に送る。ホストは自分の指紋と違えば断る（Refused の理由 VersionMismatch）。これを送らずに Hello を送ってきた人（前の版）も断る。
         /// </summary>
         Version = 18,
+
+        /// <summary>
+        /// 送った人 → ホスト → 届ける人: ピン・エモート・定型文（送った人、種類、種類ごとの番号、試合の番号、ピンの場所。docs/23 T10-21）。
+        /// 入力（PlayerInput）とは別の知らせで、シミュレーションには入らない。ホストは送った人の番号を自分で付け直し、回数の制限を確かめて
+        /// から、ピンはチームの味方だけへ、エモートと定型文は全員へ中継する。
+        /// </summary>
+        Comm = 19,
+
+        /// <summary>クライアント → ホスト: 結果の画面の再戦の投票（試合の番号、投票するか。A-11。docs/23 T10-21）。</summary>
+        Vote = 20,
+
+        /// <summary>
+        /// ホスト → 全員: 再戦の投票の様子（試合の番号、投票した人のビット、投票できる人のビット、再戦までの秒数の 10 倍。255 は
+        /// カウントダウンなし）。変わるたびに送る。
+        /// </summary>
+        Votes = 21,
     }
 
     /// <summary>ホストが参加を断った理由（Refused のメッセージの 2 バイト目。前の版の Refused は理由なしで、満員とみなす）。</summary>
@@ -893,6 +909,101 @@ namespace Airerage.Net
                     inputs[i] = new PlayerInput(moveX, moveY, buttons, aimX, aimY, reach);
                 }
             }
+        }
+
+        /// <summary>ピン・エモート・定型文の長さ（種類 1、送った人 1、種類 1、番号 1、試合 1、試合から送ったか 1、場所 4 + 4）。</summary>
+        public const int CommBytes = 14;
+
+        /// <summary>
+        /// ピン・エモート・定型文（docs/23 T10-21）。送った人と「試合から送ったか」は、ホストが中継するときに付け直す（送る人は自分の番号と
+        /// 0 を入れる）。試合から送ったもの（試合に出ている人の結果の画面のエモート・ピン）だけを試合の表示に出す。
+        /// </summary>
+        public static byte[] Comm(int sender, byte kind, byte id, int match, bool fromMatch, float x, float y)
+        {
+            var data = new byte[CommBytes];
+            data[0] = (byte)NetKind.Comm;
+            data[1] = (byte)sender;
+            data[2] = kind;
+            data[3] = id;
+            data[4] = (byte)match;
+            data[5] = (byte)(fromMatch ? 1 : 0);
+            WriteSingle(data, 6, x);
+            WriteSingle(data, 10, y);
+            return data;
+        }
+
+        public static void ReadComm(byte[] data, out int sender, out byte kind, out byte id, out int match, out bool fromMatch, out float x,
+            out float y)
+        {
+            Expect(data, NetKind.Comm, CommBytes);
+            if (data.Length != CommBytes)
+            {
+                throw new FormatException($"ピン・エモート・定型文の長さが合いません（{data.Length} バイト）");
+            }
+            sender = data[1];
+            kind = data[2];
+            id = data[3];
+            match = data[4];
+            fromMatch = data[5] != 0;
+            x = ReadSingle(data, 6);
+            y = ReadSingle(data, 10);
+        }
+
+        /// <summary>再戦の投票（A-11。docs/23 T10-21）。</summary>
+        public static byte[] Vote(int match, bool wants)
+        {
+            return new[] { (byte)NetKind.Vote, (byte)match, (byte)(wants ? 1 : 0) };
+        }
+
+        public static void ReadVote(byte[] data, out int match, out bool wants)
+        {
+            Expect(data, NetKind.Vote, 3);
+            match = data[1];
+            wants = data[2] != 0;
+        }
+
+        /// <summary>カウントダウンがないことを表す値（Votes の 5 バイト目）。</summary>
+        public const byte NoCountdown = 255;
+
+        /// <summary>再戦の投票の様子（投票した人と投票できる人は番号のビット。countdownTenths は 0〜254、または NoCountdown）。</summary>
+        public static byte[] Votes(int match, int voted, int eligible, byte countdownTenths)
+        {
+            return new[]
+            {
+                (byte)NetKind.Votes, (byte)match, (byte)(voted & 0xFF), (byte)((voted >> 8) & 0xFF), (byte)(eligible & 0xFF),
+                (byte)((eligible >> 8) & 0xFF), countdownTenths,
+            };
+        }
+
+        public static void ReadVotes(byte[] data, out int match, out int voted, out int eligible, out byte countdownTenths)
+        {
+            Expect(data, NetKind.Votes, 7);
+            match = data[1];
+            voted = data[2] | (data[3] << 8);
+            eligible = data[4] | (data[5] << 8);
+            countdownTenths = data[6];
+        }
+
+        // 小さい方のバイトから（どの PC でも同じ並び）。
+        private static void WriteSingle(byte[] data, int offset, float value)
+        {
+            byte[] bytes = BitConverter.GetBytes(value);
+            if (!BitConverter.IsLittleEndian)
+            {
+                Array.Reverse(bytes);
+            }
+            Array.Copy(bytes, 0, data, offset, 4);
+        }
+
+        private static float ReadSingle(byte[] data, int offset)
+        {
+            var bytes = new byte[4];
+            Array.Copy(data, offset, bytes, 0, 4);
+            if (!BitConverter.IsLittleEndian)
+            {
+                Array.Reverse(bytes);
+            }
+            return BitConverter.ToSingle(bytes, 0);
         }
 
         private static void Expect(byte[] data, NetKind kind, int minimumLength)

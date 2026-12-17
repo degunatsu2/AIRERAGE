@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.Social;
 using Airerage.Runtime.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -115,6 +116,11 @@ namespace Airerage.Net
 
         private OnlineConnection _connection;
         private bool _open;
+        // 待機所の定型文とエモート（docs/23 T10-21）。
+        private WaitingRoomComms _comms;
+        private GraphicRaycaster _raycaster;
+        private readonly Vector3[] _corners = new Vector3[4];
+        private readonly Vector3[] _viewCorners = new Vector3[4];
         private Panel _shown = Panel.None;
         private string _lastStatus = string.Empty;
         private int _selectAtFrame = -1;
@@ -499,6 +505,7 @@ namespace Airerage.Net
 
         private void OnDestroy()
         {
+            _comms?.Close();
             if (_hostTexture != null)
             {
                 Destroy(_hostTexture);
@@ -651,6 +658,7 @@ namespace Airerage.Net
         {
             if (!_open)
             {
+                _comms?.Close();
                 return;
             }
             if (_selectAtFrame >= 0 && Time.frameCount >= _selectAtFrame)
@@ -662,6 +670,43 @@ namespace Airerage.Net
                 }
             }
             UpdatePanels();
+            if (_comms == null)
+            {
+                _comms = new WaitingRoomComms(this);
+                _raycaster = _waitingPanel.GetComponentInParent<GraphicRaycaster>();
+            }
+            _comms.Update(Session, _shown == Panel.Waiting, _raycaster);
+        }
+
+        /// <summary>待機所の定型文とエモート（テスト用）。</summary>
+        public WaitingRoomComms Comms => _comms;
+
+        // 番号 p の人の札の上の、エモートの吹き出しの尾の先（OnGUI の座標。札が見えていなければ null）。
+        private Vector2? SlotAnchor(int p)
+        {
+            if (p < 0 || p >= _slotPlates.Length || _slotPlates[p] == null || !_slotPlates[p].gameObject.activeInHierarchy)
+            {
+                return null;
+            }
+            var rect = (RectTransform)_slotPlates[p].transform;
+            // 画面に重ねるキャンバス（ScreenSpaceOverlay）なので、ワールドの角が画面の座標。
+            rect.GetWorldCorners(_corners);
+            var top = new Vector2(Mathf.Lerp(_corners[1].x, _corners[2].x, 0.7f), _corners[1].y);
+            if (rect.parent == _slotContent)
+            {
+                // スクロールの外に隠れた札には出さない。
+                ((RectTransform)_slotScroll.transform).GetWorldCorners(_viewCorners);
+                if (top.y > _viewCorners[1].y + 1f || _corners[0].y < _viewCorners[0].y - 1f)
+                {
+                    return null;
+                }
+            }
+            return new Vector2(top.x, Screen.height - top.y);
+        }
+
+        private Color SlotColor(int p)
+        {
+            return p >= 0 && p < _colors.Length ? Airerage.Runtime.Presentation.TeamColors.Player(p, _colors[p]) : Color.white;
         }
 
         private void UpdatePanels()
@@ -726,6 +771,8 @@ namespace Airerage.Net
             {
                 JoinNoticeHud.Draw(Session.JoinNotices);
             }
+            // 待機所の定型文・エモート（docs/23 T10-21）。
+            _comms?.Draw(Session, _open && _shown == Panel.Waiting, SlotAnchor, SlotColor);
         }
 
         private static Panel Desired(OnlineSession session)

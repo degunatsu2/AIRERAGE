@@ -21,6 +21,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using SimInput = Airerage.Core.Input.PlayerInput;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.Social;
 
 namespace Airerage.Net
 {
@@ -40,7 +41,7 @@ namespace Airerage.Net
     /// SpawnPointAuthoring）で、待っていた試合を始める（BeginPending）。接続の画面と待機所は出さない。Quit で接続を閉じてメニューへ。
     /// </summary>
     public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu, IInstantReplaySource,
-        Airerage.Runtime.Profile.ICareerSource
+        Airerage.Runtime.Profile.ICareerSource, ISocialFeed, IRematchVote
     {
         [Tooltip("一覧がないときのキャラクター")]
         [SerializeField] private CharacterConfigAsset _character;
@@ -314,6 +315,170 @@ namespace Airerage.Net
             _notifiedTick = -1;
         }
 
+        // ---- ピン（U-1）・エモート（U-2）・定型文（U-9）・再戦の投票（A-11）。docs/23 T10-21 ----
+
+        private readonly PingButton _pingButton = new PingButton();
+        private bool _pingWasHeld;
+        private bool _pingByGamepad;
+        private int _heardCommSerial;
+        private readonly List<Vector2> _pingEnemies = new List<Vector2>();
+        private readonly List<Vector2> _pingCoins = new List<Vector2>();
+
+        public bool CommsAvailable => _session != null && _session.CommsAvailable;
+        public int SocialLocalPlayer => _session != null ? _session.LocalPlayer : -1;
+        public bool InMatch => _session != null && _session.LocalInMatch;
+        public bool CanPing => _session != null && _session.CanPing;
+        public IReadOnlyList<SocialEvent> SocialEvents => _session != null ? _session.CommsEvents : (IReadOnlyList<SocialEvent>)Array.Empty<SocialEvent>();
+        public bool CanSend(CommsKind kind) => _session != null && _session.CanSendComms(kind);
+        public bool SendEmote(EmoteId id) => _session != null && _session.SendEmote(id);
+        public bool SendChat(ChatPhrase phrase) => _session != null && _session.SendChat(phrase);
+        public bool SendPing(PingKind kind, Vector2 position) => _session != null && _session.SendPing(kind, position);
+
+        public bool CanVoteRematch => _session != null && _session.CanVoteRematch && !_session.HasLateJoiners;
+        public bool VotedRematch => _session != null && _session.LocalVotedRematch;
+        public void VoteRematch(bool vote) => _session?.VoteRematch(vote);
+        public bool HasVotedRematch(int player) => _session != null && _session.HasVotedRematch(player);
+        public int RematchVotes => _session != null ? _session.RematchVotes : 0;
+        public int RematchVoters => _session != null ? _session.RematchVoters : 0;
+        public float RematchCountdown => _session != null ? _session.RematchCountdown : -1f;
+
+        // 毎フレーム: 全員の投票がそろったら再戦を始め（ホスト）、ピンのボタンを見て、新しく届いたやり取りの音を鳴らす。
+        private void UpdateComms()
+        {
+            if (_session == null)
+            {
+                return;
+            }
+            if (_session.RematchAgreed && CanRestart)
+            {
+                // ホスト以外の全員が「もう一回」に投票して、カウントダウンが終わった（A-11）。ホストの REMATCH と同じ。
+                Restart();
+                return;
+            }
+            UpdatePingButton();
+            PlayCommsSounds();
+        }
+
+        private void UpdatePingButton()
+        {
+            bool canPing = _session.CanPing && Shown == _session.World;
+            bool held = canPing && _input != null && _input.PingHeld;
+            if (held && !_pingWasHeld)
+            {
+                _pingByGamepad = _input.PingByGamepad;
+            }
+            _pingWasHeld = held;
+            PingGesture gesture = _pingButton.Update(held, Time.unscaledDeltaTime);
+            if (gesture == PingGesture.None || !canPing)
+            {
+                return;
+            }
+            CharacterState me = _session.World.GetState(_session.LocalPlayer);
+            var own = new Vector2(me.Position.X, me.Position.Y);
+            if (gesture == PingGesture.Hold)
+            {
+                // 長押し: 自分の場所に「助けて」。
+                _session.SendPing(PingKind.Help, own);
+                return;
+            }
+            Vector2 point = own;
+            if (!_pingByGamepad && Mouse.current != null && _camera != null
+                && InputSystemAdapter.TryProjectToGameplayPlane(_camera, Mouse.current.position.ReadValue(), out Vector2 pointer))
+            {
+                point = pointer;
+            }
+            else if (_pingByGamepad)
+            {
+                Vector2 stick = _input.AimStick;
+                if (stick.magnitude > 0.3f)
+                {
+                    point = own + stick.normalized * PingRules.GamepadReach * Mathf.Clamp01(stick.magnitude);
+                }
+            }
+            CollectPingTargets(me);
+            Vector2? bank = null;
+            SimWorld world = _session.World;
+            if (world.BankSpots.Count > 0)
+            {
+                System.Numerics.Vector2 spot = world.BankSpots[BankRules.SpotAt(world.Rules, world.BankSpots.Count, world.Tick)].Position;
+                bank = new Vector2(spot.X, spot.Y);
+            }
+            PingKind kind = PingRules.Resolve(point, _pingEnemies, _pingCoins, bank, world.Rules.BankRadius, out Vector2 at);
+            _session.SendPing(kind, at);
+        }
+
+        // ピンで指せる物: 見えている敵（煙の中・透明の敵は入れない。隠れている物は明かさない）と、拾えるコイン。
+        private void CollectPingTargets(in CharacterState me)
+        {
+            _pingEnemies.Clear();
+            _pingCoins.Clear();
+            SimWorld world = _session.World;
+            for (int p = 0; p < world.CharacterCount; p++)
+            {
+                if (p == _session.LocalPlayer || _session.HasDeparted(p))
+                {
+                    continue;
+                }
+                CharacterState other = world.GetState(p);
+                var position = new System.Numerics.Vector2(other.Position.X, other.Position.Y);
+                if (other.Combat.Team == me.Combat.Team || other.Combat.InvisibleTicksLeft > 0 || MinimapHud.InSmoke(world.Objects, position))
+                {
+                    continue;
+                }
+                _pingEnemies.Add(new Vector2(position.X, position.Y));
+            }
+            foreach (FieldCoin coin in world.Coins.Field.Coins)
+            {
+                _pingCoins.Add(new Vector2(coin.Position.X, coin.Position.Y));
+            }
+        }
+
+        // 新しく届いたやり取りの音（ピンは「助けて」を低く、結果の画面のエモートは弾ける音）。待機所の音はメニューが鳴らす。
+        private void PlayCommsSounds()
+        {
+            IReadOnlyList<SocialEvent> events = _session.CommsEvents;
+            int newest = _heardCommSerial;
+            for (int i = 0; i < events.Count; i++)
+            {
+                SocialEvent e = events[i];
+                if (e.Serial <= _heardCommSerial)
+                {
+                    continue;
+                }
+                newest = Mathf.Max(newest, e.Serial);
+                if (_audio == null || !e.FromMatch || !CommsSettings.Shows(e, _session.LocalPlayer))
+                {
+                    continue;
+                }
+                if (e.Kind == CommsKind.Ping)
+                {
+                    _audio.PlayPitched(SoundId.Ping, 0.8f, (PingKind)e.Id == PingKind.Help ? 0.75f : 1f);
+                }
+                else if (e.Kind == CommsKind.Emote)
+                {
+                    _audio.Play(SoundId.EmotePop, 0.7f, 0.08f);
+                }
+            }
+            _heardCommSerial = newest;
+        }
+
+        // 試合中のピンの印（チームの味方のピンだけが届く）。
+        private void DrawPings()
+        {
+            if (_session == null || !Running || _camera == null || Shown != _session.World || _session.World.Phase == MatchPhase.Finished)
+            {
+                return;
+            }
+            Vector2? from = null;
+            if (_session.LocalPlayer >= 0 && _session.LocalPlayer < _session.World.CharacterCount && !_session.IsSpectating)
+            {
+                System.Numerics.Vector3 position = _session.World.GetState(_session.LocalPlayer).Position;
+                from = new Vector2(position.X, position.Y);
+            }
+            SocialHud.DrawPings(_session.CommsEvents, _camera, _session.LocalPlayer, PlayerColor, from,
+                HudScale.Factor);
+        }
+
         /// <summary>
         /// 「キャラクター選択へ」を押せるか（App の接続を使う試合のホストだけ。IMatchControls）。クライアントはホストを待つ。
         /// </summary>
@@ -527,6 +692,11 @@ namespace Airerage.Net
                 _session.Update(Time.deltaTime, ConsumeLocalInput);
             }
             UpdateSmoothing(Time.deltaTime);
+            UpdateComms();
+            if (_session == null)
+            {
+                return;
+            }
             if (Running && _session.World != _hazardWorld)
             {
                 // 新しい試合のワールド: ステージの危険を切った試合は、入れなかった危険の見た目と音も隠す（docs/23 6.5。観戦も同じ）。
@@ -867,6 +1037,7 @@ namespace Airerage.Net
                 _style.normal.textColor = Color.white;
             }
             DrawSpectatorBanner();
+            DrawPings();
             if (_session != null)
             {
                 // 途中から人が入った知らせ（左下の黄色い文字。2026-11-03）。

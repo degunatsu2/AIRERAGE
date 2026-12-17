@@ -6,6 +6,7 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.Social;
 using UnityEngine;
 using Airerage.Runtime.Settings;
 
@@ -1093,6 +1094,20 @@ namespace Airerage.Runtime.Presentation
         private GUIStyle _awardTitle;
         private GUIStyle _awardSub;
 
+        // 結果の札の左の余白に、再戦に投票した印と、その人のエモートの吹き出し（ネットワーク対戦。docs/23 T10-21）。
+        private void DrawSocialMarks(float left, float y, float height, int index)
+        {
+            var center = new Vector2(left + PlateLeft * 0.42f, y + height * 0.5f);
+            if (_feed is IRematchVote vote && vote.RematchVoters > 0 && vote.HasVotedRematch(index))
+            {
+                SocialHud.DrawVoteMark(center, 40f);
+            }
+            if (_feed is ISocialFeed social && SocialHud.TryLatestEmote(social.SocialEvents, index, true, social.SocialLocalPlayer, out SocialEvent emote))
+            {
+                SocialHud.DrawEmoteBubble(new Vector2(center.x, y + 10f), emote);
+            }
+        }
+
         private void DrawResultsTable(Matrix4x4 baseMatrix)
         {
             const float rowGap = 10f;
@@ -1174,6 +1189,7 @@ namespace Airerage.Runtime.Presentation
                 _resultPlate.Draw(new Rect(plateX, y, plateWidth, plateHeight), rank, scored, _feed.LabelOf(index), _feed.ColorOf(index),
                     states[index], crown, look, new Color(1f, 0.85f, 0.2f), ScoreboardHud.LogoOf(_feed, index), abbreviate: false);
                 DrawStatsRow(new Rect(statsX, y, statsWidth, plateHeight), index, states[index], best);
+                DrawSocialMarks(area.x, y, plateHeight, index);
                 y += plateHeight + rowGap;
             }
             // 順位の決め方（確定コインの数。D-25）の説明の行は出さない（ユーザーの要望、2026-10-30）。

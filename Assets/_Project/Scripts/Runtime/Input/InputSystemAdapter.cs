@@ -50,6 +50,9 @@ namespace Airerage.Runtime.Input
         private readonly InputAction _reset;
         private readonly InputAction _point;
         private readonly InputAction _aim;
+        // ピン（G ／ R3。ネットワーク対戦のチーム対戦だけで使う。シミュレーションの入力には入れない。docs/23 T10-21）。前の版の入力のアセット
+        // にはないので、なくても動く。
+        private readonly InputAction _ping;
         private readonly InputAction[] _deviceActions;
 
         // 前のティックからの間に押されたボタン。ティックの間に押して離しても取りこぼさないようにする。
@@ -101,6 +104,7 @@ namespace Airerage.Runtime.Input
             _reset = _map.FindAction("Reset", throwIfNotFound: true);
             _point = _map.FindAction("Point", throwIfNotFound: true);
             _aim = _map.FindAction("Aim", throwIfNotFound: true);
+            _ping = _map.FindAction("Ping", throwIfNotFound: false);
             _deviceActions = new[] { _move, _jump, _wire, _attack, _guard, _special1, _special2, _super, _reset, _aim, _items[0], _items[1], _items[2], _itemDrop, _itemMenu };
             UsingPointer = HasMouse(actions);
         }
@@ -121,6 +125,15 @@ namespace Airerage.Runtime.Input
             }
             return false;
         }
+
+        /// <summary>ピンのボタン（G ／ R3）を押しているか（docs/23 T10-21。表示だけのピンに使い、シミュレーションの入力には入れない）。</summary>
+        public bool PingHeld => _ping != null && _ping.enabled && _ping.IsPressed();
+
+        /// <summary>今押しているピンのボタンがゲームパッドのものか（右スティックの向きで指す）。</summary>
+        public bool PingByGamepad => _ping != null && _ping.activeControl != null && _ping.activeControl.device is Gamepad;
+
+        /// <summary>右スティックの倒し具合（ゲームパッドのピンを指す向き）。</summary>
+        public Vector2 AimStick => _aim.ReadValue<Vector2>();
 
         /// <summary>ゲームパッドの ITEM MENU（X）を押しているか（頭上のアイテムバッグを出す。Poll で更新する）。</summary>
         public bool ItemMenuHeld { get; private set; }

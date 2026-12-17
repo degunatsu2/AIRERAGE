@@ -310,6 +310,18 @@ namespace Airerage.Runtime.Audio
         /// ゆっくりした強弱）。速いほど大きく高く鳴らす（MatchScreenFx。耳もとを切る風の音で速さを感じさせる。レースゲームの作り方）。
         /// </summary>
         SpeedWind,
+
+        /// <summary>
+        /// 味方のピン（U-1。docs/23 T10-21）: 澄んだ 2 音（E6・B6）の「ピコッ」。Apex Legends・Overwatch 2 のピンの音のように短く高く、
+        /// 戦いの音に埋もれない（矩形波の芯と正弦波の倍音）。助けを求めるピンは、同じ音を低くして鳴らす（OnlineRunner）。
+        /// </summary>
+        Ping,
+
+        /// <summary>エモートの吹き出しが出た（U-2）: 丸くはずむ「ポン」（下から上がる正弦波と、ごく短い木の打音）。</summary>
+        EmotePop,
+
+        /// <summary>待機所の定型文が届いた（U-9）: 小さく短い 2 音の「ピロッ」（三角波。メニューのカーソルの音より柔らかい）。</summary>
+        ChatBlip,
     }
 
     /// <summary>
@@ -1168,6 +1180,27 @@ namespace Airerage.Runtime.Audio
                         AddTone(b, r, at, last ? 0.6f : 0.16f, f, f, Wave.Triangle, last ? 0.32f : 0.26f, 0.002f, last ? 0.22f : 0.06f);
                         AddTone(b, r, at, last ? 0.5f : 0.12f, f * 2f, f * 2f, Wave.Sine, 0.07f, 0.002f, last ? 0.14f : 0.04f);
                     }
+                    break;
+                case SoundId.Ping:
+                    b = new float[Samples(0.42f, r)];
+                    // E6 → B6 の 2 音（矩形波の芯に正弦波の 2 倍の倍音を少し）。
+                    AddTone(b, r, 0f, 0.09f, NoteFrequency(88), NoteFrequency(88), Wave.Pulse25, 0.16f, 0.002f, 0.04f);
+                    AddTone(b, r, 0f, 0.09f, NoteFrequency(100), NoteFrequency(100), Wave.Sine, 0.06f, 0.002f, 0.04f);
+                    AddTone(b, r, 0.085f, 0.3f, NoteFrequency(95), NoteFrequency(95), Wave.Pulse25, 0.16f, 0.002f, 0.16f);
+                    AddTone(b, r, 0.085f, 0.3f, NoteFrequency(107), NoteFrequency(107), Wave.Sine, 0.06f, 0.002f, 0.14f);
+                    break;
+                case SoundId.EmotePop:
+                    b = new float[Samples(0.3f, r)];
+                    // 下から上がる丸い正弦波（420 → 880 Hz）と、ごく短い打音。
+                    AddTone(b, r, 0f, 0.16f, 420f, 880f, Wave.Sine, 0.42f, 0.002f, 0.08f);
+                    AddTone(b, r, 0f, 0.12f, 840f, 1760f, Wave.Sine, 0.08f, 0.002f, 0.05f);
+                    AddNoise(b, r, rng, 0f, 0.02f, 0.16f, 0.0005f, 0.01f, 4200f, 2200f, 1200f);
+                    break;
+                case SoundId.ChatBlip:
+                    b = new float[Samples(0.26f, r)];
+                    // A5 → D6 の短い 2 音（三角波）。
+                    AddTone(b, r, 0f, 0.07f, NoteFrequency(81), NoteFrequency(81), Wave.Triangle, 0.26f, 0.002f, 0.03f);
+                    AddTone(b, r, 0.065f, 0.16f, NoteFrequency(86), NoteFrequency(86), Wave.Triangle, 0.26f, 0.002f, 0.08f);
                     break;
                 case SoundId.SpeedWind:
                     // 継ぎ目なく繰り返すので、終わりを消していく Finish を通さない。

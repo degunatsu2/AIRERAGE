@@ -1144,6 +1144,68 @@ flowchart TD
   `LoadingTipsTests` 4/4（すべての文が両方の言語で 2 行に収まる）、PlayMode の `LoadingTipTests`・`GameFlowTests`・`TutorialFlowTests`・
   `SingleModeTests` 10/10。⚠️ 見た目（帯の色・すべり込み・文の読みやすさ）は画面のある Unity で確かめる（8.20）。
 
+### 6.21 T10-21 再戦の投票・ピン・エモート・定型文（A-11・U-1・U-2・U-9。2026-12-17）
+
+- 調べたこと（出典は 7 章）:
+  - **Apex Legends のピン**（PC Gamer・GamesRadar の開発の話）: 1 つのボタンで、指した物によって「敵」「物」「ここへ行こう」が
+    自動で決まる。声を使わない人どうしでも通じるように、開発中にボイスチャットを切ってテストした。→ 1 つのボタン（G ／ 右スティックの
+    押し込み）で、照準の先の物から種類を決める（敵 → コイン → 拠点 → ここ）。長押しは「助けて」（自分の場所）。
+  - **Overwatch のピン**（Blizzard のお知らせ）: 印は味方だけに見え、画面の外では縁に矢印、印の横に距離。→ ピンはチーム対戦の味方
+    だけに送る（個人戦では使えない）。画面の外の印は縁の矢印、印の横に種類・距離・名前。
+  - **Rocket League のクイックチャット**（Epic のヘルプ・Gfinity・Know Your Meme）: 決まった文だけを送るので言葉の壁がないが、
+    「What a save!」が皮肉の煽りに使われるようになった。同じ文を続けて送ると数秒止められる。→ 待機所の定型文とエモートは、皮肉に
+    使いにくい言葉だけ（やあ・もう一回・ちょっと待って・準備 OK・キャラを変える・チーム戦にしよう・ありがとう・おつかれさま。
+    エモートは HI!・NICE!・GG・THANKS!）。送る回数を手もとで制限し、ホストも少し緩めた同じ規則でもう一度確かめて中継しない。
+  - **Fortnite**（煽りのエモートを切る設定）、**Clash Royale**（エモートを消す設定を後から足した）、**Hearthstone**（Squelch。相手の
+    エモートを消す）、**Valorant**（いらだたせる機能の評判）: 受ける側が消せることが要る。→ 「ほかの人のやり取りを出す」の切り替え
+    （待機所の CHAT の一覧のいちばん下。PlayerPrefs）。消すと自分の分だけ出る。
+  - **再戦の投票**（Heroic Labs の掲示板の再戦の作り方・Age of Empires の掲示板の要望）: 全員が「もう一回」を押したら始める。途中で
+    抜けた人がいたら票を数え直す。→ 下の「再戦の投票」。
+- 作ったもの:
+  - **A-11 再戦の投票**（`OnlineSession.Comms.cs` の票の数え方・`ResultsMenu`・`MatchHud`）: ネットワーク対戦の結果の画面で、ホスト
+    でない人の REMATCH は「VOTE REMATCH」（押すと投票、もう一度で取り消し「CANCEL VOTE」）。ホストが票を数え、試合に出ていて
+    つながっているホスト以外の全員が投票し、途中から入って待っている人がいなく、残りが 2 人以上なら、3 秒数えてから再戦する
+    （ホストを待たない）。ホストの REMATCH は今までどおりすぐ再戦、ほかの項目を選べばそちらへ進む（数えている途中でも取り消せる）。
+    だれかが抜けると票を数え直す。結果の表の札の左に投票した人の緑のチェック、下の知らせに「REMATCH VOTES 2/3」
+    「EVERYONE VOTED. REMATCH IN 3」。票は試合の番号つきで送り、前の試合の票は使わない。押し直しは 0.25 秒あける。
+  - **U-1 ピン**（`PingRules`・`PingButton`・`SocialHud.DrawPings`・`OnlineRunner`）: チーム対戦の試合中だけ。G ／ 右スティックの押し込みを
+    短く押すと、キーボードではマウスポインターの所、ゲームパッドでは自分から右スティックの向きに 10m 先（倒していなければ自分の
+    場所）を指す。指した所の 2.5m 以内の見えている敵（煙の中・透明の敵は入れない。隠れている物は明かさない）→ コイン → 拠点の輪の
+    1.5m 外まで → それ以外は「ここ」。0.35 秒の長押しは自分の場所に「助けて！」。印は送った人の色の縁の菱形と広がる輪、横に種類・
+    距離・名前（5 秒で消える）。画面の外なら縁の矢印。音は「ピン」（「助けて」は低く）。味方にしか届かない（ホストが同じチームの人
+    だけに中継する）。
+  - **U-2 エモート**（`SocialHud.DrawEmoteBubble`・`ResultsMenu`・`WaitingRoomComms`）: 結果の画面ではキーボードの 1〜4、ゲームパッドは
+    Y を押しながら十字キーの上・右・下・左で HI!・NICE!・GG・THANKS!。結果の表の自分の札の左に吹き出し（白い角丸に色の縁、
+    ふくらんで弾み 2.6 秒で消える）と弾ける音。待機所でも出せ、その人の札の上に吹き出し。試合中は出さない（試合の邪魔にしない）。
+  - **U-9 定型文**（`WaitingRoomComms`。`OnlineMenu` が Update と OnGUI で呼ぶ）: 待機所の左下に最近のやり取り 3 行（名前はその人の色。
+    14 秒で消える）と CHAT の札。T ／ Y か札のクリックで一覧を開き、上の段がエモート、その下に定型文 8 つ（1〜8 のキーですぐ送る）、
+    いちばん下が「ほかの人のやり取りを出す」。番号だけを送り、受けた人の言語の文で出す。開いている間は待機所の札の選択とクリックを
+    止め、Esc ／ B で閉じても待機所の「戻る」にならない。入力欄に文字を入れている間は T で開かない。
+  - **回数の制限**（`CommsLimiter`）【仮】: ピンは 0.3 秒あけて 4 秒に 3 回まで、エモートは 1 秒あけて 6 秒に 3 回、定型文は 1 秒あけて
+    10 秒に 4 回。ホストは間隔を半分・回数を 1 つ多くした規則で確かめる（届く間隔は通信で揺れるので、規則を守る人の分は落とさない）。
+  - **メッセージ**（`NetMessages`）: `NetKind.Comm`（19。送った人・種類・番号・試合の番号・試合中か・場所。14 バイト）、`Vote`（20）、
+    `Votes`（21。投票した人・投票できる人のビット・数え残り）。送る人の番号はホストが付け直す（なりすませない）。種類・番号・場所
+    （有限で ±2000m 以内）・版の照合（T10-1）を通らないものは中継しない。届いたやり取りは 15 秒・24 個まで覚える（表示用）。
+  - 音（`ProceduralAudio`）: `SoundId.Ping`・`EmotePop`・`ChatBlip`（合成）。`UiSounds` にも定型文とエモートの音を足した。
+  - 操作の割り当て（`AirerageControls.inputactions` の Player の「Ping」、`BindingSettings` の PING の行）: オプションの CONTROLS で変えられる
+    （メニューのシーンを作り直した）。
+- ロールバックへの影響: **B（セッションのメッセージ）**。ピン・エモート・定型文・票は**入力（`PlayerInput`）に入れない**新しい `NetKind`
+  で送り、シミュレーション・状態・チェックサムには一切触れない（巻き戻しで消えたり出たりしない、入力の量も増えない）。再戦は今までの
+  ホストの再戦（`OnlineRunner.Restart`）を呼ぶだけ。`Net`・`Runtime/Input` を変えたので、**版の指紋（T10-1）が変わる**（前の版とは
+  つながらない）。
+- 守ったこと: 試合の結果・進行は変えない（表示と再戦の始め方だけ）。ピンの種類はこの PC の見えている物だけで決め、煙・透明の敵は
+  指せない。観戦の人・途中から入った人はピン・票を送れない（エモートと定型文は待機所で送れる）。試合が変わったら前の試合のピン・票を
+  捨てる。抜けた人の分の制限の記録は消す。
+- 仮に決めたこと【仮】: 上の回数の制限、ピンの距離 2.5m・拠点の 1.5m・長押し 0.35 秒・ゲームパッドの 10m・5 秒で消える、再戦の数え 3 秒、
+  エモート 4 つと定型文 8 つの中身、ピンは個人戦では使えない、試合中のエモートなし、人ごとに消すのではなく「ほかの人のやり取り」を
+  まとめて消す切り替え、待機所の定型文は文を自由に打てない。
+- テスト: Unity の EditMode に `SocialRulesTests`（5: 制限の間隔と回数／ホストの緩めた規則は規則を守る送信を落とさない／ピンの種類の
+  順（敵 → コイン → 拠点 → ここ）と印の場所／短く押す・長押し／一覧の言葉と色・おかしな番号を断る）、`NetMessagesTests` に 2
+  （`Comm` の往復と長さ、`Votes` の往復）、`SessionCommsTests`（5。本物の通信で 3〜4 人: 定型文とエモートが全員に届き送った人はホストが
+  付ける／送る人とホストの両方で回数を制限する／ピンは味方だけに届き個人戦では送れない／全員の投票で数え始め、取り消すと止まる／
+  だれかが抜けると票を数え直す）。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（CONTROLS に PING の行だけが増えた）。EditMode の `SessionCommsTests`・`NetMessagesTests`・`OnlineSessionTests`・`SocialRulesTests`・`ProceduralAudioTests`・`InputSystemAdapterTests` 160/160、PlayMode の `OptionsTests`・`ResultsFlowTests`・`SandboxOnlineSmokeTests`・`NetworkFlowTests`・`GameFlowTests` 20/20。Core は変えていない。⚠️ 見た目（吹き出し・ピンの印・待機所の一覧）・音・2 台以上の PC での投票とピンは、画面のある Unity と複数の PC で確かめる（8.21）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1365,6 +1427,18 @@ flowchart TD
 - [20 coolest loading screen tips that actually help（Fiction Horizon）](https://fictionhorizon.com/coolest-loading-screen-tips-that-actually-help/)
 - [Loading Screen Advice（Giant Bomb）](https://giantbomb.com/wiki/Concepts/Loading_Screen_Advice)
 - [WWDC 2017 Session 811（Apple）](https://developer.apple.com/videos/play/wwdc2017/811)
+- [Apex Legends' ping system is a tiny miracle for FPS teamwork and communication（PC Gamer）](https://www.pcgamer.com/apex-legends-ping-system-is-a-tiny-miracle-for-fps-teamwork-and-communication)
+- [Respawn used fake names and disabled voice chat to test Apex Legends' ping system（GamesRadar）](https://www.gamesradar.com/respawn-used-fake-names-and-disabled-voice-chat-to-test-apex-legends-amazing-ping-system)
+- [Overwatch: ping system（Blizzard）](https://overwatch.blizzard.com/en-us/news/23785337/)
+- [Re-match logic（Heroic Labs の掲示板）](https://forum.heroiclabs.com/t/re-match-logic/4143)
+- [Rematch option（Age of Empires の掲示板）](https://forums.ageofempires.com/t/rematch-option/113223)
+- [Rocket League: Quick Chat（Epic Games のヘルプ）](https://www.epicgames.com/help/c-202300000001622/a202300000016831)
+- [Rocket League: the 5 most toxic quick chats（Gfinity Esports）](https://www.gfinityesports.com/rocket-league/rocket-league-the-5-most-toxic-quick-chats)
+- [Rocket League（Know Your Meme）](https://knowyourmeme.com/memes/rocket-league)
+- [Fortnite is adding a toggle to disable confrontational emotes（PC Gamer）](https://www.pcgamer.com/games/battle-royale/fortnite-is-adding-a-toggle-to-disable-confrontational-emotes-including-laugh-it-up-and-take-the-l)
+- [Supercell has added a mute emotes option in Clash Royale（Pocket Gamer）](https://www.pocketgamer.com/clash-royale/supercell-has-pulled-an-about-turn-and-added-a-mute-emotes-option-in-clash-royal)
+- [Squelch（Hearthstone Wiki）](https://hearthstone.wiki.gg/wiki/Squelch)
+- [Valorant draws irritation over a feature that annoys everyone（FandomWire）](https://fandomwire.com/valorant-draws-irritation-feature-annoy-everyone/)
 
 ## 8. 確認の手順
 
@@ -1644,3 +1718,22 @@ flowchart TD
 3. 何度か入り直して、同じヒントが続けて出ないか。左の縁の線と「TIP」の文字がステージの色か。
 4. 日本語 ／ ENGLISH の両方で、文が帯からはみ出さず 2 行に収まり、句読点が行の頭に来ないか。文の中身が今のルールと合っているか
    （おかしな所があれば教えてほしい）。
+
+### 8.21 再戦の投票・ピン・エモート・定型文（T10-21）
+
+1. ネットワーク対戦（3 人以上）の結果の画面で、ホストでない人の REMATCH が「VOTE REMATCH」になり、押すと札の左に緑のチェック、
+   下に「REMATCH VOTES 1/2」が出るか。もう一度押すと「CANCEL VOTE」で取り消せるか。ホストでない全員が押すと
+   「EVERYONE VOTED. REMATCH IN 3」と数えて、ホストが何もしなくても再戦が始まるか。数えている途中にホストが CHARACTER SELECT ／
+   BACK ROOM を選ぶとそちらへ進むか。途中で 1 人抜けると数え直すか。途中から入った人がいる間は再戦にならないか。
+2. 結果の画面で 1〜4 のキー（ゲームパッドは Y を押しながら十字キー）を押すと、自分の札の左に HI!・NICE!・GG・THANKS! の吹き出しが
+   ふくらんで出て、ほかの人の画面にも出るか。音が鳴るか。続けて押すと少しの間出なくなるか。案内の文「EMOTE: 1-4 / HOLD Y + D-PAD」（日本語の設定では「エモート: 1〜4 ／ Y を押しながら十字キー」）が下に出るか。
+3. 待機所の左下の CHAT を押す（T ／ Y でも）と一覧が開き、エモートと定型文を送れるか。1〜8 のキーですぐ送れるか。左下にその人の色の
+   名前で 3 行まで出て、少したつと消えるか。日本語 ／ ENGLISH で、受けた人の言語の文で出るか。一覧を開いている間に Esc ／ B で
+   閉じても待機所から抜けないか。後ろの札を押してしまわないか。IP やコードの入力欄に文字を入れている間に T を押しても開かないか。
+4. 一覧のいちばん下の「ほかの人のやり取りを出す」を OFF にすると、ほかの人のエモート・定型文・ピンが出ず、自分の分だけ出るか
+   （ゲームを開き直しても覚えているか）。
+5. チーム対戦の試合中に G を短く押すと、マウスポインターの所の敵・コイン・拠点・場所に印が出て、同じチームの人にだけ見えるか
+   （相手のチームには出ないか）。ゲームパッドは右スティックの押し込みで、右スティックの向きの先を指すか。長押しで自分の場所に
+   「助けて！」が出て、音が低いか。画面の外の印が縁の矢印になるか。印の横の距離と名前が読めるか。煙の中・透明の敵を指しても
+   「敵」にならないか。個人戦では何も出ないか。
+6. オプションの CONTROLS に PING の行があり、キーボード・ゲームパッドとも割り当てを変えられるか。

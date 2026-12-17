@@ -48,7 +48,7 @@ namespace Airerage.Net
     ///   見えず何にも触れない（CombatState.HasLeft）。1 人だけになったら試合を終える。ホストが抜けたら試合は終わる。
     ///   再戦では番号を詰めて、今いる人で始め直す。
     /// </summary>
-    public sealed class OnlineSession : IDisposable
+    public sealed partial class OnlineSession : IDisposable
     {
         public enum SessionState
         {
@@ -1216,6 +1216,7 @@ namespace Airerage.Net
         private void EnterLobby()
         {
             State = SessionState.Lobby;
+            ResetComms();
             _pending = null;
             World = null;
             Session = null;
@@ -1582,6 +1583,7 @@ namespace Airerage.Net
             }
             _link.Update(_events);
             HandleEvents();
+            UpdateComms(Math.Max(0f, deltaTime));
             if (_allReadySince >= 0f && State == SessionState.Lobby)
             {
                 // 全員そろった帯を見せ終わったら進め、段階が変わったことを全員へ知らせる。
@@ -1964,6 +1966,8 @@ namespace Airerage.Net
             PlayerNames = names;
             PlayerCharacters = (int[])settings.CharacterIds.Clone();
             MatchNumber = match;
+            // 前の試合の再戦の投票とピンを残さない（docs/23 T10-21）。
+            ResetComms();
             // 前の試合（再戦の前）の進み具合を残さない。
             _accumulator = 0f;
             _waitFrames = 0;
@@ -2140,6 +2144,7 @@ namespace Airerage.Net
         // ホスト: 接続 peer の人が抜けた（接続が切れたか、版が違うので断った）。その人の席を空け、試合中なら外して続ける。
         private void ReleasePeer(int peer)
         {
+                    _peerLimiters.Remove(peer);
                     for (int p = 0; p < MaxPlayers; p++)
                     {
                         if (_playerPeer[p] == peer)
@@ -2339,6 +2344,14 @@ namespace Airerage.Net
                     }
                     break;
 
+                case NetKind.Comm:
+                    HandleHostComm(e.Peer, e.Data);
+                    break;
+
+                case NetKind.Vote:
+                    HandleHostVote(e.Peer, e.Data);
+                    break;
+
                 case NetKind.Checksum:
                     NetMessages.ReadChecksum(e.Data, out int checksumMatch, out int player, out int tick, out ulong checksum);
                     if (State == SessionState.Running && checksumMatch == MatchNumber && player >= 0 && player < PlayerCount && player != LocalPlayer
@@ -2455,6 +2468,12 @@ namespace Airerage.Net
                             break;
                         case NetKind.Joined:
                             AddJoinNotice(SanitizeName(NetMessages.ReadJoined(e.Data)));
+                            break;
+                        case NetKind.Comm:
+                            HandleClientComm(e.Data);
+                            break;
+                        case NetKind.Votes:
+                            HandleClientVotes(e.Data);
                             break;
                         case NetKind.SpectateInputs:
                             NetMessages.ReadSpectateInputs(e.Data, out int spectateMatch, out int spectateStart, out PlayerInput[][] ticks);

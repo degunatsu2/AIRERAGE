@@ -5,6 +5,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.Social;
 
 namespace Airerage.Runtime.UI
 {
@@ -42,6 +43,14 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Behaviour[] _hideDuringResults = new Behaviour[0];
 
         private IMatchControls _target;
+        // ネットワーク対戦の再戦の投票（A-11）とエモート（U-2）。docs/23 T10-21。ほかのモードでは null。
+        private IRematchVote _vote;
+        private ISocialFeed _social;
+        private Text _emoteHint;
+        private bool _emoteLayer;
+        private string _voteState = string.Empty;
+        private bool _voted;
+        private bool _votable;
         private PauseMenu _pause;
         private InputActionMap _camera;
         private bool _cameraWasEnabled;
@@ -80,11 +89,29 @@ namespace Airerage.Runtime.UI
                 return;
             }
             _camera = _inputActions != null ? _inputActions.FindActionMap("Camera", throwIfNotFound: false) : null;
+            _vote = _controls as IRematchVote;
+            _social = _controls as ISocialFeed;
+            if (_social != null && _note != null)
+            {
+                // エモートの操作の案内（案内の文の下に小さく。シーンを作り直さずに、案内の文を写して作る）。
+                _emoteHint = Instantiate(_note, _note.transform.parent);
+                _emoteHint.name = "EmoteHint";
+                _emoteHint.fontSize = 18;
+                _emoteHint.text = string.Empty;
+                var hintRect = (RectTransform)_emoteHint.transform;
+                hintRect.anchoredPosition = new Vector2(0f, 14f);
+                hintRect.sizeDelta = new Vector2(hintRect.sizeDelta.x, 28f);
+            }
             _rematch.Clicked.AddListener(() =>
             {
                 if (_target.CanRestart)
                 {
                     _target.Restart();
+                }
+                else if (_vote != null && _vote.CanVoteRematch)
+                {
+                    // ホストでない人は「もう一回」に投票する（もう一度押すと取り消す）。全員がそろうと自動で再戦する。
+                    _vote.VoteRematch(!_vote.VotedRematch);
                 }
             });
             _characterSelect.Clicked.AddListener(() =>
@@ -160,6 +187,7 @@ namespace Airerage.Runtime.UI
                 _exitIcon.color = _exit.LabelText.color;
             }
             bool paused = _pause != null && _pause.IsOpen;
+            UpdateEmotes(paused);
             if (paused || EventSystem.current == null)
             {
                 return;
@@ -234,8 +262,74 @@ namespace Airerage.Runtime.UI
             }
         }
 
+        // エモート（U-2）: キーボードの 1〜4、ゲームパッドは Y を押しながら十字キー（上 HI・右 NICE・下 GG・左 THANKS）。Y を押している
+        // 間は、十字キーで項目が動かないように選択の移動を止める。
+        private void UpdateEmotes(bool paused)
+        {
+            bool usable = !paused && _social != null && _social.CommsAvailable && _social.InMatch;
+            if (_emoteHint != null)
+            {
+                _emoteHint.text = usable ? Loc.T("EMOTE: 1-4 / HOLD Y + D-PAD", "エモート: 1〜4 ／ Y を押しながら十字キー") : string.Empty;
+            }
+            Gamepad gamepad = Gamepad.current;
+            bool layer = usable && gamepad != null && gamepad.buttonNorth.isPressed;
+            SetEmoteLayer(layer);
+            if (!usable)
+            {
+                return;
+            }
+            int emote = -1;
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                emote = keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame ? 0
+                    : keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame ? 1
+                    : keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame ? 2
+                    : keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame ? 3 : -1;
+            }
+            if (emote < 0 && layer)
+            {
+                emote = gamepad.dpad.up.wasPressedThisFrame ? (int)EmoteId.Hello
+                    : gamepad.dpad.right.wasPressedThisFrame ? (int)EmoteId.Nice
+                    : gamepad.dpad.down.wasPressedThisFrame ? (int)EmoteId.GoodGame
+                    : gamepad.dpad.left.wasPressedThisFrame ? (int)EmoteId.Thanks : -1;
+            }
+            if (emote >= 0)
+            {
+                // 速すぎるときは送らない（回数の制限。セッションが確かめる）。
+                _social.SendEmote((EmoteId)emote);
+            }
+        }
+
+        private void SetEmoteLayer(bool on)
+        {
+            if (on == _emoteLayer)
+            {
+                return;
+            }
+            _emoteLayer = on;
+            NavigationGate gate = NavigationGate.Current;
+            if (gate == null)
+            {
+                return;
+            }
+            if (on)
+            {
+                gate.Hold(this);
+            }
+            else
+            {
+                gate.Release(this);
+            }
+        }
+
         private void Close()
         {
+            SetEmoteLayer(false);
+            if (_emoteHint != null)
+            {
+                _emoteHint.text = string.Empty;
+            }
             _panel.SetActive(false);
             foreach (Behaviour hud in _hidden)
             {
@@ -265,34 +359,74 @@ namespace Airerage.Runtime.UI
             bool canBack = CanBack;
             bool newcomers = _target.NewcomersWaiting;
             bool tooFew = _target.TooFewPlayers;
-            if (canRestart == _canRestart && canReturn == _canReturn && canBack == _canBack && newcomers == _newcomers && tooFew == _tooFew)
+            string voteState = VoteState();
+            bool voted = _vote != null && _vote.VotedRematch;
+            bool votable = _vote != null && _vote.CanVoteRematch;
+            if (canRestart == _canRestart && canReturn == _canReturn && canBack == _canBack && newcomers == _newcomers && tooFew == _tooFew
+                && voteState == _voteState && voted == _voted && votable == _votable)
             {
                 return;
             }
+            _voteState = voteState;
+            _voted = voted;
+            _votable = votable;
             _tooFew = tooFew;
             _canRestart = canRestart;
             _canReturn = canReturn;
             _canBack = canBack;
             _newcomers = newcomers;
             // 押せない理由は札の中ではなく（長い名前と重なる）、下の文に出す。
-            _rematch.SetAvailable(canRestart);
+            bool canVote = !canRestart && _vote != null && _vote.CanVoteRematch;
+            if (_target.HasRoom && _vote != null)
+            {
+                // ホストでない人は、再戦の項目で投票する（A-11）。
+                _rematch.SetLabel(canVote ? (_vote.VotedRematch ? "CANCEL VOTE" : "VOTE REMATCH") : "REMATCH");
+            }
+            _rematch.SetAvailable(canRestart || canVote);
             _characterSelect.SetAvailable(canReturn);
             _menu.SetAvailable(canBack);
             if (_note != null)
             {
                 // 再戦できるのに戻れないのは、試合のシーンを直接再生したとき（ゲームの流れがない）。
-                _note.text = _target.HasRoom && !canBack
-                    ? Loc.T("WAITING FOR THE HOST TO CHOOSE", "ホストが選ぶのを待っています")
-                    : tooFew && canBack
+                _note.text = tooFew && canBack
                     ? Loc.T("NOT ENOUGH PLAYERS TO PLAY. PLEASE RETURN TO THE WAITING ROOM.", "ゲームプレイ可能な人数に達していません。待機所に戻ってください。")
                     : newcomers && canBack
                     ? Loc.T("A NEW PLAYER JOINED. CHOOSE BACK ROOM SO THEY CAN PLAY", "新しい人が入りました。BACK ROOM で待機所へ戻ると参加できます")
+                    : voteState.Length > 0
+                    ? voteState
+                    : _target.HasRoom && !canBack && canVote
+                    ? Loc.T("VOTE FOR A REMATCH, OR WAIT FOR THE HOST TO CHOOSE", "再戦に投票するか、ホストが選ぶのを待ってください")
+                    : _target.HasRoom && !canBack
+                    ? Loc.T("WAITING FOR THE HOST TO CHOOSE", "ホストが選ぶのを待っています")
                     : !canRestart && !canReturn
                     ? Loc.T("WAITING FOR THE HOST TO CHOOSE REMATCH OR CHARACTER SELECT", "ホストが再戦かキャラクター選択を選ぶのを待っています")
                     : !canReturn && !(_target is Airerage.Runtime.Simulation.IReplayFeed)
                     ? Loc.T("CHARACTER SELECT: START FROM THE MAIN MENU (APP SCENE)", "キャラクター選択はメインメニュー（App のシーン）から")
                     : string.Empty;
             }
+        }
+
+        // 再戦の投票の様子の文（投票がなければ空）。カウントダウンは秒が変わるたびに書き直す。
+        private string VoteState()
+        {
+            if (_vote == null || _vote.RematchVoters <= 0)
+            {
+                return string.Empty;
+            }
+            if (_vote.RematchCountdown >= 0f)
+            {
+                int seconds = Mathf.CeilToInt(_vote.RematchCountdown);
+                return Loc.T($"EVERYONE VOTED. REMATCH IN {seconds}", $"全員が投票しました。{seconds} 秒後に再戦");
+            }
+            if (_vote.RematchVotes <= 0)
+            {
+                return string.Empty;
+            }
+            string count = $"{_vote.RematchVotes}/{_vote.RematchVoters}";
+            // ホストには、投票を流す方法も出す（ほかの項目を選べば投票は流れる）。
+            return _target.CanRestart
+                ? Loc.T($"REMATCH VOTES {count}. CHOOSE ANOTHER OPTION TO CANCEL", $"再戦の投票 {count}。ほかの項目を選ぶと取りやめます")
+                : Loc.T($"REMATCH VOTES {count}", $"再戦の投票 {count}");
         }
 
         // 3 つ目の項目を押せるか（MAIN MENU はいつも、BACK ROOM はホストだけ）。

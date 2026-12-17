@@ -28,11 +28,11 @@ namespace Airerage.Runtime.Settings
         /// <summary>変えられる操作（アクションの名前）と、オプションの画面に出す名前（同じ順）。</summary>
         public static readonly string[] Actions =
         {
-            "Jump", "Attack", "Wire", "Guard", "Special1", "Special2", "Super", "Item1", "Item2", "Item3", "ItemDrop", "ItemMenu",
+            "Jump", "Attack", "Wire", "Guard", "Special1", "Special2", "Super", "Item1", "Item2", "Item3", "ItemDrop", "ItemMenu", "Ping",
         };
         public static readonly string[] Labels =
         {
-            "JUMP", "ATTACK", "WIRE", "GUARD", "SKILL 1", "SKILL 2", "SUPER", "ITEM 1", "ITEM 2", "ITEM 3", "DROP ITEM", "ITEM MENU",
+            "JUMP", "ATTACK", "WIRE", "GUARD", "SKILL 1", "SKILL 2", "SUPER", "ITEM 1", "ITEM 2", "ITEM 3", "DROP ITEM", "ITEM MENU", "PING",
         };
 
         /// <summary>ゲームパッドでは ITEM MENU を押しながら使う操作（docs/20_item_plan.md）。</summary>

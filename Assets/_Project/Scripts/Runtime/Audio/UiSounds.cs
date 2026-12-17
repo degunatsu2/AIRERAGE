@@ -55,6 +55,9 @@ namespace Airerage.Runtime.Audio
                 : ProceduralAudio.CreateClip(SoundId.UiCharacterDecide);
             _clips[SoundId.UiWhoosh] = _whooshOverride != null ? _whooshOverride : ProceduralAudio.CreateClip(SoundId.UiWhoosh);
             _clips[SoundId.UiWhooshBack] = _whooshBackOverride != null ? _whooshBackOverride : ProceduralAudio.CreateClip(SoundId.UiWhooshBack);
+            // 待機所の定型文とエモート（docs/23 T10-21）。
+            _clips[SoundId.ChatBlip] = ProceduralAudio.CreateClip(SoundId.ChatBlip);
+            _clips[SoundId.EmotePop] = ProceduralAudio.CreateClip(SoundId.EmotePop);
             ApplySettings(GameSettings.Load());
         }
 
@@ -67,7 +70,10 @@ namespace Airerage.Runtime.Audio
         /// <summary>鳴らす音（テスト用。メニューの効果音でなければ null）。</summary>
         public AudioClip ClipOf(SoundId id) => _clips.TryGetValue(id, out AudioClip clip) ? clip : null;
 
-        /// <summary>メニューの効果音を鳴らす（UiMove、UiConfirm、UiPause、UiTitleStart、UiCharacterDecide、UiWhoosh、UiWhooshBack のどれか）。</summary>
+        /// <summary>
+        /// メニューの効果音を鳴らす（UiMove、UiConfirm、UiPause、UiTitleStart、UiCharacterDecide、UiWhoosh、UiWhooshBack、待機所の ChatBlip・
+        /// EmotePop のどれか）。
+        /// </summary>
         public void Play(SoundId id)
         {
             if (!_clips.TryGetValue(id, out AudioClip clip))

@@ -135,5 +135,45 @@ namespace Airerage.Net.Tests
             Assert.Throws<FormatException>(() => NetMessages.ReadChecksum(new[] { (byte)NetKind.Checksum, (byte)1, (byte)2 }, out _, out _, out _, out _));
             Assert.Throws<FormatException>(() => NetMessages.InputTarget(NetMessages.Welcome(1)));
         }
+
+        [Test]
+        public void Comm_RoundTrips_AndHasAFixedLength()
+        {
+            // ピン・エモート・定型文（docs/23 T10-21）。
+            byte[] data = NetMessages.Comm(3, 1, 2, 250, true, -12.5f, 33.25f);
+            Assert.That(data.Length, Is.EqualTo(NetMessages.CommBytes));
+            Assert.That(NetMessages.KindOf(data), Is.EqualTo(NetKind.Comm));
+            NetMessages.ReadComm(data, out int sender, out byte kind, out byte id, out int match, out bool fromMatch, out float x, out float y);
+            Assert.That(sender, Is.EqualTo(3));
+            Assert.That(kind, Is.EqualTo(1));
+            Assert.That(id, Is.EqualTo(2));
+            Assert.That(match, Is.EqualTo(250));
+            Assert.That(fromMatch, Is.True);
+            Assert.That(x, Is.EqualTo(-12.5f));
+            Assert.That(y, Is.EqualTo(33.25f));
+            var longer = new byte[NetMessages.CommBytes + 1];
+            Array.Copy(data, longer, data.Length);
+            Assert.Throws<FormatException>(() => NetMessages.ReadComm(longer, out _, out _, out _, out _, out _, out _, out _), "長さの違うメッセージを読んだ");
+        }
+
+        [Test]
+        public void Votes_RoundTrip()
+        {
+            // 再戦の投票（A-11）。
+            NetMessages.ReadVote(NetMessages.Vote(7, true), out int match, out bool wants);
+            Assert.That(match, Is.EqualTo(7));
+            Assert.That(wants, Is.True);
+            NetMessages.ReadVote(NetMessages.Vote(255, false), out match, out wants);
+            Assert.That(match, Is.EqualTo(255));
+            Assert.That(wants, Is.False);
+
+            NetMessages.ReadVotes(NetMessages.Votes(9, 0b1010_0000_0110, 0b1111_0000_0110, 27), out match, out int voted, out int voters, out byte tenths);
+            Assert.That(match, Is.EqualTo(9));
+            Assert.That(voted, Is.EqualTo(0b1010_0000_0110));
+            Assert.That(voters, Is.EqualTo(0b1111_0000_0110));
+            Assert.That(tenths, Is.EqualTo(27));
+            NetMessages.ReadVotes(NetMessages.Votes(0, 0, 0, NetMessages.NoCountdown), out _, out _, out _, out tenths);
+            Assert.That(tenths, Is.EqualTo(NetMessages.NoCountdown));
+        }
     }
 }
