@@ -18,6 +18,7 @@ namespace Airerage.Runtime.Audio
     /// ループは LoopingMusic が、サンプルの単位でつなぐ（前奏は 1 回だけ）。音量はオプションの BGM の音量（GameSettings）を掛ける。
     /// タイトルの曲は、ショップで交換したステージの曲に替えられる（L-4。docs/23 6.28。MenuStage。ショップの MUSIC のタブでカーソルを
     /// 合わせている間は、その曲を試しに流す PreviewStage）。曲のないステージ・鳴らせない曲なら、いつものタイトルの曲。
+    /// サウンドテスト（L-5。docs/23 6.29）で聞いている間は、画面の曲の代わりにその曲を鳴らす（Audition。速さも変えられる。null なら無音）。
     /// </summary>
     public sealed class MusicPlayer : MonoBehaviour
     {
@@ -52,6 +53,9 @@ namespace Airerage.Runtime.Audio
         private bool _lastSelectWasCharacter;
         // 今のタイトルの曲（いつもの曲か、ショップで選んだステージの曲）。
         private MusicCue _titleCue;
+        // サウンドテストで聞いている曲（null なら無音）と速さ。
+        private MusicCue _audition;
+        private float _auditionSpeed = 1f;
 
         /// <summary>タイトルとメニューで流すステージの曲（ステージのシーンの名前。空ならいつもの曲。起動時にプロフィールから読む）。</summary>
         public string MenuStage { get; set; } = string.Empty;
@@ -85,6 +89,32 @@ namespace Airerage.Runtime.Audio
 
         /// <summary>今鳴っている位置（サンプル。止めていれば -1。テスト用）。</summary>
         public int Position => _music != null ? _music.Position : -1;
+
+        /// <summary>サウンドテストで聞いているか（画面の曲の代わりに AuditionCue を鳴らす。StopAudition まで）。</summary>
+        public bool Auditioning { get; private set; }
+
+        /// <summary>サウンドテストで聞いている曲（無音にしているときは null）。</summary>
+        public MusicCue AuditionCue => _audition;
+
+        /// <summary>今の曲の速さ（1 で元の速さ。テスト用）。</summary>
+        public float Speed => _music != null ? _music.Speed : 1f;
+
+        /// <summary>
+        /// サウンドテストで聞く曲の速さ（1 か、残り 1 分の速さ SoundTestCatalog.LastMinuteSpeed。音の高さも変わる）。聞いている曲には
+        /// すぐに当てる。
+        /// </summary>
+        public float AuditionSpeed
+        {
+            get => _auditionSpeed;
+            set
+            {
+                _auditionSpeed = Mathf.Clamp(value, 0.5f, 2f);
+                if (Auditioning && _music != null && _cue != null && _cue == _audition)
+                {
+                    _music.Speed = _auditionSpeed;
+                }
+            }
+        }
 
         private void Awake()
         {
@@ -156,6 +186,7 @@ namespace Airerage.Runtime.Audio
             ResumeCount++;
             LastResumeFrom = from;
             ApplyVolume();
+            _music.Speed = 1f;
             _music.PlayFrom(cue, from);
         }
 
@@ -165,6 +196,10 @@ namespace Airerage.Runtime.Audio
             if (_flow == null || _flow.Target != GameFlow.FlowScreen.Menu)
             {
                 return null;
+            }
+            if (Auditioning)
+            {
+                return Playable(_audition);
             }
             if (_menus == null)
             {
@@ -199,6 +234,44 @@ namespace Airerage.Runtime.Audio
         {
             Previewing = false;
             PreviewStage = string.Empty;
+        }
+
+        /// <summary>
+        /// サウンドテストで曲 cue を聞く（null なら無音にする）。immediate なら今の曲をすぐに止めて頭（前奏）から鳴らす（同じ曲でも頭から）。
+        /// そうでなければ、今の曲を小さくして止めてから次の曲を鳴らす（順に・ランダムに流すときの曲のつなぎ）。StopAudition まで続く。
+        /// </summary>
+        public void Audition(MusicCue cue, bool immediate = true)
+        {
+            Auditioning = true;
+            _audition = cue;
+            _resumeAt = -1;
+            if (!immediate)
+            {
+                return;
+            }
+            Stop();
+            MusicCue playable = Playable(cue);
+            if (playable != null && _flow != null && _flow.Target == GameFlow.FlowScreen.Menu)
+            {
+                Play(playable);
+            }
+        }
+
+        /// <summary>サウンドテストで聞くのをやめる（画面の曲へ戻る。速さも元に戻す）。</summary>
+        public void StopAudition()
+        {
+            if (!Auditioning)
+            {
+                return;
+            }
+            Auditioning = false;
+            _audition = null;
+            _auditionSpeed = 1f;
+            // 聞いていた曲がそのまま画面の曲になるとき（タイトルの曲）は、止めずに元の速さへ戻す。
+            if (_music != null)
+            {
+                _music.Speed = 1f;
+            }
         }
 
         // タイトルの曲: 試している曲 → ショップで選んだ曲 → いつもの曲（曲のないステージ・鳴らせない曲は飛ばす）。
@@ -244,6 +317,8 @@ namespace Airerage.Runtime.Audio
             _fade = 1f;
             PlayCount++;
             ApplyVolume();
+            // サウンドテストの曲だけ速さを変えられる（ほかの曲はいつも元の速さ）。
+            _music.Speed = Auditioning && cue == _audition ? _auditionSpeed : 1f;
             _music.Play(cue);
         }
 

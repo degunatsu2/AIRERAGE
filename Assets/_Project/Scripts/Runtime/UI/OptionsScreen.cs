@@ -15,7 +15,8 @@ namespace Airerage.Runtime.UI
     ///   垂直同期（ON ／ OFF）、言語（LANGUAGE: 日本語 ／ ENGLISH。今はステージ選択の説明だけを切り替える。初めは日本語。
     ///   ユーザーの要望、2026-10-27）、RESET TO DEFAULT。項目を選んで左右で変える（値の左半分・右半分のクリックでも左右。OptionArrow。
     ///   決定でも次の値へ）。変えたらすぐに当てて保存する。RANDOM STAGES で、ステージ選択の RANDOM で選ぶステージのチェックを付け外し
-    ///   する画面へ（RandomStagesRequested。ステージ選択と同じ画面。ユーザーの要望、2026-10-26）。
+    ///   する画面へ（RandomStagesRequested。ステージ選択と同じ画面。ユーザーの要望、2026-10-26）。その右の SOUND TEST で、ゲームの曲と効果音を
+    ///   聞く画面へ（SoundTestRequested。L-5。docs/23 6.29）。
     /// 変えた結果の案内（左下）は 3 秒で消え、ページを切り替えても消える。
     /// - CONTROLS: 変えられる操作（BindingSettings）ごとに、キーボードのキー（マウスの左・右・サイドのボタンも）とゲームパッドのボタン。項目を決定すると、次に押した
     ///   キー（ボタン）に変わる（キーボードは Esc、ゲームパッドは Start でやめる）。ほかの操作と同じキーなら入れ替える。RESET CONTROLS で
@@ -105,6 +106,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MenuOption _resetGeneral;
         [Tooltip("RANDOM で選ぶステージを決める画面へ（なくてもよい）")]
         [SerializeField] private MenuOption _randomStages;
+        [Tooltip("サウンドテストの画面へ（RANDOM STAGES の右。なくてもよい）")]
+        [SerializeField] private MenuOption _soundTest;
         [Tooltip("CONTROLS の項目（BindingSettings.Actions の順）。キーボードとゲームパッド")]
         [SerializeField] private MenuOption[] _keyCells = new MenuOption[0];
         [SerializeField] private MenuOption[] _padCells = new MenuOption[0];
@@ -150,6 +153,9 @@ namespace Airerage.Runtime.UI
         /// <summary>RANDOM STAGES を決定した（設定を保存して隠してある。呼んだ側がステージ選択を RANDOM STAGES として出す）。</summary>
         public event Action RandomStagesRequested;
 
+        /// <summary>SOUND TEST を決定した（設定を保存して隠してある。呼んだ側がサウンドテストの画面を出す）。</summary>
+        public event Action SoundTestRequested;
+
         /// <summary>START ITEMS ／ DROP ITEMS を決定した（設定を保存して隠してある。呼んだ側がアイテムを選ぶ画面を出す）。</summary>
         public event Action StartItemsRequested;
         public event Action DropItemsRequested;
@@ -185,6 +191,7 @@ namespace Airerage.Runtime.UI
         public MenuOption Back => _back;
         public MenuOption ResetGeneral => _resetGeneral;
         public MenuOption RandomStages => _randomStages;
+        public MenuOption SoundTest => _soundTest;
         public MenuOption ResetControls => _resetControls;
         public MenuOption GeneralRow(Row row) => _generalRows[(int)row];
         public string GeneralValue(Row row) => _generalValues[(int)row].text;
@@ -306,6 +313,16 @@ namespace Airerage.Runtime.UI
                     RandomStagesRequested?.Invoke();
                 });
             }
+            if (_soundTest != null)
+            {
+                _soundTest.Clicked.AddListener(() =>
+                {
+                    CancelRebind();
+                    _settings?.Save();
+                    gameObject.SetActive(false);
+                    SoundTestRequested?.Invoke();
+                });
+            }
             for (int i = 0; i < _keyCells.Length; i++)
             {
                 int action = i;
@@ -342,6 +359,10 @@ namespace Airerage.Runtime.UI
             if (_randomStages != null)
             {
                 yield return _randomStages;
+            }
+            if (_soundTest != null)
+            {
+                yield return _soundTest;
             }
             foreach (MenuOption cell in _keyCells)
             {
@@ -397,6 +418,16 @@ namespace Airerage.Runtime.UI
             if (_randomStages != null && IsShowing)
             {
                 _randomStages.SelectQuietly();
+            }
+        }
+
+        /// <summary>出して、SOUND TEST の項目を選ぶ（サウンドテストの画面から戻ったとき）。</summary>
+        public void ShowAtSoundTest()
+        {
+            Show();
+            if (_soundTest != null && IsShowing)
+            {
+                _soundTest.SelectQuietly();
             }
         }
 
@@ -565,11 +596,22 @@ namespace Airerage.Runtime.UI
             {
                 column.Add(_randomStages.Button);
             }
+            else if (_soundTest != null)
+            {
+                column.Add(_soundTest.Button);
+            }
             column.Add(_resetGeneral.Button);
             column.Add(_back.Button);
             for (int i = 0; i < column.Count; i++)
             {
                 Link(column[i], column[(i + column.Count - 1) % column.Count], column[(i + 1) % column.Count], null, null);
+            }
+            if (_randomStages != null && _soundTest != null)
+            {
+                // SOUND TEST は RANDOM STAGES の右（同じ行の右半分）。上下は RANDOM STAGES と同じ所へ。
+                Navigation random = _randomStages.Button.navigation;
+                Link(_randomStages.Button, random.selectOnUp, random.selectOnDown, null, _soundTest.Button);
+                Link(_soundTest.Button, random.selectOnUp, random.selectOnDown, _randomStages.Button, null);
             }
         }
 

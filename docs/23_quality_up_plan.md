@@ -1540,6 +1540,55 @@ flowchart TD
   持っていない色・範囲の外の番号は「いつもの色」に戻す（プロフィールの読み込み・受け取ったメッセージ・試合のどこでも）。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 103/103（新しい `CharacterPaletteTests`〈6 色の表・色の規則〈いつもの色は変えない・透明度・対の色で白と黒が入れ替わり赤の色相が反対へ・真夜中の色相〉・鍵の読み書き・同じキャラクターで同じ色の人を替える・持っている色だけ回る・ショップの値段とプロフィール〈持っていない色は選べない・読み込みで消す〉・衣装の部品だけを塗って体の箱を塗らない・0 番で塗りを外す・分身へ写す〉と、`NetMessagesTests`〈`Pick` の 3 バイト目と古い 2 バイト〉・`OnlineSessionTests`〈全員に色が届き、開始のメッセージで同じ色の配列になる〉・`MissionShopTests`・`ProfileRewardsTests`・`ProfileStoreTests`・`BuildFingerprintTests`）、PlayMode 24/24（新しい `MissionShopFlowTests` の COLORS〈28 品・交換・キャラクター選択で回して決定するとプロフィールに残る〉と `GameFlowTests`・`CareerFlowTests`・`NetworkFlowTests`・`TimeAttackTests`・`MenuMotionTests`）。ショップの COLORS とキャラクター選択の画像を 3 つの大きさで撮った。高さの低い窓（1421×682）で色の見本の名前が右下のプレイヤーの札に重なっていたので、見本を技の札の左へ移し、撮り直して重ならないのを確かめた。Core は変えていない。⚠️ 未検証: 試合の中の衣装の色の見え方（8.28b の手順）・2 台以上での色の共有。
 
+### 6.29 T10-29 サウンドテスト（L-5。2026-12-17）
+
+- ユーザーの指定（1 章）: L-5 サウンドテスト。3 章の組み立てどおり、**OPTIONS の中**に置いた（1 人でも対戦でもない、設定に近い画面のため）。
+- 調べたこと（出典は 7 章）:
+  - **入口と流し方**（スマブラ SP の Sounds）: コレクションの「Sounds」と、オプションのサウンドの両方から入れる。曲を選んで鳴らし、
+    **1 曲リピート・順に流す・シャッフル**を切り替えられる（プレイリスト）。効果音や声も同じ画面で聞ける。My Music はステージで流す曲の頻度を
+    決める別の画面。→ AIRERAGE は OPTIONS の GENERAL から入り、曲（MUSIC）と効果音（SOUNDS）のタブにし、流し方は同じ 3 つにした。
+    メニューの曲を選ぶのは今までどおり MISSIONS & SHOP（L-4）。
+  - **集めた物として聞ける**（Hades）: 館の改装でオルフェウスの曲を買い、館で流せる。→ ショップで交換したメニューの曲はサウンドテストの説明に
+    「交換済み」と出す（サウンドテストでは全部の曲を聞ける。交換はメニューで流すためだけ）。
+  - **曲ごとの説明**（東方の音楽室）: 曲ごとに作曲者の短いコメントが出る。→ 説明の札に「どこで流れるか」と前奏・ループの長さを出す。
+  - **UI の音の作り**（Audiokinetic・SFX Engine）: メニューの音は短く、画面の動きと合わせ、同じ操作には同じ音。音量はプレイヤーが分けて
+    調整できるように。→ 曲はメニューの BGM の音量、効果音は効果音の音量で鳴らす（オプションの値がそのまま効く）。
+- **入口**（`OptionsScreen`・`OptionsUiBuilder`）: GENERAL の RANDOM STAGES の行を左右に分け、右半分に **SOUND TEST**（行を足すと BACK と重なるため）。
+  左右で RANDOM STAGES と行き来し、上下は RANDOM STAGES と同じ所へ。決定すると設定を保存して風の切り替えでサウンドテストへ、戻るとオプションの
+  SOUND TEST へ（`MenuScreens`）。
+- **画面**（`SoundTestScreen`・`SoundTestUiBuilder`。ショップと同じ並び・OPTIONS の色）:
+  - **MUSIC**: タイトルの曲・キャラクター選択の曲・曲のあるステージ（ステージの一覧の順）。行の右に長さ（ループの終わりまで）、鳴らしている行は
+    PLAYING。決定で**頭（前奏）から**鳴らし、同じ行をもう一度決定すると止まる（無音）。鳴らせない曲（Git LFS を取り込めていない）は灰色で、
+    決定すると取り込み直しの案内を出す。説明の札: どこで流れるか（ステージの曲は「残り 1 分からは 1.2 倍の速さ」も）、前奏とループの長さ、
+    ステージの曲はメニューの曲として交換済みか・値段。
+  - **SOUNDS**: ゲームの効果音 94 個（`SoundTestCatalog`。戦闘 14・移動とワイヤー 6・試合 13・キャラクター 29・ステージ 18・アイテム 4・メニュー 10。
+    日本語の名前と分類。使わなくなった IntroWhoosh・IntroSlash は除く）。決定で鳴らす（鳴っている音は止めてから）。メニューの音はメニューで鳴らして
+    いる音声ファイル（`UiSounds`）、ほかは試合と同じ合成の音（`ProceduralAudio`）。効果音を足したら一覧に足さないとテストが失敗する。
+  - **流し方**（Tab ／ Y）: 1 曲リピート（初め）→ 順に流す → シャッフル。順に・シャッフルは**前奏とループ 2 回**で次の曲へ（今の曲を小さくして
+    から。シャッフルは今と違う曲。鳴らせない曲は飛ばす）。ループの回数は、鳴っている位置がループの始まりへ戻ったことで数える。
+  - **速さ**（F ／ X）: ×1.0 と、試合の残り 1 分の **×1.2**（D-75 と同じく音の高さも上がる。鳴らしている曲にすぐ効く）。
+  - **再生中の札**（右下）: 曲の名前、音の大きさの棒（`SpectrumBars`。鳴っている音の周波数ごとの強さを 28 本の斜めの棒で。低い音を細かく分け、
+    上がるのは速く下がるのはゆっくり）、前奏（灰色）とループ（OPTIONS の色）の区間と聞いた所・今の位置の帯（`TrackTimeline`）、時間「1:02 / 2:31」、
+    流し方・速さ・ループの回数。
+- **曲の鳴らし方**（`MusicPlayer`）: メニューの BGM と同じ部品で鳴らす（`Audition`・`StopAudition`・`AuditionSpeed`）。聞いている間は、画面の曲の
+  代わりにその曲（止めたら無音）。戻る・画面を隠すと聞くのをやめ、速さを 1 に戻し、いつものタイトルの曲へ（小さくしてから替える）。
+  キャラクター選択から戻ったときの「続きから」の仕組み（4.20）には触れない。
+- ロールバックへの影響: **D（なし）**。画面と音だけで、試合・入力・プロフィールに何も書かない。`Runtime/UI`・`Runtime/Audio`・`Editor` だけを変えたので
+  **版の指紋は変わらない**（`Editor/Stages` は変えていない）。
+- 仮に決めたこと【仮】: 次の曲へ移るまでのループの回数（2 回）、効果音の鳴らす大きさ（0.65 × 効果音の音量）、効果音の日本語の名前、
+  分類の色、入口を OPTIONS だけにしたこと（コレクションの画面は作っていない）。
+- 気をつけたこと: 聞くのをやめる処理を、戻る操作・画面を隠す・画面が無効になるときのすべてで呼ぶ（試しの曲がメニューに残らない）。
+  サウンドテストの速さはサウンドテストの曲にだけ当て、ほかの曲はいつも元の速さで鳴らす。合成した効果音は画面が消えるときに捨てる。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。
+  EditMode 120/120（新しい `SoundTestCatalogTests`〈効果音が使わなくなった 2 つを除いて 1 回ずつ並ぶ・名前と分類の順・英語の名前・流し方の次の曲
+  〈1 曲リピート・順に・シャッフルは違う曲へ〉・時間の書き方・ループの回数の数え方〉と `ProceduralAudioTests`・`MusicCueTests`・`BuildFingerprintTests`）、
+  PlayMode 24/24（新しい `SoundTestFlowTests`〈オプションの RANDOM STAGES の右から開く・左右と下の移動先・ステージの曲を鳴らすとメニューの BGM の部品が
+  その曲になる・×1.2 が曲に効く・流し方が回る・別の曲にすぐ替わり、同じ曲で止まる・効果音・鳴らしたまま戻るとオプションの SOUND TEST へ戻り、
+  いつもの曲と元の速さに戻る〉と `OptionsTests`・`MissionShopFlowTests`・`GameFlowTests`・`RandomStagePoolTests`・`MenuMotionTests`）。
+  オプションの GENERAL・MUSIC・SOUNDS の画像を 3 つの大きさで撮り、札の重なりやはみ出しがないことを見た（クラウドは音が出ないので、画像の再生中の札は
+  音を鳴らさずに 47 秒の所として出した物）。Core は変えていない。⚠️ 未検証: 聞こえ方（ループのつなぎ目・×1.2・曲の替わり方・効果音の大きさ）と
+  音の大きさの棒の動き（8.29 の手順）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1853,6 +1902,15 @@ flowchart TD
 - [Mirror Match（Tekken Wiki）](https://tekken.fandom.com/wiki/Mirror_Match)
 - [Mirror match exclusive colors（Killer Instinct の掲示板 Ultra Combo）](https://forums.ultra-combo.com/t/mirror-match-exclusive-colors/8605)
 - [Color-Coded Multiplayer（TV Tropes）](https://tvtropes.org/pmwiki/pmwiki.php/Main/ColorCodedMultiplayer)
+- [Sounds（SmashWiki。スマブラ SP のサウンドテスト）](https://ssbwiki.com/Sounds)
+- [Super Smash Bros. Ultimate sound test（Super Mario Wiki）](https://mariowiki.com/Super_Smash_Bros._Ultimate_sound_test)
+- [My Music（SmashWiki）](https://ssbwiki.com/My_Music)
+- [House Contractor（Hades Wiki、Fextralife）](https://hades.wiki.fextralife.com/House+Contractor)
+- [Hades guide: House Contractor upgrades（PC Invasion）](https://pcinvasion.com/hades-guide-house-of-hades-house-contractor-upgrades/3)
+- [Mountain of Faith/Music（Touhou Wiki。音楽室の曲のコメント）](https://touhou.fandom.com/wiki/Mountain_of_Faith/Music)
+- [Approaching UI audio from a UI design perspective, part 1（Audiokinetic）](https://www.audiokinetic.com/en/blog/approaching-ui-audio-ui-design-perspective-1)
+- [Approaching UI audio from a UI design perspective, part 2（Audiokinetic）](https://www.audiokinetic.com/en/approaching-ui-audio-ui-design-perspective-2)
+- [Best practices for game UI sounds（SFX Engine）](https://sfxengine.com/blog/best-practices-for-game-ui-sounds)
 
 ## 8. 確認の手順
 
@@ -2257,3 +2315,20 @@ flowchart TD
 5. ローカル対戦で 2 人が同じキャラクター・同じ色を選ぶと、試合では 2 人目が対の色（白と黒が入れ替わった色）になって見分けられるか。
 6. ネットワーク対戦（2 台以上）: 色を選んで始めると、ほかの人の画面でも同じ色か。同じキャラクター・同じ色の 2 人がいるとき、全員の画面で
    同じ人が対の色になるか。途中で切断して戻った人の色が変わらないか。
+
+### 8.29 サウンドテスト（T10-29）
+
+1. OPTIONS の GENERAL で、RANDOM STAGES の右に SOUND TEST が並ぶか。← → で行き来でき、↑↓ で上の行と RESET TO DEFAULT へ動くか。
+   文字が札からはみ出していないか（1920×1080 と小さい窓）。
+2. SOUND TEST を決定すると、風の切り替えでサウンドテストが出るか。MUSIC のタブに、タイトルの曲・キャラクター選択の曲・曲のあるステージ（恐怖の館・
+   研究所・競技場・ビル街の昼夜・火口・雪原・宇宙ステーション・埠頭・キッチン）が並び、右に長さが出るか。
+3. 曲を決定すると、メニューの曲から**すぐに**その曲の前奏に替わるか。再生中の札に曲の名前が出て、時間が進み、帯の白い線が動き、音の大きさの棒が
+   音に合わせて動くか（低い音の棒が左）。前奏を過ぎてループの区間（色の帯）に入り、ループの終わりで途切れずに始まりへ戻って「ループ 1 回」になるか。
+4. F（ゲームパッドは X）で ×1.2 にすると、曲が速く・高くなり、札に「×1.2 残り1分」と出るか。もう一度で元に戻るか。
+5. Tab（Y）で「順に流す」にして待つと、前奏とループ 2 回の後に、曲が小さくなってから次の曲へ移るか。「シャッフル」では違う曲へ移るか。
+   「1 曲リピート」ではずっと同じ曲か。
+6. 同じ曲をもう一度決定すると止まって無音になり、札が「— 停止中 —」になるか。
+7. SOUNDS のタブ（→ ／ RB）に効果音が並び、決定で鳴るか。オプションの効果音の音量を下げると小さくなるか（BGM の音量は曲だけに効くか）。
+   メニューの音（カーソル・決定など）がメニューと同じ音か。
+8. 曲を鳴らしたまま Esc（B）で戻ると、オプションの SOUND TEST に戻り、曲が小さくなってからいつものタイトルの曲（ショップで選んだ曲）に戻り、
+   速さも元どおりか。そのままメインメニューやキャラクター選択へ移っても、曲がいつもどおりか。

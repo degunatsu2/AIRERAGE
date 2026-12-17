@@ -71,6 +71,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private ProfileScreen _profile;
         [Tooltip("日替わりのミッションとショップ（docs/23 T10-28。NETWORK の下の MISSIONS & SHOP。なくてもよい）")]
         [SerializeField] private MissionShopScreen _shop;
+        [Tooltip("サウンドテスト（docs/23 T10-29。オプションの GENERAL の SOUND TEST。なくてもよい）")]
+        [SerializeField] private SoundTestScreen _soundTest;
         [Tooltip("公開の部屋の一覧と QUICK MATCH の画面（IRoomListMenu。docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST。なくてもよい）")]
         [SerializeField] private MonoBehaviour _roomList;
 
@@ -141,6 +143,12 @@ namespace Airerage.Runtime.UI
 
         /// <summary>オプションの画面を出しているか（テスト用）。</summary>
         public bool ShowingOptions => _optionsScreen != null && _optionsScreen.IsShowing;
+
+        /// <summary>サウンドテストを出しているか（テスト用）。</summary>
+        public bool ShowingSoundTest => _soundTest != null && _soundTest.IsShowing;
+
+        /// <summary>サウンドテスト（なければ null）。</summary>
+        public SoundTestScreen SoundTest => _soundTest;
 
         public OptionsScreen OptionsScreen => _optionsScreen;
 
@@ -271,6 +279,20 @@ namespace Airerage.Runtime.UI
                 HideAll();
                 _optionsScreen.ShowAtRandomStages();
             });
+            if (_soundTest != null)
+            {
+                // サウンドテスト（L-5。docs/23 6.29。閉じたらオプションの SOUND TEST へ戻る）。
+                _optionsScreen.SoundTestRequested += () => Go(TransitionKind.Gust, 1, null, () =>
+                {
+                    HideAll();
+                    _soundTest.Show();
+                });
+                _soundTest.Cancelled += () => Go(TransitionKind.Gust, -1, null, () =>
+                {
+                    HideAll();
+                    _optionsScreen.ShowAtSoundTest();
+                });
+            }
             if (_itemSelect != null)
             {
                 // 初期アイテムとドロップするアイテム（オプションの ITEMS。ユーザーの要望、2026-11-05）。
@@ -949,6 +971,10 @@ namespace Airerage.Runtime.UI
             if (_shop != null)
             {
                 _shop.Hide();
+            }
+            if (_soundTest != null)
+            {
+                _soundTest.Hide();
             }
             _replaysFromShare = false;
             if (ReplayShare != null && ReplayShare.IsShowing)

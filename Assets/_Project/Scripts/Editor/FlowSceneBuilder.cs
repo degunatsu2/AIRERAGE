@@ -671,6 +671,12 @@ namespace Airerage.Editor
             MissionShopScreen shop = MissionShopUiBuilder.Create(canvas.transform,
                 SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
             SandboxWireSceneBuilder.SetReference(screens, "_shop", shop);
+            // サウンドテスト（docs/23 T10-29。オプションの GENERAL の SOUND TEST）。
+            SoundTestScreen soundTest = SoundTestUiBuilder.Create(canvas.transform,
+                MusicAssets.LoadOrCreateCue(MusicAssets.TitleMusicPath, MusicAssets.TitleCuePath, 1f),
+                MusicAssets.LoadOrCreateCue(MusicAssets.SelectMusicPath, MusicAssets.SelectCuePath, 1f),
+                LoadOrCreateStages());
+            SandboxWireSceneBuilder.SetReference(screens, "_soundTest", soundTest);
             // 公開の部屋の一覧と QUICK MATCH（docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST）。部屋に入れたら待機所へ引き継ぐ。
             Airerage.Net.RoomListScreen roomList = RoomListUiBuilder.Create(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_roomList", roomList);

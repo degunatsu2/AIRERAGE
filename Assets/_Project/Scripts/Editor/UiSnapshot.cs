@@ -489,6 +489,32 @@ namespace Airerage.Editor
         }
 
         /// <summary>
+        /// サウンドテスト（docs/23 T10-29。L-5）: オプションの GENERAL（RANDOM STAGES の右の SOUND TEST）、MUSIC（ステージの曲を選び、
+        /// 再生中の札をその曲の 47 秒の所として出す。音は鳴らさない）、SOUNDS。
+        /// </summary>
+        public static void CaptureSoundTest()
+        {
+            MenuScreens screens = OpenMenu();
+            OptionsScreen options = screens.OptionsScreen;
+            ShowOnly(screens, options.transform);
+            options.Show();
+            options.SoundTest.SelectQuietly();
+            CaptureAll(screens, "SoundTest_Options");
+            SoundTestScreen sound = screens.SoundTest;
+            ShowOnly(screens, sound.transform);
+            sound.Show();
+            int track = Mathf.Min(2, sound.RowCount - 1);
+            sound.Rows[track].SelectQuietly();
+            typeof(SoundTestScreen).GetMethod("Describe", Private).Invoke(sound, new object[] { track });
+            sound.PreviewNowPlaying(track, 47.0);
+            CaptureAll(screens, "SoundTest_Music");
+            // タブの切り替え（音を鳴らさないように、メニューの効果音を使う SwitchTab は通さない）。
+            typeof(SoundTestScreen).GetField("_tab", Private).SetValue(sound, SoundTestScreen.SoundsTab);
+            typeof(SoundTestScreen).GetMethod("Refresh", Private).Invoke(sound, null);
+            CaptureAll(screens, "SoundTest_Sounds");
+        }
+
+        /// <summary>
         /// アイテムを選ぶ画面（docs/20_item_plan.md）: 初期アイテム（2 つ選んで Z・X、カーソルのアイテムの効果のポップアップ）と、
         /// ドロップするアイテム（チェック）。
         /// </summary>

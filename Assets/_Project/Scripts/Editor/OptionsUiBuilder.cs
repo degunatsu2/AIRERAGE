@@ -68,9 +68,15 @@ namespace Airerage.Editor
                 generalRows[i] = row;
                 generalValues[i] = Value(row, string.Empty);
             }
-            // RANDOM で選ぶステージ（ステージ選択と同じ画面でチェックを付け外しする。ユーザーの要望、2026-10-26）。
+            // RANDOM で選ぶステージ（ステージ選択と同じ画面でチェックを付け外しする。ユーザーの要望、2026-10-26）と、その右に
+            // サウンドテスト（L-5。docs/23 6.29。同じ行を左右に分ける。行を足すと BACK と重なるため）。
+            const float halfWidth = (Width - 20f) * 0.5f;
             MenuOption randomStages = MenuUiBuilder.CreateMenuItem(general, "RandomStages", "RANDOM STAGES", anchor,
-                new Vector2(Left, -235f - GeneralLabels.Length * GeneralStep), new Vector2(Width, RowHeight));
+                new Vector2(Left, -235f - GeneralLabels.Length * GeneralStep), new Vector2(halfWidth, RowHeight));
+            randomStages.SetShrinkToFit(true);
+            MenuOption soundTest = MenuUiBuilder.CreateMenuItem(general, "SoundTest", "SOUND TEST", anchor,
+                new Vector2(Left + halfWidth + 20f, -235f - GeneralLabels.Length * GeneralStep), new Vector2(halfWidth, RowHeight));
+            soundTest.SetShrinkToFit(true);
             MenuOption resetGeneral = MenuUiBuilder.CreateMenuItem(general, "ResetGeneral", "RESET TO DEFAULT", anchor,
                 new Vector2(Left, -235f - (GeneralLabels.Length + 1) * GeneralStep - 8f), new Vector2(Width, RowHeight));
 
@@ -205,6 +211,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_generalValues", generalValues);
             SandboxWireSceneBuilder.SetReference(screen, "_resetGeneral", resetGeneral);
             SandboxWireSceneBuilder.SetReference(screen, "_randomStages", randomStages);
+            SandboxWireSceneBuilder.SetReference(screen, "_soundTest", soundTest);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_keyCells", keyCells);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_padCells", padCells);
             SandboxWireSceneBuilder.SetReference(screen, "_resetControls", resetControls);
