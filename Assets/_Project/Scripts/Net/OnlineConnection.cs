@@ -189,7 +189,10 @@ namespace Airerage.Net
             {
                 return false;
             }
-            return Open(() => OnlineSession.JoinRelay(relay, joinCode, _rollback), playerName, character);
+            // 試合中に通信が途切れたら、同じ参加コードで割り当てを取り直してつなぎ直す（A-12。docs/23 T10-23）。
+            IRelayBackend backend = RelayBackend;
+            return Open(() => OnlineSession.JoinRelay(relay, joinCode, _rollback,
+                async () => TransportLink.ConnectRelay(await backend.JoinAsync(joinCode))), playerName, character);
         }
 
         // サービスの問い合わせで起こりうる失敗（サービスの拒否・通信の失敗、サービスを初期化できない、割り当てが使えない）。

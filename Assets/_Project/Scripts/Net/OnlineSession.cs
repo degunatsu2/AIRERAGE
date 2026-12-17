@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Airerage.Core.Combat;
 using Airerage.Core.Common;
 using Airerage.Core.Input;
@@ -79,7 +80,8 @@ namespace Airerage.Net
         /// <summary>まだ新しい試合を始めていないクライアントへ、開始のメッセージを送り直す間隔（秒）。</summary>
         public const float StartResendSeconds = 0.5f;
 
-        private readonly TransportLink _link;
+        // 接続（クライアントは、途切れてつなぎ直すと入れ替わる。docs/23 T10-23 A-12）。
+        private TransportLink _link;
         private OnlineStage _stage;
         private readonly RollbackSettings _settings;
         // ホスト: 選べるキャラクターの調整値（番号の順。CharacterRoster と同じ順）。
@@ -135,9 +137,8 @@ namespace Airerage.Net
         // 最初に入力を使うティック（試合の初め。ホストが観戦していると巻き戻しのセッションがないので、ここに覚える）。
         private int _firstInputTick;
 
-        // ホストが観戦: 自分のワールドへ渡した最後のティック（中継した全員の入力が届いたティックまで、順に渡す）と、抜けた人の抜けたティック。
+        // ホストが観戦: 自分のワールドへ渡した最後のティック（中継した全員の入力が届いたティックまで、順に渡す）。抜けた人の区間は _away。
         private int _hostFedTick;
-        private readonly int[] _departFrom = new int[MaxPlayers];
 
         // ホスト: 途中から入って、今の選択・試合が終わるのを待っている人（2026-11-03）と、入ったことをもう知らせたか。
         private readonly bool[] _lobbyLate = new bool[MaxPlayers];
@@ -158,8 +159,8 @@ namespace Airerage.Net
         // 観戦の人: 確定した入力で進めるワールド（試合を見ている間だけ）。
         private SpectatorSession _spectator;
 
-        // ホスト: 観戦の人へ送る、確定したティックの全員の入力（試合の初めから。観戦の人がいる試合だけ記録する）と、その最初のティック、
-        // 観戦の人ごとの次に送るティック（まだ見始めていなければ -1）。
+        // ホスト: 観戦の人と、切断から戻る人へ送る、確定したティックの全員の入力（試合の初めから。いつも記録する。3 分で約 1 MB）と、その
+        // 最初のティック、番号ごとの次に送るティック（送っていなければ -1）。
         private readonly List<PlayerInput[]> _confirmedLog = new List<PlayerInput[]>();
         private int _confirmedLogStart;
         private readonly int[] _spectatorNext = new int[MaxPlayers];
@@ -199,7 +200,7 @@ namespace Airerage.Net
         // 試合から抜けた人（番号ごと。試合の始めに戻す）。
         private readonly bool[] _departed = new bool[MaxPlayers];
 
-        // クライアント: ステージを読み込んでいる間に届いた、抜けた知らせ（始めてから当てる）。
+        // クライアント: ステージを読み込んでいる間に届いた、抜けた・期限・戻るの知らせ（始めてから順に当てる）。
         private readonly List<byte[]> _pendingLeaves = new List<byte[]>();
 
         private CharacterState[] _previous = new CharacterState[0];
@@ -876,7 +877,7 @@ namespace Airerage.Net
         // ホスト: 番号 p の人がロビーにいるか（HostSlot はホスト自身）。
         private bool IsPresent(int p)
         {
-            return p == _hostSlot || (p >= 0 && p < MaxPlayers && _playerPeer[p] >= 0);
+            return p == _hostSlot || (p >= 0 && p < MaxPlayers && _playerPeer[p] >= 0 && !_tentative[p]);
         }
 
         // ホスト: 人数のいちばん少ないチーム（同じなら番号の小さいほう。新しく入った人や、チーム対戦にしたとき）。
@@ -1067,13 +1068,18 @@ namespace Airerage.Net
             return session;
         }
 
-        /// <summary>参加コード joinCode から加わった Relay の割り当て relay で、ホストに参加する（docs/15 T6-10）。</summary>
-        public static OnlineSession JoinRelay(RelayServerData relay, string joinCode, RollbackSettings settings)
+        /// <summary>
+        /// 参加コード joinCode から加わった Relay の割り当て relay で、ホストに参加する（docs/15 T6-10）。reconnect は、試合中に通信が途切れたときに
+        /// 同じ参加コードからつなぎ直す接続を作る（A-12。null ならつなぎ直さない）。
+        /// </summary>
+        public static OnlineSession JoinRelay(RelayServerData relay, string joinCode, RollbackSettings settings,
+            Func<Task<TransportLink>> reconnect = null)
         {
             var session = new OnlineSession(TransportLink.ConnectRelay(relay), null, settings, null)
             {
                 State = SessionState.Connecting,
                 JoinCode = joinCode,
+                Reconnector = reconnect,
             };
             session.Status = Loc.T($"Connecting with code {joinCode}", $"参加コード {joinCode} で接続中……");
             return session;
@@ -1117,6 +1123,8 @@ namespace Airerage.Net
             var session = new OnlineSession(TransportLink.Connect(address, port), null, settings, null)
             {
                 State = SessionState.Connecting,
+                // 途切れたら、同じアドレスへつなぎ直して試合に戻る（docs/23 T10-23 A-12）。
+                Reconnector = () => Task.FromResult(TransportLink.Connect(address, port)),
             };
             session.Status = Loc.T($"Connecting to {address}:{port}", $"{address}:{port} に接続中……");
             return session;
@@ -1138,6 +1146,7 @@ namespace Airerage.Net
             var session = new OnlineSession(TransportLink.Connect(address, port), stage, settings, null)
             {
                 State = SessionState.Connecting,
+                Reconnector = () => Task.FromResult(TransportLink.Connect(address, port)),
             };
             session.Status = Loc.T($"Connecting to {address}:{port}", $"{address}:{port} に接続中……");
             return session;
@@ -1217,6 +1226,10 @@ namespace Airerage.Net
         {
             State = SessionState.Lobby;
             ResetComms();
+            // 戻る途中の人・戻るかもしれない人の席の取り置きをやめる（A-12）。
+            ClearRejoinSeats();
+            _rejoin = RejoinPhase.None;
+            _catchUp = null;
             _pending = null;
             World = null;
             Session = null;
@@ -1298,6 +1311,8 @@ namespace Airerage.Net
         // （試合の番号 = ロビーの番号。観戦の人の番号は試合の人数以上）。番号が変わる人には Welcome を送り直す。
         private void CloseUpPlayers()
         {
+            // 試合に戻るかもしれない人の席へ仮に置いた接続は、新しい試合には入れない（A-12）。
+            ClearRejoinSeats();
             // 並べる順: 参加する人（ホストも、参加するなら）→ 観戦の人。同じ組の中は今の番号の順。
             var order = new List<int>();
             for (int group = 0; group < 3; group++)
@@ -1322,6 +1337,7 @@ namespace Airerage.Net
             var startItems = (Airerage.Core.Items.ItemId[][])_lobbyStartItems.Clone();
             var selecting = (bool[])_lobbyItemSelecting.Clone();
             var versions = (bool[])_versionOk.Clone();
+            var tokens = (ulong[])_slotToken.Clone();
             int hostFrom = _hostSlot;
             for (int next = 0; next < MaxPlayers; next++)
             {
@@ -1339,6 +1355,8 @@ namespace Airerage.Net
                 _lobbyStartItems[next] = filled ? startItems[from] : null;
                 _lobbyItemSelecting[next] = filled && selecting[from];
                 _versionOk[next] = filled && versions[from];
+                // 席の合言葉は接続について回る（A-12）。
+                _slotToken[next] = filled ? tokens[from] : 0UL;
                 if (filled && from == hostFrom)
                 {
                     _hostSlot = next;
@@ -1510,6 +1528,8 @@ namespace Airerage.Net
                 }
             }
             _startMessage = start;
+            // 試合に戻る人へ渡す（A-12）。
+            _currentStart = start;
             _startResendTimer = StartResendSeconds;
             BeginOrWait(count, match, SettingsFromJson(json, count));
         }
@@ -1555,8 +1575,15 @@ namespace Airerage.Net
         {
             _clock += Math.Max(0f, deltaTime);
             PumpEvents();
+            // ホストから何も届かなくなったら、つなぎ直して試合に戻る（A-12）。
+            WatchHost();
             AgeJoinNotices();
-            if (State == SessionState.Running && _spectator != null)
+            if (State == SessionState.Running && _rejoin != RejoinPhase.None)
+            {
+                // 切断から戻る途中（A-12）: 試合の表示は止め、入力は送らない。
+                UpdateRejoin(Math.Max(0f, deltaTime));
+            }
+            else if (State == SessionState.Running && _spectator != null)
             {
                 if (IsHost)
                 {
@@ -1577,7 +1604,12 @@ namespace Airerage.Net
                 SendSpectatorInputs();
                 ResendStartIfNeeded(deltaTime);
             }
-            if (State == SessionState.Running)
+            if (IsHost)
+            {
+                // 何も届かなくなった人を外し、戻れる人の期限を延ばす（A-12）。
+                UpdateHostRejoin(Math.Max(0f, deltaTime));
+            }
+            if (State == SessionState.Running && _rejoin == RejoinPhase.None)
             {
                 ObserveCaptureEnd();
             }
@@ -1653,21 +1685,22 @@ namespace Airerage.Net
             int through = int.MaxValue;
             for (int p = 0; p < PlayerCount; p++)
             {
-                int contiguous = _departFrom[p] != int.MaxValue ? int.MaxValue : _seenContiguous[p];
+                // 外れている人は「抜けた」で確定してよい期限まで（試合の終わりまでなら制限なし。A-12）。
+                AwaySpans away = _away[p];
+                int contiguous = away.IsAway ? (away.IsForever ? int.MaxValue : away.Through) : _seenContiguous[p];
                 through = Math.Min(through, contiguous);
             }
             if (through == int.MaxValue)
             {
                 return;
             }
-            bool log = SpectatorPeers() > 0;
             while (_hostFedTick < through)
             {
                 int tick = _hostFedTick + 1;
                 var inputs = new PlayerInput[PlayerCount];
                 for (int p = 0; p < PlayerCount; p++)
                 {
-                    if (tick >= _departFrom[p])
+                    if (_away[p].Covers(tick))
                     {
                         inputs[p] = PlayerInput.Departed;
                     }
@@ -1683,10 +1716,7 @@ namespace Airerage.Net
                     }
                 }
                 _spectator.AddInputs(tick, inputs);
-                if (log)
-                {
-                    _confirmedLog.Add(inputs);
-                }
+                _confirmedLog.Add(inputs);
                 _hostFedTick = tick;
             }
         }
@@ -1698,9 +1728,10 @@ namespace Airerage.Net
             {
                 return;
             }
-            for (int p = PlayerCount; p < MaxPlayers; p++)
+            // 観戦の人と、切断から戻る（戻った）人へ（A-12。戻った人へは試合の終わりまで送り、捨てられて再送されない入力を埋める）。
+            for (int p = 0; p < MaxPlayers; p++)
             {
-                if (_playerPeer[p] < 0 || _spectatorNext[p] < 0)
+                if (_playerPeer[p] < 0 || _spectatorNext[p] < 0 || _tentative[p])
                 {
                     continue;
                 }
@@ -1930,7 +1961,8 @@ namespace Airerage.Net
             int remotes = 0;
             for (int p = 0; p < PlayerCount; p++)
             {
-                if (p == LocalPlayer || _departed[p])
+                // 切断から戻った人は、戻ってからのティックだけを比べる（A-12）。
+                if (p == LocalPlayer || _departed[p] || tick < _checksumFrom[p])
                 {
                     continue;
                 }
@@ -1975,19 +2007,10 @@ namespace Airerage.Net
             _checksums.Clear();
             // 前の試合（再戦の前）の記録を残す。
             FinishCapture();
-            World = new SimWorld(_stage.Terrain, _stage.Bounds, _stage.Zones, settings.Match, _stage.CoinSpawns, _stage.BankSpots, _stage.Platforms,
-                _stage.Traps);
-            for (int p = 0; p < playerCount; p++)
-            {
-                World.AddCharacter(settings.Characters[settings.Picks[p]], _stage.SpawnPosition(p, playerCount), _stage.SpawnFacing(p, playerCount));
-            }
+            World = BuildWorld(settings, playerCount);
             PlayerTeams = TeamsOf(settings, playerCount);
-            for (int p = 0; p < playerCount; p++)
-            {
-                World.SetTeam(p, PlayerTeams[p]);
-                // プリアイテム: 開始の設定のアイテムを持って始める（全員が同じ値を入れる。docs/20_item_plan.md）。
-                World.SetItems(p, ItemsOf(settings, p));
-            }
+            // 前の試合の外れた区間・戻る人の状態を残さない（A-12）。
+            ResetRejoin();
             _capture = CreateCapture(settings, playerCount);
             _confirmedLog.Clear();
             _confirmedLogStart = World.Tick;
@@ -2011,9 +2034,10 @@ namespace Airerage.Net
                 Session = new RollbackSession(World, LocalPlayer, _settings);
                 Exchange = new InputExchange(Session, _settings);
                 Session.TickConfirmed += RecordConfirmedTick;
-                if (IsHost && SpectatorPeers() > 0)
+                if (IsHost)
                 {
-                    // 観戦の人がいる: 確定したティックの全員の入力を記録して送る。
+                    // 確定したティックの全員の入力を記録して、観戦の人と、切断から戻る人へ送る（途中から観戦の人が来ても、戻る人がいても送れる
+                    // ように、いつも記録する。A-12）。
                     Session.TickConfirmed += (tick, inputs) => _confirmedLog.Add((PlayerInput[])inputs.Clone());
                 }
             }
@@ -2021,7 +2045,6 @@ namespace Airerage.Net
             for (int p = 0; p < MaxPlayers; p++)
             {
                 _departed[p] = false;
-                _departFrom[p] = int.MaxValue;
                 // 観戦の人が、ホストより先にステージを読み込んで見始めていたら（Watching が先に届いた）、すぐに送り始める。
                 _spectatorNext[p] = IsHost && p >= playerCount && _playerPeer[p] >= 0 && _peerMatch[p] == match ? World.Tick : -1;
                 _seenInputs[p].Clear();
@@ -2045,16 +2068,87 @@ namespace Airerage.Net
             Status = _spectator != null
                 ? Loc.T($"Spectating {playerCount} players", $"{playerCount} 人の試合を観戦中")
                 : Loc.T($"Running: player {LocalPlayer + 1} of {playerCount}", $"対戦中: {playerCount} 人のうちプレイヤー {LocalPlayer + 1}");
-            // ステージを読み込んでいる間に届いた、この試合の抜けた知らせ。
-            foreach (byte[] leave in _pendingLeaves)
+            // ステージを読み込んでいる間に届いた、この試合の抜けた・期限・戻るの知らせ（届いた順に）。
+            foreach (byte[] notice in _pendingLeaves)
             {
-                NetMessages.ReadLeft(leave, out int leftMatch, out int player, out int fromTick, out int startTick, out PlayerInput[] inputs);
-                if (leftMatch == match)
-                {
-                    ApplyDeparture(player, fromTick, startTick, inputs);
-                }
+                ApplyMatchNotice(notice);
             }
             _pendingLeaves.Clear();
+        }
+
+        // 開始の設定から試合のワールドを作る（全員が同じ順にキャラクターを足す。切断から戻る人も同じに作り直す。A-12）。
+        private SimWorld BuildWorld(StartSettings settings, int playerCount)
+        {
+            var world = new SimWorld(_stage.Terrain, _stage.Bounds, _stage.Zones, settings.Match, _stage.CoinSpawns, _stage.BankSpots, _stage.Platforms,
+                _stage.Traps);
+            for (int p = 0; p < playerCount; p++)
+            {
+                world.AddCharacter(settings.Characters[settings.Picks[p]], _stage.SpawnPosition(p, playerCount), _stage.SpawnFacing(p, playerCount));
+            }
+            byte[] teams = TeamsOf(settings, playerCount);
+            for (int p = 0; p < playerCount; p++)
+            {
+                world.SetTeam(p, teams[p]);
+                // プリアイテム: 開始の設定のアイテムを持って始める（全員が同じ値を入れる。docs/20_item_plan.md）。
+                world.SetItems(p, ItemsOf(settings, p));
+            }
+            return world;
+        }
+
+        // 試合中の、抜けた（Left）・期限（Away）・戻る（Returned）の知らせを当てる（クライアント。読み込みの後にためた分も）。
+        private void ApplyMatchNotice(byte[] data)
+        {
+            switch (NetMessages.KindOf(data))
+            {
+                case NetKind.Left:
+                    NetMessages.ReadLeft(data, out int leftMatch, out int leaver, out int fromTick, out int startTick, out PlayerInput[] inputs,
+                        out int through);
+                    if (leftMatch != MatchNumber)
+                    {
+                        return;
+                    }
+                    if (leaver == LocalPlayer)
+                    {
+                        // 自分が外された（何も届かなくなったか、ホストが接続が切れたとみなした）: 試合が続いていれば、同じ接続で戻る（A-12）。
+                        if (CanTryRejoin() && _rejoin == RejoinPhase.None)
+                        {
+                            RequestRejoin();
+                        }
+                        return;
+                    }
+                    ApplyDeparture(leaver, fromTick, startTick, inputs, through);
+                    return;
+                case NetKind.Away:
+                    NetMessages.ReadAway(data, out int awayMatch, out int player, out int lease);
+                    if (awayMatch == MatchNumber && player >= 0 && player < PlayerCount && player != LocalPlayer && _departed[player]
+                        && _away[player].IsAway && !_away[player].IsForever)
+                    {
+                        if (Exchange != null && _spectator == null)
+                        {
+                            Exchange.ExtendDeparture(player, lease);
+                        }
+                        _away[player].Extend(lease);
+                    }
+                    return;
+                case NetKind.Returned:
+                    NetMessages.ReadReturned(data, out int match, out int returning, out int returnTick, out _, out _);
+                    if (match != MatchNumber || returning < 0 || returning >= PlayerCount || returning == LocalPlayer || !_departed[returning]
+                        || !_away[returning].IsAway || _away[returning].IsForever || returnTick - 1 < _away[returning].Through)
+                    {
+                        Debug.LogWarning($"OnlineSession: 戻る知らせが今の状態と合わないので無視しました（プレイヤー {returning + 1}、ティック {returnTick}）");
+                        return;
+                    }
+                    if (Exchange != null && _spectator == null)
+                    {
+                        Exchange.ExtendDeparture(returning, returnTick - 1);
+                        Exchange.RestorePlayer(returning, returnTick);
+                    }
+                    _away[returning].Extend(returnTick - 1);
+                    _away[returning].End(returnTick - 1);
+                    _departed[returning] = false;
+                    Status = Loc.T($"Player {returning + 1} is back in the match", $"プレイヤー {returning + 1} が試合に戻りました");
+                    return;
+            }
         }
 
         private void PumpEvents()
@@ -2101,6 +2195,19 @@ namespace Airerage.Net
                     // 待機所の段階なら、そのまま参加する。キャラクター選択・ステージ選択・試合の途中なら、待機所で今の試合が終わるのを待つ
                     // （2026-11-03 のユーザーの要望。次の試合から参加する）。満員なら断る。
                     bool late = State != SessionState.Lobby || _phase != LobbyPhase.Waiting;
+                    if (player < 0 && State == SessionState.Running)
+                    {
+                        // 満員でも、通信が途切れて外した人の席が空いていれば、そこへ仮に置く（その人が戻ってきたなら Rejoin が届く。ほかの
+                        // 知らせが届いたら断る。A-12）。
+                        int reserved = ReservedSeatForRejoin();
+                        if (reserved >= 0)
+                        {
+                            _playerPeer[reserved] = e.Peer;
+                            _tentative[reserved] = true;
+                            _link.Send(e.Peer, NetMessages.Welcome(reserved, LocalFingerprint), reliable: true);
+                            return;
+                        }
+                    }
                     if (player < 0 || State == SessionState.Ended || State == SessionState.Connecting)
                     {
                         _link.Send(e.Peer, NetMessages.Refused(), reliable: true);
@@ -2127,12 +2234,15 @@ namespace Airerage.Net
                         _lobbyTeams[player] = SmallestTeam();
                     }
                     _link.Send(e.Peer, NetMessages.Welcome(player, LocalFingerprint), reliable: true);
+                    // 席の合言葉（通信が途切れて同じ試合に戻るときに使う。A-12）。
+                    IssueTicket(player, e.Peer);
                     Status = PlayersLabel();
                     BroadcastLobby();
                     break;
 
                 case TransportLink.EventKind.Disconnected:
-                    ReleasePeer(e.Peer);
+                    // 相手が閉じたのでなく途切れたなら、試合中の人は戻れるように外す（A-12）。
+                    ReleasePeer(e.Peer, e.Lost);
                     break;
 
                 case TransportLink.EventKind.Data:
@@ -2141,14 +2251,23 @@ namespace Airerage.Net
             }
         }
 
-        // ホスト: 接続 peer の人が抜けた（接続が切れたか、版が違うので断った）。その人の席を空け、試合中なら外して続ける。
-        private void ReleasePeer(int peer)
+        // ホスト: 接続 peer の人が抜けた（接続が切れたか、版が違うので断った）。その人の席を空け、試合中なら外して続ける。lost なら
+        // 相手が閉じたのでなく通信が途切れたので、試合中の人は戻れるように外す（席を空けておく。docs/23 T10-23 A-12）。
+        private void ReleasePeer(int peer, bool lost = false)
         {
                     _peerLimiters.Remove(peer);
                     for (int p = 0; p < MaxPlayers; p++)
                     {
+                        if (_playerPeer[p] == peer && _tentative[p])
+                        {
+                            // 外した人の席へ仮に置いていた接続（席はそのまま空けておく）。
+                            _playerPeer[p] = -1;
+                            _tentative[p] = false;
+                            continue;
+                        }
                         if (_playerPeer[p] == peer)
                         {
+                            _hostRejoin[p] = HostRejoin.None;
                             _playerPeer[p] = -1;
                             _versionOk[p] = false;
                             _lobbyNames[p] = string.Empty;
@@ -2169,11 +2288,23 @@ namespace Airerage.Net
                                 // 観戦の人が抜けても、試合はそのまま。
                                 continue;
                             }
+                            if (State == SessionState.Running && p < PlayerCount && _departed[p])
+                            {
+                                // もう外してある（何も届かなくて外した人や、戻る途中でまた途切れた人）。戻れる人の席は空けたまま。相手が接続を
+                                // 閉じた（ゲームを終えた）なら合言葉も消えているので、1 人で待っているときは待たずに終える（期限は延ばし続ける）。
+                                if (!lost && _rejoinable[p])
+                                {
+                                    _departedAt[p] = _clock - RejoinWaitSeconds - 1f;
+                                }
+                                continue;
+                            }
                             // 試合中に抜けた人は外して、残りの 2 人以上で続ける（docs/15 T6-10）。試合が終わった後（結果の画面の EXIT）に
                             // 抜けたときは、残りが 1 人でも部屋を閉じない（ホストは BACK ROOM で待機所へ戻って人を待てる。2026-11-03）。
+                            // 通信が途切れた人は戻れるように外し、1 人になっても少し待つ（A-12。UpdateHostRejoin）。
                             bool finished = World != null && World.Phase == Airerage.Core.Match.MatchPhase.Finished;
-                            bool goesOn = State == SessionState.Running && p < PlayerCount && (RemainingPlayers() >= 2 || finished)
-                                && RemoveDeparted(p);
+                            bool rejoinable = lost && MatchAcceptsRejoin && p < PlayerCount && p != _hostSlot;
+                            bool goesOn = State == SessionState.Running && p < PlayerCount && (RemainingPlayers() >= 2 || finished || rejoinable)
+                                && RemoveDeparted(p, rejoinable);
                             if (!goesOn && (State == SessionState.Running || State == SessionState.Loading))
                             {
                                 // 1 人だけになったか、外せなかったら、試合を終える（残りの人も止まったままにしないよう、接続を切る）。
@@ -2197,8 +2328,32 @@ namespace Airerage.Net
 
         private void HandleHostData(TransportLink.Event e)
         {
-            switch (NetMessages.KindOf(e.Data))
+            NetKind kind = NetMessages.KindOf(e.Data);
+            int fromSeat = PlayerOfPeer(e.Peer);
+            if (fromSeat >= 0)
             {
+                // 何か届いた（試合中に何も届かなくなった人を外すのに使う。A-12）。
+                _lastHeard[fromSeat] = _clock;
+                if (_tentative[fromSeat] && kind != NetKind.Rejoin)
+                {
+                    // 外した人の席へ仮に置いた接続が、戻る人ではなかった（満員）。
+                    _link.Send(e.Peer, NetMessages.Refused(), reliable: true);
+                    _link.Disconnect(e.Peer);
+                    _playerPeer[fromSeat] = -1;
+                    _tentative[fromSeat] = false;
+                    return;
+                }
+            }
+            switch (kind)
+            {
+                case NetKind.Rejoin:
+                    HandleRejoin(e.Peer, e.Data);
+                    break;
+
+                case NetKind.RejoinReady:
+                    HandleRejoinReady(e.Peer, e.Data);
+                    break;
+
                 case NetKind.Input:
                     int inputSender = PlayerOfPeer(e.Peer);
                     if (inputSender >= 0)
@@ -2368,7 +2523,10 @@ namespace Airerage.Net
             switch (e.Kind)
             {
                 case TransportLink.EventKind.Connected:
-                    Status = Loc.T("Connected. Waiting for the host", "接続しました。ホストを待っています");
+                    if (_rejoin == RejoinPhase.None)
+                    {
+                        Status = Loc.T("Connected. Waiting for the host", "接続しました。ホストを待っています");
+                    }
                     break;
 
                 case TransportLink.EventKind.Disconnected:
@@ -2377,12 +2535,38 @@ namespace Airerage.Net
                         // 断られた・版が違うので抜けた（その理由の表示を残す）。
                         break;
                     }
+                    if (State == SessionState.Running && _rejoin != RejoinPhase.None)
+                    {
+                        if (_rejoin == RejoinPhase.Reconnecting || _rejoin == RejoinPhase.AwaitingWelcome)
+                        {
+                            // つなぎ直した接続が、ホストにつながらなかった。少し待って試し直す（A-12）。
+                            ReconnectFailed();
+                            break;
+                        }
+                        if (e.Lost && BeginReconnect())
+                        {
+                            // 戻る途中でまた途切れた。つなぎ直してから求め直す。
+                            break;
+                        }
+                    }
+                    else if (State == SessionState.Running && e.Lost && CanTryRejoin() && BeginReconnect())
+                    {
+                        // 試合中に通信が途切れた（ホストが閉じたのではない）: つなぎ直して同じ試合に戻る（A-12）。
+                        break;
+                    }
+                    _rejoin = RejoinPhase.None;
                     State = SessionState.Ended;
                     Status = Loc.T("Disconnected from the host", "ホストとの接続が切れました");
                     break;
 
                 case TransportLink.EventKind.Data:
-                    switch (NetMessages.KindOf(e.Data))
+                    _lastHeardHost = _clock;
+                    NetKind clientKind = NetMessages.KindOf(e.Data);
+                    if (_rejoin != RejoinPhase.None && State == SessionState.Running && !HandleDataWhileRejoining(clientKind, e.Data))
+                    {
+                        break;
+                    }
+                    switch (clientKind)
                     {
                         case NetKind.Welcome:
                             int welcomed = NetMessages.ReadWelcome(e.Data, out string hostFingerprint);
@@ -2488,22 +2672,144 @@ namespace Airerage.Net
                                     _spectator.AddInputs(spectateStart + i, ticks[i]);
                                 }
                             }
+                            else if (_streamToSession && Session != null && State == SessionState.Running && spectateMatch == MatchNumber)
+                            {
+                                // 切断から戻った人: ほかの人がもう捨てて送り直さない入力を、確定した入力で埋める（A-12）。
+                                FeedStreamToSession(spectateStart, ticks);
+                            }
                             break;
                         case NetKind.Left:
-                            NetMessages.ReadLeft(e.Data, out int leftMatch, out int leaver, out int fromTick, out int startTick,
-                                out PlayerInput[] leftInputs);
-                            if (State == SessionState.Running && leftMatch == MatchNumber)
+                        case NetKind.Away:
+                        case NetKind.Returned:
+                            int noticeMatch = NoticeMatch(clientKind, e.Data);
+                            if (State == SessionState.Running && noticeMatch == MatchNumber)
                             {
-                                ApplyDeparture(leaver, fromTick, startTick, leftInputs);
+                                ApplyMatchNotice(e.Data);
                             }
-                            else if (State == SessionState.Loading && _pending != null && leftMatch == _pending.Match)
+                            else if (State == SessionState.Loading && _pending != null && noticeMatch == _pending.Match)
                             {
                                 _pendingLeaves.Add(e.Data);
                             }
                             break;
+                        case NetKind.Ticket:
+                            // 席の合言葉（通信が途切れて同じ試合に戻るときに使う。A-12）。
+                            _rejoinToken = NetMessages.ReadTicket(e.Data);
+                            break;
                     }
                     break;
             }
+        }
+
+        // 抜けた・期限・戻るの知らせの、試合の番号。
+        private static int NoticeMatch(NetKind kind, byte[] data)
+        {
+            switch (kind)
+            {
+                case NetKind.Left:
+                    NetMessages.ReadLeft(data, out int leftMatch, out _, out _, out _, out _, out _);
+                    return leftMatch;
+                case NetKind.Away:
+                    NetMessages.ReadAway(data, out int awayMatch, out _, out _);
+                    return awayMatch;
+                default:
+                    NetMessages.ReadReturned(data, out int returnedMatch, out _, out _, out _, out _);
+                    return returnedMatch;
+            }
+        }
+
+        // クライアント: 切断から戻る途中（A-12）に届いたメッセージ。ここで済ませたら false、ふつうの処理へ渡すなら true（戻るのをやめた）。
+        private bool HandleDataWhileRejoining(NetKind kind, byte[] data)
+        {
+            switch (kind)
+            {
+                case NetKind.Welcome:
+                    if (_rejoin != RejoinPhase.AwaitingWelcome)
+                    {
+                        // 戻る途中に、ホストが席を詰め直した（試合が終わった）。戻るのをやめて、ふつうに受け取る。
+                        AbandonRejoin();
+                        return true;
+                    }
+                    NetMessages.ReadWelcome(data, out string hostFingerprint);
+                    if (hostFingerprint != LocalFingerprint)
+                    {
+                        AbandonRejoin();
+                        LeaveForVersion(hostFingerprint);
+                        return false;
+                    }
+                    // つなぎ直した接続の席（仮の席のこともある）ではなく、試合の席を合言葉で求める。
+                    RequestRejoin();
+                    return false;
+                case NetKind.Ticket:
+                    // つなぎ直した接続の仮の席の合言葉（試合の席の合言葉を残す）。
+                    return false;
+                case NetKind.Lobby:
+                    NetMessages.ReadLobby(data, out _, out _, out _, out _, out bool matchRunning, out _, out _);
+                    if (matchRunning)
+                    {
+                        // 試合の途中に入った人へ送る待機所の知らせ（つなぎ直した接続の仮の席へ）。
+                        return false;
+                    }
+                    AbandonRejoin();
+                    return true;
+                case NetKind.Start:
+                    NetMessages.ReadStart(data, out _, out int match, out _);
+                    if (match == MatchNumber)
+                    {
+                        return false;
+                    }
+                    AbandonRejoin();
+                    return true;
+                case NetKind.Input:
+                    // 戻るまで、ほかの人の入力は使わない（戻ってから送り直される。もう捨てられた分は確定した入力で届く）。
+                    return false;
+                case NetKind.SpectateInputs:
+                    NetMessages.ReadSpectateInputs(data, out int spectateMatch, out int spectateStart, out PlayerInput[][] ticks);
+                    if (_rejoin == RejoinPhase.CatchingUp && _catchUp != null && spectateMatch == MatchNumber)
+                    {
+                        for (int i = 0; i < ticks.Length; i++)
+                        {
+                            if (ticks[i].Length != PlayerCount)
+                            {
+                                throw new FormatException($"確定した入力の人数（{ticks[i].Length}）が試合の人数（{PlayerCount}）と違う");
+                            }
+                            _catchUp.AddInputs(spectateStart + i, ticks[i]);
+                        }
+                        _catchUpReceived = Math.Max(_catchUpReceived, spectateStart + ticks.Length);
+                    }
+                    return false;
+                case NetKind.Left:
+                case NetKind.Away:
+                case NetKind.Returned:
+                    NoteDuringRejoin(kind, data);
+                    return false;
+                case NetKind.Resume:
+                    HandleResume(data);
+                    return false;
+                case NetKind.RejoinDenied:
+                    RejoinRefusal reason = NetMessages.ReadRejoinDenied(data);
+                    Debug.LogWarning($"OnlineSession: 試合に戻るのを断られました（{reason}）");
+                    _rejoin = RejoinPhase.None;
+                    State = SessionState.Ended;
+                    Status = reason == RejoinRefusal.NoMatch
+                        ? Loc.T("Could not get back: the match has ended", "試合が終わっていたので戻れませんでした")
+                        : Loc.T("Could not get back to the match", "試合に戻れませんでした");
+                    _link.Disconnect(0);
+                    return false;
+                default:
+                    // 待機所・やり取り（Comm・Votes・Joined など）と、断られた知らせは、ふつうに受け取る。
+                    return true;
+            }
+        }
+
+        // クライアント: 戻るのをやめる（試合が終わって待機所へ戻った・次の試合が始まった）。
+        private void AbandonRejoin()
+        {
+            Debug.Log($"OnlineSession: 試合に戻る途中で試合が終わったので、戻るのをやめました（{_rejoin}）");
+            _rejoin = RejoinPhase.None;
+            _catchUp = null;
+            _returnTick = -1;
+            _rejoinNotes.Clear();
+            _reconnectTask = null;
         }
 
         // ホスト: クライアント sender から宛先 target へのメッセージの入力と確認応答を記録する（抜けた人の入力を知るため）。
@@ -2553,7 +2859,8 @@ namespace Airerage.Net
 
         // ホスト: 試合中に抜けたプレイヤー player を外す。抜けたティックは、その人の入力でホストが見た（中継した）最後の次。そこまでの入力の
         // うち、まだだれかに届いていないかもしれない分を、抜けた知らせに入れて全員へ確実に送る。外せなければ false（試合を終える）。
-        private bool RemoveDeparted(int player)
+        // rejoinable なら、戻れるように期限つきで外す（期限は毎フレーム延ばして Away で知らせる。A-12）。そうでなければずっと外す。
+        private bool RemoveDeparted(int player, bool rejoinable = false)
         {
             int fromTick = Math.Max(_seenContiguous[player] + 1, _firstInputTick);
             int start = OldestNeeded(player);
@@ -2572,8 +2879,13 @@ namespace Airerage.Net
                 Debug.LogError($"OnlineSession: 抜けたプレイヤー {player + 1} の送る入力が多すぎる（{inputs.Count} 個）ので、試合を終えます");
                 return false;
             }
-            byte[] message = NetMessages.Left(MatchNumber, player, fromTick, start, inputs);
-            ApplyDeparture(player, fromTick, start, inputs);
+            int through = rejoinable ? Math.Max(fromTick - 1, LeaseFrontier() + RejoinLeaseTicks) : AwaySpans.Forever;
+            byte[] message = NetMessages.Left(MatchNumber, player, fromTick, start, inputs, through);
+            ApplyDeparture(player, fromTick, start, inputs, through);
+            _rejoinable[player] = rejoinable;
+            _departedAt[player] = _clock;
+            _hostRejoin[player] = HostRejoin.None;
+            _returnedMessage[player] = null;
             for (int r = 0; r < MaxPlayers; r++)
             {
                 if (_playerPeer[r] >= 0)
@@ -2584,8 +2896,9 @@ namespace Airerage.Net
             return true;
         }
 
-        // 抜けた人を外す（ホストもクライアントも同じ。InputExchange.RemovePlayer）。
-        private void ApplyDeparture(int player, int fromTick, int startTick, IReadOnlyList<PlayerInput> inputs)
+        // 抜けた人を外す（ホストもクライアントも同じ。InputExchange.RemovePlayer）。through までが「抜けた」入力で確定してよい
+        // ティック（AwaySpans.Forever ならずっと。期限つきなら戻れる。A-12）。
+        private void ApplyDeparture(int player, int fromTick, int startTick, IReadOnlyList<PlayerInput> inputs, int through = AwaySpans.Forever)
         {
             if (player < 0 || player >= PlayerCount || player == LocalPlayer || player == HostSlot || _departed[player])
             {
@@ -2595,10 +2908,10 @@ namespace Airerage.Net
             if (_spectator == null)
             {
                 // 観戦の人は、抜けた人の入力も確定した入力（PlayerInput.Departed）で届くので、印をつけるだけ（観戦しているホストは、
-                // 抜けたティックから自分のワールドへ「抜けた」入力を渡す。_departFrom）。
-                Exchange.RemovePlayer(player, fromTick, startTick, inputs);
+                // 抜けた区間 _away の間だけ自分のワールドへ「抜けた」入力を渡す）。
+                Exchange.RemovePlayer(player, fromTick, startTick, inputs, through);
             }
-            _departFrom[player] = fromTick;
+            _away[player].Begin(fromTick, through);
             _departed[player] = true;
             Status = Loc.T($"Player {player + 1} left. The match goes on", $"プレイヤー {player + 1} が抜けました。試合は続きます");
         }
@@ -2878,7 +3191,9 @@ namespace Airerage.Net
             for (int i = 0; i < MaxPlayers; i++)
             {
                 int p = (from + i) % MaxPlayers;
-                if (p != _hostSlot && _playerPeer[p] < 0)
+                // 試合中に接続が切れて戻れる人の席は空けておく（A-12。ReservedSeatForRejoin）。
+                bool reserved = p < PlayerCount && _departed[p] && _rejoinable[p];
+                if (p != _hostSlot && _playerPeer[p] < 0 && !reserved)
                 {
                     return p;
                 }

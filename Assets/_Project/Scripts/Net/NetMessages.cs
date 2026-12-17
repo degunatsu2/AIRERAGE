@@ -99,6 +99,62 @@ namespace Airerage.Net
         /// カウントダウンなし）。変わるたびに送る。
         /// </summary>
         Votes = 21,
+
+        /// <summary>
+        /// ホスト → 全員: 通信が途切れて外した人の「抜けた」で確定してよい期限を延ばす（試合の番号、その人、期限のティック。docs/23 T10-23 A-12）。
+        /// 毎フレーム確実でない経路で送る（届かなくても次のフレームのものが新しい期限を運ぶ。期限は短くならない）。
+        /// </summary>
+        Away = 22,
+
+        /// <summary>ホスト → クライアント: 席の合言葉（Welcome の後。通信が途切れて戻るときに、同じ人だと確かめる。A-12）。</summary>
+        Ticket = 23,
+
+        /// <summary>クライアント → ホスト: 試合（番号）の席（番号）に戻りたい（合言葉つき。A-12）。</summary>
+        Rejoin = 24,
+
+        /// <summary>
+        /// ホスト → 戻る人: 戻ってよい（席の番号と、その試合の開始のメッセージ）。続けて試合の初めからの確定した入力（SpectateInputs）を送る。
+        /// </summary>
+        Resume = 25,
+
+        /// <summary>戻る人 → ホスト: 確定した入力で追いついた（試合の番号、席、追いついたティック）。ホストが戻るティックを決める。</summary>
+        RejoinReady = 26,
+
+        /// <summary>
+        /// ホスト → 全員: プレイヤーが戻る（試合の番号、その人、戻るティック、その人が抜けたティック、そのとき外れているほかの人の区間）。
+        /// 戻るティックの前までは「抜けた」で確定し、戻るティックからその人の入力を使う。
+        /// </summary>
+        Returned = 27,
+
+        /// <summary>ホスト → 戻ろうとした人: 戻れない（理由。試合が終わった・合言葉が違うなど）。</summary>
+        RejoinDenied = 28,
+    }
+
+    /// <summary>戻れない理由（RejoinDenied。A-12）。</summary>
+    public enum RejoinRefusal : byte
+    {
+        /// <summary>その試合はもう終わったか、ない。</summary>
+        NoMatch = 0,
+
+        /// <summary>合言葉が違うか、その席はほかの人がいる。</summary>
+        NotYourSeat = 1,
+    }
+
+    /// <summary>Returned の、そのとき外れているほかの人の区間（A-12。戻る人が途中から始めるときに使う）。</summary>
+    public readonly struct AwaySpan
+    {
+        public readonly int Player;
+        public readonly int From;
+        public readonly int Through;
+        public readonly bool Returned;
+
+        public AwaySpan(int player, int from, int through, bool returned)
+        {
+            Player = player;
+            From = from;
+            Through = through;
+            Returned = returned;
+        }
     }
 
     /// <summary>ホストが参加を断った理由（Refused のメッセージの 2 バイト目。前の版の Refused は理由なしで、満員とみなす）。</summary>
@@ -853,6 +909,15 @@ namespace Airerage.Net
         /// </summary>
         public static byte[] Left(int match, int player, int fromTick, int startTick, IReadOnlyList<PlayerInput> inputs)
         {
+            return Left(match, player, fromTick, startTick, inputs, int.MaxValue - 1);
+        }
+
+        /// <summary>
+        /// 抜けた知らせ。through は「抜けた」で確定してよい最後のティック（試合の終わりまでなら int.MaxValue - 1 = AwaySpans.Forever。
+        /// 通信が途切れて戻るかもしれない人は、ホストが Away で延ばす期限。docs/23 T10-23 A-12）。
+        /// </summary>
+        public static byte[] Left(int match, int player, int fromTick, int startTick, IReadOnlyList<PlayerInput> inputs, int through)
+        {
             if (inputs.Count > MaxLeftInputs)
             {
                 throw new ArgumentException($"入力は {MaxLeftInputs} 個まで（{inputs.Count} 個）", nameof(inputs));
@@ -865,6 +930,7 @@ namespace Airerage.Net
                 writer.Write((byte)player);
                 writer.Write(fromTick);
                 writer.Write(startTick);
+                writer.Write(through);
                 writer.Write((ushort)inputs.Count);
                 foreach (PlayerInput input in inputs)
                 {
@@ -883,7 +949,13 @@ namespace Airerage.Net
         public static void ReadLeft(byte[] data, out int match, out int player, out int fromTick, out int startTick,
             out PlayerInput[] inputs)
         {
-            const int header = 1 + 1 + 1 + 4 + 4 + 2;
+            ReadLeft(data, out match, out player, out fromTick, out startTick, out inputs, out _);
+        }
+
+        public static void ReadLeft(byte[] data, out int match, out int player, out int fromTick, out int startTick,
+            out PlayerInput[] inputs, out int through)
+        {
+            const int header = 1 + 1 + 1 + 4 + 4 + 4 + 2;
             Expect(data, NetKind.Left, header);
             using (var reader = new BinaryReader(new MemoryStream(data)))
             {
@@ -892,6 +964,11 @@ namespace Airerage.Net
                 player = reader.ReadByte();
                 fromTick = reader.ReadInt32();
                 startTick = reader.ReadInt32();
+                through = reader.ReadInt32();
+                if (through < fromTick - 1)
+                {
+                    throw new FormatException($"抜けた知らせの期限（{through}）が抜けたティック（{fromTick}）より前");
+                }
                 int count = reader.ReadUInt16();
                 if (data.Length != header + count * InputBytes)
                 {
@@ -982,6 +1059,209 @@ namespace Airerage.Net
             voted = data[2] | (data[3] << 8);
             eligible = data[4] | (data[5] << 8);
             countdownTenths = data[6];
+        }
+
+        /// <summary>期限を延ばす知らせ（Away。docs/23 T10-23 A-12）。</summary>
+        public static byte[] Away(int match, int player, int through)
+        {
+            var data = new byte[7];
+            data[0] = (byte)NetKind.Away;
+            data[1] = (byte)match;
+            data[2] = (byte)player;
+            WriteInt(data, 3, through);
+            return data;
+        }
+
+        public static void ReadAway(byte[] data, out int match, out int player, out int through)
+        {
+            ExpectExactly(data, NetKind.Away, 7);
+            match = data[1];
+            player = data[2];
+            through = ReadInt(data, 3);
+        }
+
+        /// <summary>席の合言葉（Ticket）。</summary>
+        public static byte[] Ticket(ulong token)
+        {
+            var data = new byte[9];
+            data[0] = (byte)NetKind.Ticket;
+            WriteLong(data, 1, token);
+            return data;
+        }
+
+        public static ulong ReadTicket(byte[] data)
+        {
+            ExpectExactly(data, NetKind.Ticket, 9);
+            return ReadLong(data, 1);
+        }
+
+        /// <summary>戻りたい（Rejoin）。</summary>
+        public static byte[] Rejoin(int match, int slot, ulong token)
+        {
+            var data = new byte[11];
+            data[0] = (byte)NetKind.Rejoin;
+            data[1] = (byte)match;
+            data[2] = (byte)slot;
+            WriteLong(data, 3, token);
+            return data;
+        }
+
+        public static void ReadRejoin(byte[] data, out int match, out int slot, out ulong token)
+        {
+            ExpectExactly(data, NetKind.Rejoin, 11);
+            match = data[1];
+            slot = data[2];
+            token = ReadLong(data, 3);
+        }
+
+        /// <summary>戻れない（RejoinDenied）。</summary>
+        public static byte[] RejoinDenied(RejoinRefusal reason)
+        {
+            return new[] { (byte)NetKind.RejoinDenied, (byte)reason };
+        }
+
+        public static RejoinRefusal ReadRejoinDenied(byte[] data)
+        {
+            ExpectExactly(data, NetKind.RejoinDenied, 2);
+            return data[1] == (byte)RejoinRefusal.NotYourSeat ? RejoinRefusal.NotYourSeat : RejoinRefusal.NoMatch;
+        }
+
+        /// <summary>戻ってよい（Resume）。start はその試合の開始のメッセージ（Start）そのもの。</summary>
+        public static byte[] Resume(int slot, byte[] start)
+        {
+            if (start == null || start.Length < 3 || (NetKind)start[0] != NetKind.Start)
+            {
+                throw new ArgumentException("開始のメッセージではありません", nameof(start));
+            }
+            var data = new byte[2 + start.Length];
+            data[0] = (byte)NetKind.Resume;
+            data[1] = (byte)slot;
+            Array.Copy(start, 0, data, 2, start.Length);
+            return data;
+        }
+
+        public static void ReadResume(byte[] data, out int slot, out byte[] start)
+        {
+            Expect(data, NetKind.Resume, 5);
+            slot = data[1];
+            start = new byte[data.Length - 2];
+            Array.Copy(data, 2, start, 0, start.Length);
+        }
+
+        /// <summary>追いついた（RejoinReady）。</summary>
+        public static byte[] RejoinReady(int match, int slot, int tick)
+        {
+            var data = new byte[7];
+            data[0] = (byte)NetKind.RejoinReady;
+            data[1] = (byte)match;
+            data[2] = (byte)slot;
+            WriteInt(data, 3, tick);
+            return data;
+        }
+
+        public static void ReadRejoinReady(byte[] data, out int match, out int slot, out int tick)
+        {
+            ExpectExactly(data, NetKind.RejoinReady, 7);
+            match = data[1];
+            slot = data[2];
+            tick = ReadInt(data, 3);
+        }
+
+        /// <summary>プレイヤー player が戻る（Returned）。away は、そのとき外れているほかの人の区間（最大 MaxPlayers 個）。</summary>
+        public static byte[] Returned(int match, int player, int returnTick, int leftFrom, IReadOnlyList<AwaySpan> away)
+        {
+            int count = away != null ? away.Count : 0;
+            if (count > 255)
+            {
+                throw new ArgumentException("区間が多すぎます", nameof(away));
+            }
+            var data = new byte[12 + count * 10];
+            data[0] = (byte)NetKind.Returned;
+            data[1] = (byte)match;
+            data[2] = (byte)player;
+            WriteInt(data, 3, returnTick);
+            WriteInt(data, 7, leftFrom);
+            data[11] = (byte)count;
+            for (int i = 0; i < count; i++)
+            {
+                int offset = 12 + i * 10;
+                data[offset] = (byte)away[i].Player;
+                data[offset + 1] = away[i].Returned ? (byte)1 : (byte)0;
+                WriteInt(data, offset + 2, away[i].From);
+                WriteInt(data, offset + 6, away[i].Through);
+            }
+            return data;
+        }
+
+        public static void ReadReturned(byte[] data, out int match, out int player, out int returnTick, out int leftFrom, out AwaySpan[] away)
+        {
+            Expect(data, NetKind.Returned, 12);
+            int count = data[11];
+            if (data.Length != 12 + count * 10)
+            {
+                throw new FormatException($"戻る知らせの長さが合いません（区間 {count} 個、{data.Length} バイト）");
+            }
+            match = data[1];
+            player = data[2];
+            returnTick = ReadInt(data, 3);
+            leftFrom = ReadInt(data, 7);
+            if (leftFrom > returnTick)
+            {
+                throw new FormatException($"戻る知らせの抜けたティック（{leftFrom}）が戻るティック（{returnTick}）より後");
+            }
+            away = new AwaySpan[count];
+            for (int i = 0; i < count; i++)
+            {
+                int offset = 12 + i * 10;
+                int from = ReadInt(data, offset + 2);
+                int through = ReadInt(data, offset + 6);
+                if (through < from - 1)
+                {
+                    throw new FormatException($"区間の期限（{through}）が抜けたティック（{from}）より前");
+                }
+                away[i] = new AwaySpan(data[offset], from, through, data[offset + 1] != 0);
+            }
+        }
+
+        // 小さい方のバイトから（どの PC でも同じ並び）。
+        private static void WriteInt(byte[] data, int offset, int value)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                data[offset + i] = (byte)(value >> (8 * i));
+            }
+        }
+
+        private static int ReadInt(byte[] data, int offset)
+        {
+            return data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24);
+        }
+
+        private static void WriteLong(byte[] data, int offset, ulong value)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                data[offset + i] = (byte)(value >> (8 * i));
+            }
+        }
+
+        private static ulong ReadLong(byte[] data, int offset)
+        {
+            ulong value = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                value |= (ulong)data[offset + i] << (8 * i);
+            }
+            return value;
+        }
+
+        private static void ExpectExactly(byte[] data, NetKind kind, int length)
+        {
+            Expect(data, kind, length);
+            if (data.Length != length)
+            {
+                throw new FormatException($"{kind} のメッセージの長さが合いません（{data.Length} バイト。{length} バイトのはず）");
+            }
         }
 
         // 小さい方のバイトから（どの PC でも同じ並び）。

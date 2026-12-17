@@ -109,6 +109,7 @@ namespace Airerage.Net
         private int _delayPreset;
         private int _dropPreset;
         private WaitingRoomPanel _waitingRoom;
+        private GUIStyle _rejoinStyle;
         private GameFlow _flow;
         private GUIStyle _footer;
         private OnlineConnection _connection;
@@ -689,6 +690,12 @@ namespace Airerage.Net
             {
                 return;
             }
+            if (_session.State == OnlineSession.SessionState.Running && _session.Rejoining != OnlineSession.RejoinPhase.None && BackPressed())
+            {
+                // 切断から戻る途中（A-12）でも、待たずにメニューへ戻れる。
+                Quit();
+                return;
+            }
             if (_session.State == OnlineSession.SessionState.Running && _session.IsSpectating)
             {
                 // 観戦: 入力は送らない。見るプレイヤーを切り替える。
@@ -1094,6 +1101,7 @@ namespace Airerage.Net
                 // 観戦の帯を出している間は、帯の上に出す（docs/23 T10-22）。
                 JoinNoticeHud.Draw(_session.JoinNotices, SpectatorBoardShown ? SpectatorBoardHud.ReservedHeight(_session.PlayerCount) : 0f);
             }
+            DrawRejoinOverlay();
             if (_connection != null)
             {
                 DrawConnectionState();
@@ -1144,6 +1152,56 @@ namespace Airerage.Net
             GuidePlate.DrawText(rect, Loc.T($"SPECTATING: {name}", $"観戦中: {name}"), _spectatorStyle, color);
             GuidePlate.DrawText(new Rect(rect.x, rect.y + 24f, rect.width, 20f), InputPrompts.Resolve(Loc.T("< >  /  LB RB: SWITCH PLAYER", "← → ／ LB RB: 見る人を切り替え")), _spectatorStyle,
                 new Color(1f, 1f, 1f, 0.7f));
+        }
+
+        // 切断から戻る途中（docs/23 T10-23 A-12）: 画面の中央に、つなぎ直している・追いついている割合。試合の表示は止まったまま。
+        private void DrawRejoinOverlay()
+        {
+            if (_session == null || _session.State != OnlineSession.SessionState.Running || _session.Rejoining == OnlineSession.RejoinPhase.None)
+            {
+                return;
+            }
+            if (_rejoinStyle == null)
+            {
+                _rejoinStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
+                _rejoinStyle.normal.textColor = Color.white;
+            }
+            string title;
+            switch (_session.Rejoining)
+            {
+                case OnlineSession.RejoinPhase.Reconnecting:
+                case OnlineSession.RejoinPhase.AwaitingWelcome:
+                    title = Loc.T("RECONNECTING...", "つなぎ直しています……");
+                    break;
+                case OnlineSession.RejoinPhase.CatchingUp:
+                    int percent = Mathf.FloorToInt(_session.RejoinProgress * 100f);
+                    title = Loc.T($"CATCHING UP {percent}%", $"試合に追いついています {percent}%");
+                    break;
+                default:
+                    title = Loc.T("RETURNING TO THE MATCH...", "試合に戻っています……");
+                    break;
+            }
+            var box = new Rect((Screen.width - 560f) * 0.5f, (Screen.height - 110f) * 0.5f, 560f, 110f);
+            Color previous = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.7f);
+            GUI.DrawTexture(box, Texture2D.whiteTexture);
+            GUI.color = previous;
+            GuidePlate.DrawText(new Rect(box.x, box.y + 18f, box.width, 40f), title, _rejoinStyle, Color.white);
+            if (_session.Rejoining == OnlineSession.RejoinPhase.CatchingUp)
+            {
+                var bar = new Rect(box.x + 40f, box.y + 70f, box.width - 80f, 8f);
+                GUI.color = new Color(1f, 1f, 1f, 0.25f);
+                GUI.DrawTexture(bar, Texture2D.whiteTexture);
+                GUI.color = new Color(0.4f, 0.95f, 1f, 0.95f);
+                GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * _session.RejoinProgress, bar.height), Texture2D.whiteTexture);
+                GUI.color = previous;
+            }
+            else
+            {
+                GuidePlate.DrawText(new Rect(box.x, box.y + 62f, box.width, 26f), _session.Status, _style, new Color(1f, 1f, 1f, 0.75f));
+            }
+            GuidePlate.DrawText(new Rect(box.x, box.y + box.height - 22f, box.width - 12f, 20f),
+                InputPrompts.Resolve(Loc.T("Esc / B: BACK TO MENU", "Esc ／ B: メニューへ戻る")), _style, new Color(1f, 1f, 1f, 0.5f));
         }
 
         private void DrawConnectionState()

@@ -1421,6 +1421,145 @@ namespace Airerage.Net.Tests
             return PlayerInput.FromAxes(x, 0f, buttons);
         }
 
+        // ── 切断からの復帰（docs/23 T10-23 A-12）──
+
+        // 全員を、今のいちばん先のティックから 180 ティック先まで進め、確定させてから、ホストとほかの全員のチェックサムを比べる。
+        private void RunOnAndCompare(OnlineSession host, string message)
+        {
+            int ticks = 0;
+            foreach (OnlineSession session in _sessions)
+            {
+                ticks = Math.Max(ticks, session.Session.CurrentTick);
+            }
+            ticks += 180;
+            foreach (OnlineSession session in _sessions)
+            {
+                session.TickLimit = ticks;
+            }
+            PumpUntil(() => _sessions.TrueForAll(s => s.Session.CurrentTick == ticks && s.Session.ConfirmedTick >= ticks - 1), message);
+            PumpFrames(2);
+            foreach (OnlineSession session in _sessions)
+            {
+                Assert.That(session.State, Is.EqualTo(OnlineSession.SessionState.Running), message + ": 試合が終わった");
+                Assert.That(session.World.Checksum(), Is.EqualTo(host.World.Checksum()), message + ": 状態がそろわない");
+            }
+            Assert.That(host.Desyncs, Is.Empty, message + ": 不一致が出た");
+        }
+
+        [Test]
+        public void PlayerCutOff_IsRemovedForAWhile_ThenReturnsOverTheSameConnection_AndEveryoneStaysInSync()
+        {
+            // 通信が途切れた人（送ったものが届かない）を、ホストは 3 秒で戻れるように外し、残りの人は進み続ける。通信が戻ると、外された人は
+            // 同じ接続で席を求め、確定した入力で追いついて、同じ試合に戻る。全員の状態がそろう。
+            OnlineSession host = Host();
+            OnlineSession stays = Join(host);
+            OnlineSession cut = Join(host);
+            PumpUntil(() => stays.LocalPlayer >= 0 && cut.LocalPlayer >= 0);
+            int player = cut.LocalPlayer;
+            host.StartMatch();
+            PumpUntil(() => _sessions.TrueForAll(s => s.State == OnlineSession.SessionState.Running && s.Session.CurrentTick > 30));
+
+            cut.Link.SetSimulatedConditions(0, 0, 100);
+            PumpUntil(() => host.HasDeparted(player) && stays.HasDeparted(player), "途切れた人が外されない");
+            Assert.That(host.AwaitingRejoinSeconds(player), Is.GreaterThanOrEqualTo(0f), "戻れる人として外されていない");
+            int stalledAt = stays.Session.CurrentTick;
+            PumpUntil(() => stays.Session.CurrentTick > stalledAt + 60 && cut.Rejoining != OnlineSession.RejoinPhase.None,
+                "残りの人が進まないか、外された人が戻ろうとしない");
+
+            cut.Link.SetSimulatedConditions(0, 0, 0);
+            PumpUntil(() => cut.Rejoining == OnlineSession.RejoinPhase.None && !host.HasDeparted(player) && !stays.HasDeparted(player),
+                "外された人が戻らない");
+            Assert.That(cut.State, Is.EqualTo(OnlineSession.SessionState.Running));
+            Assert.That(cut.LocalPlayer, Is.EqualTo(player), "戻った席が違う");
+
+            RunOnAndCompare(host, "戻った後");
+            Assert.That(host.World.GetState(player).Combat.HasLeft, Is.False, "戻った人のキャラクターが外れたまま");
+        }
+
+        [Test]
+        public void ClientLosingItsConnection_ReconnectsAndReturnsToTheSameMatch()
+        {
+            // 接続そのものを失った人（ケーブルが抜けた）は、つなぎ直して合言葉で同じ席を求める。ホストがまだ気づいていなくても、そこで外して
+            // 戻す（前の接続は切る）。
+            OnlineSession host = Host();
+            OnlineSession stays = Join(host);
+            OnlineSession lost = Join(host);
+            PumpUntil(() => stays.LocalPlayer >= 0 && lost.LocalPlayer >= 0);
+            int player = lost.LocalPlayer;
+            host.StartMatch();
+            PumpUntil(() => _sessions.TrueForAll(s => s.State == OnlineSession.SessionState.Running && s.Session.CurrentTick > 60));
+
+            lost.SimulateConnectionLoss();
+            Assert.That(lost.Rejoining, Is.EqualTo(OnlineSession.RejoinPhase.Reconnecting));
+            PumpUntil(() => lost.Rejoining == OnlineSession.RejoinPhase.None && !host.HasDeparted(player) && !stays.HasDeparted(player),
+                "つなぎ直した人が戻らない");
+            Assert.That(lost.State, Is.EqualTo(OnlineSession.SessionState.Running));
+            Assert.That(lost.LocalPlayer, Is.EqualTo(player));
+
+            RunOnAndCompare(host, "つなぎ直して戻った後");
+        }
+
+        [Test]
+        public void ClientHearingNothingFromTheHost_ReconnectsByItself_AndReturns()
+        {
+            // ホストからの知らせだけが届かなくなった（クライアントからは届く）: クライアントは 5 秒で接続を知らせずに捨ててつなぎ直し、
+            // 同じ試合に戻る（ホストは、捨てた接続をゲームを終えた人として外さない）。
+            OnlineSession host = Host();
+            OnlineSession deaf = Join(host);
+            PumpUntil(() => deaf.LocalPlayer >= 0);
+            int player = deaf.LocalPlayer;
+            host.StartMatch();
+            PumpUntil(() => _sessions.TrueForAll(s => s.State == OnlineSession.SessionState.Running && s.Session.CurrentTick > 30));
+
+            host.Link.SetSimulatedConditions(0, 0, 100);
+            PumpUntil(() => deaf.Rejoining != OnlineSession.RejoinPhase.None, "ホストから何も届かないのに、つなぎ直さない");
+            PumpUntil(() => host.HasDeparted(player), "捨てた接続の人を外さない");
+            Assert.That(host.AwaitingRejoinSeconds(player), Is.GreaterThanOrEqualTo(0f), "捨てた接続の人を、ゲームを終えた人として外した");
+            host.Link.SetSimulatedConditions(0, 0, 0);
+            PumpUntil(() => deaf.Rejoining == OnlineSession.RejoinPhase.None && !host.HasDeparted(player), "つなぎ直した人が戻らない");
+            RunOnAndCompare(host, "ホストから届かなくなって戻った後");
+        }
+
+        [Test]
+        public void TwoPlayerMatch_HostGoesOnAlone_UntilTheCutPlayerReturns()
+        {
+            // 2 人の試合で相手が途切れても、ホストはすぐには終えずに 1 人で進み（戻るのを最長 60 秒待つ）、相手が戻れば続ける。
+            OnlineSession host = Host();
+            OnlineSession cut = Join(host);
+            PumpUntil(() => cut.LocalPlayer >= 0);
+            int player = cut.LocalPlayer;
+            host.StartMatch();
+            PumpUntil(() => _sessions.TrueForAll(s => s.State == OnlineSession.SessionState.Running && s.Session.CurrentTick > 30));
+
+            cut.Link.SetSimulatedConditions(0, 0, 100);
+            PumpUntil(() => host.HasDeparted(player), "途切れた人が外されない");
+            int aloneAt = host.Session.CurrentTick;
+            PumpUntil(() => host.Session.CurrentTick > aloneAt + 120, "1 人になったホストが進まない");
+            Assert.That(host.State, Is.EqualTo(OnlineSession.SessionState.Running), "1 人になってすぐ試合を終えた");
+
+            cut.Link.SetSimulatedConditions(0, 0, 0);
+            PumpUntil(() => cut.Rejoining == OnlineSession.RejoinPhase.None && !host.HasDeparted(player), "途切れた人が戻らない");
+            RunOnAndCompare(host, "2 人の試合に戻った後");
+        }
+
+        [Test]
+        public void PlayerWhoQuit_CannotComeBack_AndTheLastOneLeftEndsTheMatch()
+        {
+            // ゲームを終えた（接続を閉じた）人は今までどおり試合の終わりまで外し、席の合言葉を知っていても戻れない。
+            OnlineSession host = Host();
+            OnlineSession stays = Join(host);
+            OnlineSession quits = Join(host);
+            PumpUntil(() => stays.LocalPlayer >= 0 && quits.LocalPlayer >= 0);
+            int player = quits.LocalPlayer;
+            host.StartMatch();
+            PumpUntil(() => _sessions.TrueForAll(s => s.State == OnlineSession.SessionState.Running && s.Session.CurrentTick > 30));
+            quits.Dispose();
+            _sessions.Remove(quits);
+            PumpUntil(() => host.HasDeparted(player) && stays.HasDeparted(player));
+            Assert.That(host.AwaitingRejoinSeconds(player), Is.EqualTo(-1f), "閉じた人を戻れる人として外した");
+            Assert.That(stays.Session.DepartedThrough(player), Is.EqualTo(AwaySpans.Forever), "閉じた人の区間に期限がある");
+        }
+
         private OnlineSession Host(CharacterConfig config = null)
         {
             OnlineSession host = _stage != null

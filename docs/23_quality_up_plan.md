@@ -1254,6 +1254,76 @@ flowchart TD
   技の札を出さず、隠すと追っている人の札に戻る／2 人は大きく 8 人は帯の幅に収まる／出す・隠すを覚えて初めは出す）。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: `Match_Online` を作り直して変わったのは `SpectatorBoard` の物体だけ、EditMode 63/63（`SessionCommsTests`・`NetMessagesTests`・`OnlineSessionTests`・`SocialRulesTests`・`InputSystemAdapterTests`）、PlayMode 33/33（`SpectatorBoardTests` の 3 件〈順位の順・技の札の中身・下の技の札と入れ替わる・帯の幅に合わせた大きさ・設定を覚える〉と、`SkillHudTests`・`GuideAndStatusTests`・`MatchReactionsTests`・`MissionModeTests`・`ResultsFlowTests`・`SandboxOnlineSmokeTests`・`NetworkFlowTests`・`GameFlowTests`）。Core は変えていない。⚠️ 未検証: 帯の見た目・クリックと 1〜8・H ／ Y の操作・2 台以上の観戦（8.22 の手順）。
 
+### 6.23 T10-23 切断からの復帰（A-12。2026-12-17）
+
+- ユーザーの指定（1 章）: ネットワークが一瞬切れた人が、同じ試合に戻れる（今は抜けたら外れて戻れない）。
+- 調べたこと（出典は 7 章）:
+  - **League of Legends**（Riot の決定論の連載）: サーバーが全員の入力と試合の設定をすべて記録し、決定論のシミュレーションなので、記録から
+    試合を作り直せる。落ちた人は、ふつうのつなぎ直しの手順で同じ試合に戻る。観戦の配信は「キーフレーム（状態の写し）＋その後の変化の
+    かたまり」で、途中から見る人はいちばん近いキーフレームから進める（loldevs の観戦の仕様のまとめ）。
+  - **Factorio**（決定論のロックステップ）: 途中から入る人は、ホストから状態を受け取り、受け取っている間に進んだ分を自分で速く進めて
+    追いつく（「追いついています」の進み具合を出す）。追いつけないほど遅い PC だと入れない。ずれ（desync）は状態のチェックサムで見つけ、
+    ずれた人はつなぎ直して状態を取り直す。
+  - **Photon Quantum**（決定論のロールバックのエンジン）: つなぎ直しは、部屋の「いない人を残しておく時間（PlayerTTL）」の間なら同じ席に
+    戻れ、同じユーザーの ID が要る。速くつなぎ直すには手元の状態の写しを使う。席を残している間、ほかの人はその人の入力を「何もしない」
+    として進む。
+  - **Rocket League・Overwatch**（公式のヘルプ・掲示板）: 試合中に落ちた人は、メニューの「試合に戻る」で同じ試合に戻れ、戻らずに抜けると
+    罰がある。Overwatch では「戻れる時間が短すぎる」「戻るボタンが効かない」という不満が多い。→ 戻れる時間は長めにし（60 秒【仮】）、
+    戻るのは自動にする（ボタンを探させない）。
+  - **まとめ**: 戻る人には「試合の始まり＋確定した入力」か「状態の写し＋その後の入力」を渡し、自分で進めて追いつかせる。戻る瞬間は全員で
+    同じティックに決める（ずれないように）。
+- 作り方の判断: 2 章の表では「確定したティックの状態（`StateCodec`）を送る」と書いたが、**試合の始まりの設定と、始まりからの確定した入力を
+  送って、戻る人が自分で進めて追いつく**形にした（観戦の途中参加 `SpectatorSession` と試合の記録 T10-9 と同じ道）。理由: ワールド全体の状態の
+  写しの形式を新しく作らずに済み（ずれの元を増やさない）、3 分の試合（約 10800 ティック）でも 1 フレームに 900 ティックずつ進めて 0.2 秒
+  ほどで追いつけ、送る量も入力だけで小さい。
+- 作ったもの（Core。`Airerage.Core.Rollback`。コミット 43303edc）:
+  - **期限つきで外す**（`AwaySpans`。人ごとの外れた区間）: 今までの「抜けた」はずっと外す。戻れる人は「期限（through）までのティックは
+    抜けた入力で確定してよい、その先はまだ分からない（予測は抜けた入力）」で外す。期限より先を確定した人はいないので、期限の次のティックを
+    「戻るティック」に決めれば、全員が同じティックからその人の入力を使える（ずれない）。`RollbackSession.RemovePlayer(player, from, through)`・
+    `ExtendDeparture`・`EndDeparture`・`HasLeft`・`DepartedThrough`、`InputExchange.ExtendDeparture`・`RestorePlayer`。
+  - **途中から始めるセッション**（`RollbackSession.Resume`）: 追いついたワールドから、外れている人の区間を持って巻き戻しのセッションを作る。
+    `InputExchange.Receive` は始めたティックより前の入力を受け取らない（戻る前の遅れたメッセージ）。
+  - **戻ったキャラクター**（`KnockoutResolver.Rejoined`）: 外れていた間の「抜けた」状態から、出現位置で復帰待ち（撃破の後と同じ。所持コインは
+    そのまま）。ミッションサバイバルでは次の問題から。
+- 作ったもの（Net。`OnlineSession.Rejoin.cs`・`NetMessages`・`TransportLink`）:
+  - **途切れたのか、閉じたのか**: `TransportLink` が切断の理由（`DisconnectReason`）を読み、相手が閉じた（ゲームを終えた・抜けた）なら今までどおり
+    ずっと外し、時間切れ（通信が途切れた）なら戻れるように外す。試合中の人から **3 秒**【仮】何も届かなければ、接続は残したまま戻れるように
+    外す（ほかの人を待たせ続けない。`SilentSeconds`）。クライアントは、ホストから **5 秒**【仮】何も届かなければ（送れても受け取れない
+    とき）、接続を相手に知らせずに捨ててつなぎ直す（`HostSilentSeconds`・`TransportLink.Abandon`。閉じたと知らせると、ホストはゲームを
+    終えた人として外してしまうので）。
+  - **ホスト**: 期限を、自分のいちばん先のティックより 30 ティック【仮】先まで毎フレーム延ばし、全員へ知らせる（`NetKind.Away`。届かなくても
+    次に延ばした知らせで足りる）。外した人の席は空けておく（新しい人を入れない。満員のときにつながってきた接続は仮に置き、戻る人の求め
+    でなければ断る）。2 人の試合で相手が途切れたら、すぐ終えずに最長 **60 秒**【仮】待つ（`RejoinWaitSeconds`）。
+  - **席の合言葉**: 部屋に入ったとき、ホストが席ごとに乱数の合言葉を渡す（`NetKind.Ticket`。暗号用の乱数）。戻る人は合言葉で席を求める
+    （`NetKind.Rejoin`）。合言葉が違う・試合が終わった・ずっと外した人は断る（`NetKind.RejoinDenied`）。合言葉はメモリーだけ（ゲームを
+    開き直すと戻れない）。
+  - **戻る流れ**: ①戻る人は、同じ接続が生きていれば外された知らせ（自分の `Left`）を受けてすぐ、接続が切れていればつなぎ直して（LAN は同じ
+    アドレス、Relay は同じ参加コードで割り当てを取り直す。2 秒ごとに最長 60 秒）席を求める。②ホストは試合の開始のメッセージ（`NetKind.Resume`）
+    と、試合の始まりからの確定した入力を送る（観戦の人と同じ。戻ってからも試合の終わりまで送り続け、ほかの人がもう捨てた入力を埋める）。
+    ③戻る人は別のワールドで進めて追いつき、追いついたら知らせる（`NetKind.RejoinReady`。0.25 秒ごと）。④ホストは送った分に 20 ティック
+    以内まで追いついていれば、期限の次を戻るティックに決めて全員へ知らせる（`NetKind.Returned`。そのとき外れているほかの人の区間も入れる）。
+    ⑤戻る人は 戻るティック − 入力遅延 まで進めたところで、巻き戻しのセッションを作り直して試合に戻る。落ちた知らせは送り直す（戻る人は席を
+    1 秒ごとに求め直し、ホストは追いついた知らせが続いたら戻る知らせを送り直す）。
+  - 追いつく間に進めたティックは、試合の記録（T10-9）の続きに入れる（記録が途切れない）。チェックサムの比べ合いは、戻った人は戻ってからの
+    ティックだけ。
+  - **画面**: 戻る間は試合の表示を止め、真ん中に「つなぎ直しています……」「試合に戻っています……」「試合に追いついています ○%」と進み具合の
+    棒（`OnlineRunner.DrawRejoinOverlay`）。ほかの人の画面では、外れている間はその人の札が今までどおり LEFT になり、戻ると元に戻る。
+- ロールバックへの影響: **B（セッションの流れ・メッセージ）**。シミュレーションの規則は「抜けた入力の人が、抜けていない入力を受けたら戻る
+  （`KnockoutResolver.Rejoined`）」だけを足した。抜けた区間を期限つきにしたので、期限より先を全員が予測で進め、戻るティックで全員がそろう
+  （`PseudoNetwork` の疑似ネットワークで、戻った後も全員のチェックサムが合うことを確かめた）。新しいメッセージ（`NetKind.Away`〜`RejoinDenied`）
+  と抜けた知らせの期限を足し、`Core`・`Net` を変えたので、**版の指紋（T10-1）が変わる**（前の版とはつながらない）。
+- 仮に決めたこと【仮】: 何も届かない 3 秒で外す（クライアントはホストから 5 秒でつなぎ直す）、期限は 30 ティック先、1 人になってから 60 秒待つ、つなぎ直しは 60 秒まで・2 秒ごと、
+  追いついたとみなす差 20 ティック。戻れるのは試合に出ている人だけ（観戦の人・ホストは戻らない。ホストが落ちたら今までどおり試合は終わる）。
+  試合の結果の画面（試合が終わった後）とステージの読み込み中に途切れた人は戻らない。
+- 気をつけたこと: 抜けた（閉じた）人は今までどおり（`PlayerLeavingDuringMatch_IsRemoved_AndTheOthersGoOnInSync` などの今までのテストはそのまま通る）。
+  戻る人の席はほかの人に渡さない。戻る途中に試合が終わったら（待機所の知らせ・次の試合の開始）、戻るのをやめてふつうに待機所へ入る。
+  同じ求めが何度届いても、送り始めは 1 回。戻った後に遅れて届いた古い知らせは無視する。
+- テスト: Core（dotnet）に `PlayerRejoinTests`（10: 戻った後も全員そろう・待たせすぎない・期限より先は確定しない・期限より前には戻れない・
+  ずっと外した人は戻れない・途中から始めたセッション・入力の交換・戻ったキャラクターの復帰待ちとコイン・ミッションサバイバル・区間の順番）。
+  Unity の EditMode に `OnlineSessionTests` の 5 件（同じ接続で戻る・接続を失ってつなぎ直して戻る・ホストから届かなくなって自分でつなぎ直して
+  戻る・2 人の試合で 1 人で待って戻る・閉じた人は戻れない）と `NetMessagesTests.RejoinMessages_RoundTrip`。
+- 確かめたこと: ✅ 自動テスト済み（dotnet。Core 939/939）、✅ Unity のバッチモードで確認済み（クラウド。EditMode のネットワークと巻き戻しのテスト 82/82、PlayMode のネットワーク対戦・メニュー・結果の画面のテスト 32/32）。PlayMode のテストで、ホストだけで始めた練習の試合が「1 人になったら終える」処理で終わってしまう不具合を見つけて直した（途切れた人がいるときだけ待って終える）。
+
 ## 7. 出典（全体）
 
 - [Guilty Gear -Strive-（Guilty Gear Wiki。モードの一覧）](https://guiltygear.fandom.com/wiki/Guilty_Gear_-Strive-)
@@ -1499,6 +1569,18 @@ flowchart TD
 - [Eternal Return replay recording（clip.dor.gg）](https://clip.dor.gg/en/blog/eternal-return-replay-recording)
 - [Guide to Deadlock esports and content creation: observing and camera controls（Deadlock の掲示板）](https://forums.playdeadlock.com/resources/guide-to-deadlock-esports-and-content-creation-observing-and-camera-controls.28)
 - [OWL spectator UI suggestion: basic ability tracking（Overwatch の掲示板）](https://us.forums.blizzard.com/en/overwatch/t/owl-spectator-ui-suggestion-basic-ability-tracking/671111)
+
+- [Determinism in League of Legends: Introduction（Riot Games）](https://technology.riotgames.com/node/67)
+- [Determinism in League of Legends: Implementation（Riot Games）](https://technology.riotgames.com/node/68)
+- [REST Service（loldevs/leaguespec。LoL の観戦の配信の仕様のまとめ）](https://github.com/loldevs/leaguespec/wiki/REST-Service)
+- [Desynchronization（Factorio Wiki）](https://wiki.factorio.com/Desynchronization)
+- [Factorio の掲示板（途中から入る人の追いつき）](https://forums.factorio.com/viewtopic.php?p=461520)
+- [Quantum 3: Reconnecting（Photon）](https://doc.photonengine.com/quantum/v3/manual/game-session/reconnecting)
+- [Quantum 2: Reconnecting（Photon）](https://doc.photonengine.com/quantum/v2/manual/game-session/reconnecting)
+- [Quantum 3: Starting from snapshot（Photon）](https://doc.photonengine.com/quantum/v3/manual/game-session/starting-from-snapshot)
+- [What happens when I leave or get disconnected from a Competitive Match in Rocket League?（Epic Games のヘルプ）](https://www.epicgames.com/help/c-202300000001622/c-202300000001682/what-happens-when-i-leave-or-get-disconnected-from-a-competitive-match-in-rocket-league-a202300000010289)
+- [Please extend rejoin time（Overwatch の掲示板）](https://us.forums.blizzard.com/en/overwatch/t/please-extend-rejoin-time/1007231)
+- [Rejoin match function not working（Overwatch の掲示板）](https://us.forums.blizzard.com/en/overwatch/t/rejoin-match-function-not-working/400447)
 
 ## 8. 確認の手順
 
@@ -1814,3 +1896,20 @@ flowchart TD
 6. 4 人・8 人（チーム対戦）で札が画面に収まり、チームの間が空くか。オプションの HUD SIZE を大きくしても画面からはみ出さないか。
    キャラクターが下にいるときに札が透けるか。途中から人が入ったときの黄色い知らせが帯の上に出るか。
 7. 試合の後のリプレイと結果の画面で帯が消えるか。参加している人（観戦でない人）には今までどおりの表示しか出ないか。
+
+### 8.23 切断からの復帰（T10-23）
+
+1. 3 人以上のネットワーク対戦（LAN か参加コード）の試合中に、クライアントの 1 台の LAN ケーブルを抜くか Wi-Fi を切る。残りの人の画面が
+   3 秒ほど止まった後で動き出し、抜いた人の札が LEFT になるか。抜いた人の画面の真ん中に「つなぎ直しています……」が出るか。
+2. 数秒〜数十秒後にネットワークを戻すと、抜いた人の画面が「試合に追いついています ○%」から試合に戻り、同じ番号・同じキャラクター・
+   同じ所持コインで、出現位置から復帰するか（撃破の後と同じ待ち時間）。残りの人の画面で LEFT が消え、その人が動き出すか。戻った後に
+   ずれの警告（DESYNC）が出ないか。
+3. 2 人の試合で相手のネットワークを切ると、ホストは試合を続けられ（相手は動かない）、60 秒以内に戻れば続き、戻らなければ「ほかの人が
+   戻らなかったので、試合を終えました」で終わるか。
+4. 試合中にクライアントのゲームを閉じた（ウインドウの × ・Alt+F4）ときは、今までどおり LEFT のまま戻らないか。ホストのネットワークを
+   切ったときは、クライアントの画面が 5 秒止まった後に「つなぎ直しています……」になり、60 秒試した後に「試合に戻れませんでした」に
+   なるか（ホストは戻れない。待っている間も Esc の一時停止から抜けられるか）。
+5. 戻る途中に試合が終わった（ホストが BACK ROOM で待機所へ戻った）ときに、戻る人が待機所に入るか、「試合が終わっていたので戻れません
+   でした」になるか（止まったままにならないか）。
+6. 戻った人の試合の記録（REPLAYS の RECENT）が、抜けていた間も含めて最後まで再生できるか。
+

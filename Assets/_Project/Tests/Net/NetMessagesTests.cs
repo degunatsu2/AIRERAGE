@@ -1,4 +1,5 @@
 using System;
+using Airerage.Core.Input;
 using Airerage.Core.Simulation;
 using NUnit.Framework;
 using UnityEngine;
@@ -13,6 +14,47 @@ namespace Airerage.Net.Tests
             byte[] data = NetMessages.Welcome(3);
             Assert.That(NetMessages.KindOf(data), Is.EqualTo(NetKind.Welcome));
             Assert.That(NetMessages.ReadWelcome(data), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void RejoinMessages_RoundTrip()
+        {
+            // 切断からの復帰（docs/23 T10-23 A-12）の知らせ。
+            NetMessages.ReadLeft(NetMessages.Left(3, 2, 100, 90, new PlayerInput[0], 140), out int match, out int player, out int from,
+                out int start, out PlayerInput[] inputs, out int through);
+            Assert.That(new[] { match, player, from, start, inputs.Length, through }, Is.EqualTo(new[] { 3, 2, 100, 90, 0, 140 }));
+            NetMessages.ReadLeft(NetMessages.Left(3, 2, 100, 100, new PlayerInput[0]), out _, out _, out _, out _, out _, out int forever);
+            Assert.That(forever, Is.EqualTo(Airerage.Core.Rollback.AwaySpans.Forever), "期限のない抜けた知らせはずっと");
+            Assert.Throws<FormatException>(() => NetMessages.ReadLeft(NetMessages.Left(3, 2, 100, 100, new PlayerInput[0], 50),
+                out _, out _, out _, out _, out _, out _));
+
+            NetMessages.ReadAway(NetMessages.Away(4, 1, 123456), out int awayMatch, out int awayPlayer, out int lease);
+            Assert.That(new[] { awayMatch, awayPlayer, lease }, Is.EqualTo(new[] { 4, 1, 123456 }));
+            Assert.That(NetMessages.ReadTicket(NetMessages.Ticket(0xFEDCBA9876543210UL)), Is.EqualTo(0xFEDCBA9876543210UL));
+            NetMessages.ReadRejoin(NetMessages.Rejoin(5, 3, 0x0102030405060708UL), out int rejoinMatch, out int slot, out ulong token);
+            Assert.That(new[] { rejoinMatch, slot }, Is.EqualTo(new[] { 5, 3 }));
+            Assert.That(token, Is.EqualTo(0x0102030405060708UL));
+            Assert.That(NetMessages.ReadRejoinDenied(NetMessages.RejoinDenied(RejoinRefusal.NotYourSeat)), Is.EqualTo(RejoinRefusal.NotYourSeat));
+            NetMessages.ReadRejoinReady(NetMessages.RejoinReady(6, 2, 7777), out int readyMatch, out int readySlot, out int tick);
+            Assert.That(new[] { readyMatch, readySlot, tick }, Is.EqualTo(new[] { 6, 2, 7777 }));
+
+            byte[] startMessage = NetMessages.Start(2, 7, "{}");
+            NetMessages.ReadResume(NetMessages.Resume(1, startMessage), out int resumeSlot, out byte[] resumedStart);
+            Assert.That(resumeSlot, Is.EqualTo(1));
+            Assert.That(resumedStart, Is.EqualTo(startMessage));
+
+            var spans = new[] { new AwaySpan(0, 50, 80, false), new AwaySpan(3, 10, Airerage.Core.Rollback.AwaySpans.Forever, false), new AwaySpan(2, 60, 99, true) };
+            NetMessages.ReadReturned(NetMessages.Returned(8, 1, 200, 150, spans), out int returnedMatch, out int returning, out int returnTick,
+                out int leftFrom, out AwaySpan[] read);
+            Assert.That(new[] { returnedMatch, returning, returnTick, leftFrom }, Is.EqualTo(new[] { 8, 1, 200, 150 }));
+            Assert.That(read.Length, Is.EqualTo(3));
+            for (int i = 0; i < spans.Length; i++)
+            {
+                Assert.That(read[i].Player, Is.EqualTo(spans[i].Player));
+                Assert.That(read[i].From, Is.EqualTo(spans[i].From));
+                Assert.That(read[i].Through, Is.EqualTo(spans[i].Through));
+                Assert.That(read[i].Returned, Is.EqualTo(spans[i].Returned));
+            }
         }
 
         [Test]

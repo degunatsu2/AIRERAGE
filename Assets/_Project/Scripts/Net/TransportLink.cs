@@ -31,11 +31,23 @@ namespace Airerage.Net
             public readonly int Peer;
             public readonly byte[] Data;
 
+            /// <summary>
+            /// Disconnected のとき、相手が閉じたのではなく通信が途切れた（時間切れ・つながらない）か。途切れた人は同じ試合に戻れる
+            /// （docs/23 T10-23 A-12）。相手が閉じた（ゲームを終えた・抜けた）ときは false。
+            /// </summary>
+            public readonly bool Lost;
+
             public Event(EventKind kind, int peer, byte[] data)
+                : this(kind, peer, data, false)
+            {
+            }
+
+            public Event(EventKind kind, int peer, byte[] data, bool lost)
             {
                 Kind = kind;
                 Peer = peer;
                 Data = data;
+                Lost = lost;
             }
         }
 
@@ -190,6 +202,11 @@ namespace Airerage.Net
         /// <summary>送受信を進め、起きたことを events に加える。毎フレーム呼ぶ。</summary>
         public void Update(List<Event> events)
         {
+            if (_disposed)
+            {
+                // 閉じた（Abandon で捨てた・つなぎ直して入れ替えた古い接続）。
+                return;
+            }
             _driver.ScheduleUpdate().Complete();
 
             if (IsHost)
@@ -228,7 +245,10 @@ namespace Airerage.Net
                             break;
                         case NetworkEvent.Type.Disconnect:
                             _connections[peer] = default;
-                            events.Add(new Event(EventKind.Disconnected, peer, null));
+                            // 理由の 1 バイト（Error.DisconnectReason）。相手が閉じた（ClosedByRemote）のでなければ、通信が途切れた。
+                            byte reason = reader.Length > 0 ? reader.ReadByte() : (byte)0;
+                            events.Add(new Event(EventKind.Disconnected, peer, null,
+                                reason != (byte)Unity.Networking.Transport.Error.DisconnectReason.ClosedByRemote));
                             break;
                     }
                     if (!_connections[peer].IsCreated)
@@ -276,6 +296,25 @@ namespace Airerage.Net
                 _driver.Disconnect(_connections[peer]);
                 _connections[peer] = default;
             }
+        }
+
+        /// <summary>
+        /// 相手に何も知らせずに通信をやめる（ケーブルが抜けた・PC が止まったのと同じ。相手は時間切れか、入力が届かないことで気づく）。
+        /// 切断から戻るときに古い接続を捨てるのに使う（閉じたと知らせると、ホストはゲームを終えた人として外す。docs/23 T10-23 A-12）。
+        /// この後は何も送受信しない。
+        /// </summary>
+        public void Abandon()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            if (_driver.IsCreated)
+            {
+                _driver.Dispose();
+            }
+            _connections.Clear();
         }
 
         public void Dispose()
