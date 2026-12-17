@@ -34,11 +34,11 @@ namespace Airerage.Core.Rollback
         private readonly PlayerInput[] _stepInputs;
         private int _pendingRollbackTick = int.MaxValue;
 
-        // プレイヤーごとの、試合から抜けたティック（その後の入力は PlayerInput.Departed で確定。抜けていなければ int.MaxValue）。
-        private readonly int[] _leftFrom;
+        // プレイヤーごとの、試合から抜けていた区間（その間の入力は PlayerInput.Departed で確定。docs/15 T6-10、docs/23 T10-23）。
+        private readonly AwaySpans[] _away;
 
-        // 抜けた人の、確定とみなすティック（ConfirmedTick などの最小を求める計算で、その人が足を引っ張らないように）。
-        private const int LeftContiguous = int.MaxValue - 1;
+        // ずっと抜けた人の、確定とみなすティック（ConfirmedTick などの最小を求める計算で、その人が足を引っ張らないように）。
+        private const int LeftContiguous = AwaySpans.Forever;
 
         // TickConfirmed で知らせた最後のティックと、知らせる入力（使い回す）。
         private int _reportedThrough;
@@ -46,6 +46,12 @@ namespace Airerage.Core.Rollback
 
         /// <param name="world">キャラクターをプレイヤーの数だけ追加したワールド。今のティックから始める。</param>
         public RollbackSession(SimWorld world, int localPlayer, RollbackSettings settings)
+            : this(world, localPlayer, settings, false)
+        {
+        }
+
+        // resume なら、試合の途中のティック（全員の入力が確定したワールド）から始める（Resume）。入力遅延の分の空の入力は置かない。
+        private RollbackSession(SimWorld world, int localPlayer, RollbackSettings settings, bool resume)
         {
             if (world == null)
             {
@@ -74,11 +80,12 @@ namespace Airerage.Core.Rollback
             _oldestKept = new int[players];
             _stepInputs = new PlayerInput[players];
             _reportInputs = new PlayerInput[players];
-            _leftFrom = new int[players];
+            _away = new AwaySpans[players];
 
-            // 入力遅延の分の最初のティックは、誰も入力していない（全員の空の入力が確定している）。
+            // 入力遅延の分の最初のティックは、誰も入力していない（全員の空の入力が確定している）。途中から始めるときは、始めるティックから
+            // 届いた入力を使う（それより前は確定している）。
             int start = world.Tick;
-            _firstInputTick = start + settings.InputDelayTicks;
+            _firstInputTick = resume ? start : start + settings.InputDelayTicks;
             _reportedThrough = start - 1;
             for (int p = 0; p < players; p++)
             {
@@ -89,13 +96,81 @@ namespace Airerage.Core.Rollback
                 }
                 _contiguous[p] = _firstInputTick - 1;
                 _oldestKept[p] = start;
-                _leftFrom[p] = int.MaxValue;
+                _away[p] = new AwaySpans();
             }
 
             _frames = new Frame[settings.MaxPredictionTicks + 2];
             for (int i = 0; i < _frames.Length; i++)
             {
                 _frames[i] = new Frame(players);
+            }
+        }
+
+        /// <summary>
+        /// 切断から戻った人（docs/23 T10-23 A-12）のセッションを、試合の途中から始める。world は確定した入力だけで start まで進めたワールド
+        /// （start より前の入力はすべて確定している）。自分（localPlayer）はティック localLeftFrom から抜けていて、start ＋入力遅延のティックから
+        /// 戻る（それまでの自分の入力は PlayerInput.Departed。最初の AdvanceFrame の入力が戻ったティックに使われる）。others は、start の時点で
+        /// 抜けているほかの人（抜けたティックが start 以下であること。start より後に抜けた人は、その人の入力が届いてから RemovePlayer で渡す）。
+        /// </summary>
+        public static RollbackSession Resume(SimWorld world, int localPlayer, RollbackSettings settings, int localLeftFrom,
+            IReadOnlyList<AwayPlayer> others)
+        {
+            if (others == null)
+            {
+                throw new ArgumentNullException(nameof(others));
+            }
+            var session = new RollbackSession(world, localPlayer, settings, true);
+            int start = world.Tick;
+            int returnTick = start + settings.InputDelayTicks;
+            session._away[localPlayer].Begin(Math.Min(localLeftFrom, start), returnTick - 1);
+            session._away[localPlayer].End(returnTick - 1);
+            session._contiguous[localPlayer] = returnTick - 1;
+            foreach (AwayPlayer away in others)
+            {
+                if (away.Player == localPlayer || away.Player < 0 || away.Player >= session.PlayerCount)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(others), away.Player, "抜けている人の番号がおかしい");
+                }
+                if (away.From > start)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(others), away.From,
+                        $"プレイヤー {away.Player} が抜けたティック（{away.From}）が、始めるティック（{start}）より後");
+                }
+                if (session._away[away.Player].Any)
+                {
+                    throw new ArgumentException($"プレイヤー {away.Player} が 2 回ある", nameof(others));
+                }
+                int through = away.Through == AwaySpans.Forever ? AwaySpans.Forever : Math.Max(away.Through, start - 1);
+                session._away[away.Player].Begin(away.From, through);
+                if (away.Returned)
+                {
+                    session._away[away.Player].End(through);
+                }
+                session._contiguous[away.Player] = through;
+            }
+            return session;
+        }
+
+        /// <summary>途中から始めるセッション（Resume）に渡す、抜けているほかの人。</summary>
+        public readonly struct AwayPlayer
+        {
+            public readonly int Player;
+
+            /// <summary>抜けたティック。</summary>
+            public readonly int From;
+
+            /// <summary>抜けた入力で確定してよい最後のティック（期限。AwaySpans.Forever ならずっと）。</summary>
+            public readonly int Through;
+
+            /// <summary>Through の次のティックから戻ることが決まっているか（RestorePlayer の後）。</summary>
+            public readonly bool Returned;
+
+            public AwayPlayer(int player, int from, int through, bool returned)
+            {
+                Player = player;
+                From = from;
+                Through = through;
+                Returned = returned;
             }
         }
 
@@ -157,36 +232,62 @@ namespace Airerage.Core.Rollback
             }
         }
 
-        /// <summary>プレイヤー player が試合から抜けたか（RemovePlayer）。</summary>
+        /// <summary>プレイヤー player が今、試合から抜けているか（RemovePlayer。戻ったら EndDeparture で false）。</summary>
         public bool HasLeft(int player)
         {
-            return _leftFrom[player] != int.MaxValue;
+            return _away[player].IsAway;
+        }
+
+        /// <summary>
+        /// プレイヤー player が抜けた入力で確定してよい最後のティック（期限。抜けていなければ -1。ずっと抜けていれば AwaySpans.Forever）。
+        /// </summary>
+        public int DepartedThrough(int player)
+        {
+            return _away[player].IsAway ? _away[player].Through : -1;
         }
 
         /// <summary>
         /// プレイヤー player が試合から抜けた（ネットワーク対戦で切れた。docs/15 T6-10）。fromTick からのその人の入力は、すべて
         /// PlayerInput.Departed で確定とする（全員が同じ fromTick を使えば、結果はそろう）。fromTick より前のその人の入力は、すべて
         /// 届いている必要がある（先に AddRemoteInput で渡す。足りなければ InvalidOperationException）。fromTick 以降を予測で計算して
-        /// いれば、次の AdvanceFrame か Reconcile で巻き戻す。
+        /// いれば、次の AdvanceFrame か Reconcile で巻き戻す。ずっと抜けたまま（戻らない）。
         /// </summary>
         public void RemovePlayer(int player, int fromTick)
+        {
+            RemovePlayer(player, fromTick, AwaySpans.Forever);
+        }
+
+        /// <summary>
+        /// プレイヤー player が試合から抜けた（期限つき。docs/23 T10-23 A-12）。抜けた入力で確定してよいのは throughTick まで（期限。
+        /// ホストが ExtendDeparture で延ばしていく）で、その先はまだ決まっていない（抜けたままと予測して進め、期限より先は確定しない）。
+        /// 戻ることが決まったら EndDeparture。throughTick が AwaySpans.Forever なら、ずっと抜けたまま（RemovePlayer(player, fromTick) と同じ）。
+        /// 同じ fromTick で 2 回呼んでもよい（期限は長い方）。
+        /// </summary>
+        public void RemovePlayer(int player, int fromTick, int throughTick)
         {
             if (player == _localPlayer || player < 0 || player >= PlayerCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(player), player, $"抜けた人の番号は 0〜{PlayerCount - 1}（自分の {_localPlayer} を除く）");
             }
-            if (HasLeft(player))
+            AwaySpans away = _away[player];
+            if (away.IsAway)
             {
-                if (_leftFrom[player] != fromTick)
+                if (away.From != fromTick)
                 {
                     throw new InvalidOperationException(
-                        $"プレイヤー {player} はティック {_leftFrom[player]} で抜けています（今回の {fromTick} と違う）");
+                        $"プレイヤー {player} はティック {away.From} で抜けています（今回の {fromTick} と違う）");
                 }
+                ExtendDeparture(player, throughTick);
                 return;
             }
             if (fromTick < _firstInputTick)
             {
                 throw new ArgumentOutOfRangeException(nameof(fromTick), fromTick, $"抜けるティックは {_firstInputTick} から");
+            }
+            if (away.Any && fromTick <= away.Through)
+            {
+                throw new InvalidOperationException(
+                    $"プレイヤー {player} は前にティック {away.Through} まで抜けていたので、ティック {fromTick} で抜けたことにできません");
             }
             if (_contiguous[player] < fromTick - 1)
             {
@@ -206,12 +307,61 @@ namespace Airerage.Core.Rollback
             {
                 _inputs[player].Remove(tick);
             }
-            _leftFrom[player] = fromTick;
-            _contiguous[player] = LeftContiguous;
+            int through = throughTick >= AwaySpans.Forever ? AwaySpans.Forever : Math.Max(throughTick, fromTick - 1);
+            away.Begin(fromTick, through);
+            _contiguous[player] = through;
             if (fromTick < CurrentTick)
             {
                 _pendingRollbackTick = Math.Min(_pendingRollbackTick, fromTick);
             }
+        }
+
+        /// <summary>
+        /// 抜けているプレイヤー player の期限を throughTick まで延ばす（docs/23 T10-23。短くはしない）。延びたら true。抜けていない・ずっと
+        /// 抜けている・期限がもっと先なら何もしない（遅れて届いた古い期限）。期限の先は抜けたままと予測しているので、巻き戻しは要らない。
+        /// </summary>
+        public bool ExtendDeparture(int player, int throughTick)
+        {
+            if (player == _localPlayer || player < 0 || player >= PlayerCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(player), player, $"抜けた人の番号は 0〜{PlayerCount - 1}（自分の {_localPlayer} を除く）");
+            }
+            if (!_away[player].Extend(throughTick))
+            {
+                return false;
+            }
+            _contiguous[player] = _away[player].Through;
+            return true;
+        }
+
+        /// <summary>
+        /// 抜けていたプレイヤー player が、ティック returnTick から戻る（docs/23 T10-23 A-12）。returnTick − 1 までは抜けた入力で確定し、
+        /// returnTick からはその人の入力（AddRemoteInput）を使う。returnTick − 1 は今の期限より前にはできない（期限までは、もうだれかが抜けた
+        /// 入力で確定しているかもしれない）。期限つきで抜けた人だけが戻れる。戻るティックより後を予測で計算していれば、入力が届いたときに
+        /// 巻き戻す。
+        /// </summary>
+        public void EndDeparture(int player, int returnTick)
+        {
+            if (player == _localPlayer || player < 0 || player >= PlayerCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(player), player, $"戻る人の番号は 0〜{PlayerCount - 1}（自分の {_localPlayer} を除く）");
+            }
+            AwaySpans away = _away[player];
+            if (!away.IsAway)
+            {
+                throw new InvalidOperationException($"プレイヤー {player} は抜けていません");
+            }
+            if (away.IsForever)
+            {
+                throw new InvalidOperationException($"プレイヤー {player} は試合の終わりまで抜けたことで確定しているので、戻れません");
+            }
+            if (returnTick - 1 < away.Through)
+            {
+                throw new ArgumentOutOfRangeException(nameof(returnTick), returnTick,
+                    $"プレイヤー {player} はティック {away.Through} まで抜けたことで確定してよいので、それより前には戻れません");
+            }
+            away.End(returnTick - 1);
+            _contiguous[player] = returnTick - 1;
         }
 
         /// <summary>巻き戻した回数。</summary>
@@ -262,6 +412,11 @@ namespace Airerage.Core.Rollback
             if (tick <= _contiguous[player] && !_inputs[player].ContainsKey(tick))
             {
                 // すでに確定し、古くなって捨てた入力の再送（抜けた人の、遅れて届いた入力も）。
+                return;
+            }
+            if (_away[player].IsAway && tick > _away[player].Through)
+            {
+                // 抜けている人の、期限より先の入力（戻ることが決まる前に届いた。使わない。戻ることが決まれば送り直される）。
                 return;
             }
             if (!StoreInput(player, tick, input))
@@ -360,7 +515,8 @@ namespace Airerage.Core.Rollback
         // まだ何も届いていなければ空の入力）。
         private PlayerInput InputFor(int player, int tick)
         {
-            if (tick >= _leftFrom[player])
+            AwaySpans away = _away[player];
+            if (away.Covers(tick))
             {
                 return PlayerInput.Departed;
             }
@@ -376,8 +532,18 @@ namespace Airerage.Core.Rollback
                     return input;
                 }
             }
+            if (away.IsAway)
+            {
+                // 期限の先: 抜けたままと予測する（ほとんどの場合、期限が延びて当たる）。
+                return PlayerInput.Departed;
+            }
             if (_contiguous[player] < _firstInputTick)
             {
+                return default;
+            }
+            if (away.Any && _contiguous[player] <= away.Through)
+            {
+                // 戻ったばかりで、まだ入力が届いていない（戻った直後は復帰を待つので、空の入力と予測する）。
                 return default;
             }
             throw new InvalidOperationException($"プレイヤー {player} のティック {tick} の入力を予測できません（内部の誤り）");
@@ -438,6 +604,7 @@ namespace Airerage.Core.Rollback
                     _inputs[p].Remove(_oldestKept[p]);
                     _oldestKept[p]++;
                 }
+                _away[p].Forget(discardBefore);
             }
         }
 

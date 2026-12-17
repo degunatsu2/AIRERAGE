@@ -68,6 +68,28 @@ namespace Airerage.Core.Combat
         }
 
         /// <summary>
+        /// 切断から戻った人の状態（docs/23 T10-23 A-12）: 抜けた印を外し、撃破された後と同じように出現位置で復帰を待たせる（待つ間と復帰した
+        /// 後は無干渉。撃破された数は数えない）。抜けていた間の状態（出現位置・撃破の数・ゲージ・コイン）はそのまま。ミッションサバイバルでは、
+        /// ラウンドの途中から加わらないように脱落の印をつけ、次のラウンドで全員と一緒に復活する（MissionRules）。
+        /// </summary>
+        public static CharacterState Rejoined(in CharacterState state, MatchRules rules)
+        {
+            CharacterState back = state;
+            back.Combat.HasLeft = false;
+            if (rules.IsMissions)
+            {
+                back.Combat.Eliminated = true;
+                back.Combat.RespawnTicksLeft = 0;
+                back.Combat.InvincibleTicksLeft = 0;
+                return back;
+            }
+            int delay = System.Math.Max(0, rules.RespawnDelayTicks);
+            back.Combat.RespawnTicksLeft = delay;
+            back.Combat.InvincibleTicksLeft = delay + rules.InvincibleTicks;
+            return back;
+        }
+
+        /// <summary>
         /// ミッションサバイバルで脱落した人の状態（M-10。MissionRules）: 撃破と同じように出現位置へ戻し（引き継ぐものも同じ）、脱落の印をつける。
         /// 撃破された数は数えず、復帰は待たない（脱落の印でずっと同じ扱い。復活は Revive）。
         /// </summary>

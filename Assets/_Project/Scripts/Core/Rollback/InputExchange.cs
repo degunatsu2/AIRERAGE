@@ -48,6 +48,15 @@ namespace Airerage.Core.Rollback
             }
             _oldestUnacked = lastDefault + 1;
             _timeSync = new TimeSync(session.PlayerCount, session.LocalPlayer, session.CurrentTick, settings);
+            // 途中から始めたセッション（切断から戻った人。RollbackSession.Resume）で、もう抜けている人には送らない。
+            for (int p = 0; p < _left.Length; p++)
+            {
+                if (p != session.LocalPlayer && session.HasLeft(p))
+                {
+                    _left[p] = true;
+                    _timeSync.Remove(p);
+                }
+            }
         }
 
         public RollbackSession Session => _session;
@@ -80,6 +89,12 @@ namespace Airerage.Core.Rollback
             if (HasRemote())
             {
                 _unacked[tick] = normalized;
+            }
+            else
+            {
+                // 送る相手がいない間の入力は残さない（戻った人へは、確定した入力としてホストから届く。_unacked は _oldestUnacked から
+                // 今の入力の手前まで、途切れずに持つ）。
+                _oldestUnacked = Math.Max(_oldestUnacked, tick + 1);
             }
             return normalized;
         }
@@ -120,6 +135,15 @@ namespace Airerage.Core.Rollback
         /// </summary>
         public void RemovePlayer(int player, int fromTick, int startTick, IReadOnlyList<PlayerInput> inputs)
         {
+            RemovePlayer(player, fromTick, startTick, inputs, AwaySpans.Forever);
+        }
+
+        /// <summary>
+        /// 相手 player が試合から抜けた（期限つき。docs/23 T10-23 A-12）。throughTick までを抜けた入力で確定してよい（期限。ExtendDeparture で
+        /// 延ばし、戻ることが決まったら RestorePlayer）。ほかは RemovePlayer(player, fromTick, startTick, inputs) と同じ。
+        /// </summary>
+        public void RemovePlayer(int player, int fromTick, int startTick, IReadOnlyList<PlayerInput> inputs, int throughTick)
+        {
             CheckRemote(player);
             if (inputs == null)
             {
@@ -136,10 +160,36 @@ namespace Airerage.Core.Rollback
                     }
                 }
             }
-            _session.RemovePlayer(player, fromTick);
+            _session.RemovePlayer(player, fromTick, throughTick);
             _left[player] = true;
             _timeSync.Remove(player);
             DiscardAcked();
+        }
+
+        /// <summary>抜けている相手 player の期限を throughTick まで延ばす（RollbackSession.ExtendDeparture）。延びたら true。</summary>
+        public bool ExtendDeparture(int player, int throughTick)
+        {
+            CheckRemote(player);
+            return _left[player] && _session.ExtendDeparture(player, throughTick);
+        }
+
+        /// <summary>
+        /// 抜けていた相手 player が、ティック returnTick から戻る（docs/23 T10-23 A-12。RollbackSession.EndDeparture）。その人のセッションは
+        /// returnTick − 入力遅延 のティックから始まるので、自分の入力はそこから送る（もう全員に確認されて捨てた分は、確定した入力として
+        /// ホストが送る）。その人からのメッセージを、また受け取る。
+        /// </summary>
+        public void RestorePlayer(int player, int returnTick)
+        {
+            CheckRemote(player);
+            if (!_left[player])
+            {
+                throw new InvalidOperationException($"プレイヤー {player} は抜けていません");
+            }
+            _session.EndDeparture(player, returnTick);
+            _left[player] = false;
+            int resumeFrom = returnTick - _settings.InputDelayTicks;
+            _ackedBy[player] = Math.Min(_session.LocalInputTick - 1, Math.Max(_oldestUnacked - 1, resumeFrom - 1));
+            _timeSync.Restore(player, _session.CurrentTick);
         }
 
         /// <summary>届いたメッセージを処理する。同じメッセージが何度届いても、順番が前後してもよい。</summary>
@@ -156,8 +206,10 @@ namespace Airerage.Core.Rollback
                 return;
             }
             _timeSync.OnMessage(message.Sender, _session.CurrentTick, message.SenderTick, message.Advantage);
-            // 同じ入力の再送や、確定して古くなった入力は、セッションが無視する。
-            for (int i = 0; i < message.Inputs.Count; i++)
+            // 同じ入力の再送や、確定して古くなった入力は、セッションが無視する。途中から始めたセッション（RollbackSession.Resume）では、
+            // 始めたティックより前の入力は始めたワールドに入っているので受け取らない（戻る前に送られたメッセージが遅れて届く）。
+            int first = Math.Max(0, _session.FirstInputTick - message.StartTick);
+            for (int i = first; i < message.Inputs.Count; i++)
             {
                 _session.AddRemoteInput(message.Sender, message.StartTick + i, message.Inputs[i]);
             }

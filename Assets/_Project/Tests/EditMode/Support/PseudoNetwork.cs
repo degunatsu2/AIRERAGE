@@ -41,6 +41,18 @@ namespace Airerage.Core.Tests.Support
         private readonly int[] _lastSentTick;
         private readonly List<LeaveNotice> _notices = new List<LeaveNotice>();
 
+        // 切断から戻る（docs/23 T10-23 A-12）: 抜けた人の期限（ホストが延ばす。期限つきでなければ int.MaxValue）・期限の先の長さ・知らせの遅れ、
+        // 戻るティック（決まっていなければ int.MaxValue）、戻った人が途中から始めたか、戻った後に使った入力、確定した入力の記録（プレイヤー 0
+        // をホストとみなし、その確定した入力。観戦や戻る人へ送る分）と、戻った人へ送った位置。
+        private readonly int[] _leaseThrough;
+        private readonly int[] _leaseLead;
+        private readonly int[] _noticeLatency;
+        private readonly int[] _returnTick;
+        private readonly bool[] _resumed;
+        private readonly int[] _streamNext;
+        private readonly Dictionary<int, PlayerInput>[] _returnInputs;
+        private readonly List<PlayerInput[]> _confirmedLog = new List<PlayerInput[]>();
+
         public PseudoNetwork(int players, RollbackSettings settings, int latencyFrames, int jitterFrames, double lossRate, int seed)
             : this(MakeScripts(players, seed), settings, latencyFrames, jitterFrames, lossRate, seed)
         {
@@ -68,6 +80,13 @@ namespace Airerage.Core.Tests.Support
             _beforeReconcile = new Vector3[players];
             _leftFrom = new int[players];
             _lastSentTick = new int[players];
+            _leaseThrough = new int[players];
+            _leaseLead = new int[players];
+            _noticeLatency = new int[players];
+            _returnTick = new int[players];
+            _resumed = new bool[players];
+            _streamNext = new int[players];
+            _returnInputs = new Dictionary<int, PlayerInput>[players];
             Worlds = new SimWorld[players];
             for (int p = 0; p < players; p++)
             {
@@ -77,8 +96,16 @@ namespace Airerage.Core.Tests.Support
                 Normalized[p] = Normalize(Scripts[p], settings);
                 _leftFrom[p] = int.MaxValue;
                 _lastSentTick[p] = settings.InputDelayTicks - 1;
+                _leaseThrough[p] = int.MaxValue;
+                _returnTick[p] = int.MaxValue;
+                _returnInputs[p] = new Dictionary<int, PlayerInput>();
             }
+            // プレイヤー 0 の確定した入力を、ホストが観戦の人と戻る人へ送る記録とみなす（プレイヤー 0 は抜けない）。
+            Sessions[0].TickConfirmed += (tick, inputs) => _confirmedLog.Add((PlayerInput[])inputs.Clone());
         }
+
+        /// <summary>プレイヤー 0（ホストとみなす）が確定した、ティックごとの全員の入力（ティック 0 から）。</summary>
+        public IReadOnlyList<PlayerInput[]> ConfirmedLog => _confirmedLog;
 
         /// <summary>
         /// プレイヤー leaver が試合から抜ける（切れた。docs/15 T6-10）。ホストの手順をまねる: 抜けた人が送った入力（欠落しなかった
@@ -87,8 +114,21 @@ namespace Airerage.Core.Tests.Support
         /// </summary>
         public int RemovePlayer(int leaver, int noticeLatencyFrames)
         {
+            return RemovePlayer(leaver, noticeLatencyFrames, -1);
+        }
+
+        /// <summary>
+        /// プレイヤー leaver が抜ける（期限つき。docs/23 T10-23 A-12）。期限は、残りの人の入力のうち最も先のティック＋ leaseLeadTicks で、毎フレーム
+        /// 延ばして noticeLatencyFrames 後に知らせる（ホストの手順）。leaseLeadTicks が負なら、ずっと抜けたまま（RemovePlayer(leaver, latency)）。
+        /// </summary>
+        public int RemovePlayer(int leaver, int noticeLatencyFrames, int leaseLeadTicks)
+        {
             int fromTick = _lastSentTick[leaver] + 1;
             _leftFrom[leaver] = fromTick;
+            _resumed[leaver] = false;
+            _noticeLatency[leaver] = noticeLatencyFrames;
+            _leaseLead[leaver] = leaseLeadTicks;
+            _leaseThrough[leaver] = leaseLeadTicks < 0 ? AwaySpans.Forever : Math.Max(fromTick - 1, Frontier() + leaseLeadTicks);
             int start = Settings.InputDelayTicks;
             var inputs = new List<PlayerInput>();
             for (int t = start; t < fromTick; t++)
@@ -97,19 +137,139 @@ namespace Airerage.Core.Tests.Support
             }
             for (int p = 0; p < Sessions.Length; p++)
             {
-                if (_leftFrom[p] == int.MaxValue)
+                if (!HasLeft(p))
                 {
-                    _notices.Add(new LeaveNotice(p, Frame + noticeLatencyFrames, leaver, fromTick, start, inputs));
+                    _notices.Add(LeaveNotice.Leave(p, Frame + noticeLatencyFrames, leaver, fromTick, start, inputs, _leaseThrough[leaver]));
                 }
             }
             return fromTick;
         }
 
-        /// <summary>プレイヤー p が試合から抜けたか。</summary>
+        /// <summary>
+        /// 期限つきで抜けたプレイヤー player が戻る（docs/23 T10-23 A-12。ホストの手順）: 期限をもう延ばさず、その次のティックを戻るティックに
+        /// して、残りの人へ知らせる（届いた人から InputExchange.RestorePlayer）。戻る人は、確定した入力（ConfirmedLog）が戻るティック − 入力遅延
+        /// の手前までそろったら、そのティックまでワールドを進め、RollbackSession.Resume で途中から始める。戻るティックを返す。
+        /// </summary>
+        public int Rejoin(int player)
+        {
+            if (!HasLeft(player) || _leaseThrough[player] >= AwaySpans.Forever)
+            {
+                throw new InvalidOperationException($"プレイヤー {player} は期限つきで抜けていない");
+            }
+            int returnTick = _leaseThrough[player] + 1;
+            _returnTick[player] = returnTick;
+            for (int p = 0; p < Sessions.Length; p++)
+            {
+                if (!HasLeft(p))
+                {
+                    _notices.Add(LeaveNotice.Return(p, Frame + _noticeLatency[player], player, returnTick));
+                }
+            }
+            return returnTick;
+        }
+
+        /// <summary>プレイヤー player が抜けたティック（抜けていなければ int.MaxValue）と、戻ったティック（戻っていなければ int.MaxValue）。</summary>
+        public int LeftFrom(int player)
+        {
+            return _leftFrom[player];
+        }
+
+        public int ReturnTick(int player)
+        {
+            return _returnTick[player];
+        }
+
+        /// <summary>プレイヤー p が今、試合から抜けているか（戻って途中から始めたら false）。</summary>
         public bool HasLeft(int p)
         {
-            return _leftFrom[p] != int.MaxValue;
+            return _leftFrom[p] != int.MaxValue && !_resumed[p];
         }
+
+        // 残りの人の入力のうち、最も先のティック（ホストが期限を決めるのに使う）。
+        private int Frontier()
+        {
+            int frontier = 0;
+            for (int q = 0; q < Sessions.Length; q++)
+            {
+                if (!HasLeft(q))
+                {
+                    frontier = Math.Max(frontier, Sessions[q].LocalInputTick - 1);
+                }
+            }
+            return frontier;
+        }
+
+        // ホスト: 抜けている人の期限を延ばして、残りの人へ知らせる（戻ることが決まった人は延ばさない）。
+        private void ExtendLeases()
+        {
+            for (int player = 0; player < Sessions.Length; player++)
+            {
+                if (!HasLeft(player) || _leaseThrough[player] >= AwaySpans.Forever || _returnTick[player] != int.MaxValue)
+                {
+                    continue;
+                }
+                int through = Frontier() + _leaseLead[player];
+                if (through <= _leaseThrough[player])
+                {
+                    continue;
+                }
+                _leaseThrough[player] = through;
+                for (int p = 0; p < Sessions.Length; p++)
+                {
+                    if (!HasLeft(p))
+                    {
+                        _notices.Add(LeaveNotice.Extend(p, Frame + _noticeLatency[player], player, through));
+                    }
+                }
+            }
+        }
+
+        // 戻る人: 確定した入力が戻るティック − 入力遅延 の手前までそろったら、そこまでワールドを進めて途中から始める。始めた後は、ホストが
+        // 送る確定した入力をセッションに渡す（ほかの人がもう送らない、全員に確認された古い入力の分）。
+        private void ResumeReturningPlayers()
+        {
+            for (int player = 0; player < Sessions.Length; player++)
+            {
+                if (_returnTick[player] == int.MaxValue)
+                {
+                    continue;
+                }
+                int start = _returnTick[player] - Settings.InputDelayTicks;
+                if (!_resumed[player])
+                {
+                    if (_confirmedLog.Count < start)
+                    {
+                        continue;
+                    }
+                    SimWorld world = MakeWorld(Sessions.Length);
+                    for (int t = 0; t < start; t++)
+                    {
+                        world.Step(_confirmedLog[t]);
+                    }
+                    Worlds[player] = world;
+                    Sessions[player] = RollbackSession.Resume(world, player, Settings, _leftFrom[player], new RollbackSession.AwayPlayer[0]);
+                    Exchanges[player] = new InputExchange(Sessions[player], Settings);
+                    _resumed[player] = true;
+                    _streamNext[player] = start;
+                    _lastSentTick[player] = _returnTick[player] - 1;
+                    ResumedWorldStates.Add(world.GetState(player));
+                }
+                for (; _streamNext[player] < _confirmedLog.Count; _streamNext[player]++)
+                {
+                    PlayerInput[] inputs = _confirmedLog[_streamNext[player]];
+                    for (int q = 0; q < inputs.Length; q++)
+                    {
+                        if (q != player && !Sessions[player].HasLeft(q))
+                        {
+                            Sessions[player].AddRemoteInput(q, _streamNext[player], inputs[q]);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>戻った人が途中から始めたときの、その人のキャラクターの状態（始めた順）。</summary>
+        public List<CharacterState> ResumedWorldStates { get; } = new List<CharacterState>();
 
         public RollbackSettings Settings { get; }
         public PlayerInput[][] Scripts { get; }
@@ -178,9 +338,14 @@ namespace Airerage.Core.Tests.Support
         /// <summary>プレイヤー p がティック t に使う本当の入力（正規化した入力。入力遅延の分の最初のティックは空の入力）。</summary>
         public PlayerInput TrueInput(int p, int t)
         {
-            if (t >= _leftFrom[p])
+            if (t >= _leftFrom[p] && t < _returnTick[p])
             {
                 return PlayerInput.Departed;
+            }
+            if (t >= _returnTick[p])
+            {
+                // 戻った後は、戻った人の InputExchange が正規化した入力（正規化が初めからやり直しになる）。
+                return _returnInputs[p].TryGetValue(t, out PlayerInput input) ? input : default;
             }
             return t < Settings.InputDelayTicks ? default : Normalized[p][t];
         }
@@ -238,6 +403,8 @@ namespace Airerage.Core.Tests.Support
 
         private void Step(int targetTick)
         {
+            ExtendLeases();
+            ResumeReturningPlayers();
             Deliver();
             for (int p = 0; p < Sessions.Length; p++)
             {
@@ -270,7 +437,12 @@ namespace Airerage.Core.Tests.Support
                         session.Reconcile();
                         break;
                     }
-                    Exchanges[p].AdvanceFrame(Scripts[p][session.LocalInputTick]);
+                    int inputTick = session.LocalInputTick;
+                    PlayerInput used = Exchanges[p].AdvanceFrame(Scripts[p][inputTick]);
+                    if (_resumed[p])
+                    {
+                        _returnInputs[p][inputTick] = used;
+                    }
                 }
                 if (UseTimeSync)
                 {
@@ -392,7 +564,18 @@ namespace Airerage.Core.Tests.Support
                 }
                 _notices.RemoveAt(i);
                 i--;
-                Exchanges[notice.To].RemovePlayer(notice.Leaver, notice.FromTick, notice.StartTick, notice.Inputs);
+                switch (notice.Kind)
+                {
+                    case NoticeKind.Leave:
+                        Exchanges[notice.To].RemovePlayer(notice.Leaver, notice.FromTick, notice.StartTick, notice.Inputs, notice.Through);
+                        break;
+                    case NoticeKind.Extend:
+                        Exchanges[notice.To].ExtendDeparture(notice.Leaver, notice.Through);
+                        break;
+                    case NoticeKind.Return:
+                        Exchanges[notice.To].RestorePlayer(notice.Leaver, notice.FromTick);
+                        break;
+                }
             }
         }
 
@@ -505,23 +688,51 @@ namespace Airerage.Core.Tests.Support
             }
         }
 
+        private enum NoticeKind
+        {
+            Leave,
+            Extend,
+            Return,
+        }
+
+        // ホストからの知らせ（抜けた・期限を延ばした・戻る。戻るでは FromTick が戻るティック）。
         private readonly struct LeaveNotice
         {
+            public readonly NoticeKind Kind;
             public readonly int To;
             public readonly int DeliverFrame;
             public readonly int Leaver;
             public readonly int FromTick;
             public readonly int StartTick;
             public readonly List<PlayerInput> Inputs;
+            public readonly int Through;
 
-            public LeaveNotice(int to, int deliverFrame, int leaver, int fromTick, int startTick, List<PlayerInput> inputs)
+            private LeaveNotice(NoticeKind kind, int to, int deliverFrame, int leaver, int fromTick, int startTick, List<PlayerInput> inputs,
+                int through)
             {
+                Kind = kind;
                 To = to;
                 DeliverFrame = deliverFrame;
                 Leaver = leaver;
                 FromTick = fromTick;
                 StartTick = startTick;
                 Inputs = inputs;
+                Through = through;
+            }
+
+            public static LeaveNotice Leave(int to, int deliverFrame, int leaver, int fromTick, int startTick, List<PlayerInput> inputs, int through)
+            {
+                return new LeaveNotice(NoticeKind.Leave, to, deliverFrame, leaver, fromTick, startTick, inputs, through);
+            }
+
+            public static LeaveNotice Extend(int to, int deliverFrame, int leaver, int through)
+            {
+                return new LeaveNotice(NoticeKind.Extend, to, deliverFrame, leaver, 0, 0, null, through);
+            }
+
+            public static LeaveNotice Return(int to, int deliverFrame, int leaver, int returnTick)
+            {
+                return new LeaveNotice(NoticeKind.Return, to, deliverFrame, leaver, returnTick, 0, null, 0);
             }
         }
 

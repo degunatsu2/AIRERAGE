@@ -55,6 +55,14 @@ namespace Airerage.Core.Rollback
             _sampleCount[remote] = 0;
         }
 
+        /// <summary>抜けていた相手 remote が戻った（docs/23 T10-23。それまでの差は使わず、届いたメッセージから測り直す）。</summary>
+        public void Restore(int remote, int localTick)
+        {
+            _removed[remote] = false;
+            _sampleCount[remote] = 0;
+            _latestRemoteTick[remote] = Math.Max(_latestRemoteTick[remote], localTick);
+        }
+
         /// <summary>相手 remote からメッセージが届いたときに呼ぶ。</summary>
         public void OnMessage(int remote, int localTick, int senderTick, int senderAdvantage)
         {

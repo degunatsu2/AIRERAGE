@@ -449,10 +449,16 @@ namespace Airerage.Core.Simulation
             for (int i = 0; i < _states.Count; i++)
             {
                 CharacterState state = _states[i];
-                if (inputs[i].IsHeld(InputButtons.Leave) && !state.Combat.HasLeft)
+                bool leaving = inputs[i].IsHeld(InputButtons.Leave);
+                if (leaving && !state.Combat.HasLeft)
                 {
                     // 試合から抜けた（ネットワーク対戦。全員が同じティックからこの入力を使う。docs/15 T6-10）。
                     state = KnockoutResolver.Departed(state, _spawns[i]);
+                }
+                else if (!leaving && state.Combat.HasLeft)
+                {
+                    // 切断から戻った（抜けた入力の後に、その人の入力が続いた。全員が同じティックから。docs/23 T10-23 A-12）。
+                    state = KnockoutResolver.Rejoined(state, Rules);
                 }
                 PlayerInput input = phase == MatchPhase.Countdown ? default : inputs[i];
                 if (state.Combat.IsAway)
