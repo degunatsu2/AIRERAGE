@@ -99,6 +99,8 @@ namespace Airerage.Net
         [Tooltip("ホスト: 部屋を公開の一覧に載せるか（ROOM: PRIVATE ／ PUBLIC。参加コードの部屋だけ。docs/23 T10-24）")]
         [SerializeField] private MenuOption _visibility;
         [SerializeField] private MenuOption _copyCode;
+        [Tooltip("参加コード・入り方・版を書いた招待の文をコピーする（docs/23 T10-26。O-6【仮】）")]
+        [SerializeField] private MenuOption _copyInvite;
         [SerializeField] private MenuOption _leave;
         [SerializeField] private Text _waitingMessage;
         [Tooltip("プレイヤーごとの色（1P〜4P）")]
@@ -128,6 +130,11 @@ namespace Airerage.Net
         private int _selectAtFrame = -1;
         private MenuOption _focus;
         private string _copiedCode = string.Empty;
+        // 招待の文（docs/23 T10-26）: コピーした部屋の参加コード、クリップボードから最後に読んだ招待の文、貼った招待の文から取り出した参加コード。
+        private string _copiedInvite = string.Empty;
+        private string _lastClipboardInvite = string.Empty;
+        private string _pasteCode = string.Empty;
+        private int _pasteFrames;
         private int _splitIndex;
         private bool _shownTeamMode;
         private bool _shownHost;
@@ -183,6 +190,9 @@ namespace Airerage.Net
         public MenuOption HostOnlineButton => _hostOnline;
         public MenuOption JoinOnlineButton => _joinOnline;
         public MenuOption CopyCodeButton => _copyCode;
+
+        /// <summary>待機所の COPY INVITE（docs/23 T10-26。テスト用）。</summary>
+        public MenuOption CopyInviteButton => _copyInvite;
 
         /// <summary>待機所の ROOM: PRIVATE ／ PUBLIC（docs/23 T10-24。テスト用）。</summary>
         public MenuOption VisibilityButton => _visibility;
@@ -308,6 +318,7 @@ namespace Airerage.Net
                     _copiedCode = Session.JoinCode;
                 }
             });
+            _copyInvite?.Clicked.AddListener(CopyInvite);
             if (_visibility != null)
             {
                 _visibility.Clicked.AddListener(() =>
@@ -435,11 +446,18 @@ namespace Airerage.Net
         // 待機所の右の列の項目（上からの順）。
         private MenuOption[] WaitingOptions()
         {
-            if (_visibility == null)
+            var options = new List<MenuOption> { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _rules, _timeLimit };
+            if (_visibility != null)
             {
-                return new[] { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _rules, _timeLimit, _copyCode, _leave };
+                options.Add(_visibility);
             }
-            return new[] { _ready, _team, _mode, _split, _shuffle, _itemMode, _itemCount, _itemPick, _dropRate, _dropPool, _rules, _timeLimit, _visibility, _copyCode, _leave };
+            options.Add(_copyCode);
+            if (_copyInvite != null)
+            {
+                options.Add(_copyInvite);
+            }
+            options.Add(_leave);
+            return options.ToArray();
         }
 
         // アイテムの項目と、アイテムを選ぶ画面の操作をつなぐ（docs/20_item_plan.md）。
@@ -613,6 +631,117 @@ namespace Airerage.Net
             if (!await Connection.JoinOnline(_code.text, _name.text, PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0)))
             {
                 _lastStatus = Connection.Message;
+            }
+        }
+
+        // 招待の文をコピーする（docs/23 T10-26。O-6【仮】）: 参加コード・入り方・部屋の持ち主の名前・版。設定の言語で書く。
+        private void CopyInvite()
+        {
+            OnlineSession session = Session;
+            if (session == null || session.JoinCode.Length == 0)
+            {
+                return;
+            }
+            GUIUtility.systemCopyBuffer = InviteText.Compose(session.JoinCode, HostNameOf(session), BuildFingerprint.Short(BuildFingerprint.Value), Loc.Japanese);
+            _copiedInvite = session.JoinCode;
+        }
+
+        // 部屋の持ち主（ホスト）の名前（待機所の札と同じ。まだ届いていなければ空）。
+        private static string HostNameOf(OnlineSession session)
+        {
+            IReadOnlyList<LobbySlot> roster = session.Roster;
+            int host = session.HostSlot;
+            return host >= 0 && host < roster.Count ? roster[host].Name ?? string.Empty : string.Empty;
+        }
+
+        /// <summary>
+        /// クリップボードに招待の文があれば、参加コードの欄に入れる（接続の画面を出したとき・ゲームに戻ってきたとき。欄が空で、同じ文を
+        /// まだ読んでいないときだけ。ただの英数字はパスワードなどかもしれないので入れない。docs/23 T10-26）。入れたら true（テスト用にも公開）。
+        /// </summary>
+        public bool PrefillFromClipboard()
+        {
+            if (_code == null || _code.isFocused || _code.text.Length > 0 || Session != null || (Connection != null && Connection.Busy))
+            {
+                return false;
+            }
+            string clipboard = GUIUtility.systemCopyBuffer;
+            if (string.IsNullOrEmpty(clipboard) || clipboard == _lastClipboardInvite)
+            {
+                return false;
+            }
+            if (!InviteText.TryReadInvite(clipboard, out string code, out string version))
+            {
+                return false;
+            }
+            _lastClipboardInvite = clipboard;
+            _code.text = code;
+            string note = Loc.T($"Got join code {code} from the copied invite. Press JOIN WITH CODE to join.",
+                $"コピーした招待の文から参加コード {code} を入れました。JOIN WITH CODE で参加できます");
+            string mine = BuildFingerprint.Short(BuildFingerprint.Value);
+            if (version.Length > 0 && !string.Equals(version, mine, System.StringComparison.OrdinalIgnoreCase))
+            {
+                note += Loc.T($" (The invite is for version {version}, yours is {mine}: update the game first.)",
+                    $"（招待の版 {version} とあなたの版 {mine} が違います。先にゲームを更新してください）");
+            }
+            _lastStatus = string.IsNullOrEmpty(_lastStatus) ? note : _lastStatus + "\n" + note;
+            return true;
+        }
+
+        /// <summary>
+        /// 参加コードの欄に貼られた文が招待の文などなら、取り出した参加コードに置き換える（欄は 1 文字ずつ英数字だけを受け取るので、
+        /// 文をまるごと貼ると余計な文字が混ざる。置き換えは数フレーム続け、欄が貼り付けを受け取るのがこの後のフレームでも直す）。
+        /// 置き換えるなら true（テスト用にも公開）。
+        /// </summary>
+        public bool ApplyPastedText(string pasted)
+        {
+            if (_code == null || !InviteText.NeedsExtraction(pasted, out string code))
+            {
+                return false;
+            }
+            _pasteCode = code;
+            _pasteFrames = 3;
+            SetCodeText(code);
+            _lastStatus = Loc.T($"Took join code {code} from the pasted invite.", $"貼った招待の文から参加コード {code} を取り出しました");
+            return true;
+        }
+
+        private void SetCodeText(string code)
+        {
+            if (_code.text != code)
+            {
+                _code.text = code;
+            }
+            _code.caretPosition = code.Length;
+        }
+
+        private void LateUpdate()
+        {
+            if (!_open || _shown != Panel.Connect || _code == null)
+            {
+                _pasteFrames = 0;
+                return;
+            }
+            // 貼り付け（Ctrl+V ／ Command+V ／ Shift+Insert）。欄の処理（EventSystem の Update）の後に読む。
+            UnityEngine.InputSystem.Keyboard keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (_code.isFocused && keyboard != null
+                && ((keyboard.vKey.wasPressedThisFrame && (keyboard.ctrlKey.isPressed || keyboard.leftCommandKey.isPressed || keyboard.rightCommandKey.isPressed))
+                    || (keyboard.insertKey.wasPressedThisFrame && keyboard.shiftKey.isPressed)))
+            {
+                ApplyPastedText(GUIUtility.systemCopyBuffer);
+            }
+            else if (_pasteFrames > 0)
+            {
+                _pasteFrames--;
+                SetCodeText(_pasteCode);
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            // ほかのアプリ（チャット）で招待の文をコピーして戻ってきた。
+            if (hasFocus && _open && _shown == Panel.Connect)
+            {
+                PrefillFromClipboard();
             }
         }
 
@@ -889,10 +1018,13 @@ namespace Airerage.Net
                 case Panel.Connect:
                     _connectPanel.SetActive(true);
                     Focus(session != null ? _back : _hostOnline);
+                    // コピーしておいた招待の文があれば、参加コードを入れておく（docs/23 T10-26）。
+                    PrefillFromClipboard();
                     break;
                 case Panel.Waiting:
                     _waitingPanel.SetActive(true);
                     _copiedCode = string.Empty;
+                    _copiedInvite = string.Empty;
                     _splitIndex = 0;
                     ShowWaitingOptions(session);
                     MenuOption back = _focusAfterItems;
@@ -991,10 +1123,12 @@ namespace Airerage.Net
             // 試合のルール（docs/23 6.5）: だれでも見える（決めるのはホスト）。
             _rules.gameObject.SetActive(waiting);
             _copyCode.gameObject.SetActive(session.JoinCode.Length > 0);
+            // 招待の文（参加コードの部屋だけ。ホストでなくても、ほかの友だちを誘える。docs/23 T10-26）。
+            _copyInvite?.gameObject.SetActive(session.JoinCode.Length > 0);
             // 公開の一覧に載せるか（ホストの参加コードの部屋だけ。docs/23 T10-24）。
             _visibility?.gameObject.SetActive(session.IsHost && session.JoinCode.Length > 0);
             // 出ている項目だけを上から詰めて並べる（項目の位置は MenuOption が覚えているので、作り直さずに y だけ変える）。項目が多いときは、
-            // 下の文に重ならないように、項目を低くして詰める（アイテムの項目を足して、最大 13。2026-11-05）。
+            // 下の文に重ならないように、項目を低くして詰める（アイテムの項目を足して最大 13、招待の文のコピーを足して最大 14。2026-12-18）。
             int shown = 0;
             foreach (MenuOption option in WaitingOptions())
             {
@@ -1281,6 +1415,7 @@ namespace Airerage.Net
                     : Loc.T($"CONNECTED AS {session.LocalPlayer + 1}P.   JOIN CODE: {session.JoinCode}",
                         $"{session.LocalPlayer + 1}P として参加中　参加コード: {session.JoinCode}");
                 _copyCode.SetLabel(_copiedCode == session.JoinCode ? "CODE COPIED!" : "COPY JOIN CODE");
+                _copyInvite?.SetLabel(_copiedInvite == session.JoinCode ? "INVITE COPIED!" : "COPY INVITE");
                 if (session.IsHost && Connection != null)
                 {
                     _waitingInfo.text += PublicRoomNote(Connection);

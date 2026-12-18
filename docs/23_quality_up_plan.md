@@ -157,7 +157,7 @@ flowchart TD
 |---|---|---|---|
 | D-102 | ランキング（M-4 のクリアタイム・O-3 のランク）を置く所 | Unity Gaming Services の Leaderboards（パッケージ `com.unity.services.leaderboards` の追加が要る。ダッシュボードでの有効化はユーザー）。友達の間のゲームなので、記録はクライアントから送る（不正の対策は「ありえない記録」をはじく程度） | 未決定（パッケージの追加の承認待ち） |
 | D-103 | 公開の部屋の一覧（O-1）と自動のマッチング（O-2） | 入っている Multiplayer Services 2.3.3 の Lobby を使う（追加のパッケージは要らない）。部屋の一覧は Lobby の検索、自動のマッチングは「空いている公開の部屋に入り、なければ自分が公開の部屋を立てる」（人が少ないうちはマッチメイカーより待たない）。参加コードだけを使う決定（D-16）を変えることになる | 推奨で仮に作った（T10-24。部屋は初めは非公開で、公開を選んだ部屋だけ一覧に出す。6.24）。ユーザーの決定待ち |
-| D-104 | フレンドの招待（O-6） | itch のアプリには招待の仕組みがない。Unity の Friends（パッケージの追加が要る）か、「招待の文（参加コードつき）をコピー」してチャットに貼る | 未決定 |
+| D-104 | フレンドの招待（O-6） | itch のアプリには招待の仕組みがない。Unity の Friends（パッケージの追加が要る）か、「招待の文（参加コードつき）をコピー」してチャットに貼る | 未決定（パッケージの要らない招待の文のコピーと貼り付けを仮に作った。6.26。Friends を足すかを決めてほしい） |
 | D-105 | キャラクターの本番の見た目（V-13）の作り方 | アイテムと同じ Blender のスクリプトで、体の部品を組み合わせた 3D モデルとアニメーション（ロボット・メカの寄りの見た目なら作りやすい）。または CC0 の人型のパックを使う（ユーザーが zip を push） | 未決定 |
 | D-106 | ポイント・持ち物（L-4）の保存 | 初めはローカル（PC の中。プロフィールのファイル）。ランキングと同じ時に Cloud Save（パッケージの追加が要る）へ同期 | 推奨で仮に作る |
 | D-107 | メニューの組み立て（3.2） | 3.2 のとおり | 推奨で仮に作る |
@@ -1388,6 +1388,61 @@ flowchart TD
   Relay は偽物（本物の Lobby にはクラウドから問い合わせていない）。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 76/76（`RoomDirectoryTests` 9 件〈データの往復・壊れた部屋を捨てる・並べ方・満員を飛ばす・載せ直しの間引きと生きている知らせ・失敗の後の待ちと載せ直し・待っている間に外す・閉じる・載せている途中で閉じる〉と、`NetMessagesTests`・`OnlineSessionTests`・`RelaySessionTests`・`TransportLinkTests`）、PlayMode 34/34（`RoomListFlowTests` 3 件〈QUICK MATCH が人の多い部屋から試して公開の部屋を立てる・ROOM LIST の空の説明と並びと失敗の知らせ・公開の部屋を立てて待機所から ROOM LIST へ戻る〉と、`OnlineCodeTests`・`NetworkFlowTests`・`ReplayShareFlowTests`・`CareerFlowTests`・`MenuMotionTests`・`GameFlowTests`・`TutorialFlowTests`・`SandboxOnlineSmokeTests`）。テストで、ROOM LIST から入った待機所の LEAVE が参加コードの画面へ戻っていたのを見つけて直した（来た項目へ戻る）。Core は変えていない。⚠️ 本物の Lobby と 2 台以上の PC での確認・画面の見た目はユーザー待ち（8.24）。
 
+### 6.26 T10-26 友だちの招待（O-6。【仮】。2026-12-18）
+
+- ユーザーの指定（1 章）: O-6 フレンドの招待。**D-104 は未決定**（Unity の Friends はパッケージの追加が要る）なので、どちらに決まっても無駄にならない
+  **パッケージを足さない形**を先に作った: 待機所で「招待の文」をコピーしてチャットに貼り、受け取った人はその文をまるごと参加コードの欄に貼れば入れる。
+  Friends（フレンドの一覧から直接誘う）は D-104 の決定を待つ。
+- 調べたこと（出典は 7 章）:
+  - **参加コードの文字**（Unity の Relay の JoinRequest）: Relay の参加コードは大文字・小文字を区別しない **6〜12 文字**で、**母音と 0〜5 を含まない
+    20 種類の文字**（`6789BCDFGHJKLMNPQRTW`）だけでできている。参加コードは「短くて打ちやすく、口でも伝えやすい」ように作られ、ホストがほかの
+    人に伝えて同じ部屋に呼ぶためのもの。→ 文から取り出すときに、この文字だけでできた語を手がかりにする。「AIRERAGE」は母音を含むので
+    参加コードと取り違えない。
+  - **打ち間違いを許す**（thoughtbot の参加コードの設計）: 0 と O、1 と I のように似た文字を避け、空白を除き大文字にそろえて受け取る。
+    → 今までの `JoinCodes.Normalize`（大文字・空白とハイフンを除く）に加え、全角で打ち直した英数字も半角に直して読む。
+  - **入り方を書く**（Unity の Multiplayer の講座の「Lobby or Join Code UX」）: 1 つの画面に主な操作を 1 つ、次にすることをはっきり書き、
+    遊ぶ人の言葉で書く。小さな規模では参加コードで足り、ディープリンクの招待は後でよい。→ 招待の文に「NETWORK → ONLINE MATCH → JOIN WITH CODE」と、
+    「この文をまるごと貼っても入れます」を書く。
+  - **招待から直接入る**（Steamworks の Rich Presence の connect、Facepunch.Steamworks の起動の引数）: Steam の「ゲームに参加」は、遊んでいる人の
+    状態に接続の文字列を置き、ゲームが起動していなければ起動の引数で、起動していればイベントで渡す。→ 今の配布（itch.io）には同じ仕組みがない。
+    URL のスキーム（airerage://）を Windows に登録する案はレジストリに書くので今回は作らず、D-104 と一緒に決める。
+- **待機所の COPY INVITE**（`OnlineMenu`・`OnlineMenuUiBuilder`）: COPY JOIN CODE の下に足した（参加コードの部屋だけ。ホストでなくても、ほかの友だちを
+  誘える）。決定すると、設定の言語で招待の文をクリップボードに入れ、「INVITE COPIED!」になる。札の右の説明は「招待の文」。COPY JOIN CODE は
+  今までどおり参加コードだけ。待機所の右の列は最大 14 項目になる（チーム対戦・アイテムドロップのホスト）。
+- **招待の文**（`InviteText.Compose`）: 4 行。
+  - 日本語: 「AIRERAGE で一緒に遊ぼう！（名前 の部屋）」「参加コード: XXXXXX」「入り方: NETWORK → ONLINE MATCH → JOIN WITH CODE（この文をまるごと
+    貼っても入れます）」「版: 版の短い形」。
+  - 英語: 「Join me in AIRERAGE! (name's room)」「JOIN CODE: XXXXXX」「How to join: …」「Version: …」。
+  - 名前は部屋の持ち主（ホスト）のプレイヤーネーム（改行などを除き 16 文字まで。空なら書かない）。版は版の照合（T10-1）と同じ短い形なので、
+    受け取った人は入る前に自分の版と比べられる。
+- **貼った文から参加コードを取り出す**（`InviteText.TryExtractCode`）: ①参加コードだけ（空白・ハイフンつき）、②「JOIN CODE:」「参加コード:」「CODE:」の
+  後ろ（チャットの引用の「>」やコードの「`」も飛ばす）、③ Relay の文字だけでできた 6〜12 文字の語が **1 つだけ**のとき、の順に読む。候補が 2 つ
+  以上・どれもないときは読まない（当て推量で違う部屋に入らない）。読むのは先頭の 4000 文字まで。
+- **参加コードの欄**: 欄は 1 文字ずつ英数字だけを受け取るので、文をまるごと貼ると余計な文字が混ざる。Ctrl+V（Command+V・Shift+Insert）で
+  貼ったものが参加コードだけでなければ、取り出した参加コードに置き換える（`OnlineMenu.ApplyPastedText`。欄が貼り付けを受け取るのがこの後の
+  フレームでも直るように、数フレーム続ける）。参加コードだけを貼ったときは今までどおり欄に任せる。
+- **コピーしておいた招待の文から入れておく**（`OnlineMenu.PrefillFromClipboard`）: 接続の画面を出したときと、ほかのアプリから戻ってきたときに、
+  クリップボードに**招待の文**（「AIRERAGE」と参加コードの目印がある）があれば、欄が空なら参加コードを入れ、「コピーした招待の文から参加コード
+  XXXXXX を入れました。JOIN WITH CODE で参加できます」と出す。招待の版と自分の版が違えば「先にゲームを更新してください」も。同じ文は 2 回
+  入れない。ただの英数字（パスワードなどかもしれない）は自動では入れない。ゲームパッドだけで遊ぶ人も、チャットで招待の文をコピーして戻れば
+  決定 1 回で入れる。
+- ロールバックへの影響: **B（部屋に入る道）だが、メッセージ・接続の流れは変えていない**。招待の文はゲームの外（クリップボード）を通るだけで、
+  入るのは今までの参加コードの道（途中からの入室・版の照合もそのまま）。`Net` のファイルを変えたので**版の指紋は変わる**。
+- 仮に決めたこと【仮】: 招待の文の書き方と 4 行の並び、名前の長さ（16 文字）、クリップボードから自動で入れること、COPY INVITE の置き場所
+  （COPY JOIN CODE の下）。LAN の部屋の招待（アドレスとポート）は作っていない。
+- 気をつけたこと: 招待の文に書くのは、部屋の持ち主のプレイヤーネーム・参加コード・版だけ（IP アドレスなどは書かない）。クリップボードを読むのは
+  接続の画面を出したとき・戻ってきたとき・貼り付けたときだけ（毎フレームは読まない）。参加コードとして読むのは、目印の後ろか、Relay の文字
+  だけの語が 1 つのときだけ。COPY JOIN CODE の動き（参加コードだけをコピー）は変えていない。
+- 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。
+  EditMode 67/67（新しい `InviteTextTests` 7 件〈日本語・英語の招待の文から参加コードと版を読み戻せる・名前の改行と長さ・引用の記号や全角の
+  参加コード・目印の後ろの偽物のコード・目印のない Relay の語・「AIRERAGE」や候補が 2 つのときは読まない・招待の文でない英数字は自動で入れない・
+  参加コードだけの貼り付けは欄に任せる・長い文は先頭だけ〉と `RelaySessionTests`・`BuildFingerprintTests`・`OnlineSessionTests`・`RoomDirectoryTests`）、
+  PlayMode 16/16（新しい `OnlineCodeTests` の招待のテスト〈コピーしておいた招待の文から接続の画面で参加コードを入れ、版の違いを知らせる・同じ文と
+  ただの英数字は入れない・貼った招待の文を参加コードだけにする・待機所の COPY INVITE がこの版と持ち主の名前と入り方を書いた文をコピーし
+  「INVITE COPIED!」になる・COPY JOIN CODE は今までどおり・抜けて戻るとコピーした招待の文から入れる〉と `OnlineCodeTests`・`NetworkFlowTests`・
+  `RoomListFlowTests`・`MenuMotionTests`）。Core は変えていない。⚠️ 未検証: 本当のクリップボード（Windows）と Ctrl+V での貼り付け、
+  チャットのアプリから戻ったときの自動の入力、項目が 14 になった待機所の見た目、本当の Relay で招待から入れるか（8.26 の手順）。
+
 ### 6.27 T10-27 実績・称号とプレイヤーの札・熟練度（L-1・L-2・L-3。2026-12-17）
 
 - ユーザーの指定（1 章）: L-1 実績、L-2 称号とプレイヤーの札（人に見せる名刺）、L-3 キャラクターの熟練度。報酬は見た目だけで、強さは変えない。
@@ -1911,6 +1966,12 @@ flowchart TD
 - [Approaching UI audio from a UI design perspective, part 1（Audiokinetic）](https://www.audiokinetic.com/en/blog/approaching-ui-audio-ui-design-perspective-1)
 - [Approaching UI audio from a UI design perspective, part 2（Audiokinetic）](https://www.audiokinetic.com/en/approaching-ui-audio-ui-design-perspective-2)
 - [Best practices for game UI sounds（SFX Engine）](https://sfxengine.com/blog/best-practices-for-game-ui-sounds)
+- [Class JoinRequest（Unity Multiplayer Services 2.0。Relay の参加コードの文字と長さ）](https://docs.unity3d.com/Packages/com.unity.services.multiplayer@2.0/api/Unity.Services.Relay.Models.JoinRequest.html)
+- [Find and join a session（Unity。参加コードを伝えて誘う）](https://docs.unity.com/en-us/relay/join-codes)
+- [How to design a join code system（thoughtbot）](https://thoughtbot.com/blog/join-code-system-design)
+- [Lesson 8: Lobby or Join Code UX（gamineai）](https://gamineai.com/courses/ship-multiplayer-vertical-slice-unity-2026/lessons/lesson-8-lobby-or-join-code-ux-session-flow-that-reduces-drop-off)
+- [Enhanced Rich Presence（Steamworks のドキュメント。「ゲームに参加」と connect）](https://partner.steamgames.com/doc/features/enhancedrichpresence)
+- [SteamApps.CommandLine（Facepunch.Steamworks Wiki。招待で起動したときの引数）](https://wiki.facepunch.com/steamworks/SteamApps.CommandLine)
 
 ## 8. 確認の手順
 
@@ -2265,6 +2326,19 @@ flowchart TD
    QUICK MATCH の人が入ってこないか。
 8. ネットワークが切れている・Lobby が有効でないときに、一覧と QUICK MATCH が理由を出して止まり、ONLINE MATCH の参加コードは今までどおり
    使えるか。
+
+### 8.26 友だちの招待（T10-26）
+
+1. NETWORK → ONLINE MATCH → HOST ONLINE で部屋を作ると、待機所の右の列の COPY JOIN CODE の下に COPY INVITE が出るか（札の右の説明は「招待の文」）。
+   チーム対戦・アイテムドロップにして項目がいちばん多いときも、項目が下の文と重ならず読めるか。
+2. COPY INVITE を決定すると「INVITE COPIED!」になり、メモ帳や Discord に貼ると 4 行の招待の文（AIRERAGE で一緒に遊ぼう！（名前 の部屋）・参加コード・
+   入り方・版）が出るか。オプションの LANGUAGE を ENGLISH にすると英語の文になるか。
+3. 別の PC（または Multiplayer Play Mode の別のプレイヤー）で、その文をまるごとコピーしてから NETWORK → ONLINE MATCH を開くと、参加コードの欄に
+   コードが入り、「コピーした招待の文から参加コード … を入れました」と出るか。JOIN WITH CODE で入れるか。
+4. 欄を空にして、招待の文を Ctrl+V で欄に貼ると、参加コードだけになるか（余計な英字が混ざらないか）。参加コードだけを貼ったときは今までどおりか。
+5. 接続の画面を開いたままほかのアプリで招待の文をコピーし、ゲームに戻ると欄にコードが入るか。ゲームパッドだけで、決定 1 回で入れるか。
+6. 版の違うビルドの招待の文（版の行を書き換えた物）をコピーして開くと、「先にゲームを更新してください」と出るか。
+7. 途中から入れるか: 部屋の人が試合中のとき、招待の文で入ると待機所で「対戦中……」になり、試合が終わると加われるか（今までの途中からの入室と同じ）。
 
 ### 8.27 実績・称号と札・熟練度（T10-27）
 

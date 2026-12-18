@@ -119,6 +119,76 @@ namespace Airerage.PlayMode.Tests
             Assert.That(connection.Busy, Is.False);
         }
 
+        [TearDown]
+        public void ClearClipboard()
+        {
+            // ほかのテストの接続の画面が、残った招待の文から参加コードを入れないように。
+            GUIUtility.systemCopyBuffer = string.Empty;
+        }
+
+        [UnityTest]
+        public IEnumerator Invite_IsCopiedFromTheRoom_AndFillsTheCodeWhenPastedOrCopiedBeforehand()
+        {
+            // 友だちから届いた招待の文をコピーしてからゲームを開いた（版が違う）。
+            string friendInvite = InviteText.Compose("KMNP7Q", "FRIEND", "00000000", Loc.Japanese);
+            GUIUtility.systemCopyBuffer = friendInvite;
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = UnityEngine.Object.FindFirstObjectByType<GameFlow>();
+            yield return WaitFor(() => flow.Current == GameFlow.FlowScreen.Menu && !flow.IsLoading, 10f, "メニューにならない");
+            var menu = UnityEngine.Object.FindFirstObjectByType<MenuScreens>();
+            menu.ContinueFromTitle();
+            yield return null;
+            yield return MenuNavigation.OpenOnline(menu);
+            var online = UnityEngine.Object.FindFirstObjectByType<OnlineMenu>();
+            var connection = UnityEngine.Object.FindFirstObjectByType<OnlineConnection>();
+            var relay = new FakeRelay();
+            connection.RelayBackend = relay;
+            yield return WaitFor(() => online.ShownPanel == "Connect", 5f, "接続の画面にならない");
+            yield return null;
+
+            // 接続の画面を出したとき、招待の文の参加コードを欄に入れ、版の違いを知らせる。同じ文は 2 回入れない。
+            Assert.That(online.CodeField.text, Is.EqualTo("KMNP7Q"), "コピーしておいた招待の文から参加コードを入れない");
+            Assert.That(online.ConnectMessage, Does.Contain("KMNP7Q").And.Contains("00000000"), "入れたこと・版の違いを知らせない");
+            online.CodeField.text = string.Empty;
+            Assert.That(online.PrefillFromClipboard(), Is.False, "同じ招待の文をもう一度入れた");
+            GUIUtility.systemCopyBuffer = "KMNP7Q";
+            Assert.That(online.PrefillFromClipboard(), Is.False, "招待の文でない英数字を自動で入れた");
+            Assert.That(online.CodeField.text, Is.Empty);
+
+            // 欄に招待の文をまるごと貼ったら、参加コードだけにする（参加コードだけを貼ったときは欄に任せる）。
+            Assert.That(online.ApplyPastedText(friendInvite), Is.True, "貼った招待の文を直さない");
+            Assert.That(online.CodeField.text, Is.EqualTo("KMNP7Q"));
+            Assert.That(online.ApplyPastedText("BCDF67"), Is.False, "参加コードだけの貼り付けを横取りした");
+            yield return null;
+            Assert.That(online.CodeField.text, Is.EqualTo("KMNP7Q"), "次のフレームに欄の文が変わった");
+
+            // 部屋を作ると、待機所で招待の文をコピーできる（参加コード・部屋の持ち主・入り方・この版）。
+            online.NameField.text = "HOST";
+            online.HostOnlineButton.Button.onClick.Invoke();
+            yield return null;
+            relay.Create.SetResult(new RelayHostAllocation(FakeServer(), "BCDF67"));
+            yield return WaitFor(() => online.ShownPanel == "Waiting", 5f, "割り当てができても待機所を出さない");
+            Assert.That(online.CopyInviteButton.gameObject.activeInHierarchy, Is.True, "招待の文のコピーがない");
+            Assert.That(online.CopyInviteButton.Label, Is.EqualTo("COPY INVITE"));
+            online.CopyInviteButton.Button.onClick.Invoke();
+            string copied = GUIUtility.systemCopyBuffer;
+            Assert.That(InviteText.TryReadInvite(copied, out string code, out string version), Is.True, "コピーした文が招待の文でない");
+            Assert.That(code, Is.EqualTo("BCDF67"));
+            Assert.That(version, Is.EqualTo(BuildFingerprint.Short(BuildFingerprint.Value)), "この版を書かない");
+            Assert.That(copied, Does.Contain("HOST").And.Contains("JOIN WITH CODE"), "部屋の持ち主・入り方を書かない");
+            yield return null;
+            Assert.That(online.CopyInviteButton.Label, Is.EqualTo("INVITE COPIED!"), "コピーしたことを出さない");
+            Assert.That(online.CopyCodeButton.Label, Is.EqualTo("COPY JOIN CODE"), "参加コードのコピーの表示が変わった");
+
+            // 抜けて接続の画面に戻ると、今コピーした招待の文（さっきとは違う文）から参加コードを入れる。
+            online.CodeField.text = string.Empty;
+            connection.Leave();
+            yield return WaitFor(() => online.ShownPanel == "Connect", 5f, "抜けても接続の画面に戻らない");
+            yield return null;
+            Assert.That(online.CodeField.text, Is.EqualTo("BCDF67"), "戻ったときに招待の文の参加コードを入れない");
+        }
+
         // 作り物の割り当て（どこにもつながらない Relay のサーバー）。
         private static RelayServerData FakeServer()
         {

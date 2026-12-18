@@ -160,6 +160,8 @@ namespace Airerage.Editor
             // 公開の一覧に載せるか（ホストの参加コードの部屋だけ。docs/23 T10-24）。
             MenuOption visibility = WaitingItem(waiting, "Visibility", "ROOM: PRIVATE", ref rowY, row, "ROOM LIST", "公開");
             MenuOption copyCode = WaitingItem(waiting, "CopyCode", "COPY JOIN CODE", ref rowY, row, "CLIPBOARD", "コピー");
+            // 招待の文（参加コード・入り方・版。チャットに貼る。docs/23 T10-26。O-6【仮】）。
+            MenuOption copyInvite = WaitingItem(waiting, "CopyInvite", "COPY INVITE", ref rowY, row, "INVITE TEXT", "招待の文");
             MenuOption leave = WaitingItem(waiting, "Leave", "LEAVE", ref rowY, row, "EXIT ROOM", "退室");
             Text waitingMessage = MenuUiBuilder.CreateText(waiting, "Message", string.Empty, 26, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 top, new Vector2(110f, -800f), new Vector2(1500f, 44f), MenuUiBuilder.InkSoft, false);
@@ -221,6 +223,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(menu, "_itemSelect", itemSelect);
             SandboxWireSceneBuilder.SetReference(menu, "_visibility", visibility);
             SandboxWireSceneBuilder.SetReference(menu, "_copyCode", copyCode);
+            SandboxWireSceneBuilder.SetReference(menu, "_copyInvite", copyInvite);
             SandboxWireSceneBuilder.SetReference(menu, "_leave", leave);
             SandboxWireSceneBuilder.SetReference(menu, "_waitingMessage", waitingMessage);
             SandboxWireSceneBuilder.SetReference(menu, "_loadingPanel", loading.gameObject);
