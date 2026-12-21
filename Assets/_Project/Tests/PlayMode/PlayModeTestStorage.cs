@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Airerage.Net;
 using Airerage.Runtime.Profile;
 using NUnit.Framework;
 using UnityEngine;
@@ -16,6 +19,7 @@ namespace Airerage.PlayMode.Tests
     {
         private string _folder;
         private string _previous;
+        private Func<IRankingBackend> _previousRanking;
 
         [OneTimeSetUp]
         public void UseTemporaryProfile()
@@ -23,12 +27,16 @@ namespace Airerage.PlayMode.Tests
             _previous = ProfileStore.DefaultFolderOverride;
             _folder = Path.Combine(Path.GetTempPath(), "airerage-playmode-profile-" + Guid.NewGuid().ToString("N"));
             ProfileStore.DefaultFolderOverride = _folder;
+            // 本物のランキング（Unity Leaderboards）に、テストの記録を送らない（docs/23 6.25）。
+            _previousRanking = RankingService.BackendOverride;
+            RankingService.BackendOverride = () => new OfflineRankingBackend();
         }
 
         [OneTimeTearDown]
         public void RestoreProfile()
         {
             ProfileStore.DefaultFolderOverride = _previous;
+            RankingService.BackendOverride = _previousRanking;
             try
             {
                 if (Directory.Exists(_folder))
@@ -40,6 +48,18 @@ namespace Airerage.PlayMode.Tests
             {
                 Debug.LogWarning($"一時的なプロフィールのフォルダを消せませんでした: {_folder} ({e.Message})");
             }
+        }
+
+        // つながらないランキング（どの問い合わせも Offline）。
+        private sealed class OfflineRankingBackend : IRankingBackend
+        {
+            public Task<string> SignInAsync() => throw new RankingException(RankingProblem.Offline, "テスト中（つながない）");
+
+            public Task SubmitAsync(string board, double score, IReadOnlyDictionary<string, object> metadata) => throw new RankingException(RankingProblem.Offline, "テスト中（つながない）");
+
+            public Task<RankingPage> TopAsync(string board, int count) => throw new RankingException(RankingProblem.Offline, "テスト中（つながない）");
+
+            public Task<IReadOnlyList<RankingEntry>> AroundAsync(string board, int range) => throw new RankingException(RankingProblem.Offline, "テスト中（つながない）");
         }
     }
 }

@@ -52,11 +52,14 @@ namespace Airerage.Net
         /// <summary>アイテムのモード（0 がなし。Airerage.Core.Items.ItemMode）。</summary>
         public readonly int ItemMode;
 
+        /// <summary>ランク戦の部屋か（O-3。docs/23 6.25）。</summary>
+        public readonly bool Ranked;
+
         /// <summary>載せた時刻（UTC の DateTime.Ticks。古い部屋を先にするのに使う。載せる前は 0）。</summary>
         public readonly long CreatedTicks;
 
         public RoomListing(string id, string hostName, string joinCode, string version, int people, bool teamMode, RoomStage stage,
-            int rulesPreset, int itemMode, long createdTicks)
+            int rulesPreset, int itemMode, long createdTicks, bool ranked = false)
         {
             Id = id ?? string.Empty;
             HostName = hostName ?? string.Empty;
@@ -68,6 +71,7 @@ namespace Airerage.Net
             RulesPreset = Math.Max(0, rulesPreset);
             ItemMode = Math.Max(0, itemMode);
             CreatedTicks = createdTicks;
+            Ranked = ranked;
         }
 
         /// <summary>名前が空のホストの部屋の名前。</summary>
@@ -92,14 +96,15 @@ namespace Airerage.Net
         /// <summary>ID と載せた時刻を付けた写し。</summary>
         public RoomListing WithId(string id, long createdTicks)
         {
-            return new RoomListing(id, HostName, JoinCode, Version, People, TeamMode, Stage, RulesPreset, ItemMode, createdTicks);
+            return new RoomListing(id, HostName, JoinCode, Version, People, TeamMode, Stage, RulesPreset, ItemMode, createdTicks, Ranked);
         }
 
         /// <summary>一覧に出す中身が同じか（ID と時刻は比べない。変わったときだけ載せ直す）。</summary>
         public bool SameContent(RoomListing other)
         {
             return HostName == other.HostName && JoinCode == other.JoinCode && Version == other.Version && People == other.People
-                && TeamMode == other.TeamMode && Stage == other.Stage && RulesPreset == other.RulesPreset && ItemMode == other.ItemMode;
+                && TeamMode == other.TeamMode && Stage == other.Stage && RulesPreset == other.RulesPreset && ItemMode == other.ItemMode
+                && Ranked == other.Ranked;
         }
 
         public bool Equals(RoomListing other)
@@ -139,6 +144,7 @@ namespace Airerage.Net
         public const string CodeKey = "c";
         public const string RulesKey = "r";
         public const string ItemsKey = "i";
+        public const string RankedKey = "k";
 
         /// <summary>部屋のデータ（鍵と値）。</summary>
         public static Dictionary<string, string> ToData(RoomListing listing)
@@ -152,6 +158,7 @@ namespace Airerage.Net
                 [CodeKey] = listing.JoinCode,
                 [RulesKey] = listing.RulesPreset.ToString(CultureInfo.InvariantCulture),
                 [ItemsKey] = listing.ItemMode.ToString(CultureInfo.InvariantCulture),
+                [RankedKey] = listing.Ranked ? "1" : "0",
             };
         }
 
@@ -178,8 +185,9 @@ namespace Airerage.Net
             }
             TryInt(data, RulesKey, out int rules);
             TryInt(data, ItemsKey, out int items);
+            TryInt(data, RankedKey, out int ranked);
             listing = new RoomListing(id, RoomListing.DisplayName(name), code, version, people, team != 0, (RoomStage)stage, rules, items,
-                createdUtc.Ticks);
+                createdUtc.Ticks, ranked != 0);
             return true;
         }
 

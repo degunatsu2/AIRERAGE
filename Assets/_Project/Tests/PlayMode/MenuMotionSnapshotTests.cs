@@ -160,8 +160,58 @@ namespace Airerage.PlayMode.Tests
             online.ItemModeButton.Button.onClick.Invoke();
             yield return Wait(0.2f);
             yield return Shoot(menu, online.ItemPickButton, "Waiting_Preset");
+            // ランク戦（O-3。docs/23 6.25）: 札の右に段位の紋章とレート。アイテムとルールの項目は出ない。
+            online.ModeButton.Button.onClick.Invoke();
+            yield return Wait(0.3f);
+            yield return Shoot(menu, online.ModeButton, "Waiting_Ranked");
             Object.FindFirstObjectByType<Airerage.Net.OnlineConnection>().Leave();
             yield return null;
+        }
+
+        /// <summary>ランキングの画面（docs/23 T10-25）を、見本の表で撮る（Logs/Snapshots/RankingPlay_*.png）。</summary>
+        [UnityTest]
+        public IEnumerator CaptureRankingScreen()
+        {
+            Airerage.Runtime.Profile.ProfileStore.Default.Update(profile =>
+            {
+                profile.TimeAttack.Clear();
+                profile.RecordTimeAttack(new Airerage.Runtime.Profile.TimeAttackRecord { Stage = "Stage_Athletic", Character = "Thief", Ticks = 4579 });
+                profile.Ranked = new Airerage.Runtime.Profile.RankedRecord { Season = 1, Rating = 1014, Matches = 36, Wins = 11, Best = 1088 };
+            });
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = Object.FindFirstObjectByType<GameFlow>();
+            while (flow.Current != GameFlow.FlowScreen.Menu || flow.IsLoading)
+            {
+                yield return null;
+            }
+            Object.FindFirstObjectByType<Airerage.Net.RankingService>().UseBackend(new RankingFlowTests.CrowdBackend());
+            var menu = Object.FindFirstObjectByType<MenuScreens>();
+            menu.ContinueFromTitle();
+            menu.Transition.Complete();
+            yield return null;
+            menu.Network.Button.onClick.Invoke();
+            menu.Transition.Complete();
+            yield return null;
+            yield return Shoot(menu, menu.NetworkMenu.Option(SubMenuScreen.Ranking), "RankingPlay_NetworkMenu");
+            menu.NetworkMenu.Option(SubMenuScreen.Ranking).Button.onClick.Invoke();
+            menu.Transition.Complete();
+            yield return Wait(1f);
+            RankingScreen screen = menu.Ranking;
+            Capture(menu, "RankingPlay_Top");
+            screen.Rows[1].Button.Select();
+            yield return Wait(1f);
+            screen.Rows[1].Button.onClick.Invoke();
+            yield return Wait(0.12f);
+            Capture(menu, "RankingPlay_AroundSliding");
+            yield return Wait(1f);
+            Capture(menu, "RankingPlay_Around");
+            screen.SwitchTab(RankingScreen.RankedTab);
+            yield return Wait(1f);
+            Capture(menu, "RankingPlay_Season");
+            screen.Rows[1].Button.Select();
+            yield return Wait(1f);
+            Capture(menu, "RankingPlay_Tiers");
         }
 
         private static IEnumerator Shoot(MenuScreens menu, MenuOption option, string name)

@@ -60,6 +60,8 @@ namespace Airerage.Net
         private IRoomDirectory _roomDirectory = new UnityLobbyDirectory();
         private PublicRoom _publicRoom;
         private int _quickMatch;
+        private RankedKeeper _rankedKeeper;
+        private Airerage.Runtime.Profile.ProfileStore _profileStore;
 
         /// <summary>今の接続（つながっていなければ null）。</summary>
         public OnlineSession Session => _session;
@@ -111,6 +113,13 @@ namespace Airerage.Net
 
         public CharacterRoster Roster => _roster;
 
+        /// <summary>自分のプロフィール（札・色・ランク戦のレート。初めは ProfileStore.Default。テストで一時的なフォルダにする）。</summary>
+        public Airerage.Runtime.Profile.ProfileStore Profile
+        {
+            get => _profileStore ?? Airerage.Runtime.Profile.ProfileStore.Default;
+            set => _profileStore = value;
+        }
+
         public RollbackSettings Rollback => _rollback;
 
         /// <summary>次の試合のルール（値はシーンの設定。テストで短くするのに使う）。</summary>
@@ -140,6 +149,8 @@ namespace Airerage.Net
         private void OnDestroy()
         {
             _publicRoom?.Abandon();
+            // ゲームを閉じるとき: ランク戦の途中なら、ここでは下げずに控えを残す（次に開いたときに下がる。落ちたときと同じ扱い）。
+            _rankedKeeper = null;
             _session?.Dispose();
             _session = null;
             Application.runInBackground = _backgroundDefault;
@@ -286,6 +297,9 @@ namespace Airerage.Net
         {
             _request++;
             Busy = false;
+            // ランク戦の途中で自分から抜けたら負けにする（docs/23 6.25）。
+            _rankedKeeper?.Leave();
+            _rankedKeeper = null;
             _session?.Dispose();
             _session = null;
             KeepRunningInBackground(false);
@@ -307,8 +321,9 @@ namespace Airerage.Net
         private MatchRules RulesForNextMatch()
         {
             MatchRules rules = _match.Clone();
-            if (!Timed)
+            if (!Timed && !_session.Ranked)
             {
+                // ランク戦はいつも時間の制限あり（O-3）。
                 rules.DurationTicks = 0;
             }
             rules.Seed = Environment.TickCount;
@@ -488,7 +503,7 @@ namespace Airerage.Net
                     return null;
             }
             return new RoomListing(string.Empty, RoomListing.DisplayName(session.LocalName), session.JoinCode, BuildFingerprint.Value, session.LobbyPlayerCount,
-                session.TeamMode, stage, session.Rules.Preset, (int)session.Items.Mode, 0L);
+                session.TeamMode, stage, session.Rules.Preset, (int)session.Items.Mode, 0L, session.Ranked);
         }
 
         /// <summary>
@@ -516,6 +531,7 @@ namespace Airerage.Net
             {
                 Pump(Time.deltaTime, null);
             }
+            _rankedKeeper?.Update();
             if (_flow == null || _flow.IsLoading)
             {
                 return;
@@ -535,6 +551,16 @@ namespace Airerage.Net
             }
         }
 
+        // 変わったレートをランキングの表へ送る（終わるのを待たない。できなければ、次に表を開いたときに送り直す）。
+        private static void SubmitRating(Airerage.Runtime.Profile.ProfileStore store)
+        {
+            Airerage.Runtime.Profile.OnlineRanking ranking = Airerage.Runtime.Profile.OnlineRanking.Find();
+            if (ranking != null)
+            {
+                ranking.Load(Airerage.Runtime.Profile.RankingBoards.Ranked, store, true);
+            }
+        }
+
         private bool Open(Func<OnlineSession> open, string playerName, int character)
         {
             CloseSession();
@@ -544,7 +570,7 @@ namespace Airerage.Net
                 _session.LocalName = playerName;
                 _session.LocalCharacter = Mathf.Clamp(character, 0, _roster.Count - 1);
                 // プレイヤーの札（プロフィールで選んだ称号と模様。見た目だけ。docs/23 T10-27）。
-                Airerage.Runtime.Profile.PlayerProfile profile = Airerage.Runtime.Profile.ProfileStore.Default.Load();
+                Airerage.Runtime.Profile.PlayerProfile profile = Profile.Load();
                 _session.LocalCard = Airerage.Runtime.Profile.PlayerCard.Of(profile);
                 // 衣装の色違い（そのキャラクターで前に選んだ色。キャラクター選択で変えたら送り直す。docs/23 T10-28b）。
                 CharacterConfigAsset picked = _roster.Get(_session.LocalCharacter);
@@ -561,6 +587,9 @@ namespace Airerage.Net
                     // 試合のルール（docs/23 6.5）の初めの値は、オプションの RULES で選んでいるプリセット（待機所でホストが変えられる）。
                     _session.Rules = LobbyRules.From(RuleSettings.Load());
                 }
+                // ランク戦のレート（プロフィールの値をホストへ送り、結果をプロフィールに書く。O-3。docs/23 6.25）。
+                _rankedKeeper = new RankedKeeper(_session, Profile, _roster, SubmitRating,
+                    notice => Airerage.Runtime.Presentation.RewardToastHud.Find().Show(new[] { notice }));
                 Message = string.Empty;
                 KeepRunningInBackground(true);
                 return true;

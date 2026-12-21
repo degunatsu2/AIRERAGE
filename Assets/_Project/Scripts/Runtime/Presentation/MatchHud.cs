@@ -1121,6 +1121,13 @@ namespace Airerage.Runtime.Presentation
         private const float StatsHeader = 24f;
         // 下の結果のメニューのボタンの帯（MenuUiBuilder.CreateResultsMenu。1080 の画面で下から 186px まで）を避ける高さ。
         private const float MenuReserve = 200f / 1080f;
+        // ランク戦の紋章と増減の列の幅。
+        private const float RankedColumn = 172f;
+        private RankedResultPanel _rankedPanel;
+
+        /// <summary>結果の画面のランク戦の表示（テスト用にも見せる）。</summary>
+        public RankedResultPanel RankedPanel => _rankedPanel ?? (_rankedPanel = new RankedResultPanel());
+
         private GUIStyle _statValue;
         private GUIStyle _statHeader;
         private GUIStyle _awardTitle;
@@ -1164,11 +1171,16 @@ namespace Airerage.Runtime.Presentation
             int headers = teams ? CountTeams(states) : 0;
             const float headerHeight = 34f;
             float rows = Ranking.Count * (plateHeight + rowGap) + headers * (headerHeight + rowGap);
-            float height = 82f + StatsHeader + rows + (buttons ? 64f : 0f);
+            // ランク戦（O-3）は、表の下に自分のレートの増減を足す（RankedResultPanel）。
+            var ranked = _feed as Airerage.Runtime.Profile.IRankedFeed;
+            bool ownRank = RankedResultPanel.HasOwn(ranked);
+            float height = 82f + StatsHeader + rows + (ownRank ? RankedResultPanel.Height : 0f) + (buttons ? 64f : 0f);
             // 画面に収まらなければ、全体を縮める（下の結果のメニューの帯は空けておく）。
             float viewWidth = Screen.width;
             float viewHeight = Screen.height * (buttons ? 1f : 1f - MenuReserve);
-            float scale = Mathf.Min(1f, (viewWidth - 16f) / width, (viewHeight - 8f) / height);
+            // ランク戦は、札の右に紋章と増減を出す幅も空ける。
+            float sides = RankedResultPanel.Applies(ranked) ? RankedColumn * 2f : 0f;
+            float scale = Mathf.Min(1f, (viewWidth - 16f) / (width + sides), (viewHeight - 8f) / height);
             ResultsScale = scale;
             if (scale < 1f)
             {
@@ -1223,7 +1235,15 @@ namespace Airerage.Runtime.Presentation
                     pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index));
                 DrawStatsRow(new Rect(statsX, y, statsWidth, plateHeight), index, states[index], best);
                 DrawSocialMarks(area.x, y, plateHeight, index);
+                if (sides > 0f)
+                {
+                    RankedPanel.DrawRow(ranked, index, area.xMax + 10f, y, plateHeight);
+                }
                 y += plateHeight + rowGap;
+            }
+            if (ownRank)
+            {
+                RankedPanel.DrawOwn(ranked, new Rect(area.x, y + 6f, area.width, RankedResultPanel.Height));
             }
             // 順位の決め方（確定コインの数。D-25）の説明の行は出さない（ユーザーの要望、2026-10-30）。
             if (!buttons)

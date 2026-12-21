@@ -48,6 +48,9 @@ namespace Airerage.Runtime.UI
 
             /// <summary>買い物袋（NETWORK の下の MISSIONS &amp; SHOP。docs/23 T10-28）。</summary>
             Bag,
+
+            /// <summary>表彰台（RANKING。真ん中が高い 3 つの段と、上の星。選ぶと段が順に伸びる）。</summary>
+            Podium,
         }
 
         private static readonly Color IdleColor = new Color(1f, 1f, 1f, 0.8f);
@@ -379,6 +382,25 @@ namespace Airerage.Runtime.UI
                         Quad(vh, P(new Vector2(-6f + shift, y - 2.2f)), P(new Vector2(-4.5f + shift, y + 2.2f)),
                             P(new Vector2(11f + shift, y + 2.2f)), P(new Vector2(9.5f + shift, y - 2.2f)));
                     }
+                    break;
+                }
+                case Shape.Podium:
+                {
+                    // 3 つの段（左が 2 位、真ん中が 1 位、右が 3 位）。選ぶと 1.6 秒ごとに 3 位 → 2 位 → 1 位の順に伸び、最後に星がはずむ。
+                    float phase = _selected ? Mathf.Repeat(t, 1.6f) : 1.6f;
+                    float Grow(float start) => UiEase.OutCubic(Mathf.Clamp01((phase - start) / 0.28f));
+                    float[] left = { -12f, -4f, 4f };
+                    float[] tall = { 11f * Grow(0.18f), 16f * Grow(0.36f), 7f * Grow(0f) };
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float inset = 0.7f;
+                        Quad(vh, P(new Vector2(left[i] + inset, -12f)), P(new Vector2(left[i] + inset, -12f + tall[i])),
+                            P(new Vector2(left[i] + 8f - inset, -12f + tall[i])), P(new Vector2(left[i] + 8f - inset, -12f)));
+                    }
+                    float hop = _selected ? Mathf.Sin(Mathf.Clamp01((phase - 0.6f) / 0.35f) * Mathf.PI) * 2.4f : 0f;
+                    var star = new Vector2(0f, 9.5f + hop);
+                    Quad(vh, P(star + new Vector2(0f, 4.6f)), P(star + new Vector2(1.5f, 0f)), P(star + new Vector2(0f, -4.6f)), P(star + new Vector2(-1.5f, 0f)));
+                    Quad(vh, P(star + new Vector2(4.6f, 0f)), P(star + new Vector2(0f, -1.5f)), P(star + new Vector2(-4.6f, 0f)), P(star + new Vector2(0f, 1.5f)));
                     break;
                 }
                 case Shape.Bag:

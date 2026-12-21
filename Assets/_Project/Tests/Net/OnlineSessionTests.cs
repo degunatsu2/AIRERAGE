@@ -1163,6 +1163,20 @@ namespace Airerage.Net.Tests
             Assert.That(phase, Is.EqualTo(LobbyPhase.StageSelect));
             Assert.That(stage, Is.EqualTo(4));
             Assert.That(teamMode, Is.True);
+            // ランク戦の印と、参加者ごとのレート（O-3。docs/23 6.25）。
+            var rated = new[] { new LobbySlot(true, "ボブ", 2, true, rank: new RankInfo(1234, 17)), new LobbySlot(true, "Eve", 1, false) };
+            byte[] rankedLobby = NetMessages.Lobby(rated, LobbyPhase.Waiting, 0, ranked: true);
+            LobbySlot[] read = NetMessages.ReadLobby(rankedLobby, out _, out _, out bool rankedTeam, out _, out _, out _, out _, out bool ranked);
+            Assert.That(read, Is.EqualTo(rated));
+            Assert.That(read[0].Rank.Rating, Is.EqualTo(1234));
+            Assert.That(read[1].Rank.Known, Is.False, "レートの届いていない人に値がある");
+            Assert.That(ranked, Is.True);
+            Assert.That(rankedTeam, Is.False);
+            Assert.That(NetMessages.ReadRank(NetMessages.Rank(new RankInfo(2750, 310))), Is.EqualTo(new RankInfo(2750, 310)));
+            Assert.That(NetMessages.ReadRankResult(NetMessages.RankResult(7, true, new[] { 2, 1, 3 }), out int match, out bool valid), Is.EqualTo(new[] { 2, 1, 3 }));
+            Assert.That(match, Is.EqualTo(7));
+            Assert.That(valid, Is.True);
+            Assert.Throws<FormatException>(() => NetMessages.ReadRankResult(new byte[] { (byte)NetKind.RankResult, 7, 1, 4, 1 }, out _, out _), "途中で切れた結果を読んだ");
             Assert.That(NetMessages.ReadReady(NetMessages.Ready(true)), Is.True);
             Assert.That(NetMessages.ReadTeam(NetMessages.Team(4)), Is.EqualTo(4));
             Assert.Throws<FormatException>(() => NetMessages.ReadLobby(new[] { (byte)NetKind.Lobby, (byte)2, (byte)1, (byte)9 }));

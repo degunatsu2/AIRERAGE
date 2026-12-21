@@ -67,7 +67,19 @@ namespace Airerage.Net
     /// <summary>Unity Gaming Services の初期化と匿名のサインイン（Relay と部屋の一覧で共通。済んでいれば何もしない）。</summary>
     public static class ServiceSignIn
     {
-        public static async Task EnsureAsync()
+        // 進んでいるサインイン（部屋の一覧とランキングが同時に求めても、2 重にサインインしない。2 重だとサービスが断る）。
+        private static Task _pending;
+
+        public static Task EnsureAsync()
+        {
+            if (_pending == null || _pending.IsCompleted)
+            {
+                _pending = SignInAsync();
+            }
+            return _pending;
+        }
+
+        private static async Task SignInAsync()
         {
             if (UnityServices.State != ServicesInitializationState.Initialized)
             {

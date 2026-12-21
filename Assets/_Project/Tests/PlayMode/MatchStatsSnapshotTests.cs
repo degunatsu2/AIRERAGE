@@ -10,6 +10,7 @@ using Airerage.Core.Physics;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Profile;
 using Airerage.Runtime.Simulation;
 using NUnit.Framework;
 using UnityEngine;
@@ -30,7 +31,40 @@ namespace Airerage.PlayMode.Tests
         private const string Folder = "Logs/Snapshots";
         private const float GroundY = 0.91f;
 
-        private sealed class SnapshotFeed : MonoBehaviour, ISimulationFeed
+        // ランク戦の結果（O-3。docs/23 6.25）: 自分（1P）は SILVER I → GOLD III に上がる。
+        private sealed class RankedSnapshotFeed : SnapshotFeed, IRankedFeed
+        {
+            private RankInfo[] _ranks;
+
+            private void Prepare()
+            {
+                if (_ranks != null)
+                {
+                    return;
+                }
+                int[] ratings = { 1036, 1210, 1580, 1702 };
+                _ranks = new RankInfo[World.CharacterCount];
+                var places = new int[_ranks.Length];
+                for (int i = 0; i < _ranks.Length; i++)
+                {
+                    _ranks[i] = new RankInfo(ratings[i % ratings.Length], 8 + i * 9);
+                    places[i] = i + 1;
+                }
+                RankedOutcome = RankedOutcome.Of(1, _ranks, places, true);
+            }
+
+            public bool RankedMatch => true;
+            public RankedOutcome RankedOutcome { get; private set; }
+            public int RankedLocalPlayer => 0;
+
+            public RankInfo RankOf(int index)
+            {
+                Prepare();
+                return _ranks[index];
+            }
+        }
+
+        private class SnapshotFeed : MonoBehaviour, ISimulationFeed
         {
             public SimWorld World;
             public PlayerStats[] Stats;
@@ -74,9 +108,10 @@ namespace Airerage.PlayMode.Tests
             }
             yield return Shoot(4, false, "ResultsStats_4");
             yield return Shoot(8, true, "ResultsStats_8Teams");
+            yield return Shoot(4, false, "ResultsRanked_4", true);
         }
 
-        private static IEnumerator Shoot(int count, bool teams, string name)
+        private static IEnumerator Shoot(int count, bool teams, string name, bool ranked = false)
         {
             var rules = new MatchRules { CountdownTicks = 0, DurationTicks = 10, OvertimeTicks = 0, BankMoveIntervalTicks = 100000 };
             var terrain = new BoxTerrain().AddBox(-60f, -1f, 60f, 0f);
@@ -115,7 +150,7 @@ namespace Airerage.PlayMode.Tests
             camera.backgroundColor = new Color(0.18f, 0.24f, 0.32f);
             var root = new GameObject("ResultsSnapshot");
             root.SetActive(false);
-            var feed = root.AddComponent<SnapshotFeed>();
+            SnapshotFeed feed = ranked ? root.AddComponent<RankedSnapshotFeed>() : root.AddComponent<SnapshotFeed>();
             feed.World = world;
             feed.Stats = stats;
             var hud = root.AddComponent<MatchHud>();

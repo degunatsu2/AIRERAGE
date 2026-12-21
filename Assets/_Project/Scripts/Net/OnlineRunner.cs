@@ -41,7 +41,8 @@ namespace Airerage.Net
     /// SpawnPointAuthoring）で、待っていた試合を始める（BeginPending）。接続の画面と待機所は出さない。Quit で接続を閉じてメニューへ。
     /// </summary>
     public sealed class OnlineRunner : MonoBehaviour, ISimulationFeed, IMatchControls, ILocalAimSource, ILocalItemMenu, IInstantReplaySource,
-        Airerage.Runtime.Profile.ICareerSource, ISocialFeed, IRematchVote, ISpectatorBoard, Airerage.Runtime.Profile.IPlayerCards
+        Airerage.Runtime.Profile.ICareerSource, ISocialFeed, IRematchVote, ISpectatorBoard, Airerage.Runtime.Profile.IPlayerCards,
+        Airerage.Runtime.Profile.IRankedFeed
     {
         [Tooltip("一覧がないときのキャラクター")]
         [SerializeField] private CharacterConfigAsset _character;
@@ -136,6 +137,18 @@ namespace Airerage.Net
             IReadOnlyList<Airerage.Runtime.Profile.PlayerCard> cards = _session != null ? _session.PlayerCards : null;
             return cards != null && index >= 0 && index < cards.Count ? cards[index] : Airerage.Runtime.Profile.PlayerCard.None;
         }
+
+        /// <summary>ランク戦（O-3。docs/23 6.25）の読み取り口（試合の画面の表示が使う）。</summary>
+        public bool RankedMatch => Running && _session.RankedMatch;
+
+        public Airerage.Runtime.Profile.RankInfo RankOf(int index)
+        {
+            return RankedMatch && index >= 0 && index < _session.PlayerRanks.Count ? _session.PlayerRanks[index] : default;
+        }
+
+        public Airerage.Runtime.Profile.RankedOutcome RankedOutcome => RankedMatch ? _session.RankedResult : null;
+
+        public int RankedLocalPlayer => CareerPlayer;
 
         /// <summary>戦績の試合の種類（ネットワーク対戦）。</summary>
         public Airerage.Runtime.Profile.CareerMode CareerMode => Airerage.Runtime.Profile.CareerMode.Network;
@@ -580,7 +593,8 @@ namespace Airerage.Net
         private MatchRules RulesForNextMatch()
         {
             MatchRules rules = _match.Clone();
-            if (!_timedMatch)
+            // ランク戦（O-3）はいつも時間の制限あり。
+            if (!_timedMatch && !(_session != null && _session.Ranked))
             {
                 rules.DurationTicks = 0;
             }

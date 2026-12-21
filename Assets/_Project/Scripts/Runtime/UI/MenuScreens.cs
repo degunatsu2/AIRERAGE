@@ -71,6 +71,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private ProfileScreen _profile;
         [Tooltip("日替わりのミッションとショップ（docs/23 T10-28。NETWORK の下の MISSIONS & SHOP。なくてもよい）")]
         [SerializeField] private MissionShopScreen _shop;
+        [Tooltip("ネットワークのランキング（docs/23 T10-25。NETWORK の下の RANKING。なくてもよい）")]
+        [SerializeField] private RankingScreen _ranking;
         [Tooltip("サウンドテスト（docs/23 T10-29。オプションの GENERAL の SOUND TEST。なくてもよい）")]
         [SerializeField] private SoundTestScreen _soundTest;
         [Tooltip("公開の部屋の一覧と QUICK MATCH の画面（IRoomListMenu。docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST。なくてもよい）")]
@@ -227,6 +229,11 @@ namespace Airerage.Runtime.UI
             {
                 // ミッションとショップ（docs/23 T10-28）から戻る → NETWORK の下のページ。
                 _shop.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, SubMenuScreen.Shop));
+            }
+            if (_ranking != null)
+            {
+                // ランキング（docs/23 T10-25）から戻る → NETWORK の下のページ。
+                _ranking.Cancelled += () => Go(TransitionKind.Gust, -1, null, () => ShowPage(_networkMenu, SubMenuScreen.Ranking));
             }
             if (RoomList != null)
             {
@@ -621,6 +628,9 @@ namespace Airerage.Runtime.UI
         /// <summary>日替わりのミッションとショップ（なければ null）。</summary>
         public MissionShopScreen Shop => _shop;
 
+        /// <summary>ネットワークのランキング（docs/23 T10-25。なければ null）。</summary>
+        public RankingScreen Ranking => _ranking;
+
         // 下のページを出すか（項目が 2 つ以上あるときだけ。1 つならメインメニューの項目からその項目へ直接進む）。
         private static bool UsesPage(SubMenuScreen page) => page != null && page.Count > 1;
 
@@ -713,6 +723,14 @@ namespace Airerage.Runtime.UI
                         HideAll();
                         _flow?.MarkTitlePassed();
                         _shop.Show();
+                    });
+                    break;
+                case SubMenuScreen.Ranking when _ranking != null:
+                    Go(TransitionKind.Gust, 1, _networkMenu.Option(key), () =>
+                    {
+                        HideAll();
+                        _flow?.MarkTitlePassed();
+                        _ranking.Show();
                     });
                     break;
                 default:
@@ -971,6 +989,10 @@ namespace Airerage.Runtime.UI
             if (_shop != null)
             {
                 _shop.Hide();
+            }
+            if (_ranking != null)
+            {
+                _ranking.Hide();
             }
             if (_soundTest != null)
             {

@@ -62,6 +62,15 @@ namespace Airerage.Runtime.Profile
         /// <summary>キャラクターごとに最後に選んだ色違い（V-14。キャラクター選択で選ぶ。ChooseColor で変える）。</summary>
         public List<ColorChoice> Colors = new List<ColorChoice>();
 
+        /// <summary>ネットワークのランキングに送った値（M-4・O-3。docs/23 6.25。表ごとに 1 件。MarkRankingSent で変える）。</summary>
+        public List<RankingSent> RankingSent = new List<RankingSent>();
+
+        /// <summary>送ったときのサービスのプレイヤーの番号（別の番号でサインインしたら、送り直す）。</summary>
+        public string RankingPlayer = string.Empty;
+
+        /// <summary>ランク戦の成績（O-3。docs/23 6.25。RankedStore で変える）。</summary>
+        public RankedRecord Ranked = new RankedRecord();
+
         /// <summary>この版より新しいビルドが書いたファイルだった（知らない項目を消さないように、保存しない。ProfileStore.Save）。</summary>
         [NonSerialized] public bool FromNewerVersion;
 
@@ -262,6 +271,33 @@ namespace Airerage.Runtime.Profile
             return true;
         }
 
+        /// <summary>表 board に、番号 playerId の人として送った値（送っていなければ null）。</summary>
+        public int? SentScore(string playerId, string board)
+        {
+            if (string.IsNullOrEmpty(playerId) || !string.Equals(RankingPlayer, playerId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            RankingSent found = RankingSent.Find(sent => string.Equals(sent.Board, board, StringComparison.Ordinal));
+            return found != null ? found.Score : (int?)null;
+        }
+
+        /// <summary>表 board に値 score を送った（番号が変わっていたら、前の番号の控えは捨てる）。</summary>
+        public void MarkRankingSent(string playerId, string board, int score)
+        {
+            if (string.IsNullOrEmpty(playerId) || string.IsNullOrEmpty(board))
+            {
+                return;
+            }
+            if (!string.Equals(RankingPlayer, playerId, StringComparison.Ordinal))
+            {
+                RankingPlayer = playerId;
+                RankingSent.Clear();
+            }
+            RankingSent.RemoveAll(sent => string.Equals(sent.Board, board, StringComparison.Ordinal));
+            RankingSent.Add(new RankingSent { Board = board, Score = score });
+        }
+
         /// <summary>読み込んだ値を正す（null の一覧・負のポイント・重なった持ち物。ファイルを手で書き換えられても壊れないように）。</summary>
         internal void Normalize()
         {
@@ -321,6 +357,12 @@ namespace Airerage.Runtime.Profile
             var colored = new HashSet<string>(StringComparer.Ordinal);
             Colors.RemoveAll(choice => choice == null || string.IsNullOrEmpty(choice.Character) || !colored.Add(choice.Character)
                 || choice.Palette == 0 || !Airerage.Runtime.Presentation.CharacterPalettes.Owns(this, choice.Character, choice.Palette));
+            RankingPlayer = RankingPlayer ?? string.Empty;
+            Ranked = Ranked ?? new RankedRecord();
+            Ranked.Normalize();
+            RankingSent = RankingSent ?? new List<RankingSent>();
+            var boards = new HashSet<string>(StringComparer.Ordinal);
+            RankingSent.RemoveAll(sent => sent == null || string.IsNullOrEmpty(sent.Board) || !boards.Add(sent.Board));
             // タイムアタックの記録: 値のおかしい記録を外し、同じ組が 2 件あれば速い方だけ残す。
             if (TimeAttack == null)
             {

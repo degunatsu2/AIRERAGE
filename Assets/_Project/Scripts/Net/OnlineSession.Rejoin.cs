@@ -321,6 +321,7 @@ namespace Airerage.Net
         // ホスト: 試合を終えて全員の接続を切る（残りが 1 人になって、だれも戻らない）。
         private void EndMatch(string status)
         {
+            DecideRankedAlone();
             State = SessionState.Ended;
             Status = status;
             DisconnectAll();
@@ -413,6 +414,7 @@ namespace Airerage.Net
             // 試合が終わって待機所へ戻ったときのために、試合の名前・キャラクター・チームを待機所の値へ戻す。
             _lobbyNames[slot] = slot < PlayerNames.Count ? PlayerNames[slot] : string.Empty;
             _lobbyCards[slot] = slot < PlayerCards.Count ? PlayerCards[slot] : PlayerCard.None;
+            _lobbyRanks[slot] = slot < PlayerRanks.Count ? PlayerRanks[slot] : default;
             _lobbyCharacters[slot] = slot < PlayerCharacters.Count ? PlayerCharacters[slot] : 0;
             _lobbyPalettes[slot] = slot < PlayerPalettes.Count ? PlayerPalettes[slot] : 0;
             _lobbyTeams[slot] = slot < PlayerTeams.Count ? PlayerTeams[slot] : (byte)0;
@@ -474,6 +476,7 @@ namespace Airerage.Net
             _versionOk[seat] = false;
             _lobbyNames[seat] = string.Empty;
             _lobbyCards[seat] = PlayerCard.None;
+            _lobbyRanks[seat] = default;
             _lobbyCharacters[seat] = 0;
             _lobbyPalettes[seat] = 0;
             _lobbyStagePools[seat] = ulong.MaxValue;

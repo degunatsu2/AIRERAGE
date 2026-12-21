@@ -43,6 +43,9 @@ namespace Airerage.Runtime.UI
         /// <summary>NETWORK の下: 日替わりのミッションとショップ（ポイントで札の模様・称号・メニューの曲と交換する。docs/23 T10-28）。</summary>
         public const string Shop = "SHOP";
 
+        /// <summary>NETWORK の下: ランキング（タイムアタックのステージごとの表と、ランク戦のシーズンの表。docs/23 T10-25）。</summary>
+        public const string Ranking = "RANKING";
+
         [Tooltip("項目の鍵（_options と同じ順）")]
         [SerializeField] private string[] _keys = new string[0];
         [SerializeField] private MenuOption[] _options = new MenuOption[0];

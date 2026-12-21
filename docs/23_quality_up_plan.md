@@ -155,7 +155,7 @@ flowchart TD
 
 | No | 内容 | 推奨 | 状態 |
 |---|---|---|---|
-| D-102 | ランキング（M-4 のクリアタイム・O-3 のランク）を置く所 | Unity Gaming Services の Leaderboards（パッケージ `com.unity.services.leaderboards` の追加が要る。ダッシュボードでの有効化はユーザー）。友達の間のゲームなので、記録はクライアントから送る（不正の対策は「ありえない記録」をはじく程度） | 未決定（パッケージの追加の承認待ち） |
+| D-102 | ランキング（M-4 のクリアタイム・O-3 のランク）を置く所 | Unity Gaming Services の Leaderboards（パッケージ `com.unity.services.leaderboards` の追加が要る。ダッシュボードでの有効化はユーザー）。友達の間のゲームなので、記録はクライアントから送る（不正の対策は「ありえない記録」をはじく程度） | **決定（2026-12-21、ユーザー）: Leaderboards を使う**。パッケージは 2.3.5（ほかのパッケージの版を変えずに入る版）。作ったもの: 6.25 |
 | D-103 | 公開の部屋の一覧（O-1）と自動のマッチング（O-2） | 入っている Multiplayer Services 2.3.3 の Lobby を使う（追加のパッケージは要らない）。部屋の一覧は Lobby の検索、自動のマッチングは「空いている公開の部屋に入り、なければ自分が公開の部屋を立てる」（人が少ないうちはマッチメイカーより待たない）。参加コードだけを使う決定（D-16）を変えることになる | 推奨で仮に作った（T10-24。部屋は初めは非公開で、公開を選んだ部屋だけ一覧に出す。6.24）。ユーザーの決定待ち |
 | D-104 | フレンドの招待（O-6） | itch のアプリには招待の仕組みがない。Unity の Friends（パッケージの追加が要る）か、「招待の文（参加コードつき）をコピー」してチャットに貼る | 未決定（パッケージの要らない招待の文のコピーと貼り付けを仮に作った。6.26。Friends を足すかを決めてほしい） |
 | D-105 | キャラクターの本番の見た目（V-13）の作り方 | アイテムと同じ Blender のスクリプトで、体の部品を組み合わせた 3D モデルとアニメーション（ロボット・メカの寄りの見た目なら作りやすい）。または CC0 の人型のパックを使う（ユーザーが zip を push） | 未決定 |
@@ -1388,6 +1388,82 @@ flowchart TD
   Relay は偽物（本物の Lobby にはクラウドから問い合わせていない）。
 - 確かめたこと: ✅ Unity のバッチモードで確認済み（クラウド）: メニューのシーンを作り直せた（試合のシーンは並び順だけの違いだったので戻した）。EditMode 76/76（`RoomDirectoryTests` 9 件〈データの往復・壊れた部屋を捨てる・並べ方・満員を飛ばす・載せ直しの間引きと生きている知らせ・失敗の後の待ちと載せ直し・待っている間に外す・閉じる・載せている途中で閉じる〉と、`NetMessagesTests`・`OnlineSessionTests`・`RelaySessionTests`・`TransportLinkTests`）、PlayMode 34/34（`RoomListFlowTests` 3 件〈QUICK MATCH が人の多い部屋から試して公開の部屋を立てる・ROOM LIST の空の説明と並びと失敗の知らせ・公開の部屋を立てて待機所から ROOM LIST へ戻る〉と、`OnlineCodeTests`・`NetworkFlowTests`・`ReplayShareFlowTests`・`CareerFlowTests`・`MenuMotionTests`・`GameFlowTests`・`TutorialFlowTests`・`SandboxOnlineSmokeTests`）。テストで、ROOM LIST から入った待機所の LEAVE が参加コードの画面へ戻っていたのを見つけて直した（来た項目へ戻る）。Core は変えていない。⚠️ 本物の Lobby と 2 台以上の PC での確認・画面の見た目はユーザー待ち（8.24）。
 
+### 6.25 T10-25 ネットワークのランキングとランク戦（M-4・O-3。2026-12-21）
+
+- ユーザーの指定: M-4「クリアタイムはネットワークモードで閲覧できるランキング形式でクリアタイムを競うことが出来る」、O-3「勝ち負けで上下する段位。
+  シーズンでリセット」。置き場所は D-102（Unity の Leaderboards）で決定した。
+- 調べたこと（出典は 7 章。⚠️ の付いたページは開けず、検索の結果の要約だけを見た）:
+  - **ランキングの見せ方**（uxdesign.cc、Octalysis ⚠️、Game Developer ⚠️）: 遠い 1 位だけを見せると、ほとんどの人はやる気をなくす。自分の周りの
+    順位と「あと少しで抜ける相手」を見せる。定期的に区切り直すと、後から始めた人にも機会がある。→ 上位 10 人の下にいつも自分の行、決定で
+    自分の周り、下にすぐ上の人までの差。
+  - **Stumble Guys の Time Trials**: コースごとの時間を世界と友達で競い、すぐやり直せる。→ ステージごとの表と、クリアの直後に順位を出す。
+  - **大人数の個人戦のレート**（The Evaluation of Rating Systems in Online Free-for-All Games。arXiv 2008.06787 ⚠️、Elo-MMR 2101.00400 ⚠️）: 全員が
+    敵の試合は「1 対 1 の組」に分けて Elo を当てられる。→ 2〜4 人の順位を組に分け、その平均で動かす。
+  - **Apex Legends のランク**（GDC 2020 の講演の紹介 ⚠️・シリーズ 3 の説明 ⚠️）: シーズンの区切りで 0 に戻さず、段位を少し下げる（ソフトリセット）。
+    → シーズンが替わったら初めの値へ半分だけ寄せる。
+  - **Unity Leaderboards の文書**: 表ごとに並べる向き・良い方を残すか新しい値にするか・自動のリセット（Cron）を決め、値に情報（Metadata。
+    1024 バイトまで）を付けられる。表の設定は `.lb` のファイルでプロジェクトに置き、エディタの Deployment から送れる。
+
+#### ランキング（M-4）
+
+- **表**: ステージごとに 1 つ（15 個。時間の短い順・良い方を残す。D-109）と、ランク戦の 1 つ（レートの高い順・いちばん新しい値・3 か月ごとに
+  リセットして前のシーズンを残す）。設定は `Assets/_Project/Online/Leaderboards/*.lb`（ファイルの名前が表の番号。`RankingBoards.TimeBoard`）。
+  **ステージを足したら .lb も足す**（`RankedRecordTests` が確かめる）。
+- **窓口**: Runtime の `OnlineRanking`（画面と試合が使う形）と、Net の `RankingService`（App のシーン）。中身のサービスは `IRankingBackend`
+  （本物は `UnityLeaderboardsBackend`。匿名のサインインは参加コード・部屋の一覧と共通の `ServiceSignIn`）。どれも例外を外へ出さず、できなかった
+  理由（表がまだない・つながらない・続けて読みすぎ）を返す。**試合のシミュレーションには関わらない**（影響の分類 D）。
+- **送るとき**: 表を読む前に、その表のまだ送っていない自己ベストを先に送る。つながらなかった間の記録や、ランキングができる前の記録も、RANKING を
+  開いたとき・次にクリアしたときに載る。送った値は控えて（`PlayerProfile.RankingSent`。サインインした人ごと）、同じ値を何度も送らない。同じ表は
+  60 秒の間は読み直さない（R ／ Y で読み直せる）。
+- **送る物**: ゲームで付けた名前・キャラクター・時間（ティック）・区切りの時間・ビルドの短い版。ランク戦はレート・試合の数・勝った数・札の称号と
+  模様。ほかの情報は送らない。番号は Unity の匿名の番号。
+- **ほかの人が書いた値は信用しない**: 0 以下・数でない値の行は出さない。名前は使えない文字を除き、飾りの記号を読まない文字で出す。知らない
+  キャラクターは絵なし。
+- **画面** `RankingScreen`（NETWORK の下の RANKING。絵は表彰台 `MenuIcon.Shape.Podium`。`RankingUiBuilder`・`RankingRowView`）: 左に TIME ATTACK
+  （15 ステージ。選ぶと背景もそのステージに。札の右に自己ベスト）と RANKED のタブ、右に上位 10 人（順位の札は金・銀・銅、キャラクターのロゴ、
+  時間、1 位との差）と離した自分の行、下にすぐ上の人までの差。決定で「上位 ⇔ 自分の周り」。前に読んだ表はすぐに出して後から入れ替え、カーソルを
+  速く動かしている間は問い合わせない（0.25 秒止まってから）。
+- **タイムアタックの結果**に「ランキング 5 位 / 23 人」と「4 位まであと 0.32 秒」（`TimeAttackHud`。送れなければその理由。遊ぶのは止めない）。
+
+#### ランク戦（O-3。値と決まりは【仮】）
+
+- **入り方**: 待機所の MODE が SOLO → TEAM → **RANKED**。2〜4 人の個人戦、STANDARD のルール、アイテムなし、時間の制限あり（前に選んだルールと
+  アイテムは残り、やめると戻る）。公開の部屋なら一覧の札にランク戦と出る。札に段位の紋章とレート。
+- **レート**（Core の `RatingRules`）: 1000 から始まる Elo。自分より下の人には勝ち・上の人には負け・同じ順位は引き分けとして組ごとに計算し、平均する。
+  1 試合で動くのは最大 40（始めの 10 試合は 64）。
+- **段位**: BRONZE（〜899）・SILVER（900〜）・GOLD（1050〜）・PLATINUM（1200〜）・DIAMOND（1350〜）・MASTER（1500〜）。MASTER 以外は III → II → I
+  （50 ずつ）。紋章は数式の形から描く（`RankEmblems`）。
+- **シーズン**: 3 か月ごと（シーズン 2 は 2027-04-01 9:00（日本時間）から。`.lb` のリセットと同じ時刻）。替わったらレートを 1000 へ半分寄せ、前の結果を
+  RANKING に残す。
+- **結果の決め方**: 全員の入力が確定した最後の状態から、**ホストが順位を 1 回だけ決めて**全員へ送る（`NetKind.RankResult`）。増減は、全員が試合の
+  始めのレート（開始のメッセージ）から同じ計算をする。確定コイン・撃破・撃破されたがすべて同じ人は同じ順位（`MatchResults.Places`）。途中でずれ
+  （desync）を見つけた試合は、だれのレートも動かさない。
+- **途中で抜けた人**（`RankedKeeper`・`RankedStore`）: 自分で抜けた・ゲームを閉じた人は最下位の分だけ下がる（閉じたときは次に開いたとき）。通信が
+  途切れて戻れた人はそのまま続き。2 人の試合で相手が抜けたら残った人の勝ち。ホストが自分で抜けたら、ホストだけ下がり、
+  残った人は動かない（結果を決める人がいないため）。つなぎ直せなかった試合と、ホストが待機所へ戻した試合は、だれも動かさない。
+- **見せ方**: 結果の画面の札の右に、全員の紋章と増減。表の下に自分の紋章・レートの数え上げ・次の段までのゲージ、段が上がったら紋章がはずむ
+  （`RankedResultPanel`）。RANKING の RANKED のタブに、シーズンの表・段位の一覧・自分の成績の札。
+- **ロールバックへの影響**: なし（分類 B: ロビーと開始のメッセージに値が増え、種類が 2 つ増えた。`PlayerInput`・状態・チェックサムは変えていない）。
+  Core・Net のコードが変わったので**版の指紋は変わる**（前の版とは同じ部屋に入れない）。
+
+#### 分かっている限り
+
+- 記録とレートは各自の PC から送る。書き換えたゲームで、うその値を送ることはできてしまう（友達の間のゲームとして割り切った。D-102）。きちんと防ぐ
+  には、サーバーで入力の記録を再生して確かめる仕組みが要る。
+- ステージの形やコインの配置を変えると、前の記録と比べられなくなる。そのときはダッシュボードでその表をリセットする（控えは手もとに残るので、
+  リセットの後は新しい自己ベストから載る）。
+- シーズンの切り替えは各自の PC の時計で見る。
+
+- 仮に決めたこと【仮】: レートの値（1000・40・64・10 試合）、段位の幅、シーズン 3 か月と半分寄せること、ランク戦のルールを固定すること、待機所の MODE に
+  置くこと（自動のマッチングでランクの近い人を探すことはしない。人が増えてから）、ホストが抜けた試合を動かさないこと。
+- 確かめたこと: ✅ 自動テスト済み（dotnet）: Core 967/967（`RatingRulesTests`〈組ごとの Elo・引き分け・上下の限り・始めの 10 試合・段位と段・シーズン・半分寄せ〉と `MatchTests` の順位を含む）。
+  ✅ Unity のバッチモードで確認済み（クラウド）: App と Menu のシーンを作り直した。EditMode は全部で 1718 件のうち失敗 0（スキップ 5）。足したのは `RankedSessionTests`（4 人のランク戦・抜けた
+  人・無効試合・ルールの固定と戻し）、`RankingServiceTests`（まだ送っていない記録を先に送る・送り直さない・理由・信用しない値）、`RankedRecordTests`（シーズンの切り替え・途中で閉じた試合・
+  `.lb` とステージの一致・紋章）。PlayMode 48/48（`RankingFlowTests`〈NETWORK → RANKING、上位と自分の周り、タブ、つながらないとき〉、`NetworkFlowTests`、`OnlineCodeTests`、`RoomListFlowTests`、
+  `TimeAttackTests`、`SandboxOnlineSmokeTests` ほか、メニューと結果の流れ）。RANKING の画面・NETWORK の下のページ・待機所の画像を撮って見て、段位の一覧の説明が枠をはみ出していたのを直した。
+  ⚠️ 未検証: 本物の Leaderboards との通信（表をまだ置いていない。クラウドからはユーザーのプロジェクトを読めない）、2 台以上のランク戦、結果の画面のランク戦の表示の見た目（OnGUI はクラウドでは撮れない。
+  `MatchStatsSnapshotTests` の `ResultsRanked_4` は画面のある Unity で撮れる）→ 8.25。
+
 ### 6.26 T10-26 友だちの招待（O-6。【仮】。2026-12-18）
 
 - ユーザーの指定（1 章）: O-6 フレンドの招待。**D-104 は未決定**（Unity の Friends はパッケージの追加が要る）なので、どちらに決まっても無駄にならない
@@ -1972,6 +2048,17 @@ flowchart TD
 - [Lesson 8: Lobby or Join Code UX（gamineai）](https://gamineai.com/courses/ship-multiplayer-vertical-slice-unity-2026/lessons/lesson-8-lobby-or-join-code-ux-session-flow-that-reduces-drop-off)
 - [Enhanced Rich Presence（Steamworks のドキュメント。「ゲームに参加」と connect）](https://partner.steamgames.com/doc/features/enhancedrichpresence)
 - [SteamApps.CommandLine（Facepunch.Steamworks Wiki。招待で起動したときの引数）](https://wiki.facepunch.com/steamworks/SteamApps.CommandLine)
+- [Building better leaderboards（uxdesign.cc）](https://uxdesign.cc/building-better-leaderboards-a5013d19cbd7)
+- [Leaderboard design（Octalysis。Yu-kai Chou。⚠️ 検索の要約だけ）](https://yukaichou.com/gamification-analysis/leaderboard-design-definitive-guide-octalysis/)
+- [Leaderboards: the original and best social feature（Game Developer。⚠️ 検索の要約だけ）](https://www.gamedeveloper.com/design/leaderboards-the-original-and-best-social-feature-)
+- [Time Trials（Stumble Guys）](https://www.stumbleguys.com/news/time-trials)
+- [The Evaluation of Rating Systems in Online Free-for-All Games（arXiv 2008.06787。⚠️ 検索の要約だけ）](https://arxiv.org/abs/2008.06787)
+- [An Elo-like System for Massive Multiplayer Competitions（Elo-MMR。arXiv 2101.00400。⚠️ 検索の要約だけ）](https://arxiv.org/abs/2101.00400)
+- [Learn what makes Apex Legends' Ranked Leagues tick at GDC 2020（GDC。⚠️ 検索の要約だけ）](https://gdconf.com/news/learn-what-makes-apex-legends-ranked-leagues-tick-gdc-2020)
+- [Ranked Series 3 details（Apex Legends。⚠️ 検索の要約だけ）](https://www.ea.com/games/apex-legends/news/ranked-series-3-details)
+- [Add a new score（Unity Leaderboards の文書）](https://docs.unity.com/en-us/leaderboards/tutorials/unity-sdk/add-new-score)
+- [Get a range of scores centered around the player（Unity Leaderboards の文書。自分の周りの順位）](https://docs.unity.com/ugs/en-us/manual/leaderboards/manual/get-range-score-player-centered)
+- [ILeaderboardsService（Unity Leaderboards の API）](https://docs.unity3d.com/Packages/com.unity.services.leaderboards@2.2/api/Unity.Services.Leaderboards.ILeaderboardsService.html)
 
 ## 8. 確認の手順
 
@@ -2326,6 +2413,32 @@ flowchart TD
    QUICK MATCH の人が入ってこないか。
 8. ネットワークが切れている・Lobby が有効でないときに、一覧と QUICK MATCH が理由を出して止まり、ONLINE MATCH の参加コードは今までどおり
    使えるか。
+
+### 8.25 ランキングとランク戦（T10-25）
+
+**前もって（1 回だけ。ホストの PC で）**: ランキングの表を Unity のサーバーに置く。置くまでは「このランキングはまだ準備中です」と出る（ほかは
+今までどおり遊べる）。
+
+1. `git pull` の後、Unity でプロジェクトを開く（Leaderboards のパッケージが自動で入る）。
+2. メニューの **Services > Deployment**（または Window > Deployment）を開く。環境（Environment）は、ゲームが使う **production** を選ぶ。
+3. 一覧の `ranked.lb` と `time_attack_〜.lb`（合わせて 16 個）にチェックを付けて **Deploy Selected**。全部の横が「Up to date」になれば終わり。
+4. メニューの **Airerage > ランキングのサービス（Leaderboards）を確かめる** で「OK: ランキングの表 16 個がすべて読めました」と出るか（値は送らない）。
+
+**ランキング（1 人で確かめられる）**
+
+5. SINGLE → TIME ATTACK でどれかのステージをクリアすると、結果に「ランキング ○ 位 / ○ 人」が出るか。クリアしてから出るまで気になる長さでないか。
+6. NETWORK → RANKING（表彰台の絵）で、そのステージに自分の行が出るか。前に出した自己ベストのあるほかのステージも、開くと自動で載るか。
+7. 決定で「上位 10 人」と「自分の周り」が切り替わるか。← → でタブ、R ／ Y で読み直し、Esc ／ B で戻れるか。カーソルを速く動かしても引っかからないか。
+8. LAN のケーブルを抜く（Wi-Fi を切る）と、理由の文が出て、タイムアタックはそのまま遊べるか。つなぎ直して RANKING を開くと、その間の記録が載るか。
+9. 友達の記録が並んだとき、名前・時間・差が読めるか。
+
+**ランク戦（2 台以上。同じ版）**
+
+10. 待機所の MODE を 2 回進めて RANKED にすると、札に段位の紋章とレートが出て、ITEM と RULES の項目が消えるか。5 人目がいると進めない案内が出るか。
+11. 1 試合して、結果の札の右に増減、下に自分のレートの数え上げが出るか。どの PC でも同じ数か。上がる・下がる量の感じはどうか。
+12. REMATCH の後、待機所・次の結果に新しいレートが使われているか。RANKING の RANKED のタブに 2 人とも載るか。
+13. 試合の途中で 1 人がゲームを閉じると、その人は次に開いたときに下がり、残った人は試合を最後まで続けられるか。2 人の試合なら残った人が勝ちになるか。
+14. 段位の紋章の見た目・段位の名前・シーズンの長さ（3 か月）はこれでよいか。
 
 ### 8.26 友だちの招待（T10-26）
 

@@ -17,6 +17,9 @@ namespace Airerage.Runtime.Profile
 
         /// <summary>日替わりのミッションを達成した（ポイントつき。L-4）。</summary>
         Mission,
+
+        /// <summary>結果の画面を出さずに決まったランク戦のレート（O-3。Level がレート、Points が増減、Name が理由）。</summary>
+        Rank,
     }
 
     /// <summary>達成・レベルアップ・報酬の知らせ 1 つ（RewardToastHud が出す）。</summary>

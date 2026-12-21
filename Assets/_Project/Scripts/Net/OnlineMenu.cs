@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Social;
 using Airerage.Runtime.UI;
@@ -137,6 +138,7 @@ namespace Airerage.Net
         private int _pasteFrames;
         private int _splitIndex;
         private bool _shownTeamMode;
+        private bool _shownRanked;
         private bool _shownHost;
         private bool _shownSpectator;
         private bool _shownLate;
@@ -341,7 +343,19 @@ namespace Airerage.Net
             {
                 if (Session != null && Session.IsHost)
                 {
-                    Session.TeamMode = !Session.TeamMode;
+                    // SOLO → TEAM → RANKED → SOLO（ランク戦は O-3。docs/23 6.25）。
+                    if (Session.Ranked)
+                    {
+                        Session.Ranked = false;
+                    }
+                    else if (Session.TeamMode)
+                    {
+                        Session.Ranked = true;
+                    }
+                    else
+                    {
+                        Session.TeamMode = true;
+                    }
                 }
             });
             _split.Clicked.AddListener(() =>
@@ -1098,6 +1112,9 @@ namespace Airerage.Net
         private void ShowWaitingOptions(OnlineSession session)
         {
             bool team = session.TeamMode;
+            // ランク戦はいつも STANDARD・アイテムなし・時間の制限ありなので、その項目は出さない（O-3）。
+            bool ranked = session.Ranked;
+            _shownRanked = ranked;
             bool waiting = session.Phase == LobbyPhase.Waiting && !session.LocalLate;
             bool spectator = session.LocalSpectator;
             _shownLate = session.LocalLate;
@@ -1110,7 +1127,7 @@ namespace Airerage.Net
             _ready.gameObject.SetActive(waiting && !spectator);
             // アイテムのルール（docs/20_item_plan.md）: モードはだれでも見える（決めるのはホスト）。プリアイテムなら初期アイテム数と
             // 初期アイテム選択、アイテムドロップならドロップ頻度とドロップアイテム選択。
-            _itemMode.gameObject.SetActive(waiting);
+            _itemMode.gameObject.SetActive(waiting && !ranked);
             _itemCount.gameObject.SetActive(waiting && itemMode == Airerage.Core.Items.ItemMode.PreItem);
             _itemPick.gameObject.SetActive(waiting && itemMode == Airerage.Core.Items.ItemMode.PreItem && !spectator);
             _dropRate.gameObject.SetActive(waiting && itemMode == Airerage.Core.Items.ItemMode.ItemDrop);
@@ -1119,9 +1136,9 @@ namespace Airerage.Net
             _mode.gameObject.SetActive(waiting && session.IsHost);
             _split.gameObject.SetActive(waiting && session.IsHost && team);
             _shuffle.gameObject.SetActive(waiting && session.IsHost && team);
-            _timeLimit.gameObject.SetActive(waiting && session.IsHost);
+            _timeLimit.gameObject.SetActive(waiting && session.IsHost && !ranked);
             // 試合のルール（docs/23 6.5）: だれでも見える（決めるのはホスト）。
-            _rules.gameObject.SetActive(waiting);
+            _rules.gameObject.SetActive(waiting && !ranked);
             _copyCode.gameObject.SetActive(session.JoinCode.Length > 0);
             // 招待の文（参加コードの部屋だけ。ホストでなくても、ほかの友だちを誘える。docs/23 T10-26）。
             _copyInvite?.gameObject.SetActive(session.JoinCode.Length > 0);
@@ -1260,7 +1277,7 @@ namespace Airerage.Net
             bool late = session.LocalLate;
             bool waiting = session.Phase == LobbyPhase.Waiting && !late;
             bool running = session.MatchRunning;
-            if (teamMode != _shownTeamMode || session.IsHost != _shownHost || session.LocalSpectator != _shownSpectator
+            if (teamMode != _shownTeamMode || session.Ranked != _shownRanked || session.IsHost != _shownHost || session.LocalSpectator != _shownSpectator
                 || session.Phase != _shownPhase || late != _shownLate || session.Items.Mode != _shownItemMode)
             {
                 ShowWaitingOptions(session);
@@ -1381,7 +1398,7 @@ namespace Airerage.Net
                 _ready.SetSub(ReadySubEnglish, ReadySubJapanese);
             }
             _team.SetLabel(session.LocalSpectator ? "MY TEAM: -" : $"MY TEAM: {Airerage.Runtime.Presentation.TeamColors.NameOf(session.LocalTeam)}");
-            _mode.SetLabel(teamMode ? "MODE: TEAM" : "MODE: SOLO");
+            _mode.SetLabel(session.Ranked ? "MODE: RANKED" : teamMode ? "MODE: TEAM" : "MODE: SOLO");
             List<int[]> patterns = Airerage.Core.Match.TeamRules.SizePatterns(players);
             if (patterns.Count == 0)
             {
@@ -1541,7 +1558,9 @@ namespace Airerage.Net
             if (reason != null)
             {
                 problem = true;
-                return reason.StartsWith("SOLO")
+                return reason.StartsWith("RANKED")
+                    ? Loc.T(reason, $"ランク戦は {OnlineSession.MaxFreeForAllPlayers} 人までです。だれかを観戦に移してください")
+                    : reason.StartsWith("SOLO")
                     ? Loc.T(reason, $"個人戦は {OnlineSession.MaxFreeForAllPlayers} 人までです。MODE でチーム対戦にしてください")
                     : Loc.T(reason, "2 つ以上のチームに分かれてください");
             }
@@ -1553,6 +1572,11 @@ namespace Airerage.Net
             if (session.LocalSpectator)
             {
                 return Loc.T("YOU ARE SPECTATING. SELECT A TEAM (OR PLAYERS) TO PLAY", "観戦中です。チーム（または PLAYERS）を選ぶと参加できます");
+            }
+            if (session.Ranked)
+            {
+                return Loc.T("RANKED: YOUR RATING CHANGES WITH YOUR PLACE. LEAVING MID-MATCH COUNTS AS A LOSS",
+                    "ランク戦: 順位でレートが動きます（STANDARD・アイテムなし）。途中で抜けると最下位の扱いです");
             }
             return teamMode && session.IsHost
                 ? Loc.T("WHEN EVERYONE IS READY, CHARACTER SELECT STARTS.  SELECT A PLAYER TO MOVE THEM",
@@ -1570,6 +1594,7 @@ namespace Airerage.Net
             _slotNames[p].text = SlotLabel(slot, p);
             _slotNames[p].color = Color.white;
             ApplyCard(p, slot.Card, compact);
+            ApplyRank(p, slot, session.Ranked && slot.Plays && !compact);
             PlaceMarks(p, p == session.HostSlot, p == session.LocalPlayer, compact);
             string state;
             bool bright;
@@ -1612,11 +1637,15 @@ namespace Airerage.Net
         // プレイヤーの札（L-2。docs/23 6.27）の部品: 札の模様と称号の文字。シーンを作り直さずに済むように、始めに札ごとに作る。
         private CardPatternGraphic[] _slotPatterns = new CardPatternGraphic[0];
         private Text[] _slotTitles = new Text[0];
+        private RawImage[] _slotEmblems = new RawImage[0];
+        private Text[] _slotRatings = new Text[0];
 
         private void CreateCardParts()
         {
             _slotPatterns = new CardPatternGraphic[OnlineSession.MaxPlayers];
             _slotTitles = new Text[OnlineSession.MaxPlayers];
+            _slotEmblems = new RawImage[OnlineSession.MaxPlayers];
+            _slotRatings = new Text[OnlineSession.MaxPlayers];
             for (int p = 0; p < OnlineSession.MaxPlayers; p++)
             {
                 var plate = (RectTransform)_slotPlates[p].transform;
@@ -1653,7 +1682,61 @@ namespace Airerage.Net
                 title.text = string.Empty;
                 titleObject.SetActive(false);
                 _slotTitles[p] = title;
+
+                // ランク戦（O-3）の段位の紋章とレート（状態の文字の左）。
+                var emblemObject = new GameObject("RankEmblem", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+                var emblemRect = (RectTransform)emblemObject.transform;
+                emblemRect.SetParent(plate, false);
+                emblemRect.anchorMin = emblemRect.anchorMax = new Vector2(0f, 0.5f);
+                emblemRect.pivot = new Vector2(0.5f, 0.5f);
+                emblemRect.anchoredPosition = new Vector2(452f, 0f);
+                emblemRect.sizeDelta = new Vector2(56f, 56f);
+                var emblem = emblemObject.GetComponent<RawImage>();
+                emblem.raycastTarget = false;
+                emblemObject.SetActive(false);
+                _slotEmblems[p] = emblem;
+                var ratingObject = new GameObject("RankRating", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+                var ratingRect = (RectTransform)ratingObject.transform;
+                ratingRect.SetParent(plate, false);
+                ratingRect.anchorMin = ratingRect.anchorMax = ratingRect.pivot = new Vector2(0f, 0.5f);
+                ratingRect.anchoredPosition = new Vector2(486f, 0f);
+                ratingRect.sizeDelta = new Vector2(80f, 30f);
+                var rating = ratingObject.GetComponent<Text>();
+                rating.fontSize = 20;
+                rating.fontStyle = FontStyle.Bold;
+                rating.alignment = TextAnchor.MiddleLeft;
+                rating.horizontalOverflow = HorizontalWrapMode.Overflow;
+                rating.verticalOverflow = VerticalWrapMode.Overflow;
+                rating.raycastTarget = false;
+                GameFonts.Use(rating);
+                rating.text = string.Empty;
+                ratingObject.SetActive(false);
+                _slotRatings[p] = rating;
             }
+        }
+
+        // 札 p に、ランク戦の段位の紋章とレートを出す（名前の欄を狭くする）。
+        private void ApplyRank(int p, LobbySlot slot, bool shown)
+        {
+            if (p >= _slotEmblems.Length)
+            {
+                return;
+            }
+            if (_slotEmblems[p].gameObject.activeSelf != shown)
+            {
+                _slotEmblems[p].gameObject.SetActive(shown);
+                _slotRatings[p].gameObject.SetActive(shown);
+            }
+            if (!shown)
+            {
+                return;
+            }
+            Airerage.Core.Match.RankStep step = slot.Rank.Step;
+            _slotEmblems[p].texture = RankEmblems.Texture(step);
+            _slotRatings[p].text = slot.Rank.RatingOrInitial.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            _slotRatings[p].color = Color.Lerp(RankEmblems.ColorOf(step.Tier), Color.white, 0.35f);
+            var name = (RectTransform)_slotNames[p].transform;
+            name.sizeDelta = new Vector2(Mathf.Min(name.sizeDelta.x, 284f), name.sizeDelta.y);
         }
 
         /// <summary>札の模様の 1 単位のピクセル（待機所の札）。</summary>

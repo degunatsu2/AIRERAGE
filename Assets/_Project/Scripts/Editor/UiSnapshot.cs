@@ -279,6 +279,111 @@ namespace Airerage.Editor
             }
         }
 
+        // ランキングの画面の見本の表（通信しない）。
+        private sealed class SnapshotRanking : Airerage.Runtime.Profile.OnlineRanking
+        {
+            public readonly Dictionary<string, Airerage.Runtime.Profile.RankingView> Views = new Dictionary<string, Airerage.Runtime.Profile.RankingView>();
+
+            public override System.Threading.Tasks.Task<Airerage.Runtime.Profile.RankingView> Load(string board, Airerage.Runtime.Profile.ProfileStore store, bool force)
+                => System.Threading.Tasks.Task.FromResult(Cached(board));
+
+            public override Airerage.Runtime.Profile.RankingView Cached(string board)
+                => Views.TryGetValue(board, out Airerage.Runtime.Profile.RankingView view) ? view : null;
+
+            public override System.Threading.Tasks.Task SyncTimes(Airerage.Runtime.Profile.ProfileStore store) => System.Threading.Tasks.Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// ネットワークのランキング（docs/23 T10-25）: タイムアタックの表（自分が上位の外・自分の周り・つながらない）と、RANKED のタブ（シーズンの表・
+        /// 段位の一覧）。表の中身は見本。
+        /// </summary>
+        public static void CaptureRanking()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "airerage-ranking-snapshot-" + Guid.NewGuid().ToString("N"));
+            GameObject owner = null;
+            try
+            {
+                MenuScreens screens = OpenMenu();
+                owner = new GameObject("SnapshotRanking");
+                var ranking = owner.AddComponent<SnapshotRanking>();
+                var store = new Airerage.Runtime.Profile.ProfileStore(folder);
+                CharacterRoster roster = SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig());
+                string[] names = { "MIKA", "とりにく大臣", "Rocket_Jumper", "SORA", "みどりのたぬき", "WIREWIREWIRE", "7", "コハク", "Grapple King", "ONIGIRI", "YUKI", "DEGU", "FRIEND" };
+                Airerage.Runtime.Profile.RankingRow Row(string board, int rank)
+                {
+                    bool time = Airerage.Runtime.Profile.RankingBoards.IsTimeBoard(board);
+                    return new Airerage.Runtime.Profile.RankingRow
+                    {
+                        Rank = rank, Name = rank == 24 ? "DEGU" : names[rank % names.Length], IsMe = rank == 24, Character = roster.Get(rank % roster.Count).name,
+                        Score = time ? 2875 + rank * 47 + rank * rank : 1830 - rank * 34, Matches = 60 - rank, Wins = Math.Max(1, 34 - rank),
+                    };
+                }
+
+                store.Update(profile =>
+                {
+                    foreach ((string stage, int ticks) in new[] { ("Stage_Athletic", 4579), ("Stage_CityDay", 6120), ("Stage_Kitchen", 7432) })
+                    {
+                        profile.RecordTimeAttack(new Airerage.Runtime.Profile.TimeAttackRecord { Stage = stage, Character = roster.Get(1).name, Ticks = ticks });
+                    }
+                    profile.Ranked = new Airerage.Runtime.Profile.RankedRecord
+                    {
+                        Season = 1, Rating = 1014, Matches = 36, Wins = 11, Best = 1088, LastSeason = 0,
+                    };
+                });
+                foreach (string board in new[] { "time_attack_athletic", Airerage.Runtime.Profile.RankingBoards.Ranked })
+                {
+                    ranking.Views[board] = new Airerage.Runtime.Profile.RankingView
+                    {
+                        Board = board, Total = 57, Top = Enumerable.Range(1, 10).Select(r => Row(board, r)).ToList(),
+                        Around = Enumerable.Range(19, 11).Select(r => Row(board, r)).ToList(), Own = Row(board, 24), Above = Row(board, 23),
+                    };
+                }
+                ranking.Views["time_attack_cityday"] = new Airerage.Runtime.Profile.RankingView
+                {
+                    Board = "time_attack_cityday", Problem = Airerage.Runtime.Profile.RankingProblem.Offline,
+                };
+
+                RankingScreen screen = screens.Ranking;
+                ShowOnly(screens, screen.transform);
+                screen.Store = store;
+                screen.Ranking = ranking;
+                void Shoot(string name)
+                {
+                    foreach (RankingRowView row in screen.GetComponentsInChildren<RankingRowView>(true))
+                    {
+                        row.Settle();
+                    }
+                    CaptureAll(screens, name);
+                }
+
+                screen.Show();
+                Shoot("Ranking_Time");
+                screen.Rows[0].Button.onClick.Invoke();
+                if (!screen.ShowingAround)
+                {
+                    screen.Rows[0].Clicked.Invoke();
+                }
+                Shoot("Ranking_Time_Around");
+                screen.Rows[1].Button.Select();
+                Shoot("Ranking_Time_Offline");
+                screen.SwitchTab(RankingScreen.RankedTab);
+                Shoot("Ranking_Ranked");
+                screen.Rows[1].Button.Select();
+                Shoot("Ranking_Tiers");
+            }
+            finally
+            {
+                if (owner != null)
+                {
+                    Object.DestroyImmediate(owner);
+                }
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+        }
+
         /// <summary>
         /// 自分の戦績（docs/23 T10-15）: 一時的なプロフィールに、遊び方とキャラクターの違う試合を入れて、OVERVIEW・CHARACTERS・HISTORY の
         /// タブを撮る（行の並び・右の見出しと説明・横棒）。ACHIEVEMENTS と CARD（T10-27）も撮る。

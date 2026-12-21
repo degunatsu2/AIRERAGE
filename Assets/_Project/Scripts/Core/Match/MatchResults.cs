@@ -37,8 +37,33 @@ namespace Airerage.Core.Match
             return order;
         }
 
-        /// <summary>a が b より上の順位か。</summary>
-        private static bool Before(IReadOnlyList<CharacterState> states, int a, int b, int winner, MatchRules rules)
+        /// <summary>
+        /// ランク戦（O-3）の順位（キャラクターの番号ごと。1 から）。Rank の並びに、途中で抜けた人（CombatState.HasLeft）はいちばん下、
+        /// 確定コイン・撃破・撃破されたの数がすべて同じ人どうしは同じ順位（アディショナルタイムの勝者は除く）、を足したもの。
+        /// </summary>
+        public static int[] Places(IReadOnlyList<CharacterState> states, int winner = -1, MatchRules rules = null)
+        {
+            var stayed = new List<int>();
+            var left = new List<int>();
+            foreach (int index in Rank(states, winner, rules))
+            {
+                (states[index].Combat.HasLeft ? left : stayed).Add(index);
+            }
+            var places = new int[states.Count];
+            for (int i = 0; i < stayed.Count; i++)
+            {
+                bool tied = i > 0 && !Before(states, stayed[i - 1], stayed[i], winner, rules, breakByIndex: false);
+                places[stayed[i]] = tied ? places[stayed[i - 1]] : i + 1;
+            }
+            foreach (int index in left)
+            {
+                places[index] = stayed.Count + 1;
+            }
+            return places;
+        }
+
+        /// <summary>a が b より上の順位か。すべて同じなら、番号の小さいほう（breakByIndex でなければ、どちらも上ではない）。</summary>
+        private static bool Before(IReadOnlyList<CharacterState> states, int a, int b, int winner, MatchRules rules, bool breakByIndex = true)
         {
             bool aWins = winner >= 0 && TeamRules.Allies(states, a, winner);
             bool bWins = winner >= 0 && TeamRules.Allies(states, b, winner);
@@ -73,7 +98,7 @@ namespace Airerage.Core.Match
             {
                 return sa.Combat.Falls < sb.Combat.Falls;
             }
-            return a < b;
+            return breakByIndex && a < b;
         }
     }
 }

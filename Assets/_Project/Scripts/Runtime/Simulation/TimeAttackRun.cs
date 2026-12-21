@@ -49,6 +49,12 @@ namespace Airerage.Runtime.Simulation
         public bool Saved { get; private set; }
         public bool NewRecord { get; private set; }
 
+        /// <summary>
+        /// ネットワークのランキング（T10-25）に送って読んだ、このステージの表（ランナーがクリアを保存した後に入れる。表示が終わったかを見る。
+        /// ランキングを使わないシーンでは null）。試合には関わらない。
+        /// </summary>
+        public System.Threading.Tasks.Task<RankingView> Ranking { get; set; }
+
         /// <summary>区切り index の時間（まだなら -1）。</summary>
         public int SplitAt(int index) => index >= 0 && index < _splits.Length ? _splits[index] : -1;
 

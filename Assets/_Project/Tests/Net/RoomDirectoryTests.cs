@@ -111,7 +111,14 @@ namespace Airerage.Net.Tests
             Assert.That(read.ItemMode, Is.EqualTo(1));
             Assert.That(read.CreatedTicks, Is.EqualTo(created.Ticks));
             Assert.That(read.SameContent(room), Is.True, "中身が同じなのに違うとみなす");
+            Assert.That(read.Ranked, Is.False);
             Assert.That(data.Count, Is.LessThanOrEqualTo(20), "一覧のサービスの部屋のデータは 20 個まで");
+
+            // ランク戦の部屋（O-3。docs/23 6.25）。
+            RoomListing ranked = new RoomListing(string.Empty, "MIKA", "AB12CD", Version, 3, false, RoomStage.Waiting, 0, 0, 0, ranked: true);
+            Assert.That(RoomListingCodec.TryRead("lobby2", "MIKA", created, RoomListingCodec.ToData(ranked), out RoomListing readRanked), Is.True);
+            Assert.That(readRanked.Ranked, Is.True, "ランク戦の印が一覧に載らない");
+            Assert.That(readRanked.SameContent(room), Is.False);
         }
 
         [Test]

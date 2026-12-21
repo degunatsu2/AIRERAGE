@@ -130,8 +130,17 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(online.WaitingMessage, Does.Contain(Loc.T("WAITING FOR PLAYERS", "プレイヤーを待っています")), "参加者が 1 人なのに進めそうな案内");
                 bot.LocalTeam = 1;
                 yield return WaitFor(() => !host.Roster[1].Spectator && host.Roster[1].Team == 1, 10f, "観戦から見出しのチームに戻れない");
+                // MODE は SOLO → TEAM → RANKED → SOLO。ランク戦（O-3。docs/23 6.25）の間は、アイテムとルールの項目を出さず、どちらも決まった物にする。
                 online.ModeButton.Button.onClick.Invoke();
-                yield return WaitFor(() => !bot.TeamMode, 10f, "個人戦に戻らない");
+                yield return WaitFor(() => bot.Ranked && !bot.TeamMode, 10f, "TEAM の次がランク戦にならない");
+                yield return null;
+                yield return null;
+                Assert.That(online.ModeButton.LabelText.text, Is.EqualTo("MODE: RANKED"));
+                Assert.That(online.ItemModeButton.gameObject.activeSelf, Is.False, "ランク戦でアイテムを選べる");
+                Assert.That(host.Items.Mode, Is.EqualTo(Airerage.Core.Items.ItemMode.Default), "ランク戦にアイテムが出る");
+                Assert.That(host.Roster[0].Rank.Known, Is.True, "自分のレートがロビーにない");
+                online.ModeButton.Button.onClick.Invoke();
+                yield return WaitFor(() => !bot.TeamMode && !bot.Ranked, 10f, "個人戦に戻らない");
                 yield return null;
                 Assert.That(online.ModeButton.LabelText.text, Is.EqualTo("MODE: SOLO"), "個人戦の MODE の名前が SOLO でない");
 

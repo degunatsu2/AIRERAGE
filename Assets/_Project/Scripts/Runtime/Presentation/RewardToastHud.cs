@@ -206,6 +206,13 @@ namespace Airerage.Runtime.Presentation
         {
             Vector2 c = icon.center;
             Matrix4x4 baseMatrix = GUI.matrix;
+            if (notice.Kind == RewardNoticeKind.Rank)
+            {
+                // ランク戦（O-3）: 段位の紋章。
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.DrawTexture(new Rect(c.x - 46f, c.y - 46f, 92f, 92f), RankEmblems.Texture(Airerage.Core.Match.RatingRules.StepOf(notice.Level)));
+                return;
+            }
             if (notice.Kind == RewardNoticeKind.Achievement)
             {
                 float spin = Mathf.Lerp(-90f, 0f, 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.6f), 3f));
@@ -245,6 +252,8 @@ namespace Airerage.Runtime.Presentation
                     return japanese ? "熟練度の報酬" : "MASTERY REWARD";
                 case RewardNoticeKind.Mission:
                     return japanese ? "ミッション達成" : "MISSION COMPLETE";
+                case RewardNoticeKind.Rank:
+                    return japanese ? "ランク戦" : "RANKED MATCH";
                 default:
                     return string.IsNullOrEmpty(notice.Key)
                         ? japanese ? "実績を達成" : "ACHIEVEMENTS UNLOCKED"
@@ -264,6 +273,8 @@ namespace Airerage.Runtime.Presentation
                 }
                 case RewardNoticeKind.MasteryReward:
                     return ProfileRewards.RewardText(notice.Reward, japanese);
+                case RewardNoticeKind.Rank:
+                    return $"{RankEmblems.NameOf(Airerage.Core.Match.RatingRules.StepOf(notice.Level), japanese)}  {notice.Level} RP ({RankedResultPanel.Signed(notice.Points)})";
                 default:
                     return japanese && !string.IsNullOrEmpty(notice.NameJa) ? notice.NameJa : notice.NameEn;
             }
@@ -287,6 +298,8 @@ namespace Airerage.Runtime.Presentation
                     return japanese ? $"熟練度レベル {notice.Level} の報酬" : $"MASTERY LV {notice.Level} REWARD";
                 case RewardNoticeKind.Mission:
                     return japanese ? $"+{notice.Points:N0} P  NETWORK → MISSIONS & SHOP で交換" : $"+{notice.Points:N0} P  SPEND IN NETWORK > MISSIONS & SHOP";
+                case RewardNoticeKind.Rank:
+                    return japanese ? notice.NameJa : notice.NameEn;
                 default:
                     if (string.IsNullOrEmpty(notice.Key))
                     {
@@ -324,6 +337,8 @@ namespace Airerage.Runtime.Presentation
                     return Violet;
                 case RewardNoticeKind.Mission:
                     return Mint;
+                case RewardNoticeKind.Rank:
+                    return Cyan;
                 default:
                     return Gold;
             }

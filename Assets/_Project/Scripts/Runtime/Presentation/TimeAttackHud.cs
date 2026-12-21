@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Airerage.Core.Economy;
 using Airerage.Core.Match;
@@ -20,7 +21,7 @@ namespace Airerage.Runtime.Presentation
     /// - 残りが少なくなったら（初めは 5 枚以下）、残りのコインへ画面の端の誘導表示（EdgeGuideLayer。最後の 1 枚は光らせる）。
     ///   取り残しを探し回る時間を減らす（Polytrack・トラックマニアの「すぐやり直せる」と同じく、記録に関係ない待ち時間を削る考え）。
     /// - カウントダウンの間は、下の真ん中に「Backspace ／ 一時停止の RETRY でやり直す」。
-    /// - 結果: クリアの時間、NEW RECORD!（自己ベストの更新）か自己ベストとの差、区切りごとの時間と差。ボタンは結果の画面（ResultsMenu）の
+    /// - 結果: ネットワークのランキングの順位と、すぐ上の順位までの差（T10-25。TimeAttackRun.Ranking）。クリアの時間、NEW RECORD!（自己ベストの更新）か自己ベストとの差、区切りごとの時間と差。ボタンは結果の画面（ResultsMenu）の
     ///   RETRY・CHARACTER SELECT・MAIN MENU。
     /// </summary>
     public sealed class TimeAttackHud : MonoBehaviour
@@ -57,6 +58,10 @@ namespace Airerage.Runtime.Presentation
         private GUIStyle _resultTimeStyle;
         private GUIStyle _rowStyle;
         private GUIStyle _rowRightStyle;
+        private GUIStyle _rankStyle;
+        private GUIStyle _rankRightStyle;
+        private string _rankingGap = string.Empty;
+        private int _rankingRank;
 
         /// <summary>札の集めた数（「12 / 40」。テスト用）。</summary>
         public string CoinsText { get; private set; } = string.Empty;
@@ -72,6 +77,9 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>結果の見出し（「NEW RECORD!」か自己ベストとの差。結果を出していなければ空。テスト用）。</summary>
         public string ResultHeadline { get; private set; } = string.Empty;
+
+        /// <summary>結果のランキングの行（「RANKING #5 / 23」。結果を出していないか、ランキングを使わなければ空。テスト用）。</summary>
+        public string RankingText { get; private set; } = string.Empty;
 
         /// <summary>結果を出しているか（テスト用）。</summary>
         public bool ShowingResult { get; private set; }
@@ -105,7 +113,7 @@ namespace Airerage.Runtime.Presentation
             TimeAttackRun run = Run;
             if (run == null || _feed.Rules == null || !_feed.Rules.IsTimeAttack)
             {
-                CoinsText = BestText = SplitText = ResultHeadline = string.Empty;
+                CoinsText = BestText = SplitText = ResultHeadline = RankingText = string.Empty;
                 ShowingResult = false;
                 return;
             }
@@ -142,6 +150,7 @@ namespace Airerage.Runtime.Presentation
             }
             ShowingResult = run.Cleared && _matchHud != null && _matchHud.ShowingResults;
             ResultHeadline = !ShowingResult ? string.Empty : Headline(run);
+            RankingText = !ShowingResult ? string.Empty : RankingLine(run, out _rankingGap, out _rankingRank);
             UpdateGuides(run);
         }
 
@@ -180,6 +189,38 @@ namespace Airerage.Runtime.Presentation
                 return $"BEST  {TimeAttackRecord.Format(run.Best.Ticks)}  ({TimeAttackRecord.FormatDelta(run.ClearTicks - run.Best.Ticks)})";
             }
             return string.Empty;
+        }
+
+        // ランキングの行（送っている間・順位・できなかった理由）。gap はすぐ上の順位までの差、rank は順位（出せなければ 0）。
+        private static string RankingLine(TimeAttackRun run, out string gap, out int rank)
+        {
+            gap = string.Empty;
+            rank = 0;
+            if (run.Ranking == null)
+            {
+                return string.Empty;
+            }
+            if (!run.Ranking.IsCompleted)
+            {
+                return Loc.T("RANKING ...", "ランキングに送っています……");
+            }
+            if (run.Ranking.Status != System.Threading.Tasks.TaskStatus.RanToCompletion)
+            {
+                // Load は例外を投げない約束なので、ここに来るのは不具合（理由はログに出る）。
+                return Loc.T("Could not load the ranking", "ランキングを読めませんでした");
+            }
+            RankingView view = run.Ranking.Result;
+            if (!view.Succeeded)
+            {
+                return view.ProblemText;
+            }
+            if (view.Own == null)
+            {
+                return string.Empty;
+            }
+            gap = view.GapText();
+            rank = view.Own.Rank;
+            return Loc.T($"RANKING  #{view.Own.Rank} / {Math.Max(view.Total, view.Own.Rank)}", $"ランキング  {view.Own.Rank} 位 / {Math.Max(view.Total, view.Own.Rank)} 人");
         }
 
         private void Play(SoundId id)
@@ -275,7 +316,7 @@ namespace Airerage.Runtime.Presentation
         private void DrawResult(TimeAttackRun run)
         {
             const float width = 640f;
-            const float height = 470f;
+            float height = RankingText.Length > 0 ? 530f : 470f;
             Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
             var rect = new Rect(Screen.width * 0.5f - width * 0.5f, Screen.height * 0.5f - 320f, width, height);
             GUI.color = new Color(0.02f, 0.03f, 0.07f, 0.86f);
@@ -308,7 +349,40 @@ namespace Airerage.Runtime.Presentation
                     GuidePlate.DrawText(new Rect(row.xMax - 196f, row.y, 180f, row.height), TimeAttackRecord.FormatDelta(delta), _rowRightStyle, color);
                 }
             }
+            // ネットワークのランキング: 左に順位（1〜3 位は金・銀・銅）、右にすぐ上の順位までの差（docs/23 6.25）。
+            if (RankingText.Length > 0)
+            {
+                var row = new Rect(rect.x + 30f, rowY + TimeAttackRecord.SplitCount * 52f + 8f, rect.width - 60f, 48f);
+                Color color = _rankingRank > 0 ? RankColor(_rankingRank) : Even;
+                GUI.color = new Color(color.r, color.g, color.b, 0.16f);
+                GUI.DrawTexture(row, Texture2D.whiteTexture);
+                GUI.color = color;
+                GUI.DrawTexture(new Rect(row.x, row.y, 5f, row.height), Texture2D.whiteTexture);
+                bool hasGap = _rankingGap.Length > 0;
+                GuidePlate.DrawText(new Rect(row.x + 18f, row.y, hasGap ? 320f : row.width - 30f, row.height), RankingText, _rankStyle,
+                    _rankingRank > 0 ? Color.white : Even);
+                if (hasGap)
+                {
+                    GuidePlate.DrawText(new Rect(row.xMax - 276f, row.y, 264f, row.height), _rankingGap, _rankRightStyle, color);
+                }
+            }
             GUI.matrix = matrix;
+        }
+
+        /// <summary>順位の色（1 位 金・2 位 銀・3 位 銅・ほかは水色）。</summary>
+        public static Color RankColor(int rank)
+        {
+            switch (rank)
+            {
+                case 1:
+                    return new Color(1f, 0.82f, 0.28f);
+                case 2:
+                    return new Color(0.82f, 0.87f, 0.94f);
+                case 3:
+                    return new Color(0.93f, 0.6f, 0.36f);
+                default:
+                    return Faster;
+            }
         }
 
         private void EnsureStyles()
@@ -324,7 +398,9 @@ namespace Airerage.Runtime.Presentation
             _resultTimeStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 84, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
             _rowStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
             _rowRightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            foreach (GUIStyle style in new[] { _bigStyle, _plateStyle, _rightStyle, _smallStyle, _resultTimeStyle, _rowStyle, _rowRightStyle })
+            _rankStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
+            _rankRightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
+            foreach (GUIStyle style in new[] { _bigStyle, _plateStyle, _rightStyle, _smallStyle, _resultTimeStyle, _rowStyle, _rowRightStyle, _rankStyle, _rankRightStyle })
             {
                 style.normal.textColor = Color.white;
                 style.wordWrap = false;

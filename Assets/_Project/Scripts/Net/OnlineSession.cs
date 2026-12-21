@@ -510,7 +510,7 @@ namespace Airerage.Net
         /// </summary>
         public LobbyItems Items
         {
-            get => IsHost ? _items : _clientItems;
+            get => IsHost ? (_ranked ? LobbyItems.Default : _items) : _clientItems;
             set
             {
                 if (!IsHost)
@@ -535,7 +535,7 @@ namespace Airerage.Net
         /// </summary>
         public LobbyRules Rules
         {
-            get => IsHost ? _rules : _clientRules;
+            get => IsHost ? (_ranked ? LobbyRules.Standard : _rules) : _clientRules;
             set
             {
                 if (!IsHost)
@@ -639,6 +639,11 @@ namespace Airerage.Net
                     return;
                 }
                 _teamMode = value;
+                if (value)
+                {
+                    // チーム対戦とランク戦は同時にならない（O-3）。
+                    _ranked = false;
+                }
                 for (int p = 0; p < MaxPlayers; p++)
                 {
                     _lobbyTeams[p] = 0;
@@ -904,10 +909,10 @@ namespace Airerage.Net
         /// 待機所から進めない理由（なければ null。参加する人が 2 人に足りないときは null）: 個人戦で MaxFreeForAllPlayers 人より多い、
         /// チーム対戦でチームが 2 つに満たない（全員が同じチーム。D-78）。観戦の人は数えない。
         /// </summary>
-        public string WaitingProblem => WaitingProblemOf(Roster, TeamMode);
+        public string WaitingProblem => WaitingProblemOf(Roster, TeamMode, Ranked);
 
-        /// <summary>WaitingProblem の決まり（顔ぶれ roster と、チーム対戦か）。</summary>
-        public static string WaitingProblemOf(IReadOnlyList<LobbySlot> roster, bool teamMode)
+        /// <summary>WaitingProblem の決まり（顔ぶれ roster と、チーム対戦か・ランク戦か）。</summary>
+        public static string WaitingProblemOf(IReadOnlyList<LobbySlot> roster, bool teamMode, bool ranked = false)
         {
             int players = 0;
             uint teams = 0;
@@ -934,6 +939,10 @@ namespace Airerage.Net
             }
             if (!teamMode && players > MaxFreeForAllPlayers)
             {
+                if (ranked)
+                {
+                    return $"RANKED IS UP TO {MaxFreeForAllPlayers} PLAYERS. MOVE SOMEONE TO SPECTATORS";
+                }
                 // 待機所の MODE の札の名前（SOLO ／ TEAM）に合わせる（2026-11-09）。
                 return $"SOLO IS UP TO {MaxFreeForAllPlayers} PLAYERS. SWITCH MODE TO TEAM";
             }
@@ -1038,7 +1047,8 @@ namespace Airerage.Net
                     slots[p] = new LobbySlot(connected, name, connected ? _lobbyCharacters[p] : 0,
                         connected && _lobbyReady[p], connected && _teamMode && !spectator ? _lobbyTeams[p] : (byte)0, spectator,
                         connected && _lobbyLate[p], connected && (p == _hostSlot ? _localItemSelecting : _lobbyItemSelecting[p]),
-                        !connected ? PlayerCard.None : p == _hostSlot ? _localCard : _lobbyCards[p]);
+                        !connected ? PlayerCard.None : p == _hostSlot ? _localCard : _lobbyCards[p],
+                        !connected ? default : p == _hostSlot ? _localRank : _lobbyRanks[p]);
                 }
                 return slots;
             }
@@ -1313,6 +1323,9 @@ namespace Airerage.Net
             _spectator = null;
             _confirmedLog.Clear();
             PlayerCount = 0;
+            RankedMatch = false;
+            RankedResult = null;
+            PlayerRanks = Array.Empty<RankInfo>();
             _previous = new CharacterState[0];
             Status = IsHost ? PlayersLabel() : Loc.T($"Joined as player {LocalPlayer + 1}", $"プレイヤー {LocalPlayer + 1} として参加中");
         }
@@ -1404,6 +1417,7 @@ namespace Airerage.Net
             var peers = (int[])_playerPeer.Clone();
             var names = (string[])_lobbyNames.Clone();
             var cards = (PlayerCard[])_lobbyCards.Clone();
+            var ranks = (RankInfo[])_lobbyRanks.Clone();
             var characters = (int[])_lobbyCharacters.Clone();
             var palettes = (int[])_lobbyPalettes.Clone();
             var pools = (ulong[])_lobbyStagePools.Clone();
@@ -1424,6 +1438,7 @@ namespace Airerage.Net
                 _playerPeer[next] = filled ? peers[from] : -1;
                 _lobbyNames[next] = filled ? names[from] : string.Empty;
                 _lobbyCards[next] = filled ? cards[from] : PlayerCard.None;
+                _lobbyRanks[next] = filled ? ranks[from] : default;
                 _lobbyCharacters[next] = filled ? characters[from] : 0;
                 _lobbyPalettes[next] = filled ? palettes[from] : 0;
                 _lobbyStagePools[next] = filled ? pools[from] : ulong.MaxValue;
@@ -1486,7 +1501,7 @@ namespace Airerage.Net
             {
                 return;
             }
-            byte[] message = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning, _items, _rules);
+            byte[] message = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning, Items, Rules, _ranked);
             for (int p = 0; p < MaxPlayers; p++)
             {
                 if (_playerPeer[p] >= 0 && (!matchRunning || _lobbyLate[p]))
@@ -1535,7 +1550,7 @@ namespace Airerage.Net
             }
             // 待っていた人へ、待つ印を外した待機所の様子を、開始のメッセージより先に送る（試合中の人へはロビーのメッセージを送らない。
             // 受けると試合を抜けるので）。
-            byte[] lobby = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning: false, items: _items, matchRules: _rules);
+            byte[] lobby = NetMessages.Lobby(Roster, _phase, _stageCursor, _teamMode, _hostSlot, matchRunning: false, items: Items, matchRules: Rules, ranked: _ranked);
             foreach (int peer in joining)
             {
                 _link.Send(peer, lobby, reliable: true);
@@ -1547,9 +1562,9 @@ namespace Airerage.Net
         {
             rules = (rules ?? MatchRules.FreePlay()).Clone();
             // アイテムのルールは待機所でホストが決めたもの（docs/20_item_plan.md）。
-            _items.ApplyTo(rules);
+            Items.ApplyTo(rules);
             // 試合のルール（カスタムルール・ステージの危険。docs/23 6.5）も待機所でホストが決めたもの（STANDARD なら何もしない）。
-            _rules.ApplyTo(rules);
+            Rules.ApplyTo(rules);
             rules.Validate().ThrowIfInvalid();
             int match = (MatchNumber + 1) & 0xFF;
             // ホストも送ったものと同じ JSON から作った値を使う（全員が同じ値になり、試合中にアセットを編集しても影響しない）。
@@ -1607,10 +1622,19 @@ namespace Airerage.Net
             {
                 palettes[p] = ClampPalette(p == _hostSlot ? _localPalette : _lobbyPalettes[p]);
             }
+            // ランク戦のレート（O-3。レートと試合の数。試合の後に、全員が同じ計算をする）。
+            var ratings = new int[_ranked ? count : 0];
+            var rated = new int[ratings.Length];
+            for (int p = 0; p < ratings.Length; p++)
+            {
+                RankInfo rank = p == _hostSlot ? _localRank : _lobbyRanks[p];
+                ratings[p] = rank.RatingOrInitial;
+                rated[p] = rank.Matches;
+            }
             string json = JsonUtility.ToJson(new StartSettings
             {
                 Characters = configs, Picks = picks, CharacterIds = ids, Match = rules, Names = names, Stage = stage, Teams = teams, Items = items,
-                Cards = cards, Palettes = palettes,
+                Cards = cards, Palettes = palettes, Ranked = _ranked, Ratings = ratings, RatedMatches = rated,
             });
             byte[] start = NetMessages.Start(count, match, json);
             for (int p = 0; p < MaxPlayers; p++)
@@ -1702,6 +1726,8 @@ namespace Airerage.Net
             {
                 // 何も届かなくなった人を外し、戻れる人の期限を延ばす（A-12）。
                 UpdateHostRejoin(Math.Max(0f, deltaTime));
+                // ランク戦の順位を決める（届いた知らせで人を外す前に。O-3）。
+                UpdateRanked();
             }
             if (State == SessionState.Running && _rejoin == RejoinPhase.None)
             {
@@ -2092,6 +2118,7 @@ namespace Airerage.Net
             PlayerNames = names;
             PlayerCards = CardsOf(settings, playerCount);
             PlayerPalettes = PalettesOf(settings, playerCount);
+            BeginRanked(settings, playerCount);
             PlayerCharacters = (int[])settings.CharacterIds.Clone();
             MatchNumber = match;
             // 前の試合の再戦の投票とピンを残さない（docs/23 T10-21）。
@@ -2170,6 +2197,10 @@ namespace Airerage.Net
                 ApplyMatchNotice(notice);
             }
             _pendingLeaves.Clear();
+            if (RankedMatch)
+            {
+                RankedBegan?.Invoke();
+            }
         }
 
         // 開始の設定から試合のワールドを作る（全員が同じ順にキャラクターを足す。切断から戻る人も同じに作り直す。A-12）。
@@ -2313,6 +2344,7 @@ namespace Airerage.Net
                     _playerPeer[player] = e.Peer;
                     _lobbyNames[player] = string.Empty;
                     _lobbyCards[player] = PlayerCard.None;
+                    _lobbyRanks[player] = default;
                     _lobbyCharacters[player] = 0;
                     _lobbyPalettes[player] = 0;
                     _lobbyStagePools[player] = ulong.MaxValue;
@@ -2370,6 +2402,7 @@ namespace Airerage.Net
                             _versionOk[p] = false;
                             _lobbyNames[p] = string.Empty;
                             _lobbyCards[p] = PlayerCard.None;
+                            _lobbyRanks[p] = default;
                             _lobbyCharacters[p] = 0;
                             _lobbyPalettes[p] = 0;
                             _lobbyStagePools[p] = ulong.MaxValue;
@@ -2408,6 +2441,7 @@ namespace Airerage.Net
                             if (!goesOn && (State == SessionState.Running || State == SessionState.Loading))
                             {
                                 // 1 人だけになったか、外せなかったら、試合を終える（残りの人も止まったままにしないよう、接続を切る）。
+                                DecideRankedAlone();
                                 State = SessionState.Ended;
                                 Status = Loc.T($"Player {p + 1} disconnected", $"プレイヤー {p + 1} の接続が切れました");
                                 DisconnectAll();
@@ -2539,6 +2573,14 @@ namespace Airerage.Net
                             _lobbyCards[carder] = card;
                             BroadcastLobby();
                         }
+                    }
+                    break;
+
+                case NetKind.Rank:
+                    int ranker = PlayerOfPeer(e.Peer);
+                    if (ranker >= 0 && _versionOk[ranker])
+                    {
+                        HandleRank(ranker, e.Data);
                     }
                     break;
 
@@ -2700,6 +2742,10 @@ namespace Airerage.Net
                             {
                                 _link.Send(0, NetMessages.Card(_localCard), reliable: true);
                             }
+                            if (_localRank.Known)
+                            {
+                                _link.Send(0, NetMessages.Rank(_localRank), reliable: true);
+                            }
                             if (_localCharacter != 0 || _localPalette != 0)
                             {
                                 _link.Send(0, NetMessages.Pick(_localCharacter, _localPalette), reliable: true);
@@ -2717,7 +2763,8 @@ namespace Airerage.Net
                             break;
                         case NetKind.Lobby:
                             LobbySlot[] roster = NetMessages.ReadLobby(e.Data, out LobbyPhase phase, out int stage, out bool teamMode, out int hostSlot,
-                                out bool matchRunning, out LobbyItems lobbyItems, out LobbyRules lobbyRules);
+                                out bool matchRunning, out LobbyItems lobbyItems, out LobbyRules lobbyRules, out bool lobbyRanked);
+                            _clientRanked = lobbyRanked;
                             _clientItems = lobbyItems;
                             _clientRules = lobbyRules;
                             _clientHostSlot = hostSlot;
@@ -2726,7 +2773,8 @@ namespace Airerage.Net
                             for (int p = 0; p < MaxPlayers && p < roster.Length; p++)
                             {
                                 _clientRoster[p] = new LobbySlot(roster[p].Connected, SanitizeName(roster[p].Name), roster[p].Character,
-                                    roster[p].Ready, roster[p].Team, roster[p].Spectator, roster[p].Late, roster[p].ItemSelecting, roster[p].Card);
+                                    roster[p].Ready, roster[p].Team, roster[p].Spectator, roster[p].Late, roster[p].ItemSelecting, roster[p].Card,
+                                    roster[p].Rank);
                             }
                             _clientTeamMode = teamMode;
                             _clientPhase = phase;
@@ -2741,6 +2789,9 @@ namespace Airerage.Net
                                 // ホストが試合の後にロビーへ戻した（ロビーのメッセージはロビーでしか送られない）。
                                 EnterLobby();
                             }
+                            break;
+                        case NetKind.RankResult:
+                            HandleRankResult(e.Data);
                             break;
                         case NetKind.Refused:
                             if (NetMessages.ReadRefused(e.Data, out string refusedBy) == RefuseReason.VersionMismatch)
@@ -3128,6 +3179,11 @@ namespace Airerage.Net
 
             /// <summary>プレイヤーごとの衣装の色違い（CharacterPalettes の番号。見た目だけ。なければ いつもの色。docs/23 T10-28b）。</summary>
             public int[] Palettes;
+
+            /// <summary>ランク戦か（O-3）と、プレイヤーごとの試合の前のレート・このシーズンの試合の数（ランク戦でなければ空）。</summary>
+            public bool Ranked;
+            public int[] Ratings;
+            public int[] RatedMatches;
         }
 
         // 開始の設定の、プレイヤーごとの色違い（見た目だけなので、範囲の外は いつもの色として読む）。

@@ -671,6 +671,10 @@ namespace Airerage.Editor
             MissionShopScreen shop = MissionShopUiBuilder.Create(canvas.transform,
                 SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
             SandboxWireSceneBuilder.SetReference(screens, "_shop", shop);
+            // ネットワークのランキング（docs/23 T10-25。NETWORK の下の RANKING）。
+            RankingScreen ranking = RankingUiBuilder.Create(canvas.transform,
+                SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()), LoadOrCreateStages());
+            SandboxWireSceneBuilder.SetReference(screens, "_ranking", ranking);
             // サウンドテスト（docs/23 T10-29。オプションの GENERAL の SOUND TEST）。
             SoundTestScreen soundTest = SoundTestUiBuilder.Create(canvas.transform,
                 MusicAssets.LoadOrCreateCue(MusicAssets.TitleMusicPath, MusicAssets.TitleCuePath, 1f),
@@ -759,6 +763,9 @@ namespace Airerage.Editor
                 "同じ版の公開の部屋を一覧で見る（人数・個人戦かチーム対戦か・ルール・アイテム）。自分で公開の部屋を立てることもできる。"),
             new SubMenuEntry(SubMenuScreen.OnlineMatch, "ONLINE MATCH", MenuIcon.Shape.Signal, "JOIN CODE / LAN", "参加コード・LAN",
                 "Online with a join code, or on your LAN. Up to 8 players.", "参加コードかLANで、最大8人で対戦する。"),
+            new SubMenuEntry(SubMenuScreen.Ranking, "RANKING", MenuIcon.Shape.Podium, "TIMES / RANKED", "記録・段位",
+                "World rankings: fastest TIME ATTACK clears for each stage, and this season's ranked standings.",
+                "みんなの記録。ステージごとのタイムアタックの速い順と、今のシーズンのランク戦の順位。"),
             new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, "SEND / RECEIVE", "送る・受け取る",
                 "Send a replay to friends with a share code, or receive theirs. Received replays go to the INBOX tab of REPLAYS.",
                 "共有コードでリプレイを友だちに送る・受け取る。受け取ったリプレイは REPLAYS の INBOX に入る。"),
@@ -1082,6 +1089,8 @@ namespace Airerage.Editor
             var connection = new GameObject("OnlineConnection").AddComponent<Airerage.Net.OnlineConnection>();
             SandboxWireSceneBuilder.SetReference(connection, "_roster",
                 SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
+            // ネットワークのランキング（タイムアタックの結果・RANKING の画面・ランク戦が使う。docs/23 T10-25）。
+            new GameObject("RankingService").AddComponent<Airerage.Net.RankingService>();
             Save(scene, AppScenePath);
         }
 

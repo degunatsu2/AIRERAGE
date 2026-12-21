@@ -156,6 +156,37 @@ namespace Airerage.Core.Tests.Match
         }
 
         [Test]
+        public void Places_ShareAPlaceForFullTies_AndPutLeaversLast()
+        {
+            // ランク戦の順位（O-3。docs/23 6.25）: 0 番と 3 番は確定コイン・撃破・撃破されたがすべて同じ → 同じ 2 位、次の人は 4 位。
+            var states = new CharacterState[5];
+            states[0].Coins.Banked = 20;
+            states[1].Coins.Banked = 50;
+            states[2].Coins.Banked = 5;
+            states[3].Coins.Banked = 20;
+            // いちばん多く確定していても、途中で抜けた人はいちばん下。
+            states[4].Coins.Banked = 90;
+            states[4].Combat.HasLeft = true;
+            Assert.That(MatchResults.Places(states), Is.EqualTo(new[] { 2, 1, 4, 2, 5 }));
+
+            // 撃破の数が違えば同じ順位にしない。
+            states[3].Combat.Knockouts = 1;
+            Assert.That(MatchResults.Places(states), Is.EqualTo(new[] { 3, 1, 4, 2, 5 }));
+
+            // 2 人抜けたら、どちらも残った人の次の順位。
+            states[1].Combat.HasLeft = true;
+            Assert.That(MatchResults.Places(states), Is.EqualTo(new[] { 2, 4, 3, 1, 4 }));
+        }
+
+        [Test]
+        public void Places_OvertimeWinnerIsAlone_EvenWhenEverythingElseIsTied()
+        {
+            var states = new CharacterState[3];
+            Assert.That(MatchResults.Places(states), Is.EqualTo(new[] { 1, 1, 1 }), "何も差がなければ全員 1 位（引き分け）");
+            Assert.That(MatchResults.Places(states, winner: 2), Is.EqualTo(new[] { 2, 2, 1 }), "アディショナルタイムの勝者が 1 人だけ上にならない");
+        }
+
+        [Test]
         public void InvalidRules_AreRejected()
         {
             Assert.Throws<InvalidTuningException>(() => new SimWorld(TestArenas.Ground(), null, null, new MatchRules { DurationTicks = -1 }));

@@ -135,6 +135,18 @@ namespace Airerage.Net
         /// Hello の後と、プロフィールで変えたときに送る。見た目だけで、シミュレーションには入らない。知らない番号は「なし」として読む。
         /// </summary>
         Card = 29,
+
+        /// <summary>
+        /// クライアント → ホスト: 自分のランク戦のレートと、このシーズンの試合の数（それぞれ 2 バイト。O-3。docs/23 6.25）。ホストは待機所の
+        /// 様子と試合の開始のメッセージで全員へ配る。
+        /// </summary>
+        Rank = 30,
+
+        /// <summary>
+        /// ホスト → 全員: ランク戦の結果（試合の番号、レートを動かすか、プレイヤーごとの順位。O-3）。全員の入力が確定した最後の状態から、ホストが
+        /// 1 回だけ決めて送る。増減は、全員が試合の始めのレートから同じ計算をする（RatingRules.Deltas）。
+        /// </summary>
+        RankResult = 31,
     }
 
     /// <summary>戻れない理由（RejoinDenied。A-12）。</summary>
@@ -325,10 +337,14 @@ namespace Airerage.Net
         /// <summary>プレイヤーの札（称号と模様。見た目だけ。docs/23 T10-27）。</summary>
         public readonly PlayerCard Card;
 
+        /// <summary>ランク戦のレートと試合の数（O-3。届いていなければ Known が false）。</summary>
+        public readonly RankInfo Rank;
+
         public LobbySlot(bool connected, string name, int character = 0, bool ready = false, byte team = 0, bool spectator = false,
-            bool late = false, bool itemSelecting = false, PlayerCard card = default)
+            bool late = false, bool itemSelecting = false, PlayerCard card = default, RankInfo rank = default)
         {
             Card = card;
+            Rank = rank;
             ItemSelecting = itemSelecting;
             Connected = connected;
             Name = name ?? string.Empty;
@@ -346,7 +362,7 @@ namespace Airerage.Net
         {
             return Connected == other.Connected && Name == other.Name && Character == other.Character && Ready == other.Ready
                 && Team == other.Team && Spectator == other.Spectator && Late == other.Late && ItemSelecting == other.ItemSelecting
-                && Card.Equals(other.Card);
+                && Card.Equals(other.Card) && Rank.Equals(other.Rank);
         }
 
         public override bool Equals(object obj)
@@ -356,7 +372,7 @@ namespace Airerage.Net
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(HashCode.Combine(Connected, Name, Character, Ready, Team, Spectator, Late, ItemSelecting), Card);
+            return HashCode.Combine(HashCode.Combine(Connected, Name, Character, Ready, Team, Spectator, Late, ItemSelecting), Card, Rank);
         }
 
         public override string ToString()
@@ -471,6 +487,50 @@ namespace Airerage.Net
             return new PlayerCard(data[1] | data[2] << 8, data[3]);
         }
 
+        /// <summary>ランク戦のレートと試合の数（O-3）。</summary>
+        public static byte[] Rank(RankInfo rank)
+        {
+            return new[] { (byte)NetKind.Rank, (byte)(rank.Rating & 0xFF), (byte)(rank.Rating >> 8), (byte)(rank.Matches & 0xFF), (byte)(rank.Matches >> 8) };
+        }
+
+        public static RankInfo ReadRank(byte[] data)
+        {
+            Expect(data, NetKind.Rank, 5);
+            return new RankInfo(data[1] | data[2] << 8, data[3] | data[4] << 8);
+        }
+
+        /// <summary>ランク戦の結果（試合の番号、レートを動かすか、プレイヤーごとの順位）。</summary>
+        public static byte[] RankResult(int match, bool valid, IReadOnlyList<int> places)
+        {
+            var data = new byte[4 + places.Count];
+            data[0] = (byte)NetKind.RankResult;
+            data[1] = (byte)match;
+            data[2] = valid ? (byte)1 : (byte)0;
+            data[3] = (byte)places.Count;
+            for (int p = 0; p < places.Count; p++)
+            {
+                data[4 + p] = (byte)Math.Max(1, Math.Min(byte.MaxValue, places[p]));
+            }
+            return data;
+        }
+
+        public static int[] ReadRankResult(byte[] data, out int match, out bool valid)
+        {
+            Expect(data, NetKind.RankResult, 4);
+            match = data[1];
+            valid = data[2] != 0;
+            var places = new int[data[3]];
+            if (data.Length < 4 + places.Length)
+            {
+                throw new FormatException($"ランク戦の結果のメッセージが途中で切れています（{data.Length} バイト）");
+            }
+            for (int p = 0; p < places.Length; p++)
+            {
+                places[p] = data[4 + p];
+            }
+            return places;
+        }
+
         /// <summary>RANDOM で選んでよいステージの番号のビット。</summary>
         public static byte[] StagePool(ulong mask)
         {
@@ -523,12 +583,12 @@ namespace Airerage.Net
         /// <summary>
         /// ロビーの顔ぶれと段階（段階、ホストが選んでいるステージの番号、チーム対戦か、ホストの番号、番号の順に つながっているか・
         /// キャラクターの番号・準備完了か・チームの番号・観戦か・途中から入ったか・アイテムを選んでいるか・札（称号 2 バイト・模様 1 バイト。
-        /// docs/23 T10-27）・プレイヤーネームの UTF-8、
+        /// docs/23 T10-27）・ランク戦のレート（レート 2 バイト・試合の数 2 バイト。O-3）・プレイヤーネームの UTF-8、
         /// アイテムのルール（モード・初期アイテム数・ドロップ頻度・ドロップするアイテムのビット 8 バイト）、最後に試合のルール（プリセットの
         /// 番号と CustomRules の RowCount バイト。docs/23 6.5））。
         /// </summary>
         public static byte[] Lobby(IReadOnlyList<LobbySlot> slots, LobbyPhase phase = LobbyPhase.Waiting, int stage = 0, bool teamMode = false,
-            int hostSlot = 0, bool matchRunning = false, LobbyItems? items = null, LobbyRules? matchRules = null)
+            int hostSlot = 0, bool matchRunning = false, LobbyItems? items = null, LobbyRules? matchRules = null, bool ranked = false)
         {
             LobbyItems rules = items ?? LobbyItems.Default;
             LobbyRules custom = matchRules ?? LobbyRules.Standard;
@@ -539,7 +599,8 @@ namespace Airerage.Net
                 writer.Write((byte)slots.Count);
                 writer.Write((byte)phase);
                 writer.Write((byte)Math.Max(0, Math.Min(byte.MaxValue, stage)));
-                writer.Write(teamMode);
+                // 形式: ビット 0 がチーム対戦、ビット 1 がランク戦（O-3）。
+                writer.Write((byte)((teamMode ? 1 : 0) | (ranked ? 2 : 0)));
                 writer.Write((byte)Math.Max(0, Math.Min(byte.MaxValue, hostSlot)));
                 writer.Write(matchRunning);
                 foreach (LobbySlot slot in slots)
@@ -554,6 +615,8 @@ namespace Airerage.Net
                     writer.Write(slot.ItemSelecting);
                     writer.Write(slot.Card.Title);
                     writer.Write(slot.Card.Pattern);
+                    writer.Write(slot.Rank.Rating);
+                    writer.Write(slot.Rank.Matches);
                     writer.Write((byte)Math.Min(name.Length, byte.MaxValue));
                     writer.Write(name, 0, Math.Min(name.Length, byte.MaxValue));
                 }
@@ -597,14 +660,20 @@ namespace Airerage.Net
         public static LobbySlot[] ReadLobby(byte[] data, out LobbyPhase phase, out int stage, out bool teamMode, out int hostSlot,
             out bool matchRunning, out LobbyItems items)
         {
-            return ReadLobby(data, out phase, out stage, out teamMode, out hostSlot, out matchRunning, out items, out _);
+            return ReadLobby(data, out phase, out stage, out teamMode, out hostSlot, out matchRunning, out items, out _, out _);
         }
 
         public static LobbySlot[] ReadLobby(byte[] data, out LobbyPhase phase, out int stage, out bool teamMode, out int hostSlot,
             out bool matchRunning, out LobbyItems items, out LobbyRules matchRules)
         {
+            return ReadLobby(data, out phase, out stage, out teamMode, out hostSlot, out matchRunning, out items, out matchRules, out _);
+        }
+
+        public static LobbySlot[] ReadLobby(byte[] data, out LobbyPhase phase, out int stage, out bool teamMode, out int hostSlot,
+            out bool matchRunning, out LobbyItems items, out LobbyRules matchRules, out bool ranked)
+        {
             const int header = 7;
-            const int slotHeader = 11;
+            const int slotHeader = 15;
             Expect(data, NetKind.Lobby, header);
             int count = data[1];
             if (data[2] > (byte)LobbyPhase.StageSelect)
@@ -613,7 +682,8 @@ namespace Airerage.Net
             }
             phase = (LobbyPhase)data[2];
             stage = data[3];
-            teamMode = data[4] != 0;
+            teamMode = (data[4] & 1) != 0;
+            ranked = (data[4] & 2) != 0;
             hostSlot = data[5];
             matchRunning = data[6] != 0;
             var slots = new LobbySlot[count];
@@ -637,9 +707,10 @@ namespace Airerage.Net
                 bool itemSelecting = data[offset + 6] != 0;
                 // 札は見た目だけなので、知らない番号は「なし」として読む（PlayerCard が範囲の外を外す）。
                 var card = new PlayerCard(data[offset + 7] | data[offset + 8] << 8, data[offset + 9]);
-                int length = data[offset + 10];
+                var rank = new RankInfo(data[offset + 10] | data[offset + 11] << 8, data[offset + 12] | data[offset + 13] << 8);
+                int length = data[offset + 14];
                 slots[i] = new LobbySlot(connected, Encoding.UTF8.GetString(data, offset + slotHeader, length), character, ready, team, spectator,
-                    late, itemSelecting, card);
+                    late, itemSelecting, card, rank);
                 offset += slotHeader + length;
             }
             const int itemBytes = 11;

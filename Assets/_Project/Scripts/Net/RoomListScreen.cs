@@ -574,13 +574,13 @@ namespace Airerage.Net
         /// <summary>部屋の札の右の短い説明（英語）: 人数・形式・段階。</summary>
         public static string SummaryEnglish(RoomListing room)
         {
-            return $"{room.People}/{RoomListing.Capacity} {(room.TeamMode ? "TEAM" : "SOLO")} {StageEnglish(room.Stage)}";
+            return $"{room.People}/{RoomListing.Capacity} {(room.Ranked ? "RANKED" : room.TeamMode ? "TEAM" : "SOLO")} {StageEnglish(room.Stage)}";
         }
 
         /// <summary>部屋の札の右の短い説明（日本語）。</summary>
         public static string SummaryJapanese(RoomListing room)
         {
-            return $"{room.People}/{RoomListing.Capacity} {(room.TeamMode ? "チーム" : "個人戦")} {StageJapanese(room.Stage)}";
+            return $"{room.People}/{RoomListing.Capacity} {(room.Ranked ? "ランク戦" : room.TeamMode ? "チーム" : "個人戦")} {StageJapanese(room.Stage)}";
         }
 
         /// <summary>選んでいる部屋のくわしいこと（ルール・アイテム・入ったらどうなるか）。</summary>
@@ -591,8 +591,8 @@ namespace Airerage.Net
             string wait = room.Stage == RoomStage.Waiting
                 ? Loc.T("In the waiting room: you can play the next match.", "待機所: 次の試合から遊べます。")
                 : Loc.T("A match is starting or running: you wait in the room until it ends.", "対戦の準備中か対戦中: 今の試合が終わるまで部屋で待ちます。");
-            return Loc.T($"HOST: {room.HostName}\nRULES: {rules}\nITEMS: {items}\nMODE: {(room.TeamMode ? "TEAM (UP TO 8)" : "SOLO (UP TO 4)")}\n{wait}",
-                $"ホスト: {room.HostName}\nルール: {rules}\nアイテム: {items}\n形式: {(room.TeamMode ? "チーム対戦（8人まで）" : "個人戦（4人まで）")}\n{wait}");
+            return Loc.T($"HOST: {room.HostName}\nRULES: {rules}\nITEMS: {items}\nMODE: {(room.Ranked ? "RANKED (UP TO 4)" : room.TeamMode ? "TEAM (UP TO 8)" : "SOLO (UP TO 4)")}\n{wait}",
+                $"ホスト: {room.HostName}\nルール: {rules}\nアイテム: {items}\n形式: {(room.Ranked ? "ランク戦（4人まで）" : room.TeamMode ? "チーム対戦（8人まで）" : "個人戦（4人まで）")}\n{wait}");
         }
 
         private static string StageEnglish(RoomStage stage)

@@ -548,6 +548,12 @@ namespace Airerage.Runtime.Simulation
             {
                 _best = record;
             }
+            // ネットワークのランキング（docs/23 6.25）: 自己ベストを送り、今の順位を結果に出す（終わるのを待たない。できなくても遊べる）。
+            Airerage.Runtime.Profile.OnlineRanking ranking = Airerage.Runtime.Profile.OnlineRanking.Find();
+            if (ranking != null)
+            {
+                _run.Ranking = ranking.Load(Airerage.Runtime.Profile.RankingBoards.TimeBoard(_stageKey), RecordStore, newRecord);
+            }
         }
 
         // 試合の記録（docs/23 T10-9）: ローカルの試合の入力はいつも確定しているので、毎ティックの全員の入力（CPU の入力も）を加える。
