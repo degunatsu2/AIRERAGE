@@ -2489,7 +2489,7 @@ flowchart TD
 
 1. `git pull` の後、Unity でプロジェクトを開く（Leaderboards のパッケージが自動で入る）。
 2. メニューの **Services > Deployment**（または Window > Deployment）を開く。環境（Environment）は、ゲームが使う **production** を選ぶ。
-3. 一覧の `ranked.lb` と `time_attack_〜.lb`（合わせて 16 個）にチェックを付けて **Deploy Selected**。全部の横が「Up to date」になれば終わり。
+3. 一覧の `ranked.lb` と `time_attack_2_〜.lb`（合わせて 16 個。2026-12-22 にコインの配置を変えて表を新しくした。`docs/16` 35 章）にチェックを付けて **Deploy Selected**。全部の横が「Up to date」になれば終わり。
 4. メニューの **Airerage > ランキングのサービス（Leaderboards）を確かめる** で「OK: ランキングの表 16 個がすべて読めました」と出るか（値は送らない）。
 
 **ランキング（1 人で確かめられる）**

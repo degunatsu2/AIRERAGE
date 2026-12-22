@@ -435,6 +435,19 @@ namespace Airerage.Runtime.Tests
             }
         }
 
+        [TestCaseSource(nameof(Stages))]
+        public void Coins_FormLinesToFollow(string stage)
+        {
+            Open(stage);
+            // コインは導線の上に並べる（1 つ拾うと次が 4m 以内に見える。ユーザーの要望、2026-12-22。docs/16 6.32）。昇降台で運ばれながら拾う所などの
+            // 離れたコインは 4 つまで。
+            NVector2[] coins = _coins.Where(c => c.Kind == CoinSpawnKind.Regular).Select(c => c.Position).ToArray();
+            NVector2[] alone = coins.Where((c, i) => !coins.Where((other, j) => j != i && NVector2.Distance(c, other) <= 4f).Any()).ToArray();
+            Assert.That(alone.Length, Is.LessThanOrEqualTo(4), "導線から離れたコイン: " + string.Join(" ", alone));
+            // 赤い 20 枚は導線の山場に置く目標なので、多すぎず少なすぎず。
+            Assert.That(_coins.Count(c => c.Kind == CoinSpawnKind.Regular && c.Value == 20), Is.InRange(6, 14), "赤い 20 枚の数");
+        }
+
         [Test]
         public void Hideouts_HaveMoreCoins()
         {

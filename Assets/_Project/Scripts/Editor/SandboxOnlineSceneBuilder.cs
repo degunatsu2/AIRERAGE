@@ -106,70 +106,8 @@ namespace Airerage.Editor
             ("UpdraftRight", StageZoneKind.Updraft, new Vector2(13.5f, -8f), new Vector2(7f, 20f), Vector2.up, 60f, 13f),
         };
 
-        // コインの出現地点（基本は空中。1 枚はよく通る道に多く、3 枚・20 枚（赤）は取りにくい・危ない場所）【仮】。
-        // 拾われてから CoinSpawnIntervalTicks 後に、同じ地点に出直す（docs/12 3.5）。
-        internal static readonly (Vector2 Position, int Value)[] CoinSpawns =
-        {
-            // 中央のジャンプ台から真上へ（打ち上がると続けて取れる）。
-            (new Vector2(0f, 4f), 1),
-            (new Vector2(0f, 10f), 1),
-            (new Vector2(0f, 13f), 1),
-            // 中央の加速リングの上。
-            (new Vector2(0f, 20f), 1),
-            (new Vector2(0f, 23f), 1),
-            // 左右の島のジャンプ台の上。
-            (new Vector2(-20f, 6f), 1),
-            (new Vector2(-20f, 9f), 1),
-            (new Vector2(20f, 6f), 1),
-            (new Vector2(20f, 9f), 1),
-            // 左右の加速リングを抜けた先（中央へ向かう道）。
-            (new Vector2(-11f, 11.3f), 1),
-            (new Vector2(-7f, 10.5f), 1),
-            (new Vector2(-4f, 9f), 1),
-            (new Vector2(11f, 11.3f), 1),
-            (new Vector2(7f, 10.5f), 1),
-            (new Vector2(4f, 9f), 1),
-            // 中段の足場の上。
-            (new Vector2(-13f, 8.5f), 1),
-            (new Vector2(13f, 8.5f), 1),
-            // 外側の飛び石の上（跳んで渡ると続けて取れる）。
-            (new Vector2(-23.25f, 8.5f), 1),
-            (new Vector2(-27.75f, 12.5f), 1),
-            (new Vector2(-23.25f, 16.5f), 1),
-            (new Vector2(-17.75f, 20.5f), 1),
-            (new Vector2(23.25f, 8.5f), 1),
-            (new Vector2(27.75f, 12.5f), 1),
-            (new Vector2(23.25f, 16.5f), 1),
-            (new Vector2(17.75f, 20.5f), 1),
-            // 3 枚: 最上段の足場の上、島の間の上、左右の島の外側の端。
-            (new Vector2(-7f, 22.5f), 3),
-            (new Vector2(7f, 22.5f), 3),
-            (new Vector2(-13.5f, 3f), 3),
-            (new Vector2(13.5f, 3f), 3),
-            (new Vector2(-27f, 5f), 3),
-            (new Vector2(27f, 5f), 3),
-            // 20 枚（赤。地点の攻防を激しくする。ユーザーの要望）: ステージのいちばん上、上昇気流の下（落ちると危ない）、ステージの外の近く、上の端。
-            (new Vector2(0f, 27f), 20),
-            (new Vector2(-13.5f, -8f), 20),
-            (new Vector2(13.5f, -8f), 20),
-            (new Vector2(-38f, 14f), 20),
-            (new Vector2(38f, 14f), 20),
-            (new Vector2(-14f, 28f), 20),
-            (new Vector2(14f, 28f), 20),
-            // 追加（総量を 2 倍に。ユーザーの要望、2026-10-21）。中央の島の下（ワイヤーでぶら下がって取る隠れ場所。20 枚と 3 枚を固める）。
-            (new Vector2(0f, -4.5f), 20), (new Vector2(-5f, -3.5f), 3), (new Vector2(5f, -3.5f), 3), (new Vector2(-3f, -7f), 1),
-            (new Vector2(3f, -7f), 1), (new Vector2(-9.5f, -3f), 1), (new Vector2(9.5f, -3f), 1),
-            // 左右の島の下（20 枚と 3 枚）、上昇気流の中。
-            (new Vector2(-24f, -2f), 20), (new Vector2(24f, -2f), 20), (new Vector2(-27f, -3.5f), 3), (new Vector2(27f, -3.5f), 3),
-            (new Vector2(-13.5f, -2f), 1), (new Vector2(13.5f, -2f), 1), (new Vector2(-13.5f, -5f), 1), (new Vector2(13.5f, -5f), 1),
-            // 中段の足場の上、最上段の足場の横、飛び石の先の高い所、外側の高い所。
-            (new Vector2(-16f, 8.5f), 1), (new Vector2(16f, 8.5f), 1), (new Vector2(-9f, 22.5f), 1), (new Vector2(9f, 22.5f), 1),
-            (new Vector2(-17.75f, 24f), 3), (new Vector2(17.75f, 24f), 3), (new Vector2(-21f, 22f), 1), (new Vector2(21f, 22f), 1),
-            (new Vector2(-32f, 9f), 3), (new Vector2(32f, 9f), 3), (new Vector2(-33f, 17f), 1), (new Vector2(33f, 17f), 1),
-            (new Vector2(-7f, 31f), 1), (new Vector2(7f, 31f), 1), (new Vector2(-20f, 30f), 1), (new Vector2(20f, 30f), 1),
-            // 20 枚: 外側の上空とステージの端。
-            (new Vector2(-36f, 28f), 20), (new Vector2(36f, 28f), 20), (new Vector2(-47f, 20f), 20), (new Vector2(47f, 20f), 20),
-        };
+        // コインの出現地点（tools/coins の導線の台本から作る。docs/16 6.32）。拾われてから CoinSpawnIntervalTicks 後に、同じ地点に出直す（docs/12 3.5）。
+        internal static readonly (Vector2 Position, int Value)[] CoinSpawns = StageCoins.Athletic;
 
         // 100 枚のコインの候補の地点（残り 1 分に、試合ごとの種で選んだ1つに出る。どこも遠いか危ない）【仮】。
         internal static readonly Vector2[] JackpotSpots =

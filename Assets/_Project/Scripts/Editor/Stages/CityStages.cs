@@ -129,40 +129,7 @@ namespace Airerage.Editor.Stages
                     new ZoneSpec("BuildingWindWest", StageZoneKind.Gust, new Vector2(0f, 21f), new Vector2(68f, 10f), Vector2.left, 36f, 13f).Every(10f, 3.5f, 0f),
                     new ZoneSpec("BuildingWindEast", StageZoneKind.Gust, new Vector2(0f, 21f), new Vector2(68f, 10f), Vector2.right, 36f, 13f).Every(10f, 3.5f, 5f),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 広場のジャンプ台の上と、加速リングの上。
-                    (new Vector2(0f, 4.5f), 1), (new Vector2(0f, 9.5f), 1), (new Vector2(0f, 13f), 1),
-                    (new Vector2(0f, 20.5f), 1), (new Vector2(0f, 23.5f), 1),
-                    // オフィスの動く歩道から広場へ跳ぶ道と、広場からオフィスへ跳ぶ道。
-                    (new Vector2(-15f, 6.7f), 1), (new Vector2(-12f, 7.3f), 1), (new Vector2(15f, 6.7f), 1), (new Vector2(12f, 7.3f), 1),
-                    (new Vector2(-12f, 3f), 1), (new Vector2(12f, 3f), 1),
-                    // 渡り廊下の上、ダクトで飛ぶ道、塔のジャンプ台の上、ヘリポートの上。
-                    (new Vector2(-17.5f, 14f), 1), (new Vector2(17.5f, 14f), 1),
-                    (new Vector2(-30f, 10f), 1), (new Vector2(-32.2f, 13.6f), 1), (new Vector2(30f, 10f), 1), (new Vector2(32.2f, 13.6f), 1),
-                    (new Vector2(-39f, 19f), 1), (new Vector2(39f, 19f), 1),
-                    (new Vector2(-28f, 23.5f), 1), (new Vector2(28f, 23.5f), 1),
-                    // 3 枚: クレーンの上、ビル風の中、塔の上空。
-                    (new Vector2(0f, 30f), 3), (new Vector2(-22f, 17f), 3), (new Vector2(22f, 17f), 3),
-                    (new Vector2(-41f, 24f), 3), (new Vector2(41f, 24f), 3),
-                    // くりぬいた中の床の上。
-                    (new Vector2(-5f, -8f), 1), (new Vector2(5f, -8f), 1),
-                    // 20 枚: 広い谷のくりぬいた中の入り口（左は下向きの風の中）、狭い谷（助からない）、いちばん上、ステージの端。
-                    (new Vector2(-11.5f, -6.5f), 20), (new Vector2(11.5f, -6.5f), 20), (new Vector2(-32f, -5f), 20), (new Vector2(32f, -5f), 20),
-                    (new Vector2(0f, 37f), 20), (new Vector2(-46f, 27f), 20), (new Vector2(46f, 27f), 20),
-                    // 追加（総量を 2 倍に。ユーザーの要望、2026-10-21）。くりぬいた中（隠れ家にしやすい所。20 枚 2 つと 3 枚 2 つを固めて、取り合いを激しくする）。
-                    (new Vector2(-7.5f, -6f), 20), (new Vector2(7.5f, -6f), 20), (new Vector2(-3f, -5.5f), 3), (new Vector2(3f, -5.5f), 3),
-                    (new Vector2(-2.5f, -9f), 1), (new Vector2(2.5f, -9f), 1),
-                    // 広い谷の中（左は下向きの風、右は上昇気流）と底の近く。
-                    (new Vector2(-13.5f, -3f), 1), (new Vector2(13.5f, -3f), 1), (new Vector2(-15.5f, -15f), 20), (new Vector2(15.5f, -15f), 20),
-                    // オフィスの上、渡り廊下の上、広場の上、塔の間の上、ヘリポートの先、クレーンの横、塔の屋上の階段室の上。
-                    (new Vector2(-23.5f, 8f), 3), (new Vector2(23.5f, 8f), 3), (new Vector2(-25f, 10f), 1), (new Vector2(25f, 10f), 1),
-                    (new Vector2(-20f, 17f), 1), (new Vector2(20f, 17f), 1), (new Vector2(-5f, 18f), 1), (new Vector2(5f, 18f), 1),
-                    (new Vector2(-35f, 20f), 3), (new Vector2(35f, 20f), 3), (new Vector2(-17f, 26f), 1), (new Vector2(17f, 26f), 1),
-                    (new Vector2(-10f, 30f), 3), (new Vector2(10f, 30f), 3), (new Vector2(-44f, 19f), 1), (new Vector2(44f, 19f), 1),
-                    // 20 枚: 塔の外の上空、いちばん上。
-                    (new Vector2(-50f, 10f), 20), (new Vector2(50f, 10f), 20), (new Vector2(0f, 44f), 20),
-                },
+                Coins = StageCoins.CityDay,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 41f), new Vector2(-46f, 33f), new Vector2(46f, 33f), new Vector2(-13.5f, -12f), new Vector2(13.5f, -12f),
@@ -253,40 +220,7 @@ namespace Airerage.Editor.Stages
                     new ZoneSpec("NeonOfficeWallWest", StageZoneKind.Bumper, new Vector2(-17.4f, -2f), new Vector2(1f, 3f), Vector2.up, 20f),
                     new ZoneSpec("NeonOfficeWallEast", StageZoneKind.Bumper, new Vector2(17.4f, -2f), new Vector2(1f, 3f), Vector2.up, 20f),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 通風口の上（噴き上げに乗ると続けて取れる）。
-                    (new Vector2(-11.25f, 4f), 1), (new Vector2(-11.25f, 9f), 1), (new Vector2(-11.25f, 13f), 1),
-                    (new Vector2(11.25f, 4f), 1), (new Vector2(11.25f, 9f), 1), (new Vector2(11.25f, 13f), 1),
-                    // オフィスのジャンプ台の上。
-                    (new Vector2(-26f, 9f), 1), (new Vector2(-26f, 14f), 1), (new Vector2(26f, 9f), 1), (new Vector2(26f, 14f), 1),
-                    // 広場と、トランポリンの上。
-                    (new Vector2(-4f, 3f), 1), (new Vector2(4f, 3f), 1), (new Vector2(0f, 16f), 1), (new Vector2(0f, 19.5f), 1),
-                    // 塔の加速リングの先、渡り廊下の上、バルコニーの上。
-                    (new Vector2(-27f, 17.5f), 1), (new Vector2(27f, 17.5f), 1), (new Vector2(-18f, 14f), 1), (new Vector2(18f, 14f), 1),
-                    (new Vector2(-33.8f, 9.5f), 1), (new Vector2(33.8f, 9.5f), 1),
-                    // 3 枚: 縦長の看板の上、クレーンの上、塔の屋上。
-                    (new Vector2(-23f, 23f), 3), (new Vector2(23f, 23f), 3), (new Vector2(0f, 30f), 3),
-                    (new Vector2(-41f, 18.5f), 3), (new Vector2(41f, 18.5f), 3),
-                    // 20 枚: 通風口の底、狭い谷の底、いちばん上、ステージの端。
-                    (new Vector2(-11.25f, -12f), 20), (new Vector2(11.25f, -12f), 20), (new Vector2(-32f, -12f), 20), (new Vector2(32f, -12f), 20),
-                    (new Vector2(0f, 38f), 20), (new Vector2(-46f, 25f), 20), (new Vector2(46f, 25f), 20),
-                    // くりぬいた中の床の上。
-                    (new Vector2(-5f, -8f), 1), (new Vector2(5f, -8f), 1),
-                    // 追加（総量を 2 倍に。ユーザーの要望、2026-10-21）。くりぬいた中（隠れ家にしやすい所。20 枚 2 つと 3 枚 2 つを固めて、取り合いを激しくする）。
-                    (new Vector2(-7.5f, -6f), 20), (new Vector2(7.5f, -6f), 20), (new Vector2(-3f, -5.5f), 3), (new Vector2(3f, -5.5f), 3),
-                    (new Vector2(-2.5f, -9f), 1), (new Vector2(2.5f, -9f), 1),
-                    // 通風口の谷の中と、オフィスの上。
-                    (new Vector2(-16f, -8f), 20), (new Vector2(16f, -8f), 20), (new Vector2(-16f, 4f), 1), (new Vector2(16f, 4f), 1),
-                    (new Vector2(-24f, 6.5f), 3), (new Vector2(24f, 6.5f), 3),
-                    // 渡り廊下の上、トランポリンの上、塔の間の上、クレーンの横、塔の屋上の階段室の上。
-                    (new Vector2(-20f, 17f), 1), (new Vector2(20f, 17f), 1), (new Vector2(-5f, 22f), 1), (new Vector2(5f, 22f), 1),
-                    (new Vector2(0f, 24f), 1), (new Vector2(-35f, 20f), 3), (new Vector2(35f, 20f), 3), (new Vector2(-17f, 26f), 1),
-                    (new Vector2(17f, 26f), 1), (new Vector2(-10f, 30f), 3), (new Vector2(10f, 30f), 3), (new Vector2(-44f, 19f), 1),
-                    (new Vector2(44f, 19f), 1),
-                    // 20 枚: 塔の外の上空、いちばん上。
-                    (new Vector2(-50f, 10f), 20), (new Vector2(50f, 10f), 20), (new Vector2(0f, 45f), 20),
-                },
+                Coins = StageCoins.CityNight,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 42f), new Vector2(-46f, 31f), new Vector2(46f, 31f), new Vector2(-13.5f, -18f), new Vector2(13.5f, -18f),

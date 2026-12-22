@@ -119,39 +119,7 @@ namespace Airerage.Editor.Stages
                     new ZoneSpec("CoilGunEast", StageZoneKind.CoilGun, new Vector2(34f, 18f), new Vector2(3.8f, 2.6f), new Vector2(-1f, 0.2f), CoilGunPower)
                         .Styled(StageZoneView.ZoneLook.Coil),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // モジュールのジャンプ台の上。
-                    (new Vector2(-24f, 10f), 1), (new Vector2(-24f, 16f), 1), (new Vector2(24f, 10f), 1), (new Vector2(24f, 16f), 1),
-                    // コアの上と、リングで飛ぶ道。
-                    (new Vector2(-4f, 3f), 1), (new Vector2(4f, 3f), 1), (new Vector2(0f, 5f), 1), (new Vector2(-6f, 12f), 1), (new Vector2(6f, 12f), 1),
-                    // トラスの上、ドッキングポートの上。
-                    (new Vector2(-8f, 24.5f), 1), (new Vector2(8f, 24.5f), 1), (new Vector2(-40f, 16f), 1), (new Vector2(40f, 16f), 1),
-                    // マスドライバーで飛ぶ道、端のゲートの近く。
-                    (new Vector2(-16f, 6.5f), 1), (new Vector2(16f, 6.5f), 1),
-                    (new Vector2(-41f, 6f), 1), (new Vector2(41f, 6f), 1),
-                    // 宇宙船の中（無重力で漂いながら取る）。
-                    (new Vector2(-33f, 26f), 1), (new Vector2(-25f, 29f), 1), (new Vector2(33f, 26f), 1), (new Vector2(25f, 29f), 1),
-                    // 3 枚: 宇宙船の中の真ん中、トラスの上の高い所、モジュールの間の下（取ったら下の動くゲートでトラスの上へ戻る）。
-                    (new Vector2(-29f, 27.5f), 3), (new Vector2(29f, 27.5f), 3), (new Vector2(-14f, 26f), 3), (new Vector2(14f, 26f), 3),
-                    (new Vector2(-13f, -8f), 3), (new Vector2(13f, -8f), 3),
-                    // 20 枚: 外側のモジュールの外の下（落ちたら助からない）、いちばん上、ステージの端の高い所。
-                    (new Vector2(-36f, -6f), 20), (new Vector2(36f, -6f), 20), (new Vector2(0f, 44f), 20), (new Vector2(-46f, 30f), 20), (new Vector2(46f, 30f), 20),
-                    // 追加（総量を 2 倍に。ユーザーの要望、2026-10-21）。宇宙船の中（無重力の隠れ家。20 枚と 3 枚を固める）。
-                    (new Vector2(-33f, 29.5f), 20), (new Vector2(33f, 29.5f), 20), (new Vector2(-25f, 25.5f), 3), (new Vector2(25f, 25.5f), 3),
-                    (new Vector2(-29f, 30.5f), 1), (new Vector2(29f, 30.5f), 1),
-                    // コアの下（20 枚と 3 枚。取ったら下の動くゲートでトラスの上へ戻る）、モジュールの下。
-                    (new Vector2(0f, -7f), 20), (new Vector2(-5f, -6.5f), 3), (new Vector2(5f, -6.5f), 3), (new Vector2(-3f, -9f), 1),
-                    (new Vector2(3f, -9f), 1), (new Vector2(-24f, -1f), 3), (new Vector2(24f, -1f), 3), (new Vector2(-20f, -3f), 1),
-                    (new Vector2(20f, -3f), 1),
-                    // ドッキングポートの下と外、トラスの上、コアのリングの上、軌道のリングの先、マスドライバーで飛ぶ道、高い所。
-                    (new Vector2(-36f, 8f), 1), (new Vector2(36f, 8f), 1), (new Vector2(-46f, 12f), 1), (new Vector2(46f, 12f), 1),
-                    (new Vector2(-3f, 25f), 1), (new Vector2(3f, 25f), 1), (new Vector2(-3f, 15f), 1), (new Vector2(3f, 15f), 1),
-                    (new Vector2(-30f, 19f), 1), (new Vector2(30f, 19f), 1), (new Vector2(-12f, 8f), 1), (new Vector2(12f, 8f), 1),
-                    (new Vector2(-16f, 34f), 1), (new Vector2(16f, 34f), 1), (new Vector2(-6f, 38f), 1), (new Vector2(6f, 38f), 1),
-                    // 20 枚: ステージの端の上空。
-                    (new Vector2(-50f, 20f), 20), (new Vector2(50f, 20f), 20),
-                },
+                Coins = StageCoins.SpaceStation,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 46f), new Vector2(-46f, 40f), new Vector2(46f, 40f), new Vector2(-36f, -8f), new Vector2(36f, -8f),

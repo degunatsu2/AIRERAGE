@@ -133,36 +133,7 @@ namespace Airerage.Editor.Stages
                     TrapSpec.BeachBall("SeaLionBall", new Vector2(SeaLionX, SeaLionRockTop + AquariumAnimals.NoseHeight), SeaLionZ, new Vector2(27.5f, 45.5f), Floor, 0.6f,
                         13f, 6f, 3f, 1.6f, 1.2f, 1.3f),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // クラゲの水槽の中（潜る）。
-                    (new Vector2(-41.5f, -6.5f), 20), (new Vector2(-30.5f, -6.5f), 20), (new Vector2(-38f, -2.5f), 1), (new Vector2(-34f, -2.5f), 1),
-                    // 床と水中トンネルの中。
-                    (new Vector2(-48.6f, 3.2f), 3), (new Vector2(-25f, 1.5f), 1), (new Vector2(-21.5f, 1.5f), 1), (new Vector2(-14f, 1.5f), 1),
-                    (new Vector2(-7f, 1.5f), 1), (new Vector2(-3.6f, 1.5f), 3), (new Vector2(3.6f, 1.5f), 3), (new Vector2(7f, 1.5f), 1),
-                    (new Vector2(14f, 1.5f), 1), (new Vector2(-10.5f, 5.5f), 3), (new Vector2(10.5f, 5.5f), 3), (new Vector2(19.5f, 1.5f), 1),
-                    // 屋外の氷。
-                    (new Vector2(25.5f, 1.5f), 1), (new Vector2(29.5f, 1.5f), 1), (new Vector2(34f, 1.5f), 1), (new Vector2(37.4f, 2.6f), 3),
-                    (new Vector2(44f, 1.5f), 1), (new Vector2(48.5f, 5.2f), 3), (new Vector2(44f, 8f), 3),
-                    // 見学の橋と左の端。
-                    (new Vector2(-40.5f, 10.9f), 1), (new Vector2(-31.5f, 10.9f), 1), (new Vector2(-45.5f, 14f), 3), (new Vector2(-26.5f, 14f), 3),
-                    (new Vector2(-52f, 15f), 3),
-                    // ロフト。
-                    (new Vector2(-45.5f, 22.9f), 1), (new Vector2(-38.5f, 22.9f), 1), (new Vector2(-50f, 27f), 20), (new Vector2(-24f, 24f), 3),
-                    // 給餌のデッキ。
-                    (new Vector2(-15f, 22f), 1), (new Vector2(-8f, 22f), 1), (new Vector2(8f, 22f), 1), (new Vector2(15f, 22f), 1),
-                    (new Vector2(-4f, 24.6f), 3), (new Vector2(4f, 24.6f), 3),
-                    // 大水槽の左右。
-                    (new Vector2(-21.5f, 14f), 3), (new Vector2(21.5f, 14f), 3), (new Vector2(-22f, 6f), 1), (new Vector2(22f, 6f), 1),
-                    // 高い所。
-                    (new Vector2(-30f, 35f), 20), (new Vector2(30f, 34f), 20), (new Vector2(-12f, 34f), 3), (new Vector2(12f, 34f), 3),
-                    (new Vector2(-20f, 41f), 20), (new Vector2(20f, 41f), 20), (new Vector2(0f, 32.2f), 3), (new Vector2(0f, 43.5f), 20),
-                    (new Vector2(-50f, 38f), 20), (new Vector2(44f, 34f), 20), (new Vector2(-36f, 30f), 3), (new Vector2(36f, 40f), 3),
-                    (new Vector2(24f, 28f), 3), (new Vector2(10f, 38f), 3), (new Vector2(-8f, 38f), 3),
-                    // 屋外の高い所。
-                    (new Vector2(28.5f, 14f), 1), (new Vector2(35.5f, 14f), 1), (new Vector2(44f, 24f), 20), (new Vector2(50f, 15f), 20),
-                    (new Vector2(40f, 18f), 3), (new Vector2(26f, 20f), 3),
-                },
+                Coins = StageCoins.Aquarium,
                 Jackpots = new[]
                 {
                     new Vector2(-36f, -5f), new Vector2(0f, 4.5f), new Vector2(-28f, 30f), new Vector2(32f, 27f), new Vector2(0f, 39f),

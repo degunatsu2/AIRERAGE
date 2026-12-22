@@ -155,42 +155,7 @@ namespace Airerage.Editor.Stages
                     Bollard("BollardInner", new Vector2(24.45f, 1.46f), BeamBottom - 2.4f, 0f),
                     Bollard("BollardOuter", new Vector2(27.5f, 1.46f), BeamTop - 0.45f, 4.5f),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 岸壁の上。
-                    (new Vector2(-44f, 3.5f), 1), (new Vector2(-34f, 3f), 1), (new Vector2(-28f, 3f), 1), (new Vector2(-21.5f, 4f), 1),
-                    (new Vector2(21.5f, 4f), 1), (new Vector2(28f, 3f), 1), (new Vector2(31f, 3f), 1), (new Vector2(34f, 3f), 1), (new Vector2(44f, 3.5f), 1),
-                    // 積み上げたコンテナの上とフォークリフトの荷台の道。
-                    (new Vector2(-39f, 7.2f), 3), (new Vector2(39f, 7.2f), 3), (new Vector2(-31f, 9f), 1), (new Vector2(-31f, 12f), 3),
-                    (new Vector2(-31f, 16f), 1),
-                    // コンテナの止まる場所（中に入ったコイン）と、運ばれる道。
-                    (new Vector2(-12f, 6f), 20), (new Vector2(12f, 6f), 20), (new Vector2(0f, 18f), 20), (new Vector2(-15f, 9f), 1), (new Vector2(15f, 9f), 1),
-                    (new Vector2(-6f, 13f), 1), (new Vector2(6f, 13f), 1), (new Vector2(0f, 21.5f), 3),
-                    // タグボートの上と周り。
-                    (new Vector2(-4f, -1.5f), 1), (new Vector2(4.5f, -1.5f), 1), (new Vector2(0f, 2f), 1), (new Vector2(1f, 8f), 3),
-                    // 海の中（潜る）と海の上。
-                    (new Vector2(-13f, -9f), 20), (new Vector2(13f, -9f), 20), (new Vector2(-13f, -2f), 1), (new Vector2(13f, -2f), 1),
-                    (new Vector2(-17f, -3.5f), 3), (new Vector2(17f, -3.5f), 3),
-                    // 岸壁の下（浮かぶコンテナの上と、その左右の海の上）。
-                    (new Vector2(-34f, -2.4f), 3), (new Vector2(34f, -2.4f), 3), (new Vector2(-27.5f, -4f), 1), (new Vector2(27.5f, -4f), 1),
-                    (new Vector2(-41f, -4f), 1), (new Vector2(41f, -4f), 1),
-                    // 漁網の周りと加速リング。
-                    (new Vector2(-18f, 16.5f), 1), (new Vector2(18f, 16.5f), 1), (new Vector2(-11f, 12f), 1), (new Vector2(11f, 12f), 1),
-                    // クレーンの脚と梁（梁を下げた分だけ下げ、梁の上はコンテナの間と上。2026-11-20 の要望）。
-                    (new Vector2(-24f, 12f), 1), (new Vector2(24f, 12f), 1), (new Vector2(-22f, 18f), 1), (new Vector2(22f, 18f), 1),
-                    (new Vector2(-15f, BeamTop + 1.5f), 1), (new Vector2(15f, BeamTop + 1.5f), 1), (new Vector2(0f, BeamBottom - 1.3f), 20),
-                    (new Vector2(-14f, BeamBottom - 2f), 3), (new Vector2(14f, BeamBottom - 2f), 3),
-                    (new Vector2(-9f, BeamTop + 4f), 3), (new Vector2(9f, BeamTop + 4f), 3),
-                    // 梁の上に積んだコンテナのいちばん上の赤いコイン（前は梁の左右の空中に浮いていた）。
-                    (new Vector2(-21f, BeamTop + 6.7f), 20), (new Vector2(21f, BeamTop + 6.7f), 20),
-                    // 灯台と倉庫の屋根。
-                    (new Vector2(-47f, 24.5f), 3), (new Vector2(-45f, 14f), 1), (new Vector2(-43f, 20f), 1), (new Vector2(44f, 14.5f), 3),
-                    (new Vector2(40f, 14.5f), 1), (new Vector2(47f, 17f), 1),
-                    // 高い所とステージの端。
-                    (new Vector2(-53f, 10f), 20), (new Vector2(53f, 10f), 20),
-                    (new Vector2(-53f, 24f), 3), (new Vector2(53f, 24f), 3), (new Vector2(-30f, 20f), 20), (new Vector2(30f, 20f), 20),
-                    (new Vector2(-40f, 22f), 20), (new Vector2(40f, 22f), 20),
-                },
+                Coins = StageCoins.Wharf,
                 Jackpots = new[]
                 {
                     new Vector2(0f, BeamTop + 8.6f), new Vector2(-47f, 32f), new Vector2(47f, 32f), new Vector2(-13f, -10f), new Vector2(13f, -10f),

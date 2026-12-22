@@ -157,43 +157,7 @@ namespace Airerage.Editor.Stages
                             (13.5f, Vector2.zero))
                         .Eased().Looks(ManorDecor.ChainLiftLooks),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 墓場（墓石の間、納骨堂の中と屋根の上、枯れ木の上）。納骨堂の中へは、丘の下の洞窟から上がる。
-                    (new Vector2(-46f, 4f), 1), (new Vector2(-41.5f, 4.5f), 1), (new Vector2(-36f, 2f), 1), (new Vector2(-31f, 2f), 20),
-                    (new Vector2(-31f, 3.8f), 3), (new Vector2(-34f, 7.5f), 1), (new Vector2(-28f, 7.5f), 1), (new Vector2(-43f, 14.5f), 3),
-                    (new Vector2(-45.5f, 9f), 1), (new Vector2(-26f, 3f), 1),
-                    // 丘の下の洞窟。
-                    (new Vector2(-44f, -3.5f), 20), (new Vector2(-37f, -3.5f), 3), (new Vector2(-27f, -3.5f), 3), (new Vector2(-40.5f, -3.5f), 1),
-                    // 墓場の上の空（落雷）。
-                    (new Vector2(-38f, 18f), 1), (new Vector2(-30f, 22f), 1), (new Vector2(-36f, 25f), 3),
-                    // 館のポーチと玄関。
-                    (new Vector2(-6f, 4f), 1), (new Vector2(-2f, 4f), 1), (new Vector2(2f, 4f), 1), (new Vector2(6f, 4f), 1), (new Vector2(0f, 7f), 3),
-                    // ジャンプ台の上と、バルコニーの上。
-                    (new Vector2(-10.5f, 12.5f), 1), (new Vector2(10.5f, 12.5f), 1), (new Vector2(-3f, 13f), 1), (new Vector2(3f, 13f), 1),
-                    (new Vector2(0f, 16f), 20),
-                    // 屋根の上と鐘楼。
-                    (new Vector2(-11f, 22.5f), 1), (new Vector2(-6f, 22.5f), 1), (new Vector2(6f, 22.5f), 1), (new Vector2(12.5f, 26f), 1),
-                    (new Vector2(-4f, 28f), 1), (new Vector2(4f, 28f), 1), (new Vector2(0f, 35f), 3),
-                    // 空飛ぶ棺のふたの道。
-                    (new Vector2(-16f, 28f), 1), (new Vector2(16f, 28f), 1), (new Vector2(-26f, 30f), 3), (new Vector2(26f, 30f), 3),
-                    // 鐘楼の上の空。
-                    (new Vector2(-10f, 40f), 1), (new Vector2(10f, 40f), 1), (new Vector2(0f, 43f), 20),
-                    // 牢屋の中（1 枚ずつ）と、牢屋の外。
-                    (new Vector2(-40f, 31f), 1), (new Vector2(40f, 31f), 1), (new Vector2(-30f, 34f), 20), (new Vector2(30f, 34f), 20),
-                    // 農園（カカシの腕の上、畑の上、納屋の屋根）。
-                    (new Vector2(29.5f, 7f), 1), (new Vector2(32.5f, 7f), 1), (new Vector2(39.5f, 7f), 1), (new Vector2(42.5f, 7f), 1),
-                    (new Vector2(36f, 4f), 1), (new Vector2(33.5f, 2f), 1), (new Vector2(44f, 14.5f), 3), (new Vector2(46f, 17f), 1),
-                    (new Vector2(26f, 4f), 1), (new Vector2(45.5f, 20f), 20),
-                    // 農園の上の空（落雷）と、カボチャの発射台の道。
-                    (new Vector2(38f, 20f), 1), (new Vector2(30f, 16f), 1), (new Vector2(36f, 25f), 3), (new Vector2(20f, 12f), 1),
-                    // 谷の上。
-                    (new Vector2(-19f, 6f), 3), (new Vector2(19f, 6f), 3),
-                    // 高い所とステージの端。
-                    (new Vector2(-24f, 36f), 20), (new Vector2(24f, 36f), 20), (new Vector2(-53f, 10f), 20), (new Vector2(53f, 10f), 20),
-                    (new Vector2(-52f, 24f), 3), (new Vector2(52f, 24f), 3), (new Vector2(-20f, 19f), 20), (new Vector2(20f, 19f), 20),
-                    (new Vector2(-12f, 31f), 20), (new Vector2(12f, 31f), 20),
-                },
+                Coins = StageCoins.Manor,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 44f), new Vector2(-50f, 32f), new Vector2(50f, 32f), new Vector2(-38f, -3.5f), new Vector2(36f, 20f),

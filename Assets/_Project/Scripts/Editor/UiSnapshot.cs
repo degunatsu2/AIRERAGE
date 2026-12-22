@@ -323,14 +323,14 @@ namespace Airerage.Editor
                 {
                     foreach ((string stage, int ticks) in new[] { ("Stage_Athletic", 4579), ("Stage_CityDay", 6120), ("Stage_Kitchen", 7432) })
                     {
-                        profile.RecordTimeAttack(new Airerage.Runtime.Profile.TimeAttackRecord { Stage = stage, Character = roster.Get(1).name, Ticks = ticks });
+                        profile.RecordTimeAttack(new Airerage.Runtime.Profile.TimeAttackRecord { Stage = stage, Character = roster.Get(1).name, Ticks = ticks, Course = Airerage.Runtime.Profile.TimeAttackRecord.CurrentCourse });
                     }
                     profile.Ranked = new Airerage.Runtime.Profile.RankedRecord
                     {
                         Season = 1, Rating = 1014, Matches = 36, Wins = 11, Best = 1088, LastSeason = 0,
                     };
                 });
-                foreach (string board in new[] { "time_attack_athletic", Airerage.Runtime.Profile.RankingBoards.Ranked })
+                foreach (string board in new[] { "time_attack_2_athletic", Airerage.Runtime.Profile.RankingBoards.Ranked })
                 {
                     ranking.Views[board] = new Airerage.Runtime.Profile.RankingView
                     {
@@ -338,9 +338,9 @@ namespace Airerage.Editor
                         Around = Enumerable.Range(19, 11).Select(r => Row(board, r)).ToList(), Own = Row(board, 24), Above = Row(board, 23),
                     };
                 }
-                ranking.Views["time_attack_cityday"] = new Airerage.Runtime.Profile.RankingView
+                ranking.Views["time_attack_2_cityday"] = new Airerage.Runtime.Profile.RankingView
                 {
-                    Board = "time_attack_cityday", Problem = Airerage.Runtime.Profile.RankingProblem.Offline,
+                    Board = "time_attack_2_cityday", Problem = Airerage.Runtime.Profile.RankingProblem.Offline,
                 };
 
                 RankingScreen screen = screens.Ranking;

@@ -148,6 +148,62 @@ namespace Airerage.PlayMode.Tests
             }
         }
 
+        /// <summary>コインの導線（docs/16 6.32）: ステージの全体を引きの画面で撮る（始まってすぐ。1 回に 3 つまで。AIRERAGE_MAP_STAGES で選ぶ）。</summary>
+        [UnityTest]
+        public IEnumerator CaptureCoinRoutes()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            OnGuiCapture.SetScreen(1920, 1080);
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = UnityEngine.Object.FindFirstObjectByType<GameFlow>();
+            yield return WaitFor(() => flow.Current == GameFlow.FlowScreen.Menu && !flow.IsLoading);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            string only = Environment.GetEnvironmentVariable("AIRERAGE_MAP_STAGES");
+            for (int index = 0; index < flow.Stages.Stages.Count; index++)
+            {
+                var stage = flow.Stages.Stages[index];
+                if (!string.IsNullOrEmpty(only) && Array.IndexOf(only.Split(','), stage.SceneName) < 0)
+                {
+                    continue;
+                }
+                var one = new List<LocalPlayerSetup> { new LocalPlayerSetup(new InputDevice[] { keyboard }, "KEYBOARD", 0) };
+                flow.StartLocal(stage, one, timed: false, single: true, timeAttack: true);
+                yield return Wait(0.3f);
+                LocalMatchRunner runner = null;
+                yield return WaitFor(() => Ready(flow, out runner) && flow.TargetStage == stage);
+                Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
+                int mask = camera.cullingMask;
+                camera.cullingMask = 0;
+                yield return WaitFor(() => runner.CurrentTick > runner.World.Rules.CountdownTicks + 20);
+                camera.cullingMask = mask;
+                foreach (Behaviour part in camera.GetComponents<Behaviour>())
+                {
+                    if (part.GetType().Name == "CinemachineBrain")
+                    {
+                        part.enabled = false;
+                    }
+                }
+                var bounds = runner.World.Bounds.Value;
+                float height = bounds.MaxY - bounds.MinY;
+                camera.fieldOfView = 30f;
+                camera.transform.rotation = Quaternion.identity;
+                float distance = Mathf.Max(height, (bounds.MaxX - bounds.MinX) * 9f / 16f) * 0.5f / Mathf.Tan(15f * Mathf.Deg2Rad);
+                camera.transform.position = new Vector3((bounds.MinX + bounds.MaxX) * 0.5f, (bounds.MinY + bounds.MaxY) * 0.5f, -distance);
+                yield return null;
+                var target = new RenderTexture(1920, 1080, 24);
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                System.IO.Directory.CreateDirectory(Folder);
+                System.IO.File.WriteAllBytes($"{Folder}/CoinRoutes_{index:00}_{stage.SceneName}.png", image.EncodeToPNG());
+                RenderTexture.active = null;
+                camera.targetTexture = null;
+            }
+        }
+
         private static bool Ready(GameFlow flow, out LocalMatchRunner runner)
         {
             runner = UnityEngine.Object.FindFirstObjectByType<LocalMatchRunner>();

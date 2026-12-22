@@ -29,7 +29,7 @@ namespace Airerage.Runtime.Profile
         /// <summary>持っているコレクションの鍵（L-4・V-14・L-2・L-5。"color.storm.2" のような文字。重なりなし）。</summary>
         public List<string> Owned = new List<string>();
 
-        /// <summary>タイムアタックの自己ベスト（M-4。ステージとキャラクターの組ごとに 1 件。RecordTimeAttack で変える）。</summary>
+        /// <summary>タイムアタックの自己ベスト（M-4。ステージ・キャラクター・コインの配置の組ごとに 1 件。RecordTimeAttack で変える）。</summary>
         public List<TimeAttackRecord> TimeAttack = new List<TimeAttackRecord>();
 
         /// <summary>自分の戦績（U-4。通算・試合の種類ごと・キャラクターごと・最近の試合・称号。CareerRecord.Record で足す）。</summary>
@@ -226,7 +226,7 @@ namespace Airerage.Runtime.Profile
         /// <summary>ステージ stage・キャラクター character の自己ベスト（なければ null。複製を返す）。</summary>
         public TimeAttackRecord BestTime(string stage, string character)
         {
-            TimeAttackRecord found = TimeAttack.Find(record => record.SameCourse(stage, character));
+            TimeAttackRecord found = TimeAttack.Find(record => record.SameCourse(stage, character, TimeAttackRecord.CurrentCourse));
             return found?.Clone();
         }
 
@@ -236,7 +236,7 @@ namespace Airerage.Runtime.Profile
             TimeAttackRecord best = null;
             foreach (TimeAttackRecord record in TimeAttack)
             {
-                if (string.Equals(record.Stage, stage, StringComparison.Ordinal) && (best == null || record.Ticks < best.Ticks))
+                if (record.IsCurrent && string.Equals(record.Stage, stage, StringComparison.Ordinal) && (best == null || record.Ticks < best.Ticks))
                 {
                     best = record;
                 }
@@ -254,7 +254,7 @@ namespace Airerage.Runtime.Profile
             {
                 return false;
             }
-            int index = TimeAttack.FindIndex(record => record.SameCourse(run.Stage, run.Character));
+            int index = TimeAttack.FindIndex(record => record.SameCourse(run.Stage, run.Character, run.Course));
             if (index >= 0 && TimeAttack[index].Ticks <= run.Ticks)
             {
                 return false;
@@ -376,7 +376,7 @@ namespace Airerage.Runtime.Profile
                 record.Splits = record.Splits ?? new int[0];
                 record.Date = record.Date ?? string.Empty;
                 record.Build = record.Build ?? string.Empty;
-                int index = best.FindIndex(other => other.SameCourse(record.Stage, record.Character));
+                int index = best.FindIndex(other => other.SameCourse(record.Stage, record.Character, record.Course));
                 if (index < 0)
                 {
                     best.Add(record);

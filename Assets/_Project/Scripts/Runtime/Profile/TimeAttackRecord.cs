@@ -31,10 +31,23 @@ namespace Airerage.Runtime.Profile
         /// <summary>出したビルドの版の指紋（BuildFingerprint。ステージやキャラクターの値が変わった版の記録を見分ける）。</summary>
         public string Build = string.Empty;
 
-        /// <summary>同じ組（ステージとキャラクター）か。</summary>
-        public bool SameCourse(string stage, string character)
+        /// <summary>
+        /// 今のコインの配置の番号。全ステージのコインを置き直して、前の時間と比べられなくなったら 1 増やす（2: 導線に沿った配置、2026-12-22。
+        /// docs/16 6.32）。前の配置の記録は残すが、自己ベストとランキングには使わない。表の番号（RankingBoards.TimeBoard）にも入るので、増やしたら
+        /// Online/Leaderboards の .lb の名前も変えて、Deployment から置き直す。
+        /// </summary>
+        public const int CurrentCourse = 2;
+
+        /// <summary>記録を出したときのコインの配置の番号（書いていない記録は、最初の配置 1）。</summary>
+        public int Course = 1;
+
+        /// <summary>今の配置の記録か。</summary>
+        public bool IsCurrent => Course == CurrentCourse;
+
+        /// <summary>同じ組（ステージとキャラクターとコインの配置）か。</summary>
+        public bool SameCourse(string stage, string character, int course)
         {
-            return string.Equals(Stage, stage, StringComparison.Ordinal) && string.Equals(Character, character, StringComparison.Ordinal);
+            return Course == course && string.Equals(Stage, stage, StringComparison.Ordinal) && string.Equals(Character, character, StringComparison.Ordinal);
         }
 
         /// <summary>区切り index の時間（なければ -1）。</summary>
@@ -54,6 +67,7 @@ namespace Airerage.Runtime.Profile
                 Splits = Splits != null ? (int[])Splits.Clone() : new int[0],
                 Date = Date,
                 Build = Build,
+                Course = Course,
             };
         }
 

@@ -137,43 +137,7 @@ namespace Airerage.Editor.Stages
                     new ZoneSpec("Blizzard", StageZoneKind.Blizzard, new Vector2(0f, 18f), new Vector2(120f, 56f), new Vector2(1f, -0.5f), 20f, 14f)
                         .Every(30f, 1.5f, 0f, 10f, 5f),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // スキージャンプの道。
-                    (new Vector2(-34f, 14.2f), 1), (new Vector2(-28f, 13.4f), 1), (new Vector2(-22f, 10.3f), 1),
-                    // 氷の上と、真ん中のジャンプ台の上。
-                    (new Vector2(-16f, 2.6f), 1), (new Vector2(-13f, 2.6f), 1), (new Vector2(-3f, 3f), 1), (new Vector2(3f, 3f), 1),
-                    (new Vector2(0f, 5f), 1), (new Vector2(0f, 11.5f), 1), (new Vector2(0f, 19.5f), 1),
-                    // 氷山、東の氷、船。
-                    (new Vector2(13.5f, 14f), 1), (new Vector2(16f, 17f), 1), (new Vector2(29f, 4f), 1),
-                    (new Vector2(39f, 7f), 1), (new Vector2(44f, 5f), 1), (new Vector2(42f, 18.5f), 1),
-                    // 波の上。
-                    (new Vector2(-21f, 2f), 1), (new Vector2(-8f, 3f), 1), (new Vector2(8.5f, 3f), 1), (new Vector2(23f, 3f), 1), (new Vector2(34.5f, 4f), 1),
-                    // 氷の棚の上。
-                    (new Vector2(-13f, 16.6f), 1), (new Vector2(27f, 18.6f), 1),
-                    // 3 枚: アーチの上、ゲレンデの上、見張り台の上、吹雪の中。
-                    (new Vector2(0f, 26.8f), 3), (new Vector2(-43f, 15f), 3), (new Vector2(42f, 21f), 3), (new Vector2(16f, 23f), 3), (new Vector2(-46f, 18f), 3),
-                    // 洞窟の中と、船の中。
-                    (new Vector2(-40f, -1.5f), 1), (new Vector2(-30f, -1.5f), 1), (new Vector2(42f, 0.2f), 1),
-                    // 20 枚: 海の中（波で戻れる）、いちばん上、ステージの端。
-                    (new Vector2(-21f, -8f), 20), (new Vector2(-8f, -8f), 20), (new Vector2(8.5f, -8f), 20), (new Vector2(23f, -8f), 20),
-                    (new Vector2(0f, 36f), 20), (new Vector2(-47f, 24f), 20), (new Vector2(47f, 27f), 20),
-                    // 追加（総量を 2 倍に。ユーザーの要望、2026-10-21）。雪原の下の洞窟（隠れ家にしやすい所。つららの下に 20 枚 2 つと 3 枚 2 つを固めて、取り合いを激しくする）。
-                    (new Vector2(-43f, -1f), 20), (new Vector2(-28.5f, -1f), 20), (new Vector2(-39f, 0.5f), 3), (new Vector2(-33f, 0.5f), 3),
-                    (new Vector2(-45f, -2f), 1), (new Vector2(-26.5f, 0f), 1),
-                    // 船の中（もう 1 つの隠れ家）。
-                    (new Vector2(39.5f, 0.2f), 3), (new Vector2(44.5f, 0.2f), 20),
-                    // 雪原のジャンプ台の上、氷の上、氷山の脇、東の氷の上、船の上。
-                    (new Vector2(-35f, 10f), 1), (new Vector2(-35f, 17.5f), 1), (new Vector2(-11f, 5f), 1), (new Vector2(-5f, 7f), 1),
-                    (new Vector2(5f, 7f), 1), (new Vector2(10f, 6f), 1), (new Vector2(22f, 8f), 1), (new Vector2(27f, 5f), 1),
-                    (new Vector2(35f, 14f), 3), (new Vector2(38f, 17f), 1), (new Vector2(45f, 13f), 1),
-                    // 氷の棚とアーチの周り、高い所。
-                    (new Vector2(-20f, 18f), 3), (new Vector2(20f, 20f), 3), (new Vector2(-8f, 28f), 3), (new Vector2(8f, 28f), 3),
-                    (new Vector2(-12f, 22f), 1), (new Vector2(12f, 24f), 1), (new Vector2(-28f, 22f), 1), (new Vector2(25f, 21f), 1),
-                    (new Vector2(30f, 26f), 1), (new Vector2(0f, 32f), 1),
-                    // 20 枚: 上空、ステージの端。
-                    (new Vector2(-24f, 30f), 20), (new Vector2(24f, 30f), 20), (new Vector2(-52f, 10f), 20), (new Vector2(52f, 8f), 20),
-                },
+                Coins = StageCoins.SnowSea,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 40f), new Vector2(-46f, 32f), new Vector2(46f, 34f), new Vector2(-8f, -9f), new Vector2(8.5f, -9f),

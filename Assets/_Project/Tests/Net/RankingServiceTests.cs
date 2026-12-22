@@ -18,7 +18,7 @@ namespace Airerage.Net.Tests
     /// </summary>
     public sealed class RankingServiceTests
     {
-        private const string Athletic = "time_attack_athletic";
+        private const string Athletic = "time_attack_2_athletic";
 
         // 表を持つ偽物のサービス（時間の表は短い順で良い方を残し、ランク戦の表は高い順でいちばん新しい値）。
         private sealed class FakeBackend : IRankingBackend
@@ -147,7 +147,7 @@ namespace Airerage.Net.Tests
 
         private void Record(string stage, string character, int ticks)
         {
-            _store.Update(p => p.RecordTimeAttack(new TimeAttackRecord { Stage = stage, Character = character, Ticks = ticks, Splits = new[] { ticks } }));
+            _store.Update(p => p.RecordTimeAttack(new TimeAttackRecord { Stage = stage, Character = character, Ticks = ticks, Splits = new[] { ticks }, Course = TimeAttackRecord.CurrentCourse }));
         }
 
         [Test]
@@ -187,15 +187,15 @@ namespace Airerage.Net.Tests
             Load(Athletic, force: true);
             Assert.That(_backend.Reads, Is.EqualTo(2));
             Assert.That(_service.Cached(Athletic), Is.Not.Null);
-            Assert.That(_service.Cached("time_attack_lab"), Is.Null);
+            Assert.That(_service.Cached("time_attack_2_lab"), Is.Null);
 
             LogAssert.Expect(LogType.Warning, new Regex("を読めません"));
             _backend.Fail = RankingProblem.Offline;
-            RankingView failed = Load("time_attack_lab");
+            RankingView failed = Load("time_attack_2_lab");
             Assert.That(failed.Problem, Is.EqualTo(RankingProblem.Offline));
             Assert.That(failed.ProblemText, Is.Not.Empty);
             _backend.Fail = RankingProblem.None;
-            Assert.That(Load("time_attack_lab").Succeeded, Is.True, "失敗を覚えていて、読み直さない");
+            Assert.That(Load("time_attack_2_lab").Succeeded, Is.True, "失敗を覚えていて、読み直さない");
         }
 
         [Test]
@@ -204,17 +204,17 @@ namespace Airerage.Net.Tests
             Record("Stage_Athletic", "Thief", 4000);
             Record("Stage_Lab", "Thief", 5000);
             Record("Stage_Forest", "Thief", 6000);
-            _backend.MissingBoard = "time_attack_lab";
-            LogAssert.Expect(LogType.Warning, new Regex("time_attack_lab"));
+            _backend.MissingBoard = "time_attack_2_lab";
+            LogAssert.Expect(LogType.Warning, new Regex("time_attack_2_lab"));
             Task sync = _service.SyncTimes(_store);
             Assert.That(sync.IsCompleted && sync.Exception == null, Is.True);
-            Assert.That(_backend.Submitted, Is.EquivalentTo(new[] { "time_attack_athletic=4000", "time_attack_forest=6000" }));
+            Assert.That(_backend.Submitted, Is.EquivalentTo(new[] { "time_attack_2_athletic=4000", "time_attack_2_forest=6000" }));
 
             // 表ができたら、残りだけを送る。
             _backend.MissingBoard = string.Empty;
             _service.SyncTimes(_store);
             Assert.That(_backend.Submitted.Count, Is.EqualTo(3));
-            Assert.That(_backend.Submitted[2], Is.EqualTo("time_attack_lab=5000"));
+            Assert.That(_backend.Submitted[2], Is.EqualTo("time_attack_2_lab=5000"));
 
             // つながらなくても例外にしない。
             Record("Stage_Lab", "Thief", 4900);

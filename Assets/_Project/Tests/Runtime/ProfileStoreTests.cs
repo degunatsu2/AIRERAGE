@@ -138,7 +138,7 @@ namespace Airerage.Runtime.Tests
 
         private static TimeAttackRecord Run(string stage, string character, int ticks)
         {
-            return new TimeAttackRecord { Stage = stage, Character = character, Ticks = ticks, Splits = new[] { 60, 120, 180, ticks } };
+            return new TimeAttackRecord { Stage = stage, Character = character, Ticks = ticks, Splits = new[] { 60, 120, 180, ticks }, Course = TimeAttackRecord.CurrentCourse };
         }
 
         [Test]
@@ -166,6 +166,24 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void TimeAttack_RecordsOfAnOlderCoinCourse_AreKeptButNotCompared()
+        {
+            var store = new ProfileStore(_folder);
+            Directory.CreateDirectory(_folder);
+            // コインの配置の番号を書いていない記録は、最初の配置（1）のもの。
+            File.WriteAllText(store.FilePath,
+                "{\"Version\":1,\"TimeAttack\":[{\"Stage\":\"Stage_Athletic\",\"Character\":\"STANDARD\",\"Ticks\":1000,\"Splits\":[1000]}]}");
+            PlayerProfile profile = store.Load();
+            Assert.That(profile.TimeAttack.Count, Is.EqualTo(1), "前の配置の記録が消えた");
+            Assert.That(profile.TimeAttack[0].Course, Is.EqualTo(1));
+            Assert.That(profile.BestTime("Stage_Athletic", "STANDARD"), Is.Null, "前の配置の記録を自己ベストにした");
+            Assert.That(profile.BestTimeOfStage("Stage_Athletic"), Is.Null);
+            Assert.That(profile.RecordTimeAttack(Run("Stage_Athletic", "STANDARD", 5000)), Is.True, "前の配置の速い記録と比べた");
+            Assert.That(profile.BestTime("Stage_Athletic", "STANDARD").Ticks, Is.EqualTo(5000));
+            Assert.That(profile.TimeAttack.Count, Is.EqualTo(2));
+        }
+
+        [Test]
         public void TimeAttack_RecordsAreSaved_AndAHandEditedListIsCorrected()
         {
             var store = new ProfileStore(_folder);
@@ -175,10 +193,10 @@ namespace Airerage.Runtime.Tests
             Assert.That(loaded.Splits, Is.EqualTo(new[] { 60, 120, 180, 4321 }));
 
             File.WriteAllText(store.FilePath, "{\"Version\":1,\"TimeAttack\":[" +
-                "{\"Stage\":\"A\",\"Character\":\"X\",\"Ticks\":500}," +
-                "{\"Stage\":\"A\",\"Character\":\"X\",\"Ticks\":400}," +
-                "{\"Stage\":\"A\",\"Character\":\"\",\"Ticks\":100}," +
-                "{\"Stage\":\"B\",\"Character\":\"X\",\"Ticks\":-3}]}");
+                "{\"Stage\":\"A\",\"Character\":\"X\",\"Course\":2,\"Ticks\":500}," +
+                "{\"Stage\":\"A\",\"Character\":\"X\",\"Course\":2,\"Ticks\":400}," +
+                "{\"Stage\":\"A\",\"Character\":\"\",\"Course\":2,\"Ticks\":100}," +
+                "{\"Stage\":\"B\",\"Character\":\"X\",\"Course\":2,\"Ticks\":-3}]}");
             PlayerProfile corrected = store.Load();
             Assert.That(corrected.TimeAttack.Count, Is.EqualTo(1), "おかしい記録・重なった記録を読んだ");
             Assert.That(corrected.BestTime("A", "X").Ticks, Is.EqualTo(400), "速い方を残していない");

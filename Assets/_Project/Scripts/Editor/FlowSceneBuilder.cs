@@ -133,6 +133,38 @@ namespace Airerage.Editor
         }
 
         /// <summary>
+        /// すべてのステージ（と Sandbox_Online）のコインの出現地点だけを StageCoins の表に差し替える（tools/coins/build.sh の後の近道。docs/16 6.32）。
+        /// </summary>
+        public static void RefreshCoins()
+        {
+            RefreshCoins(AthleticStagePath, SandboxOnlineSceneBuilder.CoinSpawns, SandboxOnlineSceneBuilder.JackpotSpots);
+            RefreshCoins(SandboxOnlineSceneBuilder.ScenePath, SandboxOnlineSceneBuilder.CoinSpawns, SandboxOnlineSceneBuilder.JackpotSpots);
+            foreach (StageLayout layout in StageSceneBuilder.Layouts)
+            {
+                RefreshCoins(StageSceneBuilder.ScenePathOf(layout), layout.Coins, layout.Jackpots);
+            }
+        }
+
+        private static void RefreshCoins(string path, (Vector2 Position, int Value)[] coins, Vector2[] jackpots)
+        {
+            Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            GameObject old = System.Array.Find(scene.GetRootGameObjects(), root => root.name == "CoinSpawns");
+            if (old == null)
+            {
+                throw new System.InvalidOperationException($"コインの出現地点がない: {path}");
+            }
+            int index = old.transform.GetSiblingIndex();
+            Object.DestroyImmediate(old);
+            SandboxWireSceneBuilder.CreateCoinSpawns(coins, jackpots);
+            GameObject.Find("CoinSpawns").transform.SetSiblingIndex(index);
+            if (!EditorSceneManager.SaveScene(scene, path))
+            {
+                throw new System.InvalidOperationException($"シーンを保存できなかった: {path}");
+            }
+            Debug.Log($"FlowSceneBuilder: {path} のコインを差し替えた（{coins.Length} 個）");
+        }
+
+        /// <summary>
         /// 試合のシーン（Match_Training・Match_Local・Match_Online・Match_Replay・Match_Tutorial）とメニュー（Menu）だけを作り直す（一時停止と結果の画面・
         /// 試合の表示を直したときの近道。ステージは作らない。docs/23）。ビルドの設定の順も整える。
         /// </summary>

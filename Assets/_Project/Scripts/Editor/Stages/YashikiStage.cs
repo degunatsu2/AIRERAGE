@@ -151,29 +151,7 @@ namespace Airerage.Editor.Stages
                     TrapSpec.Koi("Koi", new Vector2(PondWest + 1f, PondSurface), new Vector2(PondEast - 1f, PondSurface), 8.1f, new Vector2(1.5f, 0.55f), 0f, 20f, 40f,
                         1.5f, 1.4f, 8, 20f),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 庭（ししおどしの上・松の上）。
-                    (new Vector2(-48.5f, 1.5f), 1), (new Vector2(-41f, 1.5f), 1), (new Vector2(-33f, 1.5f), 1), (new Vector2(-37f, 11f), 1),
-                    (new Vector2(-37f, 6f), 3), (new Vector2(-46f, 8f), 3),
-                    // 池と太鼓橋（橋の下の赤いコインは、水に浮いたまま取れる高さ。2026-12-08 の要望）。
-                    (new Vector2(-28.5f, 3.2f), 1), (new Vector2(-25f, 3.8f), 1), (new Vector2(-21.5f, 3.2f), 1), (new Vector2(-17f, 1.5f), 1),
-                    (new Vector2(-21.5f, -2.9f), 3), (new Vector2(-25f, 8f), 3), (new Vector2(-25f, -2.9f), 20),
-                    // 縁側。
-                    (new Vector2(-12f, 2f), 1), (new Vector2(-6f, 2f), 1), (new Vector2(0f, 2f), 1), (new Vector2(6f, 2f), 1), (new Vector2(12f, 2f), 1),
-                    (new Vector2(18f, 2f), 1), (new Vector2(3f, 5.5f), 3), (new Vector2(-9f, 6f), 3), (new Vector2(15f, 6f), 3),
-                    // 訓練場（木人の上）。
-                    (new Vector2(24.5f, 1.5f), 1), (new Vector2(34f, 1.5f), 1), (new Vector2(40f, 1.5f), 1), (new Vector2(49.5f, 1.5f), 1),
-                    (new Vector2(31f, 4.2f), 3), (new Vector2(37f, 4.2f), 3), (new Vector2(43f, 4.2f), 3),
-                    // 空中と左右の端。
-                    (new Vector2(-20f, 12f), 1), (new Vector2(-8f, 10f), 1), (new Vector2(8f, 10f), 1), (new Vector2(22f, 12f), 1), (new Vector2(28f, 9f), 1),
-                    (new Vector2(46f, 10f), 1), (new Vector2(0f, 13.5f), 20), (new Vector2(-53f, 6f), 20), (new Vector2(53f, 8f), 20),
-                    // 鍾乳洞（高さを半分にしてあぶれた高い所の赤いコイン 10 個と 3 枚のコイン 2 個。2026-12-08 の要望）。
-                    (new Vector2(-47.6f, -6.3f), 20), (new Vector2(-42f, -5f), 3), (new Vector2(-33.5f, -2.2f), 20),
-                    (new Vector2(-15.5f, -3.6f), 20), (new Vector2(-7f, -6.4f), 20), (new Vector2(0f, -5.2f), 20), (new Vector2(9.25f, -6.4f), 20),
-                    (new Vector2(17f, -4.4f), 3), (new Vector2(22f, -6.4f), 20), (new Vector2(32f, -6.4f), 20), (new Vector2(39.5f, -5f), 20),
-                    (new Vector2(47.6f, -6.3f), 20),
-                },
+                Coins = StageCoins.Yashiki,
                 Jackpots = new[]
                 {
                     new Vector2(-40f, 12f), new Vector2(-22f, 11.5f), new Vector2(2f, 12.5f), new Vector2(20f, 11.5f), new Vector2(38f, 12f),

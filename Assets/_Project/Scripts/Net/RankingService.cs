@@ -133,7 +133,7 @@ namespace Airerage.Net
             TimeAttackRecord best = null;
             foreach (TimeAttackRecord record in profile.TimeAttack)
             {
-                if (RankingBoards.TimeBoard(record.Stage) == board && (best == null || record.Ticks < best.Ticks))
+                if (record.IsCurrent && RankingBoards.TimeBoard(record.Stage) == board && (best == null || record.Ticks < best.Ticks))
                 {
                     best = record;
                 }
@@ -213,7 +213,7 @@ namespace Airerage.Net
             foreach (TimeAttackRecord record in store.Load().TimeAttack)
             {
                 string board = RankingBoards.TimeBoard(record.Stage);
-                if (!boards.Contains(board))
+                if (record.IsCurrent && !boards.Contains(board))
                 {
                     boards.Add(board);
                 }

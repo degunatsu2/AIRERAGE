@@ -227,38 +227,7 @@ namespace Airerage.Editor.Stages
                     PlatformSpec.Arc("RollCakeEast", rollSize, true, new Vector2(72f, 16f), new Vector2(0f, 45f), new Vector2(-72f, 16f), rollTravel, rollPeriod)
                         .Looks(RollCakeLooks),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 調理台の上。
-                    (new Vector2(-46f, 4.5f), 1), (new Vector2(-41f, 4f), 1), (new Vector2(-32f, 4f), 1), (new Vector2(-29f, 3.5f), 1),
-                    (new Vector2(29f, 3.5f), 1), (new Vector2(32.5f, 4f), 1), (new Vector2(44f, 4f), 1),
-                    // トースターの上と、やかんの湯気の上。
-                    (new Vector2(-35.5f, 8f), 1), (new Vector2(-35.5f, 12.5f), 3), (new Vector2(33f, 13f), 3),
-                    // シンクの中（潜る）と、その上。
-                    (new Vector2(38f, -4.5f), 20), (new Vector2(38f, 3.5f), 1), (new Vector2(36f, 1f), 1), (new Vector2(40f, 1f), 1),
-                    // 排水溝の中（上へ流される途中の 20 枚と、調理台の下の 3 枚）。
-                    (new Vector2(47.9f, 10f), 20), (new Vector2(44.5f, -1f), 3),
-                    // コンロの上（オーブンの火柱が噴く所）。
-                    (new Vector2(-6f, 2f), 1), (new Vector2(0f, 2f), 3), (new Vector2(6f, 2f), 1), (new Vector2(-4f, 7f), 1), (new Vector2(4f, 7f), 1),
-                    (new Vector2(0f, 11f), 20), (new Vector2(-8f, 13f), 1), (new Vector2(8f, 13f), 1),
-                    // まな板とボウルの上と、ジャンプ台の上。
-                    (new Vector2(-20.5f, 8.5f), 1), (new Vector2(-15.5f, 8.5f), 1), (new Vector2(15.5f, 8.5f), 1), (new Vector2(20.5f, 8.5f), 1),
-                    (new Vector2(-18f, 14.5f), 1), (new Vector2(18f, 14.5f), 1), (new Vector2(-22.5f, 11f), 1), (new Vector2(22.5f, 11f), 1),
-                    // 棚の上とミキサーの渦。
-                    (new Vector2(-45f, 16.5f), 1), (new Vector2(-39f, 16.5f), 1), (new Vector2(-42f, 26f), 3), (new Vector2(-42f, 35.5f), 20),
-                    (new Vector2(45f, 16.5f), 1), (new Vector2(39f, 16.5f), 1), (new Vector2(42f, 19.5f), 3),
-                    // ケーキスタンドの上と、その上の空。
-                    (new Vector2(-4.5f, 22.5f), 1), (new Vector2(4.5f, 22.5f), 1), (new Vector2(-6f, 27f), 3),
-                    // ロールケーキの道（低い弧の上と、高い弧の上）。
-                    (new Vector2(-18f, 34.5f), 1), (new Vector2(18f, 34.5f), 1), (new Vector2(-8f, 34.8f), 3), (new Vector2(8f, 34.8f), 3),
-                    (new Vector2(-30f, 39.6f), 1), (new Vector2(30f, 39.6f), 1),
-                    // 調理台の下（戸棚の前。落ちる前に届く）。
-                    (new Vector2(-24f, -3f), 20), (new Vector2(24f, -3f), 20), (new Vector2(-12f, -4f), 3), (new Vector2(12f, -4f), 3),
-                    // 高い所とステージの端。
-                    (new Vector2(-25f, 42.5f), 20), (new Vector2(25f, 42.5f), 20), (new Vector2(-53f, 10f), 20),
-                    (new Vector2(0f, 44f), 20), (new Vector2(-52f, 24f), 3), (new Vector2(52f, 24f), 3),
-                    (new Vector2(-16f, 22f), 20), (new Vector2(16f, 22f), 20), (new Vector2(-33f, 27f), 20), (new Vector2(33f, 27f), 20),
-                },
+                Coins = StageCoins.Kitchen,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 35.5f), new Vector2(-50f, 22f), new Vector2(50f, 22f), new Vector2(38f, -5f), new Vector2(0f, 5f),

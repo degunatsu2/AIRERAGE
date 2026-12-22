@@ -134,37 +134,7 @@ namespace Airerage.Editor.Stages
                     TrapSpec.Pitcher("PitcherWest", new Vector2(-29.4f, 17.4f), new Vector2(26f, 18f), 20f, 5f, 0.8f, 10, 24f, 7f, 1.5f),
                     TrapSpec.Pitcher("PitcherEast", new Vector2(29.4f, 17.4f), new Vector2(-26f, 18f), 20f, 15f, 0.8f, 10, 24f, 7f, 1.5f),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // レーンとハードルの上。
-                    (new Vector2(-34.5f, 1.5f), 1), (new Vector2(-29.5f, 1.5f), 1), (new Vector2(-21.5f, 1.5f), 1), (new Vector2(-25.8f, 2.4f), 1),
-                    (new Vector2(-17.8f, 2.4f), 1), (new Vector2(34.5f, 1.5f), 1), (new Vector2(29.5f, 1.5f), 1), (new Vector2(21.5f, 1.5f), 1),
-                    (new Vector2(25.8f, 2.4f), 1), (new Vector2(17.8f, 2.4f), 1),
-                    // 表彰台。
-                    (new Vector2(-3f, 3f), 1), (new Vector2(3f, 2.5f), 1), (new Vector2(0f, 3.8f), 3),
-                    // 棒高跳びの道（左右対称）。
-                    (new Vector2(-19f, 6.5f), 1), (new Vector2(19f, 6.5f), 1), (new Vector2(-15f, 10.5f), 1), (new Vector2(15f, 10.5f), 1), (new Vector2(0f, 9f), 1),
-                    (new Vector2(-9f, 13f), 3), (new Vector2(9f, 13f), 3),
-                    // 走り幅跳びの道。
-                    (new Vector2(-34f, 5f), 1), (new Vector2(-28f, 7f), 1), (new Vector2(34f, 5f), 1), (new Vector2(28f, 7f), 1),
-                    // スタンド（段の上と屋根の上）。
-                    (new Vector2(-43.5f, 4.5f), 1), (new Vector2(-46.5f, 7f), 1), (new Vector2(-48.8f, 9.5f), 3), (new Vector2(-45f, 18.5f), 3),
-                    (new Vector2(-41.5f, 18.5f), 1), (new Vector2(43.5f, 4.5f), 1), (new Vector2(46.5f, 7f), 1), (new Vector2(48.8f, 9.5f), 3),
-                    (new Vector2(45f, 18.5f), 3), (new Vector2(41.5f, 18.5f), 1),
-                    // 照明塔。
-                    (new Vector2(-31.5f, 12f), 1), (new Vector2(-31.5f, 20f), 1), (new Vector2(-35f, 26.5f), 3), (new Vector2(-31f, 30f), 20),
-                    (new Vector2(31.5f, 12f), 1), (new Vector2(31.5f, 20f), 1), (new Vector2(35f, 26.5f), 3), (new Vector2(31f, 30f), 20),
-                    // 加速リングと得点板の周り。
-                    (new Vector2(-16f, 19f), 1), (new Vector2(16f, 19f), 1), (new Vector2(-10f, 24f), 1), (new Vector2(10f, 24f), 1),
-                    (new Vector2(-10f, 30f), 3), (new Vector2(10f, 30f), 3), (new Vector2(0f, 35f), 20), (new Vector2(-5f, 26f), 1), (new Vector2(5f, 26f), 1),
-                    // トラックの左右の端（撃破の線の近く）。
-                    (new Vector2(-53f, 2f), 20), (new Vector2(53f, 2f), 20), (new Vector2(-53f, 12f), 3), (new Vector2(53f, 12f), 3),
-                    (new Vector2(-53f, 22f), 20), (new Vector2(53f, 22f), 20),
-                    // 高い所。
-                    (new Vector2(-22f, 30f), 20), (new Vector2(22f, 30f), 20), (new Vector2(-24f, 10f), 20), (new Vector2(24f, 10f), 20),
-                    (new Vector2(0f, 19f), 20), (new Vector2(-40f, 24f), 3), (new Vector2(40f, 24f), 3), (new Vector2(-6f, 15f), 1), (new Vector2(6f, 15f), 1),
-                    (new Vector2(-12f, 21.5f), 20), (new Vector2(12f, 21.5f), 20),
-                },
+                Coins = StageCoins.Stadium,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 38f), new Vector2(-54f, 30f), new Vector2(54f, 30f), new Vector2(-54f, 4f), new Vector2(54f, 4f),

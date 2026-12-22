@@ -181,43 +181,7 @@ namespace Airerage.Editor.Stages
                     TrapSpec.Tripwire("InfraredDeck", new Vector2(-15.4f, 24.2f), new Vector2(16f, 24.2f), 0.3f, MissileSpeed, MissilePower,
                         MissileKnockback, MissileArmSeconds, MissileCooldownSeconds),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 実験室の中（扉を開けないと入れない。20 枚 2 つと 3 枚 2 つ）。
-                    (new Vector2(-38.5f, 1.5f), 20), (new Vector2(-30.5f, 1.5f), 20), (new Vector2(-40.5f, 4.5f), 3), (new Vector2(-29.5f, 5f), 3),
-                    (new Vector2(-34.5f, 6f), 1),
-                    (new Vector2(38.5f, 1.5f), 20), (new Vector2(30.5f, 1.5f), 20), (new Vector2(40.5f, 4.5f), 3), (new Vector2(29.5f, 5f), 3),
-                    (new Vector2(34.5f, 6f), 1),
-                    // 気送管の中。
-                    (new Vector2(-47.3f, 9f), 1), (new Vector2(-47.3f, 18f), 20), (new Vector2(47.3f, 9f), 1), (new Vector2(47.3f, 18f), 20),
-                    // 縦穴のいちばん下（エレベーターが下にいる間に取る）と、棟の床の端。
-                    (new Vector2(0f, 4f), 3), (new Vector2(-22f, 3f), 1), (new Vector2(22f, 3f), 1),
-                    // キャットウォークの上と、レーザーの網のすぐ下。
-                    (new Vector2(-17f, 8f), 1), (new Vector2(-10f, 8f), 1), (new Vector2(-13.5f, 10.8f), 1),
-                    (new Vector2(17f, 8f), 1), (new Vector2(10f, 8f), 1), (new Vector2(13.5f, 10.8f), 1),
-                    // エレベーターの縦穴。
-                    (new Vector2(0f, 6.5f), 1), (new Vector2(0f, 9.5f), 1), (new Vector2(0f, 15f), 1), (new Vector2(0f, 18.5f), 1),
-                    // 制御甲板の上（赤外線の上と下）。
-                    (new Vector2(-12.5f, 23.6f), 1), (new Vector2(-8f, 23.6f), 1), (new Vector2(8f, 23.6f), 1), (new Vector2(12.5f, 23.6f), 1),
-                    (new Vector2(-14.5f, 26f), 3), (new Vector2(14.5f, 26f), 3),
-                    // 縦穴の上の輪の周り。
-                    (new Vector2(-6f, 30.5f), 3), (new Vector2(6f, 30.5f), 3), (new Vector2(-3f, 36.5f), 1), (new Vector2(3f, 36.5f), 1),
-                    (new Vector2(0f, 38.5f), 1), (new Vector2(0f, 42f), 20), (new Vector2(0f, 35f), 20),
-                    // 実験室の屋根の上（赤外線の上）。
-                    (new Vector2(-40f, 9.8f), 1), (new Vector2(-31.5f, 10.2f), 1), (new Vector2(40f, 9.8f), 1), (new Vector2(31.5f, 10.2f), 1),
-                    // 換気口の上。
-                    (new Vector2(-35f, 18.5f), 1), (new Vector2(-29f, 18.5f), 1), (new Vector2(-32f, 21f), 3),
-                    (new Vector2(35f, 18.5f), 1), (new Vector2(29f, 18.5f), 1), (new Vector2(32f, 21f), 3),
-                    // 気送管の上の棚と、通路。
-                    (new Vector2(-43.5f, 31.6f), 1), (new Vector2(-39.5f, 31.6f), 1), (new Vector2(43.5f, 31.6f), 1), (new Vector2(39.5f, 31.6f), 1),
-                    (new Vector2(-43.85f, 4f), 1), (new Vector2(43.85f, 4f), 1),
-                    // ロボットアームの道と、加速器のリングの先。
-                    (new Vector2(-13f, 17.5f), 1), (new Vector2(13f, 17.5f), 1), (new Vector2(-25.5f, 19.5f), 1), (new Vector2(25.5f, 19.5f), 1),
-                    (new Vector2(-13.5f, 19.8f), 20), (new Vector2(13.5f, 19.8f), 20),
-                    // 高い所とステージの端。
-                    (new Vector2(-20f, 29f), 20), (new Vector2(20f, 29f), 20), (new Vector2(-53f, 12f), 20), (new Vector2(53f, 12f), 20),
-                    (new Vector2(-53f, 26f), 3), (new Vector2(53f, 26f), 3),
-                },
+                Coins = StageCoins.Lab,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 40f), new Vector2(-47.3f, 25f), new Vector2(47.3f, 25f), new Vector2(-37f, 5.5f), new Vector2(37f, 5.5f),

@@ -21,7 +21,8 @@ namespace Airerage.Runtime.Profile
 
         private const string ScenePrefix = "Stage_";
 
-        /// <summary>ステージ stageScene（StageDefinition.SceneName。Stage_Athletic など）のタイムアタックの表の番号（time_attack_athletic）。</summary>
+        /// <summary>ステージ stageScene（StageDefinition.SceneName。Stage_Athletic など）のタイムアタックの表の番号（time_attack_2_athletic。2 はコインの
+        /// 配置の番号 TimeAttackRecord.CurrentCourse。配置を変えたら新しい表から始める）。</summary>
         public static string TimeBoard(string stageScene)
         {
             if (string.IsNullOrEmpty(stageScene))
@@ -29,7 +30,7 @@ namespace Airerage.Runtime.Profile
                 return string.Empty;
             }
             string name = stageScene.StartsWith(ScenePrefix, StringComparison.Ordinal) ? stageScene.Substring(ScenePrefix.Length) : stageScene;
-            return TimePrefix + name.ToLowerInvariant();
+            return $"{TimePrefix}{TimeAttackRecord.CurrentCourse}_{name.ToLowerInvariant()}";
         }
 
         /// <summary>タイムアタックの表の番号か。</summary>

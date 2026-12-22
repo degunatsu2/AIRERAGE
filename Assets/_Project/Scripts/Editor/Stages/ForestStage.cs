@@ -143,7 +143,7 @@ namespace Airerage.Editor.Stages
                 },
                 Traps = Animals(),
                 Platforms = new[] { Ropeway("RopewayA", Vector2.zero, 0f), Ropeway("RopewayB", RopewayDrop, RopewayPeriod * 0.5f) },
-                Coins = Coins(),
+                Coins = StageCoins.Forest,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 6f), new Vector2(24f, 14f), new Vector2(-12f, 28f), new Vector2(-33f, 43f), new Vector2(46f, 24f), new Vector2(-54f, 26f),
@@ -162,38 +162,6 @@ namespace Airerage.Editor.Stages
                 Decorate = ForestDecor.Decorate,
                 Look = StageLook.FromTheme("Forest", theme, StageMood.Day),
             };
-        }
-
-        // コイン（ロープウェイの綱の下に沿って 3 枚を 8 つ、木の中と枝と樹冠の上、川の中、高い所に赤い 20 枚）。
-        private static (Vector2, int)[] Coins()
-        {
-            var coins = new System.Collections.Generic.List<(Vector2, int)>();
-            // ロープウェイの道筋（A の綱のアンカーの 4.5m 下。搬器にぶら下がって通る所）。
-            foreach (float x in new[] { -12f, -5f, 2f, 9f, 16f, 23f, 30f, 36f })
-            {
-                coins.Add((new Vector2(x, RopewayA(x) - 4.5f), 3));
-            }
-            coins.AddRange(new (Vector2, int)[]
-            {
-                // 巨大な木の中（下の床・節・中ほどの床・上の床）と、枝のバルコニー・てっぺん。
-                (new Vector2(-35f, 1.5f), 3), (new Vector2(-30f, 5.6f), 3), (new Vector2(-40f, 9.6f), 3), (new Vector2(-37f, MidFloor + 1.5f), 3),
-                (new Vector2(-40f, 18f), 3), (new Vector2(-35f, TopFloor + 1.6f), 3), (new Vector2(-22.5f, TopFloor + 1.6f), 3),
-                (new Vector2(-49f, MidFloor + 1.6f), 20), (new Vector2(-38f, 26f), 20),
-                // 樹冠の上（上の段の上と、下の段の両肩）。
-                (new Vector2(-31f, CrownTop + 1.4f), 20), (new Vector2(-46f, CrownMid + 1.4f), 3), (new Vector2(-20f, CrownMid + 1.4f), 3),
-                // 地面。
-                (new Vector2(-53f, 1.5f), 3), (new Vector2(-17f, 1.5f), 3), (new Vector2(-12f, 1.5f), 1), (new Vector2(11f, 1.5f), 1),
-                (new Vector2(34f, 1.5f), 3), (new Vector2(42f, 1.5f), 3), (new Vector2(50f, 1.5f), 3), (new Vector2(-54f, 8f), 3),
-                // 川（石の上と、潜る川の中）。
-                (new Vector2(0f, 2.6f), 3), (new Vector2(-6f, -5.5f), 20), (new Vector2(6f, -5.5f), 20),
-                // 高い所。
-                (new Vector2(0f, 24f), 20), (new Vector2(-52f, 22f), 20), (new Vector2(52f, 22f), 20), (new Vector2(36f, 30f), 20),
-                (new Vector2(-46f, 41f), 20), (new Vector2(20f, 38f), 20), (new Vector2(-10f, 40f), 20),
-                (new Vector2(-12f, 32f), 3), (new Vector2(14f, 30f), 3), (new Vector2(30f, 12f), 3), (new Vector2(44f, 12f), 3),
-                (new Vector2(8f, 20f), 3), (new Vector2(-6f, 28f), 3), (new Vector2(24f, 24f), 3), (new Vector2(40f, 22f), 3),
-                (new Vector2(-48f, 28f), 3), (new Vector2(30f, 34f), 3),
-            });
-            return coins.ToArray();
         }
 
         // 森の動物（不定期に 1 匹ずつ。24 秒ごとの出番に、0〜6 秒の遅れ。どれが出るかは 3 回ずつの組ごとに試合の種で並べ替える）。

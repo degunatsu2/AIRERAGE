@@ -126,39 +126,7 @@ namespace Airerage.Editor.Stages
                     new ZoneSpec("RollingBomb", StageZoneKind.Hazard, new Vector2(0f, 8f), new Vector2(60f, 4f), Vector2.up, 20f, 22f)
                         .Every(15f, 0.25f, 0f, 10f, 6f).Column(3.6f).Capped(1.8f).Behind(CraterHeight).Styled(StageZoneView.ZoneLook.MagmaRock),
                 },
-                Coins = new (Vector2, int)[]
-                {
-                    // 柱のジャンプ台の上と、加速リングの上。
-                    (new Vector2(0f, 3.5f), 1), (new Vector2(0f, 10.5f), 1), (new Vector2(0f, 13.5f), 1), (new Vector2(0f, 20f), 1), (new Vector2(0f, 23f), 1),
-                    // 噴気孔の風で昇る道（湯気の柱の中と、抜けた先）。
-                    (new Vector2(-35.6f, 10.5f), 1), (new Vector2(-29f, 23.5f), 1), (new Vector2(35.6f, 10.5f), 1), (new Vector2(29f, 23.5f), 1),
-                    // 浮かぶ岩のジャンプ台の上、浮かぶ岩と柱の間、縁の中段のジャンプ台の上。
-                    (new Vector2(-21.5f, 9f), 1), (new Vector2(-21.5f, 12.5f), 1), (new Vector2(21.5f, 9f), 1), (new Vector2(21.5f, 12.5f), 1),
-                    (new Vector2(-14f, 4f), 1), (new Vector2(-14f, 12f), 1), (new Vector2(-14f, 17f), 1),
-                    (new Vector2(14f, 4f), 1), (new Vector2(14f, 12f), 1), (new Vector2(14f, 17f), 1),
-                    // 間欠泉の通り道。
-                    (new Vector2(-33.5f, 17.5f), 1), (new Vector2(33.5f, 17.5f), 1), (new Vector2(-26f, -1f), 1), (new Vector2(26f, -1f), 1),
-                    (new Vector2(-43f, 12f), 1), (new Vector2(43f, 12f), 1),
-                    // 3 枚: 頂の岩の上、縁のいちばん上、リングの上の高い所。
-                    (new Vector2(-7f, 25f), 3), (new Vector2(7f, 25f), 3), (new Vector2(-46.5f, 19f), 3), (new Vector2(46.5f, 19f), 3), (new Vector2(0f, 27f), 3),
-                    // 20 枚: 溶岩の上（溶岩流が噴く所。壁の間欠泉か壁ジャンプで戻る）、いちばん上、ステージの端。
-                    (new Vector2(-14f, -6f), 20), (new Vector2(14f, -6f), 20), (new Vector2(-28f, -5f), 20), (new Vector2(28f, -5f), 20),
-                    (new Vector2(0f, 38f), 20), (new Vector2(-46f, 30f), 20), (new Vector2(46f, 30f), 20),
-                    // 追加（総量を 2 倍に。ユーザーの要望、2026-10-21）。浮かぶ岩の下の溶岩の上（溶岩流から隠れきれない隠れ家。20 枚と 3 枚 2 つを固める）。
-                    (new Vector2(-21.5f, 2f), 20), (new Vector2(21.5f, 2f), 20), (new Vector2(-18.5f, 2.5f), 3), (new Vector2(18.5f, 2.5f), 3),
-                    (new Vector2(-24.5f, 2.5f), 3), (new Vector2(24.5f, 2.5f), 3),
-                    // 柱の脇の溶岩の上、縁の低い段の壁の前、噴火口で飛ぶ道、黒曜石の上、縁の加速リングの上、間欠泉の先。
-                    (new Vector2(-8f, -3f), 1), (new Vector2(8f, -3f), 1), (new Vector2(-31f, -1f), 1), (new Vector2(31f, -1f), 1),
-                    (new Vector2(-37.5f, 6.5f), 3), (new Vector2(37.5f, 6.5f), 3), (new Vector2(-17f, 8f), 1), (new Vector2(17f, 8f), 1),
-                    (new Vector2(-10.5f, 15.5f), 3), (new Vector2(10.5f, 15.5f), 3), (new Vector2(-26f, 15f), 1), (new Vector2(26f, 15f), 1),
-                    (new Vector2(-33f, 11f), 1), (new Vector2(33f, 11f), 1),
-                    // 頂の岩の横、高い所、縁のいちばん上の先。
-                    (new Vector2(-12f, 24f), 1), (new Vector2(12f, 24f), 1), (new Vector2(-25f, 28f), 1), (new Vector2(25f, 28f), 1),
-                    (new Vector2(-42.5f, 20f), 1), (new Vector2(42.5f, 20f), 1),
-                    // 20 枚: 縁の上の上空、縁の外、真ん中の上空。
-                    (new Vector2(-40f, 24f), 20), (new Vector2(40f, 24f), 20), (new Vector2(-52f, 8f), 20), (new Vector2(52f, 8f), 20),
-                    (new Vector2(0f, 32f), 20),
-                },
+                Coins = StageCoins.Volcano,
                 Jackpots = new[]
                 {
                     new Vector2(0f, 42f), new Vector2(-46f, 36f), new Vector2(46f, 36f), new Vector2(-14f, -9f), new Vector2(14f, -9f),

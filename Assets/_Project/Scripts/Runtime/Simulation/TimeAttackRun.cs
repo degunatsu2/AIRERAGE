@@ -116,6 +116,7 @@ namespace Airerage.Runtime.Simulation
                 Splits = (int[])_splits.Clone(),
                 Date = utcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
                 Build = build ?? string.Empty,
+                Course = TimeAttackRecord.CurrentCourse,
             };
         }
 
