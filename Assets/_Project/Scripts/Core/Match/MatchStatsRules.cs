@@ -18,13 +18,18 @@ namespace Airerage.Core.Match
         /// <summary>攻撃を受けてからこのティック数の間は、速さを最高速度に数えない（吹き飛ばされた速さを除く）【仮】。</summary>
         public const int SpeedGraceTicks = 60;
 
+        /// <summary>撃破の前このティック数（10 秒）の間に攻撃を当てていた人に、アシストを数える【仮】。</summary>
+        public const int AssistWindowTicks = 10 * Airerage.Core.Common.SimTime.TicksPerSecond;
+
         /// <summary>
         /// 1 ティック分を数える。stats と states と before は同じ人数・同じ番号の順。before はこのティックを進める前の状態
         /// （ワイヤーをつないだ瞬間と、攻撃を始めた瞬間を見分ける。null なら数えない）。
+        /// knockouts はこのティックの撃破（アシストを数える。null なら数えない）。
         /// active が false（カウントダウン・試合の後）なら何もしない。
         /// </summary>
         public static void Step(List<PlayerStats> stats, IReadOnlyList<CharacterState> states, IReadOnlyList<CharacterState> before,
-            IReadOnlyList<HitRecord> hits, IReadOnlyList<CoinEvent> coinEvents, int tick, bool active)
+            IReadOnlyList<HitRecord> hits, IReadOnlyList<CoinEvent> coinEvents, int tick, bool active,
+            IReadOnlyList<KnockoutRecord> knockouts = null)
         {
             if (!active)
             {
@@ -35,7 +40,14 @@ namespace Airerage.Core.Match
             {
                 for (int h = 0; h < hits.Count; h++)
                 {
-                    CountHit(stats, states, hits[h], count);
+                    CountHit(stats, states, hits[h], count, tick);
+                }
+            }
+            if (knockouts != null)
+            {
+                for (int k = 0; k < knockouts.Count; k++)
+                {
+                    CountAssists(stats, knockouts[k], count, tick);
                 }
             }
             if (coinEvents != null)
@@ -155,7 +167,7 @@ namespace Airerage.Core.Match
             return kind == CoinEventKind.Bank || kind == CoinEventKind.RayBank || kind == CoinEventKind.ItemBank;
         }
 
-        private static void CountHit(List<PlayerStats> stats, IReadOnlyList<CharacterState> states, in HitRecord hit, int count)
+        private static void CountHit(List<PlayerStats> stats, IReadOnlyList<CharacterState> states, in HitRecord hit, int count, int tick)
         {
             int attacker = hit.Attacker;
             int victim = hit.Victim;
@@ -184,6 +196,10 @@ namespace Airerage.Core.Match
             {
                 return;
             }
+            PlayerStats hurt = stats[victim];
+            hurt.DamageTaken += Math.Max(0, hit.Damage);
+            hurt.SetHitBy(attacker, tick + 1);
+            stats[victim] = hurt;
             PlayerStats a = stats[attacker];
             a.Hits++;
             if (hit.IsFatalHit)
@@ -203,6 +219,30 @@ namespace Airerage.Core.Match
             stats[attacker] = a;
         }
 
+        // 撃破された人に、手柄の人のほかに攻撃を当てていた人へアシストを数え、覚え書きを消す（次の撃破には数えない）。
+        private static void CountAssists(List<PlayerStats> stats, in KnockoutRecord knockout, int count, int tick)
+        {
+            int victim = knockout.Victim;
+            if (victim < 0 || victim >= count)
+            {
+                return;
+            }
+            PlayerStats fallen = stats[victim];
+            for (int a = 0; a < Math.Min(count, PlayerStats.HitBySlots); a++)
+            {
+                int at = fallen.HitBy(a);
+                fallen.SetHitBy(a, 0);
+                if (at <= 0 || a == victim || a == knockout.Attacker || tick - (at - 1) > AssistWindowTicks)
+                {
+                    continue;
+                }
+                PlayerStats helper = stats[a];
+                helper.Assists++;
+                stats[a] = helper;
+            }
+            stats[victim] = fallen;
+        }
+
         private static void CountCoins(List<PlayerStats> stats, in CoinEvent coin, int count)
         {
             int character = coin.Character;
@@ -215,6 +255,10 @@ namespace Airerage.Core.Match
             {
                 PlayerStats s = stats[character];
                 s.CoinsEarned += coin.Amount;
+                if (kind == CoinEventKind.ChainBonus)
+                {
+                    s.ChainCoins += coin.Amount;
+                }
                 stats[character] = s;
             }
             else if (IsBanking(kind))

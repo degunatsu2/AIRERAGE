@@ -296,7 +296,7 @@ namespace Airerage.Runtime.Presentation
             var left = new Rect(rect.x + 12f, rect.y, rect.width * 0.5f, rect.height);
             string head = Loc.T("SPECTATING", "観戦中");
             GuidePlate.DrawText(left, head, _header, HudFade.Apply(new Color(1f, 1f, 1f, 0.7f)));
-            float headWidth = _header.CalcSize(new GUIContent(head)).x;
+            float headWidth = GameFonts.CalcSize(_header, new GUIContent(head)).x;
             GuidePlate.DrawText(new Rect(left.x + headWidth + 10f, rect.y, rect.width * 0.5f, rect.height), "▸ " + who, _header,
                 HudFade.Apply(color));
             string hint = InputPrompts.Pick(

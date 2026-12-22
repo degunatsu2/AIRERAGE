@@ -73,7 +73,7 @@ namespace Airerage.Core.Simulation
 
         /// <summary>
         /// コインの連鎖（S-3。docs/23 T10-6）: MatchRules.CoinChainWindowTicks の間をあけずに続けて拾ったステージのコインの数（最後に拾ったのが
-        /// CoinChainTick）。2 枚目からボーナスが付く（FieldCoinRules）。間があいたら、次に拾ったときに 1 から数え直す。
+        /// CoinChainTick）。続いている間に拠点へ着くとボーナスを受け取り、0 に戻る（BankRules）。間があいたら、次に拾ったときに 1 から数え直す。
         /// </summary>
         public int CoinChain;
         public int CoinChainTick;

@@ -174,6 +174,7 @@ namespace Airerage.PlayMode.Tests
                 // （参加した 2 人分だけ）。
                 var camera = UnityEngine.Object.FindFirstObjectByType<SharedCamera>();
                 Assert.That(camera, Is.Not.Null, "共通のカメラがない");
+                Assert.That(camera.FollowsPlayer, Is.False, "対戦なのに 1 人を追っている");
                 StageBounds bounds = ((ILocalAimSource)runner).Bounds.Value;
                 Assert.That(camera.HalfSize.x * 2f, Is.GreaterThan((bounds.MaxX - bounds.MinX) * 0.9f), "ステージ全体を映していない");
                 Assert.That(Vector3.Distance(view.transform.position, cameraAt), Is.LessThan(1e-3f), "人が動いたらカメラが動いた");

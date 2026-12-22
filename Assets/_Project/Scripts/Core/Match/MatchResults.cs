@@ -62,6 +62,27 @@ namespace Airerage.Core.Match
             return places;
         }
 
+        /// <summary>
+        /// 勝った人（キャラクターの番号ごと）: Rank のいちばん上の人と、チーム対戦ならそのチームの全員。確定コイン・撃破・撃破されたの数が
+        /// すべて同じで並んだ人（引き分け）も含める。試合の後のハイライトを、この人たちのプレイから選ぶ（V-2。ユーザーの決定、2026-12-22）。
+        /// </summary>
+        public static bool[] Winners(IReadOnlyList<CharacterState> states, int winner = -1, MatchRules rules = null)
+        {
+            var winners = new bool[states.Count];
+            if (states.Count == 0)
+            {
+                return winners;
+            }
+            int top = Rank(states, winner, rules)[0];
+            for (int i = 0; i < winners.Length; i++)
+            {
+                bool level = !states[i].Combat.HasLeft && states[i].Combat.Team == 0
+                    && !Before(states, top, i, winner, rules, breakByIndex: false);
+                winners[i] = TeamRules.Allies(states, top, i) || level;
+            }
+            return winners;
+        }
+
         /// <summary>a が b より上の順位か。すべて同じなら、番号の小さいほう（breakByIndex でなければ、どちらも上ではない）。</summary>
         private static bool Before(IReadOnlyList<CharacterState> states, int a, int b, int winner, MatchRules rules, bool breakByIndex = true)
         {

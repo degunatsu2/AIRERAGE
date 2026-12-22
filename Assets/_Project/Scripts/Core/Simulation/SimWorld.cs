@@ -537,7 +537,7 @@ namespace Airerage.Core.Simulation
             TimeAttackRules.Step(ref _match, Coins.Field, CoinSpawns, Rules, Tick, phase == MatchPhase.Playing);
             StagePlatforms.UpdateDoors(_platforms, _stage, _states, _tickConfigs, Tick);
             // 試合の成績（U-3）: このティックの命中とコインの取引と、進めた後の状態から数える（結果には使わない）。
-            MatchStatsRules.Step(_stats, _states, _before, _hits.LastHits, Coins.Events, Tick, active);
+            MatchStatsRules.Step(_stats, _states, _before, _hits.LastHits, Coins.Events, Tick, active, _knockouts);
             if (phase == MatchPhase.Playing && Rules.HasTimeLimit && Tick == Rules.CountdownTicks + Rules.DurationTicks)
             {
                 if (Rules.IsMissions)

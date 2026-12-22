@@ -74,6 +74,24 @@ namespace Airerage.Core.Tutorial
         /// <summary>手順 index。</summary>
         public TutorialStep StepAt(int index) => _steps[index];
 
+        /// <summary>今の手順までに出しておく物（手順を飛ばしても、飛ばした手順の物まで出る。終えたらすべて）。</summary>
+        public TutorialProps Shown
+        {
+            get
+            {
+                if (Finished)
+                {
+                    return TutorialProps.All;
+                }
+                TutorialProps shown = TutorialProps.None;
+                for (int i = 0; i <= StepIndex; i++)
+                {
+                    shown |= _steps[i].Reveals;
+                }
+                return shown;
+            }
+        }
+
         /// <summary>今の手順の数の進み（HitDummy・Guard・CollectCoins。UseSkills は出した技の数）。</summary>
         public int Count { get; private set; }
 
@@ -128,10 +146,12 @@ namespace Airerage.Core.Tutorial
             _wasPulling = pulling;
 
             int hits = 0;
-            if (observation.HasDummy && observation.Dummy.Combat.LastDamagedTick != _lastDamagedTick)
+            if (observation.HasDummy)
             {
-                _lastDamagedTick = observation.Dummy.Combat.LastDamagedTick;
-                hits = 1;
+                // 当てられた時刻が後ろへ進んだときだけ数える（撃破や、的を出した・隠したときは時刻が 0 に戻る。それは当てた数ではない）。
+                int damaged = observation.Dummy.Combat.LastDamagedTick;
+                hits = damaged > _lastDamagedTick ? 1 : 0;
+                _lastDamagedTick = damaged;
             }
             int guards = player.Combat.GuardedCount + player.Combat.JustGuardCount;
             int guarded = Math.Max(0, guards - _guards);

@@ -88,6 +88,14 @@ namespace Airerage.Runtime.Presentation
             new Color(1f, 0.95f, 0.69f), Color.white, new Color(1f, 0.82f, 0.68f), new Color(0.77f, 0.82f, 0.86f),
         };
 
+        /// <summary>順位 place の四角の色（中と縁。1 位 金・2 位 銀・3 位 銅・ほか 鉄）。結果の画面の大きな順位にも使う。</summary>
+        public static void MetalOf(int place, out Color fill, out Color edge)
+        {
+            int metal = Mathf.Clamp(place, 1, MetalFill.Length) - 1;
+            fill = MetalFill[metal];
+            edge = MetalEdge[metal];
+        }
+
         /// <summary>撃破されたときなどの見た目（すべて 0 なら、ふつうの見た目）。</summary>
         public struct Look
         {
@@ -559,7 +567,7 @@ namespace Airerage.Runtime.Presentation
                 float alpha = 1f - age * age;
                 string gain = "+" + FormatCount(look.Gain, abbreviate) + (look.Points ? " PT" : string.Empty);
                 _content.text = gain;
-                float popWidth = _gain.CalcSize(_content).x + 8f * sx;
+                float popWidth = GameFonts.CalcSize(_gain, _content).x + 8f * sx;
                 var popRect = new Rect(bankText.x + bankText.width * 0.5f - popWidth * 0.5f, bankText.y - 12f * sy - rise, popWidth, 16f * sy);
                 // 上の段の名前やロゴに重なっても読めるように、暗い下地を敷く。
                 GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.55f * alpha));
@@ -618,7 +626,7 @@ namespace Airerage.Runtime.Presentation
             Color text = metal == 3 ? Color.white : new Color(0.04f, 0.07f, 0.1f);
             _rank.normal.textColor = Color.white;
             GUI.color = HudFade.Apply(text);
-            GUI.Label(box, rank.ToString(CultureInfo.InvariantCulture), _rank);
+            GameFonts.Label(box, rank.ToString(CultureInfo.InvariantCulture), _rank);
             GUI.color = previous;
         }
 
@@ -631,12 +639,12 @@ namespace Airerage.Runtime.Presentation
             _content.text = text;
             int size = Mathf.Max(8, fontSize);
             _number.fontSize = size;
-            float textWidth = _number.CalcSize(_content).x;
+            float textWidth = GameFonts.CalcSize(_number, _content).x;
             while (size > 8 && iconSize + gap + textWidth > cell.width)
             {
                 size--;
                 _number.fontSize = size;
-                textWidth = _number.CalcSize(_content).x;
+                textWidth = GameFonts.CalcSize(_number, _content).x;
             }
             float total = iconSize + gap + textWidth;
             float x = Mathf.Max(cell.x, cell.center.x - total * 0.5f);
@@ -696,9 +704,9 @@ namespace Airerage.Runtime.Presentation
             string text = Mathf.CeilToInt(ticks / (float)Airerage.Core.Common.SimTime.TicksPerSecond).ToString(CultureInfo.InvariantCulture);
             _seconds.normal.textColor = HudFade.Apply(new Color(0f, 0f, 0f, 0.9f));
             GUI.color = Color.white;
-            GUI.Label(new Rect(cell.x + 1.5f, cell.y + 1.5f, cell.width, cell.height), text, _seconds);
+            GameFonts.Label(new Rect(cell.x + 1.5f, cell.y + 1.5f, cell.width, cell.height), text, _seconds);
             _seconds.normal.textColor = HudFade.Apply(Color.white);
-            GUI.Label(cell, text, _seconds);
+            GameFonts.Label(cell, text, _seconds);
         }
 
         /// <summary>
@@ -836,7 +844,7 @@ namespace Airerage.Runtime.Presentation
             Color text = ink;
             text.a = 0.9f * alpha;
             GUI.color = HudFade.Apply(text);
-            GUI.Label(box, "WANTED!", _stampText);
+            GameFonts.Label(box, "WANTED!", _stampText);
             GUI.matrix = matrix;
             GUI.color = previous;
         }

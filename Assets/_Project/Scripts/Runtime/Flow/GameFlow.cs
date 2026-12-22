@@ -16,7 +16,7 @@ namespace Airerage.Runtime.Flow
     ///   ステージのシーン＋ネットワーク対戦の試合の仕組みのシーン（StartOnlineMatch）。接続は App のシーンの OnlineConnection が持つ。
     ///   検証用のシーン（Sandbox_Online）は StartOnline で開ける（メニューからは使わない）。
     /// - リプレイ（docs/23 T10-10）: 記録したステージのシーン＋リプレイの再生の仕組みのシーン（StartReplay）。抜けるとリプレイの一覧へ戻る。
-    /// - チュートリアル（docs/23 T10-19）: 最初のステージ（ATHLETIC）のシーン＋チュートリアルの仕組みのシーン（StartTutorial）。抜けると
+    /// - チュートリアル（docs/23 T10-19・6.30）: 専用の簡易なステージ（Stage_Tutorial。ステージ選択には並ばない）のシーン＋チュートリアルの仕組みのシーン（StartTutorial）。抜けると
     ///   SINGLE の下のページへ戻る（ConsumeTutorialReturn）。
     /// 光と空はステージのシーンのものを使う（ステージのシーンを有効にする）。読み込んでいる間の操作は受け付けない。
     /// メニューの背景のステージは、ステージ選択でカーソルのあるステージに入れ替える（PreviewStage。カーソルが止まってから少し待って
@@ -40,6 +40,8 @@ namespace Airerage.Runtime.Flow
         }
 
         [SerializeField] private StageCatalog _stages;
+        [Tooltip("チュートリアル専用のステージ（ステージの一覧には入れない。docs/23 6.30）")]
+        [SerializeField] private StageDefinition _tutorialStage;
         [SerializeField] private string _menuScene = "Menu";
         [SerializeField] private string _trainingScene = "Match_Training";
         [SerializeField] private string _localScene = "Match_Local";
@@ -295,7 +297,7 @@ namespace Airerage.Runtime.Flow
             Go(FlowScreen.Training, stage, stage.SceneName, _trainingScene);
         }
 
-        /// <summary>チュートリアルを始める（最初のステージ ATHLETIC に、チュートリアルの仕組みを重ねる。docs/23 T10-19）。</summary>
+        /// <summary>チュートリアルを始める（専用の簡易なステージに、チュートリアルの仕組みを重ねる。docs/23 T10-19・6.30）。</summary>
         public void StartTutorial()
         {
             if (IsLoading)
@@ -303,8 +305,12 @@ namespace Airerage.Runtime.Flow
                 Debug.LogWarning($"{name}: 読み込みの途中なので、チュートリアルは始めない", this);
                 return;
             }
-            StageDefinition stage = _stages.Get(0);
-            Go(FlowScreen.Tutorial, stage, stage.SceneName, _tutorialScene);
+            if (_tutorialStage == null)
+            {
+                Debug.LogError($"{name}: チュートリアルのステージが設定されていません", this);
+                return;
+            }
+            Go(FlowScreen.Tutorial, _tutorialStage, _tutorialStage.SceneName, _tutorialScene);
         }
 
         /// <summary>

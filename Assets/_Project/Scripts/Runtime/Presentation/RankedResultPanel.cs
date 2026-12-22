@@ -189,7 +189,7 @@ namespace Airerage.Runtime.Presentation
 
             string rating = $"{ShownRating} RP";
             GuidePlate.DrawText(new Rect(x, area.y + 86f, 260f, 44f), rating, _rating, Color.white);
-            float textX = x + _rating.CalcSize(new GUIContent(rating)).x + 22f;
+            float textX = x + GameFonts.CalcSize(_rating, new GUIContent(rating)).x + 22f;
             if (decided)
             {
                 float appear = Mathf.Clamp01((now - _start - CountDelay * 0.4f) / 0.25f);

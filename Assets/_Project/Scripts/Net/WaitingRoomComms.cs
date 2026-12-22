@@ -313,8 +313,8 @@ namespace Airerage.Net
                 Color nameColor = colorOf != null ? colorOf(e.Player) : Color.white;
                 y -= LogLineHeight;
                 _text.fontSize = 19;
-                float nameWidth = _text.CalcSize(new GUIContent(e.Name)).x;
-                float bodyWidth = _text.CalcSize(new GUIContent(body)).x;
+                float nameWidth = GameFonts.CalcSize(_text, new GUIContent(e.Name)).x;
+                float bodyWidth = GameFonts.CalcSize(_text, new GUIContent(body)).x;
                 var line = new Rect(Left, y, Mathf.Min(760f, nameWidth + bodyWidth + 44f), LogLineHeight - 3f);
                 GUI.color = new Color(Panel.r, Panel.g, Panel.b, 0.78f * alpha);
                 GUI.DrawTexture(line, Texture2D.whiteTexture);

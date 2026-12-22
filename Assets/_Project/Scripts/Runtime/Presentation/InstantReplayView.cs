@@ -340,23 +340,23 @@ namespace Airerage.Runtime.Presentation
                 // 上の帯の左: 点滅する赤い丸と REPLAY、スローなら速さ。
                 bool blink = Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f;
                 GUI.color = blink ? new Color(1f, 0.22f, 0.2f) : new Color(1f, 0.22f, 0.2f, 0.25f);
-                GUI.Label(new Rect(pad, 0f, 60f, bar), "●", _tag);
+                GameFonts.Label(new Rect(pad, 0f, 60f, bar), "●", _tag);
                 GUI.color = Color.white;
                 string replayTag = _replay.Speed < 1f ? $"REPLAY  ×{_replay.Speed:0.00}" : "REPLAY";
-                GUI.Label(new Rect(pad + 34f, 0f, 360f, bar), replayTag, _tag);
+                GameFonts.Label(new Rect(pad + 34f, 0f, 360f, bar), replayTag, _tag);
                 // 上の帯の右: 場面の名前と、その人（名前とキャラクター）。
                 string who = Who(_replay.Focus);
                 GUI.color = accent;
-                GUI.Label(new Rect(width * 0.4f, 0f, width * 0.6f - pad, bar * 0.66f), Title, _title);
+                GameFonts.Label(new Rect(width * 0.4f, 0f, width * 0.6f - pad, bar * 0.66f), Title, _title);
                 GUI.color = new Color(1f, 1f, 1f, 0.85f);
-                GUI.Label(new Rect(width * 0.4f, bar * 0.56f, width * 0.6f - pad, bar * 0.4f), who, _sub);
+                GameFonts.Label(new Rect(width * 0.4f, bar * 0.56f, width * 0.6f - pad, bar * 0.4f), who, _sub);
                 // 下の帯: 決め手の数字（真ん中）と、飛ばす操作（右）。
                 GUI.color = Color.white;
-                GUI.Label(new Rect(0f, height - bar, width, bar), Stats, _statsStyle);
+                GameFonts.Label(new Rect(0f, height - bar, width, bar), Stats, _statsStyle);
                 if (since >= SkipLockSeconds)
                 {
                     GUI.color = new Color(1f, 1f, 1f, 0.7f);
-                    GUI.Label(new Rect(width * 0.6f, height - bar, width * 0.4f - pad, bar), Loc.T("SKIP  ▶▶  Enter / Ⓐ", "スキップ  ▶▶  Enter / Ⓐ"), _hint);
+                    GameFonts.Label(new Rect(width * 0.6f, height - bar, width * 0.4f - pad, bar), Loc.T("SKIP  ▶▶  Enter / Ⓐ", "スキップ  ▶▶  Enter / Ⓐ"), _hint);
                 }
             }
 

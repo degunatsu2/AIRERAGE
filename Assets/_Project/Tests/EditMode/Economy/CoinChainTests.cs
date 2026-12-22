@@ -11,8 +11,8 @@ using NUnit.Framework;
 namespace Airerage.Core.Tests.Economy
 {
     /// <summary>
-    /// コインの連鎖（S-3。docs/23_quality_up_plan.md 6.6）: 3 秒以内に続けてステージのコインを拾うと、2 枚目から +1・+2…（5 まで）。
-    /// ボーナスも台帳の取引（ChainBonus）で、総量が合う。あわせて、金庫の鍵（アイテム）のボーナスが台帳に断られていた不具合の確認。
+    /// コインの連鎖（S-3。docs/23_quality_up_plan.md 6.6）: 3 秒以内に続けてステージのコインを拾うと連鎖の数が増え、続いている間に拠点へ
+    /// 着くと、連鎖の数だけのボーナスを一緒に確定する（ユーザーの決定、2026-12-22）。ボーナスも台帳の取引（ChainBonus）で、総量が合う。あわせて、金庫の鍵（アイテム）のボーナスが台帳に断られていた不具合の確認。
     /// </summary>
     public class CoinChainTests
     {
@@ -32,12 +32,12 @@ namespace Airerage.Core.Tests.Economy
         private static MatchRules Rules(bool chain = true)
         {
             // 拾った地点にはしばらく出ない（同じ地点のコインを拾い直さない）。
-            return new MatchRules { CountdownTicks = 0, DurationTicks = 0, CoinSpawnIntervalTicks = 6000, CoinChain = chain };
+            return new MatchRules { CountdownTicks = 0, DurationTicks = 0, CoinSpawnIntervalTicks = 6000, BankMoveIntervalTicks = 60000, CoinChain = chain };
         }
 
         private static SimWorld World(MatchRules rules, CoinSpawnPoint[] spawns)
         {
-            var world = new SimWorld(TestArenas.Ground(), null, null, rules, spawns);
+            var world = new SimWorld(TestArenas.Ground(), null, null, rules, spawns, new[] { new BankSpot(Bank, isFirst: true) });
             world.AddCharacter(new CharacterConfig(), new Vector3(-20f, GroundY, 0f));
             return world;
         }
@@ -73,22 +73,72 @@ namespace Airerage.Core.Tests.Economy
             Assert.That(totals.IsConserved, Is.True, totals.ToString());
         }
 
+        private static readonly Vector2 Bank = new Vector2(-10f, 1.5f);
+
+        // 0 番の人を拠点へ動かして、1 ティック進める。
+        private static void GoToBank(SimWorld world, int waitBefore = 10)
+        {
+            Step(world, waitBefore);
+            CharacterState state = world.GetState(0);
+            state.Position = new Vector3(Bank.X, GroundY, 0f);
+            state.Velocity = Vector3.Zero;
+            world.SetState(0, state);
+            Step(world, 1);
+        }
+
         [Test]
-        public void PickingUpCoinsInARow_GivesABonusFromTheSecondCoin_UpToTheCap()
+        public void PickingUpCoinsInARow_OnlyCounts_AndTheBankPaysOneCoinPerChain()
         {
             CoinSpawnPoint[] spawns = Row(8);
             SimWorld world = World(Rules(), spawns);
             Step(world, 1);
-            int expected = 0;
             for (int i = 0; i < spawns.Length; i++)
             {
                 PickAt(world, spawns[i]);
-                expected += 1 + System.Math.Min(i, world.Rules.CoinChainMaxBonus);
                 Assert.That(world.GetState(0).CoinChain, Is.EqualTo(i + 1), $"{i + 1} 枚目で連鎖の数が合わない");
-                Assert.That(world.GetState(0).Coins.Held, Is.EqualTo(expected), $"{i + 1} 枚目のボーナスが合わない");
+                Assert.That(world.GetState(0).Coins.Held, Is.EqualTo(i + 1), $"{i + 1} 枚目を拾っただけでボーナスが付いた");
             }
-            Assert.That(expected, Is.EqualTo(8 + 1 + 2 + 3 + 4 + 5 + 5 + 5), "前提: 上限は +5");
+            Assert.That(FieldCoinRules.ChainBonusOf(world.GetState(0), world.Rules, world.Tick), Is.EqualTo(8));
+
+            GoToBank(world);
+            Assert.That(world.GetState(0).Coins.Banked, Is.EqualTo(8 + 8), "8 CHAIN のボーナスが 8 枚でない");
+            Assert.That(world.GetState(0).Coins.Held, Is.EqualTo(0));
+            Assert.That(world.GetState(0).CoinChain, Is.EqualTo(0), "受け取っても連鎖が残っている");
+            Assert.That(world.GetStats(0).ChainCoins, Is.EqualTo(8));
+            Assert.That(world.GetStats(0).CoinsEarned, Is.EqualTo(16));
+            Assert.That(world.Coins.RejectedCount, Is.EqualTo(0), world.Coins.LastRejection);
             AssertConserved(world);
+
+            // 拠点の中にいても、もう一度は受け取れない。
+            Step(world, 30);
+            Assert.That(world.GetState(0).Coins.Banked, Is.EqualTo(16));
+        }
+
+        [Test]
+        public void AChainThatRunsOutBeforeTheBank_PaysNothing()
+        {
+            CoinSpawnPoint[] spawns = Row(3);
+            SimWorld world = World(Rules(), spawns);
+            Step(world, 1);
+            foreach (CoinSpawnPoint coin in spawns)
+            {
+                PickAt(world, coin);
+            }
+            GoToBank(world, world.Rules.CoinChainWindowTicks + 5);
+            Assert.That(world.GetState(0).Coins.Banked, Is.EqualTo(3), "切れた連鎖のボーナスが付いた");
+            Assert.That(world.GetStats(0).ChainCoins, Is.EqualTo(0));
+            AssertConserved(world);
+        }
+
+        [Test]
+        public void ASingleCoin_IsNotAChain()
+        {
+            CoinSpawnPoint[] spawns = Row(1);
+            SimWorld world = World(Rules(), spawns);
+            Step(world, 1);
+            PickAt(world, spawns[0]);
+            GoToBank(world);
+            Assert.That(world.GetState(0).Coins.Banked, Is.EqualTo(1));
         }
 
         [Test]
@@ -99,17 +149,17 @@ namespace Airerage.Core.Tests.Economy
             Step(world, 1);
             PickAt(world, spawns[0]);
             PickAt(world, spawns[1], world.Rules.CoinChainWindowTicks - 1);
-            Assert.That(world.GetState(0).Coins.Held, Is.EqualTo(1 + 2), "3 秒ちょうどまではつながる");
+            Assert.That(world.GetState(0).CoinChain, Is.EqualTo(2), "3 秒ちょうどまではつながる");
             Assert.That(FieldCoinRules.ChainAlive(world.GetState(0), world.Rules, world.Tick), Is.True);
 
             PickAt(world, spawns[2], world.Rules.CoinChainWindowTicks + 5);
             Assert.That(world.GetState(0).CoinChain, Is.EqualTo(1), "間があいたのに数え直さない");
-            Assert.That(world.GetState(0).Coins.Held, Is.EqualTo(1 + 2 + 1), "間があいたのにボーナスが付いた");
+            Assert.That(world.GetState(0).Coins.Held, Is.EqualTo(3));
             AssertConserved(world);
         }
 
         [Test]
-        public void ChainOff_GivesNoBonus()
+        public void ChainOff_AndOtherModes_DoNotChain()
         {
             CoinSpawnPoint[] spawns = Row(4);
             SimWorld world = World(Rules(chain: false), spawns);
@@ -118,9 +168,13 @@ namespace Airerage.Core.Tests.Economy
             {
                 PickAt(world, coin);
             }
-            Assert.That(world.GetState(0).Coins.Held, Is.EqualTo(4));
             Assert.That(world.GetState(0).CoinChain, Is.EqualTo(0));
-            Assert.That(FieldCoinRules.ChainBonusOf(3, world.Rules), Is.EqualTo(0));
+            GoToBank(world);
+            Assert.That(world.GetState(0).Coins.Banked, Is.EqualTo(4));
+            // 拠点で確定しないミッションサバイバルとタイムアタックでは数えない。
+            Assert.That(new MatchRules().UsesCoinChain, Is.True, "前提: コインの試合では数える");
+            Assert.That(new MatchRules { Game = MatchGame.Missions }.UsesCoinChain, Is.False);
+            Assert.That(new MatchRules { Game = MatchGame.TimeAttack }.UsesCoinChain, Is.False);
         }
 
         [Test]
@@ -154,6 +208,7 @@ namespace Airerage.Core.Tests.Economy
                 {
                     PickAt(world, coin, 7);
                 }
+                GoToBank(world, 7);
                 return StateCodec.Checksum(world.GetState(0));
             }
             Assert.That(Run(), Is.EqualTo(Run()));

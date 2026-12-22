@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using Airerage.Core.Match;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
 using NUnit.Framework;
@@ -71,6 +72,21 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(results.CharacterSelect.Button.interactable && results.MainMenu.Button.interactable, Is.True);
                 Assert.That(results.Exit != null && results.Exit.gameObject.activeInHierarchy, Is.False, "ローカル対戦で EXIT を出している（MAIN MENU で抜ける）");
 
+                // ページ（順位・データの表。docs/23 6.30）: RB・Tab で次、LB・Q で前。項目の選択は動かない。
+                ResultsView pages = UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results;
+                Assert.That(pages.Page, Is.EqualTo(0), "結果は順位のページから始まる");
+                yield return Press(gamepad, GamepadButton.RightShoulder);
+                Assert.That(pages.Page, Is.EqualTo(1), "RB でデータの表へ移らない");
+                yield return Press(gamepad, GamepadButton.LeftShoulder);
+                Assert.That(pages.Page, Is.EqualTo(0), "LB で順位へ戻らない");
+                yield return Tap(keyboard, Key.Tab);
+                Assert.That(pages.Page, Is.EqualTo(1), "Tab でデータの表へ移らない");
+                yield return Tap(keyboard, Key.Q);
+                Assert.That(pages.Page, Is.EqualTo(0), "Q で順位へ戻らない");
+                yield return Tap(keyboard, Key.E);
+                Assert.That(pages.Page, Is.EqualTo(1), "E でデータの表へ移らない");
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(results.Rematch.gameObject), "ページの切り替えで項目の選択が動いた");
+
                 // ゲームパッドの A で REMATCH: 同じ人で始め直し、項目を閉じる。
                 yield return Press(gamepad, GamepadButton.South);
                 Assert.That(runner.CurrentTick, Is.LessThan(10), "REMATCH で始め直さない");
@@ -83,6 +99,7 @@ namespace Airerage.PlayMode.Tests
                 yield return WaitFor(() => results.IsOpen, 10f, "再戦が終わっても結果の項目を出さない");
                 yield return null;
                 yield return null;
+                Assert.That(pages.Page, Is.EqualTo(0), "次の試合の結果が順位のページから始まらない");
                 yield return Press(gamepad, GamepadButton.DpadRight);
                 Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(results.CharacterSelect.gameObject),
                     "十字キーの右で CHARACTER SELECT へ移らない");

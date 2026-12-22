@@ -70,6 +70,42 @@ namespace Airerage.PlayMode.Tests
             }
         }
 
+        /// <summary>チュートリアル（docs/23 6.30）: 手順ごとに、出ている物（始まり・物が現れた瞬間・その後）を撮る。</summary>
+        [UnityTest]
+        public IEnumerator CaptureTutorial()
+        {
+            // 描き先を差し替えるとエンジンが無害な警告を出す（OnGuiCapture）。
+            LogAssert.ignoreFailingMessages = true;
+            OnGuiCapture.SetScreen(1920, 1080);
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = Object.FindFirstObjectByType<GameFlow>();
+            while (flow.Current != GameFlow.FlowScreen.Menu || flow.IsLoading)
+            {
+                yield return null;
+            }
+            Directory.CreateDirectory(Folder);
+            flow.StartTutorial();
+            while (flow.Current != GameFlow.FlowScreen.Tutorial || flow.IsLoading
+                || Object.FindFirstObjectByType<Airerage.Runtime.Tutorial.TutorialDirector>() == null)
+            {
+                yield return null;
+            }
+            yield return Wait(1f);
+            var director = Object.FindFirstObjectByType<Airerage.Runtime.Tutorial.TutorialDirector>();
+            Camera camera = Camera.main != null ? Camera.main : Object.FindFirstObjectByType<Camera>();
+            while (!director.Progress.Finished)
+            {
+                string id = director.Progress.Current.Id;
+                int index = director.Progress.StepIndex + 1;
+                yield return Wait(0.2f);
+                OnGuiCapture.SaveAll($"{Folder}/Tutorial_{index:00}_{id}_a.png", camera);
+                yield return Wait(1.6f);
+                OnGuiCapture.SaveAll($"{Folder}/Tutorial_{index:00}_{id}_b.png", camera);
+                director.SkipStep();
+            }
+        }
+
         private static void Capture(Camera camera, string name)
         {
             var texture = new RenderTexture(1920, 1080, 24);

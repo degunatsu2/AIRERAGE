@@ -7,6 +7,7 @@ namespace Airerage.Runtime.UI
     /// ゲームの字体（D-77、2026-10-29。英字・数字は Orbitron、日本語は M PLUS 1。どちらも SIL Open Font License 1.1 で、
     /// 字体のファイルと OFL.txt を Resources/Fonts に同梱する）。Orbitron に足りない字（かな・漢字・記号）は、字体の取り込みの
     /// 設定で M PLUS 1 から借りる（.meta の fontNames に「M PLUS 1」、fallbackFontReferences にその太さのファイル。両方が要る）。
+    /// ただし OnGUI はこの設定を見ないので、OnGUI の文字は GUI.Label ではなく Label で描く（大きさは CalcSize）。
     /// 太字は Unity に太らせず、太い字体のファイルで書く（For と Use。太らせると Orbitron が潰れる）。
     /// 日本語の文（説明・ハッシュタグなど）は、英字も日本語の字体でそろえる（japanese）。
     /// </summary>
@@ -80,6 +81,71 @@ namespace Airerage.Runtime.UI
         {
             bool bold = current != null && (current == LatinBold || current == LatinBlack || current == JapaneseBold);
             return For(bold ? FontStyle.Bold : FontStyle.Normal, japanese);
+        }
+
+        /// <summary>
+        /// 日本語の字（かな・漢字・全角の記号）が入っているか。Unity の OnGUI は、字体の「足りない字を借りる」設定を見ずに PC の字体で
+        /// 代わりに書く（PC に日本語の字体がなければ「□」になる）ので、入っているときは文の全体を日本語の字体で書く（docs/23 6.30）。
+        /// </summary>
+        public static bool NeedsJapanese(string text)
+        {
+            if (text == null)
+            {
+                return false;
+            }
+            foreach (char c in text)
+            {
+                if (c >= '\u2E80' && c <= '\uFFEF' && (c < '\uD800' || c > '\uF8FF'))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>OnGUI の文字を描く（GUI.Label の代わり。日本語の字が入っていれば、同じ太さの日本語の字体で書く）。</summary>
+        public static void Label(Rect rect, string text, GUIStyle style)
+        {
+            Font before = Swap(text, style);
+            GUI.Label(rect, text, style);
+            Restore(style, before);
+        }
+
+        /// <summary>OnGUI の文字を描く（GUIContent の版）。</summary>
+        public static void Label(Rect rect, GUIContent content, GUIStyle style)
+        {
+            Font before = Swap(content.text, style);
+            GUI.Label(rect, content, style);
+            Restore(style, before);
+        }
+
+        /// <summary>Label で描いたときの大きさ（GUIStyle.CalcSize の代わり）。</summary>
+        public static Vector2 CalcSize(GUIStyle style, GUIContent content)
+        {
+            Font before = Swap(content.text, style);
+            Vector2 size = style.CalcSize(content);
+            Restore(style, before);
+            return size;
+        }
+
+        // 書体の字体を一時的に日本語の字体に替える。替えたら前の字体を返す（替えなければ null）。
+        private static Font Swap(string text, GUIStyle style)
+        {
+            Font current = style.font;
+            if (current == null || current == Japanese || current == JapaneseBold || !NeedsJapanese(text))
+            {
+                return null;
+            }
+            style.font = Switch(current, true);
+            return current;
+        }
+
+        private static void Restore(GUIStyle style, Font before)
+        {
+            if (before != null)
+            {
+                style.font = before;
+            }
         }
 
         private static Font Load(ref Font cache, string name)

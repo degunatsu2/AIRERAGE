@@ -408,7 +408,13 @@ namespace Airerage.Runtime.Simulation
             int latest = Math.Min(recording.StartTick + recording.TickCount, _shadow.Tick);
             MatchRules rules = _shadow.Rules;
             Final = _scanner.FindFinal(rules, _shadow.Match, latest);
-            Highlight = _scanner.BestHighlight(rules.CountdownTicks, latest);
+            // ハイライトは、勝った人（チーム対戦なら勝ったチーム）のプレイから選ぶ（ユーザーの決定、2026-12-22）。
+            var states = new CharacterState[_shadow.CharacterCount];
+            for (int i = 0; i < states.Length; i++)
+            {
+                states[i] = _shadow.GetState(i);
+            }
+            Highlight = _scanner.BestHighlight(rules.CountdownTicks, latest, MatchResults.Winners(states, _shadow.Match.Winner, rules));
             // 写しの間隔をキーフレームの間隔にする（前へ大きく飛ぶときも、いちばん近い写しから進める）。
             _playback = new MatchPlayback(recording, _view, _snapshotInterval);
             foreach (KeyValuePair<int, WorldSnapshot> pair in _snapshots)

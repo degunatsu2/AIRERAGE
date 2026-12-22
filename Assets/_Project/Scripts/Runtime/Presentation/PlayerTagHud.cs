@@ -1,5 +1,6 @@
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -114,7 +115,7 @@ namespace Airerage.Runtime.Presentation
                 GUI.color = HudFade.Apply(Color.black);
                 GUI.DrawTexture(new Rect(rect.x + _border, rect.y + _border, rect.width - _border * 2f, rect.height - _border * 2f), Texture2D.whiteTexture);
                 GUI.color = HudFade.Apply(Color.white);
-                GUI.Label(rect, label, Style());
+                GameFonts.Label(rect, label, Style());
             }
             GUI.color = previous;
         }

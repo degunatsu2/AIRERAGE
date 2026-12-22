@@ -22,7 +22,7 @@
 | Unity でのコンパイル確認（エラー・警告） | できる |
 | EditMode / PlayMode テストの実行 | できる（どちらも確認済み） |
 | シーンを起動し、記録した入力やスクリプトで操作して、結果（位置、状態、ログ）を検証する | できる |
-| 画面のスクリーンショット（仮想ディスプレイ Xvfb＋ソフトウェア描画） | できる（uGUI のメニューの画面。2026-10-17 に確認。ステージの 3D の画面も 2026-10-19 に確認。4.2 の `UiSnapshot`）。試合中の HUD（IMGUI）は撮れない |
+| 画面のスクリーンショット（仮想ディスプレイ Xvfb＋ソフトウェア描画） | できる（uGUI のメニューの画面。2026-10-17 に確認。ステージの 3D の画面も 2026-10-19 に確認。4.2 の `UiSnapshot`）。試合中の HUD（IMGUI）は、PlayMode のテストの `OnGuiCapture` で撮れる（2026-12-22。4.2） |
 | ビルドの作成（Linux 向け。Windows 向けはモジュール次第） | できる見込み |
 | **操作感の評価（手触り、気持ちよさ、遅延の体感）** | **できない**。人が実際に遊ぶ必要がある |
 | ゲームパッドでの操作 | できない |
@@ -135,6 +135,7 @@ exit 0
 | オンライン用シーンの作り直し | `Unity -batchmode -nographics -quit -projectPath . -executeMethod Airerage.Editor.SandboxOnlineSceneBuilder.Build` | `Assets/_Project/Scenes/Sandbox_Online.unity` を作り直す（オンライン対戦用のアスレチックステージ。docs/10 T2-7、docs/11 T3-8） |
 | ゲームの流れのシーンの作り直し | `Unity -batchmode -nographics -quit -projectPath . -executeMethod Airerage.Editor.FlowSceneBuilder.Build` | App・Menu・ステージ（Stage_Athletic と、追加の 5 つ。docs/15 6.12）・Match_Training・Match_Local・Match_Online（docs/15） |
 | メニューの画面の画像 | `xvfb-run -a -s "-screen 0 1920x1080x24" Unity -batchmode -quit -projectPath . -force-glcore -executeMethod Airerage.Editor.UiSnapshot.CaptureMenus -logFile Logs/snapshot.log` | キャラクター選択（キャラクターごと）とローカル対戦の参加の画面を、16:9・横に長い画面・16:10 で `Logs/Snapshots/` に PNG で保存する（配置の確認。`-nographics` は付けない）。日本語の字は、PC の日本語の字体（ここでは WenQuanYi Zen Hei）で描く |
+| 試合中の画面（HUD も含めて）の画像 | `xvfb-run -a -s "-screen 0 1920x1080x24" Unity -batchmode -projectPath . -force-glcore -runTests -testPlatform PlayMode -testFilter Airerage.PlayMode.Tests.HudSnapshotTests -testResults $PWD/Logs/cap-results.xml -logFile Logs/cap.log` | 名前で選んだときだけ動く撮影のテスト（`[Explicit]`）: `HudSnapshotTests`（タイムアタック・コインの連鎖）、`MatchStatsSnapshotTests`（結果の画面）、`StageLookSnapshotTests.CaptureTutorial`（チュートリアルの全手順。ほかの撮影と一緒に動かすと失敗するので 1 つだけで）。`OnGuiCapture.SaveAll(path, camera)` が、カメラの絵の上に今出ている OnGUI の部品を順に描いて PNG にする（`-nographics` では動かない）。docs/23 6.30 |
 | ステージと結果の項目の画像 | 上と同じで `-executeMethod Airerage.Editor.UiSnapshot.CaptureStages`（ステージごとの全体と真ん中、ステージ選択）、`...UiSnapshot.CaptureResults`（ネットワーク対戦の結果の画面の項目と右上の EXIT） | ステージの空・光・台・飾りの確認（ギミックの線は実行中に作るので写らない）。docs/15 6.12、6.13 |
 | 参加コードのサービス（Relay）の確認 | `Unity -batchmode -nographics -projectPath . -executeMethod Airerage.Editor.OnlineServicesCheck.RunAndExit -logFile Logs/relaycheck.log`（`-quit` は付けない） | 匿名のサインイン・割り当て・参加コード（docs/15 6.18）。**クラウドのエディタはユーザーの Unity のアカウントでサインインしていないので、Unity Cloud のプロジェクトを読めず NG になる**（ユーザーの PC のエディタのメニューで使う）。Relay のゲームの通信（UDP）もこの環境からは外へ出せない |
 | 照準の隠れ方の画像 | 上と同じで `-executeMethod Airerage.Editor.UiSnapshot.CaptureAimOcclusion` | 手前へ張り出した箱の中に射程外の照準器を置いて、今の材質（隠れた所を薄く重ねる）と前の材質（Sprites-Default）を上下に並べて撮る（`Logs/Snapshots/AimOcclusion.png`。docs/11 3.20） |

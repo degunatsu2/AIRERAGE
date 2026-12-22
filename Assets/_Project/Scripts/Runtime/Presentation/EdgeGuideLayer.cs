@@ -331,8 +331,8 @@ namespace Airerage.Runtime.Presentation
             float h = right.height * 0.44f;
             string sub = entry.Sub ?? string.Empty;
             string accent = entry.Accent ?? string.Empty;
-            float subWidth = sub.Length > 0 ? _sub.CalcSize(new GUIContent(sub)).x : 0f;
-            float accentWidth = accent.Length > 0 ? _sub.CalcSize(new GUIContent(accent)).x : 0f;
+            float subWidth = sub.Length > 0 ? GameFonts.CalcSize(_sub, new GUIContent(sub)).x : 0f;
+            float accentWidth = accent.Length > 0 ? GameFonts.CalcSize(_sub, new GUIContent(accent)).x : 0f;
             float gap = sub.Length > 0 && accent.Length > 0 ? 6f : 0f;
             float x = right.center.x - (subWidth + gap + accentWidth) * 0.5f;
             if (sub.Length > 0)

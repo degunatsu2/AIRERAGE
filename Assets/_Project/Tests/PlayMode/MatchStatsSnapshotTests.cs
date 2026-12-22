@@ -20,10 +20,9 @@ using Object = UnityEngine.Object;
 namespace Airerage.PlayMode.Tests
 {
     /// <summary>
-    /// 試合の成績と称号の結果の画面（docs/23 T10-14）を撮る（名前で選んだときだけ）。結果の表は OnGUI で描くので、
-    /// バッチモードでない Unity（画面のある PC のエディタの Test Runner）で動かしたときだけ写る（バッチモードには画面がなく、
-    /// WaitForEndOfFrame が来ないので、バッチモードでは飛ばす）。表示だけを試験用の読み取り口（成績は作り物）で出す。
-    /// 個人戦の 4 人と、チーム対戦の 8 人。Logs/Snapshots/ResultsStats_*.png。
+    /// 結果の画面の 2 ページ（docs/23 6.30）を撮る（名前で選んだときだけ）。OnGUI は OnGuiCapture で絵に描くので、画面のない
+    /// バッチモードでも撮れる（xvfb と -force-glcore。-nographics では飛ばす）。表示だけを試験用の読み取り口（成績は作り物）で出す。
+    /// 個人戦の 4 人と 8 人、チーム対戦の 8 人、ランク戦。Logs/Snapshots/Results_*.png。
     /// </summary>
     [Explicit("画像を撮るときだけ")]
     public sealed class MatchStatsSnapshotTests
@@ -73,8 +72,9 @@ namespace Airerage.PlayMode.Tests
             public int LocalCharacter => 0;
             public CharacterState GetState(int index) => World.GetState(index);
             public CharacterConfig GetConfig(int index) => World.GetConfig(index);
-            public CharacterConfigAsset CharacterOf(int index) => null;
-            public string LabelOf(int index) => $"PLAYER{index + 1}";
+            public CharacterRoster Roster;
+            public CharacterConfigAsset CharacterOf(int index) => Roster != null ? Roster.Get(index % Roster.Count) : null;
+            public string LabelOf(int index) => index % 3 == 2 ? $"LongPlayerName{index + 1}" : $"PLAYER{index + 1}";
             public Color ColorOf(int index) => Color.HSVToRGB(index / 8f, 0.7f, 1f);
             public int CurrentTick => World.Tick;
             public MatchRules Rules => World.Rules;
@@ -102,13 +102,26 @@ namespace Airerage.PlayMode.Tests
         [UnityTest]
         public IEnumerator CaptureResultsWithStats()
         {
-            if (Application.isBatchMode)
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
-                Assert.Ignore("バッチモードには画面がないので撮れない（画面のある Unity で動かす）");
+                Assert.Ignore("-nographics では撮れない（xvfb と -force-glcore で動かす）");
             }
-            yield return Shoot(4, false, "ResultsStats_4");
-            yield return Shoot(8, true, "ResultsStats_8Teams");
-            yield return Shoot(4, false, "ResultsRanked_4", true);
+            OnGuiCapture.SetScreen(1920, 1080);
+            yield return null;
+            LogAssert.ignoreFailingMessages = true;
+            yield return Shoot(4, false, "Results_4");
+            yield return Shoot(8, true, "Results_8Teams");
+            yield return Shoot(8, false, "Results_8");
+            yield return Shoot(4, false, "Results_Ranked", true);
+        }
+
+        // エディタの中のキャラクターの一覧（ロゴを出すため）。
+        private static CharacterRoster Roster()
+        {
+            Type database = Type.GetType("UnityEditor.AssetDatabase,UnityEditor", true);
+            var guids = (string[])database.GetMethod("FindAssets", new[] { typeof(string) }).Invoke(null, new object[] { "t:CharacterRoster" });
+            var path = (string)database.GetMethod("GUIDToAssetPath", new[] { typeof(string) }).Invoke(null, new object[] { guids[0] });
+            return (CharacterRoster)database.GetMethod("LoadAssetAtPath", new[] { typeof(string), typeof(Type) }).Invoke(null, new object[] { path, typeof(CharacterRoster) });
         }
 
         private static IEnumerator Shoot(int count, bool teams, string name, bool ranked = false)
@@ -141,6 +154,8 @@ namespace Airerage.PlayMode.Tests
                     TopSpeedCm = 2400 + i * 310,
                     Guards = i,
                     JustGuards = i % 2,
+                    DamageTaken = 90 + ((i * 53) % 170),
+                    Assists = (i * 3) % 4,
                 };
             }
 
@@ -153,6 +168,7 @@ namespace Airerage.PlayMode.Tests
             SnapshotFeed feed = ranked ? root.AddComponent<RankedSnapshotFeed>() : root.AddComponent<SnapshotFeed>();
             feed.World = world;
             feed.Stats = stats;
+            feed.Roster = Roster();
             var hud = root.AddComponent<MatchHud>();
             typeof(MatchHud).GetField("_source", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(hud, feed);
             root.SetActive(true);
@@ -170,11 +186,14 @@ namespace Airerage.PlayMode.Tests
                 {
                     yield return null;
                 }
-                Directory.CreateDirectory(Folder);
-                yield return new WaitForEndOfFrame();
-                Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
-                File.WriteAllBytes($"{Folder}/{name}.png", shot.EncodeToPNG());
-                Object.Destroy(shot);
+                OnGuiCapture.Save($"{Folder}/{name}_1.png", camera, Color.clear, hud);
+                hud.Results.Turn(1);
+                start = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - start < 0.6f)
+                {
+                    yield return null;
+                }
+                OnGuiCapture.Save($"{Folder}/{name}_2.png", camera, Color.clear, hud);
                 Debug.Log($"MatchStatsSnapshotTests: {name} 縮めた倍率 {hud.ResultsScale}");
             }
             finally

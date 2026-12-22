@@ -19,8 +19,9 @@ namespace Airerage.Runtime.Presentation
     /// 撃破ドロップのかたまり（D-49。ステージのどこかに固まって落ちる）: 画面の中なら上に「n COINS」、外なら誘導表示の札（左に
     /// コインの山、右に「COIN n」。縁と斜めの線は金色）。近くの撃破ドロップのコインを1つのかたまりとして数える。
     /// 誘導表示の札は EdgeGuideLayer が描く。
-    /// コインの連鎖（S-3。docs/23 6.6）: 続けて拾った 2 枚目からは「+n」の下に「CHAIN ×k」（連鎖が長いほど金 → 橙 → 赤みの色）。連鎖が
-    /// 続いている間は、頭の上の所持コインの数の下に、次をつなげられる残りの時間の細い線を出す。
+    /// コインの連鎖（S-3。docs/23 6.6・6.30）: 続けて拾った 2 枚目から、連鎖が続いている間は、頭の上の所持コインの数の上に、次をつなげられる
+    /// 残りの時間の細い線と「CHAIN ×k」を出し続ける（連鎖が長いほど金 → 橙 → 赤みの色。拾った瞬間は少し大きく）。ボーナスは拾ったときでは
+    /// なく、この札が出ている間に拠点へ着いたときに受け取る（BankRules。受け取った数は BankView が出す）。
     /// </summary>
     public sealed class CoinHud : MonoBehaviour
     {
@@ -33,12 +34,15 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Color _color = new Color(1f, 0.85f, 0.25f);
         [Tooltip("画面の外のときの誘導表示（矢印と札）を描く層")]
         [SerializeField] private EdgeGuideLayer _guides;
+        [Tooltip("頭上の番号の札（なくてもよい）。出ている間は、所持コインと連鎖を札に重ねずに並べる")]
+        [SerializeField] private PlayerTagHud _tags;
         [Tooltip("撃破ドロップのコインを1つのかたまりとして数える距離（m）")]
         [SerializeField] private float _clusterRadius = 3f;
 
         private readonly List<Popup> _popups = new List<Popup>();
         private int[] _shownHeld = new int[0];
         private int[] _shownChainTick = new int[0];
+        private float[] _chainedAt = new float[0];
         private ISimulationFeed _feed;
         private readonly List<Cluster> _clusters = new List<Cluster>();
         private Texture2D _dot;
@@ -46,6 +50,7 @@ namespace Airerage.Runtime.Presentation
         private Texture2D _pileIcon;
         private GUIStyle _count;
         private GUIStyle _popup;
+        private GUIStyle _chain;
         private Vector3 _jackpotPosition;
         private int _secondsUntilJackpot;
 
@@ -53,8 +58,14 @@ namespace Airerage.Runtime.Presentation
         public int PopupCount => _popups.Count;
         public int LastPopupAmount { get; private set; }
 
-        /// <summary>最後に「CHAIN ×k」を出した k（出していなければ 0。テスト用）。</summary>
-        public int LastPopupChain { get; private set; }
+        /// <summary>キャラクター index の頭の上に出している「CHAIN ×k」の k（出していなければ 0）。</summary>
+        public int ShownChainOf(int index)
+        {
+            MatchRules rules = _feed.Rules;
+            CharacterState state = _feed.GetState(index);
+            return rules != null && rules.UsesCoinChain && !state.Combat.IsWaitingToRespawn && state.CoinChain >= FieldCoinRules.MinimumChain
+                && FieldCoinRules.ChainAlive(state, rules, _feed.CurrentTick) ? state.CoinChain : 0;
+        }
 
         /// <summary>100 枚のコインが出ているか、画面の外にあって端に矢印を出しているか、「JACKPOT」を出しているか（テスト用）。</summary>
         public bool JackpotPresent { get; private set; }
@@ -82,7 +93,6 @@ namespace Airerage.Runtime.Presentation
         {
             public Vector3 Position;
             public int Amount;
-            public int Chain;
             public float StartedAt;
         }
 
@@ -133,27 +143,30 @@ namespace Airerage.Runtime.Presentation
             {
                 _shownHeld = new int[count];
                 _shownChainTick = new int[count];
+                _chainedAt = new float[count];
                 for (int i = 0; i < count; i++)
                 {
                     _shownHeld[i] = _feed.GetState(i).Coins.Held;
                     _shownChainTick[i] = _feed.GetState(i).CoinChainTick;
+                    _chainedAt[i] = float.NegativeInfinity;
                 }
             }
             for (int i = 0; i < count; i++)
             {
                 CharacterState state = _feed.GetState(i);
                 int held = state.Coins.Held;
-                // 連鎖でつないで拾ったか（連鎖の最後のティックが変わり、2 枚目以上）。
-                bool chained = state.CoinChainTick != _shownChainTick[i] && state.CoinChain >= 2;
+                // 連鎖でつないで拾った（連鎖の最後のティックが変わり、2 枚目以上）: 「CHAIN ×k」を一瞬大きくする。
+                if (state.CoinChainTick != _shownChainTick[i] && state.CoinChain >= FieldCoinRules.MinimumChain)
+                {
+                    _chainedAt[i] = Time.time;
+                }
                 if (held > _shownHeld[i])
                 {
                     LastPopupAmount = held - _shownHeld[i];
-                    LastPopupChain = chained ? state.CoinChain : 0;
                     _popups.Add(new Popup
                     {
                         Position = new Vector3(state.Position.X, state.Position.Y + 1.2f, 0f),
                         Amount = LastPopupAmount,
-                        Chain = LastPopupChain,
                         StartedAt = Time.time,
                     });
                 }
@@ -257,6 +270,7 @@ namespace Airerage.Runtime.Presentation
             {
                 _count = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
                 _popup = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
+                _chain = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
                 _dot = CreateDot(32);
             }
             Color previous = GUI.color;
@@ -272,10 +286,19 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
+                // 頭上に番号の札（PlayerTagHud）が出ていれば、所持コインは札の右に並べる（重ねない）。連鎖はその上。
+                Rect tag = default;
+                bool tagged = _tags != null && _tags.isActiveAndEnabled && _tags.TryGetTag(i, out tag, out _, out _);
+                if (state.Combat.InvisibleTicksLeft > 0 && !tagged && i != _feed.LocalCharacter)
+                {
+                    // 透明の間（THIEF の E）は、所持コインの数で居場所が分からないように出さない（札が分身の上に出ていれば、その隣に出す）。
+                    continue;
+                }
+                Vector2 dot = tagged ? new Vector2(tag.xMax + 13f, tag.center.y) : new Vector2(screen.x - 18f, screen.y);
                 GUI.color = HudFade.Apply(_color);
-                GUI.DrawTexture(new Rect(screen.x - 26f, screen.y - 8f, 16f, 16f), _dot);
-                Shadowed(new Rect(screen.x - 6f, screen.y - 14f, 80f, 28f), state.Coins.Held.ToString(), _count, Color.white);
-                DrawChainTimer(state, screen);
+                GUI.DrawTexture(new Rect(dot.x - 8f, dot.y - 8f, 16f, 16f), _dot);
+                Shadowed(new Rect(dot.x + 12f, dot.y - 14f, 80f, 28f), state.Coins.Held.ToString(), _count, Color.white);
+                DrawChain(i, new Vector2(screen.x, tagged ? tag.y - 2f : dot.y - 14f));
             }
             foreach (Popup popup in _popups)
             {
@@ -284,15 +307,14 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
+                if (_tags != null && _tags.isActiveAndEnabled)
+                {
+                    // 頭上の番号の札と連鎖に重ねないように、その上に出す。
+                    screen.y -= 56f;
+                }
                 Color color = _color;
                 color.a = 1f - t * t;
                 Shadowed(new Rect(screen.x - 80f, screen.y - 20f, 160f, 40f), $"+{popup.Amount}", _popup, color);
-                if (popup.Chain >= 2)
-                {
-                    Color chain = ChainColor(popup.Chain);
-                    chain.a = color.a;
-                    Shadowed(new Rect(screen.x - 90f, screen.y + 14f, 180f, 30f), $"CHAIN \u00d7{popup.Chain}", _count, chain);
-                }
             }
             DrawJackpot();
             foreach (Cluster cluster in _clusters)
@@ -305,20 +327,26 @@ namespace Airerage.Runtime.Presentation
             GUI.color = previous;
         }
 
-        // 連鎖が続いている間（2 枚目から）、所持コインの数の下に、次をつなげられる残りの時間の線を出す（短くなっていく）。
-        private void DrawChainTimer(in CharacterState state, Vector2 screen)
+        // 連鎖が続いている間（2 枚目から）、所持コインの数と札の上（bottom の真上）に、「CHAIN ×k」と、次をつなげられる残りの時間の線
+        // （短くなっていく）。体には重ねない。
+        private void DrawChain(int index, Vector2 bottom)
         {
-            MatchRules rules = _feed.Rules;
-            if (rules == null || state.CoinChain < 2 || !FieldCoinRules.ChainAlive(state, rules, _feed.CurrentTick))
+            int chain = ShownChainOf(index);
+            if (chain <= 0)
             {
                 return;
             }
-            float left = 1f - (_feed.CurrentTick - state.CoinChainTick) / (float)rules.CoinChainWindowTicks;
-            const float width = 54f;
+            Color color = ChainColor(chain);
+            float left = 1f - (_feed.CurrentTick - _feed.GetState(index).CoinChainTick) / (float)_feed.Rules.CoinChainWindowTicks;
+            const float width = 72f;
             GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.55f));
-            GUI.DrawTexture(new Rect(screen.x - 27f, screen.y + 13f, width, 4f), Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(ChainColor(state.CoinChain));
-            GUI.DrawTexture(new Rect(screen.x - 27f, screen.y + 13f, width * Mathf.Clamp01(left), 4f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(bottom.x - width * 0.5f, bottom.y - 5f, width, 4f), Texture2D.whiteTexture);
+            GUI.color = HudFade.Apply(color);
+            GUI.DrawTexture(new Rect(bottom.x - width * 0.5f, bottom.y - 5f, width * Mathf.Clamp01(left), 4f), Texture2D.whiteTexture);
+            // 拾った瞬間は 1.35 倍から元の大きさへ。
+            float pop = Mathf.Clamp01(1f - (Time.time - _chainedAt[index]) / 0.18f);
+            _chain.fontSize = Mathf.RoundToInt(17f * (1f + 0.35f * pop));
+            Shadowed(new Rect(bottom.x - 90f, bottom.y - 33f, 180f, 28f), $"CHAIN \u00d7{chain}", _chain, Color.Lerp(color, Color.white, pop));
         }
 
         // 予告の間は、出る地点の上に「100 IN n」（画面の外の札は EdgeGuideLayer、画面のお知らせは NoticeHud が描く）。
@@ -345,9 +373,9 @@ namespace Airerage.Runtime.Presentation
         private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
         {
             GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.75f * color.a));
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
+            GameFonts.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
             GUI.color = HudFade.Apply(color);
-            GUI.Label(rect, text, style);
+            GameFonts.Label(rect, text, style);
         }
 
         // 丸い点のテクスチャ（コインの印）。

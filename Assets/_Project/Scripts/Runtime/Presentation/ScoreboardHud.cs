@@ -309,11 +309,12 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>
         /// U-6: index の人が今の所持コイン（Coins.Held）をすべて確定したら何位になるか（RankOf と同じ数え方。チーム対戦はチームの合計に
-        /// 足す。同じチームの人は数えない）。ほかの人の所持は数えない（確定していないので）。
+        /// 足す。同じチームの人は数えない）。ほかの人の所持は数えない（確定していないので）。bonus は拠点で一緒に受け取る枚数（コインの
+        /// 連鎖のボーナス。FieldCoinRules.ChainBonusOf）。
         /// </summary>
-        public static int RankIfBanked(CharacterState[] states, int index, MatchRules rules = null)
+        public static int RankIfBanked(CharacterState[] states, int index, MatchRules rules = null, int bonus = 0)
         {
-            int mine = TeamRules.ScoreOf(states, index, rules) + Mathf.Max(0, states[index].Coins.Held);
+            int mine = TeamRules.ScoreOf(states, index, rules) + Mathf.Max(0, states[index].Coins.Held) + Mathf.Max(0, bonus);
             int myTeam = states[index].Combat.Team;
             int higher = 0;
             for (int i = 0; i < states.Length; i++)

@@ -229,6 +229,12 @@ namespace Airerage.Core.Tests.Replay
             Assert.That(highlight.SlowAnchor, Is.InRange(highlight.Start, highlight.End), "撃破につながった命中をスローに");
             Assert.LessOrEqual(highlight.End, script.Tick + 1);
 
+            // 勝った人のプレイだけから選ぶ（2026-12-22）: プレイヤー 1 の点数が高くても、勝ったのが 2 なら 2 の場面。勝った人に場面がなければ出さない。
+            MatchHighlight winners = script.Scanner.BestHighlight(60, script.Tick, new[] { false, false, true });
+            Assert.AreEqual(2, winners.Player);
+            Assert.AreEqual(4, winners.MaxHits);
+            Assert.IsFalse(script.Scanner.BestHighlight(60, script.Tick, new[] { true, false, false }).IsValid);
+
             // 点数が下限より低い試合にはハイライトを出さない。
             var quiet = new Script();
             quiet.Next(300);

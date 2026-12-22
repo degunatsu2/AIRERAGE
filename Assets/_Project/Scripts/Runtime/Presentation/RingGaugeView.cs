@@ -234,7 +234,7 @@ namespace Airerage.Runtime.Presentation
                 });
             }
             var content = new GUIContent(_label);
-            Vector2 size = _style.CalcSize(content);
+            Vector2 size = GameFonts.CalcSize(_style, content);
             float width = size.x + PlatePadding * 2f + size.y * PlateShear;
             float height = size.y + PlatePadding * 0.6f;
             _labelHeight = height;
@@ -252,7 +252,7 @@ namespace Airerage.Runtime.Presentation
             DrawSlanted(plate, PlateColor);
             Color previous = GUI.color;
             GUI.color = text;
-            GUI.Label(plate, content, _style);
+            GameFonts.Label(plate, content, _style);
             GUI.color = previous;
         }
 

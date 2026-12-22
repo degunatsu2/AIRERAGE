@@ -54,6 +54,8 @@ namespace Airerage.Runtime.Simulation
         [SerializeField] private Transform[] _dummySpawns = new Transform[0];
         [Tooltip("ダミーの表示（出現位置と同じ数・順番）")]
         [SerializeField] private CharacterView[] _dummyViews = new CharacterView[0];
+        [Tooltip("撃破されてから復帰するまでの秒数（0 ならルールの初めの値。チュートリアルは短くして、すぐやり直せるようにする）")]
+        [SerializeField] private float _respawnDelaySeconds;
 
         private SimInput[] _inputs = new SimInput[1];
         private CharacterState[] _previousDummies = new CharacterState[0];
@@ -62,7 +64,6 @@ namespace Airerage.Runtime.Simulation
         private Vector3 _playerSpawn;
         private Vector3[] _dummySpawnPositions = new Vector3[0];
         private SimWorld _world;
-        private BoxTerrain _terrain;
         private InputSystemAdapter _input;
         private int _player;
         private CharacterState _previous;
@@ -106,6 +107,9 @@ namespace Airerage.Runtime.Simulation
 
         /// <summary>操作するキャラクターの表示。</summary>
         public CharacterView PlayerView => _characterView;
+
+        /// <summary>ワイヤーの照準を出さない（チュートリアルの、ワイヤーを教える手順の前。docs/23 6.30）。</summary>
+        public bool AimHidden { get; set; }
 
         /// <summary>ダミーの数。</summary>
         public int DummyCount => _previousDummies.Length;
@@ -315,20 +319,6 @@ namespace Airerage.Runtime.Simulation
                 _dummySpawnPositions = stageSpawns.GetRange(first, Mathf.Min(_dummyViews.Length, stageSpawns.Count - first)).ToArray();
             }
 
-            var errors = new List<string>();
-            BoxTerrain terrain = SceneTerrainBuilder.Build(_terrainMask, errors);
-            StageBounds? bounds = KnockoutBounds.Find(errors);
-            List<StageZone> zones = StageZoneAuthoring.Collect(errors);
-            List<CoinSpawnPoint> coinSpawns = CoinSpawnAuthoring.Collect(errors);
-            List<BankSpot> bankSpots = BankSpotAuthoring.Collect(errors);
-            List<StagePlatform> platforms = StagePlatformAuthoring.Collect(errors);
-            List<StageTrap> traps = StageTrapAuthoring.Collect(errors);
-            foreach (string error in errors)
-            {
-                Debug.LogError(error, this);
-            }
-
-            _terrain = terrain;
             // トレーニング（メニューから。前に選んだキャラクターを使うとき）は、オプションの ITEMS のアイテムのモードで遊ぶ
             // （docs/20_item_plan.md）。検証用のシーンは今までどおりアイテムなし。
             MatchRules rules = null;
@@ -342,7 +332,12 @@ namespace Airerage.Runtime.Simulation
                 items = Airerage.Runtime.Settings.ItemSettings.Load();
                 items.ApplyTo(rules);
             }
-            _world = new SimWorld(terrain, bounds, zones, rules, coinSpawns, bankSpots, platforms, traps);
+            if (_respawnDelaySeconds > 0f)
+            {
+                rules = rules ?? MatchRules.FreePlay();
+                rules.RespawnDelayTicks = Mathf.RoundToInt(_respawnDelaySeconds * SimTime.TicksPerSecond);
+            }
+            _world = BuildWorld(rules);
             _playerCharacter = _character;
             if (_rememberCharacter && _roster != null && _roster.Count > 0)
             {
@@ -368,6 +363,43 @@ namespace Airerage.Runtime.Simulation
             }
             _inputs = new SimInput[1 + dummies];
             _input = new InputSystemAdapter(_inputActions);
+        }
+
+        // 読み込んだシーンの今有効な物（地形・範囲・ギミック・コイン・拠点・動く足場・仕掛け）から、キャラクターのいないワールドを作る。
+        private SimWorld BuildWorld(MatchRules rules)
+        {
+            var errors = new List<string>();
+            BoxTerrain terrain = SceneTerrainBuilder.Build(_terrainMask, errors);
+            StageBounds? bounds = KnockoutBounds.Find(errors);
+            List<StageZone> zones = StageZoneAuthoring.Collect(errors);
+            List<CoinSpawnPoint> coinSpawns = CoinSpawnAuthoring.Collect(errors);
+            List<BankSpot> bankSpots = BankSpotAuthoring.Collect(errors);
+            List<StagePlatform> platforms = StagePlatformAuthoring.Collect(errors);
+            List<StageTrap> traps = StageTrapAuthoring.Collect(errors);
+            foreach (string error in errors)
+            {
+                Debug.LogError(error, this);
+            }
+            return new SimWorld(terrain, bounds, zones, rules, coinSpawns, bankSpots, platforms, traps);
+        }
+
+        /// <summary>
+        /// ステージに物を足した後（チュートリアルが、アンカー・コイン・拠点を手順に合わせて出したとき。docs/23 6.30）、シーンの今有効な物を
+        /// 集め直して、同じルール・同じキャラクターのワールドに入れ替える。全員の状態・コイン・ティックは引き継ぐので、遊んでいる人には
+        /// 物が増えただけに見える。1 人用の実行だけの仕組み（ネットワーク対戦・リプレイのワールドは途中で変えない）。
+        /// </summary>
+        public void RebuildStage()
+        {
+            var snapshot = new WorldSnapshot();
+            _world.SaveTo(snapshot);
+            SimWorld next = BuildWorld(_world.Rules);
+            next.AddCharacter(_playerCharacter.Config, _playerSpawn.ToNumerics());
+            for (int i = 0; i < _previousDummies.Length; i++)
+            {
+                next.AddCharacter(_character.Config, _dummySpawnPositions[i].ToNumerics(), -1);
+            }
+            next.LoadFrom(snapshot);
+            _world = next;
         }
 
         private void OnEnable()
@@ -514,7 +546,7 @@ namespace Airerage.Runtime.Simulation
                 WireShotPreview preview = WireTargeting.PredictShot(simOrigin, frame.Aim, current.Facing, wire, _world.Collision, frame.Reach);
                 // 結果の画面（試合が終わった後）では出さない。始まる前のカウントダウンでは出す（動き出しの計画を立てやすい）。
                 // 照準を技に使っている間（Q の構え・R の場所選び・長押しの矢印）も出さない。
-                bool hidden = current.Combat.InvisibleTicksLeft > 0 || _world.Phase == Airerage.Core.Match.MatchPhase.Finished || ControlledDummy >= 0
+                bool hidden = AimHidden || current.Combat.InvisibleTicksLeft > 0 || _world.Phase == Airerage.Core.Match.MatchPhase.Finished || ControlledDummy >= 0
                     || Airerage.Core.Skills.SkillRules.AimsWithCursor(current, _world.GetConfig(_player));
                 bool hasCursor = AimIndicatorView.TryGetCursor(InputOverride != null ? null : _input, shown, frame, origin, wire, out Vector3 cursor);
                 _aimIndicator.Render(origin, current.Wire, preview, wire.MaxLength, hidden, hasCursor, cursor);
@@ -622,6 +654,22 @@ namespace Airerage.Runtime.Simulation
             _world.SetState(_player, state);
             _previous = state;
             PlayerReset?.Invoke();
+        }
+
+        /// <summary>
+        /// 「抜けた」入力で隠していたダミーを、復帰を待たせずにその場へ出す（チュートリアルの的。docs/23 6.30）。入力の「抜けた」も同時に
+        /// やめること。
+        /// </summary>
+        public void ShowDummy(int index)
+        {
+            CharacterState state = GetDummyState(index);
+            if (!state.Combat.HasLeft)
+            {
+                return;
+            }
+            state.Combat.HasLeft = false;
+            _world.SetState(_player + 1 + index, state);
+            _previousDummies[index] = state;
         }
 
         /// <summary>

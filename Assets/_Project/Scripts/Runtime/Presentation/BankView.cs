@@ -67,6 +67,7 @@ namespace Airerage.Runtime.Presentation
 
         private readonly List<Popup> _popups = new List<Popup>();
         private int[] _shownBanked = new int[0];
+        private int[] _shownChainCoins = new int[0];
         private ISimulationFeed _feed;
         private Texture2D _bankIcon;
         private GUIStyle _label;
@@ -129,10 +130,14 @@ namespace Airerage.Runtime.Presentation
         public int PopupCount => _popups.Count;
         public int LastBankedAmount { get; private set; }
 
+        /// <summary>最後に確定したときに受け取った、コインの連鎖のボーナス（S-3。なければ 0。テスト用）。</summary>
+        public int LastChainBonus { get; private set; }
+
         private struct Popup
         {
             public Vector3 Position;
             public int Amount;
+            public int ChainBonus;
             public Color Color;
             public float StartedAt;
         }
@@ -306,7 +311,8 @@ namespace Airerage.Runtime.Presentation
                 _states[i] = _feed.GetState(i);
             }
             CurrentRank = ScoreboardHud.RankOf(_states, me, rules);
-            ProjectedRank = ScoreboardHud.RankIfBanked(_states, me, rules);
+            // 連鎖が続いていれば、拠点で受け取るボーナス（S-3。BankRules）も足した順位。
+            ProjectedRank = ScoreboardHud.RankIfBanked(_states, me, rules, FieldCoinRules.ChainBonusOf(state, rules, _feed.CurrentTick));
             _rankColor = ProjectedRank == 1 && CurrentRank > 1 ? _leadColor
                 : ProjectedRank < CurrentRank ? _riseColor
                 : new Color(0.85f, 0.88f, 0.95f);
@@ -343,9 +349,11 @@ namespace Airerage.Runtime.Presentation
             if (_shownBanked.Length != count)
             {
                 _shownBanked = new int[count];
+                _shownChainCoins = new int[count];
                 for (int i = 0; i < count; i++)
                 {
                     _shownBanked[i] = _feed.GetState(i).Coins.Banked;
+                    _shownChainCoins[i] = _feed.StatsOf(i).ChainCoins;
                 }
                 return;
             }
@@ -353,20 +361,24 @@ namespace Airerage.Runtime.Presentation
             {
                 CharacterState state = _feed.GetState(i);
                 int banked = state.Coins.Banked;
+                int chainCoins = _feed.StatsOf(i).ChainCoins;
                 if (banked > _shownBanked[i])
                 {
                     LastBankedAmount = banked - _shownBanked[i];
+                    LastChainBonus = Mathf.Max(0, chainCoins - _shownChainCoins[i]);
                     _flashColor = _feed.ColorOf(i);
                     _flashStartedAt = Time.time;
                     _popups.Add(new Popup
                     {
                         Position = new Vector3(state.Position.X, state.Position.Y + 1.6f, 0f),
                         Amount = LastBankedAmount,
+                        ChainBonus = LastChainBonus,
                         Color = _flashColor,
                         StartedAt = Time.time,
                     });
                 }
                 _shownBanked[i] = banked;
+                _shownChainCoins[i] = chainCoins;
             }
         }
 
@@ -409,9 +421,19 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
+                // 頭上の番号の札・所持コインに重ねないように、その上に出す。
+                screen.y -= 90f;
                 Color color = Color.Lerp(Color.white, _color, 0.5f);
                 color.a = 1f - t * t;
                 Shadowed(new Rect(screen.x - 120f, screen.y - 20f, 240f, 40f), $"+{popup.Amount} BANKED", _popup, color);
+                if (popup.ChainBonus > 0)
+                {
+                    // 連鎖のボーナス（S-3。上の数に含まれている）: 連鎖の数 × MatchRules.CoinChainBankBonus。
+                    int per = Mathf.Max(1, _feed.Rules != null ? _feed.Rules.CoinChainBankBonus : 1);
+                    Color chain = CoinHud.ChainColor(popup.ChainBonus / per);
+                    chain.a = color.a;
+                    Shadowed(new Rect(screen.x - 160f, screen.y + 14f, 320f, 30f), $"CHAIN \u00d7{popup.ChainBonus / per}  BONUS +{popup.ChainBonus}", _label, chain);
+                }
             }
             GUI.color = previous;
         }
@@ -508,9 +530,9 @@ namespace Airerage.Runtime.Presentation
         private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
         {
             GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.75f * color.a));
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
+            GameFonts.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
             GUI.color = HudFade.Apply(color);
-            GUI.Label(rect, text, style);
+            GameFonts.Label(rect, text, style);
         }
 
         private static Vector3 ToWorld(System.Numerics.Vector2 point)

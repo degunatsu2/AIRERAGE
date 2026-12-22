@@ -114,6 +114,16 @@ namespace Airerage.PlayMode.Tests
                 yield return WaitFor(() => runner.World.Tick > rules.CountdownTicks + 2, 20f, "始まらない");
                 yield return null;
                 Assert.That(matchHud.TimerLabel, Is.EqualTo("TIME"));
+                Assert.That(matchHud.TimerRunsOut(rules, 0), Is.False, "時間の制限がないのに、時計を赤く脈打たせている");
+                // カメラはネットワーク対戦と同じく自分を真ん中に追い、ズームでき、ステージ全体が映らないのでミニマップが出る（2026-12-22）。
+                var shared = UnityEngine.Object.FindFirstObjectByType<SharedCamera>(FindObjectsInactive.Include);
+                Assert.That(shared.FollowsPlayer, Is.True, "カメラが自分を追っていない");
+                Assert.That(UnityEngine.Object.FindFirstObjectByType<CameraZoom>().enabled, Is.True, "カメラのズームが効かない");
+                Assert.That(((ISimulationFeed)runner).LocalCharacter, Is.EqualTo(0));
+                var minimap = UnityEngine.Object.FindFirstObjectByType<MinimapHud>();
+                yield return WaitFor(() => minimap.Shown, 3f, "ミニマップを出さない");
+                Camera main = Camera.main;
+                yield return WaitFor(() => Mathf.Abs(main.transform.position.x - runner.World.GetState(0).Position.X) < 1f, 5f, "カメラの真ん中に自分がいない");
                 Assert.That(hud.CoinsText, Is.EqualTo($"0 / {run.Total}"));
                 Assert.That(hud.BestText, Does.Contain("-:--.--"));
                 float start = Time.realtimeSinceStartup;

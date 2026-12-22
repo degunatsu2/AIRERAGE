@@ -2,6 +2,7 @@ using Airerage.Core.Common;
 using Airerage.Core.Items;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -295,9 +296,9 @@ namespace Airerage.Runtime.Presentation
             string text = Mathf.CeilToInt(ticks / (float)SimTime.TicksPerSecond).ToString();
             GUI.color = Color.white;
             _seconds.normal.textColor = new Color(0f, 0f, 0f, 0.9f * alpha);
-            GUI.Label(new Rect(cell.x + 1.5f, cell.y + 1.5f, cell.width, cell.height), text, _seconds);
+            GameFonts.Label(new Rect(cell.x + 1.5f, cell.y + 1.5f, cell.width, cell.height), text, _seconds);
             _seconds.normal.textColor = new Color(1f, 1f, 1f, alpha);
-            GUI.Label(cell, text, _seconds);
+            GameFonts.Label(cell, text, _seconds);
         }
 
         // 枠 slot に対応する十字キーの向き（0 左 ◁・1 上 △・2 右 ▷）の三角（細い線を重ねて描く。先が細い）。

@@ -44,6 +44,9 @@ namespace Airerage.Editor.Stages
             YashikiStage.Create(),
         };
 
+        /// <summary>チュートリアル専用のステージ（ステージの一覧には入れない。docs/23 6.30）。</summary>
+        public static readonly StageLayout Tutorial = TutorialStage.Create();
+
         public static string ScenePathOf(StageLayout layout)
         {
             return $"{SceneFolder}/{layout.SceneName}.unity";
@@ -56,6 +59,7 @@ namespace Airerage.Editor.Stages
             {
                 Build(layout);
             }
+            Build(Tutorial);
         }
 
         /// <summary>
@@ -71,7 +75,7 @@ namespace Airerage.Editor.Stages
             }
             foreach (string id in names.Split(','))
             {
-                StageLayout layout = System.Array.Find(Layouts, l => l.Id == id.Trim());
+                StageLayout layout = id.Trim() == Tutorial.Id ? Tutorial : System.Array.Find(Layouts, l => l.Id == id.Trim());
                 if (layout == null)
                 {
                     throw new InvalidOperationException($"ステージがない: {id}");
@@ -111,6 +115,7 @@ namespace Airerage.Editor.Stages
                 // 背景とオブジェクトのクオリティアップ（D-97）。
                 StageDressing.Apply(layout.Look, layout.BoundsMin, layout.BoundsMax);
             }
+            layout.Finish?.Invoke();
 
             string path = ScenePathOf(layout);
             SandboxWireSceneBuilder.EnsureFolder(SceneFolder);

@@ -6,7 +6,6 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
-using Airerage.Runtime.Social;
 using UnityEngine;
 using Airerage.Runtime.Settings;
 
@@ -14,7 +13,7 @@ namespace Airerage.Runtime.Presentation
 {
     /// <summary>
     /// 試合の表示（docs/12_match_plan.md T4-1）: 始まる前の演出、上の中央の残り時間、終わったときの「FINISH!」と結果（順位）。
-    /// 結果には「Restart」と「Quit」（IMatchControls があれば）。復帰までの残りは、出現位置の周りのゲージで示す（CharacterView）。
+    /// 結果は 2 ページ（順位・データの表。ResultsView）。検証用のシーンには「Restart」と「Quit」（IMatchControls があれば）。復帰までの残りは、出現位置の周りのゲージで示す（CharacterView）。
     /// 始まる前の演出（D-98。2026-11-17 のユーザーの決定: I1 + I2、最後に集中線とズームからラウンドコール）: ゲート（ScreenCurtain）が開いた
     /// ときには、もう上下に黒い帯（シネマスコープ）が付いている。カメラが空撮でステージを回る間（MatchIntroCamera）に、上の帯へステージの
     /// 名前、下の帯へプレイヤーの札（斜めの札。プレイヤーの色）が滑り込み、上の帯の右で Loading のゲージがグリッチとともに増える
@@ -80,9 +79,7 @@ namespace Airerage.Runtime.Presentation
         private GUIStyle _timer;
         private GUIStyle _plate;
         private GUIStyle _small;
-        private PlayerStatusPlate _resultPlate;
-        private GUIStyle _teamHeader;
-        private GUIStyle _teamBank;
+        private ResultsView _results;
 
         /// <summary>画面の中央に出している文字（なければ空。テスト用）。</summary>
         public string CenterText { get; private set; } = string.Empty;
@@ -131,15 +128,21 @@ namespace Airerage.Runtime.Presentation
         /// <summary>結果の称号（U-3。キャラクターの番号の順。出していなければ空）。</summary>
         public IReadOnlyList<MatchAward[]> Awards { get; private set; } = new MatchAward[0][];
 
-        /// <summary>結果の表を画面に収めるために縮めた倍率（1 なら縮めていない。テスト用）。</summary>
-        public float ResultsScale { get; private set; } = 1f;
+        /// <summary>結果の画面（2 ページ: 順位・データの表。docs/23 6.30）。</summary>
+        public ResultsView Results => _results ?? (_results = new ResultsView());
+
+        /// <summary>結果の画面の倍率（1920×1080 に対する。テスト用）。</summary>
+        public float ResultsScale => Results.Scale;
+
+        /// <summary>結果の画面のランク戦の表示（テスト用にも見せる）。</summary>
+        public RankedResultPanel RankedPanel => Results.RankedPanel;
 
         /// <summary>アディショナルタイムに、拠点に着けば勝てる人の名前（「BANK = WIN」の行。テスト用）。</summary>
         public string ChallengersText { get; private set; } = string.Empty;
 
         private void OnDestroy()
         {
-            _resultPlate?.Dispose();
+            _results?.Dispose();
             _timerPlate?.Dispose();
             if (_gaugeGradient != null)
             {
@@ -189,6 +192,7 @@ namespace Airerage.Runtime.Presentation
             TimerText = string.Empty;
             TimerLabel = string.Empty;
             TimerDigits = string.Empty;
+            bool wasShowing = ShowingResults;
             ShowingResults = false;
             Ranking = new int[0];
             Awards = new MatchAward[0][];
@@ -347,6 +351,10 @@ namespace Airerage.Runtime.Presentation
                     else if (instant == null || !instant.HoldsResults)
                     {
                         // ハイライト（docs/23 T10-11）を見せ終わってから結果。
+                        if (!wasShowing)
+                        {
+                            Results.Open();
+                        }
                         ShowingResults = true;
                         CharacterState[] finalStates = States();
                         Ranking = MatchResults.Rank(finalStates, match.Winner, rules);
@@ -524,6 +532,15 @@ namespace Airerage.Runtime.Presentation
             GUI.color = previous;
         }
 
+        /// <summary>
+        /// 時間切れが近いか（残り left ティックが _warningSeconds 以下。文字を赤く脈打たせる）。時間の制限のない試合（タイムアタック・練習・
+        /// 制限を外した対戦）では、いつもの白のまま（制限がないと残りはいつも 0 で、ずっと赤く脈打っていた。ユーザーの指摘、2026-12-22）。
+        /// </summary>
+        public bool TimerRunsOut(MatchRules rules, int left)
+        {
+            return rules.HasTimeLimit && left <= _warningSeconds * SimTime.TicksPerSecond;
+        }
+
         // 上の中央の台形の札と、試合の流れのバー（TimerPlate）。その下に、アディショナルタイムに拠点に着けば勝てる人。
         private void DrawTimer()
         {
@@ -535,7 +552,7 @@ namespace Airerage.Runtime.Presentation
             int tick = _feed.CurrentTick;
             MatchPhase phase = MatchFlow.PhaseAt(_rules, match, tick);
             int left = MatchFlow.TicksLeftAt(_rules, match, tick);
-            bool warning = phase == MatchPhase.Playing && left <= _warningSeconds * SimTime.TicksPerSecond;
+            bool warning = phase == MatchPhase.Playing && TimerRunsOut(_rules, left);
             float remaining = phase == MatchPhase.Playing && _rules.DurationTicks > 0 ? (float)left / _rules.DurationTicks : phase == MatchPhase.Overtime ? 0f : -1f;
             if (_rules.IsMissions)
             {
@@ -613,11 +630,11 @@ namespace Airerage.Runtime.Presentation
                 GUI.DrawTexture(new Rect(x + bar * 0.04f, y + bar * 0.26f, bar * 0.16f, bar * 0.16f), Texture2D.whiteTexture);
                 GUI.matrix = baseMatrix;
                 GUI.color = new Color(1f, 1f, 1f, alpha);
-                GUI.Label(new Rect(x + bar * 0.32f, y, width, bar * 0.6f), _stageName, _stageTitle);
+                GameFonts.Label(new Rect(x + bar * 0.32f, y, width, bar * 0.6f), _stageName, _stageTitle);
                 if (_stageNameJa.Length > 0)
                 {
                     GUI.color = new Color(1f, 1f, 1f, 0.8f * alpha);
-                    GUI.Label(new Rect(x + bar * 0.34f, y + bar * 0.56f, width, bar * 0.3f), _stageNameJa, _stageSub);
+                    GameFonts.Label(new Rect(x + bar * 0.34f, y + bar * 0.56f, width, bar * 0.3f), _stageNameJa, _stageSub);
                 }
             }
 
@@ -692,7 +709,7 @@ namespace Airerage.Runtime.Presentation
                 GUIStyle style = _plateTitle;
                 style.font = GameFonts.For(FontStyle.Bold, japanese);
                 float tagHeight = rect.height * 0.34f;
-                float tagWidth = Mathf.Min(rect.width * 0.9f, style.CalcSize(new GUIContent(title)).x + tagHeight * 1.2f);
+                float tagWidth = Mathf.Min(rect.width * 0.9f, GameFonts.CalcSize(style, new GUIContent(title)).x + tagHeight * 1.2f);
                 var tag = new Rect(rect.x + rect.height * 0.25f, rect.y - tagHeight * 0.62f, tagWidth, tagHeight);
                 GUI.color = new Color(0.05f, 0.06f, 0.09f, 0.92f * alpha);
                 GUI.DrawTexture(tag, Texture2D.whiteTexture);
@@ -700,15 +717,15 @@ namespace Airerage.Runtime.Presentation
                 GUI.DrawTexture(new Rect(tag.x, tag.y, 3f, tag.height), Texture2D.whiteTexture);
                 GUI.matrix = baseMatrix;
                 GUI.color = new Color(1f, 1f, 1f, alpha);
-                GUI.Label(tag, title, style);
+                GameFonts.Label(tag, title, style);
             }
             GUI.matrix = baseMatrix;
             GUI.color = new Color(1f, 1f, 1f, alpha);
-            GUI.Label(new Rect(rect.x, rect.y + rect.height * 0.04f, rect.width, rect.height * 0.62f), label, _plateName);
+            GameFonts.Label(new Rect(rect.x, rect.y + rect.height * 0.04f, rect.width, rect.height * 0.62f), label, _plateName);
             if (sub.Length > 0)
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.85f * alpha);
-                GUI.Label(new Rect(rect.x, rect.y + rect.height * 0.6f, rect.width, rect.height * 0.36f), sub, _plateSub);
+                GameFonts.Label(new Rect(rect.x, rect.y + rect.height * 0.6f, rect.width, rect.height * 0.36f), sub, _plateSub);
             }
         }
 
@@ -756,7 +773,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            float width = _call.CalcSize(new GUIContent(RoundCall)).x;
+            float width = GameFonts.CalcSize(_call, new GUIContent(RoundCall)).x;
             float fit = Mathf.Min(1f, Screen.width * 0.86f / Mathf.Max(1f, width));
             var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.44f);
             float pop = go ? Mathf.Lerp(1.5f, 1f, Ease(since / 0.18f)) : 1f;
@@ -802,7 +819,7 @@ namespace Airerage.Runtime.Presentation
                 for (int k = 0; k < spec.Count; k++)
                 {
                     float angle = (k + (ring % 2) * 0.5f) * Mathf.PI * 2f / spec.Count;
-                    GUI.Label(new Rect(rect.x + Mathf.Cos(angle) * radius, rect.y + Mathf.Sin(angle) * radius, rect.width, rect.height), text, style);
+                    GameFonts.Label(new Rect(rect.x + Mathf.Cos(angle) * radius, rect.y + Mathf.Sin(angle) * radius, rect.width, rect.height), text, style);
                 }
             }
         }
@@ -811,7 +828,7 @@ namespace Airerage.Runtime.Presentation
         private void DrawCallLetters(Vector2 center, float since, float alpha, Color glow, bool go)
         {
             string text = RoundCall;
-            float total = _call.CalcSize(new GUIContent(text)).x;
+            float total = GameFonts.CalcSize(_call, new GUIContent(text)).x;
             float x = center.x - total * 0.5f;
             // 1 文字ずつ 2.1 倍から縮んで入るので、拡大しても収まる高さの枠にする（前は 0.2 で、拡大した文字の上が切れていた。2026-11-26）。
             float height = Screen.height * 0.5f;
@@ -824,7 +841,7 @@ namespace Airerage.Runtime.Presentation
                 float flashWhole = go ? Mathf.Clamp01(1f - since / 0.2f) : 0f;
                 DrawGlow(whole, text, _call, glow, alpha, thick);
                 GUI.color = new Color(1f, 1f, 1f, alpha);
-                GUI.Label(whole, text, _call);
+                GameFonts.Label(whole, text, _call);
                 if (flashWhole > 0f)
                 {
                     DrawGlow(whole, text, _call, Color.white, flashWhole * 0.6f * alpha, thick * 0.6f);
@@ -834,7 +851,7 @@ namespace Airerage.Runtime.Presentation
             for (int i = 0; i < text.Length; i++)
             {
                 string letter = text[i].ToString();
-                float w = _call.CalcSize(new GUIContent(letter)).x;
+                float w = GameFonts.CalcSize(_call, new GUIContent(letter)).x;
                 float local = go ? since : since - i * CallLetterStagger;
                 float u = Mathf.Clamp01(local / CallLetterSeconds);
                 if (text[i] == ' ' || u <= 0f)
@@ -857,7 +874,7 @@ namespace Airerage.Runtime.Presentation
                 DrawGlow(rect, letter, _call, glow, a, thick);
                 // 芯: 本来の白。
                 GUI.color = new Color(1f, 1f, 1f, a);
-                GUI.Label(rect, letter, _call);
+                GameFonts.Label(rect, letter, _call);
                 if (flash > 0f)
                 {
                     // 着いた瞬間の白い光（縁の内側を白く光らせる）。
@@ -1041,14 +1058,14 @@ namespace Airerage.Runtime.Presentation
             if (!glitch)
             {
                 GUI.color = new Color(color.r, color.g, color.b, alpha);
-                GUI.Label(rect, text, _loading);
+                GameFonts.Label(rect, text, _loading);
                 return;
             }
             float split = Mathf.Max(2f, rect.height * 0.07f);
             GUI.color = new Color(1f, 0.15f, 0.4f, 0.75f * alpha);
-            GUI.Label(new Rect(rect.x + split, rect.y, rect.width, rect.height), text, _loading);
+            GameFonts.Label(new Rect(rect.x + split, rect.y, rect.width, rect.height), text, _loading);
             GUI.color = new Color(0.1f, 0.95f, 1f, 0.75f * alpha);
-            GUI.Label(new Rect(rect.x - split, rect.y, rect.width, rect.height), text, _loading);
+            GameFonts.Label(new Rect(rect.x - split, rect.y, rect.width, rect.height), text, _loading);
             GUI.color = new Color(color.r, color.g, color.b, alpha);
             const int slices = 3;
             for (int i = 0; i < slices; i++)
@@ -1056,7 +1073,7 @@ namespace Airerage.Runtime.Presentation
                 float y0 = rect.height * i / slices;
                 float dx = (Noise(bucket, 10 + i) - 0.5f) * rect.height * 0.7f;
                 GUI.BeginGroup(new Rect(rect.x, rect.y + y0, rect.width, rect.height / slices + 1f));
-                GUI.Label(new Rect(dx, -y0, rect.width, rect.height), text, _loading);
+                GameFonts.Label(new Rect(dx, -y0, rect.width, rect.height), text, _loading);
                 GUI.EndGroup();
             }
         }
@@ -1095,164 +1112,20 @@ namespace Airerage.Runtime.Presentation
             return style;
         }
 
-        // 結果: 右上の表と同じ札（PlayerStatusPlate）を、大きくして順位の順に並べる。順位は札の順位の四角（1 位 金・2 位 銀・3 位 銅）、
-        // 首位に王冠。数は短くせずに正確に書く。札の右に試合の成績の列（U-3: 撃破・撃破された・威力・最長コンボ・ワイヤー・最高速度・
-        // 得たコイン。列ごとのいちばんは金色）と、その下に称号の札（MatchAwards。1 人 2 つまで）。
-        // 下の結果のメニュー（REMATCH など）の帯にかからないように、画面に収まらなければ全体を縮める。
+        // 結果（2 ページ。ResultsView）と、検証用のシーンだけのボタン（ふだんは結果のメニュー ResultsMenu）。
         private void DrawResults()
         {
-            Matrix4x4 baseMatrix = GUI.matrix;
-            try
+            if (Results.Draw(_feed, _rules, States(), Ranking, Awards))
             {
-                DrawResultsTable(baseMatrix);
+                UiSounds.Find()?.Play(SoundId.UiMove);
             }
-            finally
-            {
-                GUI.matrix = baseMatrix;
-            }
-        }
-
-        // 成績の列（見出し）。
-        private static readonly string[] StatColumns = { "KO", "FALL", "DMG", "COMBO", "WIRE", "SPEED", "COIN" };
-        private const float ResultsWidth = 1120f;
-        private const float PlateLeft = 112f;
-        private const float StatsGap = 28f;
-        private const float StatsRight = 24f;
-        private const float StatsHeader = 24f;
-        // 下の結果のメニューのボタンの帯（MenuUiBuilder.CreateResultsMenu。1080 の画面で下から 186px まで）を避ける高さ。
-        private const float MenuReserve = 200f / 1080f;
-        // ランク戦の紋章と増減の列の幅。
-        private const float RankedColumn = 172f;
-        private RankedResultPanel _rankedPanel;
-
-        /// <summary>結果の画面のランク戦の表示（テスト用にも見せる）。</summary>
-        public RankedResultPanel RankedPanel => _rankedPanel ?? (_rankedPanel = new RankedResultPanel());
-
-        private GUIStyle _statValue;
-        private GUIStyle _statHeader;
-        private GUIStyle _awardTitle;
-        private GUIStyle _awardSub;
-
-        // 結果の札の左の余白に、再戦に投票した印と、その人のエモートの吹き出し（ネットワーク対戦。docs/23 T10-21）。
-        private void DrawSocialMarks(float left, float y, float height, int index)
-        {
-            var center = new Vector2(left + PlateLeft * 0.42f, y + height * 0.5f);
-            if (_feed is IRematchVote vote && vote.RematchVoters > 0 && vote.HasVotedRematch(index))
-            {
-                SocialHud.DrawVoteMark(center, 40f);
-            }
-            if (_feed is ISocialFeed social && SocialHud.TryLatestEmote(social.SocialEvents, index, true, social.SocialLocalPlayer, out SocialEvent emote))
-            {
-                SocialHud.DrawEmoteBubble(new Vector2(center.x, y + 10f), emote);
-            }
-        }
-
-        private void DrawResultsTable(Matrix4x4 baseMatrix)
-        {
-            const float rowGap = 10f;
-            if (_resultPlate == null)
-            {
-                _resultPlate = new PlayerStatusPlate(1.3f);
-            }
-            if (_statValue == null)
-            {
-                _statValue = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _statHeader = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _awardTitle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleLeft });
-                _awardSub = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            }
-            int plateWidth = _resultPlate.Width;
-            int plateHeight = _resultPlate.Height;
-            float width = ResultsWidth;
-            bool buttons = _matchControls != null;
-            CharacterState[] states = States();
-            bool teams = TeamRules.IsTeamMatch(states);
-            // チーム対戦は、チームごとに見出し（順位・チームの名前・チームの BANK の合計）を出し、その下にチームの人の札（T9-6）。
-            int headers = teams ? CountTeams(states) : 0;
-            const float headerHeight = 34f;
-            float rows = Ranking.Count * (plateHeight + rowGap) + headers * (headerHeight + rowGap);
-            // ランク戦（O-3）は、表の下に自分のレートの増減を足す（RankedResultPanel）。
-            var ranked = _feed as Airerage.Runtime.Profile.IRankedFeed;
-            bool ownRank = RankedResultPanel.HasOwn(ranked);
-            float height = 82f + StatsHeader + rows + (ownRank ? RankedResultPanel.Height : 0f) + (buttons ? 64f : 0f);
-            // 画面に収まらなければ、全体を縮める（下の結果のメニューの帯は空けておく）。
-            float viewWidth = Screen.width;
-            float viewHeight = Screen.height * (buttons ? 1f : 1f - MenuReserve);
-            // ランク戦は、札の右に紋章と増減を出す幅も空ける。
-            float sides = RankedResultPanel.Applies(ranked) ? RankedColumn * 2f : 0f;
-            float scale = Mathf.Min(1f, (viewWidth - 16f) / (width + sides), (viewHeight - 8f) / height);
-            ResultsScale = scale;
-            if (scale < 1f)
-            {
-                GUI.matrix = baseMatrix * Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-                viewWidth /= scale;
-                viewHeight /= scale;
-            }
-            var area = new Rect((viewWidth - width) * 0.5f, Mathf.Max(4f, (viewHeight - height) * 0.5f), width, height);
-            GUI.color = new Color(0f, 0f, 0f, 0.55f);
-            GUI.DrawTexture(area, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            Shadowed(new Rect(area.x, area.y + 8f, width, 44f), "RESULT", _timer, new Color(1f, 0.85f, 0.3f));
-            float plateX = area.x + PlateLeft;
-            float statsX = plateX + plateWidth + StatsGap;
-            float statsWidth = area.xMax - StatsRight - statsX;
-            float y = area.y + 60f;
-            // 成績の列の見出し。
-            float column = statsWidth / StatColumns.Length;
-            for (int c = 0; c < StatColumns.Length; c++)
-            {
-                Shadowed(new Rect(statsX + c * column, y, column, StatsHeader - 4f), StatColumns[c], _statHeader, new Color(0.75f, 0.8f, 0.88f));
-            }
-            y += StatsHeader;
-            long[] best = BestStats(states);
-            int lastTeam = -1;
-            int teamRank = 0;
-            for (int i = 0; i < Ranking.Count; i++)
-            {
-                int index = Ranking[i];
-                int team = states[index].Combat.Team;
-                if (teams && team != lastTeam)
-                {
-                    teamRank++;
-                    DrawTeamResultHeader(new Rect(plateX - 70f, y, plateWidth + 70f, headerHeight), teamRank, team, TeamRules.ScoreOf(states, index, _rules));
-                    y += headerHeight + rowGap;
-                }
-                lastTeam = team;
-                bool crown = ScoreboardHud.IsLeader(_feed, index);
-                // 個人戦は並びの順（アディショナルタイムで決まった勝者が 1 位）、チーム対戦はチームの順位。
-                int rank = teams ? teamRank : i + 1;
-                bool scored = TeamRules.ScoreOf(states, index, _rules) > 0;
-                // ミッションサバイバル（M-10）は、大きな欄にミッションのポイント。
-                var look = new PlayerStatusPlate.Look();
-                if (_rules != null && _rules.IsMissions)
-                {
-                    look.Points = true;
-                    look.HasShownBank = true;
-                    look.ShownBank = states[index].Mission.Points;
-                }
-                _resultPlate.Draw(new Rect(plateX, y, plateWidth, plateHeight), rank, scored, _feed.LabelOf(index), _feed.ColorOf(index),
-                    states[index], crown, look, new Color(1f, 0.85f, 0.2f), ScoreboardHud.LogoOf(_feed, index), abbreviate: false,
-                    pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index));
-                DrawStatsRow(new Rect(statsX, y, statsWidth, plateHeight), index, states[index], best);
-                DrawSocialMarks(area.x, y, plateHeight, index);
-                if (sides > 0f)
-                {
-                    RankedPanel.DrawRow(ranked, index, area.xMax + 10f, y, plateHeight);
-                }
-                y += plateHeight + rowGap;
-            }
-            if (ownRank)
-            {
-                RankedPanel.DrawOwn(ranked, new Rect(area.x, y + 6f, area.width, RankedResultPanel.Height));
-            }
-            // 順位の決め方（確定コインの数。D-25）の説明の行は出さない（ユーザーの要望、2026-10-30）。
-            if (!buttons)
+            if (_matchControls == null)
             {
                 return;
             }
             GUI.color = Color.white;
-            var restart = new Rect(area.x + 40f, area.yMax - 56f, 220f, 40f);
-            var quit = new Rect(area.xMax - 260f, area.yMax - 56f, 220f, 40f);
+            var restart = new Rect(Screen.width * 0.5f - 240f, Screen.height - 56f, 220f, 40f);
+            var quit = new Rect(Screen.width * 0.5f + 20f, Screen.height - 56f, 220f, 40f);
             GUI.enabled = _matchControls.CanRestart;
             if (GUI.Button(restart, _matchControls.CanRestart ? "Restart" : Loc.T("Waiting for the host", "ホストを待っています")))
             {
@@ -1267,147 +1140,12 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
-        // 成績の列の値（列の順。撃破された数は少ないほどよいが、金色にはしない）。
-        private long StatValue(int column, int index, in CharacterState state)
-        {
-            PlayerStats stats = _feed.StatsOf(index);
-            switch (column)
-            {
-                case 0: return state.Combat.Knockouts;
-                case 1: return state.Combat.Falls;
-                case 2: return stats.Damage;
-                case 3: return stats.MaxCombo;
-                case 4: return stats.Wires;
-                case 5: return stats.TopSpeedCm;
-                default: return stats.CoinsEarned;
-            }
-        }
-
-        // 列ごとのいちばんの値（抜けた人を除く。全員が同じ・0 なら -1 で、金色にしない）。
-        private long[] BestStats(CharacterState[] states)
-        {
-            var best = new long[StatColumns.Length];
-            for (int c = 0; c < best.Length; c++)
-            {
-                long max = long.MinValue;
-                long min = long.MaxValue;
-                foreach (int index in Ranking)
-                {
-                    if (index < 0 || index >= states.Length || states[index].Combat.HasLeft)
-                    {
-                        continue;
-                    }
-                    long value = StatValue(c, index, states[index]);
-                    max = System.Math.Max(max, value);
-                    min = System.Math.Min(min, value);
-                }
-                best[c] = c != 1 && max > 0 && max > min ? max : -1;
-            }
-            return best;
-        }
-
-        // 1 人分の成績の行: 上の段に列の値、下の段に称号の札（左から最大 2 つ）。
-        private void DrawStatsRow(Rect rect, int index, in CharacterState state, long[] best)
-        {
-            float half = rect.height * 0.5f;
-            float column = rect.width / StatColumns.Length;
-            bool left = state.Combat.HasLeft;
-            for (int c = 0; c < StatColumns.Length; c++)
-            {
-                long value = StatValue(c, index, state);
-                string text = c == 5 ? (value / 100f).ToString("0.0") : value.ToString();
-                Color color = left ? new Color(0.5f, 0.5f, 0.55f)
-                    : best[c] >= 0 && value == best[c] ? new Color(1f, 0.82f, 0.25f)
-                    : value == 0 ? new Color(0.6f, 0.62f, 0.68f)
-                    : Color.white;
-                Shadowed(new Rect(rect.x + c * column, rect.y + 2f, column, half - 2f), text, _statValue, color);
-            }
-            MatchAward[] awards = index < Awards.Count ? Awards[index] : null;
-            if (awards == null || left)
-            {
-                return;
-            }
-            const float chipGap = 10f;
-            float chipWidth = (rect.width - chipGap) * 0.5f;
-            float chipY = rect.y + half + 4f;
-            float chipHeight = half - 8f;
-            for (int a = 0; a < awards.Length && a < MatchAwards.MaxPerPlayer; a++)
-            {
-                DrawAwardChip(new Rect(rect.x + a * (chipWidth + chipGap) + chipHeight * PlayerStatusPlate.Slant, chipY, chipWidth - chipHeight * PlayerStatusPlate.Slant,
-                    chipHeight), awards[a]);
-            }
-        }
-
-        // 称号の札: 札と同じ傾きの平行四辺形に、色の帯と名前（英語）と短い説明。
-        private void DrawAwardChip(Rect rect, MatchAward award)
-        {
-            Color color = AwardText.ColorOf(award);
-            DrawSlanted(rect, new Color(color.r * 0.22f, color.g * 0.22f, color.b * 0.22f, 0.92f));
-            DrawSlanted(new Rect(rect.x, rect.y, 6f, rect.height), color);
-            DrawSlanted(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), new Color(color.r, color.g, color.b, 0.8f));
-            Shadowed(new Rect(rect.x + 14f, rect.y, rect.width - 20f, rect.height), AwardText.Title(award), _awardTitle, color);
-            Shadowed(new Rect(rect.x + 14f, rect.y, rect.width - 22f, rect.height), AwardText.Describe(award), _awardSub, new Color(0.85f, 0.87f, 0.92f));
-            GUI.color = Color.white;
-        }
-
-        // 右上の札と同じ傾き（PlayerStatusPlate.Slant）の平行四辺形を塗る（上の辺ほど右へずれる）。
-        private static void DrawSlanted(Rect rect, Color color)
-        {
-            Matrix4x4 previous = GUI.matrix;
-            var pivot = new Vector3(rect.center.x, rect.center.y, 0f);
-            Matrix4x4 shear = Matrix4x4.identity;
-            shear.m01 = -PlayerStatusPlate.Slant;
-            GUI.matrix = previous * Matrix4x4.Translate(pivot) * shear * Matrix4x4.Translate(-pivot);
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.matrix = previous;
-        }
-
-        // チーム対戦の結果のチームの見出し: チームの色の帯に、順位・チームの名前・チームの BANK の合計。
-        private void DrawTeamResultHeader(Rect rect, int rank, int team, int bank)
-        {
-            if (_teamHeader == null)
-            {
-                _teamHeader = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleLeft });
-                _teamBank = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            }
-            Color color = TeamColors.Of(team);
-            GUI.color = new Color(color.r * 0.5f, color.g * 0.5f, color.b * 0.5f, 0.9f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = color;
-            GUI.DrawTexture(new Rect(rect.x, rect.y, 8f, rect.height), Texture2D.whiteTexture);
-            Color rankColor = rank == 1 ? new Color(1f, 0.85f, 0.3f) : Color.white;
-            Shadowed(new Rect(rect.x + 18f, rect.y, rect.width, rect.height), $"{rank}  {TeamColors.NameOf(team)}", _teamHeader, rankColor);
-            string value = _rules != null && _rules.IsMissions ? $"{bank} PT" : $"BANK {bank}";
-            Shadowed(new Rect(rect.x, rect.y, rect.width - 14f, rect.height), value, _teamBank, new Color(1f, 0.85f, 0.2f));
-            GUI.color = Color.white;
-        }
-
-        // 試合にいるチームの数（チームなしは数えない）。
-        private static int CountTeams(CharacterState[] states)
-        {
-            int mask = 0;
-            foreach (CharacterState state in states)
-            {
-                if (state.Combat.Team > 0 && state.Combat.Team < 31)
-                {
-                    mask |= 1 << state.Combat.Team;
-                }
-            }
-            int count = 0;
-            for (; mask != 0; mask &= mask - 1)
-            {
-                count++;
-            }
-            return count;
-        }
-
         private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
         {
             GUI.color = new Color(0f, 0f, 0f, 0.8f);
-            GUI.Label(new Rect(rect.x + 3f, rect.y + 3f, rect.width, rect.height), text, style);
+            GameFonts.Label(new Rect(rect.x + 3f, rect.y + 3f, rect.width, rect.height), text, style);
             GUI.color = color;
-            GUI.Label(rect, text, style);
+            GameFonts.Label(rect, text, style);
         }
     }
 }

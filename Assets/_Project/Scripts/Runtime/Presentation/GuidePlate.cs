@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -160,9 +161,9 @@ namespace Airerage.Runtime.Presentation
         {
             Color previous = GUI.color;
             GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.7f * color.a));
-            GUI.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, style);
+            GameFonts.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, style);
             GUI.color = HudFade.Apply(color);
-            GUI.Label(rect, text, style);
+            GameFonts.Label(rect, text, style);
             GUI.color = previous;
         }
 

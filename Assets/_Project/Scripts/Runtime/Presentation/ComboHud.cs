@@ -3,6 +3,7 @@ using Airerage.Core.Combat;
 using Airerage.Core.Economy;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -195,10 +196,10 @@ namespace Airerage.Runtime.Presentation
             int size = style.fontSize;
             style.fontSize = Mathf.RoundToInt(size * scale);
             GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.8f * alpha));
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
+            GameFonts.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
             color.a *= alpha;
             GUI.color = HudFade.Apply(color);
-            GUI.Label(rect, text, style);
+            GameFonts.Label(rect, text, style);
             style.fontSize = size;
         }
     }

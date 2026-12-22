@@ -1229,7 +1229,7 @@ namespace Airerage.Runtime.Presentation
             GUI.color = new Color(0f, 0f, 0f, 0.55f);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             float iconSize = rect.height * 0.9f;
-            Vector2 textSize = _bannerStyle.CalcSize(new GUIContent(text));
+            Vector2 textSize = GameFonts.CalcSize(_bannerStyle, new GUIContent(text));
             if (_overlay != null && _overlay.IconTexture != null)
             {
                 GUI.color = Color.white;
@@ -1238,7 +1238,7 @@ namespace Airerage.Runtime.Presentation
                 GUI.DrawTexture(new Rect(rect.center.x + textSize.x * 0.5f + iconSize * 0.2f, y, iconSize, iconSize), _overlay.IconTexture);
             }
             GUI.color = Blink() ? new Color(1f, 0.88f, 0.1f) : new Color(1f, 0.7f, 0.05f);
-            GUI.Label(rect, text, _bannerStyle);
+            GameFonts.Label(rect, text, _bannerStyle);
             GUI.color = color;
         }
 

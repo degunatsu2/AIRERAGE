@@ -57,6 +57,9 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Stages/Stage_Yashiki.unity
     guid: 8412afb4fd8119766a082f4ba1c25b9e
   - enabled: 1
+    path: Assets/_Project/Scenes/Stages/Stage_Tutorial.unity
+    guid: 7c43b0e5f6b4af95cb8a7a7a710f099a
+  - enabled: 1
     path: Assets/_Project/Scenes/Modes/Match_Training.unity
     guid: 6e06c256619b418bfb4d041913d107e9
   - enabled: 1

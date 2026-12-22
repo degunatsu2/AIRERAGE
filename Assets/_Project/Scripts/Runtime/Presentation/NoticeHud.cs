@@ -919,7 +919,7 @@ namespace Airerage.Runtime.Presentation
             float mid = ChipHeight * 0.5f;
             if (chip.Killer.Length > 0)
             {
-                float killer = _name.CalcSize(new GUIContent(chip.Killer)).x;
+                float killer = GameFonts.CalcSize(_name, new GUIContent(chip.Killer)).x;
                 GuidePlate.DrawText(new Rect(x, 0f, killer + 4f, ChipHeight), chip.Killer, _name, ColorVisionPalette.Positive(KillerColor));
                 x += killer + KillGap * 0.5f;
             }
@@ -927,7 +927,7 @@ namespace Airerage.Runtime.Presentation
             x += IconSize + KillGap * 0.5f;
             GUI.DrawTexture(new Rect(x, mid - ArrowSize * 0.5f, ArrowSize, ArrowSize), _arrowIcon);
             x += ArrowSize + KillGap;
-            float victim = _name.CalcSize(new GUIContent(chip.Victim)).x;
+            float victim = GameFonts.CalcSize(_name, new GUIContent(chip.Victim)).x;
             GuidePlate.DrawText(new Rect(x, 0f, victim + 4f, ChipHeight), chip.Victim, _name, ColorVisionPalette.Negative(VictimColor));
             x += victim + KillGap * 0.5f;
             GUI.DrawTexture(new Rect(x, mid - IconSize * 0.5f, IconSize, IconSize), _fallenIcon);
@@ -937,7 +937,7 @@ namespace Airerage.Runtime.Presentation
         // 見出しが入る札の幅（秒を数える札の幅より狭くはしない）。DrawChipBody の見出しの枠に合わせる。
         private float TitleWidth(Chip chip)
         {
-            return Mathf.Max(CountdownChipWidth, _title.CalcSize(new GUIContent(chip.Title)).x + ChipSlant + 64f);
+            return Mathf.Max(CountdownChipWidth, GameFonts.CalcSize(_title, new GUIContent(chip.Title)).x + ChipSlant + 64f);
         }
 
         private float KillWidth(Chip chip)
@@ -945,10 +945,10 @@ namespace Airerage.Runtime.Presentation
             float width = ChipSlant + KillPadding;
             if (chip.Killer.Length > 0)
             {
-                width += _name.CalcSize(new GUIContent(chip.Killer)).x + KillGap * 0.5f;
+                width += GameFonts.CalcSize(_name, new GUIContent(chip.Killer)).x + KillGap * 0.5f;
             }
             width += IconSize + KillGap * 0.5f + ArrowSize + KillGap;
-            width += _name.CalcSize(new GUIContent(chip.Victim)).x + KillGap * 0.5f + IconSize;
+            width += GameFonts.CalcSize(_name, new GUIContent(chip.Victim)).x + KillGap * 0.5f + IconSize;
             return width + KillPadding + ChipSlant;
         }
 

@@ -53,6 +53,9 @@ namespace Airerage.Editor.Stages
         /// <summary>背景の飾り（見た目だけ。当たりはない）を作る。</summary>
         public Action<StageDecor> Decorate;
 
+        /// <summary>シーンを保存する直前（飾りつけ StageDressing の後）の仕上げ（なくてもよい。チュートリアルのステージが、後で出す物を無効にする）。</summary>
+        public Action Finish;
+
         /// <summary>見た目の台本（D-97。あれば StageDressing が足場・ギミック・空・遠景・後処理を飾る。なければ今までの見た目）。</summary>
         public StageLook Look;
 

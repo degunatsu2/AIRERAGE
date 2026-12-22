@@ -1311,7 +1311,7 @@ namespace Airerage.Net
             CharacterConfigAsset selected = CharacterAsset(_localCharacter);
             string label = $"CHARACTER: {selected.DisplayName}";
             float logoSize = row.height - 2f;
-            float labelWidth = _footer.CalcSize(new GUIContent(label)).x;
+            float labelWidth = GameFonts.CalcSize(_footer, new GUIContent(label)).x;
             float logoWidth = selected.Logo != null ? logoSize + 6f : 0f;
             float labelX = row.center.x - (labelWidth + logoWidth) * 0.5f;
             if (selected.Logo != null)

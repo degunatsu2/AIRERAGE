@@ -60,6 +60,17 @@ namespace Airerage.Runtime.Tests
             }
         }
 
+        [TestCase("BANK 120", false)]
+        [TestCase("+15 ±0 — ▶ …", false)]
+        [TestCase("", false)]
+        [TestCase("集計中……", true)]
+        [TestCase("RB・LB", true)]
+        [TestCase("ﾌﾟﾚｲﾔｰ", true)]
+        public void OnGuiText_NeedsTheJapaneseFont_OnlyWhenItHasJapaneseLetters(string text, bool expected)
+        {
+            Assert.AreEqual(expected, GameFonts.NeedsJapanese(text));
+        }
+
         [Test]
         public void BoldStyles_UseTheBoldFile_InsteadOfSyntheticBold()
         {

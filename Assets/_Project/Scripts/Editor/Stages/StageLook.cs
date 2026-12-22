@@ -585,6 +585,10 @@ namespace Airerage.Editor.Stages
                     CirrusColor = new Color(1f, 0.6f, 0.5f);
                     FogEnd = 320f;
                     break;
+                case "Tutorial":
+                    // 静かな空: 低い所に少しの雲だけ（目印と新しく出た物が目立つように。docs/23 6.30）。
+                    DayClouds(0.34f, 0.26f, new Color(0.7f, 0.77f, 0.88f), 0.2f);
+                    break;
             }
             if (SunColor.maxColorComponent <= 0f && MoonColor.maxColorComponent > 0f)
             {

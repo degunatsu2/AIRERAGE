@@ -41,6 +41,17 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void RankIfBanked_CountsTheChainBonus_ReceivedAtTheBank()
+        {
+            var states = new CharacterState[2];
+            states[0].Coins.Banked = 10;
+            states[0].Coins.Held = 5;
+            states[1].Coins.Banked = 20;
+            Assert.That(ScoreboardHud.RankIfBanked(states, 0), Is.EqualTo(2), "15 では 20 に届かない");
+            Assert.That(ScoreboardHud.RankIfBanked(states, 0, null, 5), Is.EqualTo(1), "連鎖のボーナス 5 を足して 20 に並ぶ");
+        }
+
+        [Test]
         public void RankIfBanked_InTeams_AddsToTheTeamSum_AndCountsEachTeamOnce()
         {
             // 赤（1）: P1 10・P2 15、青（2）: P3 20・P4 20、緑（3）: P5 30。

@@ -13,6 +13,8 @@ namespace Airerage.Runtime.Presentation
     /// アクションは AirerageControls.inputactions の "Camera" マップ（ScrollZoom / HoldZoom / ResetZoom）。
     /// 全体を見せる間（SetOverview。JUGGERNAUT のフラックの構えとメーデーの場所選び。ユーザーの案、2026-10-29）は、追う点をステージの
     /// 中心に替え、距離をステージ全体が入る距離にする（ホイールで変えた距離は覚えておき、終わったら戻る）。
+    /// ローカル対戦のシーンでは止めて置き、タイムアタックのときだけ SharedCamera が動かす（止まっている間は、全体を見せる頼みも聞かない。
+    /// もともとステージ全体が映っているので）。
     /// </summary>
     public sealed class CameraZoom : MonoBehaviour
     {
@@ -126,7 +128,7 @@ namespace Airerage.Runtime.Presentation
 
         private void ApplyOverview()
         {
-            if (_virtualCamera == null)
+            if (_virtualCamera == null || !isActiveAndEnabled)
             {
                 return;
             }

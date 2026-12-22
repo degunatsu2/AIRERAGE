@@ -70,6 +70,39 @@ namespace Airerage.Core.Match
         /// <summary>AirTicks のいちばん長かった値（ティック）。</summary>
         public int LongestAirTicks;
 
+        /// <summary>ほかの人から受けた攻撃の威力の合計（ガードした攻撃とステージの危険は数えない。全員の合計は Damage の合計と同じ。結果の画面の表。docs/23 6.30）。</summary>
+        public int DamageTaken;
+
+        /// <summary>
+        /// アシスト: 撃破の手柄はほかの人のもので、撃破の前 MatchStatsRules.AssistWindowTicks（10 秒）の間に攻撃を当てていた回数（docs/23 6.30）。
+        /// </summary>
+        public int Assists;
+
+        /// <summary>拠点で受け取ったコインの連鎖のボーナスの合計（S-3。CoinsEarned にも入っている）。</summary>
+        public int ChainCoins;
+
+        /// <summary>
+        /// それぞれの番号の人から最後に攻撃を受けたティック + 1（受けていなければ 0。撃破されると全部 0）。アシストを数えるための覚え書き。
+        /// </summary>
+        public int HitBy0;
+
+        public int HitBy1;
+
+        public int HitBy2;
+
+        public int HitBy3;
+
+        public int HitBy4;
+
+        public int HitBy5;
+
+        public int HitBy6;
+
+        public int HitBy7;
+
+        /// <summary>アシストを数える人の番号の上限（試合の人数の上限と同じ）。</summary>
+        public const int HitBySlots = 8;
+
         /// <summary>技を数える攻撃の種類の数（AttackSlot の Ground〜Super）。</summary>
         public const int MoveSlots = 8;
 
@@ -109,6 +142,39 @@ namespace Airerage.Core.Match
             }
         }
 
+        /// <summary>番号 attacker の人から最後に攻撃を受けたティック + 1（受けていない・範囲の外は 0）。</summary>
+        public int HitBy(int attacker)
+        {
+            switch (attacker)
+            {
+                case 0: return HitBy0;
+                case 1: return HitBy1;
+                case 2: return HitBy2;
+                case 3: return HitBy3;
+                case 4: return HitBy4;
+                case 5: return HitBy5;
+                case 6: return HitBy6;
+                case 7: return HitBy7;
+                default: return 0;
+            }
+        }
+
+        /// <summary>番号 attacker の人から最後に攻撃を受けたティック + 1 を value にする（範囲の外は何もしない）。</summary>
+        public void SetHitBy(int attacker, int value)
+        {
+            switch (attacker)
+            {
+                case 0: HitBy0 = value; break;
+                case 1: HitBy1 = value; break;
+                case 2: HitBy2 = value; break;
+                case 3: HitBy3 = value; break;
+                case 4: HitBy4 = value; break;
+                case 5: HitBy5 = value; break;
+                case 6: HitBy6 = value; break;
+                case 7: HitBy7 = value; break;
+            }
+        }
+
         public bool Equals(PlayerStats other)
         {
             return Hits == other.Hits && Damage == other.Damage && MaxCombo == other.MaxCombo && Wires == other.Wires
@@ -117,7 +183,10 @@ namespace Airerage.Core.Match
                 && UsesGround == other.UsesGround && UsesAirNeutral == other.UsesAirNeutral && UsesAirSide == other.UsesAirSide
                 && UsesAirUp == other.UsesAirUp && UsesAirDown == other.UsesAirDown && UsesSpecial1 == other.UsesSpecial1
                 && UsesSpecial2 == other.UsesSpecial2 && UsesSuper == other.UsesSuper
-                && Fatals == other.Fatals && AirTicks == other.AirTicks && LongestAirTicks == other.LongestAirTicks;
+                && Fatals == other.Fatals && AirTicks == other.AirTicks && LongestAirTicks == other.LongestAirTicks
+                && DamageTaken == other.DamageTaken && Assists == other.Assists && ChainCoins == other.ChainCoins
+                && HitBy0 == other.HitBy0 && HitBy1 == other.HitBy1 && HitBy2 == other.HitBy2 && HitBy3 == other.HitBy3
+                && HitBy4 == other.HitBy4 && HitBy5 == other.HitBy5 && HitBy6 == other.HitBy6 && HitBy7 == other.HitBy7;
         }
 
         public override bool Equals(object obj)
@@ -129,7 +198,9 @@ namespace Airerage.Core.Match
         {
             return HashCode.Combine(HashCode.Combine(Hits, Damage, MaxCombo, Wires), HashCode.Combine(CoinsEarned, CoinsBanked, TopSpeedCm, Guards, JustGuards),
                 HashCode.Combine(HashCode.Combine(UsesGround, UsesAirNeutral, UsesAirSide, UsesAirUp, UsesAirDown, UsesSpecial1, UsesSpecial2, UsesSuper),
-                    Fatals, AirTicks, LongestAirTicks));
+                    Fatals, AirTicks, LongestAirTicks),
+                HashCode.Combine(DamageTaken, Assists, ChainCoins),
+                HashCode.Combine(HitBy0, HitBy1, HitBy2, HitBy3, HitBy4, HitBy5, HitBy6, HitBy7));
         }
 
         public static bool operator ==(PlayerStats a, PlayerStats b)
@@ -146,7 +217,7 @@ namespace Airerage.Core.Match
         {
             return $"hits={Hits} dmg={Damage} combo={MaxCombo} wires={Wires} earned={CoinsEarned} banked={CoinsBanked} top={TopSpeedCm}cm/s guards={Guards} just={JustGuards} "
                 + $"uses={UsesGround}/{UsesAirNeutral}/{UsesAirSide}/{UsesAirUp}/{UsesAirDown}/{UsesSpecial1}/{UsesSpecial2}/{UsesSuper} "
-                + $"fatals={Fatals} air={AirTicks}/{LongestAirTicks}";
+                + $"fatals={Fatals} air={AirTicks}/{LongestAirTicks} taken={DamageTaken} assists={Assists} chain={ChainCoins}";
         }
     }
 }

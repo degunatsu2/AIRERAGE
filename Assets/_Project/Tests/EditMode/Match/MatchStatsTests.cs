@@ -177,9 +177,36 @@ namespace Airerage.Core.Tests.Match
             };
             MatchStatsRules.Step(stats, states, null, null, events, 100, true);
             Assert.That(stats[0].CoinsEarned, Is.EqualTo(10), "拾った・報酬・連鎖");
+            Assert.That(stats[0].ChainCoins, Is.EqualTo(2), "連鎖のボーナス");
             Assert.That(stats[0].CoinsBanked, Is.EqualTo(7));
             Assert.That(stats[1].CoinsEarned, Is.EqualTo(20));
             Assert.That(stats[1].CoinsBanked, Is.EqualTo(6), "コズミックレイの確定");
+        }
+
+        [Test]
+        public void DamageTaken_AndAssists_AreCounted()
+        {
+            List<PlayerStats> stats = Empty(4);
+            var states = new CharacterState[4];
+            MatchStatsRules.Step(stats, states, null, new[] { Hit(1, 0, 6), Hit(2, 0, 4), Hit(3, 0, 9, HitResult.Guarded) }, null, 100, true);
+            Assert.That(stats[0].DamageTaken, Is.EqualTo(10), "ガードした攻撃は数えない");
+            Assert.That(stats[1].DamageTaken, Is.EqualTo(0));
+
+            // 手柄は 1。10 秒以内に当てていた 2 はアシスト、ガードされた 3 は数えない。
+            var knockout = new[] { new KnockoutRecord(0, 1, Vector2.Zero) };
+            MatchStatsRules.Step(stats, states, null, null, null, 100 + MatchStatsRules.AssistWindowTicks, true, knockout);
+            Assert.That(stats[2].Assists, Is.EqualTo(1));
+            Assert.That(stats[1].Assists, Is.EqualTo(0), "手柄の人にアシストも付いた");
+            Assert.That(stats[3].Assists, Is.EqualTo(0));
+
+            // 前の撃破の前に当てた攻撃は、次の撃破には数えない。
+            MatchStatsRules.Step(stats, states, null, null, null, 101 + MatchStatsRules.AssistWindowTicks, true, knockout);
+            Assert.That(stats[2].Assists, Is.EqualTo(1), "1 回の攻撃で 2 回アシストした");
+
+            // 10 秒より前の攻撃は数えない。
+            MatchStatsRules.Step(stats, states, null, new[] { Hit(2, 0, 4) }, null, 2000, true);
+            MatchStatsRules.Step(stats, states, null, null, null, 2001 + MatchStatsRules.AssistWindowTicks, true, knockout);
+            Assert.That(stats[2].Assists, Is.EqualTo(1), "10 秒より前の攻撃を数えた");
         }
 
         [Test]

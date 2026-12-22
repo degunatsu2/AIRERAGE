@@ -57,6 +57,23 @@ namespace Airerage.Runtime.Tutorial
             Circle(center, radius * (1f + 0.7f * wave), 0.07f, new Color(color.r, color.g, color.b, color.a * (1f - wave)));
         }
 
+        /// <summary>
+        /// 物が現れた所の光（k は 0〜1 の進み。1 回だけ）: 速く広がって細くなる輪と、少し遅れて追う輪。初めの一瞬は小さく明るい輪で目を引く。
+        /// </summary>
+        public void Burst(Vector2 center, float size, Color color, float k)
+        {
+            k = Mathf.Clamp01(k);
+            float open = 1f - (1f - k) * (1f - k) * (1f - k);
+            Circle(center, Mathf.Max(0.05f, size * open), Mathf.Lerp(0.28f, 0.03f, k), new Color(color.r, color.g, color.b, 1f - k));
+            float late = Mathf.Clamp01((k - 0.18f) / 0.82f);
+            if (late > 0f)
+            {
+                float follow = 1f - (1f - late) * (1f - late);
+                Circle(center, Mathf.Max(0.05f, size * 0.7f * follow), Mathf.Lerp(0.14f, 0.02f, late),
+                    new Color(1f, 1f, 1f, 0.8f * (1f - late)));
+            }
+        }
+
         /// <summary>中心 center を囲む菱形（脈打つ）と、広がる波紋。</summary>
         public void Diamond(Vector2 center, float size, Color color, float time)
         {

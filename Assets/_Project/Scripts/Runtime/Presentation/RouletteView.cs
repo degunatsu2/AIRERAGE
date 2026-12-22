@@ -231,12 +231,12 @@ namespace Airerage.Runtime.Presentation
                 var at = center + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * size * 0.32f;
                 bool picked = wheel.Stopped && i == wheel.Roll;
                 _numberStyle.normal.textColor = IsJackpot(i) ? new Color(0.25f, 0.12f, 0f) : picked ? new Color(1f, 0.95f, 0.5f) : Color.white;
-                GUI.Label(new Rect(at.x - 22f, at.y - 10f, 44f, 20f), LabelOf(i), _numberStyle);
+                GameFonts.Label(new Rect(at.x - 22f, at.y - 10f, 44f, 20f), LabelOf(i), _numberStyle);
             }
 
             // 針（上）。
             GUI.color = Color.white;
-            GUI.Label(new Rect(center.x - 15f, rect.y - 22f, 30f, 26f), "▼", _pointerStyle);
+            GameFonts.Label(new Rect(center.x - 15f, rect.y - 22f, 30f, 26f), "▼", _pointerStyle);
 
             if (!wheel.Stopped || Time.time - wheel.StoppedAt < StopSeconds)
             {

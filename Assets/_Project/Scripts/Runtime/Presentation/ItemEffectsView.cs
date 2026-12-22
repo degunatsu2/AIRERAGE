@@ -5,6 +5,7 @@ using Airerage.Core.Objects;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -1212,9 +1213,9 @@ namespace Airerage.Runtime.Presentation
                 var rect = new Rect(screen.x - 30f, Screen.height - screen.y - 12f, 60f, 24f);
                 int seconds = Mathf.Max(1, Mathf.CeilToInt(shown.Remaining / (float)SimTime.TicksPerSecond));
                 _expiryStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
-                GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), seconds.ToString(), _expiryStyle);
+                GameFonts.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), seconds.ToString(), _expiryStyle);
                 _expiryStyle.normal.textColor = Color.white;
-                GUI.Label(rect, seconds.ToString(), _expiryStyle);
+                GameFonts.Label(rect, seconds.ToString(), _expiryStyle);
             }
         }
 

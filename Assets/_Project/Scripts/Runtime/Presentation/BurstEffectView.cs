@@ -1,4 +1,5 @@
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -587,7 +588,7 @@ namespace Airerage.Runtime.Presentation
             var widths = new float[_label.Length];
             for (int i = 0; i < _label.Length; i++)
             {
-                widths[i] = _style.CalcSize(new GUIContent(_label[i].ToString())).x;
+                widths[i] = GameFonts.CalcSize(_style, new GUIContent(_label[i].ToString())).x;
                 total += widths[i];
             }
             float x = center.x - total * 0.5f;
@@ -595,7 +596,7 @@ namespace Airerage.Runtime.Presentation
             for (int i = 0; i < _label.Length; i++)
             {
                 GUI.color = colorOf(i);
-                GUI.Label(new Rect(x, center.y - h * 0.5f, widths[i] + 4f, h), _label[i].ToString(), _style);
+                GameFonts.Label(new Rect(x, center.y - h * 0.5f, widths[i] + 4f, h), _label[i].ToString(), _style);
                 x += widths[i];
             }
         }

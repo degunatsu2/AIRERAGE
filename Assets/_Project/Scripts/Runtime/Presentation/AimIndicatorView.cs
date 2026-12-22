@@ -402,7 +402,7 @@ namespace Airerage.Runtime.Presentation
                 _label = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false });
             }
             _label.fontSize = Mathf.Max(10, Mathf.RoundToInt(17f * scale));
-            Vector2 size = _label.CalcSize(new GUIContent(_labelText));
+            Vector2 size = GameFonts.CalcSize(_label, new GUIContent(_labelText));
             float x = screen.x + (ReticleRadiusPx + 16f) * scale;
             float y = Screen.height - screen.y - (ReticleRadiusPx + 4f) * scale;
             // 画面の右の端からはみ出すなら、照準器の左に出す。
@@ -417,7 +417,7 @@ namespace Airerage.Runtime.Presentation
             GUI.color = HudFade.Apply(_labelColor);
             GUI.DrawTexture(new Rect(box.x, box.yMax - 2f * scale, box.width, 2f * scale), Texture2D.whiteTexture);
             GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, _labelColor.a));
-            GUI.Label(new Rect(x, box.y, size.x + 2f, box.height), _labelText, _label);
+            GameFonts.Label(new Rect(x, box.y, size.x + 2f, box.height), _labelText, _label);
             GUI.color = previous;
         }
 

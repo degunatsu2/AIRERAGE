@@ -1,3 +1,4 @@
+using Airerage.Runtime.Audio;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
@@ -17,6 +18,7 @@ namespace Airerage.Runtime.UI
     /// 途中から部屋に入った人がいる間は、REMATCH と CHARACTER SELECT を押せない。2026-11-03 のユーザーの要望）。
     /// ネットワーク対戦では、画面の右上に EXIT（左向きに開いたドアと右向きの矢印の印）も出し、押すと自分だけ部屋を出てメニューへ戻る
     /// （2026-11-03 のユーザーの要望。ホストが押すと部屋がなくなり、ほかの人は「ホストとの接続が切れました」になる）。
+    /// 結果の表（2 ページ。ResultsView）のページは、Tab・Q・E ／ LB・RB で切り替える（docs/23 6.30）。
     /// 出している間は、カメラの操作（十字キーのズーム）を止める（一時停止と同じ。項目を選ぶとカメラが寄り引きしないように）。
     /// 一時停止のメニューを開いている間は、選んでいる項目を奪わない。
     /// 結果を出している間は、試合中の表示（技の札、右上の表、お知らせ、コンボ、画面の端の札、頭上の数など）を止めて消す
@@ -188,6 +190,7 @@ namespace Airerage.Runtime.UI
             }
             bool paused = _pause != null && _pause.IsOpen;
             UpdateEmotes(paused);
+            UpdatePage(paused);
             if (paused || EventSystem.current == null)
             {
                 return;
@@ -259,6 +262,32 @@ namespace Airerage.Runtime.UI
             {
                 _cameraWasEnabled = _camera.enabled;
                 _camera.Disable();
+            }
+        }
+
+        // 結果のページ（順位・データの表。docs/23 6.30）: Tab・E ／ RB で次、Q ／ LB で前。項目の選択（矢印・十字キー）とは別のキーにする。
+        private void UpdatePage(bool paused)
+        {
+            if (paused)
+            {
+                return;
+            }
+            Keyboard keyboard = Keyboard.current;
+            Gamepad gamepad = Gamepad.current;
+            int step = 0;
+            if ((keyboard != null && (keyboard.tabKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame))
+                || (gamepad != null && gamepad.rightShoulder.wasPressedThisFrame))
+            {
+                step = 1;
+            }
+            else if ((keyboard != null && keyboard.qKey.wasPressedThisFrame) || (gamepad != null && gamepad.leftShoulder.wasPressedThisFrame))
+            {
+                step = -1;
+            }
+            if (step != 0)
+            {
+                _hud.Results.Turn(step);
+                UiSounds.Find()?.Play(SoundId.UiMove);
             }
         }
 

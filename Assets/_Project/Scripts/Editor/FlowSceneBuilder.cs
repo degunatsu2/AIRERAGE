@@ -68,6 +68,7 @@ namespace Airerage.Editor
             {
                 order.Add(StageSceneBuilder.ScenePathOf(layout));
             }
+            order.Add(StageSceneBuilder.ScenePathOf(StageSceneBuilder.Tutorial));
             order.AddRange(new[] { TrainingScenePath, LocalScenePath, OnlineMatchScenePath, ReplayScenePath, TutorialScenePath });
             return order.ToArray();
         }
@@ -112,6 +113,16 @@ namespace Airerage.Editor
         {
             BuildApp();
             Debug.Log("FlowSceneBuilder: App を作った");
+        }
+
+        /// <summary>チュートリアルのステージと試合の仕組み、それを指す App のシーンだけを作り直す（近道。docs/23 6.30）。</summary>
+        public static void BuildTutorialOnly()
+        {
+            StageSceneBuilder.Build(StageSceneBuilder.Tutorial);
+            BuildTutorial();
+            BuildApp();
+            ArrangeBuildSettings();
+            Debug.Log("FlowSceneBuilder: Stage_Tutorial、Match_Tutorial、App を作った");
         }
 
         /// <summary>メニューのシーン（Menu）だけを作り直す（メニューの画面を直したときの近道。ステージと試合のシーンは作らない。docs/23）。</summary>
@@ -249,6 +260,8 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(runner, "_character", character);
             SandboxWireSceneBuilder.SetReference(runner, "_roster", SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(character));
             SandboxWireSceneBuilder.SetBool(runner, "_rememberCharacter", false);
+            // 落ちても的を吹き飛ばしても、すぐやり直せるように短く（2026-12-22）。
+            SandboxWireSceneBuilder.SetFloat(runner, "_respawnDelaySeconds", 1f);
             SandboxWireSceneBuilder.SetReference(runner, "_inputActions", inputActions);
             SandboxWireSceneBuilder.SetReference(runner, "_characterView", characterView);
             SandboxWireSceneBuilder.SetReference(runner, "_wireView", wireView);
@@ -274,6 +287,10 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(director, "_audio", audio);
             SandboxWireSceneBuilder.SetReference(director, "_guides", guides);
             SandboxWireSceneBuilder.SetReference(director, "_lineMaterial", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"));
+            // 教える手順まで隠しておく表示（docs/23 6.30）。
+            SandboxWireSceneBuilder.SetReferenceArray(director, "_skillHuds", Object.FindObjectsByType<SkillHud>(FindObjectsSortMode.None));
+            SandboxWireSceneBuilder.SetReferenceArray(director, "_coinHuds", new Object[] { Object.FindFirstObjectByType<ScoreboardHud>(), Object.FindFirstObjectByType<CoinHud>() });
+            SandboxWireSceneBuilder.SetReferenceArray(director, "_bankHuds", Object.FindObjectsByType<MinimapHud>(FindObjectsSortMode.None));
             MenuUiBuilder.CreatePauseMenu(runner, inputActions);
             Save(scene, TutorialScenePath);
         }
@@ -311,10 +328,12 @@ namespace Airerage.Editor
             int count = LocalMatchRunner.MaxPlayers;
             CreatePlayerViews(count, true, out Object[] characterViews, out Object[] wireViews, out Object[] aimIndicators, out Color[] colors);
 
-            // 全員が入るカメラ: Cinemachine が追う点を SharedCamera が全員の中心へ動かし、距離を変える（ホイールのズームは使わない）。
+            // ステージ全体が入るカメラ: Cinemachine が追う点を SharedCamera がステージの中心に置き、距離を合わせる。ホイールのズームは止めて
+            // 置き、タイムアタックのときだけ SharedCamera が動かして 1 人目を追う（2026-12-22）。
             var cameraTarget = new GameObject("CameraTarget").transform;
             CinemachineCamera follow = SandboxWireSceneBuilder.CreateFollowCamera(cameraTarget, inputActions);
-            Object.DestroyImmediate(follow.GetComponent<CameraZoom>());
+            var zoom = follow.GetComponent<CameraZoom>();
+            zoom.enabled = false;
             Camera camera = Object.FindFirstObjectByType<Camera>();
             EnablePostProcessing(camera);
 
@@ -332,6 +351,9 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(shared, "_composer", follow.GetComponent<CinemachinePositionComposer>());
             SandboxWireSceneBuilder.SetReference(shared, "_target", cameraTarget);
             SandboxWireSceneBuilder.SetReference(shared, "_camera", camera);
+            SandboxWireSceneBuilder.SetReference(shared, "_follow", follow);
+            SandboxWireSceneBuilder.SetReference(shared, "_followTarget", ((Component)characterViews[0]).transform);
+            SandboxWireSceneBuilder.SetReference(shared, "_zoom", zoom);
 
             GameAudio audio = SandboxWireSceneBuilder.CreateAudio(runner);
             SandboxWireSceneBuilder.CreateComboHud(runner, everyone: true);
@@ -1051,6 +1073,7 @@ namespace Airerage.Editor
             StageCatalog catalog = LoadOrCreateStages();
             var flow = new GameObject("GameFlow").AddComponent<GameFlow>();
             SandboxWireSceneBuilder.SetReference(flow, "_stages", catalog);
+            SandboxWireSceneBuilder.SetReference(flow, "_tutorialStage", LoadOrCreateTutorialStage());
             SandboxWireSceneBuilder.SetReference(flow, "_curtain", CreateCurtain(flow));
             var events = new GameObject("EventSystem");
             events.AddComponent<EventSystem>();
@@ -1128,6 +1151,17 @@ namespace Airerage.Editor
             return catalog;
         }
 
+        // チュートリアル専用のステージの設定（一覧 StageCatalog には入れない。docs/23 6.30）。
+        private static StageDefinition LoadOrCreateTutorialStage()
+        {
+            StageLayout layout = StageSceneBuilder.Tutorial;
+            StageDefinition stage = LoadOrCreateStage($"{StageFolder}/{layout.Id}.asset", layout.DisplayName, layout.SceneName, layout.Description,
+                layout.DescriptionJa, layout.Color);
+            stage.SetNameJa(StageNameJa(layout.Id));
+            EditorUtility.SetDirty(stage);
+            return stage;
+        }
+
         // 試合の始まりの演出で、ステージの名前の下に小さく出す日本語の名前（D-98。2026-11-17）。
         private static string StageNameJa(string id)
         {
@@ -1148,6 +1182,7 @@ namespace Airerage.Editor
                 case "Forest": return "秋の森";
                 case "Aquarium": return "夜の水族館";
                 case "Yashiki": return "からくり屋敷";
+                case "Tutorial": return "チュートリアル";
                 default: return string.Empty;
             }
         }

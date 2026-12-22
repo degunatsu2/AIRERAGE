@@ -66,10 +66,10 @@ namespace Airerage.PlayMode.Tests
             Assert.That(view, Is.Not.Null, "試合の後のリプレイの表示がシーンにない");
 
             // 30 秒の試合（HELL の CPU は撃ち合うので、たいていハイライトになる場面がある）。乱数の種は試合ごとに変わるので、
-            // ハイライトのある試合になるまで 4 回まで。
+            // ハイライトのある試合になるまで 8 回まで（ハイライトは勝った人のプレイだけから選ぶので、ない試合もある）。
             bool sawHighlight = false;
             bool sawFinal = false;
-            for (int attempt = 0; attempt < 4 && !sawHighlight; attempt++)
+            for (int attempt = 0; attempt < 8 && !sawHighlight; attempt++)
             {
                 runner.MatchRules.CountdownTicks = 60;
                 runner.MatchRules.DurationTicks = 30 * 60;
@@ -139,16 +139,28 @@ namespace Airerage.PlayMode.Tests
                     int end = Airerage.Core.Replay.MatchMomentScanner.EndTickOf(runner.World.Rules, runner.World.Match);
                     Assert.That(replay.Final.Impact, Is.InRange(end - Airerage.Core.Replay.MatchMomentScanner.FinalSearchTicks - 1, end));
                 }
+                // ハイライトは、勝った人のプレイから選ぶ（ユーザーの要望、2026-12-22）。
+                if (replay.Highlight.IsValid)
+                {
+                    var states = new Airerage.Core.Simulation.CharacterState[runner.World.CharacterCount];
+                    for (int i = 0; i < states.Length; i++)
+                    {
+                        states[i] = runner.World.GetState(i);
+                    }
+                    bool[] winners = Airerage.Core.Match.MatchResults.Winners(states, runner.World.Match.Winner, runner.World.Rules);
+                    Assert.That(winners[replay.Highlight.Player], Is.True, $"負けた人（{replay.Highlight.Player}）のプレイをハイライトに選んだ");
+                    Assert.That(winners[hud.Ranking[0]], Is.True);
+                }
                 sawHighlight |= showedHighlight;
                 sawFinal |= showedFinal;
                 runner.SpeedScale = 1f;
             }
-            Assert.That(sawHighlight, Is.True, "4 試合ともハイライトがなかった");
+            Assert.That(sawHighlight, Is.True, "8 試合ともハイライトがなかった");
             Debug.Log($"InstantReplayTests: 決着の場面を見た {sawFinal}");
 
             // 飛ばす: ハイライトの途中で飛ばすと、少しだけ待ってから結果へ。
             bool skipped = false;
-            for (int attempt = 0; attempt < 4 && !skipped; attempt++)
+            for (int attempt = 0; attempt < 8 && !skipped; attempt++)
             {
                 runner.MatchRules.CountdownTicks = 60;
                 runner.MatchRules.DurationTicks = 30 * 60;

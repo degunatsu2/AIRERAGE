@@ -66,6 +66,8 @@ namespace Airerage.Core.Economy
     /// - 確定: 試合中、キャラクターの箱が拠点の円（半径 MatchRules.BankRadius）に触れていれば、所持コインを全部確定する
     ///   （毎ティック。中にいる間に拾ったコインもすぐ確定）。敵が中にいても止まらない。復帰を待っている人は確定しない。
     ///   SimWorld が、コインの拾得（FieldCoinRules）の後に呼ぶ。増減は CoinLedger.Bank を通す。
+    /// - コインの連鎖（S-3。docs/23 6.6）: 連鎖が続いている間に着いたら、連鎖の数だけのボーナス（FieldCoinRules.ChainBonusOf）を足して一緒に
+    ///   確定し、連鎖を 0 に戻す（ユーザーの決定、2026-12-22）。
     /// </summary>
     public static class BankRules
     {
@@ -152,9 +154,19 @@ namespace Airerage.Core.Economy
                     continue;
                 }
                 int held = state.Coins.Held;
-                if (ledger.Bank(new CoinEventId(tick, CoinEventKind.Bank, i), states, i, held))
+                int chain = FieldCoinRules.ChainBonusOf(state, rules, tick);
+                if (chain > 0)
                 {
-                    // 金庫の鍵（アイテム）: 確定した枚数のボーナスを足して、それも確定する。
+                    state.CoinChain = 0;
+                    states[i] = state;
+                    if (!ledger.Reward(new CoinEventId(tick, CoinEventKind.ChainBonus, i), states, i, chain))
+                    {
+                        chain = 0;
+                    }
+                }
+                if (ledger.Bank(new CoinEventId(tick, CoinEventKind.Bank, i), states, i, held + chain))
+                {
+                    // 金庫の鍵（アイテム）: 確定した枚数（連鎖のボーナスは除く）のボーナスを足して、それも確定する。
                     int bonus = held * configs[i].Combat.ItemBankBonusPercent / 100;
                     if (bonus > 0 && ledger.Reward(new CoinEventId(tick, CoinEventKind.ItemBonus, i), states, i, bonus))
                     {

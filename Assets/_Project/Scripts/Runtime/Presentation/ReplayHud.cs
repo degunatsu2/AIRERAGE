@@ -279,7 +279,7 @@ namespace Airerage.Runtime.Presentation
             }
             Matrix4x4 matrix = HudScale.Begin(new Vector2(0f, 0f));
             var rect = new Rect(24f, 20f, 900f, 36f);
-            Fill(new Rect(rect.x - 8f, rect.y, 12f + _titleStyle.CalcSize(new GUIContent("REPLAY   " + title)).x + 16f, rect.height), Panel);
+            Fill(new Rect(rect.x - 8f, rect.y, 12f + GameFonts.CalcSize(_titleStyle, new GUIContent("REPLAY   " + title)).x + 16f, rect.height), Panel);
             Fill(new Rect(rect.x - 8f, rect.y, 4f, rect.height), Played);
             GuidePlate.DrawText(rect, "REPLAY   " + title, _titleStyle, Color.white);
             GUI.matrix = matrix;
@@ -306,7 +306,7 @@ namespace Airerage.Runtime.Presentation
             EnsureStyles();
             // 左上の見出しの下（上の真ん中のタイマーと、右上の札に重ならない所）。
             Matrix4x4 matrix = HudScale.Begin(new Vector2(0f, 0f));
-            float width = Mathf.Min(_smallStyle.CalcSize(new GUIContent(text)).x + 32f, Screen.width * 0.42f);
+            float width = Mathf.Min(GameFonts.CalcSize(_smallStyle, new GUIContent(text)).x + 32f, Screen.width * 0.42f);
             var rect = new Rect(16f, 62f, width, 30f);
             Fill(rect, new Color(0.25f, 0.02f, 0.02f, 0.8f));
             GuidePlate.DrawText(new Rect(rect.x + 16f, rect.y, rect.width - 24f, rect.height), text, _smallStyle,

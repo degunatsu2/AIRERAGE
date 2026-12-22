@@ -18,8 +18,10 @@ namespace Airerage.Runtime.Tutorial
 {
     /// <summary>
     /// チュートリアル（A-1。docs/23 T10-19）の進行と表示。トレーニングと同じ実行（SimulationRunner。STANDARD・的 1 体・アイテムなし・時間の
-    /// 制限なし）の上で、TutorialProgress に毎ティックの状態の写しを渡し、手順を 1 つずつ進める。シミュレーションには何も書かない（的の
-    /// 入力を差し替えるのは、ガードの手順で的に攻撃させるときだけ。トレーニングのダミーの再生と同じ口 IDummyInputSource）。
+    /// 制限なし）の上で、TutorialProgress に毎ティックの状態の写しを渡し、手順を 1 つずつ進める。キャラクターの状態には何も書かない（的の
+    /// 入力は差し替える: 出すまでは「抜けた」入力で隠し、ガードの手順では攻撃させる。トレーニングのダミーの再生と同じ口 IDummyInputSource）。
+    /// 専用の簡易なステージ（Stage_Tutorial）で、最初は足場だけを出し、手順の Reveals の物をその手順で初めて出す（docs/23 6.30。2026-12-22 の
+    /// ユーザーの要望）: アンカーとオレンジの足場は WIRE、的は ATTACK、技の札は SKILLS、コインと所持の表示は COINS、拠点とミニマップは BANK。
     /// 作りの手本（docs/23 6.19）:
     /// - 1 つの手順に 1 つのこと、安全な場所でやってみせる（スーパーマリオブラザーズの 1-1、Celeste）。文は短く、場所は動く目印で見せる。
     /// - 何のためにあるかを添える（スカルガールズ・ストリートファイター 6 のチュートリアル）。キーは今の割り当ての名前の絵で、押す拍子に動かす。
@@ -49,7 +51,9 @@ namespace Airerage.Runtime.Tutorial
         private static readonly Color DummyColor = new Color(1f, 0.4f, 0.35f);
         private static readonly Color Panel = new Color(0.02f, 0.03f, 0.07f, 0.82f);
         private static readonly Color Done = new Color(0.45f, 1f, 0.55f);
-        private static readonly Vector2 CenterPad = new Vector2(0f, 0.6f);
+
+        // 物が現れたときの光の輪の長さ（秒）。
+        private const float RevealSeconds = 0.8f;
 
         [SerializeField] private SimulationRunner _runner;
         [Tooltip("キーの名前を引く入力のアセット（実行と同じもの）")]
@@ -60,6 +64,12 @@ namespace Airerage.Runtime.Tutorial
         [SerializeField] private EdgeGuideLayer _guides;
         [Tooltip("目印の線の材質")]
         [SerializeField] private Material _lineMaterial;
+        [Tooltip("SKILLS の手順から出す表示（技の札）")]
+        [SerializeField] private Behaviour[] _skillHuds = new Behaviour[0];
+        [Tooltip("COINS の手順から出す表示（右上の札）")]
+        [SerializeField] private Behaviour[] _coinHuds = new Behaviour[0];
+        [Tooltip("BANK の手順から出す表示（ミニマップ）")]
+        [SerializeField] private Behaviour[] _bankHuds = new Behaviour[0];
         [Tooltip("ヒントを出すまでの秒数")]
         [SerializeField] private float _hintSeconds = 15f;
         [Tooltip("手順を飛ばす長押しの秒数")]
@@ -68,6 +78,10 @@ namespace Airerage.Runtime.Tutorial
         private TutorialProgress _progress;
         private ISimulationFeed _feed;
         private TutorialMarkers _markers;
+        private TutorialStageProps _props;
+        private TutorialProps _shown;
+        private readonly List<Vector2> _revealed = new List<Vector2>();
+        private float _revealedAt = float.NegativeInfinity;
         private Texture2D _starIcon;
         private Texture2D _personIcon;
         private float _stepShownAt;
@@ -103,6 +117,9 @@ namespace Airerage.Runtime.Tutorial
         /// <summary>このフレームにヒントを出しているか（テスト用）。</summary>
         public bool ShowingHint { get; private set; }
 
+        /// <summary>今まで出した物（テスト用）。</summary>
+        public TutorialProps Shown => _shown;
+
         /// <summary>このフレームに出した目印の線の数（テスト用）。</summary>
         public int MarkerLines => _markers != null ? _markers.VisibleLines : 0;
 
@@ -115,10 +132,15 @@ namespace Airerage.Runtime.Tutorial
                 enabled = false;
                 return;
             }
-            _progress = new TutorialProgress(TutorialCourse.Athletic());
+            _progress = new TutorialProgress(TutorialCourse.Create());
             _markers = new TutorialMarkers(transform, _lineMaterial);
             _starIcon = GuideIcons.Star(64, Color.white);
             _personIcon = GuideIcons.Person(64, Color.white);
+            // まだ教えていない表示は隠しておく（出す手順で Reveal が出す）。
+            SetEnabled(_skillHuds, false);
+            SetEnabled(_coinHuds, false);
+            SetEnabled(_bankHuds, false);
+            _runner.AimHidden = true;
         }
 
         private void Start()
@@ -129,8 +151,57 @@ namespace Airerage.Runtime.Tutorial
                 _runner.Ticked += OnTicked;
                 _runner.DummyInputs = this;
                 _stepShownAt = Time.unscaledTime;
+                _props = FindFirstObjectByType<TutorialStageProps>();
+                if (_props == null)
+                {
+                    Debug.LogError($"{name}: チュートリアルのステージ（TutorialStageProps のあるシーン）が読み込まれていません", this);
+                }
+                Reveal();
             }
         }
+
+        // 今の手順までに出す物のうち、まだ出していない物を出す（手順が進んだとき・飛ばしたとき・始まり）。物が増えたら実行にステージを集め
+        // 直させ、現れた所に光の輪を出して音を鳴らす。
+        private void Reveal()
+        {
+            TutorialProps added = _progress.Shown & ~_shown;
+            if (added == TutorialProps.None)
+            {
+                return;
+            }
+            _shown |= added;
+            _revealed.Clear();
+            if (_props != null && _props.Show(added, _revealed))
+            {
+                _runner.RebuildStage();
+            }
+            if ((added & TutorialProps.Dummy) != 0 && _runner.DummyCount > 0)
+            {
+                _runner.ShowDummy(0);
+                System.Numerics.Vector3 dummy = _runner.GetDummyState(0).Position;
+                _revealed.Add(new Vector2(dummy.X, dummy.Y));
+            }
+            SetEnabled(_skillHuds, (_shown & TutorialProps.SkillPlates) != 0);
+            SetEnabled(_coinHuds, (_shown & TutorialProps.Coins) != 0);
+            SetEnabled(_bankHuds, (_shown & TutorialProps.Bank) != 0);
+            _runner.AimHidden = (_shown & TutorialProps.Anchors) == 0;
+            _revealedAt = Time.unscaledTime;
+            Play(SoundId.ChargeUp);
+        }
+
+        private static void SetEnabled(Behaviour[] targets, bool enabled)
+        {
+            foreach (Behaviour target in targets)
+            {
+                if (target != null)
+                {
+                    target.enabled = enabled;
+                }
+            }
+        }
+
+        // 的が出ていて、戦える状態か（出す手順の前は「抜けた」扱いで隠れている）。
+        private bool DummyShown => _runner.DummyCount > 0 && (_shown & TutorialProps.Dummy) != 0 && !_runner.GetDummyState(0).Combat.HasLeft;
 
         private void OnDestroy()
         {
@@ -198,8 +269,8 @@ namespace Airerage.Runtime.Tutorial
             {
                 Player = player,
                 PlayerHalf = _runner.PlayerConfig.Movement.HalfExtents,
-                HasDummy = _runner.DummyCount > 0,
-                Dummy = _runner.DummyCount > 0 ? _runner.GetDummyState(0) : default,
+                HasDummy = DummyShown,
+                Dummy = DummyShown ? _runner.GetDummyState(0) : default,
                 Coins = _feed.Coins != null ? _feed.Coins.Coins : null,
             };
             TutorialStep step = _progress.Current;
@@ -222,6 +293,7 @@ namespace Airerage.Runtime.Tutorial
             _stepShownAt = Time.unscaledTime;
             _guardClock = 0;
             _swingBest = 0f;
+            Reveal();
             if (_progress.Finished)
             {
                 _finishedAt = Time.unscaledTime;
@@ -237,12 +309,18 @@ namespace Airerage.Runtime.Tutorial
             }
         }
 
+        // 的を出す手順（ATTACK）の前は、「抜けた」入力で隠しておく（出すときは SimulationRunner.ShowDummy）。
         // ガードの手順だけ、的が近くの自分へ攻撃する。攻撃が当たる瞬間の GuardWarnTicks 前から「!」を出し、最後の GuardRedTicks は赤
         // （押す合図）。ほかの手順は差し替えない（トレーニングと同じく立つだけ）。的は自分と同じ STANDARD（SimulationRunner の既定の
         // キャラクター）なので、当たるまでの長さは自分の地上技の発生から求める。
         bool IDummyInputSource.TryGetDummyInput(int dummy, in CharacterState state, out SimInput input)
         {
             input = default;
+            if ((_shown & TutorialProps.Dummy) == 0)
+            {
+                input = SimInput.Departed;
+                return true;
+            }
             TutorialStep step = _progress != null ? _progress.Current : null;
             if (dummy != 0 || step == null || !step.DummyAttacks)
             {
@@ -377,6 +455,13 @@ namespace Airerage.Runtime.Tutorial
             {
                 _guides.Add(new Vector3(step.Target.X, step.Target.Y, 0f), Accent, _starIcon, TutorialTexts.Title(step.Id));
             }
+            else if (step.Goal == TutorialGoal.CollectCoins)
+            {
+                if (TryGetNearestCoin(out Vector2 coin))
+                {
+                    _guides.Add(new Vector3(coin.x, coin.y, 0f), AnchorColor, _starIcon, "COIN");
+                }
+            }
             else if (step.HasAnchor)
             {
                 _guides.Add(new Vector3(step.AnchorPoint.X, step.AnchorPoint.Y, 0f), AnchorColor, _starIcon, "ANCHOR");
@@ -414,8 +499,11 @@ namespace Airerage.Runtime.Tutorial
                         }
                         break;
                     case TutorialGoal.CollectCoins:
-                        _markers.Ring(CenterPad, 1.3f, Accent, time);
-                        _markers.Chevrons(player, CenterPad, Accent, time);
+                        if (TryGetNearestCoin(out Vector2 coin))
+                        {
+                            _markers.Ring(coin, 0.8f, AnchorColor, time);
+                            _markers.Chevrons(player, coin, AnchorColor, time);
+                        }
                         break;
                     case TutorialGoal.Bank:
                         if (TryGetBank(out Vector2 bank))
@@ -434,7 +522,38 @@ namespace Airerage.Runtime.Tutorial
                     }
                 }
             }
+            float reveal = (Time.unscaledTime - _revealedAt) / RevealSeconds;
+            if (reveal < 1f)
+            {
+                foreach (Vector2 center in _revealed)
+                {
+                    _markers.Burst(center, 2.4f, Accent, reveal);
+                }
+            }
             _markers.End();
+        }
+
+        // 自分からいちばん近いフィールドのコイン（まだ出ていなければ false）。
+        private bool TryGetNearestCoin(out Vector2 position)
+        {
+            position = default;
+            CoinField field = _feed.Coins;
+            if (field == null)
+            {
+                return false;
+            }
+            System.Numerics.Vector3 p = _runner.PlayerState.Position;
+            float best = float.PositiveInfinity;
+            foreach (FieldCoin coin in field.Coins)
+            {
+                float distance = System.Numerics.Vector2.DistanceSquared(coin.Position, new System.Numerics.Vector2(p.X, p.Y));
+                if (distance < best)
+                {
+                    best = distance;
+                    position = ToUnity(coin.Position);
+                }
+            }
+            return best < float.PositiveInfinity;
         }
 
         private bool TryGetBank(out Vector2 position)
@@ -475,7 +594,7 @@ namespace Airerage.Runtime.Tutorial
             ShowingHint = false;
             if (!_progress.Finished)
             {
-                Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));
+                Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, Screen.height));
                 DrawPanel(_progress.Current);
                 GUI.matrix = matrix;
                 DrawGuardWarning();
@@ -496,19 +615,21 @@ namespace Airerage.Runtime.Tutorial
             GUI.color = previous;
         }
 
-        // 上の真ん中の札: 手順の番号と目盛り、見出し、指示（キーの絵）、理由、数の進み、ヒント。
+        // 下の真ん中の札（技の札のすぐ上）: 手順の番号と目盛り、見出し、指示（キーの絵）、理由、数の進み、ヒント。ワイヤーの手順は上を狙うので、
+        // 上に置くとアンカーや輪を隠す（2026-12-22 に上から下へ移した。床より下は何もない）。
+        private const float PanelBottom = 116f;
+
         private void DrawPanel(TutorialStep step)
         {
             const float width = 860f;
             float x = Screen.width * 0.5f - width * 0.5f;
-            float y = 14f;
             float appear = Mathf.Clamp01((Time.unscaledTime - _stepShownAt) / 0.25f);
-            float slide = (1f - appear) * -18f;
+            float slide = (1f - appear) * 18f;
             bool hint = Time.unscaledTime - _stepShownAt >= _hintSeconds;
             ShowingHint = hint;
             string progressText = ProgressText(step);
             float height = 168f + (hint ? 34f : 0f);
-            var rect = new Rect(x, y + slide, width, height);
+            var rect = new Rect(x, Screen.height - PanelBottom - height + slide, width, height);
             GUI.color = WithAlpha(Panel, Panel.a * appear);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = WithAlpha(Accent, appear);
@@ -544,7 +665,7 @@ namespace Airerage.Runtime.Tutorial
             }
             if (step.Goal == TutorialGoal.Bank && _runner.PlayerState.Coins.Held <= 0)
             {
-                GuidePlate.DrawText(new Rect(rect.x, rect.yMax + 6f, width, 28f),
+                GuidePlate.DrawText(new Rect(rect.x, rect.y - 34f, width, 28f),
                     Loc.T("You have no coins: grab one first.", "所持コインがない: まずコインを拾おう"), _smallStyle, new Color(1f, 0.86f, 0.3f));
             }
         }
@@ -583,8 +704,8 @@ namespace Airerage.Runtime.Tutorial
             float total = 0f;
             foreach (TutorialTexts.Token token in _tokens)
             {
-                total += token.IsKey ? _keyStyle.CalcSize(new GUIContent(token.Text)).x + keyPad * 2f + gap * 2f
-                    : _textStyle.CalcSize(new GUIContent(token.Text)).x;
+                total += token.IsKey ? GameFonts.CalcSize(_keyStyle, new GUIContent(token.Text)).x + keyPad * 2f + gap * 2f
+                    : GameFonts.CalcSize(_textStyle, new GUIContent(token.Text)).x;
             }
             float scale = total > area.width ? area.width / total : 1f;
             Matrix4x4 matrix = GUI.matrix;
@@ -595,13 +716,13 @@ namespace Airerage.Runtime.Tutorial
             {
                 if (!token.IsKey)
                 {
-                    float w = _textStyle.CalcSize(new GUIContent(token.Text)).x;
+                    float w = GameFonts.CalcSize(_textStyle, new GUIContent(token.Text)).x;
                     GuidePlate.DrawText(new Rect(x, area.y, w + 4f, area.height), token.Text, _textStyle, WithAlpha(Color.white, appear));
                     x += w;
                     continue;
                 }
                 x += gap;
-                float kw = _keyStyle.CalcSize(new GUIContent(token.Text)).x + keyPad * 2f;
+                float kw = GameFonts.CalcSize(_keyStyle, new GUIContent(token.Text)).x + keyPad * 2f;
                 bool down = token.Hold || beat < 0.16f;
                 float sink = down ? 3f : 0f;
                 var cap = new Rect(x, area.y + 3f + sink, kw, area.height - 8f);

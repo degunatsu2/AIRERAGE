@@ -196,12 +196,16 @@ namespace Airerage.Core.Match
 
         /// <summary>
         /// コインの連鎖（S-3。docs/23 6.6）: ステージに浮かんでいるコイン（ふつうの出現地点のコイン）を、前に拾ってから CoinChainWindowTicks
-        /// 以内に続けて拾うと、2 枚目から 1 枚ごとに +1・+2…（CoinChainMaxBonus まで）のボーナスのコインが付く（FieldCoinRules。取引は
-        /// CoinEventKind.ChainBonus）。ドロップ・ホットエリア・100 枚のコインは数えない（固まって出るので、ボーナスが大きくなりすぎる）【仮】。
+        /// 以内に続けて拾うと、連鎖の数が増える。連鎖が続いている間に拠点へ着くと、連鎖の数 × CoinChainBankBonus 枚のボーナスを受け取る
+        /// （ユーザーの決定、2026-12-22。拾った時点では何も付かない）。間があいて切れたら 0。取引は CoinEventKind.ChainBonus（BankRules）。
+        /// ドロップ・ホットエリア・100 枚のコインは数えない（固まって出るので、ボーナスが大きくなりすぎる）【仮】。
         /// </summary>
         public bool CoinChain = true;
         public int CoinChainWindowTicks = 3 * SimTime.TicksPerSecond;
-        public int CoinChainMaxBonus = 5;
+        public int CoinChainBankBonus = 1;
+
+        /// <summary>コインの連鎖を数える試合か（コインの試合だけ。拠点で確定しないミッションサバイバルとタイムアタックでは数えない）。</summary>
+        public bool UsesCoinChain => CoinChain && Game == MatchGame.Coins;
 
         /// <summary>撃破技の溜め（S-8。CombatTuning.KoChargeMaxTicks）を使えるか。false なら、SimWorld が全員の溜めの長さを 0 にする。</summary>
         public bool KoCharge = true;
@@ -306,7 +310,7 @@ namespace Airerage.Core.Match
             v.Positive(nameof(CoinSpawnIntervalTicks), CoinSpawnIntervalTicks);
             v.Positive(nameof(CoinPickupRadius), CoinPickupRadius);
             v.Positive(nameof(CoinChainWindowTicks), CoinChainWindowTicks);
-            v.NonNegative(nameof(CoinChainMaxBonus), CoinChainMaxBonus);
+            v.NonNegative(nameof(CoinChainBankBonus), CoinChainBankBonus);
             v.NonNegative(nameof(JackpotTicksBeforeEnd), JackpotTicksBeforeEnd);
             v.NonNegative(nameof(JackpotNoticeTicks), JackpotNoticeTicks);
             v.InRange(nameof(HitDropPercent), HitDropPercent, 0f, 100f);

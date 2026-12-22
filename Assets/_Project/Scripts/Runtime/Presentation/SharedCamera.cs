@@ -10,6 +10,8 @@ namespace Airerage.Runtime.Presentation
     /// 全体を見せるカメラと同じ範囲）が画面に収まる位置と距離に、動かさずに置く（ユーザーの要望、2026-10-30: 全員を追って寄り引きすると、
     /// 画面が毎回ぶれて照準がずれる）。範囲の外へ出た人は、画面の端の札（PlayerGuides）で示す。撃破の範囲がなければ、原点の周りの
     /// _fallbackHalfSize の範囲。画面の縦横比が変わったら（ウインドウの大きさを変えたとき）距離だけを合わせ直す。
+    /// タイムアタック（1 人用。M-4）だけは、ネットワーク対戦と同じく操作する人を真ん中に追い、ホイールと十字キーでズームできる（CameraZoom。
+    /// ユーザーの要望、2026-12-22。ステージ全体が映らないので、ミニマップ MinimapHud が自動で出る）。
     /// 状態を読むだけで、書き換えない（ISimulationFeed）。
     /// </summary>
     public sealed class SharedCamera : MonoBehaviour
@@ -26,6 +28,12 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private float _edgeInset = 1f;
         [Tooltip("撃破の範囲がないときに映す、原点の周りの範囲の半分の大きさ（m。横、縦）【仮】")]
         [SerializeField] private Vector2 _fallbackHalfSize = new Vector2(64f, 40f);
+        [Tooltip("タイムアタックで追う Cinemachine のカメラ（なければ、いつもステージ全体）")]
+        [SerializeField] private CinemachineCamera _follow;
+        [Tooltip("タイムアタックで追う相手（1 人目のキャラクターの表示）")]
+        [SerializeField] private Transform _followTarget;
+        [Tooltip("タイムアタックで使うズーム（止めて置き、タイムアタックのときだけ動かす）")]
+        [SerializeField] private CameraZoom _zoom;
 
         private ILocalAimSource _local;
         private float _distance;
@@ -39,12 +47,35 @@ namespace Airerage.Runtime.Presentation
         /// <summary>映しているステージの範囲の半分の大きさ（m。テスト用）。</summary>
         public Vector2 HalfSize { get; private set; }
 
+        /// <summary>操作する人を真ん中に追っているか（タイムアタック）。</summary>
+        public bool FollowsPlayer { get; private set; }
+
         private void Awake()
         {
             _local = _source as ILocalAimSource;
             if (_source == null || _composer == null || _target == null || _camera == null)
             {
                 Debug.LogError($"{name}: 状態を読む相手・構図・向く点・カメラのどれかが設定されていません", this);
+                enabled = false;
+                return;
+            }
+        }
+
+        // タイムアタックかは、試合を進める LocalMatchRunner が Awake で決めるので、Start で見る。
+        private void Start()
+        {
+            if (!enabled)
+            {
+                return;
+            }
+            if (_follow != null && _followTarget != null && _source is ITimeAttackFeed attack && attack.TimeAttack != null)
+            {
+                FollowsPlayer = true;
+                _follow.Follow = _followTarget;
+                if (_zoom != null)
+                {
+                    _zoom.enabled = true;
+                }
                 enabled = false;
                 return;
             }

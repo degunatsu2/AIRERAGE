@@ -46,9 +46,9 @@ namespace Airerage.Runtime.Presentation
         {
             Color previous = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, shadowAlpha * color.a);
-            GUI.Label(new Rect(rect.x + offset, rect.y + offset, rect.width, rect.height), text, style);
+            GameFonts.Label(new Rect(rect.x + offset, rect.y + offset, rect.width, rect.height), text, style);
             GUI.color = color;
-            GUI.Label(rect, text, style);
+            GameFonts.Label(rect, text, style);
             GUI.color = previous;
         }
     }

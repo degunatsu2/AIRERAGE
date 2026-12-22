@@ -151,7 +151,7 @@ namespace Airerage.Core.Economy
         /// <summary>鬼火の輪の贈り物（生成。→ くぐった人の所持。恐怖の館。StageTraps.StepWispRings）。</summary>
         WispGift = 17,
 
-        /// <summary>コインの連鎖のボーナス（生成。→ 拾った人の所持。S-3。FieldCoinRules）。</summary>
+        /// <summary>コインの連鎖のボーナス（生成。→ 連鎖が続いている間に拠点へ着いた人の所持。同じティックに確定する。S-3。BankRules）。</summary>
         ChainBonus = 18,
     }
 

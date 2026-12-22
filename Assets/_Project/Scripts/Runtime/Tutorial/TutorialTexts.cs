@@ -96,8 +96,8 @@ namespace Airerage.Runtime.Tutorial
                     "技はキャラクターごとに違い、使うとクールタイム。R の必殺技はゲージがたまると出せる。");
                 case "COINS": return Loc.T("Coins you carry can be dropped when you're hit or knocked out.",
                     "拾ったコインは「所持」。攻撃を受けたり撃破されたりすると落とす。");
-                case "BANK": return Loc.T("Banked coins are your score and can't be lost. The bank moves every 40 seconds.",
-                    "確定したコインがスコアで、もう落とさない。拠点は 40 秒ごとに移る。");
+                case "BANK": return Loc.T("Banked coins are your score and can't be lost. Arrive while your CHAIN lasts for a bonus.",
+                    "確定したコインがスコアで、もう落とさない。CHAIN が切れる前に着くとボーナスも。");
                 default: return string.Empty;
             }
         }
@@ -118,9 +118,10 @@ namespace Airerage.Runtime.Tutorial
                 case "ATTACK": return Loc.T("Get close to the dummy first.", "まず的に近づいてから押す。");
                 case "GUARD": return Loc.T("Stand next to the dummy. Pressing while the \"!\" is still yellow ends your guard before the hit.", "的のそばに立つ。「!」が黄色のうちに押すと、当たる前にガードが終わってしまう。");
                 case "SKILLS": return Loc.T("Press each skill button once.", "それぞれのボタンを 1 回ずつ押す。");
-                case "COINS": return Loc.T("Step on the jump pad in the middle of the island: it launches you through a column of coins.",
-                    "島の真ん中のジャンプ台に乗ると、縦に並んだコインの中を打ち上がる。");
-                case "BANK": return Loc.T("The plate at the edge of the screen points to the bank.", "画面の端の札が拠点の向きを指す。");
+                case "COINS": return Loc.T("Jump into the coins. Grab them one after another to build a CHAIN.",
+                    "跳んでコインに触れる。続けて拾うと CHAIN がつながる。");
+                case "BANK": return Loc.T("It's across the gap on the left. In a match, the bank moves every 40 seconds.",
+                    "左の谷の向こう側にある。試合では、拠点は 40 秒ごとに移る。");
                 default: return string.Empty;
             }
         }

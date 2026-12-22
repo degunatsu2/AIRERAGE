@@ -46,7 +46,7 @@ namespace Airerage.Runtime.Social
             var id = (EmoteId)e.Id;
             string text = CommsCatalog.EmoteText(id);
             _bubbleText.fontSize = Mathf.RoundToInt(22f * scale);
-            Vector2 size = _bubbleText.CalcSize(new GUIContent(text));
+            Vector2 size = GameFonts.CalcSize(_bubbleText, new GUIContent(text));
             float width = Mathf.Max(58f * scale, size.x + 26f * scale);
             float height = 40f * scale;
             float bob = Mathf.Sin(e.Age * 5.2f) * 2.5f * scale;
@@ -66,7 +66,7 @@ namespace Airerage.Runtime.Social
             GUI.Box(rect, GUIContent.none, _bubble);
             DrawTail(new Vector2(rect.x + 20f * scale, rect.yMax - 3f * scale), 9f * scale, 0f);
             GUI.color = HudFade.Apply(new Color(Ink.r, Ink.g, Ink.b, alpha));
-            GUI.Label(rect, text, _bubbleText);
+            GameFonts.Label(rect, text, _bubbleText);
             GUI.matrix = matrix;
             GUI.color = previous;
         }

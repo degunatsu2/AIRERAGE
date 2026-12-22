@@ -1141,6 +1141,12 @@ namespace Airerage.Editor
             var hud = new GameObject("CoinHud").AddComponent<CoinHud>();
             SetReference(hud, "_source", source);
             SetReference(hud, "_camera", Object.FindFirstObjectByType<Camera>());
+            // 頭上の番号の札がある試合（ローカル・チーム対戦・リプレイ）では、所持コインを札の隣に並べる。
+            PlayerTagHud tags = Object.FindFirstObjectByType<PlayerTagHud>();
+            if (tags != null)
+            {
+                SetReference(hud, "_tags", tags);
+            }
             SetReference(hud, "_guides", guides);
         }
 
@@ -1733,6 +1739,18 @@ namespace Airerage.Editor
                 throw new InvalidOperationException($"{target.GetType().Name} に {field} がない");
             }
             property.intValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        internal static void SetFloat(Object target, string field, float value)
+        {
+            var serialized = new SerializedObject(target);
+            SerializedProperty property = serialized.FindProperty(field);
+            if (property == null)
+            {
+                throw new InvalidOperationException($"{target.GetType().Name} に {field} がない");
+            }
+            property.floatValue = value;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

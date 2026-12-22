@@ -160,9 +160,9 @@ namespace Airerage.Core.Economy
                         // 拾われたときから、次に出るまでを数える。タイムアタック（M-4）では出直さない（拾った地点の印。TimeAttackRules）。
                         ledger.Field.SetSpawnReady(coin.Source, rules.IsTimeAttack ? Never : tick + rules.CoinSpawnIntervalTicks);
                     }
-                    if (rules.CoinChain && IsStageCoin(coin, spawns))
+                    if (rules.UsesCoinChain && IsStageCoin(coin, spawns))
                     {
-                        Chain(ledger, states, picker, rules, tick, coin.Id);
+                        Chain(states, picker, rules, tick);
                     }
                     // 拾ったコインはなくなったので、同じ位置から調べ直す。
                     c--;
@@ -179,33 +179,32 @@ namespace Airerage.Core.Economy
                 && spawns[coin.Source].Kind == CoinSpawnKind.Regular;
         }
 
+        /// <summary>連鎖として数え始める枚数（1 枚だけでは連鎖ではない。表示の「CHAIN ×k」もここから）。</summary>
+        public const int MinimumChain = 2;
+
         /// <summary>
-        /// 連鎖の何枚目のボーナス（2 枚目から +1・+2…、rules.CoinChainMaxBonus まで。1 枚目と連鎖を切ったルールは 0）。表示にも使う。
+        /// ティック tick に拠点へ着いたら受け取れる連鎖のボーナス（連鎖の数 × rules.CoinChainBankBonus。連鎖が切れている・1 枚だけ・連鎖の
+        /// ないルールなら 0）。BankRules が渡す。表示にも使う。
         /// </summary>
-        public static int ChainBonusOf(int chain, MatchRules rules)
+        public static int ChainBonusOf(in CharacterState state, MatchRules rules, int tick)
         {
-            return rules.CoinChain ? Math.Max(0, Math.Min(chain - 1, rules.CoinChainMaxBonus)) : 0;
+            return state.CoinChain >= MinimumChain && ChainAlive(state, rules, tick) ? state.CoinChain * rules.CoinChainBankBonus : 0;
         }
 
         /// <summary>キャラクター state の連鎖が、ティック tick にまだ続いているか（次に拾えばつながる）。</summary>
         public static bool ChainAlive(in CharacterState state, MatchRules rules, int tick)
         {
-            return rules.CoinChain && state.CoinChain > 0 && tick - state.CoinChainTick <= rules.CoinChainWindowTicks;
+            return rules.UsesCoinChain && state.CoinChain > 0 && tick - state.CoinChainTick <= rules.CoinChainWindowTicks;
         }
 
-        // コインの連鎖（S-3）: 前に拾ってから CoinChainWindowTicks 以内なら数を足し、2 枚目からボーナスを渡す（台帳の取引。拾ったコインの番号で
-        // 1 回だけ）。間があいていたら 1 から数え直す。
-        private static void Chain(CoinLedger ledger, List<CharacterState> states, int picker, MatchRules rules, int tick, int coinId)
+        // コインの連鎖（S-3）: 前に拾ってから CoinChainWindowTicks 以内なら数を足し、間があいていたら 1 から数え直す。数えるだけで、ボーナスは
+        // 連鎖が続いている間に拠点へ着いたときに BankRules が渡す（ユーザーの決定、2026-12-22）。
+        private static void Chain(List<CharacterState> states, int picker, MatchRules rules, int tick)
         {
             CharacterState state = states[picker];
             state.CoinChain = ChainAlive(state, rules, tick) ? state.CoinChain + 1 : 1;
             state.CoinChainTick = tick;
             states[picker] = state;
-            int bonus = ChainBonusOf(state.CoinChain, rules);
-            if (bonus > 0)
-            {
-                ledger.Reward(new CoinEventId(tick, CoinEventKind.ChainBonus, coinId), states, picker, bonus);
-            }
         }
 
         /// <summary>

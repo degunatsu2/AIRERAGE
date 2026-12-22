@@ -4,6 +4,7 @@ using Airerage.Core.Objects;
 using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Runtime.DebugTools
@@ -267,7 +268,7 @@ namespace Airerage.Runtime.DebugTools
                 {
                     continue;
                 }
-                GUI.Label(new Rect(screen.x - 30f, Screen.height - screen.y - 28f, 60f, 24f), "KO", _koStyle);
+                GameFonts.Label(new Rect(screen.x - 30f, Screen.height - screen.y - 28f, 60f, 24f), "KO", _koStyle);
             }
         }
     }

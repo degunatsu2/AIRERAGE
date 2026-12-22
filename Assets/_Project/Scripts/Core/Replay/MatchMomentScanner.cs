@@ -155,7 +155,7 @@ namespace Airerage.Core.Replay
 
     /// <summary>
     /// 確定したワールドを 1 ティックずつ見て、名場面（コンボ・FATAL・撃破・逆転）を集める（docs/23_quality_up_plan.md T10-11）。
-    /// 試合の後のハイライト（V-2。Overwatch の Play of the Game のように、短い時間に集まった出来事の点数の合計がいちばん高い人の場面）と、
+    /// 試合の後のハイライト（V-2。Overwatch の Play of the Game のように、短い時間に集まった出来事の点数の合計がいちばん高い場面を、勝った人の中から）と、
     /// 決着の場面（V-1。試合の終わりの直前の撃破か、アディショナルタイムに拠点へたどり着いた場面）を選ぶ。
     /// 状態を読むだけで、ワールドに何も書かない（試合の進み方は変わらない）。同じワールドの流れからは、いつも同じ結果を出す（決定論）。
     /// 点数と長さは【仮】（変えてよい）。
@@ -295,8 +295,9 @@ namespace Airerage.Core.Replay
         /// ハイライトを選ぶ。[earliest, latest] に決め手のある出来事から、人ごとに HighlightWindowTicks の中に集まった点数の合計が
         /// いちばん高い範囲（同じなら後の範囲・番号の小さい人）。合計が HighlightThreshold より低ければ None。
         /// 範囲は前後を足して HighlightMinTicks〜HighlightMaxTicks にし、[earliest, latest] に収める。
+        /// eligible を渡すと、true の番号の人の場面だけから選ぶ（勝った人・勝ったチームのプレイ。MatchResults.Winners。ユーザーの決定、2026-12-22）。
         /// </summary>
-        public MatchHighlight BestHighlight(int earliest, int latest)
+        public MatchHighlight BestHighlight(int earliest, int latest, IReadOnlyList<bool> eligible = null)
         {
             MatchHighlight best = MatchHighlight.None;
             int bestScore = 0;
@@ -304,6 +305,10 @@ namespace Airerage.Core.Replay
             var mine = new List<MatchMoment>();
             for (int player = 0; player < _previous.Length; player++)
             {
+                if (eligible != null && (player >= eligible.Count || !eligible[player]))
+                {
+                    continue;
+                }
                 mine.Clear();
                 foreach (MatchMoment moment in _moments)
                 {

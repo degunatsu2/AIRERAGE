@@ -12,8 +12,8 @@ using NUnit.Framework;
 namespace Airerage.Core.Tests.Tutorial
 {
     /// <summary>
-    /// チュートリアルの進み具合（docs/23 T10-19。A-1）: 手順ごとの目標の判定（作った状態で）と、ATHLETIC の中央の島とアンカーを写した
-    /// 地形で、輪とアンカーが本当の動きで届くか（JUMP の輪は 1 回のジャンプでは届かず、空中ジャンプで届くなど）。
+    /// チュートリアルの進み具合（docs/23 T10-19。A-1）: 手順ごとの目標の判定（作った状態で）と、チュートリアルのステージ（Stage_Tutorial）を
+    /// 写した地形で、輪・アンカー・コイン・拠点が本当の動きで届くか（JUMP の輪は 1 回のジャンプでは届かず、空中ジャンプで届くなど）。
     /// </summary>
     public sealed class TutorialProgressTests
     {
@@ -179,9 +179,9 @@ namespace Airerage.Core.Tests.Tutorial
         }
 
         [Test]
-        public void AthleticCourse_HasTenStepsInTeachingOrder()
+        public void Course_HasTenStepsInTeachingOrder()
         {
-            IReadOnlyList<TutorialStep> steps = TutorialCourse.Athletic();
+            IReadOnlyList<TutorialStep> steps = TutorialCourse.Create();
             var ids = new List<string>();
             foreach (TutorialStep step in steps)
             {
@@ -192,19 +192,27 @@ namespace Airerage.Core.Tests.Tutorial
             Assert.IsFalse(steps[5].DummyAttacks);
         }
 
-        // ---- ATHLETIC を写した地形で、本当の動きで届くか ----
+        // ---- チュートリアルのステージを写した地形で、本当の動きで届くか ----
 
         private const int Player = 0;
 
-        private static SimWorld AthleticCenter()
+        private static SimWorld TutorialGround()
         {
             BoxTerrain terrain = new BoxTerrain()
-                .AddBox(-8f, -1.5f, 8f, 0f, attachable: true)
+                .AddBox(-8f, -2f, 22f, 0f, attachable: false)
+                .AddBox(-26f, -2f, -14f, 0f, attachable: false)
+                .AddBox(10f, 5.4f, 16f, 6f, attachable: true)
                 .AddAnchor(TutorialCourse.WireAnchor.X, TutorialCourse.WireAnchor.Y);
-            var world = new SimWorld(terrain, new StageBounds(-58f, -22f, 58f, 44f), null, MatchRules.FreePlay());
+            var coins = new List<CoinSpawnPoint>();
+            foreach (Vector2 spot in TutorialCourse.CoinSpots)
+            {
+                coins.Add(new CoinSpawnPoint(spot, 1));
+            }
+            var world = new SimWorld(terrain, new StageBounds(-42f, -16f, 38f, 30f), null, MatchRules.FreePlay(), coins,
+                new[] { new BankSpot(TutorialCourse.BankSpot, true) });
             CharacterConfig standard = CharacterPresets.Standard();
-            world.AddCharacter(standard, new Vector3(-5f, standard.Movement.HalfHeight + 0.01f, 0f), 1);
-            world.AddCharacter(standard, new Vector3(5f, standard.Movement.HalfHeight + 0.01f, 0f), -1);
+            world.AddCharacter(standard, new Vector3(TutorialCourse.PlayerSpawn.X, standard.Movement.HalfHeight + 0.01f, 0f), 1);
+            world.AddCharacter(standard, new Vector3(TutorialCourse.DummySpawn.X, standard.Movement.HalfHeight + 0.01f, 0f), -1);
             return world;
         }
 
@@ -223,13 +231,13 @@ namespace Airerage.Core.Tests.Tutorial
         // inputFor(tick) で maxTicks 進め、手順 stepIndex（ほかの手順は飛ばす）を終えたティックを返す（終えなければ -1）。
         private static int Run(int stepIndex, System.Func<int, SimWorld, PlayerInput> inputFor, int maxTicks, int settleTicks = 30)
         {
-            SimWorld world = AthleticCenter();
+            SimWorld world = TutorialGround();
             var inputs = new PlayerInput[2];
             for (int i = 0; i < settleTicks; i++)
             {
                 world.Step(inputs);
             }
-            var progress = new TutorialProgress(TutorialCourse.Athletic());
+            var progress = new TutorialProgress(TutorialCourse.Create());
             progress.Observe(Observe(world));
             while (progress.StepIndex < stepIndex)
             {
@@ -248,6 +256,79 @@ namespace Airerage.Core.Tests.Tutorial
         }
 
         [Test]
+        public void Shown_AddsEachThingAtTheStepThatTeachesIt_AndSkippingKeepsUp()
+        {
+            var progress = new TutorialProgress(TutorialCourse.Create());
+            var expected = new[]
+            {
+                TutorialProps.None,
+                TutorialProps.None,
+                TutorialProps.Anchors,
+                TutorialProps.Anchors,
+                TutorialProps.Anchors,
+                TutorialProps.Anchors | TutorialProps.Dummy,
+                TutorialProps.Anchors | TutorialProps.Dummy,
+                TutorialProps.Anchors | TutorialProps.Dummy | TutorialProps.SkillPlates,
+                TutorialProps.Anchors | TutorialProps.Dummy | TutorialProps.SkillPlates | TutorialProps.Coins,
+                TutorialProps.All,
+            };
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.AreEqual(expected[i], progress.Shown, progress.Current.Id);
+                progress.Skip();
+            }
+            Assert.IsTrue(progress.Finished);
+            Assert.AreEqual(TutorialProps.All, progress.Shown);
+        }
+
+        [Test]
+        public void Attack_DoesNotCountTheDummyBeingReset()
+        {
+            TutorialProgress progress = Single(new TutorialStep("ATTACK", TutorialGoal.HitDummy, count: 3));
+            TutorialObservation o = At(Vector3.Zero);
+            o.HasDummy = true;
+            progress.Observe(o);
+            o.Dummy.Combat.LastDamagedTick = 40;
+            progress.Observe(o);
+            Assert.AreEqual(1, progress.Count);
+            o.Dummy.Combat.LastDamagedTick = 0;
+            progress.Observe(o);
+            Assert.AreEqual(1, progress.Count, "撃破などで時刻が 0 に戻っても数えない");
+            o.Dummy.Combat.LastDamagedTick = 90;
+            progress.Observe(o);
+            Assert.AreEqual(2, progress.Count);
+        }
+
+        [Test]
+        public void Coins_JumpingUpTheLineCollectsThree_AndTheBankIsReachableAcrossTheGap()
+        {
+            int coins = System.Array.FindIndex(new List<TutorialStep>(TutorialCourse.Create()).ToArray(), s => s.Id == "COINS");
+            // 右へ走りながら跳び、頂点で空中ジャンプ（的の上を越える）。
+            int collected = Run(coins, (t, w) => PlayerInput.FromAxes(1f, 0f,
+                (t >= 24 && t < 34) || (t >= 48 && t < 54) ? InputButtons.Jump : InputButtons.None), 180);
+            Assert.GreaterOrEqual(collected, 0, "跳んで空中ジャンプすれば、並んだコインを 3 つ拾える");
+
+            // 左へ走って谷の手前で跳び、空中ジャンプして左の床へ。床の上で跳べば拠点に触れる（所持コインは先に渡しておく）。
+            int bank = coins + 1;
+            bool given = false;
+            int banked = Run(bank, (t, w) =>
+            {
+                if (!given)
+                {
+                    given = true;
+                    CharacterState state = w.GetState(Player);
+                    state.Coins.Held = 3;
+                    w.SetState(Player, state);
+                }
+                float x = w.GetState(Player).Position.X;
+                bool jump = (t >= 8 && t < 22) || (t >= 34 && t < 44) || (x < -16f && t % 60 < 12);
+                float move = x > -18.5f ? -1f : 0f;
+                return PlayerInput.FromAxes(move, 0f, jump ? InputButtons.Jump : InputButtons.None);
+            }, 400);
+            Assert.GreaterOrEqual(banked, 0, "谷を跳び越えて、左の床で跳べば拠点に届く");
+        }
+
+        [Test]
         public void Move_RunningRightReachesTheRing()
         {
             int done = Run(0, (t, w) => PlayerInput.FromAxes(1f, 0f, InputButtons.None), 120);
@@ -257,7 +338,7 @@ namespace Airerage.Core.Tests.Tutorial
         // 輪の下へ走ってから、tick ごとに跳ぶ（secondJumpTick が負なら 1 回だけ）。
         private static PlayerInput Jumps(int tick, SimWorld world, int secondJumpTick)
         {
-            float dx = TutorialCourse.Athletic()[1].Target.X - world.GetState(Player).Position.X;
+            float dx = TutorialCourse.Create()[1].Target.X - world.GetState(Player).Position.X;
             float move = System.Math.Abs(dx) > 0.2f ? System.Math.Sign(dx) : 0f;
             bool jump = (tick >= 20 && tick < 26) || (secondJumpTick >= 0 && tick >= secondJumpTick && tick < secondJumpTick + 4);
             return PlayerInput.FromAxes(move, 0f, jump ? InputButtons.Jump : InputButtons.None);

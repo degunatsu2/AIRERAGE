@@ -25,7 +25,7 @@ namespace Airerage.Runtime.Simulation
     /// - 参加した人（機器とキャラクター）と時間の制限は GameFlow から受け取る（ローカル対戦の参加の画面で決める）。シーンを直接再生した
     ///   ときは、キーボード＋マウスとつながっているゲームパッドで参加する（足りなければ 2 人目は操作なしで立つ）。
     /// - 人ごとに、入力のアセットを複製して機器を限る（InputActionAsset.devices）。照準は人ごとの機器で決まる（マウスはキーボードの人だけ）。
-    /// - カメラは全員が入る 1 つのカメラ（SharedCamera）。技の札は人ごと（SkillHud の _player）、コンボはだれのものでも出す（ComboHud）。
+    /// - カメラは全員が入る 1 つのカメラ（SharedCamera。タイムアタックだけは、自分を真ん中に追う）。技の札は人ごと（SkillHud の _player）、コンボはだれのものでも出す（ComboHud）。
     /// - 結果の REMATCH で同じ人で始め直し、CHARACTER SELECT で同じ人のままキャラクター選択へ、MAIN MENU でメニューへ（IMatchControls。
     ///   結果の画面は ResultsMenu。docs/15 T6-8）。Esc・Start で一時停止（IPauseTarget）。
     /// - シングルモード（docs/16 T7-2）: CPU の人（LocalPlayerSetup.IsCpu）は、CpuPlayer が入力を作る（機器は読まない。照準の表示と技の札は出さない）。
@@ -230,9 +230,9 @@ namespace Airerage.Runtime.Simulation
         /// <summary>次の試合（Restart）のルール（値はシーンの設定。テストで短くするのに使う）。</summary>
         public MatchRules MatchRules => _match;
 
-        // 表示と効果音の読み取り口（ISimulationFeed）。試合の後のリプレイを見せている間は、その見せるワールド（Shown）を読ませる。番号はプレイヤーの番号（P1 が 0）。この PC の全員が操作するので LocalCharacter はない。
+        // 表示と効果音の読み取り口（ISimulationFeed）。試合の後のリプレイを見せている間は、その見せるワールド（Shown）を読ませる。番号はプレイヤーの番号（P1 が 0）。この PC の全員が操作するので LocalCharacter はない（1 人で遊ぶタイムアタックだけは、ネットワーク対戦と同じく自分）。
         public int CharacterCount => Shown == null ? 0 : Shown.CharacterCount;
-        int ISimulationFeed.LocalCharacter => -1;
+        int ISimulationFeed.LocalCharacter => _timeAttack ? 0 : -1;
         public CharacterState GetState(int index) => Shown.GetState(index);
         CharacterConfig ISimulationFeed.GetConfig(int index) => Shown.GetConfig(index);
         public CharacterConfigAsset CharacterOf(int index) => index >= 0 && index < _players.Count ? _roster.Get(_players[index].Character) : null;
