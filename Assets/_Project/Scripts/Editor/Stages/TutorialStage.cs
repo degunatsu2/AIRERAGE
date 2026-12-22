@@ -50,8 +50,8 @@ namespace Airerage.Editor.Stages
             {
                 Id = "Tutorial",
                 DisplayName = "TUTORIAL",
-                Description = "A quiet practice ground.",
-                DescriptionJa = "基本の操作を順に覚える練習場。",
+                Description = "A practice ground for the basics.",
+                DescriptionJa = "基本操作の練習場。",
                 Color = new Color(0.3f, 0.9f, 1f),
                 Terrain = Terrain,
                 Anchors = new[] { ToUnity(TutorialCourse.WireAnchor) },

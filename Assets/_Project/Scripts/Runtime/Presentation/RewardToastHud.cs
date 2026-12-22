@@ -105,7 +105,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     Kind = RewardNoticeKind.Achievement,
                     NameEn = $"+{extra} MORE",
-                    NameJa = $"ほかに {extra} 個",
+                    NameJa = $"ほか{extra}件",
                     Key = string.Empty,
                 });
             }
@@ -303,20 +303,20 @@ namespace Airerage.Runtime.Presentation
                     int next = NextRewardLevel(notice.Level);
                     if (next <= 0)
                     {
-                        return japanese ? "最高のレベル" : "MAX LEVEL";
+                        return japanese ? "最大レベル" : "MAX LEVEL";
                     }
-                    return japanese ? $"次の報酬はレベル {next}" : $"NEXT REWARD AT LV {next}";
+                    return japanese ? $"次の報酬: Lv{next}" : $"NEXT REWARD AT LV {next}";
                 }
                 case RewardNoticeKind.MasteryReward:
-                    return japanese ? $"熟練度レベル {notice.Level} の報酬" : $"MASTERY LV {notice.Level} REWARD";
+                    return japanese ? $"熟練度 Lv{notice.Level} の報酬" : $"MASTERY LV {notice.Level} REWARD";
                 case RewardNoticeKind.Mission:
-                    return japanese ? $"+{notice.Points:N0} P  NETWORK → MISSIONS & SHOP で交換" : $"+{notice.Points:N0} P  SPEND IN NETWORK > MISSIONS & SHOP";
+                    return japanese ? $"+{notice.Points:N0} P" : $"+{notice.Points:N0} P";
                 case RewardNoticeKind.Rank:
                     return japanese ? notice.NameJa : notice.NameEn;
                 default:
                     if (string.IsNullOrEmpty(notice.Key))
                     {
-                        return japanese ? "NETWORK → PROFILE の ACHIEVEMENTS で見られます" : "SEE NETWORK > PROFILE > ACHIEVEMENTS";
+                        return japanese ? "PROFILE の ACHIEVEMENTS で確認できます" : "SEE PROFILE > ACHIEVEMENTS";
                     }
                     string reward = ProfileRewards.RewardText(notice.Reward, japanese);
                     return reward.Length > 0 ? (japanese ? $"報酬: {reward}" : $"REWARD: {reward}") : string.Empty;

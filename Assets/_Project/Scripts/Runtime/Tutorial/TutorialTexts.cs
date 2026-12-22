@@ -43,7 +43,7 @@ namespace Airerage.Runtime.Tutorial
                 case "SWING": return Loc.T("SWING", "振り子");
                 case "ATTACK": return Loc.T("ATTACK", "攻撃");
                 case "GUARD": return Loc.T("GUARD", "ガード");
-                case "SKILLS": return Loc.T("SKILLS", "技");
+                case "SKILLS": return Loc.T("SKILLS", "特殊攻撃");
                 case "COINS": return Loc.T("COINS", "コイン");
                 case "BANK": return Loc.T("BANK", "拠点");
                 default: return id;
@@ -61,16 +61,16 @@ namespace Airerage.Runtime.Tutorial
         {
             switch (id)
             {
-                case "MOVE": return Loc.T("{Move} to run. Touch the glowing ring.", "{Move} で走って、光る輪に触れよう");
-                case "JUMP": return Loc.T("{Jump} to jump, then {Jump} again in the air.", "{Jump} でジャンプ、空中でもう一度 {Jump}");
-                case "WIRE": return Loc.T("Aim {Aim} at the anchor and hold {Wire!}.", "{Aim} でアンカーを狙って {Wire!} を押し続けよう");
-                case "REEL": return Loc.T("While attached, hold {Up!} to reel up to the ring.", "つないだまま {Up!} で巻き取って、輪まで上がろう");
-                case "SWING": return Loc.T("Swing, then let go of {Wire} at speed.", "振って、速いうちに {Wire} を離して飛び出そう");
-                case "ATTACK": return Loc.T("{Attack} to attack. Hit the dummy 3 times.", "{Attack} で攻撃。的に 3 回当てよう");
-                case "GUARD": return Loc.T("When the dummy's \"!\" turns red, press {Guard}. Block it twice.", "的の「!」が赤くなったら {Guard} でガード。2 回防ごう");
-                case "SKILLS": return Loc.T("Use both skills: {Special1} and {Special2}.", "{Special1} と {Special2} で技。両方出してみよう");
-                case "COINS": return Loc.T("Grab 3 coins in the air.", "空中のコインを 3 つ拾おう");
-                case "BANK": return Loc.T("Touch the pillar of light (the bank).", "光の柱（拠点）に触れて、コインを確定しよう");
+                case "MOVE": return Loc.T("{Move} to run. Reach the glowing ring.", "{Move} で移動し、光る輪に触れる");
+                case "JUMP": return Loc.T("{Jump} to jump. {Jump} again in the air.", "{Jump} でジャンプ、空中でもう一度 {Jump}");
+                case "WIRE": return Loc.T("Aim {Aim} at the anchor and hold {Wire!}.", "{Aim} でアンカーを狙い、{Wire!} を長押し");
+                case "REEL": return Loc.T("While attached, hold {Up!} to reel in to the ring.", "接続中に {Up!} で巻き取り、輪まで上がる");
+                case "SWING": return Loc.T("Swing, then release {Wire} at speed.", "振り子で加速し、{Wire} を離して飛び出す");
+                case "ATTACK": return Loc.T("{Attack} to attack. Hit the dummy 3 times.", "{Attack} で攻撃。ダミーに3回当てる");
+                case "GUARD": return Loc.T("When the dummy's \"!\" turns red, press {Guard}. Block it twice.", "ダミーの「!」が赤くなったら {Guard} でガード。2回防ぐ");
+                case "SKILLS": return Loc.T("Use both skills: {Special1} and {Special2}.", "{Special1} と {Special2} で特殊攻撃。両方を使う");
+                case "COINS": return Loc.T("Collect 3 coins.", "空中のコインを3枚拾う");
+                case "BANK": return Loc.T("Touch the bank (the pillar of light).", "拠点（光の柱）に触れ、コインを確定する");
                 default: return string.Empty;
             }
         }
@@ -80,24 +80,24 @@ namespace Airerage.Runtime.Tutorial
         {
             switch (id)
             {
-                case "MOVE": return Loc.T("The ground is just a path. The fight happens in the air.", "地上は通り道。戦いの場は空中。");
-                case "JUMP": return Loc.T("One air jump until you land. Letting go of the wire gives it back.",
-                    "空中ジャンプは着地まで 1 回。ワイヤーを外すと戻る。");
-                case "WIRE": return Loc.T("It sticks to orange-glowing ledges and diamond anchors, and holds only while you hold the button.",
-                    "オレンジに光る足場と菱形のアンカーにつながる。押している間だけつながる。");
-                case "REEL": return Loc.T("No input keeps the length. Up reels in, down lets out.", "何も押さなければ長さを保つ。上で巻き取り、下で伸ばす。");
-                case "SWING": return Loc.T("You keep your momentum when you let go. Release just past the bottom to fly far.",
-                    "外すと勢いのまま飛ぶ。いちばん下を過ぎたあたりで離すと遠くへ。");
-                case "ATTACK": return Loc.T("One ground move, four air moves by direction. Damage you deal turns into coins.",
-                    "地上は地上技 1 つ、空中は方向で 4 種類。当てた威力がそのままコインになる。");
-                case "GUARD": return Loc.T("A guard lasts only a moment and can't be used again right away. Right before the hit is a Just Guard.",
-                    "ガードは一瞬だけで、続けては構えられない。当たる直前に押すとジャストガード。");
-                case "SKILLS": return Loc.T("Every character has its own. Skills have cooldowns; R is the super, once your gauge is full.",
-                    "技はキャラクターごとに違い、使うとクールタイム。R の必殺技はゲージがたまると出せる。");
-                case "COINS": return Loc.T("Coins you carry can be dropped when you're hit or knocked out.",
-                    "拾ったコインは「所持」。攻撃を受けたり撃破されたりすると落とす。");
-                case "BANK": return Loc.T("Banked coins are your score and can't be lost. Arrive while your CHAIN lasts for a bonus.",
-                    "確定したコインがスコアで、もう落とさない。CHAIN が切れる前に着くとボーナスも。");
+                case "MOVE": return Loc.T("Most of the fight is in the air. Use the ground to build speed.", "戦闘は空中が中心。地上は助走に使う。");
+                case "JUMP": return Loc.T("One air jump. Landing or releasing the wire restores it.",
+                    "空中ジャンプは1回。着地するか、ワイヤーを離すと回復する。");
+                case "WIRE": return Loc.T("Attaches to orange-glowing platforms and diamond anchors. Release the button to detach.",
+                    "オレンジに光る足場と、菱形のアンカーに接続できる。ボタンを離すと解除。");
+                case "REEL": return Loc.T("Up reels in, down lets out. With no input, the length is kept.", "上で巻き取り、下で伸ばす。入力がなければ長さを保つ。");
+                case "SWING": return Loc.T("You keep your speed on release. Release just past the bottom to fly farthest.",
+                    "離した瞬間の速さで飛ぶ。最下点の直後に離すと遠くまで届く。");
+                case "ATTACK": return Loc.T("One ground attack, four air attacks by direction. Damage dealt becomes coins.",
+                    "攻撃は地上1種類、空中4種類（方向入力で変化）。与えたダメージ分のコインを獲得する。");
+                case "GUARD": return Loc.T("Guard is brief and has a cooldown. Guarding right before a hit is a Just Guard.",
+                    "効果は一瞬で、連続では使えない。命中の直前に押すとジャストガード。");
+                case "SKILLS": return Loc.T("Skills differ by character and have cooldowns. The super (R) uses your gauge.",
+                    "効果はキャラクターごとに異なり、使用後はクールタイム。必殺技（R）はゲージを消費する。");
+                case "COINS": return Loc.T("You drop held coins when hit or knocked out.",
+                    "所持コインは、攻撃を受けるか撃破されると落とす。");
+                case "BANK": return Loc.T("Banked coins are your score and are never dropped. Bank during a CHAIN for a bonus.",
+                    "確定したコインがスコアになり、落とすこともない。CHAIN 中に触れるとボーナス。");
                 default: return string.Empty;
             }
         }
@@ -108,20 +108,20 @@ namespace Airerage.Runtime.Tutorial
             bool pad = InputPrompts.Active == PromptDevice.Gamepad;
             switch (id)
             {
-                case "MOVE": return Loc.T("The ring is just to your right.", "輪はすぐ右にある。");
-                case "JUMP": return Loc.T("Press jump again at the top of your first jump.", "1 回目のジャンプのいちばん高い所で、もう一度押す。");
-                case "WIRE": return Loc.T("The wire reaches 12 m. Jump near the anchor first, then fire.", "ワイヤーが届くのは 12m まで。アンカーの近くで跳んでから撃つ。");
-                case "REEL": return pad ? Loc.T("Keep the wire button held and push the left stick up.", "ワイヤーのボタンを押したまま、左スティックを上へ倒し続ける。")
-                    : Loc.T("Keep the wire button held and hold W.", "ワイヤーのボタンを押したまま、W を押し続ける。");
-                case "SWING": return Loc.T("Push left/right while attached to swing. You're fastest at the bottom.",
-                    "つないだまま左右に押して振る。いちばん下を通るときがいちばん速い。");
-                case "ATTACK": return Loc.T("Get close to the dummy first.", "まず的に近づいてから押す。");
-                case "GUARD": return Loc.T("Stand next to the dummy. Pressing while the \"!\" is still yellow ends your guard before the hit.", "的のそばに立つ。「!」が黄色のうちに押すと、当たる前にガードが終わってしまう。");
-                case "SKILLS": return Loc.T("Press each skill button once.", "それぞれのボタンを 1 回ずつ押す。");
-                case "COINS": return Loc.T("Jump into the coins. Grab them one after another to build a CHAIN.",
-                    "跳んでコインに触れる。続けて拾うと CHAIN がつながる。");
-                case "BANK": return Loc.T("It's across the gap on the left. In a match, the bank moves every 40 seconds.",
-                    "左の谷の向こう側にある。試合では、拠点は 40 秒ごとに移る。");
+                case "MOVE": return Loc.T("The ring is to your right.", "輪は右側にある。");
+                case "JUMP": return Loc.T("Press again at the top of the first jump.", "1回目のジャンプの頂点でもう一度押す。");
+                case "WIRE": return Loc.T("Range is 12 m. Jump near the anchor, then fire.", "射程は12m。アンカーの近くでジャンプしてから撃つ。");
+                case "REEL": return pad ? Loc.T("Hold the wire button and push the left stick up.", "ワイヤーのボタンを押したまま、左スティックを上に倒す。")
+                    : Loc.T("Hold the wire button and W.", "ワイヤーのボタンを押したまま、W を長押しする。");
+                case "SWING": return Loc.T("Swing with left/right while attached. Speed peaks at the bottom.",
+                    "接続中に左右の入力で振る。速さは最下点で最大になる。");
+                case "ATTACK": return Loc.T("Move next to the dummy before attacking.", "ダミーの近くで攻撃する。");
+                case "GUARD": return Loc.T("Stand next to the dummy. While the \"!\" is yellow, it is too early.", "ダミーの近くに立つ。「!」が黄色のうちは早すぎる。");
+                case "SKILLS": return Loc.T("Press each button once.", "それぞれのボタンを1回ずつ押す。");
+                case "COINS": return Loc.T("Jump to touch them. Collecting in succession builds a CHAIN.",
+                    "ジャンプで触れる。続けて拾うと CHAIN になる。");
+                case "BANK": return Loc.T("It is across the gap to the left. In a match, the bank moves every 40 seconds.",
+                    "左の谷の向こう側にある。試合中は40秒ごとに移動する。");
                 default: return string.Empty;
             }
         }

@@ -225,7 +225,7 @@ namespace Airerage.Net
             }
             SaveName();
             _joiningHost = string.Empty;
-            _note = Loc.T("Opening a public room...", "公開の部屋を立てています……");
+            _note = Loc.T("Creating a public room...", "公開ルームを作成中……");
             _noteIsProblem = false;
             _connecting = Connection.HostPublic(PlayerName(), Character());
         }
@@ -240,7 +240,7 @@ namespace Airerage.Net
             SaveName();
             RoomListing room = _rooms[index];
             _joiningHost = room.HostName;
-            _note = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} の部屋に入っています……");
+            _note = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} のルームに参加中……");
             _noteIsProblem = false;
             _connecting = Connection.JoinRoom(room, PlayerName(), Character());
         }
@@ -264,7 +264,7 @@ namespace Airerage.Net
             catch (InvalidOperationException e)
             {
                 // サービスを使えない（プロジェクトの設定がないなど）。
-                SetNote(Loc.T($"Could not load rooms: {e.Message}", $"部屋の一覧を読めませんでした: {e.Message}"), true);
+                SetNote(Loc.T($"Could not load rooms: {e.Message}", $"一覧を取得できませんでした: {e.Message}"), true);
                 Debug.LogWarning($"{name}: 部屋の一覧を読めません: {e}", this);
             }
         }
@@ -273,7 +273,7 @@ namespace Airerage.Net
         {
             if (Connection == null)
             {
-                _status.text = Loc.T("Start from the App scene to play online.", "ネットワーク対戦は App のシーンから始めてください");
+                _status.text = Loc.T("Start from the App scene to play online.", "ネットワーク対戦は App シーンから開始してください");
                 return;
             }
             _sinceRefresh += Time.unscaledDeltaTime;
@@ -304,7 +304,7 @@ namespace Airerage.Net
             if (task.Status != TaskStatus.RanToCompletion)
             {
                 Exception error = task.Exception?.GetBaseException();
-                SetNote(Loc.T($"Could not load rooms: {error?.Message}", $"部屋の一覧を読めませんでした: {error?.Message}"), true);
+                SetNote(Loc.T($"Could not load rooms: {error?.Message}", $"一覧を取得できませんでした: {error?.Message}"), true);
                 Debug.LogWarning($"{name}: 部屋の一覧を読めません: {error}", this);
                 return;
             }
@@ -353,7 +353,7 @@ namespace Airerage.Net
                     {
                         Connection.Leave();
                     }
-                    SetNote(Connection.Message.Length > 0 ? Connection.Message : Loc.T("Could not join the room.", "部屋に入れませんでした。"), true);
+                    SetNote(Connection.Message.Length > 0 ? Connection.Message : Loc.T("Could not join the room.", "ルームに参加できませんでした。"), true);
                     _joiningHost = string.Empty;
                     if (!_quickMode)
                     {
@@ -375,7 +375,7 @@ namespace Airerage.Net
                     Connection.Leave();
                     _connecting = null;
                     _joiningHost = string.Empty;
-                    SetNote(Loc.T($"Could not join: {reason}", $"入れませんでした: {reason}"), true);
+                    SetNote(Loc.T($"Could not join: {reason}", $"参加できませんでした: {reason}"), true);
                     if (!_quickMode)
                     {
                         Refresh(true);
@@ -480,7 +480,7 @@ namespace Airerage.Net
                 if (_searching != null)
                 {
                     int dots = 1 + (int)(elapsed * 2f) % 3;
-                    _searching.text = searching ? Loc.T("SEARCHING", "さがしています") + new string('.', dots) : Loc.T("NOT FOUND", "見つかりませんでした");
+                    _searching.text = searching ? Loc.T("SEARCHING", "検索中") + new string('.', dots) : Loc.T("NOT FOUND", "見つかりませんでした");
                 }
                 _status.text = searching
                     ? $"{Connection.Message}   {(int)elapsed / 60}:{(int)elapsed % 60:00}"
@@ -489,8 +489,8 @@ namespace Airerage.Net
                 if (_detail != null)
                 {
                     _detail.text = Loc.T(
-                        "Joins the public room that can start soonest. If there is none, opens a public room and waits for players.",
-                        "すぐ遊べる公開の部屋に入ります。なければ公開の部屋を立てて、参加者を待ちます。");
+                        "Joins a public room automatically, or creates one if none is available.",
+                        "公開ルームに自動で参加します。空きがなければ新しく作成します。");
                 }
                 return;
             }
@@ -506,19 +506,19 @@ namespace Airerage.Net
             }
             else if (!_loadedOnce)
             {
-                _status.text = Loc.T("Loading rooms...", "部屋の一覧を読み込んでいます……");
+                _status.text = Loc.T("Loading rooms...", "一覧を読み込み中……");
                 _status.color = _ink;
             }
             else if (_rooms.Count == 0)
             {
                 _status.text = Loc.T(
-                    "No public rooms right now. HOST PUBLIC ROOM, and players who choose QUICK MATCH or ROOM LIST will join you.",
-                    "今は公開の部屋がありません。HOST PUBLIC ROOM で部屋を立てると、QUICK MATCH や ROOM LIST から参加者が入ってきます。");
+                    "No public rooms. Use HOST PUBLIC ROOM to create one.",
+                    "公開ルームがありません。HOST PUBLIC ROOM で作成できます。");
                 _status.color = _ink;
             }
             else
             {
-                _status.text = Loc.T($"{_rooms.Count} ROOM(S)   Enter / A: join", $"{_rooms.Count} 部屋　Enter ／ A: 入る");
+                _status.text = Loc.T($"{_rooms.Count} ROOM(S)   Enter / A: join", $"{_rooms.Count}件　Enter ／ A: 参加");
                 _status.color = _ink;
             }
             if (_detail != null)
@@ -589,8 +589,8 @@ namespace Airerage.Net
             string rules = RuleSettings.NameOf(room.RulesPreset);
             string items = OnlineMenu.ItemModeLabel((Airerage.Core.Items.ItemMode)room.ItemMode);
             string wait = room.Stage == RoomStage.Waiting
-                ? Loc.T("In the waiting room: you can play the next match.", "待機所: 次の試合から遊べます。")
-                : Loc.T("A match is starting or running: you wait in the room until it ends.", "対戦の準備中か対戦中: 今の試合が終わるまで部屋で待ちます。");
+                ? Loc.T("Waiting for players", "参加者を募集中")
+                : Loc.T("Match in progress. You can play from the next match.", "対戦中。次の試合から参加できます。");
             return Loc.T($"HOST: {room.HostName}\nRULES: {rules}\nITEMS: {items}\nMODE: {(room.Ranked ? "RANKED (UP TO 4)" : room.TeamMode ? "TEAM (UP TO 8)" : "SOLO (UP TO 4)")}\n{wait}",
                 $"ホスト: {room.HostName}\nルール: {rules}\nアイテム: {items}\n形式: {(room.Ranked ? "ランク戦（4人まで）" : room.TeamMode ? "チーム対戦（8人まで）" : "個人戦（4人まで）")}\n{wait}");
         }

@@ -689,13 +689,13 @@ namespace Airerage.Net
             }
             _lastClipboardInvite = clipboard;
             _code.text = code;
-            string note = Loc.T($"Got join code {code} from the copied invite. Press JOIN WITH CODE to join.",
-                $"コピーした招待の文から参加コード {code} を入れました。JOIN WITH CODE で参加できます");
+            string note = Loc.T($"Join code {code} was entered from your clipboard.",
+                $"クリップボードの招待文から参加コード {code} を入力しました");
             string mine = BuildFingerprint.Short(BuildFingerprint.Value);
             if (version.Length > 0 && !string.Equals(version, mine, System.StringComparison.OrdinalIgnoreCase))
             {
-                note += Loc.T($" (The invite is for version {version}, yours is {mine}: update the game first.)",
-                    $"（招待の版 {version} とあなたの版 {mine} が違います。先にゲームを更新してください）");
+                note += Loc.T($" (Different version. Invite: {version}, yours: {mine}. Update the game to join.)",
+                    $"（バージョンが異なります。招待: {version}、自分: {mine}。参加するにはゲームを更新してください）");
             }
             _lastStatus = string.IsNullOrEmpty(_lastStatus) ? note : _lastStatus + "\n" + note;
             return true;
@@ -715,7 +715,7 @@ namespace Airerage.Net
             _pasteCode = code;
             _pasteFrames = 3;
             SetCodeText(code);
-            _lastStatus = Loc.T($"Took join code {code} from the pasted invite.", $"貼った招待の文から参加コード {code} を取り出しました");
+            _lastStatus = Loc.T($"Join code {code} was entered from the invite.", $"招待文から参加コード {code} を入力しました");
             return true;
         }
 
@@ -764,7 +764,7 @@ namespace Airerage.Net
         {
             if (Connection == null)
             {
-                _connectMessage.text = Loc.T("Start from the App scene to play online.", "ネットワーク対戦は App のシーンから始めてください");
+                _connectMessage.text = Loc.T("Start from the App scene to play online.", "ネットワーク対戦は App シーンから開始してください");
                 return false;
             }
             return !Connection.Busy;
@@ -821,7 +821,7 @@ namespace Airerage.Net
             }
             if (!ushort.TryParse(_port.text.Trim(), out port))
             {
-                _connectMessage.text = Loc.T("PORT MUST BE 0-65535", "ポートは 0〜65535 で入れてください");
+                _connectMessage.text = Loc.T("PORT MUST BE 0-65535", "ポートは0〜65535の範囲で入力してください");
                 return false;
             }
             return true;
@@ -1427,8 +1427,8 @@ namespace Airerage.Net
             if (session.JoinCode.Length > 0)
             {
                 _waitingInfo.text = session.IsHost
-                    ? Loc.T($"JOIN CODE: {session.JoinCode}   SHARE IT WITH YOUR FRIENDS (NETWORK > JOIN WITH CODE).",
-                        $"参加コード: {session.JoinCode}　友だちに伝えてください（NETWORK > JOIN WITH CODE で入力）")
+                    ? Loc.T($"JOIN CODE: {session.JoinCode}   SHARE THIS CODE TO INVITE PLAYERS",
+                        $"参加コード: {session.JoinCode}　招待する相手に伝えてください")
                     : Loc.T($"CONNECTED AS {session.LocalPlayer + 1}P.   JOIN CODE: {session.JoinCode}",
                         $"{session.LocalPlayer + 1}P として参加中　参加コード: {session.JoinCode}");
                 _copyCode.SetLabel(_copiedCode == session.JoinCode ? "CODE COPIED!" : "COPY JOIN CODE");
@@ -1442,8 +1442,8 @@ namespace Airerage.Net
             else
             {
                 _waitingInfo.text = session.IsHost
-                    ? Loc.T($"HOSTING ON PORT {session.Port}. FRIENDS JOIN WITH YOUR ADDRESS.",
-                        $"ポート {session.Port} で待ち受け中　友だちはあなたのアドレスで参加できます")
+                    ? Loc.T($"HOSTING ON PORT {session.Port}   PLAYERS JOIN WITH YOUR ADDRESS",
+                        $"ポート {session.Port} で待機中　参加にはこのPCのアドレスが必要です")
                     : Loc.T($"CONNECTED AS {session.LocalPlayer + 1}P.", $"{session.LocalPlayer + 1}P として参加中");
             }
             _waitingMessage.text = ComposeWaitingMessage(session, teamMode, waiting, running, players, out bool problem);
@@ -1459,15 +1459,15 @@ namespace Airerage.Net
             }
             if (connection.PublicRoomProblem.Length > 0 && !connection.PublicRoomListed)
             {
-                return Loc.T($"   PUBLIC: NOT LISTED YET ({connection.PublicRoomProblem})", $"　公開: まだ一覧に載っていません（{connection.PublicRoomProblem}）");
+                return Loc.T($"   PUBLIC: NOT LISTED YET ({connection.PublicRoomProblem})", $"　公開: 一覧に未掲載（{connection.PublicRoomProblem}）");
             }
             if (!connection.PublicRoomListed)
             {
-                return Loc.T("   PUBLIC: LISTING...", "　公開: 一覧に載せています……");
+                return Loc.T("   PUBLIC: LISTING...", "　公開: 一覧に登録中……");
             }
             return connection.QuickMatchHost
-                ? Loc.T("   QUICK MATCH: WAITING FOR PLAYERS", "　QUICK MATCH: 参加者を待っています")
-                : Loc.T("   PUBLIC: LISTED IN ROOM LIST", "　公開: ROOM LIST に載っています");
+                ? Loc.T("   QUICK MATCH: WAITING FOR PLAYERS", "　QUICK MATCH: 参加者を待機中")
+                : Loc.T("   PUBLIC: LISTED IN ROOM LIST", "　公開: 一覧に掲載中");
         }
 
         // アイテムの項目の文字と、ホストだけが選べる項目（ほかの人は見るだけ）。
@@ -1542,47 +1542,47 @@ namespace Airerage.Net
             if (session.LocalLate)
             {
                 return running
-                    ? Loc.T("A MATCH IS IN PROGRESS. WHEN EVERYONE IS BACK IN THE ROOM, SELECT A TEAM (OR PLAYERS) TO JOIN",
-                        "対戦中です。全員が待機所に戻ったら、チーム（または PLAYERS）を選ぶと参加できます")
-                    : Loc.T("THE PLAYERS ARE CHOOSING. WHEN EVERYONE IS BACK IN THE ROOM, SELECT A TEAM (OR PLAYERS) TO JOIN",
-                        "選択中です。全員が待機所に戻ったら、チーム（または PLAYERS）を選ぶと参加できます");
+                    ? Loc.T("MATCH IN PROGRESS. YOU CAN JOIN WHEN IT ENDS",
+                        "対戦中です。終了後に参加できます")
+                    : Loc.T("MATCH STARTING. YOU CAN JOIN WHEN IT ENDS",
+                        "対戦の準備中です。終了後に参加できます");
             }
             if (!waiting)
             {
                 // 観戦の人が、キャラクター選択・ステージ選択の間に見ている。
                 return session.Phase == LobbyPhase.CharacterSelect
-                    ? Loc.T("SPECTATING: THE PLAYERS ARE CHOOSING CHARACTERS", "観戦中: プレイヤーがキャラクターを選んでいます")
-                    : Loc.T("SPECTATING: THE HOST IS CHOOSING THE STAGE", "観戦中: ホストがステージを選んでいます");
+                    ? Loc.T("SPECTATING: CHARACTER SELECT IN PROGRESS", "観戦中: キャラクターを選択中")
+                    : Loc.T("SPECTATING: STAGE SELECT IN PROGRESS", "観戦中: ステージを選択中");
             }
             string reason = session.WaitingProblem;
             if (reason != null)
             {
                 problem = true;
                 return reason.StartsWith("RANKED")
-                    ? Loc.T(reason, $"ランク戦は {OnlineSession.MaxFreeForAllPlayers} 人までです。だれかを観戦に移してください")
+                    ? Loc.T(reason, $"ランク戦は{OnlineSession.MaxFreeForAllPlayers}人までです。観戦に移るプレイヤーを決めてください")
                     : reason.StartsWith("SOLO")
-                    ? Loc.T(reason, $"個人戦は {OnlineSession.MaxFreeForAllPlayers} 人までです。MODE でチーム対戦にしてください")
-                    : Loc.T(reason, "2 つ以上のチームに分かれてください");
+                    ? Loc.T(reason, $"個人戦は{OnlineSession.MaxFreeForAllPlayers}人までです。MODE をチーム対戦に変更してください")
+                    : Loc.T(reason, "チームを2つ以上に分けてください");
             }
             if (players < 2)
             {
                 int max = teamMode ? OnlineSession.MaxPlayers : OnlineSession.MaxFreeForAllPlayers;
-                return Loc.T($"WAITING FOR PLAYERS (2-{max})", $"プレイヤーを待っています（2〜{max} 人）");
+                return Loc.T($"WAITING FOR PLAYERS (2-{max})", $"プレイヤーを待っています（2〜{max}人）");
             }
             if (session.LocalSpectator)
             {
-                return Loc.T("YOU ARE SPECTATING. SELECT A TEAM (OR PLAYERS) TO PLAY", "観戦中です。チーム（または PLAYERS）を選ぶと参加できます");
+                return Loc.T("SPECTATING. SELECT A TEAM OR PLAYERS TO JOIN", "観戦中です。チームか PLAYERS を選ぶと参加できます");
             }
             if (session.Ranked)
             {
-                return Loc.T("RANKED: YOUR RATING CHANGES WITH YOUR PLACE. LEAVING MID-MATCH COUNTS AS A LOSS",
-                    "ランク戦: 順位でレートが動きます（STANDARD・アイテムなし）。途中で抜けると最下位の扱いです");
+                return Loc.T("RANKED: PLACEMENT CHANGES YOUR RATING. LEAVING COUNTS AS LAST PLACE",
+                    "ランク戦: 順位でレートが変動します。途中退出は最下位になります");
             }
             return teamMode && session.IsHost
-                ? Loc.T("WHEN EVERYONE IS READY, CHARACTER SELECT STARTS.  SELECT A PLAYER TO MOVE THEM",
-                    "全員が READY でキャラクター選択へ進みます。プレイヤーを選ぶと別のチームへ移せます")
-                : Loc.T("WHEN EVERYONE IS READY, CHARACTER SELECT STARTS.  SELECT A TEAM TO JOIN IT",
-                    "全員が READY でキャラクター選択へ進みます。チームを選ぶとそのチームに入ります");
+                ? Loc.T("STARTS WHEN EVERYONE IS READY   SELECT A PLAYER TO CHANGE THEIR TEAM",
+                    "全員の準備が完了すると開始します。プレイヤーを選ぶとチームを変更できます")
+                : Loc.T("STARTS WHEN EVERYONE IS READY   SELECT A TEAM TO JOIN IT",
+                    "全員の準備が完了すると開始します。チームを選ぶと所属を変更できます");
         }
 
         // 札 p の色と文字（名前の行、状態の行）。状態は、試合中なら「対戦中……」、選択中なら「選択中……」、途中から入った人は「待機中」、

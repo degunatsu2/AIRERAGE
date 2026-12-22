@@ -78,8 +78,8 @@ namespace Airerage.Runtime.UI
         private ulong _randomPool = RandomStagePool.All;
 
         /// <summary>RANDOM の札の説明（英語と日本語）。</summary>
-        public const string RandomDescription = "Picks one of the stages at random.";
-        public const string RandomDescriptionJa = "ステージをランダムに選びます。";
+        public const string RandomDescription = "A random stage.";
+        public const string RandomDescriptionJa = "ステージをランダムに決定する。";
 
         /// <summary>オプションの RANDOM STAGES（RANDOM で選ぶステージのチェックを付け外しする）で出しているか。</summary>
         public bool PoolMode { get; private set; }
@@ -301,7 +301,7 @@ namespace Airerage.Runtime.UI
             SetNote(PoolNote);
         }
 
-        private static string PoolNote => Loc.T("CHOOSE THE STAGES RANDOM CAN PICK", "RANDOM で選ばれるステージを選んでください");
+        private static string PoolNote => Loc.T("CHOOSE THE STAGES RANDOM CAN PICK", "RANDOM の対象にするステージを選択");
 
         // RANDOM STAGES: 番号 index のチェックを付け外しする（0 個にしてもよいが、そのままでは閉じられない）。
         private void TogglePool(int index)
@@ -338,7 +338,7 @@ namespace Airerage.Runtime.UI
                     return;
                 }
             }
-            SetNote(Loc.T("CHECK AT LEAST ONE STAGE", "1つ以上のステージにチェックを付けてください"));
+            SetNote(Loc.T("CHECK AT LEAST ONE STAGE", "ステージを1つ以上選択してください"));
         }
 
         // 札の並び: ステージの札（2 列）→ RANDOM（ステージ選択）。RANDOM STAGES では、いちばん上に CHECK ALL ／ UNCHECK ALL。
@@ -363,8 +363,8 @@ namespace Airerage.Runtime.UI
             }
             if (pool && _checkAll != null && _uncheckAll != null)
             {
-                _checkAll.SetLabel(Loc.T("CHECK ALL", "すべてチェック"));
-                _uncheckAll.SetLabel(Loc.T("UNCHECK ALL", "すべて外す"));
+                _checkAll.SetLabel(Loc.T("CHECK ALL", "すべて選択"));
+                _uncheckAll.SetLabel(Loc.T("UNCHECK ALL", "すべて解除"));
                 _checkAll.SetHome(new Vector2(PlateLeft, y));
                 _uncheckAll.SetHome(new Vector2(PlateLeft + ColumnStep, y));
                 y -= RowStep + SectionGap;
@@ -456,8 +456,8 @@ namespace Airerage.Runtime.UI
             if (_note != null)
             {
                 _note.text = !network ? string.Empty
-                    : readOnly ? Loc.T("THE HOST IS CHOOSING THE STAGE", "ホストがステージを選んでいます")
-                    : Loc.T("YOU CHOOSE THE STAGE FOR EVERYONE", "全員のステージを選んでください");
+                    : readOnly ? Loc.T("THE HOST IS CHOOSING THE STAGE", "ホストがステージを選択中です")
+                    : Loc.T("CHOOSE A STAGE", "ステージを選択してください");
             }
             RefreshStageNote();
             _selectAtFrame = Time.frameCount + 1;

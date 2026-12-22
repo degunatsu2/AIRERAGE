@@ -639,7 +639,7 @@ namespace Airerage.Editor
                 MenuIcon.Shape.Person, MenuIcon.Shape.Pads, MenuIcon.Shape.Globe, MenuIcon.Shape.Target, MenuIcon.Shape.Gear, MenuIcon.Shape.Door,
             };
             // 札の右にすべり出る小さな説明（W16。D-90。2026-11-08）。
-            string[] subsJapanese = { "CPUと対戦", "1台で最大4人", "参加コード・LAN", "練習", "設定", "終了" };
+            string[] subsJapanese = { "CPUと対戦", "1台で最大4人", "オンライン・LAN", "練習", "設定", "終了" };
             string[] subsEnglish = { "VS CPU", "UP TO 4 ON 1 PC", "JOIN CODE / LAN", "PRACTICE", "SETTINGS", "EXIT GAME" };
             for (int i = 0; i < labels.Length; i++)
             {
@@ -762,41 +762,41 @@ namespace Airerage.Editor
 
         private static readonly SubMenuEntry[] SingleEntries =
         {
-            new SubMenuEntry(SubMenuScreen.Tutorial, "TUTORIAL", MenuIcon.Shape.Flag, "FIRST FLIGHT", "はじめての空中戦",
-                "Learn the basics one at a time: move, wire, attack, guard, skills, coins and the bank. About 3 minutes.",
-                "移動・ワイヤー・攻撃・ガード・技・コイン・拠点を1つずつ覚える。約3分。"),
+            new SubMenuEntry(SubMenuScreen.Tutorial, "TUTORIAL", MenuIcon.Shape.Flag, "BASICS", "基本操作",
+                "Learn the basic controls and rules. About 3 minutes.",
+                "基本操作とルールを学ぶ。所要時間は約3分。"),
             new SubMenuEntry(SubMenuScreen.VsCpu, "VS CPU", MenuIcon.Shape.Robot, "VS 3 CPUs", "CPU3体と対戦",
-                "Battle 3 CPUs. Four difficulty levels.", "CPU3体と対戦する。強さは4段階。"),
-            new SubMenuEntry(SubMenuScreen.TimeAttack, "TIME ATTACK", MenuIcon.Shape.Stopwatch, "BEAT THE CLOCK", "全コイン回収",
-                "Collect every coin on the stage as fast as you can. Your best time is saved.",
-                "ステージのコインをすべて集めるまでの時間を競う。自己ベストを記録する。"),
-            new SubMenuEntry(SubMenuScreen.Replays, "REPLAYS", MenuIcon.Shape.Film, "WATCH & CLIP", "見る・切り抜く",
-                "Watch your recent matches and best runs. Jump to knockouts, change speed, follow a player, and save clips.",
-                "最近の試合と自己ベストの走りを見る。撃破の場面へ飛ぶ・速さを変える・1人を追う・切り抜いて残す。"),
+                "Fight 3 CPUs. Four levels.", "CPU3体と対戦する。強さは4段階。"),
+            new SubMenuEntry(SubMenuScreen.TimeAttack, "TIME ATTACK", MenuIcon.Shape.Stopwatch, "COLLECT ALL COINS", "コイン回収",
+                "Collect every coin on the stage as fast as possible.",
+                "ステージ上のコインをすべて集めるまでの時間を競う。"),
+            new SubMenuEntry(SubMenuScreen.Replays, "REPLAYS", MenuIcon.Shape.Film, "WATCH / CLIP", "再生・編集",
+                "Watch recent matches and best runs, and save clips.",
+                "最近の試合とタイムアタックの自己ベストを再生する。クリップの保存もできる。"),
         };
 
         private static readonly SubMenuEntry[] NetworkEntries =
         {
-            new SubMenuEntry(SubMenuScreen.QuickMatch, "QUICK MATCH", MenuIcon.Shape.Bolt, "JOIN NOW", "すぐ対戦",
-                "Join the public room that can start soonest. If there is none, open a public room and wait for players.",
-                "すぐ遊べる公開の部屋に入る。なければ公開の部屋を立てて、参加者を待つ。"),
-            new SubMenuEntry(SubMenuScreen.RoomList, "ROOM LIST", MenuIcon.Shape.List, "PUBLIC ROOMS", "公開の部屋",
-                "Browse public rooms of this version: players, solo or team, rules and items. Or open your own public room.",
-                "同じ版の公開の部屋を一覧で見る（人数・個人戦かチーム対戦か・ルール・アイテム）。自分で公開の部屋を立てることもできる。"),
+            new SubMenuEntry(SubMenuScreen.QuickMatch, "QUICK MATCH", MenuIcon.Shape.Bolt, "AUTO MATCH", "自動マッチング",
+                "Join a public room automatically, or open one if none is available.",
+                "公開ルームに自動で参加する。空きがなければ新しく作成する。"),
+            new SubMenuEntry(SubMenuScreen.RoomList, "ROOM LIST", MenuIcon.Shape.List, "PUBLIC ROOMS", "公開ルーム",
+                "Browse and join public rooms, or open your own.",
+                "公開ルームを一覧から選んで参加する。ルームの作成もできる。"),
             new SubMenuEntry(SubMenuScreen.OnlineMatch, "ONLINE MATCH", MenuIcon.Shape.Signal, "JOIN CODE / LAN", "参加コード・LAN",
-                "Online with a join code, or on your LAN. Up to 8 players.", "参加コードかLANで、最大8人で対戦する。"),
-            new SubMenuEntry(SubMenuScreen.Ranking, "RANKING", MenuIcon.Shape.Podium, "TIMES / RANKED", "記録・段位",
-                "World rankings: fastest TIME ATTACK clears for each stage, and this season's ranked standings.",
-                "みんなの記録。ステージごとのタイムアタックの速い順と、今のシーズンのランク戦の順位。"),
-            new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, "SEND / RECEIVE", "送る・受け取る",
-                "Send a replay to friends with a share code, or receive theirs. Received replays go to the INBOX tab of REPLAYS.",
-                "共有コードでリプレイを友だちに送る・受け取る。受け取ったリプレイは REPLAYS の INBOX に入る。"),
+                "Play with friends using a join code or LAN. Up to 8 players.", "参加コードかLANでフレンドと対戦する。最大8人。"),
+            new SubMenuEntry(SubMenuScreen.Ranking, "RANKING", MenuIcon.Shape.Podium, "TIMES / RANKED", "記録・ランク",
+                "Time Attack records and ranked standings.",
+                "タイムアタックの記録と、ランク戦の順位を見る。"),
+            new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, "SEND / RECEIVE", "送信・受信",
+                "Send and receive replays with a share code.",
+                "共有コードを使って、フレンドとリプレイを送受信する。"),
             new SubMenuEntry(SubMenuScreen.Profile, "PROFILE", MenuIcon.Shape.Person, "CAREER STATS", "戦績",
-                "Your career: wins, knockouts and damage by mode and character, your most used moves, and recent matches.",
-                "自分の戦績。試合の種類とキャラクターごとの勝ち・撃破・威力、よく使う技、最近の試合。"),
-            new SubMenuEntry(SubMenuScreen.Shop, "MISSIONS & SHOP", MenuIcon.Shape.Bag, "DAILY / SHOP", "日替わり・交換",
-                "Three daily missions earn points. Spend them on card patterns, titles and menu music. Nothing here changes how strong you are.",
-                "日替わりのミッション 3 つでポイントをもらい、札の模様・称号・メニューの曲と交換する。強さは変わらない。"),
+                "View your stats, achievements and player card.",
+                "戦績と実績の確認、プレイヤーカードの設定。"),
+            new SubMenuEntry(SubMenuScreen.Shop, "MISSIONS & SHOP", MenuIcon.Shape.Bag, "DAILY / SHOP", "デイリー・交換",
+                "Earn points from daily missions and spend them on card designs, titles, colors and music.",
+                "デイリーミッションのポイントを、カードの背景・称号・カラー・曲と交換する。"),
         };
 
         // メインメニューの下のページ（docs/23 T10-2）: メインメニューと同じ白い背景・左上の見出し・斜めの札（››› と札の右の小さな説明・左の絵・
@@ -835,20 +835,20 @@ namespace Airerage.Editor
         {
             string[] english =
             {
-                "Battle 3 CPUs. Four difficulty levels.",
-                "Up to 4 players on one PC, 8 with CPUs.",
-                "Online with a join code, or on your LAN. Up to 8 players.",
-                "Practice with any character on any stage.",
-                "Volume, screen, controls, items and language.",
-                "Close the game.",
+                "Tutorial, CPU battles, Time Attack and replays.",
+                "Play on one PC. Up to 4 players, or 8 with CPUs.",
+                "Play online or over LAN. Up to 8 players.",
+                "Practice freely with any character and stage.",
+                "Change sound, display, controls and rules.",
+                "Exit the game.",
             };
             string[] japanese =
             {
-                "CPU3体と対戦する。強さは4段階。",
-                "1台のPCで最大4人。CPUと合わせて8人まで。",
-                "参加コードかLANで、最大8人で対戦する。",
-                "好きなキャラクターとステージで練習する。",
-                "音量・画面・操作・アイテム・言語の設定。",
+                "チュートリアル、CPU戦、タイムアタック、リプレイ。",
+                "1台のPCで対戦する。最大4人、CPUを含めて8人まで。",
+                "オンラインかLANで対戦する。最大8人。",
+                "キャラクターとステージを選んで、自由に練習する。",
+                "サウンド、画面、操作、ルールの設定。",
                 "ゲームを終了する。",
             };
             CreateMenuBackdrop(main, items, panel, logo, english, japanese);
@@ -891,8 +891,8 @@ namespace Airerage.Editor
             // 説明はメインメニューと同じ説明の札（白地に黒の文字。縁と裏の札は SINGLE の色。2026-11-08）。
             DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(panel, "DescriptionPlate", new Vector2(1f, 0.6f), new Vector2(-80f, 40f),
                 900f, 28, false);
-            description.Text.text = "YOU + 3 CPUs. The CPUs pick random characters.";
-            MenuUiBuilder.Localize(description.Text, "自分とCPU3体で対戦します。CPUのキャラクターはランダムです。");
+            description.Text.text = "Fight 3 CPUs. Their characters are random.";
+            MenuUiBuilder.Localize(description.Text, "CPU3体と対戦する。CPUのキャラクターはランダム。");
             description.SetAccent(MenuAccents.Single);
             MenuUiBuilder.CreateHint(panel, "↑↓: select     Enter / A: OK     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
             var screen = panel.gameObject.AddComponent<CpuLevelScreen>();
@@ -1124,7 +1124,7 @@ namespace Airerage.Editor
             var stages = new List<StageDefinition>
             {
                 LoadOrCreateStage(AthleticStageAssetPath, "ATHLETIC", Path.GetFileNameWithoutExtension(AthleticStagePath),
-                    "Jump pads, updrafts and boost rings.", "ジャンプ台、上昇気流、加速リングで空を飛び回るアスレチック。", new Color(0.35f, 0.85f, 1f)),
+                    "A sky course with jump pads, updrafts and boost rings.", "ジャンプ台、上昇気流、加速リングのある空中コース。", new Color(0.35f, 0.85f, 1f)),
             };
             stages[0].SetNameJa(StageNameJa("Athletic"));
             foreach (StageLayout layout in StageSceneBuilder.Layouts)
@@ -1173,7 +1173,7 @@ namespace Airerage.Editor
                 case "Volcano": return "火口";
                 case "SnowSea": return "雪原と海";
                 case "SpaceStation": return "宇宙ステーション";
-                case "Lab": return "ひみつの研究所";
+                case "Lab": return "秘密の研究所";
                 case "Kitchen": return "お菓子のキッチン";
                 case "Manor": return "吸血鬼の館";
                 case "Stadium": return "嵐の陸上競技場";

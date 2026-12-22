@@ -1066,28 +1066,28 @@ MonoBehaviour:
   - '#Heavy'
   _special1Text:
     Name: "\u30D5\u30E9\u30C3\u30AF"
-    Description: "\u5730\u4E0A\u3067\u69CB\u3048\u3001\u3082\u3046\u4E00\u5EA6\u62BC\u3059\u3068\u7167\u6E96\u306E\u65B9\u5411\u3078\u7206\u767A\u3059\u308B\u91CD\u3044\u7832\u5F3E\u3092\u6483\u3064\u3002\u4E0A\u4E0B\u3067\u5F3E\u9053\u306E\u5F37\u3055\uFF08\u5F31\u30FB\u4E2D\u30FB\u5F37\u30FB\u5F29\uFF09\u306E\u30C0\u30A4\u30A2\u30EB\u3092\u56DE\u3059\u3002\u7D9A\u3051\u30663\u56DE\u307E\u3067\u6483\u3066\u3001Q\u4EE5\u5916\u306E\u884C\u52D5\u3067\u69CB\u3048\u304C\u89E3\u3051\u308B\u3002"
+    Description: "\u5730\u4E0A\u3067\u69CB\u3048\u3001\u3082\u3046\u4E00\u5EA6\u62BC\u3059\u3068\u7832\u5F3E\u3092\u6483\u3064\u3002\u4E0A\u4E0B\u3067\u5F3E\u9053\u306E\u5F37\u3055\u30924\u6BB5\u968E\u306B\u8ABF\u6574\u3059\u308B\u30023\u767A\u307E\u3067\u9023\u7D9A\u3067\u6483\u3066\u3001Q\u4EE5\u5916\u306E\u884C\u52D5\u3067\u69CB\u3048\u3092\u89E3\u304F\u3002"
     CooldownNote: 
     NameEn: FLAK
-    DescriptionEn: Brace on the ground and press again to fire an exploding shell
-      toward your aim. Turn the power dial with up/down. Up to three shots; any action
-      but Q ends the stance.
+    DescriptionEn: Brace on the ground, then press again to fire a shell. Up/down
+      sets the power in 4 levels. Up to three shots. Any action except Q ends the
+      stance.
     CooldownNoteEn: 
   _special2Text:
     Name: "\u30DE\u30A4\u30F3\u30C8\u30E9\u30C3\u30D7"
-    Description: "\u7167\u6E96\u306E\u65B9\u5411\u3078\u5730\u96F7\u3092\u5C71\u306A\u308A\u306B\u6483\u3064\u3002\u5730\u5F62\u304B\u30AD\u30E3\u30E9\u30AF\u30BF\u30FC\u306B\u5F35\u308A\u4ED8\u304D\u3001\u3082\u3046\u4E00\u5EA6\u62BC\u3059\u3068\u7206\u767A\u3059\u308B\u3002"
-    CooldownNote: "\u7206\u767A\u3057\u3066\u304B\u3089"
+    Description: "\u7167\u6E96\u306E\u65B9\u5411\u3078\u5730\u96F7\u3092\u6483\u3064\u3002\u5730\u5F62\u3084\u76F8\u624B\u306B\u4ED8\u7740\u3057\u3001\u3082\u3046\u4E00\u5EA6\u62BC\u3059\u3068\u7206\u767A\u3059\u308B\u3002"
+    CooldownNote: "\u7206\u767A\u5F8C"
     NameEn: MINE TRAP
-    DescriptionEn: Lob a mine toward your aim. It sticks to terrain or a character;
-      press again to detonate it.
+    DescriptionEn: Lob a mine toward your aim. It sticks to terrain and characters.
+      Press again to detonate it.
     CooldownNoteEn: after it detonates
   _superText:
     Name: "\u30E1\u30FC\u30C7\u30FC"
-    Description: "\u30B8\u30A7\u30C3\u30C8\u6A5F\u306B\u540A\u3089\u308C\u3066\u98DB\u3073\u53BB\u308A\u3001\u30B9\u30C6\u30FC\u30B8\u5168\u4F53\u304B\u3089\u7A7A\u3044\u305F\u5834\u6240\u3092\u9078\u3093\u3067\u904B\u3093\u3067\u3082\u3089\u3046\u3002\u305D\u306E\u9593\u306F\u653B\u6483\u3092\u53D7\u3051\u306A\u3044\u3002"
+    Description: "\u30B8\u30A7\u30C3\u30C8\u6A5F\u3067\u96E2\u8131\u3057\u3001\u30B9\u30C6\u30FC\u30B8\u5185\u306E\u9078\u3093\u3060\u5834\u6240\u3078\u79FB\u52D5\u3059\u308B\u3002\u79FB\u52D5\u4E2D\u306F\u653B\u6483\u3092\u53D7\u3051\u306A\u3044\u3002"
     CooldownNote: 
     NameEn: MAYDAY
-    DescriptionEn: A jet lifts you away; pick any open spot on the whole stage and
-      it carries you there. You can't be hit meanwhile.
+    DescriptionEn: A jet carries you to any open spot you choose on the stage. You
+      cannot be hit on the way.
     CooldownNoteEn: 
   _costume: 7
   _themeColor: {r: 0.5, g: 0.64, b: 0.3, a: 1}

@@ -184,12 +184,12 @@ namespace Airerage.Net
                 || exception is NotSupportedException)
             {
                 Debug.LogError($"{name}: 送るリプレイ {path} を読めません: {exception}", this);
-                SetNote(Loc.T("Could not read the replay file.", "リプレイのファイルを読めませんでした。"), true);
+                SetNote(Loc.T("Could not load the replay.", "リプレイを読み込めませんでした。"), true);
                 return;
             }
             if (file.Length == 0 || file.Length > ReplayShareProtocol.MaxFileBytes)
             {
-                SetNote(Loc.T("This replay is too large to send.", "このリプレイは大きすぎて送れません。"), true);
+                SetNote(Loc.T("This replay is too large to send.", "サイズが上限を超えているため、送信できません。"), true);
                 return;
             }
             _note = string.Empty;
@@ -210,7 +210,7 @@ namespace Airerage.Net
             string code = JoinCodes.Normalize(_codeField.text);
             if (code.Length == 0)
             {
-                SetNote(Loc.T("Enter the share code from your friend.", "友だちの共有コードを入れてください。"), true);
+                SetNote(Loc.T("Enter a share code.", "共有コードを入力してください。"), true);
                 return;
             }
             StopSession();
@@ -249,7 +249,7 @@ namespace Airerage.Net
             if (_session == null)
             {
                 // 共有の途中なら、様子の文はそのまま（コードを閉じない）。
-                SetNote(Loc.T($"Put .airreplay files here: {folder}", $".airreplay のファイルをここに入れてください: {folder}"), false);
+                SetNote(Loc.T($"Folder for .airreplay files: {folder}", $".airreplay ファイルの保存先: {folder}"), false);
             }
             Debug.Log($"リプレイの共有: 受け取ったリプレイのフォルダ {folder}");
             if (!Application.isBatchMode)
@@ -311,8 +311,8 @@ namespace Airerage.Net
             {
                 status = !string.IsNullOrEmpty(_note)
                     ? _note
-                    : Loc.T("SEND: choose one of your replays to get a share code. RECEIVE: enter your friend's code.",
-                        "SEND: 自分のリプレイを選ぶと、共有コードが出ます。RECEIVE: 友だちのコードを入れると、そのリプレイが届きます。");
+                    : Loc.T("Send a replay with a share code, or enter a code to receive one.",
+                        "リプレイの送信には共有コードを使います。受信する側は、受け取ったコードを入力してください。");
                 problem = _noteIsProblem && !string.IsNullOrEmpty(_note);
             }
             else if (_session.IsSender)
@@ -346,7 +346,7 @@ namespace Airerage.Net
             }
             if (_watch != null)
             {
-                _watch.SetAvailable(!string.IsNullOrEmpty(_received), Loc.T("Receive a replay first.", "リプレイを受け取ると見られます。"));
+                _watch.SetAvailable(!string.IsNullOrEmpty(_received), Loc.T("No received replay.", "受信したリプレイがありません。"));
             }
         }
 
@@ -358,19 +358,19 @@ namespace Airerage.Net
             switch (_session.Status)
             {
                 case ReplayShareStatus.Requesting:
-                    return Loc.T("Creating a share code...", "共有コードを作っています……");
+                    return Loc.T("Creating a share code...", "共有コードを発行中……");
                 case ReplayShareStatus.Failed:
                     problem = true;
                     return ProblemText(_session.Problem, _session.Detail);
             }
             code = _session.Code;
             ReplayShareSender sender = _session.Sender;
-            string text = Loc.T("Tell this code to your friends. They can receive it while this screen is open.",
-                "このコードを友だちに伝えてください。この画面を開いている間だけ受け取れます。");
-            text += "\n" + Loc.T($"SENT TO {sender.Delivered}   SENDING {sender.Sending}", $"送った人数 {sender.Delivered}　　送っている途中 {sender.Sending}");
+            string text = Loc.T("Share this code. The replay can be received while this screen is open.",
+                "コードを相手に伝えてください。受信できるのは、この画面を開いている間だけです。");
+            text += "\n" + Loc.T($"SENT {sender.Delivered}   SENDING {sender.Sending}", $"送信済み {sender.Delivered}人　　送信中 {sender.Sending}人");
             if (sender.Failed > 0)
             {
-                text += "\n" + Loc.T("Last problem: ", "うまくいかなかった送り先: ") + ProblemText(sender.LastProblem, string.Empty);
+                text += "\n" + Loc.T("Failed: ", "送信エラー: ") + ProblemText(sender.LastProblem, string.Empty);
             }
             return text;
         }
@@ -382,21 +382,21 @@ namespace Airerage.Net
             switch (_session.Status)
             {
                 case ReplayShareStatus.Requesting:
-                    return Loc.T($"Looking for {code}...", $"{code} を探しています……");
+                    return Loc.T($"Looking for {code}...", $"{code} を検索中……");
                 case ReplayShareStatus.Received:
-                    return Loc.T($"Received {receiver.SenderName}'s replay. WATCH to see it (it is also in SINGLE > REPLAYS > INBOX).",
-                        $"{receiver.SenderName} のリプレイを受け取りました。WATCH で見られます（SINGLE ＞ REPLAYS の INBOX にも入っています）。");
+                    return Loc.T($"Received a replay from {receiver.SenderName}. It is saved in REPLAYS > INBOX.",
+                        $"{receiver.SenderName} からリプレイを受信しました。REPLAYS の INBOX に保存されています。");
                 case ReplayShareStatus.Failed:
                     problem = true;
                     return ProblemText(_session.Problem, _session.Detail);
             }
             if (!_session.Connected || receiver.State == ReplayShareReceiveState.Waiting)
             {
-                return Loc.T("Connecting...", "つないでいます……");
+                return Loc.T("Connecting...", "接続中……");
             }
             progress = receiver.Progress;
             int percent = Mathf.FloorToInt(receiver.Progress * 100f);
-            return Loc.T($"Receiving from {receiver.SenderName}... {percent}%", $"{receiver.SenderName} から受け取っています…… {percent}%");
+            return Loc.T($"Receiving from {receiver.SenderName}... {percent}%", $"{receiver.SenderName} から受信中…… {percent}%");
         }
 
         private static string ProblemText(ReplayShareProblem problem, string detail)
@@ -405,25 +405,25 @@ namespace Airerage.Net
             {
                 case ReplayShareProblem.ProtocolMismatch:
                     return Loc.T("Your friend's game is a different version. Update to the same version.",
-                        "相手のゲームの版が違うので、送り合えません。同じ版にそろえてください。");
+                        "相手とゲームのバージョンが異なります。同じバージョンに更新してください。");
                 case ReplayShareProblem.TooLarge:
-                    return Loc.T("The replay is too large.", "リプレイが大きすぎます。");
+                    return Loc.T("The replay is too large.", "リプレイのサイズが上限を超えています。");
                 case ReplayShareProblem.BadMessage:
                 case ReplayShareProblem.HashMismatch:
-                    return Loc.T("The replay was damaged on the way. Try again.", "届いた中身が壊れていました。もう一度試してください。");
+                    return Loc.T("The replay was damaged on the way. Try again.", "データが破損しています。もう一度受信してください。");
                 case ReplayShareProblem.NotARecording:
-                    return Loc.T("What arrived was not a replay.", "届いた物はリプレイではありませんでした。");
+                    return Loc.T("What arrived was not a replay.", "受信したデータはリプレイではありません。");
                 case ReplayShareProblem.Timeout:
-                    return Loc.T("No answer. Check the code and try again.", "相手から返事がありません。コードを確かめて、もう一度試してください。");
+                    return Loc.T("No answer. Check the code and try again.", "応答がありません。コードを確認して、もう一度お試しください。");
                 case ReplayShareProblem.Disconnected:
-                    return Loc.T("The connection was lost.", "途中で接続が切れました。");
+                    return Loc.T("The connection was lost.", "接続が切断されました。");
                 case ReplayShareProblem.Cancelled:
-                    return Loc.T("The sender stopped sharing.", "送る人が共有をやめました。");
+                    return Loc.T("The sender stopped sharing.", "送信側が共有を終了しました。");
                 case ReplayShareProblem.SaveFailed:
                     return Loc.T("Could not save the replay. Check the free disk space.",
-                        "受け取ったリプレイを保存できませんでした。ディスクの空きを確かめてください。");
+                        "リプレイを保存できませんでした。ディスクの空き容量を確認してください。");
                 case ReplayShareProblem.ServiceFailed:
-                    return Loc.T($"Could not connect with the code: {detail}", $"コードでつなげませんでした: {detail}");
+                    return Loc.T($"Could not connect: {detail}", $"接続できませんでした: {detail}");
                 default:
                     return string.Empty;
             }

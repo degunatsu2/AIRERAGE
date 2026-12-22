@@ -172,7 +172,7 @@ namespace Airerage.Runtime.DebugTools
             _runner.SaveWorld(_saved);
             _savedCharacter = _runner.PlayerCharacter;
             _hasSaved = true;
-            Notify(Loc.T("STATE SAVED", "位置を保存しました"));
+            Notify(Loc.T("STATE SAVED", "状態を保存しました"));
         }
 
         /// <summary>保存した状態に戻す（再生中の録画は頭から）。保存していない・キャラクターが違うなら false。</summary>
@@ -180,12 +180,12 @@ namespace Airerage.Runtime.DebugTools
         {
             if (!_hasSaved)
             {
-                Notify(Loc.T("NO SAVED STATE", "保存した位置がありません"));
+                Notify(Loc.T("NO SAVED STATE", "保存した状態がありません"));
                 return false;
             }
             if (_savedCharacter != _runner.PlayerCharacter)
             {
-                Notify(Loc.T("SAVED WITH ANOTHER CHARACTER", "別のキャラクターで保存した位置です"));
+                Notify(Loc.T("SAVED WITH ANOTHER CHARACTER", "キャラクターが異なるため呼び出せません"));
                 return false;
             }
             if (_recordingNow)
@@ -204,7 +204,7 @@ namespace Airerage.Runtime.DebugTools
             _cursor = 0;
             _overlay.ClearTrajectories();
             SyncDamaged();
-            Notify(Loc.T("STATE LOADED", "保存した位置に戻しました"));
+            Notify(Loc.T("STATE LOADED", "状態を呼び出しました"));
             return true;
         }
 
@@ -231,7 +231,7 @@ namespace Airerage.Runtime.DebugTools
             _recordingNow = true;
             _runner.ControlledDummy = dummy;
             FollowDummy(dummy);
-            Notify(Loc.T("RECORDING DUMMY " + (dummy + 1), "ダミー " + (dummy + 1) + " を操作して録画中"));
+            Notify(Loc.T("RECORDING DUMMY " + (dummy + 1), "ダミー " + (dummy + 1) + " を録画中"));
         }
 
         /// <summary>録画した行動の再生を始める・止める。</summary>
@@ -244,7 +244,7 @@ namespace Airerage.Runtime.DebugTools
             if (_playing)
             {
                 _playing = false;
-                Notify(Loc.T("PLAYBACK STOPPED", "再生を止めました"));
+                Notify(Loc.T("PLAYBACK STOPPED", "再生を停止しました"));
                 return;
             }
             if (_recording.Count == 0 || _recordDummy < 0)
@@ -254,7 +254,7 @@ namespace Airerage.Runtime.DebugTools
             }
             _playing = true;
             _cursor = 0;
-            Notify(Loc.T("PLAYING DUMMY " + (_recordDummy + 1), "ダミー " + (_recordDummy + 1) + " が録画をくり返します"));
+            Notify(Loc.T("PLAYING DUMMY " + (_recordDummy + 1), "ダミー " + (_recordDummy + 1) + " の録画を再生中"));
         }
 
         /// <summary>IDummyInputSource: 再生しているダミーに、録画した入力を順に渡す（最後まで行ったら頭から）。</summary>
@@ -295,11 +295,11 @@ namespace Airerage.Runtime.DebugTools
             if (_recording.Count > 0)
             {
                 string seconds = (_recording.Count / 60f).ToString("0.0");
-                Notify(Loc.T($"RECORDED {seconds}s", $"{seconds} 秒を録画しました（4 ／ SELECT + → で再生）"));
+                Notify(Loc.T($"RECORDED {seconds}s", $"{seconds}秒を録画しました（再生: 4 ／ SELECT + →）"));
             }
             else
             {
-                Notify(Loc.T("RECORDING CANCELED", "録画をやめました"));
+                Notify(Loc.T("RECORDING CANCELED", "録画をキャンセルしました"));
             }
         }
 
@@ -459,7 +459,7 @@ namespace Airerage.Runtime.DebugTools
             if (Pressed(keyboard, Key.Digit5) || (select && pad.leftShoulder.wasPressedThisFrame))
             {
                 TrajectoryEnabled = !TrajectoryEnabled;
-                Notify(TrajectoryEnabled ? Loc.T("TRAJECTORY ON", "吹っ飛びの予測線: ON") : Loc.T("TRAJECTORY OFF", "吹っ飛びの予測線: OFF"));
+                Notify(TrajectoryEnabled ? Loc.T("TRAJECTORY ON", "吹き飛びの予測線: ON") : Loc.T("TRAJECTORY OFF", "吹き飛びの予測線: OFF"));
             }
             if (Pressed(keyboard, Key.Digit6) || (select && pad.rightShoulder.wasPressedThisFrame))
             {
@@ -516,11 +516,11 @@ namespace Airerage.Runtime.DebugTools
                 : new[] { "1", "2", "3", "4", "5", "6" };
             string[] labels =
             {
-                Loc.T("Save state", "位置を保存"),
-                Loc.T("Load state", "位置を呼び出す"),
-                Loc.T("Record dummy", "ダミーの行動を録画"),
-                Loc.T("Play recording", "録画を再生"),
-                Loc.T("Launch trajectory", "吹っ飛びの予測線"),
+                Loc.T("Save state", "状態の保存"),
+                Loc.T("Load state", "状態の呼び出し"),
+                Loc.T("Record dummy", "ダミーの録画"),
+                Loc.T("Play recording", "録画の再生"),
+                Loc.T("Launch trajectory", "吹き飛びの予測線"),
                 Loc.T("Hitboxes", "当たり判定"),
             };
             string[] states =

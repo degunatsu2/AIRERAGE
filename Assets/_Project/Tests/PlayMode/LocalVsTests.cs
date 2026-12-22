@@ -242,7 +242,7 @@ namespace Airerage.PlayMode.Tests
                 // チーム対戦でチームが 1 つしかないときだけ、左の白い背景に注意を出す（ほかの知らせは出さない。2026-11-16）。
                 Assert.That(join.ShownMessage, Is.Empty);
                 yield return Tap(keyboard, Key.M);
-                Assert.That(join.ShownMessage, Is.EqualTo(Loc.T("MAKE AT LEAST 2 TEAMS", "2 つ以上のチームに分かれてください")),
+                Assert.That(join.ShownMessage, Is.EqualTo(Loc.T("MAKE AT LEAST 2 TEAMS", "チームを2つ以上に分けてください")),
                     "チームが 1 つしかないのに注意を出さない");
                 yield return Tap(keyboard, Key.M);
                 Assert.That(join.TeamMode, Is.False, "M で個人戦に戻らない");

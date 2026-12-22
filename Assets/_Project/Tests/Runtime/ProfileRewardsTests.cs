@@ -70,14 +70,14 @@ namespace Airerage.Runtime.Tests
             for (int i = 1; i < CardCatalog.Titles.Count; i++)
             {
                 string text = ProfileRewards.SourceText(CardCatalog.Titles[i].Key, false);
-                Assert.That(text, Is.Not.EqualTo("Coming later."), $"称号 {CardCatalog.Titles[i].Key} の手に入れ方がない");
+                Assert.That(text, Is.Not.EqualTo("Not available yet"), $"称号 {CardCatalog.Titles[i].Key} の手に入れ方がない");
                 Assert.That(CardCatalog.TitleText(CardCatalog.Titles[i], false), Is.Not.Empty);
                 Assert.That(CardCatalog.TitleText(CardCatalog.Titles[i], true), Is.Not.Empty);
             }
             for (int i = 1; i < CardCatalog.Patterns.Count; i++)
             {
                 string text = ProfileRewards.SourceText(CardCatalog.Patterns[i].Key, false);
-                Assert.That(text, Is.Not.EqualTo("Coming later."), $"模様 {CardCatalog.Patterns[i].Key} の手に入れ方がない");
+                Assert.That(text, Is.Not.EqualTo("Not available yet"), $"模様 {CardCatalog.Patterns[i].Key} の手に入れ方がない");
                 Assert.That(CardCatalog.Patterns[i].Shape, Is.Not.EqualTo(CardPatternShape.Plain), CardCatalog.Patterns[i].Key);
             }
             Assert.That(ProfileRewards.SourceText(Mastery.TitleKey("Thief", 2), false, key => key == "Thief" ? "THIEF" : key),

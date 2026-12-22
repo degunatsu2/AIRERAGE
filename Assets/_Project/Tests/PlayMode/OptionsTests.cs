@@ -472,7 +472,7 @@ namespace Airerage.PlayMode.Tests
                 yield return Press(gamepad, GamepadButton.Start);
                 yield return WaitFor(() => !options.IsRebinding, 2f, "Start でやめられない");
                 Assert.That(options.PadCell(attack).Label, Is.EqualTo("B"), "やめたのに変わった");
-                Assert.That(options.PromptText, Does.Contain(Loc.T("CANCELLED", "やめました")));
+                Assert.That(options.PromptText, Does.Contain(Loc.T("CANCELLED", "キャンセルしました")));
                 // 案内は 3 秒で消える。
                 yield return WaitSeconds(3.3f);
                 Assert.That(options.PromptText, Is.Empty, "変えた結果の案内が消えない");

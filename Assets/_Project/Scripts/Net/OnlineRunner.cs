@@ -1197,7 +1197,7 @@ namespace Airerage.Net
             GUI.DrawTexture(new Rect(rect.x, rect.y - 4f, rect.width, rect.height + 26f), Texture2D.whiteTexture);
             GUI.color = previous;
             GuidePlate.DrawText(rect, Loc.T($"SPECTATING: {name}", $"観戦中: {name}"), _spectatorStyle, color);
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 24f, rect.width, 20f), InputPrompts.Resolve(Loc.T("< >  /  LB RB: SWITCH PLAYER", "← → ／ LB RB: 見る人を切り替え")), _spectatorStyle,
+            GuidePlate.DrawText(new Rect(rect.x, rect.y + 24f, rect.width, 20f), InputPrompts.Resolve(Loc.T("< >  /  LB RB: SWITCH PLAYER", "← → ／ LB RB: 視点の切り替え")), _spectatorStyle,
                 new Color(1f, 1f, 1f, 0.7f));
         }
 
@@ -1218,14 +1218,14 @@ namespace Airerage.Net
             {
                 case OnlineSession.RejoinPhase.Reconnecting:
                 case OnlineSession.RejoinPhase.AwaitingWelcome:
-                    title = Loc.T("RECONNECTING...", "つなぎ直しています……");
+                    title = Loc.T("RECONNECTING...", "再接続中……");
                     break;
                 case OnlineSession.RejoinPhase.CatchingUp:
                     int percent = Mathf.FloorToInt(_session.RejoinProgress * 100f);
-                    title = Loc.T($"CATCHING UP {percent}%", $"試合に追いついています {percent}%");
+                    title = Loc.T($"SYNCING {percent}%", $"試合を同期中 {percent}%");
                     break;
                 default:
-                    title = Loc.T("RETURNING TO THE MATCH...", "試合に戻っています……");
+                    title = Loc.T("REJOINING THE MATCH...", "試合に復帰中……");
                     break;
             }
             var box = new Rect((Screen.width - 560f) * 0.5f, (Screen.height - 110f) * 0.5f, 560f, 110f);
@@ -1259,8 +1259,8 @@ namespace Airerage.Net
             }
             var box = new Rect((Screen.width - 420f) * 0.5f, (Screen.height - 130f) * 0.5f, 420f, 130f);
             GUILayout.BeginArea(box, GUI.skin.box);
-            GUILayout.Label(_session != null ? _session.Status : Loc.T("Disconnected", "接続が切れました"), _style);
-            GUILayout.Label(Loc.T("The match ended because someone left.", "抜けた人がいたので、試合が終わりました"), _style);
+            GUILayout.Label(_session != null ? _session.Status : Loc.T("Disconnected", "切断されました"), _style);
+            GUILayout.Label(Loc.T("The match ended because a player left.", "プレイヤーが退出したため、試合を終了しました"), _style);
             if (GUILayout.Button(InputPrompts.Resolve(Loc.T("Back to menu (Esc / B)", "メニューへ戻る（Esc ／ B）")), GUILayout.Height(36f)))
             {
                 UiSounds.Find().Play(SoundId.UiConfirm);
@@ -1446,7 +1446,7 @@ namespace Airerage.Net
 
             if (!validPort)
             {
-                GUILayout.Label(Loc.T("Port must be 0-65535", "ポートは 0〜65535 で入れてください"), _style);
+                GUILayout.Label(Loc.T("Port must be 0-65535", "ポートは0〜65535の範囲で入力してください"), _style);
             }
             if (_message.Length > 0)
             {

@@ -60,7 +60,7 @@ namespace Airerage.Editor
             Text connectMessage = MenuUiBuilder.CreateText(connect, "Message", string.Empty, 26, FontStyle.Bold, TextAnchor.UpperLeft,
                 top, new Vector2(110f, -690f), new Vector2(1500f, 120f), OnlineMenu.ProblemOnWhite, false);
             connectMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
-            MenuUiBuilder.CreateHint(connect, "HOST ONLINE: get a JOIN CODE and tell it to your friends.   JOIN WITH CODE: enter the host's code.   LAN: the host's ADDRESS and PORT.", "HOST ONLINE: 参加コードを受け取って友だちに伝える　　JOIN WITH CODE: ホストのコードを入れる　　LAN: ホストのアドレスとポートを入れる");
+            MenuUiBuilder.CreateHint(connect, "HOST ONLINE: create a room and get a join code   JOIN WITH CODE: enter the host's code   LAN: enter the host's ADDRESS and PORT", "HOST ONLINE: ルームを作成し、参加コードを発行　　JOIN WITH CODE: ホストの参加コードを入力　　LAN: ホストのアドレスとポートを入力");
             connect.gameObject.SetActive(false);
 
             // 待機所。
@@ -146,8 +146,8 @@ namespace Airerage.Editor
             MenuOption ready = WaitingItem(waiting, "Ready", "READY", ref rowY, row, OnlineMenu.ReadySubEnglish, OnlineMenu.ReadySubJapanese);
             MenuOption team = WaitingItem(waiting, "Team", "MY TEAM: RED", ref rowY, row, "SWITCH", "チーム");
             MenuOption mode = WaitingItem(waiting, "Mode", "MODE: SOLO", ref rowY, row, "MATCH TYPE", "対戦の形式");
-            MenuOption split = WaitingItem(waiting, "Split", "SPLIT: 4 VS 4", ref rowY, row, "TEAM SIZES", "人数の配分");
-            MenuOption shuffle = WaitingItem(waiting, "Shuffle", "RANDOM SPLIT", ref rowY, row, "SHUFFLE", "振り分け");
+            MenuOption split = WaitingItem(waiting, "Split", "SPLIT: 4 VS 4", ref rowY, row, "TEAM SIZES", "人数配分");
+            MenuOption shuffle = WaitingItem(waiting, "Shuffle", "RANDOM SPLIT", ref rowY, row, "SHUFFLE", "自動振り分け");
             // アイテムのルール（docs/20_item_plan.md。並べ方は OnlineMenu が出す項目に合わせて詰める）。
             MenuOption itemMode = WaitingItem(waiting, "ItemMode", "ITEM: NONE", ref rowY, row, "ITEM MODE", "アイテム");
             MenuOption itemCount = WaitingItem(waiting, "ItemCount", "QTY: 3", ref rowY, row, "START COUNT", "初期アイテム数");
@@ -158,14 +158,14 @@ namespace Airerage.Editor
             MenuOption rules = WaitingItem(waiting, "Rules", "RULES: STANDARD", ref rowY, row, "RULE SET", "ルール");
             MenuOption timeLimit = WaitingItem(waiting, "TimeLimit", "TIME LIMIT: ON", ref rowY, row, "TIMER", "制限時間");
             // 公開の一覧に載せるか（ホストの参加コードの部屋だけ。docs/23 T10-24）。
-            MenuOption visibility = WaitingItem(waiting, "Visibility", "ROOM: PRIVATE", ref rowY, row, "ROOM LIST", "公開");
-            MenuOption copyCode = WaitingItem(waiting, "CopyCode", "COPY JOIN CODE", ref rowY, row, "CLIPBOARD", "コピー");
+            MenuOption visibility = WaitingItem(waiting, "Visibility", "ROOM: PRIVATE", ref rowY, row, "ROOM LIST", "公開設定");
+            MenuOption copyCode = WaitingItem(waiting, "CopyCode", "COPY JOIN CODE", ref rowY, row, "CLIPBOARD", "コードをコピー");
             // 招待の文（参加コード・入り方・版。チャットに貼る。docs/23 T10-26。O-6【仮】）。
-            MenuOption copyInvite = WaitingItem(waiting, "CopyInvite", "COPY INVITE", ref rowY, row, "INVITE TEXT", "招待の文");
+            MenuOption copyInvite = WaitingItem(waiting, "CopyInvite", "COPY INVITE", ref rowY, row, "INVITE TEXT", "招待文をコピー");
             MenuOption leave = WaitingItem(waiting, "Leave", "LEAVE", ref rowY, row, "EXIT ROOM", "退室");
             Text waitingMessage = MenuUiBuilder.CreateText(waiting, "Message", string.Empty, 26, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 top, new Vector2(110f, -800f), new Vector2(1500f, 44f), MenuUiBuilder.InkSoft, false);
-            MenuUiBuilder.CreateHint(waiting, "↑↓←→: select     Enter / A: OK     Esc / B: cancel ready, leave", "↑↓←→:選択　　Enter ／ A: 決定　　Esc ／ B: 準備完了の取り消し・退室");
+            MenuUiBuilder.CreateHint(waiting, "↑↓←→: select     Enter / A: OK     Esc / B: cancel ready, leave", "↑↓←→:選択　　Enter ／ A: 決定　　Esc ／ B: 準備の取り消し・退室");
             waiting.gameObject.SetActive(false);
 
             // 読み込み中。

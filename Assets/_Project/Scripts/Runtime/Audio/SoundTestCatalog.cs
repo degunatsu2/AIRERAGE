@@ -61,29 +61,29 @@ namespace Airerage.Runtime.Audio
         /// <summary>効果音の一覧（分類の順。分類の中は鳴る場面の近い順）。</summary>
         public static readonly SoundEntry[] Sounds =
         {
-            new SoundEntry(SoundId.Swing, SoundGroup.Battle, "攻撃を出す"),
+            new SoundEntry(SoundId.Swing, SoundGroup.Battle, "攻撃"),
             new SoundEntry(SoundId.Hit, SoundGroup.Battle, "命中"),
-            new SoundEntry(SoundId.HeavyHit, SoundGroup.Battle, "強い命中"),
+            new SoundEntry(SoundId.HeavyHit, SoundGroup.Battle, "強攻撃の命中"),
             new SoundEntry(SoundId.Fatal, SoundGroup.Battle, "FATAL"),
             new SoundEntry(SoundId.Charge, SoundGroup.Battle, "撃破技のチャージ"),
             new SoundEntry(SoundId.Guard, SoundGroup.Battle, "ガード"),
             new SoundEntry(SoundId.GuardUp, SoundGroup.Battle, "ガードを構える"),
             new SoundEntry(SoundId.Parry, SoundGroup.Battle, "ジャストガード"),
             new SoundEntry(SoundId.WireCancel, SoundGroup.Battle, "ワイヤーキャンセル"),
-            new SoundEntry(SoundId.Bounce, SoundGroup.Battle, "地形で跳ね返る"),
+            new SoundEntry(SoundId.Bounce, SoundGroup.Battle, "地形への衝突"),
             new SoundEntry(SoundId.Knockout, SoundGroup.Battle, "撃破"),
             new SoundEntry(SoundId.SpecialMove, SoundGroup.Battle, "特殊攻撃"),
             new SoundEntry(SoundId.SuperStart, SoundGroup.Battle, "必殺技"),
-            new SoundEntry(SoundId.SkillReady, SoundGroup.Battle, "技が使えるようになった"),
+            new SoundEntry(SoundId.SkillReady, SoundGroup.Battle, "クールタイムの終了"),
 
             new SoundEntry(SoundId.Jump, SoundGroup.Movement, "ジャンプ"),
-            new SoundEntry(SoundId.WireFire, SoundGroup.Movement, "ワイヤーを撃つ"),
-            new SoundEntry(SoundId.WireAttach, SoundGroup.Movement, "ワイヤーがつながる"),
+            new SoundEntry(SoundId.WireFire, SoundGroup.Movement, "ワイヤーの発射"),
+            new SoundEntry(SoundId.WireAttach, SoundGroup.Movement, "ワイヤーの接続"),
             new SoundEntry(SoundId.JumpPad, SoundGroup.Movement, "ジャンプ台"),
             new SoundEntry(SoundId.Boost, SoundGroup.Movement, "加速リング"),
-            new SoundEntry(SoundId.SpeedWind, SoundGroup.Movement, "速いときの風"),
+            new SoundEntry(SoundId.SpeedWind, SoundGroup.Movement, "高速移動の風"),
 
-            new SoundEntry(SoundId.CountdownTick, SoundGroup.Match, "残り 10 秒"),
+            new SoundEntry(SoundId.CountdownTick, SoundGroup.Match, "残り10秒"),
             new SoundEntry(SoundId.Finish, SoundGroup.Match, "試合の終了"),
             new SoundEntry(SoundId.Overtime, SoundGroup.Match, "アディショナルタイム"),
             new SoundEntry(SoundId.CoinPickup, SoundGroup.Match, "コインを拾う"),
@@ -139,7 +139,7 @@ namespace Airerage.Runtime.Audio
             new SoundEntry(SoundId.WispChime, SoundGroup.Stages, "鬼火の輪"),
             new SoundEntry(SoundId.Alarm, SoundGroup.Stages, "赤外線"),
             new SoundEntry(SoundId.Pitch, SoundGroup.Stages, "ピッチャーマシン"),
-            new SoundEntry(SoundId.AnimalNotice, SoundGroup.Stages, "動物が出た"),
+            new SoundEntry(SoundId.AnimalNotice, SoundGroup.Stages, "動物の出現"),
             new SoundEntry(SoundId.BambooClack, SoundGroup.Stages, "鹿威し"),
             new SoundEntry(SoundId.KoiSplash, SoundGroup.Stages, "鯉が跳ねる"),
             new SoundEntry(SoundId.DummyHit, SoundGroup.Stages, "木人を打つ"),
@@ -191,11 +191,11 @@ namespace Airerage.Runtime.Audio
             switch (mode)
             {
                 case SoundTestMode.PlayAll:
-                    return japanese ? "順に流す" : "PLAY ALL";
+                    return japanese ? "連続再生" : "PLAY ALL";
                 case SoundTestMode.Shuffle:
                     return japanese ? "シャッフル" : "SHUFFLE";
                 default:
-                    return japanese ? "1 曲リピート" : "REPEAT ONE";
+                    return japanese ? "1曲リピート" : "REPEAT ONE";
             }
         }
 

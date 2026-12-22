@@ -193,7 +193,7 @@ namespace Airerage.Net
             {
                 configs.Add(_roster.Get(i).Config);
             }
-            int request = BeginRequest(Loc.T("Creating an online room...", "オンラインの部屋を作っています……"));
+            int request = BeginRequest(Loc.T("Creating a room...", "ルームを作成中……"));
             RelayHostAllocation allocation;
             try
             {
@@ -201,7 +201,7 @@ namespace Airerage.Net
             }
             catch (Exception e) when (IsServiceError(e))
             {
-                return FailRequest(request, Loc.T($"Could not create an online room: {e.Message}", $"オンラインの部屋を作れませんでした: {e.Message}"), e);
+                return FailRequest(request, Loc.T($"Could not create a room: {e.Message}", $"ルームを作成できませんでした: {e.Message}"), e);
             }
             finally
             {
@@ -223,10 +223,10 @@ namespace Airerage.Net
             string joinCode = JoinCodes.Normalize(code);
             if (joinCode.Length == 0)
             {
-                Message = Loc.T("ENTER THE JOIN CODE FROM THE HOST", "ホストの参加コードを入れてください");
+                Message = Loc.T("ENTER A JOIN CODE", "参加コードを入力してください");
                 return false;
             }
-            int request = BeginRequest(Loc.T($"Looking for the room {joinCode}...", $"部屋 {joinCode} を探しています……"));
+            int request = BeginRequest(Loc.T($"Joining {joinCode}...", $"{joinCode} に接続中……"));
             RelayServerData relay;
             try
             {
@@ -369,7 +369,7 @@ namespace Airerage.Net
             Leave();
             int token = _quickMatch;
             QuickMatching = true;
-            Message = Loc.T("Searching for a room...", "部屋を探しています……");
+            Message = Loc.T("Searching for a room...", "ルームを検索中……");
             try
             {
                 string version = BuildFingerprint.Value;
@@ -384,7 +384,7 @@ namespace Airerage.Net
                     {
                         if (token == _quickMatch)
                         {
-                            Message = Loc.T($"Could not search for rooms: {e.Message}", $"部屋を探せませんでした: {e.Message}");
+                            Message = Loc.T($"Could not search for rooms: {e.Message}", $"ルームを検索できませんでした: {e.Message}");
                             Debug.LogWarning($"{name}: {Message}\n{e}", this);
                         }
                         return false;
@@ -395,7 +395,7 @@ namespace Airerage.Net
                     }
                     foreach (RoomListing room in RoomPicker.ForQuickMatch(rooms, version, QuickMatchTries))
                     {
-                        Message = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} の部屋に入っています……");
+                        Message = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} のルームに参加中……");
                         if (await TryQuickJoin(room, playerName, character, token))
                         {
                             return true;
@@ -408,7 +408,7 @@ namespace Airerage.Net
                     if (round + 1 < QuickMatchRounds)
                     {
                         // 同時に探した人どうしが、それぞれ部屋を立てないように、ばらばらの時間だけ待って探し直す。
-                        Message = Loc.T("Searching for a room...", "部屋を探しています……");
+                        Message = Loc.T("Searching for a room...", "ルームを検索中……");
                         await Task.Delay(UnityEngine.Random.Range(QuickMatchRetryMinMs, QuickMatchRetryMaxMs));
                         if (token != _quickMatch)
                         {
@@ -416,7 +416,7 @@ namespace Airerage.Net
                         }
                     }
                 }
-                Message = Loc.T("No open rooms. Opening a public room...", "空いている部屋がないので、公開の部屋を立てています……");
+                Message = Loc.T("No rooms found. Creating a public room...", "空きがないため、公開ルームを作成中……");
                 if (!await HostOnline(playerName, character) || token != _quickMatch)
                 {
                     return false;
@@ -443,7 +443,7 @@ namespace Airerage.Net
                 Debug.Log($"{name}: QUICK MATCH: {room} に入れませんでした: {Message}", this);
                 return false;
             }
-            Message = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} の部屋に入っています……");
+            Message = Loc.T($"Joining {room.HostName}'s room...", $"{room.HostName} のルームに参加中……");
             float start = Time.realtimeSinceStartup;
             while (token == _quickMatch && _session != null)
             {

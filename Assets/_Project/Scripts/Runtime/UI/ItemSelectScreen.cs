@@ -248,7 +248,7 @@ namespace Airerage.Runtime.UI
             }
             if (Mode == SelectMode.Pool && (_pool & ItemCatalog.AllMask) == 0)
             {
-                Note(Loc.T("CHECK AT LEAST ONE ITEM", "1つ以上のアイテムにチェックを付けてください"));
+                Note(Loc.T("CHECK AT LEAST ONE ITEM", "アイテムを1つ以上選択してください"));
                 return;
             }
             Hide();
@@ -270,8 +270,8 @@ namespace Airerage.Runtime.UI
                 _options[i].SetLabel(Presentation.ItemTexts.Name(ItemCatalog.At(i)));
             }
             _random.SetLabel(Loc.T("RANDOM", "ランダム"));
-            _checkAll.SetLabel(Loc.T("CHECK ALL", "すべてチェック"));
-            _uncheckAll.SetLabel(Loc.T("UNCHECK ALL", "すべて外す"));
+            _checkAll.SetLabel(Loc.T("CHECK ALL", "すべて選択"));
+            _uncheckAll.SetLabel(Loc.T("UNCHECK ALL", "すべて解除"));
             _passiveHeader.text = Loc.T("PASSIVE", "パッシブ");
             _activeHeader.text = Loc.T("ACTIVE", "アクティブ");
             Layout();
@@ -434,7 +434,7 @@ namespace Airerage.Runtime.UI
                 }
                 else
                 {
-                    Note(Loc.T($"UP TO {_limit} ITEMS. SELECT A CHOSEN ITEM TO REMOVE IT", $"選べるのは{_limit}個までです。選んだアイテムを決定すると外せます"));
+                    Note(Loc.T($"UP TO {_limit} ITEMS", $"選択できるのは{_limit}個までです"));
                     return;
                 }
             }
@@ -500,15 +500,15 @@ namespace Airerage.Runtime.UI
             }
             if (Mode == SelectMode.Pick && RandomPicked)
             {
-                _note.text = Loc.T($"RANDOM: START WITH {_limit} RANDOM ITEMS", $"ランダム: 試合の始めに{_limit}個のランダムなアイテムを持ちます");
+                _note.text = Loc.T($"RANDOM: START WITH {_limit} RANDOM ITEMS", $"ランダム: 開始時に{_limit}個をランダムで所持");
             }
             else if (Mode == SelectMode.Pick)
             {
-                _note.text = Loc.T($"CHOOSE UP TO {_limit} START ITEMS ({_picks.Count} / {_limit})", $"初期アイテムを{_limit}個まで選んでください（{_picks.Count}／{_limit}）");
+                _note.text = Loc.T($"CHOOSE UP TO {_limit} START ITEMS ({_picks.Count} / {_limit})", $"初期アイテムを選択（{_picks.Count}／{_limit}）");
             }
             else
             {
-                _note.text = Loc.T("CHOOSE THE ITEMS THAT APPEAR", "出現させるアイテムを選んでください");
+                _note.text = Loc.T("CHOOSE THE ITEMS THAT APPEAR", "出現するアイテムを選択");
             }
         }
 
@@ -548,8 +548,8 @@ namespace Airerage.Runtime.UI
             if (_popupDescription != null)
             {
                 LineBreakText.Set(_popupDescription, random
-                    ? Loc.T($"Clears your other picks. You start with {_limit} random items (the same picks on every player's screen).",
-                        $"ほかの選択はすべて外れる。試合の始めに、初期アイテム数（{_limit}個）だけランダムなアイテムを持つ（どの人の画面でも同じアイテム）。")
+                    ? Loc.T($"Start with {_limit} random items. Clears your other picks.",
+                        $"開始時に、ランダムなアイテムを{_limit}個所持する。ほかの選択は解除される。")
                     : Presentation.ItemTexts.Description(id));
             }
             // カーソルの札の高さに合わせる（スクロールの中の札は、画面での高さに直す。画面の外にはみ出さない）。

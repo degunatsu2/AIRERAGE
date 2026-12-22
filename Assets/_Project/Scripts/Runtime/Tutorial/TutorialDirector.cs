@@ -666,7 +666,7 @@ namespace Airerage.Runtime.Tutorial
             if (step.Goal == TutorialGoal.Bank && _runner.PlayerState.Coins.Held <= 0)
             {
                 GuidePlate.DrawText(new Rect(rect.x, rect.y - 34f, width, 28f),
-                    Loc.T("You have no coins: grab one first.", "所持コインがない: まずコインを拾おう"), _smallStyle, new Color(1f, 0.86f, 0.3f));
+                    Loc.T("No held coins", "所持コインがありません"), _smallStyle, new Color(1f, 0.86f, 0.3f));
             }
         }
 
@@ -805,7 +805,7 @@ namespace Airerage.Runtime.Tutorial
         {
             const float width = 420f;
             var rect = new Rect(Screen.width - width - 24f, Screen.height - 64f, width, 30f);
-            string text = InputPrompts.Resolve(Loc.T("Hold Tab / SELECT: skip this step", "Tab ／ SELECT 長押し: この手順を飛ばす"));
+            string text = InputPrompts.Resolve(Loc.T("Hold Tab / SELECT: skip", "Tab ／ SELECT 長押し: スキップ"));
             GuidePlate.DrawText(rect, text, _smallStyle, new Color(1f, 1f, 1f, 0.6f));
             if (_skipHeld > 0f)
             {
@@ -848,15 +848,15 @@ namespace Airerage.Runtime.Tutorial
                 WithAlpha(Color.white, appear));
             int seconds = _progress.TotalTicks / SimTime.TicksPerSecond;
             string time = $"{seconds / 60}:{seconds % 60:00}";
-            string skipped = _progress.Skipped > 0 ? Loc.T($"  ·  {_progress.Skipped} skipped", $"　·　飛ばした手順 {_progress.Skipped}") : string.Empty;
+            string skipped = _progress.Skipped > 0 ? Loc.T($"  ·  {_progress.Skipped} skipped", $"　·　スキップ {_progress.Skipped}") : string.Empty;
             GuidePlate.DrawText(new Rect(rect.x, rect.y + 80f, width, 30f), $"TIME {time}{skipped}", _smallStyle,
                 new Color(1f, 1f, 1f, 0.7f * appear));
             string[] lines =
             {
-                Loc.T("Knock rivals off the stage to score a KO (the last one to hit them gets it).",
-                    "相手をステージの外へ吹き飛ばすと撃破（手柄は最後に攻撃した人）。"),
-                Loc.T("A match lasts 3 minutes. Most banked coins wins.", "試合は 3 分。確定したコインがいちばん多い人の勝ち。"),
-                Loc.T("Next: test yourself in VS CPU, or try every move in TRAINING.", "次は VS CPU で腕試し、トレーニングで技を試そう。"),
+                Loc.T("Launch an opponent off the stage for a KO. The last player to hit them gets the credit.",
+                    "相手をステージの外へ吹き飛ばすと撃破。"),
+                Loc.T("A match is 3 minutes. The most banked coins wins.", "試合時間は3分。確定コインが最も多いプレイヤーの勝利。"),
+                Loc.T("Practice against CPUs in VS CPU, or test moves in TRAINING.", "実戦は VS CPU、技の確認は TRAINING で。"),
             };
             for (int i = 0; i < lines.Length; i++)
             {
@@ -865,7 +865,7 @@ namespace Airerage.Runtime.Tutorial
             }
             GuidePlate.DrawText(new Rect(rect.x, rect.yMax - 76f, width, 34f),
                 InputPrompts.Resolve(Loc.T("Enter / A: back to menu    Tab / SELECT: keep practicing",
-                    "Enter ／ A: メニューへ　　Tab ／ SELECT: このまま練習を続ける")), _smallStyle, WithAlpha(Accent, appear));
+                    "Enter ／ A: メニューへ　　Tab ／ SELECT: 練習を続ける")), _smallStyle, WithAlpha(Accent, appear));
         }
 
         private static Color WithAlpha(Color color, float alpha)

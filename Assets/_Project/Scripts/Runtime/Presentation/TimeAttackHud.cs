@@ -202,12 +202,12 @@ namespace Airerage.Runtime.Presentation
             }
             if (!run.Ranking.IsCompleted)
             {
-                return Loc.T("RANKING ...", "ランキングに送っています……");
+                return Loc.T("RANKING ...", "ランキングに登録中……");
             }
             if (run.Ranking.Status != System.Threading.Tasks.TaskStatus.RanToCompletion)
             {
                 // Load は例外を投げない約束なので、ここに来るのは不具合（理由はログに出る）。
-                return Loc.T("Could not load the ranking", "ランキングを読めませんでした");
+                return Loc.T("Could not load the ranking", "ランキングを取得できませんでした");
             }
             RankingView view = run.Ranking.Result;
             if (!view.Succeeded)
@@ -220,7 +220,7 @@ namespace Airerage.Runtime.Presentation
             }
             gap = view.GapText();
             rank = view.Own.Rank;
-            return Loc.T($"RANKING  #{view.Own.Rank} / {Math.Max(view.Total, view.Own.Rank)}", $"ランキング  {view.Own.Rank} 位 / {Math.Max(view.Total, view.Own.Rank)} 人");
+            return Loc.T($"RANKING  #{view.Own.Rank} / {Math.Max(view.Total, view.Own.Rank)}", $"ランキング  {view.Own.Rank}位 / {Math.Max(view.Total, view.Own.Rank)}人");
         }
 
         private void Play(SoundId id)

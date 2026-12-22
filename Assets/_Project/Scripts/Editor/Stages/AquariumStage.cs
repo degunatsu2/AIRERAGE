@@ -78,8 +78,8 @@ namespace Airerage.Editor.Stages
             {
                 Id = "Aquarium",
                 DisplayName = "AQUARIUM",
-                Description = "Run the giant underwater tunnel, dive into the jellyfish tank, and dodge the sea lion's beach ball among the penguins outside.",
-                DescriptionJa = "巨大な水中トンネルを駆け抜け、クラゲの水槽に潜り、外ではペンギンの間でアシカのビーチボールをかわせ。",
+                Description = "An underwater tunnel, a jellyfish tank and an outdoor area with penguins and a sea lion.",
+                DescriptionJa = "中央の水中トンネル、クラゲの水槽、ペンギンとアシカのいる屋外エリア。",
                 Color = new Color(0.3f, 0.75f, 1f),
                 Terrain = new[]
                 {

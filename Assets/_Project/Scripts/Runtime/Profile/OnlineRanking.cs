@@ -131,14 +131,14 @@ namespace Airerage.Runtime.Profile
                     case RankingProblem.None:
                         return string.Empty;
                     case RankingProblem.NoBoard:
-                        return Loc.T("This ranking is not open yet", "このランキングはまだ準備中です");
+                        return Loc.T("This ranking is not open yet", "このランキングは準備中です");
                     case RankingProblem.Offline:
-                        return Loc.T("Could not reach the ranking server", "ランキングのサーバーにつながりませんでした");
+                        return Loc.T("Could not connect to the server", "サーバーに接続できませんでした");
                     case RankingProblem.Busy:
                         int seconds = Mathf.Max(1, Mathf.CeilToInt(RetryAfter));
-                        return Loc.T($"Too many requests. Try again in {seconds} s", $"続けて読みすぎました。{seconds} 秒後にもう一度");
+                        return Loc.T($"Too many requests. Try again in {seconds} s", $"アクセスが集中しています。{seconds}秒後にもう一度お試しください");
                     default:
-                        return Loc.T("Could not load the ranking", "ランキングを読めませんでした");
+                        return Loc.T("Could not load the ranking", "ランキングを取得できませんでした");
                 }
             }
         }
@@ -155,10 +155,10 @@ namespace Airerage.Runtime.Profile
                 int ticks = Mathf.Max(1, Own.Score - Above.Score);
                 // 切り上げ（「あと 0.01 秒」で届かない、がないように）。
                 string gap = (Mathf.Ceil(ticks * 100f / 60f) / 100f).ToString("0.00", CultureInfo.InvariantCulture);
-                return Loc.T($"{gap} s to #{Above.Rank}", $"{Above.Rank} 位まであと {gap} 秒");
+                return Loc.T($"{gap} s to #{Above.Rank}", $"{Above.Rank}位まであと{gap}秒");
             }
             int points = Mathf.Max(1, Above.Score - Own.Score);
-            return Loc.T($"{points} RP to #{Above.Rank}", $"{Above.Rank} 位まであと {points} RP");
+            return Loc.T($"{points} RP to #{Above.Rank}", $"{Above.Rank}位まであと{points} RP");
         }
     }
 

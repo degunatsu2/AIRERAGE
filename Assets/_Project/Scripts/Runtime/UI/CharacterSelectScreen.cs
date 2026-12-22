@@ -337,7 +337,7 @@ namespace Airerage.Runtime.UI
             {
                 teams++;
             }
-            return teams >= 2 ? null : Loc.T("MAKE AT LEAST 2 TEAMS", "2 つ以上のチームに分かれてください");
+            return teams >= 2 ? null : Loc.T("MAKE AT LEAST 2 TEAMS", "チームを2つ以上に分けてください");
         }
 
         // ローカル対戦の試合に出る人（参加した人の順、その後に CPU。CPU のキャラクターはランダム、強さは CPU LEVEL の画面の値）。
@@ -1874,7 +1874,7 @@ namespace Airerage.Runtime.UI
             if (index == RandomIndex)
             {
                 _detailName.text = "RANDOM";
-                _detailTags.text = _language == GameLanguage.Japanese ? "決めたときに、ランダムなキャラクターになる"
+                _detailTags.text = _language == GameLanguage.Japanese ? "キャラクターをランダムに決定"
                     : "Becomes a random character when you decide.";
                 if (_detailLogo != null)
                 {
@@ -2046,7 +2046,7 @@ namespace Airerage.Runtime.UI
                 return (ja ? "必要ゲージ " : "GAUGE ") + GaugeText(combat.SuperGaugeCost);
             }
             string seconds = SecondsText(combat.CooldownTicksOf(slot));
-            string text = ja ? $"クールタイム {seconds} 秒" : $"COOLDOWN {seconds}s";
+            string text = ja ? $"クールタイム {seconds}秒" : $"COOLDOWN {seconds}s";
             if (!string.IsNullOrEmpty(cooldownNote))
             {
                 text += ja ? $"（{cooldownNote}）" : $" ({cooldownNote})";

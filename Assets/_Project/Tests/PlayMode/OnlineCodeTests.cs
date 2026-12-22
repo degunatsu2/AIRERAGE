@@ -70,7 +70,7 @@ namespace Airerage.PlayMode.Tests
             Assert.That(connection.Busy, Is.True);
             Assert.That(online.HostOnlineButton.Button.interactable || online.JoinOnlineButton.Button.interactable
                 || online.HostButton.Button.interactable || online.JoinButton.Button.interactable, Is.False, "問い合わせ中にボタンを押せる");
-            Assert.That(online.ConnectMessage, Does.Contain(Loc.T("online room", "オンラインの部屋")), "問い合わせ中であることを出さない");
+            Assert.That(online.ConnectMessage, Does.Contain(Loc.T("online room", "ルームを作成中")), "問い合わせ中であることを出さない");
 
             // 割り当てができたら待機所へ。参加コードを出し、コピーできる。
             relay.Create.SetResult(new RelayHostAllocation(FakeServer(), "AB12CD"));

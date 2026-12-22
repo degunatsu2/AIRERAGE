@@ -32,17 +32,17 @@ namespace Airerage.Runtime.Presentation
         {
             switch (award)
             {
-                case MatchAward.Mvp: return Loc.T("Most valuable", "いちばん活躍");
-                case MatchAward.KoKing: return Loc.T("Most KOs", "いちばん撃破");
-                case MatchAward.CoinKing: return Loc.T("Most coins earned", "いちばん稼いだ");
-                case MatchAward.BankMaster: return Loc.T("Most coins banked", "いちばん確定");
-                case MatchAward.HeavyHitter: return Loc.T("Most damage", "いちばん威力");
+                case MatchAward.Mvp: return Loc.T("Most valuable", "最優秀選手");
+                case MatchAward.KoKing: return Loc.T("Most KOs", "最多撃破");
+                case MatchAward.CoinKing: return Loc.T("Most coins earned", "最多獲得コイン");
+                case MatchAward.BankMaster: return Loc.T("Most coins banked", "最多確定コイン");
+                case MatchAward.HeavyHitter: return Loc.T("Most damage", "最多ダメージ");
                 case MatchAward.ComboArtist: return Loc.T("Longest combo", "最長コンボ");
-                case MatchAward.Speedster: return Loc.T("Top speed", "いちばん速い");
-                case MatchAward.WireMaster: return Loc.T("Most wire hooks", "ワイヤーの達人");
-                case MatchAward.IronWall: return Loc.T("Most just guards", "ジャストガード");
-                case MatchAward.Survivor: return Loc.T("Fewest falls", "いちばん落ちない");
-                case MatchAward.Skydiver: return Loc.T("Most falls", "いちばん落ちた");
+                case MatchAward.Speedster: return Loc.T("Top speed", "最高速度");
+                case MatchAward.WireMaster: return Loc.T("Most wire hooks", "最多ワイヤー接続");
+                case MatchAward.IronWall: return Loc.T("Most just guards", "最多ジャストガード");
+                case MatchAward.Survivor: return Loc.T("Fewest falls", "最少被撃破");
+                case MatchAward.Skydiver: return Loc.T("Most falls", "最多被撃破");
                 default: return string.Empty;
             }
         }

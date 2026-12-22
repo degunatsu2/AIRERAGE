@@ -93,20 +93,20 @@ namespace Airerage.Runtime.Presentation
             int n = MissionRules.SpecOf(kind).Amount;
             switch (kind)
             {
-                case MissionKind.GainCoins: return Loc.T($"GAIN {n} COINS", $"コインを {n} 枚 増やせ");
-                case MissionKind.AttachWire: return Loc.T($"ATTACH THE WIRE {n} TIMES", $"ワイヤーを {n} 回 つなげ");
-                case MissionKind.LandHit: return Loc.T("HIT SOMEONE", "だれかに攻撃を当てろ");
-                case MissionKind.Climb: return Loc.T($"CLIMB {n}m", $"{n}m 上へのぼれ");
+                case MissionKind.GainCoins: return Loc.T($"GAIN {n} COINS", $"コインを{n}枚獲得しろ");
+                case MissionKind.AttachWire: return Loc.T($"ATTACH THE WIRE {n} TIMES", $"ワイヤーを{n}回接続しろ");
+                case MissionKind.LandHit: return Loc.T("LAND A HIT", "攻撃を当てろ");
+                case MissionKind.Climb: return Loc.T($"CLIMB {n}m", $"{n}m 上昇しろ");
                 case MissionKind.TouchBank: return Loc.T("TOUCH THE BANK", "拠点に触れろ");
-                case MissionKind.Travel: return Loc.T($"GET {n}m AWAY", $"スタートから {n}m はなれろ");
-                case MissionKind.Attack: return Loc.T($"ATTACK {n} TIMES", $"攻撃を {n} 回 出せ");
+                case MissionKind.Travel: return Loc.T($"GET {n}m AWAY", $"開始地点から{n}m 離れろ");
+                case MissionKind.Attack: return Loc.T($"ATTACK {n} TIMES", $"攻撃を{n}回出せ");
                 case MissionKind.NoGround: return Loc.T("DON'T TOUCH THE GROUND", "地面に触れるな");
                 case MissionKind.NoHit: return Loc.T("DON'T GET HIT", "攻撃を受けるな");
                 case MissionKind.NoWire: return Loc.T("NO WIRE", "ワイヤー禁止");
                 case MissionKind.KeepMoving: return Loc.T("KEEP MOVING", "止まるな");
-                case MissionKind.EndLeft: return Loc.T("END ON THE LEFT", "左側で終われ");
-                case MissionKind.EndRight: return Loc.T("END ON THE RIGHT", "右側で終われ");
-                case MissionKind.EndAirborne: return Loc.T("END IN THE AIR", "空中で終われ");
+                case MissionKind.EndLeft: return Loc.T("BE ON THE LEFT SIDE", "左側にいろ");
+                case MissionKind.EndRight: return Loc.T("BE ON THE RIGHT SIDE", "右側にいろ");
+                case MissionKind.EndAirborne: return Loc.T("BE IN THE AIR", "空中にいろ");
                 default: return kind.ToString();
             }
         }
@@ -116,9 +116,9 @@ namespace Airerage.Runtime.Presentation
         {
             switch (style)
             {
-                case MissionStyle.Avoid: return Loc.T("UNTIL TIME RUNS OUT", "時間切れまで");
-                case MissionStyle.EndState: return Loc.T("WHEN TIME RUNS OUT", "時間切れの瞬間に");
-                default: return Loc.T("BEFORE TIME RUNS OUT", "時間内に");
+                case MissionStyle.Avoid: return Loc.T("UNTIL TIME RUNS OUT", "制限時間の終了まで");
+                case MissionStyle.EndState: return Loc.T("WHEN TIME RUNS OUT", "制限時間の終了時に");
+                default: return Loc.T("BEFORE TIME RUNS OUT", "制限時間内に");
             }
         }
 
@@ -288,7 +288,7 @@ namespace Airerage.Runtime.Presentation
                 int points = TeamRules.ScoreOf(States(), match.RoundWinner, _rules);
                 _pointTitle = $"{who}  +1 POINT";
                 _pointSub = Loc.T($"ROUND {match.MissionRound}  ·  {points} / {_rules.MissionTargetPoints}",
-                    $"ラウンド {match.MissionRound}  ·  {points} / {_rules.MissionTargetPoints} ポイント");
+                    $"ラウンド {match.MissionRound}  ·  {points} / {_rules.MissionTargetPoints}ポイント");
                 _pointColor = team != 0 ? TeamColors.Of(team) : _feed.ColorOf(match.RoundWinner);
                 _pointAt = Time.time;
                 PointBanners++;
@@ -302,7 +302,7 @@ namespace Airerage.Runtime.Presentation
             _outThisTime.Clear();
             if (match.MissionAllFailed)
             {
-                return Loc.T("ALL FAILED — NOBODY IS OUT", "全員失敗 —— 脱落なし");
+                return Loc.T("ALL FAILED. NO ONE IS OUT", "全員失敗。脱落なし");
             }
             int count = _feed.CharacterCount;
             for (int i = 0; i < count; i++)
@@ -316,7 +316,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (_outThisTime.Count == 0)
             {
-                return Loc.T("ALL CLEAR!", "全員クリア！");
+                return Loc.T("ALL CLEAR!", "全員達成！");
             }
             var names = new List<string>();
             foreach (int index in _outThisTime)
@@ -439,7 +439,7 @@ namespace Airerage.Runtime.Presentation
             GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
 
             string sub = Loc.T($"ROUND {match.MissionRound}  ·  MISSION {match.MissionInRound + 1}  ·  FIRST TO {_rules.MissionTargetPoints}",
-                $"ラウンド {match.MissionRound}  ·  {match.MissionInRound + 1} 問目  ·  {_rules.MissionTargetPoints} ポイント先取");
+                $"ラウンド {match.MissionRound}  ·  ミッション {match.MissionInRound + 1}  ·  {_rules.MissionTargetPoints}ポイント先取");
             if (judged)
             {
                 Color line = match.MissionAllFailed ? AvoidColor : JudgementText.StartsWith("OUT") ? FailColor : ClearColor;
@@ -588,7 +588,7 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             GuidePlate.DrawText(new Rect(0f, Screen.height - 120f, Screen.width, 30f),
-                Loc.T("OUT — WATCHING UNTIL THE NEXT ROUND", "脱落 —— 次のラウンドまで観戦"), _feedbackSubStyle, new Color(1f, 1f, 1f, 0.8f));
+                Loc.T("OUT UNTIL THE NEXT ROUND", "脱落中。次のラウンドで復活"), _feedbackSubStyle, new Color(1f, 1f, 1f, 0.8f));
         }
 
         private void EnsureStyles()

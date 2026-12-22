@@ -25,7 +25,7 @@ namespace Airerage.Runtime.DebugTools
         private const float BottomMargin = 30f;
 
         /// <summary>表示する項目の名前（上から）。</summary>
-        public static readonly string[] Labels = { "ダメージ", "吹っ飛ばし力", "速度", "発生", "持続", "後隙" };
+        public static readonly string[] Labels = { "ダメージ", "吹き飛ばし力", "速度", "発生", "持続", "後隙" };
 
         [SerializeField] private SimulationRunner _runner;
 

@@ -550,7 +550,7 @@ namespace Airerage.Runtime.Presentation
             y += groupGap;
             Fill(R(left - 8f, y, width + 16f, 2f), new Color(1f, 1f, 1f, 0.25f));
             Label(R(left + 12f, y, 170f, awardRow), "AWARD", 20, FontStyle.Bold, TextAnchor.MiddleLeft, Gold);
-            Label(R(left + 184f, y, label - 184f, awardRow), Loc.T("Earned awards", "取った称号"), 15, FontStyle.Normal, TextAnchor.MiddleLeft,
+            Label(R(left + 184f, y, label - 184f, awardRow), Loc.T("Earned awards", "獲得した称号"), 15, FontStyle.Normal, TextAnchor.MiddleLeft,
                 new Color(0.7f, 0.76f, 0.86f), Loc.Japanese);
             for (int c = 0; c < count; c++)
             {

@@ -15,8 +15,8 @@ MonoBehaviour:
   _displayName: AUTUMN WOODS
   _nameJa: "\u79CB\u306E\u68EE"
   _sceneName: Stage_Forest
-  _description: Climb the great hollow tree, ride the ropeway over the river, and
-    watch out for the forest animals.
-  _descriptionJa: "\u304F\u308A\u306C\u304B\u308C\u305F\u5DE8\u5927\u306A\u6728\u3092\u767B\u308A\u3001\u5DDD\u306E\u4E0A\u306E\u30ED\u30FC\u30D7\u30A6\u30A7\u30A4\u306B\u4E57\u308C\u3002\u68EE\u306E\u52D5\u7269\u305F\u3061\u306B\u6C17\u3092\u3064\u3051\u3066\u3002"
+  _description: A hollow giant tree and a ropeway over the river. Otters, deer and
+    herons appear.
+  _descriptionJa: "\u4E2D\u304C\u7A7A\u6D1E\u306E\u5927\u6728\u3068\u3001\u5DDD\u3092\u6E21\u308B\u30ED\u30FC\u30D7\u30A6\u30A7\u30A4\u3002\u30AB\u30EF\u30A6\u30BD\u3001\u9E7F\u3001\u30A2\u30AA\u30B5\u30AE\u304C\u73FE\u308C\u308B\u3002"
   _color: {r: 0.95, g: 0.5, b: 0.18, a: 1}
   _music: {fileID: 0}

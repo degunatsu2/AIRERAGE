@@ -304,7 +304,7 @@ namespace Airerage.Runtime.Presentation
                     if (Time.time - _overtimeAt < _bannerSeconds)
                     {
                         CenterText = "OVERTIME";
-                        _centerSub = Loc.T("REACH THE BANK TO WIN", "拠点にたどり着いた人の勝ち");
+                        _centerSub = Loc.T("REACH THE BANK TO WIN", "先に拠点へ着いたプレイヤーの勝利");
                         _centerColor = new Color(1f, 0.6f, 0.15f);
                         _centerProgress = (Time.time - _overtimeAt) / _bannerSeconds;
                     }
@@ -343,7 +343,7 @@ namespace Airerage.Runtime.Presentation
                         CenterText = match.Winner < 0 ? "FINISH!"
                             : winnerTeam != 0 ? $"{TeamColors.NameOf(winnerTeam)} WINS!" : $"{_feed.LabelOf(match.Winner)} WINS!";
                         _centerSub = rules.IsMissions
-                            ? (match.Winner >= 0 ? Loc.T($"FIRST TO {rules.MissionTargetPoints} POINTS", $"{rules.MissionTargetPoints} ポイント先取") : "TIME UP")
+                            ? (match.Winner >= 0 ? Loc.T($"FIRST TO {rules.MissionTargetPoints} POINTS", $"{rules.MissionTargetPoints}ポイント先取") : "TIME UP")
                             : match.Winner >= 0 ? Loc.T("REACHED THE BANK IN OVERTIME", "アディショナルタイムに拠点へ到達") : "TIME UP";
                         _centerColor = match.Winner >= 0 ? _feed.ColorOf(match.Winner) : new Color(1f, 0.85f, 0.3f);
                         _centerProgress = (Time.time - _finishAt) / _finishSeconds;

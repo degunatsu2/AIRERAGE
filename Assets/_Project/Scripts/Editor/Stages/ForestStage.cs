@@ -119,8 +119,8 @@ namespace Airerage.Editor.Stages
             {
                 Id = "Forest",
                 DisplayName = "AUTUMN WOODS",
-                Description = "Climb the great hollow tree, ride the ropeway over the river, and watch out for the forest animals.",
-                DescriptionJa = "くりぬかれた巨大な木を登り、川の上のロープウェイに乗れ。森の動物たちに気をつけて。",
+                Description = "A hollow giant tree and a ropeway over the river. Otters, deer and herons appear.",
+                DescriptionJa = "中が空洞の大木と、川を渡るロープウェイ。カワウソ、鹿、アオサギが現れる。",
                 Color = new Color(0.95f, 0.5f, 0.18f),
                 Terrain = terrain.ToArray(),
                 Anchors = new[]

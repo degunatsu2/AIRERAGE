@@ -117,8 +117,8 @@ namespace Airerage.Editor.Stages
             {
                 Id = "Yashiki",
                 DisplayName = "KARAKURI HOUSE",
-                Description = "A daimyo's mansion at dusk: test your strikes on the wooden dummies, cross the arched bridge over the koi pond, and run the limestone cave beneath the cliffs.",
-                DescriptionJa = "夕暮れの大名屋敷。訓練場の木人、鯉の跳ねる池の太鼓橋、崖の下から池をくぐって抜ける鍾乳洞。",
+                Description = "A daimyo's mansion with wooden dummies, a koi pond and a limestone cave running beneath it.",
+                DescriptionJa = "夕暮れの大名屋敷。木人の訓練場、鯉のいる池、地下を左右に抜ける鍾乳洞がある。",
                 Color = new Color(0.85f, 0.35f, 0.3f),
                 Terrain = terrain.ToArray(),
                 Anchors = new[]

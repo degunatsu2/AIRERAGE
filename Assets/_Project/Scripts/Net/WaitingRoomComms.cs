@@ -378,7 +378,7 @@ namespace Airerage.Net
                     _text.fontSize = 18;
                     string state = CommsSettings.ShowOthers ? "ON" : "OFF";
                     GuidePlate.DrawText(new Rect(rect.x + 12f, rect.y, rect.width - 24f, rect.height),
-                        Loc.T($"SHOW OTHERS' CHAT & EMOTES: {state}", $"ほかの人のチャット・エモート・ピン: {state}"), _text, new Color(0.78f, 0.82f, 0.9f));
+                        Loc.T($"SHOW OTHERS' CHAT & EMOTES: {state}", $"ほかのプレイヤーのチャット・エモート・ピン: {state}"), _text, new Color(0.78f, 0.82f, 0.9f));
                     if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                     {
                         _row = row;
@@ -401,7 +401,7 @@ namespace Airerage.Net
             }
             _small.fontSize = 15;
             GuidePlate.DrawText(new Rect(area.x + 18f, area.yMax - 34f, area.width - 36f, 26f),
-                Loc.T("ENTER / A: SEND   ESC / B: CLOSE", "Enter ／ A: 送る   Esc ／ B: 閉じる"), _small, new Color(0.7f, 0.74f, 0.82f));
+                Loc.T("ENTER / A: SEND   ESC / B: CLOSE", "Enter ／ A: 送信   Esc ／ B: 閉じる"), _small, new Color(0.7f, 0.74f, 0.82f));
         }
 
         private void DrawEmoteRow(Rect rect, OnlineSession session, bool selected)

@@ -34,7 +34,7 @@ namespace Airerage.Net
                 float left = OnlineSession.JoinNotice.Seconds - notice.Age;
                 Color color = Yellow;
                 color.a = Mathf.Clamp01(left);
-                string text = Loc.T($"{notice.Name} JOIN", $"{notice.Name}が入室しました");
+                string text = Loc.T($"{notice.Name} JOINED", $"{notice.Name}が入室しました");
                 GuidePlate.DrawText(new Rect(18f, y - 22f, 600f, 24f), text, _style, color);
                 y -= 24f;
             }

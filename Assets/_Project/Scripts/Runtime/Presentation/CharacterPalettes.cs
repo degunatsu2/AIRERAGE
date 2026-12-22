@@ -73,9 +73,9 @@ namespace Airerage.Runtime.Presentation
 
         public static readonly CharacterPalette[] All =
         {
-            new CharacterPalette("DEFAULT", "いつもの色", false, 0f, 1f, 0f, 1f, 0f, 1f, 0f, 0f, 0f),
+            new CharacterPalette("DEFAULT", "基本カラー", false, 0f, 1f, 0f, 1f, 0f, 1f, 0f, 0f, 0f),
             // 対の色: 色相を反対へ回し、白と黒を入れ替える（同じキャラクター同士でいちばん見分けやすい）。
-            new CharacterPalette("RIVAL", "対の色", false, 0.5f, 1f, 0f, 1f, 0f, -0.8f, 0.92f, 0f, 0f),
+            new CharacterPalette("RIVAL", "反転カラー", false, 0.5f, 1f, 0f, 1f, 0f, -0.8f, 0.92f, 0f, 0f),
             new CharacterPalette("MIDNIGHT", "真夜中", true, 0.63f, 0.85f, 0f, 0.55f, 0f, 0.45f, 0.04f, 0.63f, 0.35f),
             new CharacterPalette("SAKURA", "桜", true, 0.94f, 0.5f, 0.05f, 0.45f, 0.55f, 0.22f, 0.75f, 0.95f, 0.12f),
             new CharacterPalette("JADE", "翡翠", true, 0.44f, 1.05f, 0f, 0.92f, 0f, 1f, 0f, 0.44f, 0.08f),

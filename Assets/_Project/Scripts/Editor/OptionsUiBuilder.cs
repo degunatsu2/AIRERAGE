@@ -183,17 +183,17 @@ namespace Airerage.Editor
                 new Vector2(Left, -235f - AccessLabels.Length * GeneralStep - 8f), new Vector2(Width, RowHeight));
             // 項目の意味（白い背景の上の小さな説明。墨色）。
             Text accessNote = MenuUiBuilder.CreateText(accessPage, "AccessNote",
-                "COLOR VISION swaps player and team colors for easier telling apart. SCREEN SHAKE and FLASH lower shaking and bright flashes. "
-                + "HUD SIZE enlarges the match display. BUTTON PROMPTS follows the device you last used (AUTO). MINIMAP shows the whole stage at the top left.",
+                "COLOR VISION: high-contrast player and team colors. SCREEN SHAKE / FLASH: strength of the effects. "
+                + "HUD SIZE: size of the match display. BUTTON PROMPTS: AUTO follows the device in use. MINIMAP: map at the top left.",
                 20, FontStyle.Normal, TextAnchor.UpperLeft, anchor, new Vector2(Left + 10f, -235f - (AccessLabels.Length + 1) * GeneralStep - 4f),
                 new Vector2(Width - 20f, 96f), MenuUiBuilder.InkSoft, false);
             accessNote.horizontalOverflow = HorizontalWrapMode.Wrap;
             // 句読点を行の頭に置かずに折り返す（LineBreakText。日本語の文）。
             accessNote.gameObject.AddComponent<LineBreakText>();
             MenuUiBuilder.Localize(accessNote,
-                "COLOR VISION は人とチームの色を見分けやすい色に入れ替えます。SCREEN SHAKE と FLASH は画面の揺れと強い光を弱めます。"
-                + "HUD SIZE は試合中の表示を大きくします。BUTTON PROMPTS の AUTO は、最後に触った機器のボタンで操作の説明を出します。"
-                + "MINIMAP は左上にステージ全体の地図を出します。");
+                "COLOR VISION: プレイヤーとチームを見分けやすい配色にする。SCREEN SHAKE ／ FLASH: 画面の揺れと光の強さ。"
+                + "HUD SIZE: 試合中の表示の大きさ。BUTTON PROMPTS: AUTO は使用中の機器に合わせる。"
+                + "MINIMAP: 画面左上の地図の表示。");
             accessPage.gameObject.SetActive(false);
 
             MenuOption back = MenuUiBuilder.CreateMenuItem(panel, "Back", "BACK", anchor, new Vector2(Left, -820f), new Vector2(Width, RowHeight));

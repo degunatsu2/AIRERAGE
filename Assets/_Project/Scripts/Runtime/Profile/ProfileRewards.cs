@@ -169,7 +169,7 @@ namespace Airerage.Runtime.Profile
                 return japanese ? $"称号「{title}」" : $"TITLE \"{title}\"";
             }
             string pattern = CardCatalog.PatternText(CardCatalog.Pattern(reward), japanese);
-            return japanese ? $"札の模様「{pattern}」" : $"CARD PATTERN \"{pattern}\"";
+            return japanese ? $"カード背景「{pattern}」" : $"CARD BACKGROUND \"{pattern}\"";
         }
 
         /// <summary>熟練度の称号の鍵（title.mastery.キャラクター.段）を読む（違う形なら false）。</summary>
@@ -201,7 +201,7 @@ namespace Airerage.Runtime.Profile
         {
             if (string.IsNullOrEmpty(key) || key == CardCatalog.PlainPattern)
             {
-                return japanese ? "いつでも使えます。" : "Always available.";
+                return japanese ? "初期から使用可能" : "Available from the start";
             }
             foreach (AchievementDef def in Achievements.All)
             {
@@ -212,8 +212,8 @@ namespace Airerage.Runtime.Profile
             }
             if (ShopCatalog.TryPrice(key, out _, out int price))
             {
-                return japanese ? $"ショップで {price:N0} P と交換できます（NETWORK → MISSIONS & SHOP）。"
-                    : $"Buy it in the shop for {price:N0} P (NETWORK → MISSIONS & SHOP).";
+                return japanese ? $"ショップで交換（{price:N0} P）"
+                    : $"Shop ({price:N0} P)";
             }
             string character = null;
             int level = 0;
@@ -230,9 +230,9 @@ namespace Airerage.Runtime.Profile
             if (character != null)
             {
                 string name = characterName != null ? characterName(character) : character;
-                return japanese ? $"{name} の熟練度を Lv{level} にする。" : $"Reach mastery level {level} with {name}.";
+                return japanese ? $"{name} の熟練度を Lv{level} にする" : $"Reach mastery level {level} with {name}";
             }
-            return japanese ? "手に入れ方は今後追加します。" : "Coming later.";
+            return japanese ? "現在は入手できません" : "Not available yet";
         }
 
         // 熟練度の報酬: レベル 2 で模様、5・10・15・20 で称号。

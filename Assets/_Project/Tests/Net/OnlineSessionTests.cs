@@ -841,8 +841,8 @@ namespace Airerage.Net.Tests
             Assert.That(stays.World.Checksum(), Is.EqualTo(host.World.Checksum()), "残りの人の状態がそろわない");
             Assert.That(host.Desyncs, Is.Empty);
             Assert.That(host.World.GetState(leaver).Combat.HasLeft, Is.True, "抜けた人のキャラクターが外れていない");
-            Assert.That(host.Status, Does.Contain("left").Or.Contain("抜けました"));
-            Assert.That(stays.Status, Does.Contain("left").Or.Contain("抜けました"));
+            Assert.That(host.Status, Does.Contain("left").Or.Contain("退出しました"));
+            Assert.That(stays.Status, Does.Contain("left").Or.Contain("退出しました"));
         }
 
         [Test]
@@ -886,7 +886,7 @@ namespace Airerage.Net.Tests
             leaves.Dispose();
             _sessions.Remove(leaves);
             PumpUntil(() => host.State == OnlineSession.SessionState.Ended);
-            Assert.That(host.Status, Does.Contain("disconnected").Or.Contain("接続が切れました"));
+            Assert.That(host.Status, Does.Contain("disconnected").Or.Contain("切断しました"));
         }
 
         [Test]

@@ -49,7 +49,7 @@ namespace Airerage.Runtime.UI
         public const int CardTab = 4;
 
         public const string HintEnglish = "↑↓: select     Enter / A: equip (CARD)     ← → / LB RB: tab     Esc / B: back";
-        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 装備（CARD）　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 設定（CARD）　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
 
         // 札の見本に出す名前（OnlineConnection.PlayerNameKey と同じ。Runtime から Net を参照しないので文字で）。
         private const string PlayerNameKey = "Airerage.PlayerName";
@@ -516,7 +516,7 @@ namespace Airerage.Runtime.UI
                     row.SetLabel(CardItemName(item, Loc.Japanese));
                     if (Equipped(item))
                     {
-                        row.SetSub("EQUIPPED", "装備中");
+                        row.SetSub("EQUIPPED", "設定中");
                     }
                     else if (owned)
                     {
@@ -639,8 +639,8 @@ namespace Airerage.Runtime.UI
             if (index < 0)
             {
                 ShowHeading("PROFILE", MenuAccents.Network);
-                _description?.Show(Loc.T("No matches yet. Matches that reach the results screen are counted here (training and time attack are not).",
-                    "まだ試合がありません。結果の画面まで進んだ試合が、ここに数えられます（トレーニングとタイムアタックは数えません）。"), MenuAccents.Network);
+                _description?.Show(Loc.T("No matches yet. Training and Time Attack are not counted.",
+                    "試合の記録がありません。トレーニングとタイムアタックは対象外です。"), MenuAccents.Network);
                 HideBars();
                 return;
             }
@@ -666,7 +666,7 @@ namespace Airerage.Runtime.UI
                     _description?.Show(AchievementText(def, unlocked), accent);
                     float ratio = unlocked ? 1f : Achievements.Ratio(def, _profile, _tutorialDone);
                     string value = unlocked ? Loc.T("DONE", "達成") : Achievements.ProgressText(def, Achievements.Progress(def, _profile, _tutorialDone));
-                    ShowBars(Loc.T("PROGRESS", "進み具合"), new[] { Loc.Japanese ? def.NameJa : def.NameEn }, new[] { accent }, new[] { ratio },
+                    ShowBars(Loc.T("PROGRESS", "進行度"), new[] { Loc.Japanese ? def.NameJa : def.NameEn }, new[] { accent }, new[] { ratio },
                         new[] { value });
                     // 見た実績は NEW を外す（並びは次に開くまで変えない）。
                     if (_profile.MarkSeen(def.Key))
@@ -729,7 +729,7 @@ namespace Airerage.Runtime.UI
         {
             if (totals.Matches == 0)
             {
-                return Loc.T("No matches yet.", "まだ試合がありません。");
+                return Loc.T("No matches yet.", "試合の記録がありません。");
             }
             var text = new StringBuilder();
             AppendTotals(text, totals);
@@ -749,18 +749,18 @@ namespace Airerage.Runtime.UI
         private static void AppendTotals(StringBuilder text, CareerTotals totals)
         {
             text.Append(Loc.T($"MATCHES {totals.Matches}   WINS {totals.Wins}   WIN RATE {Percent(totals.WinRate)}",
-                $"試合 {totals.Matches}   勝ち {totals.Wins}   勝率 {Percent(totals.WinRate)}"));
+                $"試合 {totals.Matches}   勝利 {totals.Wins}   勝率 {Percent(totals.WinRate)}"));
             text.Append('\n').Append(Loc.T($"KO {totals.Knockouts}   FALLS {totals.Falls}   KO/FALL {Ratio(totals.Knockouts, totals.Falls)}",
-                $"撃破 {totals.Knockouts}   撃破された {totals.Falls}   撃破/撃破された {Ratio(totals.Knockouts, totals.Falls)}"));
+                $"撃破 {totals.Knockouts}   被撃破 {totals.Falls}   撃破率 {Ratio(totals.Knockouts, totals.Falls)}"));
             text.Append('\n').Append(Loc.T($"DAMAGE {totals.Damage} ({PerMatch(totals.Damage, totals.Matches)}/match)   HITS {totals.Hits}",
-                $"与えた威力 {totals.Damage}（1試合 {PerMatch(totals.Damage, totals.Matches)}）   当てた数 {totals.Hits}"));
+                $"与ダメージ {totals.Damage}（1試合平均 {PerMatch(totals.Damage, totals.Matches)}）   ヒット数 {totals.Hits}"));
             text.Append('\n').Append(Loc.T($"COINS EARNED {totals.CoinsEarned}   BANKED {totals.CoinsBanked}",
-                $"得たコイン {totals.CoinsEarned}   確定 {totals.CoinsBanked}"));
+                $"獲得コイン {totals.CoinsEarned}   確定コイン {totals.CoinsBanked}"));
             text.Append('\n').Append(Loc.T($"WIRES {totals.Wires}   GUARDS {totals.Guards}   PLAY TIME {PlayTime(totals.PlayTicks)}",
-                $"ワイヤー {totals.Wires}   ガード {totals.Guards}   遊んだ時間 {PlayTime(totals.PlayTicks)}"));
+                $"ワイヤー {totals.Wires}   ガード {totals.Guards}   プレイ時間 {PlayTime(totals.PlayTicks)}"));
             text.Append('\n').Append(Loc.T(
                 $"BEST  COMBO {totals.BestCombo}   SPEED {Speed(totals.TopSpeedCm)}   KO {totals.MostKnockouts}   DAMAGE {totals.MostDamage}   BANK {totals.MostBanked}",
-                $"自己最高  コンボ {totals.BestCombo}   速さ {Speed(totals.TopSpeedCm)}   撃破 {totals.MostKnockouts}   威力 {totals.MostDamage}   確定 {totals.MostBanked}"));
+                $"自己最高  コンボ {totals.BestCombo}   速度 {Speed(totals.TopSpeedCm)}   撃破 {totals.MostKnockouts}   ダメージ {totals.MostDamage}   確定 {totals.MostBanked}"));
         }
 
         // 称号を得た回数（多い順。0 回は出さない）。
@@ -796,7 +796,7 @@ namespace Airerage.Runtime.UI
         {
             if (career == null || career.Totals.Matches == 0)
             {
-                return Loc.T("Not played yet.", "まだ使っていません。");
+                return Loc.T("Not played yet.", "使用した記録がありません。");
             }
             var text = new StringBuilder();
             AppendMastery(text, character, career);
@@ -820,7 +820,7 @@ namespace Airerage.Runtime.UI
                     ? Mastery.PatternKey(epithet.Character)
                     : Mastery.TitleKey(epithet.Character, Array.IndexOf(Mastery.TitleLevels, next) + 1);
                 text.Append(Loc.T($"   NEXT LV {next}: {ProfileRewards.RewardText(reward, false)}",
-                    $"   次の Lv{next}: {ProfileRewards.RewardText(reward, true)}"));
+                    $"   Lv{next}の報酬: {ProfileRewards.RewardText(reward, true)}"));
             }
         }
 
@@ -870,16 +870,16 @@ namespace Airerage.Runtime.UI
             text.Append(CardItemName(item, japanese)).Append('\n');
             if (Equipped(item))
             {
-                text.Append(Loc.T("Equipped. Shown on your card in network matches and on the 1P card in local matches.",
-                    "装備しています。ネットワーク対戦の札と、ローカルの試合の 1P の札に出ます。"));
+                text.Append(Loc.T("EQUIPPED",
+                    "設定中"));
             }
             else if (Owned(item))
             {
-                text.Append(Loc.T("Press Enter / A to equip.", "Enter ／ A で装備します。"));
+                text.Append(Loc.T("OWNED", "所持"));
             }
             else
             {
-                text.Append(Loc.T("LOCKED  ", "未入手  ")).Append(ProfileRewards.SourceText(item.Key, japanese, CharacterName));
+                text.Append(Loc.T("HOW TO GET  ", "入手方法  ")).Append(ProfileRewards.SourceText(item.Key, japanese, CharacterName));
             }
             return text.ToString();
         }
@@ -948,9 +948,9 @@ namespace Airerage.Runtime.UI
             }
             text.Append('\n').Append(CharacterName(match.Character));
             text.Append('\n').Append(Loc.T($"KO {match.Knockouts}   FALLS {match.Falls}   DAMAGE {match.Damage}   COMBO {match.MaxCombo}",
-                $"撃破 {match.Knockouts}   撃破された {match.Falls}   威力 {match.Damage}   コンボ {match.MaxCombo}"));
+                $"撃破 {match.Knockouts}   被撃破 {match.Falls}   与ダメージ {match.Damage}   コンボ {match.MaxCombo}"));
             text.Append('\n').Append(Loc.T($"COINS EARNED {match.CoinsEarned}   BANKED {match.CoinsBanked}   SPEED {Speed(match.TopSpeedCm)}",
-                $"得たコイン {match.CoinsEarned}   確定 {match.CoinsBanked}   速さ {Speed(match.TopSpeedCm)}"));
+                $"獲得コイン {match.CoinsEarned}   確定コイン {match.CoinsBanked}   最高速度 {Speed(match.TopSpeedCm)}"));
             if (match.Awards != null && match.Awards.Length > 0)
             {
                 text.Append('\n');

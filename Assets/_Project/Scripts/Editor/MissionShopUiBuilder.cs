@@ -105,7 +105,7 @@ namespace Airerage.Editor
             colorsPlate.raycastTarget = false;
             Text colorsCaption = MenuUiBuilder.CreateText(colors, "Caption", "OUTFIT COLORS", 20, FontStyle.BoldAndItalic, TextAnchor.LowerLeft,
                 new Vector2(0f, 1f), new Vector2(24f, 34f), new Vector2(400f, 30f), Color.white);
-            MenuUiBuilder.Localize(colorsCaption, "衣装の色");
+            MenuUiBuilder.Localize(colorsCaption, "衣装カラー");
             PaletteSwatch before = CreatePaletteSwatch(colors, "Before", new Vector2(0f, 1f), new Vector2(70f, -30f), 22);
             PaletteSwatch after = CreatePaletteSwatch(colors, "After", new Vector2(0f, 1f), new Vector2(54f, -104f), 22);
             colors.gameObject.SetActive(false);

@@ -54,8 +54,8 @@ namespace Airerage.Editor.Stages
                 Id = "SnowSea",
                 Music = "SnowSea",
                 DisplayName = "FROST COAST",
-                Description = "Slippery ice floes on a freezing sea. Ski-jump off the ridge, ride the waves, hide from the blizzard.",
-                DescriptionJa = "凍てつく海に浮かぶ、滑りやすい氷。尾根からスキージャンプ、波に乗り、吹雪から身を隠せ。",
+                Description = "Slippery ice on a freezing sea. You sink after a few seconds in the water, and blizzards freeze you.",
+                DescriptionJa = "滑る氷と冷たい海。海には数秒しか浮けず、吹雪を浴びると凍結する。",
                 Color = new Color(0.6f, 0.9f, 1f),
                 Terrain = new[]
                 {

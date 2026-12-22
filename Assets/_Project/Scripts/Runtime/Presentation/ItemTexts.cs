@@ -111,7 +111,7 @@ namespace Airerage.Runtime.Presentation
                 return Loc.T("PASSIVE", "パッシブ");
             }
             int seconds = new ItemTuning().CooldownOf(id) / 60;
-            return Loc.T($"ACTIVE  CT {seconds}s", $"アクティブ・CT{seconds}秒");
+            return Loc.T($"ACTIVE  CT {seconds}s", $"アクティブ　CT {seconds}秒");
         }
 
         /// <summary>アイテム id の効果の説明（なしは空）。</summary>
@@ -120,116 +120,116 @@ namespace Airerage.Runtime.Presentation
             switch (id)
             {
                 case ItemId.QuickBooster:
-                    return Loc.T("Q cooldown -20%.", "Qのクールタイムが20%減る。");
+                    return Loc.T("Q cooldown -20%", "Q のクールタイム -20%");
                 case ItemId.EnergyBooster:
-                    return Loc.T("E cooldown -20%.", "Eのクールタイムが20%減る。");
+                    return Loc.T("E cooldown -20%", "E のクールタイム -20%");
                 case ItemId.UltimateBooster:
-                    return Loc.T("R gauge cost -20%.", "Rのゲージの消費量が20%減る。");
+                    return Loc.T("R gauge cost -20%", "R の消費ゲージ -20%");
                 case ItemId.QuickBoosterEx:
-                    return Loc.T("Q cooldown -40%, but E cooldown +20%.", "Qのクールタイムが40%減るが、Eのクールタイムが20%増える。");
+                    return Loc.T("Q cooldown -40%, E cooldown +20%", "Q のクールタイム -40%、E のクールタイム +20%");
                 case ItemId.EnergyBoosterEx:
-                    return Loc.T("E cooldown -40%, but Q cooldown +20%.", "Eのクールタイムが40%減るが、Qのクールタイムが20%増える。");
+                    return Loc.T("E cooldown -40%, Q cooldown +20%", "E のクールタイム -40%、Q のクールタイム +20%");
                 case ItemId.UltimateBoosterEx:
                     return Loc.T("R gauge cost -40%, but Q and E cooldowns +10% each.",
-                        "Rのゲージの消費量が40%減るが、QとEのクールタイムが10%ずつ増える。");
+                        "R の消費ゲージ -40%、Q と E のクールタイム +10%");
                 case ItemId.PhotonShield:
-                    return Loc.T("Guard cooldown -20%.", "ガードのクールタイムが20%減る。");
+                    return Loc.T("Guard cooldown -20%", "ガードのクールタイム -20%");
                 case ItemId.MagazineMagazine:
-                    return Loc.T("Projectile skills and items get +1 stack.", "投射物の技とアイテムのスタック数が1増える。");
+                    return Loc.T("Projectile skills and items: +1 stack", "投射物の技とアイテムのスタック数 +1");
                 case ItemId.GreenBanana:
-                    return Loc.T("Placed objects of skills and items are 1.5x larger.", "設置物の技とアイテムの見た目と判定が1.5倍になる。");
+                    return Loc.T("Placed skills and items: size x1.5", "設置物の技とアイテムの大きさ 1.5倍");
                 case ItemId.DiamondDumbbell:
-                    return Loc.T("Direct-hit skills and items deal 1.5x damage.", "直接攻撃の技とアイテムの威力が1.5倍になる。");
+                    return Loc.T("Direct-hit skills and items: damage x1.5", "直接攻撃の技とアイテムの威力 1.5倍");
                 case ItemId.EnergyShot:
-                    return Loc.T("Fires a blue-flamed bolt toward the pointer. Damage 10.",
-                        "マウスポインターの方向へ、青い炎をまとった光弾を撃つ。威力10。");
+                    return Loc.T("Fires a bolt toward your aim. Damage 10.",
+                        "照準の方向へ光弾を撃つ。威力10。");
                 case ItemId.Yaguraotoshi:
-                    return Loc.T("Three slashes (5 each), a 0.5 s chant, then a dash toward the pointer and a flash along the path (30, FATAL).",
-                        "照準の方向へ縦・横・斜めに3回斬り（威力5）、0.5秒の詠唱の後に突進し、移動の前と後を結ぶ一閃（威力30・FATAL）。");
+                    return Loc.T("Three slashes (5 each), then a dash slash after a 0.5 s cast. The dash deals 30 and is FATAL.",
+                        "照準の方向へ3回斬り（威力5）、0.5秒の詠唱後に突進して斬る（威力30）。突進は FATAL になる。");
                 case ItemId.EarBone:
-                    return Loc.T("After a 0.2 s chant, a wind pushes everything else out of the circle around you. No damage.",
-                        "0.2秒の詠唱の後、自分の周りの円の中のほかの物を、すべて円の外へ押し出す風を起こす。威力はない。");
+                    return Loc.T("After a 0.2 s cast, wind pushes away everything around you. No damage.",
+                        "0.2秒の詠唱後、周囲の相手と物を風で押し出す。ダメージはない。");
                 case ItemId.IcarusWing:
-                    return Loc.T("After a 0.2 s chant, fly freely for 1 s at your ground speed with the stick.",
-                        "0.2秒の詠唱の後、1秒間羽が生え、上下左右の入力で空中を地上の速さで自由に動ける。");
+                    return Loc.T("After a 0.2 s cast, fly freely for 1 s.",
+                        "0.2秒の詠唱後、1秒間空中を自由に移動できる。");
                 case ItemId.SandstoneBall:
-                    return Loc.T("Drops a sandstone ball in front. Attacks launch it; a moving ball hits by its speed. Vanishes after 5 s.",
-                        "目の前に砂岩のボールを出す。攻撃で打つとその吹き飛びで飛び、動いているボールは速さに応じた攻撃になる。5秒で消える（消えてからクールタイム）。");
+                    return Loc.T("Places a sandstone ball. Attack it to launch it. The faster it moves, the more damage it deals. Lasts 5 s.",
+                        "砂岩のボールを置く。攻撃すると飛び、速いほど威力が上がる。5秒で消滅し、その後クールタイムに入る。");
                 case ItemId.SkyBoots:
-                    return Loc.T("+1 air jump.",
-                        "空中ジャンプが1回増える。");
+                    return Loc.T("Air jumps +1",
+                        "空中ジャンプ +1回");
                 case ItemId.GoldMagnet:
-                    return Loc.T("Coin pickup range x2.",
-                        "コインを拾える範囲が2倍になる。");
+                    return Loc.T("Coin pickup range x2",
+                        "コインを拾う範囲 2倍");
                 case ItemId.VaultKey:
-                    return Loc.T("Banking gives a 10% bonus of the banked coins.",
-                        "拠点で確定したとき、確定した枚数の10%のボーナスをもらえる。");
+                    return Loc.T("Banking bonus: +10% coins",
+                        "拠点で確定する枚数 +10%");
                 case ItemId.IronBoots:
-                    return Loc.T("Knockback taken -20%, but gravity +30%.",
-                        "受ける吹き飛びが20%減るが、受ける重力が30%増える。");
+                    return Loc.T("Knockback taken -20%, gravity +30%",
+                        "受ける吹き飛び -20%、重力 +30%");
                 case ItemId.SteelWire:
-                    return Loc.T("Wire cancel cooldown -50%.",
-                        "ワイヤーキャンセルのクールタイムが50%減る。");
+                    return Loc.T("Wire cancel cooldown -50%",
+                        "ワイヤーキャンセルのクールタイム -50%");
                 case ItemId.LongHook:
-                    return Loc.T("Wire range +25%.",
-                        "ワイヤーの射程が25%伸びる。");
+                    return Loc.T("Wire range +25%",
+                        "ワイヤーの射程 +25%");
                 case ItemId.SpareBattery:
-                    return Loc.T("Gauge from attacks +25%.",
-                        "攻撃で得るゲージが25%増える。");
+                    return Loc.T("Gauge from attacks +25%",
+                        "攻撃で得るゲージ +25%");
                 case ItemId.GoldBell:
-                    return Loc.T("Just guard window x1.5.",
-                        "ジャストガードの受付時間が1.5倍になる。");
+                    return Loc.T("Just Guard window x1.5",
+                        "ジャストガードの受付時間 1.5倍");
                 case ItemId.PhoenixFeather:
-                    return Loc.T("Respawn wait -1 s, and coins dropped on KO are halved.",
-                        "撃破からの復帰待ちが1秒短くなり、撃破されたときに落とすコインが半分になる。");
+                    return Loc.T("Respawn time -1 s, coins dropped on KO -50%",
+                        "復帰までの時間 -1秒、撃破時に落とすコイン -50%");
                 case ItemId.AdversityCharm:
-                    return Loc.T("While last in banked coins: damage, gauge and coins +20%. Always: you drop all held coins on KO and take 1.5x damage and knockback.",
-                        "確定コインの順位が最下位の間、威力・ゲージ・コインの獲得量が20%増える。代わりに、撃破されると所持コインを全部落とし、受ける威力と吹き飛びが1.5倍になる。");
+                    return Loc.T("While in last place: damage, gauge and coins +20%. Always: damage and knockback taken x1.5, and a KO drops all held coins.",
+                        "最下位の間、威力・ゲージ・獲得コイン +20%。順位に関係なく、受けるダメージと吹き飛びは1.5倍、撃破時は所持コインをすべて落とす。");
                 case ItemId.SpikeSoles:
-                    return Loc.T("Wall cling +2 s, no slipping on ice. The clung wall freezes for 10 s; opponents touching it freeze for 1 s.",
-                        "壁の張り付きが2秒延び、氷の上で滑らない。張り付いた壁を10秒間凍らせ、触れた相手を1秒間凍らせる。");
+                    return Loc.T("Wall cling +2 s, no slipping on ice. The wall you cling to freezes for 10 s and freezes opponents for 1 s.",
+                        "壁の張り付き +2秒、氷の上で滑らない。張り付いた壁は10秒間凍り、触れた相手は1秒間凍結する。");
                 case ItemId.FeatherHat:
-                    return Loc.T("Gravity taken -30%, but knockback taken +20%.",
-                        "受ける重力が30%減るが、受ける吹き飛びが20%増える。");
+                    return Loc.T("Gravity -30%, knockback taken +20%",
+                        "重力 -30%、受ける吹き飛び +20%");
                 case ItemId.GrappleBomb:
-                    return Loc.T("Throws a bomb toward the pointer. It sticks to terrain or a player and explodes after 1.5 s. Damage 15.",
-                        "照準の方向へ爆弾を投げる。地形か人に刺さり、1.5秒後に爆発する。威力15。");
+                    return Loc.T("Throws a sticky bomb toward your aim. Explodes after 1.5 s. Damage 15.",
+                        "照準の方向へ爆弾を投げる。地形や相手に付着し、1.5秒後に爆発する。威力15。");
                 case ItemId.Reflector:
-                    return Loc.T("For 1 s, reflects projectiles from the front.",
+                    return Loc.T("Reflects projectiles from the front for 1 s.",
                         "1秒間、正面からの投射物を跳ね返す。");
                 case ItemId.FoldingPlatform:
-                    return Loc.T("Places a platform toward the pointer for 4 s. Wires can attach to it.",
-                        "照準の方向に4秒消えない足場を置く。ワイヤーもつなげる。");
+                    return Loc.T("Places a platform toward your aim for 4 s. Wires attach to it.",
+                        "照準の方向に足場を置く。4秒で消滅する。ワイヤーを接続できる。");
                 case ItemId.BigMagnet:
-                    return Loc.T("For 3 s, pulls field coins within 8 m.",
-                        "3秒間、半径8mのフィールドのコインを吸い寄せる。");
+                    return Loc.T("Pulls in coins within 8 m for 3 s.",
+                        "3秒間、半径8m以内のコインを引き寄せる。");
                 case ItemId.ReturnRemote:
-                    return Loc.T("First use marks the spot; use again within 10 s to teleport back.",
-                        "1回目でその場に印を付け、10秒以内の2回目で印へ瞬間移動する。");
+                    return Loc.T("Marks your position. Use again within 10 s to return to it.",
+                        "現在地に印を付ける。10秒以内にもう一度使うと、印の位置へ戻る。");
                 case ItemId.Hourglass:
-                    return Loc.T("After a 0.3 s chant, opponents within 5 m move at 0.5x for 1.5 s.",
-                        "0.3秒の詠唱の後、半径5mの相手の動きを1.5秒間0.5倍にする。");
+                    return Loc.T("After a 0.3 s cast, slows opponents within 5 m by half for 1.5 s.",
+                        "0.3秒の詠唱後、半径5m以内の相手を1.5秒間、半分の速さにする。");
                 case ItemId.ChainHook:
-                    return Loc.T("Throws a chain toward the pointer and pulls the hit opponent in front of you. Damage 3.",
-                        "照準の方向へ鎖を飛ばし、当たった相手を目の前へ引き寄せる。威力3。");
+                    return Loc.T("Throws a chain toward your aim and pulls in the opponent it hits. Damage 3.",
+                        "照準の方向へ鎖を飛ばし、当たった相手を引き寄せる。威力3。");
                 case ItemId.BubbleBarrier:
-                    return Loc.T("For 3 s, blocks the next hit (then pops).",
-                        "3秒間、次の1回の被弾を無効にする（割れる）。");
+                    return Loc.T("Blocks one hit within 3 s.",
+                        "3秒間、攻撃を1回だけ無効にする。");
                 case ItemId.PocketRocket:
-                    return Loc.T("Rockets toward the pointer for 0.4 s. Faster than the wire. No damage.",
-                        "照準の方向へ0.4秒急加速する。ワイヤーより速い。攻撃の判定はない。");
+                    return Loc.T("Rushes toward your aim for 0.4 s. No damage.",
+                        "照準の方向へ0.4秒間、高速で移動する。ダメージはない。");
                 case ItemId.PocketTrampoline:
-                    return Loc.T("Places a jump pad at your feet for 5 s. Anyone can use it.",
-                        "足元にジャンプ台を置く。5秒で消え、だれでも使える。");
+                    return Loc.T("Places a jump pad at your feet for 5 s. Opponents can use it too.",
+                        "足元にジャンプ台を置く。5秒で消滅する。相手も使用できる。");
                 case ItemId.DecoyDoll:
-                    return Loc.T("Places a bomb toward the pointer. It absorbs any hit (yours too) and records the damage, then explodes after 5 s, 3 hits, or a second press, scaled by the total. Hits knock it away. Cooldown starts on the blast.",
-                        "照準の方向の目の前に爆弾を置く。自分の攻撃も含めて攻撃を吸収して威力を記録し、5秒か3回か、もう一度押すと、記録に応じた爆発を起こす。攻撃を受けると吹き飛ぶ。クールタイムは爆発してから。");
+                    return Loc.T("Places a bomb that absorbs damage, including yours, and gains power from it. Explodes after 5 s, 3 hits, or when used again.",
+                        "攻撃を受けるほど威力が上がる爆弾を置く。自分の攻撃も有効。5秒後、3回被弾、再使用のいずれかで爆発し、その後クールタイムに入る。");
                 case ItemId.BottledThunder:
-                    return Loc.T("Makes a thundercloud toward the pointer for 3 s. Strikes opponents below 3 times (2 each) with shock.",
-                        "照準の先に3秒の雷雲を出し、下にいる相手を3回感電させる（威力2ずつ）。");
+                    return Loc.T("Creates a thundercloud toward your aim for 3 s. Strikes 3 times, shocking opponents below. Damage 2 each.",
+                        "照準の先に雷雲を3秒間出し、下の相手へ3回落雷する。当たると感電する。威力は各2。");
                 case ItemId.BankSeal:
-                    return Loc.T("After a 2 s chant, banks half of your held coins on the spot. Getting hit stops it.",
-                        "2秒の詠唱の後、その場で所持コインの半分を確定する。詠唱中に当てられると止まる。");
+                    return Loc.T("After a 2 s cast, banks half of your held coins anywhere. Canceled if you are hit.",
+                        "2秒の詠唱後、所持コインの半分をその場で確定する。詠唱中に攻撃を受けると中断する。");
                 default:
                     return string.Empty;
             }

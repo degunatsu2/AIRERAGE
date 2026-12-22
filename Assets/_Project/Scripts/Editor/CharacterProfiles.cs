@@ -12,7 +12,7 @@ namespace Airerage.Editor
     /// </summary>
     internal static class CharacterProfiles
     {
-        private const string AfterEffect = "効果が終わってから";
+        private const string AfterEffect = "効果の終了後";
         private const string AfterEffectEn = "after the effect ends";
 
         /// <summary>名前が displayName のキャラクターの文を設定する（知らないキャラクターなら何もしない）。</summary>
@@ -21,103 +21,103 @@ namespace Airerage.Editor
             switch (displayName)
             {
                 case CharacterPresets.StandardName:
-                    character.SetProfile(new[] { "#特徴無し" }, new[] { "#Balanced" },
-                        new SkillText("ダッシュ", "前へ素早く踏み込んで攻撃する。")
-                            .English("DASH", "Lunge forward quickly and strike."),
-                        new SkillText("ライズ", "斜め上へ飛び上がりながら、頭上を攻撃する。上への移動にも使える。")
-                            .English("RISE", "Fly up diagonally while striking above you. Also good for climbing."),
-                        new SkillText("バースト", "その場でためてから、周りを大きく吹き飛ばす。")
-                            .English("BURST", "Charge up in place, then blast everyone around you far away."));
+                    character.SetProfile(new[] { "#スタンダード" }, new[] { "#Balanced" },
+                        new SkillText("ダッシュ", "素早く前進して攻撃する。")
+                            .English("DASH", "Lunge forward and strike."),
+                        new SkillText("ライズ", "斜め上へ飛び上がりながら攻撃する。")
+                            .English("RISE", "Fly up diagonally while striking."),
+                        new SkillText("バースト", "力をためた後、周囲の相手を大きく吹き飛ばす。")
+                            .English("BURST", "After a short charge, blast away everyone around you."));
                     character.SetCostume(CharacterCostume.Standard);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(new UnityEngine.Color(0.86f, 0.91f, 1f), LogoMotion.Hop);
                     break;
                 case CharacterPresets.RiskTakerName:
                     character.SetProfile(new[] { "#コイン重視", "#大器晩成" }, new[] { "#CoinFocused", "#LateBloomer" },
-                        new SkillText("ターンオンザライト", "ワイヤーをつなげるミラーボールを置く。つないでいる人はゲージがたまる。")
-                            .English("TURN ON THE LIGHT", "Place a mirror ball you can hook your wire onto. Anyone hooked to it fills their gauge."),
-                        new SkillText("セーフティボックス", "コインが増えていく金庫を置く。長押しで手持ちのコインを預ける。壊されるとコインが散らばる。",
-                            "壊されてから")
-                            .English("SAFETY BOX", "Place a safe whose coins keep growing. Hold to deposit your coins. If it is destroyed, the coins scatter.",
+                        new SkillText("ターンオンザライト", "ミラーボールを置く。ワイヤーを接続している間、ゲージがたまる。相手にも有効。")
+                            .English("TURN ON THE LIGHT", "Place a mirror ball. Any player hooked to it gains gauge."),
+                        new SkillText("セーフティボックス", "中のコインが増えていく金庫を置く。長押しで所持コインを預ける。破壊されると中のコインが散らばる。",
+                            "破壊後")
+                            .English("SAFETY BOX", "Place a safe that generates coins. Hold to deposit your held coins. The coins scatter if it is destroyed.",
                                 "after it is destroyed"),
-                        new SkillText("フィーバータイム", "しばらくの間、手に入るコインとゲージが増える。")
-                            .English("FEVER TIME", "For a while, you earn more coins and gauge."));
+                        new SkillText("フィーバータイム", "一定時間、獲得するコインとゲージが増える。")
+                            .English("FEVER TIME", "Earn more coins and gauge for a while."));
                     character.SetCostume(CharacterCostume.RiskTaker);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(CharacterLogoPainter.RiskTakerColor, LogoMotion.Flip);
                     break;
                 case CharacterPresets.StormRunnerName:
                     character.SetProfile(new[] { "#高速", "#高機動", "#風" }, new[] { "#Fast", "#Agile", "#Wind" },
-                        new SkillText("ウインドクローク", "しばらくの間、すべての行動が速くなる。効果中にもう一度押すと、照準の方向へ突風を撃って押し出す。",
+                        new SkillText("ウインドクローク", "一定時間、すべての行動が速くなる。効果中にもう一度押すと、照準の方向へ突風を撃つ。",
                             AfterEffect)
-                            .English("WIND CLOAK", "For a while, all your actions get faster. Press again during the effect to fire a gust toward your aim and push things away.",
+                            .English("WIND CLOAK", "Speeds up all actions for a while. Press again during the effect to fire a gust toward your aim.",
                                 AfterEffectEn),
-                        new SkillText("スカイロケット", "照準の方向へ吹く風の帯を置く。入ったものを風の向きへ運ぶ。")
-                            .English("SKY ROCKET", "Place a wind lane blowing toward your aim. Anything inside is carried along with the wind."),
-                        new SkillText("キャッスルインジエアー", "しばらくの間、すべての行動が大きく速くなり、ワイヤーを空中やどこにでもつなげる。")
-                            .English("CASTLE IN THE AIR", "For a while, all your actions get much faster, and your wire can attach to thin air or anything at all."));
+                        new SkillText("スカイロケット", "照準の方向に吹く風を置く。中に入ると、相手も自分も風の向きへ運ばれる。")
+                            .English("SKY ROCKET", "Place a wind lane toward your aim. It carries everyone inside, including you."),
+                        new SkillText("キャッスルインジエアー", "一定時間、すべての行動が大幅に速くなり、空中を含むどこにでもワイヤーを接続できる。")
+                            .English("CASTLE IN THE AIR", "Greatly speeds up all actions for a while. Your wire attaches anywhere, even to empty air."));
                     character.SetCostume(CharacterCostume.StormRunner);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(CharacterLogoPainter.StormRunnerColor, LogoMotion.Sway);
                     break;
                 case CharacterPresets.SpaceTravelerName:
                     character.SetProfile(new[] { "#変則的", "#遠距離" }, new[] { "#Tricky", "#LongRange" },
-                        new SkillText("ワープポータル", "その場にポータルを置く。2つあると間をワープできる。長押しで置いたポータルにそのまま入る。")
-                            .English("WARP PORTAL", "Place a portal where you stand. With two, you can warp between them. Hold to step right into the portal you place."),
-                        new SkillText("スペースミサイル", "長押しで狙い、離すと照準の方向へまっすぐ飛ぶミサイルを撃つ。長く飛ぶほど強い。")
-                            .English("SPACE MISSILE", "Hold to aim, release to fire a missile straight toward your aim. The farther it flies, the harder it hits."),
-                        new SkillText("コズミックレイ", "2つのポータルの間を、壁を貫くビームで攻撃する。ビームが拠点に触れると手持ちのコインを確定する。")
-                            .English("COSMIC RAY", "Fire a wall-piercing beam between your two portals. If the beam touches the bank, your held coins are banked."));
+                        new SkillText("ワープポータル", "ポータルを置く。2つ置くと、その間を移動できる。長押しで、置くと同時に中へ入る。")
+                            .English("WARP PORTAL", "Place a portal. Two portals are linked. Hold to enter the portal as you place it."),
+                        new SkillText("スペースミサイル", "長押しで狙い、離すとミサイルを撃つ。飛んだ距離が長いほど威力が上がる。")
+                            .English("SPACE MISSILE", "Hold to aim, release to fire a missile. Damage rises with distance."),
+                        new SkillText("コズミックレイ", "2つのポータルの間に、壁を貫通するビームを放つ。ビームが拠点に触れると、所持コインを確定する。")
+                            .English("COSMIC RAY", "Fire a beam between your two portals. It pierces walls, and banks your held coins if it touches the bank."));
                     character.SetCostume(CharacterCostume.SpaceTraveler);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(CharacterLogoPainter.SpaceTravelerColor, LogoMotion.Orbit);
                     break;
                 case CharacterPresets.PastryChefName:
                     character.SetProfile(new[] { "#設置", "#罠", "#お菓子" }, new[] { "#Setups", "#Traps", "#Sweets" },
-                        new SkillText("フラッフィベイス", "触れた人を弾き飛ばすわたがしの足場を置く。短く押すと足元に、長押しで照準の方向へ向けて置く。ワイヤーはつながらない。")
-                            .English("FLUFFY BASE", "Place a cotton candy platform that bounces anyone who touches it. Tap to place it at your feet, hold to angle it toward your aim. Wires can't attach to it."),
-                        new SkillText("スイートトラップ", "照準の方向へクリームを飛ばす。長押し中にワイヤーでオレンジ（速くなり、ワイヤーがつながる）、攻撃で抹茶（遅くなり、壁と天井にも付く。ワイヤーはつながらない）。")
-                            .English("SWEET TRAP", "Throw sticky cream toward your aim. While holding, press Wire for orange (faster, wires attach) or Attack for matcha (slower, sticks to walls and ceilings, no wires)."),
-                        new SkillText("ティーパーティ", "上へマカロンを次々と投げる。跳ね返りながら相手に当たる。色で威力が違い、虹色はとても強い。")
-                            .English("TEA PARTY", "Toss macarons upward one after another. They bounce around and hit opponents. Power depends on the color, and rainbow ones are very strong."));
+                        new SkillText("フラッフィベイス", "触れた相手も自分も弾く、わたがしの足場を置く。長押しで照準の方向へ向けて置く。ワイヤーは接続できない。")
+                            .English("FLUFFY BASE", "Place a cotton candy platform that bounces everyone, including you. Hold to face it toward your aim. Wires do not attach."),
+                        new SkillText("スイートトラップ", "照準の方向へクリームを飛ばす。長押し中にワイヤーで加速のオレンジ、攻撃で減速の抹茶を選ぶ。抹茶にはワイヤーを接続できない。")
+                            .English("SWEET TRAP", "Throw cream toward your aim. While holding, press Wire for orange (speeds up) or Attack for matcha (slows down, blocks wires)."),
+                        new SkillText("ティーパーティ", "跳ね返るマカロンを上へ連続で投げる。色によって威力が異なり、虹色が最も強い。")
+                            .English("TEA PARTY", "Toss a stream of bouncing macarons upward. Damage depends on the color. Rainbow is the strongest."));
                     character.SetCostume(CharacterCostume.PastryChef);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(new UnityEngine.Color(1f, 0.72f, 0.82f), LogoMotion.Puff);
                     break;
                 case CharacterPresets.SoldererName:
                     character.SetProfile(new[] { "#高速", "#ヒット＆アウェイ", "#電気" }, new[] { "#Fast", "#HitAndRun", "#Electric" },
-                        new SkillText("イナズマステップ", "照準の方向へ短く突撃する。続けて2回まで出せる。長押しすると、その瞬間に強い雷をまとって長く突撃する。使った回数でクールタイムが延びる。")
-                            .English("INAZUMA STEP", "Dash a short way toward your aim, up to twice in a row. Hold to wrap yourself in strong lightning at that moment and dash farther. The cooldown grows with each use."),
-                        new SkillText("インバータ", "オン・オフを切り替える。オンの間はワイヤーが短く電気を帯び、つないだ足場を雷が伝って感電させる（3秒に1回）。空振りで押し続けると鞭になり、攻撃しても消えない。")
-                            .English("INVERTER", "Toggle on/off. While on, your short wire is charged: hook a platform to shock anyone on it (every 3s). Fire into empty air and hold for a whip that lasts through attacks."),
-                        new SkillText("ボールライトニング", "大きな電気の球を3つ、それぞれ放つ瞬間の照準の方向へ撃つ。ゆっくり進んで壁で跳ね返り、止まった後もしばらく残る。当たった相手を感電させて消える。")
-                            .English("BALL LIGHTNING", "Fire three big electric balls, each toward your aim as it is released. They drift, bounce off walls and linger after stopping. Each shocks the opponent it hits, then vanishes."));
+                        new SkillText("イナズマステップ", "照準の方向へ突進する。連続で3回まで使え、長押しで距離と威力が上がる。使った回数に応じてクールタイムが延びる。")
+                            .English("INAZUMA STEP", "Dash toward your aim, up to three times in a row. Hold for more distance and damage. The cooldown grows with each use."),
+                        new SkillText("インバータ", "オンの間、ワイヤーが短くなる代わりに電気を帯び、接続した足場の上の相手を感電させる（3秒に1回）。空中で長押しすると鞭になる。")
+                            .English("INVERTER", "While on, your wire is shorter but electrified. Hooking a platform shocks opponents on it (every 3 s). Hold it in empty air to use it as a whip."),
+                        new SkillText("ボールライトニング", "壁で跳ね返る電気の球を、照準の方向へ3つ撃つ。当たった相手は感電する。球は止まった後もしばらく残る。")
+                            .English("BALL LIGHTNING", "Fire three electric balls toward your aim. They bounce off walls, linger after stopping, and shock the opponent they hit."));
                     character.SetCostume(CharacterCostume.Solderer);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(CharacterLogoPainter.SoldererColor, LogoMotion.Zap);
                     break;
                 case CharacterPresets.ThiefName:
                     character.SetProfile(new[] { "#盗む", "#コイン重視", "#変則的" }, new[] { "#Steal", "#CoinFocused", "#Tricky" },
-                        new SkillText("タレントスナッチ", "照準の方向へ速い弾を撃ち、当たった相手のQをコピーするか、ステージのギミックや仕掛けを奪う。もう一度押すと、コピーした技を使うか、奪った物を目の前に置く（2つまで）。",
-                            "使うか外れてから")
-                            .English("TALENT SNATCH", "Fire a fast shot toward your aim to copy the Q of the opponent it hits, or steal a gimmick or trap. Press again to use the copied skill or place what you stole (up to two).",
-                                "after using it or missing"),
-                        new SkillText("ミスディレクション", "その場に分身を残し、透明になって照準の方向へ短く移動する。3秒たつか、R以外の行動をするか、もう一度押すと解ける。分身は攻撃を受けると煙になって消える。")
-                            .English("MISDIRECTION", "Leave a decoy, turn invisible and slip a short way toward your aim. Ends after 3 seconds, on any action but R, or on another press. The decoy vanishes in smoke when hit."),
-                        new SkillText("バンクハイスト", "拠点の近くでだけ使える。その場で止まって盗み続け、もう一度押すと、続けた長さに応じてコインを得る。長いほど大きく増える。攻撃を受けると失敗する。")
-                            .English("BANK HEIST", "Only near the bank. Stand still and keep stealing, then press again to collect coins for how long you kept at it. The longer, the bigger the haul. Getting hit ruins it."));
+                        new SkillText("タレントスナッチ", "照準の方向へ弾を撃ち、当たった相手のQをコピーするか、ステージのギミックを奪う。もう一度押すと使用する。設置できるのは2つまで。",
+                            "使用後か、外れた後")
+                            .English("TALENT SNATCH", "Fire a shot toward your aim. It copies the Q of the opponent it hits, or steals a stage gimmick. Press again to use it. Up to two gimmicks can be placed.",
+                                "after use or a miss"),
+                        new SkillText("ミスディレクション", "分身を残し、透明になって照準の方向へ移動する。3秒経過、R以外の行動、再使用のいずれかで解除。分身は攻撃を受けると消える。")
+                            .English("MISDIRECTION", "Leave a decoy and move toward your aim while invisible. Ends after 3 s, on any action except R, or when pressed again. The decoy vanishes when hit."),
+                        new SkillText("バンクハイスト", "拠点の近くで詠唱し、もう一度押すと、詠唱時間に応じたコインを獲得する。長いほど枚数が増える。攻撃を受けると失敗する。")
+                            .English("BANK HEIST", "Channel near the bank, then press again to gain coins. The longer the channel, the more coins. Fails if you are hit."));
                     character.SetCostume(CharacterCostume.Thief);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(CharacterLogoPainter.ThiefColor, LogoMotion.Peek);
                     break;
                 case CharacterPresets.JuggernautName:
                     character.SetProfile(new[] { "#地上戦", "#鈍重" }, new[] { "#GroundFighter", "#Heavy" },
-                        new SkillText("フラック", "地上で構え、もう一度押すと照準の方向へ爆発する重い砲弾を撃つ。上下で弾道の強さ（弱・中・強・弩）のダイアルを回す。続けて3回まで撃て、Q以外の行動で構えが解ける。")
-                            .English("FLAK", "Brace on the ground and press again to fire an exploding shell toward your aim. Turn the power dial with up/down. Up to three shots; any action but Q ends the stance."),
-                        new SkillText("マイントラップ", "照準の方向へ地雷を山なりに撃つ。地形かキャラクターに張り付き、もう一度押すと爆発する。", "爆発してから")
-                            .English("MINE TRAP", "Lob a mine toward your aim. It sticks to terrain or a character; press again to detonate it.", "after it detonates"),
-                        new SkillText("メーデー", "ジェット機に吊られて飛び去り、ステージ全体から空いた場所を選んで運んでもらう。その間は攻撃を受けない。")
-                            .English("MAYDAY", "A jet lifts you away; pick any open spot on the whole stage and it carries you there. You can't be hit meanwhile."));
+                        new SkillText("フラック", "地上で構え、もう一度押すと砲弾を撃つ。上下で弾道の強さを4段階に調整する。3発まで連続で撃て、Q以外の行動で構えを解く。")
+                            .English("FLAK", "Brace on the ground, then press again to fire a shell. Up/down sets the power in 4 levels. Up to three shots. Any action except Q ends the stance."),
+                        new SkillText("マイントラップ", "照準の方向へ地雷を撃つ。地形や相手に付着し、もう一度押すと爆発する。", "爆発後")
+                            .English("MINE TRAP", "Lob a mine toward your aim. It sticks to terrain and characters. Press again to detonate it.", "after it detonates"),
+                        new SkillText("メーデー", "ジェット機で離脱し、ステージ内の選んだ場所へ移動する。移動中は攻撃を受けない。")
+                            .English("MAYDAY", "A jet carries you to any open spot you choose on the stage. You cannot be hit on the way."));
                     character.SetCostume(CharacterCostume.Juggernaut);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(CharacterLogoPainter.JuggernautColor, LogoMotion.Recoil);

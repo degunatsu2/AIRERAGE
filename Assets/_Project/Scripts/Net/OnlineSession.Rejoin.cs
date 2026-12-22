@@ -280,7 +280,7 @@ namespace Airerage.Net
                     Debug.LogWarning($"OnlineSession: プレイヤー {p + 1} から {SilentSeconds} 秒何も届かないので、戻れるように外します");
                     if (!RemoveDeparted(p, rejoinable: true))
                     {
-                        EndMatch(Loc.T($"Player {p + 1} disconnected", $"プレイヤー {p + 1} の接続が切れました"));
+                        EndMatch(Loc.T($"Player {p + 1} disconnected", $"プレイヤー {p + 1} が切断しました"));
                         return;
                     }
                 }
@@ -313,7 +313,7 @@ namespace Airerage.Net
                 }
                 if (anyRejoinable && longest > RejoinWaitSeconds)
                 {
-                    EndMatch(Loc.T("The others did not come back", "ほかの人が戻らなかったので、試合を終えました"));
+                    EndMatch(Loc.T("The match ended. No other players remained", "ほかのプレイヤーがいないため、試合を終了しました"));
                 }
             }
         }
@@ -430,7 +430,7 @@ namespace Airerage.Net
             _hostRejoin[slot] = HostRejoin.Streaming;
             // 返事が送れたときだけ確定した入力を送り始める（送れなければ、戻る人が求め直してくる）。
             _spectatorNext[slot] = _link.Send(peer, NetMessages.Resume(slot, _currentStart), reliable: true) ? _confirmedLogStart : -1;
-            Status = Loc.T($"Player {slot + 1} is coming back", $"プレイヤー {slot + 1} が戻ってきています");
+            Status = Loc.T($"Player {slot + 1} is rejoining", $"プレイヤー {slot + 1} が復帰中です");
             BroadcastLobby();
         }
 
@@ -577,7 +577,7 @@ namespace Airerage.Net
                     _link.Send(_playerPeer[r], message, reliable: true);
                 }
             }
-            Status = Loc.T($"Player {p + 1} is back in the match", $"プレイヤー {p + 1} が試合に戻りました");
+            Status = Loc.T($"Player {p + 1} rejoined", $"プレイヤー {p + 1} が復帰しました");
             Debug.Log($"OnlineSession: プレイヤー {p + 1} がティック {returnTick} から試合に戻ります（{leftFrom} から外れていた）");
         }
 
@@ -606,7 +606,7 @@ namespace Airerage.Net
             _reconnectRetryAt = _clock;
             _catchUp = null;
             _returnTick = -1;
-            Status = Loc.T("Connection lost. Reconnecting...", "接続が途切れました。つなぎ直しています……");
+            Status = Loc.T("Connection lost. Reconnecting...", "接続が切断されました。再接続中……");
             return true;
         }
 
@@ -635,7 +635,7 @@ namespace Airerage.Net
             _returnTick = -1;
             _link.Send(0, NetMessages.Rejoin(MatchNumber, LocalPlayer, _rejoinToken), reliable: true);
             _requestResendTimer = RejoinRequestResendSeconds;
-            Status = Loc.T("Returning to the match...", "試合に戻っています……");
+            Status = Loc.T("Rejoining the match...", "試合に復帰中……");
         }
 
         // クライアント: 復帰の途中の毎フレーム（つなぎ直す・追いつく・戻る）。
@@ -645,7 +645,7 @@ namespace Airerage.Net
             {
                 State = SessionState.Ended;
                 _rejoin = RejoinPhase.None;
-                Status = Loc.T("Could not get back to the match", "試合に戻れませんでした");
+                Status = Loc.T("Could not rejoin the match", "試合に復帰できませんでした");
                 return;
             }
             switch (_rejoin)
@@ -705,7 +705,7 @@ namespace Airerage.Net
             // 古い接続は知らせずに捨てる（閉じたと知らせると、ホストはゲームを終えた人として外す）。
             old.Abandon();
             _rejoin = RejoinPhase.AwaitingWelcome;
-            Status = Loc.T("Reconnected. Asking to return...", "つながりました。試合に戻れるか確かめています……");
+            Status = Loc.T("Reconnected. Rejoining the match...", "再接続しました。試合に復帰中……");
         }
 
         // クライアント: つなぎ直した接続が、ホストにつながらずに切れた。少し待って試し直す。
@@ -730,7 +730,7 @@ namespace Airerage.Net
                 Debug.LogError($"OnlineSession: 戻ってよいという知らせが、今の試合と合いません（席 {slot}、試合 {match}、{count} 人）");
                 State = SessionState.Ended;
                 _rejoin = RejoinPhase.None;
-                Status = Loc.T("Could not get back to the match", "試合に戻れませんでした");
+                Status = Loc.T("Could not rejoin the match", "試合に復帰できませんでした");
                 return;
             }
             _catchUp = new SpectatorSession(BuildWorld(SettingsFromJson(json, count), count));
@@ -741,7 +741,7 @@ namespace Airerage.Net
             _rejoin = RejoinPhase.CatchingUp;
             // 追いつくのにも同じだけ待つ（ホストが戻るティックを決めるまで）。
             _reconnectDeadline = _clock + ReconnectSeconds;
-            Status = Loc.T("Catching up with the match...", "試合に追いついています……");
+            Status = Loc.T("Syncing with the match...", "試合を同期中……");
         }
 
         // クライアント: 追いつく（届いた確定した入力で進める）。戻るティックが決まっていれば、その入力遅延の前で試合に戻る。
@@ -878,7 +878,7 @@ namespace Airerage.Net
             _catchUp = null;
             _rejoinNotes.Clear();
             _rejoin = RejoinPhase.None;
-            Status = Loc.T($"Back in the match as player {LocalPlayer + 1}", $"プレイヤー {LocalPlayer + 1} として試合に戻りました");
+            Status = Loc.T($"Rejoined as player {LocalPlayer + 1}", $"プレイヤー {LocalPlayer + 1} として復帰しました");
             Debug.Log($"OnlineSession: ティック {start} から試合に戻りました（自分の入力はティック {_returnTick} から）");
         }
 

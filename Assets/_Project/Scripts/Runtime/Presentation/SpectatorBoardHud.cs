@@ -300,8 +300,8 @@ namespace Airerage.Runtime.Presentation
             GuidePlate.DrawText(new Rect(left.x + headWidth + 10f, rect.y, rect.width * 0.5f, rect.height), "▸ " + who, _header,
                 HudFade.Apply(color));
             string hint = InputPrompts.Pick(
-                Loc.T("← → SWITCH   1-8 / CLICK PICK   H HIDE", "← → 切り替え　1〜8 ／ クリック 選ぶ　H 隠す"),
-                Loc.T("LB RB SWITCH   Y HIDE", "LB RB 切り替え　Y 隠す"));
+                Loc.T("← → SWITCH   1-8 / CLICK PICK   H HIDE", "← → 切り替え　1〜8 ／ クリック 選択　H 非表示"),
+                Loc.T("LB RB SWITCH   Y HIDE", "LB RB 切り替え　Y 非表示"));
             GuidePlate.DrawText(new Rect(rect.x, rect.y, rect.width - 12f, rect.height), hint, _hint, HudFade.Apply(new Color(1f, 1f, 1f, 0.6f)));
             GUI.color = previous;
         }

@@ -189,7 +189,7 @@ namespace Airerage.Editor
             preview.sizeDelta = CardPreviewSize;
             Text caption = MenuUiBuilder.CreateText(preview, "Caption", "YOUR CARD", 20, FontStyle.BoldAndItalic, TextAnchor.LowerLeft,
                 new Vector2(0f, 1f), new Vector2(24f, 34f), new Vector2(400f, 30f), Color.white);
-            MenuUiBuilder.Localize(caption, "札の見本");
+            MenuUiBuilder.Localize(caption, "カードのプレビュー");
             var cardGo = new GameObject("CardPlate", typeof(RectTransform));
             cardGo.transform.SetParent(preview, false);
             var cardRect = (RectTransform)cardGo.transform;

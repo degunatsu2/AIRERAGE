@@ -35,7 +35,7 @@ namespace Airerage.Runtime.UI
         public const int SoundsTab = 1;
 
         public const string HintEnglish = "↑↓: select     Enter / A: play · stop     Tab / Y: play mode     F / X: speed     ← → / LB RB: tab     Esc / B: back";
-        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 再生・停止　　Tab ／ Y: 流し方　　F ／ X: 速さ　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 再生・停止　　Tab ／ Y: 再生モード　　F ／ X: 速度　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
 
         // 効果音を鳴らす大きさ（試合の効果音とおよそ同じ。オプションの効果音の音量を掛ける）。
         private const float SoundVolume = 0.65f;
@@ -242,8 +242,8 @@ namespace Airerage.Runtime.UI
                     NameJa = "タイトルの曲",
                     Cue = title,
                     Accent = MenuAccents.Options,
-                    WhereEn = "Title screen, main menu, options and the network rooms.",
-                    WhereJa = "タイトル・メインメニュー・オプション・ネットワーク対戦の画面で流れる。",
+                    WhereEn = "Used in: title screen, main menu",
+                    WhereJa = "使用場面: タイトル、メインメニュー",
                 });
             }
             if (select != null)
@@ -254,8 +254,8 @@ namespace Airerage.Runtime.UI
                     NameJa = "キャラクター選択の曲",
                     Cue = select,
                     Accent = MenuAccents.Single,
-                    WhereEn = "Character select, CPU level and stage select.",
-                    WhereJa = "キャラクター選択・CPU の強さ・ステージ選択で流れる。",
+                    WhereEn = "Used in: character select, stage select",
+                    WhereJa = "使用場面: キャラクター選択、ステージ選択",
                 });
             }
             StageCatalog catalog = _stages;
@@ -283,8 +283,8 @@ namespace Airerage.Runtime.UI
                     NameJa = nameJa,
                     Cue = stage.Music,
                     Accent = accent,
-                    WhereEn = $"Matches on {stage.DisplayName}. From the last minute it plays {SoundTestCatalog.LastMinuteSpeed:0.0}× faster.",
-                    WhereJa = $"{nameJa}の試合で流れる。残り 1 分からは {SoundTestCatalog.LastMinuteSpeed:0.0} 倍の速さ。",
+                    WhereEn = $"Used in: {stage.DisplayName}   {SoundTestCatalog.LastMinuteSpeed:0.0}x speed in the last minute",
+                    WhereJa = $"使用場面: {nameJa}　残り1分から{SoundTestCatalog.LastMinuteSpeed:0.0}倍速",
                     ShopKey = ShopCatalog.MusicKey(stage.SceneName),
                 });
             }
@@ -443,7 +443,7 @@ namespace Airerage.Runtime.UI
             if (!track.Cue.IsPlayable)
             {
                 _message = Loc.T("This music file is not loaded. Run git lfs pull and open the game again.",
-                    "曲のファイルを読み込めていません。git lfs pull で取り込み直してから、もう一度開いてください。");
+                    "曲のファイルを読み込めません。git lfs pull を実行して、ゲームを再起動してください。");
                 Describe(index);
                 return;
             }
@@ -551,7 +551,7 @@ namespace Airerage.Runtime.UI
             if (index < 0 || index >= RowCount)
             {
                 ShowHeading(TabNames[_tab], MenuAccents.Options);
-                SetDescription(Loc.T("Nothing here.", "ありません。"), MenuAccents.Options);
+                SetDescription(Loc.T("Nothing here.", "項目がありません。"), MenuAccents.Options);
                 return;
             }
             bool japanese = Loc.Japanese;
@@ -569,17 +569,17 @@ namespace Airerage.Runtime.UI
                     int frequency = track.Cue.Clip.frequency;
                     string intro = SoundTestCatalog.Clock(SoundTestCatalog.Seconds(loopStart, frequency));
                     string loop = SoundTestCatalog.Clock(SoundTestCatalog.Seconds(loopEnd - loopStart, frequency));
-                    text.Append('\n').Append(Loc.T($"INTRO {intro}   LOOP {loop}", $"前奏 {intro}　ループ {loop}"));
+                    text.Append('\n').Append(Loc.T($"INTRO {intro}   LOOP {loop}", $"イントロ {intro}　ループ {loop}"));
                 }
                 if (track.ShopKey.Length > 0)
                 {
                     text.Append('\n').Append(_profile.Owns(track.ShopKey)
-                        ? Loc.T("Menu music: owned (choose it in MISSIONS & SHOP)", "メニューの曲: 交換済み（MISSIONS & SHOP で選べる）")
-                        : Loc.T($"Menu music: {ShopCatalog.MusicPrice:N0} P in MISSIONS & SHOP", $"メニューの曲: MISSIONS & SHOP で {ShopCatalog.MusicPrice:N0} P"));
+                        ? Loc.T("Menu music: owned", "メニュー曲: 所持")
+                        : Loc.T($"Menu music: {ShopCatalog.MusicPrice:N0} P in the shop", $"メニュー曲: ショップで {ShopCatalog.MusicPrice:N0} P"));
                 }
                 text.Append('\n').Append(index == _playing
-                    ? Loc.T("Playing — press again to stop", "再生中 — もう一度押すと止める")
-                    : Loc.T("Press to play from the intro", "決定で前奏から鳴らす"));
+                    ? Loc.T("Playing", "再生中")
+                    : Loc.T("Stopped", "停止中"));
             }
             else
             {
@@ -596,7 +596,7 @@ namespace Airerage.Runtime.UI
                 if (clip != null)
                 {
                     string seconds = clip.length.ToString("0.00", CultureInfo.InvariantCulture);
-                    text.Append('\n').Append(Loc.T($"LENGTH {seconds} s", $"長さ {seconds} 秒"));
+                    text.Append('\n').Append(Loc.T($"LENGTH {seconds} s", $"長さ {seconds}秒"));
                 }
                 text.Append('\n').Append(Loc.T("Press to play (sound effect volume)", "決定で鳴らす（効果音の音量）"));
             }
@@ -760,7 +760,7 @@ namespace Airerage.Runtime.UI
             }
             if (_nowTitle != null)
             {
-                _nowTitle.text = Loc.T("— NOT PLAYING —", "— 停止中 —");
+                _nowTitle.text = Loc.T("NOT PLAYING", "停止中");
                 _nowTitle.font = GameFonts.Switch(_nowTitle.font, Loc.Japanese);
             }
             if (_nowTime != null)
@@ -803,7 +803,7 @@ namespace Airerage.Runtime.UI
             string speed = _fast
                 ? Loc.T($"×{SoundTestCatalog.LastMinuteSpeed:0.0} LAST MINUTE", $"×{SoundTestCatalog.LastMinuteSpeed:0.0} 残り1分")
                 : "×1.0";
-            string loopText = Loc.T($"LOOP {loops}", $"ループ {loops} 回");
+            string loopText = Loc.T($"LOOP {loops}", $"ループ {loops}回");
             _nowInfo.text = $"{SoundTestCatalog.ModeName(Mode, japanese)}　{speed}　{loopText}";
             _nowInfo.font = GameFonts.Switch(_nowInfo.font, japanese);
         }

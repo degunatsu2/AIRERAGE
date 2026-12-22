@@ -48,9 +48,9 @@ namespace Airerage.Runtime.UI
         public const string HintEnglish =
             "↑↓: select     ← → / LB RB: tab     Enter / A: play     S / Y: keep     Del / X: delete     Esc / B: back";
         public const string HintJapanese =
-            "↑↓:選択　　← → ／ LB RB: タブ　　Enter ／ A: 再生　　S ／ Y: 残す　　Del ／ X: 消す　　Esc ／ B: 戻る";
+            "↑↓:選択　　← → ／ LB RB: タブ　　Enter ／ A: 再生　　S ／ Y: 保存　　Del ／ X: 削除　　Esc ／ B: 戻る";
         private const string PickHintEnglish = "↑↓: select     ← → / LB RB: tab     Enter / A: send this replay     Esc / B: back";
-        private const string PickHintJapanese = "↑↓:選択　　← → ／ LB RB: タブ　　Enter ／ A: このリプレイを送る　　Esc ／ B: 戻る";
+        private const string PickHintJapanese = "↑↓:選択　　← → ／ LB RB: タブ　　Enter ／ A: 送信　　Esc ／ B: 戻る";
 
         // 消すときに、もう一度押すのを待つ秒数。
         private const float DeleteConfirmSeconds = 3f;
@@ -212,7 +212,7 @@ namespace Airerage.Runtime.UI
                 StageDefinition stage = entry.Setup != null && _flow != null ? _flow.FindStage(entry.Setup.StageScene) : null;
                 if (entry.Setup != null && stage == null && _flow != null)
                 {
-                    entry.MarkUnplayable(Loc.T("The stage of this replay is not in this version.", "このリプレイのステージがこの版にありません。"));
+                    entry.MarkUnplayable(Loc.T("This stage is not available in the current version.", "現在のバージョンにないステージのリプレイです。"));
                 }
                 _entries.Add(entry);
                 _stages.Add(stage);
@@ -377,7 +377,7 @@ namespace Airerage.Runtime.UI
         // 案内の初めの文（送るリプレイを選ぶときは、そう書く）。
         private string DefaultNote()
         {
-            return _picking ? Loc.T("CHOOSE A REPLAY TO SEND", "送るリプレイを選んでください") : string.Empty;
+            return _picking ? Loc.T("CHOOSE A REPLAY TO SEND", "送信するリプレイを選択してください") : string.Empty;
         }
 
         private string EmptyText()
@@ -385,17 +385,17 @@ namespace Airerage.Runtime.UI
             switch (TabKinds[_tab])
             {
                 case ReplayStore.SavedFolder:
-                    return Loc.T("No saved replays. Press S / Y on a recent replay, or save a clip while watching.",
-                        "残したリプレイはありません。最近の試合で S ／ Y を押すか、再生中に切り抜いて保存すると、ここに入ります。");
+                    return Loc.T("No saved replays. Press S / Y on a recent replay to save it.",
+                        "保存したリプレイはありません。RECENT のリプレイを S ／ Y で保存できます。");
                 case ReplayStore.TimeAttackFolder:
-                    return Loc.T("No time attack runs. Your best run on each stage and character is kept here.",
-                        "タイムアタックの走りはありません。ステージとキャラクターごとに、自己ベストの走りがここに残ります。");
+                    return Loc.T("No runs. Your best run for each stage and character is saved here.",
+                        "リプレイはありません。ステージとキャラクターごとの自己ベストが保存されます。");
                 case ReplayStore.ReceivedFolder:
-                    return Loc.T("No received replays. Enter a friend's share code in NETWORK > REPLAY SHARE, or put .airreplay files in the Received folder (REPLAY SHARE > OPEN FOLDER).",
-                        "受け取ったリプレイはありません。NETWORK ＞ REPLAY SHARE で友だちの共有コードを入れるか、REPLAY SHARE の OPEN FOLDER で開く Received のフォルダに .airreplay のファイルを入れると、ここに入ります。");
+                    return Loc.T("No received replays. Replays from REPLAY SHARE are saved here.",
+                        "受信したリプレイはありません。REPLAY SHARE で受信すると保存されます。");
                 default:
-                    return Loc.T("No replays yet. Your last 20 matches are kept here automatically.",
-                        "リプレイはまだありません。試合をすると、最近の 20 試合が自動でここに残ります。");
+                    return Loc.T("No replays. Your last 20 matches are saved automatically.",
+                        "リプレイはありません。最近の20試合が自動で保存されます。");
             }
         }
 
@@ -434,7 +434,7 @@ namespace Airerage.Runtime.UI
             text.Append('\n').Append(RulesText(setup.Match));
             if (entry.Kind == ReplayStore.ReceivedFolder)
             {
-                text.Append('\n').Append(Loc.T("Received from a friend.", "友だちから受け取ったリプレイ。"));
+                text.Append('\n').Append(Loc.T("Received replay", "受信したリプレイ"));
             }
             if (!entry.Playable)
             {
@@ -442,8 +442,8 @@ namespace Airerage.Runtime.UI
             }
             else if (!entry.SameBuild)
             {
-                text.Append('\n').Append(Loc.T("Recorded by another version. You will be told if playback stops matching.",
-                    "別の版の記録です。再生がずれたら、そこでお知らせします。"));
+                text.Append('\n').Append(Loc.T("Recorded with another version. Playback may be inaccurate.",
+                    "バージョンが異なるため、正しく再生されない場合があります。"));
             }
             return text.ToString();
         }
@@ -475,7 +475,7 @@ namespace Airerage.Runtime.UI
                 ? ReplayEntry.FormatLength(rules.DurationTicks * SimTime.DeltaTime)
                 : Loc.T("NO LIMIT", "時間無制限");
             string items = rules.ItemMode == ItemMode.ItemDrop ? "ITEMS: DROP" : rules.ItemMode == ItemMode.PreItem ? "ITEMS: PRESET" : "ITEMS: NONE";
-            return $"{game}   {time}   {items}{(rules.StageHazards ? string.Empty : Loc.T("   HAZARDS OFF", "   危険なし"))}";
+            return $"{game}   {time}   {items}{(rules.StageHazards ? string.Empty : Loc.T("   HAZARDS OFF", "   危険ギミックなし"))}";
         }
 
         private void SetNote(string text)
@@ -499,7 +499,7 @@ namespace Airerage.Runtime.UI
                 // この版で再生できない記録も送れる（相手の版なら見られることがある）。読めない（壊れた）ファイルは送らない。
                 if (entry.Recording == null)
                 {
-                    SetNote(Loc.T("This file cannot be read, so it cannot be sent.", "このファイルは読めないので、送れません。"));
+                    SetNote(Loc.T("This replay cannot be sent.", "このリプレイは送信できません。"));
                     return;
                 }
                 Picked?.Invoke(entry);
@@ -526,7 +526,7 @@ namespace Airerage.Runtime.UI
                 return null;
             }
             string saved = Store.Keep(_entries[_selected].Path);
-            SetNote(saved != null ? Loc.T("KEPT IN SAVED", "SAVED に残しました") : Loc.T("Could not keep it.", "残せませんでした。"));
+            SetNote(saved != null ? Loc.T("SAVED", "SAVED に保存しました") : Loc.T("Could not save.", "保存できませんでした。"));
             if (saved != null)
             {
                 UiSounds.Find()?.Play(SoundId.UiConfirm);
@@ -544,7 +544,7 @@ namespace Airerage.Runtime.UI
             if (TabKinds[_tab] == ReplayStore.TimeAttackFolder)
             {
                 SetNote(Loc.T("Best runs are replaced by new records. They cannot be deleted.",
-                    "自己ベストの走りは、新しい記録で置き換わります（消せません）。"));
+                    "自己ベストのリプレイは削除できません。"));
                 return false;
             }
             string path = _entries[_selected].Path;
@@ -552,18 +552,18 @@ namespace Airerage.Runtime.UI
             {
                 _armedPath = path;
                 _armedAt = Time.unscaledTime;
-                SetNote(Loc.T("Press Del / X again to delete.", "もう一度 Del ／ X で消します。"));
+                SetNote(Loc.T("Press Del / X again to delete.", "もう一度 Del ／ X を押すと削除します。"));
                 return false;
             }
             _armedPath = null;
             if (!Store.Delete(path))
             {
-                SetNote(Loc.T("Could not delete it.", "消せませんでした。"));
+                SetNote(Loc.T("Could not delete it.", "削除できませんでした。"));
                 return false;
             }
             UiSounds.Find()?.Play(SoundId.UiMove);
             Refresh(null);
-            SetNote(Loc.T("DELETED", "消しました"));
+            SetNote(Loc.T("DELETED", "削除しました"));
             return true;
         }
 

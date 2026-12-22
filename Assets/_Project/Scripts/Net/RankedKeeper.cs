@@ -70,7 +70,7 @@ namespace Airerage.Net
             if (_session.World != null && _session.World.Phase != MatchPhase.Finished)
             {
                 // ほかの人が全員抜けて、結果の画面を出さずに終わった。
-                Notify(record, outcome.Deltas[me], "THE OTHER PLAYERS LEFT. YOU WIN", "ほかの人が全員抜けたので、あなたの勝ちです");
+                Notify(record, outcome.Deltas[me], "ALL OTHER PLAYERS LEFT. YOU WIN", "ほかのプレイヤーが全員退出したため、勝利になりました");
             }
         }
 
@@ -108,7 +108,7 @@ namespace Airerage.Net
                 int before = RankedStore.Current(_store, DateTime.UtcNow).Rating;
                 RankedRecord record = RankedStore.Forfeit(_store);
                 _submit?.Invoke(_store);
-                Notify(record, record.Rating - before, "YOU LEFT THE MATCH (COUNTED AS A LOSS)", "試合の途中で抜けたので、最下位の扱いになりました");
+                Notify(record, record.Rating - before, "YOU LEFT THE MATCH. COUNTED AS LAST PLACE", "途中退出のため、最下位になりました");
             }
             else
             {

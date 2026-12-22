@@ -258,14 +258,14 @@ namespace Airerage.Runtime.Presentation
             {
                 P("Space", "A") + " " + Loc.T("play", "再生"),
                 P("← →", "LB RB") + " " + Loc.T("±5s", "±5秒"),
-                P("Q E", "LT RT") + " " + Loc.T("KO", "撃破へ"),
+                P("Q E", "LT RT") + " " + Loc.T("KO", "撃破"),
                 P(", .", "D-PAD ← →") + " " + Loc.T("frame", "コマ送り"),
-                P("↑ ↓", "D-PAD ↑ ↓") + " " + Loc.T("speed", "速さ"),
+                P("↑ ↓", "D-PAD ↑ ↓") + " " + Loc.T("speed", "速度"),
                 P("Tab 0-8", "Y") + " " + Loc.T("camera", "カメラ"),
-                P("I O", "L3 R3") + " " + Loc.T("clip", "切り抜き"),
-                P("Backspace", "B") + " " + Loc.T("clear", "取り消し"),
+                P("I O", "L3 R3") + " " + Loc.T("clip", "クリップ"),
+                P("Backspace", "B") + " " + Loc.T("clear", "解除"),
                 P("S", "X") + " " + Loc.T("save", "保存"),
-                P("H", "SELECT") + " " + Loc.T("hide", "隠す"),
+                P("H", "SELECT") + " " + Loc.T("hide", "非表示"),
                 P("Esc", "START") + " " + Loc.T("menu", "メニュー"),
             });
         }
@@ -291,13 +291,13 @@ namespace Airerage.Runtime.Presentation
             string text = null;
             if (_replay.DivergedAt >= 0)
             {
-                text = Loc.T("This replay does not match this version from ", "この版では結果が合いません（")
-                    + ReplayRunner.FormatTime(_replay.DivergedAt) + Loc.T(". What you see may differ from the real match.", " から。実際の試合と違う動きになります）");
+                text = Loc.T("Out of sync since ", "再生にずれが発生しています（")
+                    + ReplayRunner.FormatTime(_replay.DivergedAt) + Loc.T(". The result may differ from the actual match.", " 以降）。実際の試合とは異なる場合があります");
             }
             else if (!_replay.SameBuild)
             {
-                text = Loc.T("Recorded by another version. Playback stops being exact if a mismatch is found.",
-                    "別の版の記録です。結果がずれたら、ここでお知らせします。");
+                text = Loc.T("Recorded with another version. Playback may be inaccurate.",
+                    "バージョンが異なるため、正しく再生されない場合があります。");
             }
             if (text == null)
             {

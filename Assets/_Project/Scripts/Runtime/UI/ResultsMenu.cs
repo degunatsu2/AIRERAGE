@@ -342,7 +342,7 @@ namespace Airerage.Runtime.UI
             bool usable = !paused && _social != null && _social.CommsAvailable && _social.InMatch;
             if (_emoteHint != null)
             {
-                _emoteHint.text = usable ? Loc.T("EMOTE: 1-4 / HOLD Y + D-PAD", "エモート: 1〜4 ／ Y を押しながら十字キー") : string.Empty;
+                _emoteHint.text = usable ? Loc.T("EMOTE: 1-4 / HOLD Y + D-PAD", "エモート: 1〜4 ／ Y＋十字キー") : string.Empty;
             }
             Gamepad gamepad = Gamepad.current;
             bool layer = usable && gamepad != null && gamepad.buttonNorth.isPressed;
@@ -462,17 +462,17 @@ namespace Airerage.Runtime.UI
             {
                 // 再戦できるのに戻れないのは、試合のシーンを直接再生したとき（ゲームの流れがない）。
                 _note.text = tooFew && canBack
-                    ? Loc.T("NOT ENOUGH PLAYERS TO PLAY. PLEASE RETURN TO THE WAITING ROOM.", "ゲームプレイ可能な人数に達していません。待機所に戻ってください。")
+                    ? Loc.T("NOT ENOUGH PLAYERS. RETURN TO THE WAITING ROOM", "人数が足りません。待機所に戻ってください")
                     : newcomers && canBack
-                    ? Loc.T("A NEW PLAYER JOINED. CHOOSE BACK ROOM SO THEY CAN PLAY", "新しい人が入りました。BACK ROOM で待機所へ戻ると参加できます")
+                    ? Loc.T("A NEW PLAYER IS WAITING. RETURN TO THE WAITING ROOM", "参加待ちのプレイヤーがいます。待機所に戻ってください")
                     : voteState.Length > 0
                     ? voteState
                     : _target.HasRoom && !canBack && canVote
-                    ? Loc.T("VOTE FOR A REMATCH, OR WAIT FOR THE HOST TO CHOOSE", "再戦に投票するか、ホストが選ぶのを待ってください")
+                    ? Loc.T("VOTE FOR A REMATCH OR WAIT FOR THE HOST", "再戦に投票できます。次の操作はホストが選択します")
                     : _target.HasRoom && !canBack
-                    ? Loc.T("WAITING FOR THE HOST TO CHOOSE", "ホストが選ぶのを待っています")
+                    ? Loc.T("WAITING FOR THE HOST", "ホストの選択を待っています")
                     : !canRestart && !canReturn
-                    ? Loc.T("WAITING FOR THE HOST TO CHOOSE REMATCH OR CHARACTER SELECT", "ホストが再戦かキャラクター選択を選ぶのを待っています")
+                    ? Loc.T("WAITING FOR THE HOST", "ホストの選択を待っています")
                     : !canReturn && !(_target is Airerage.Runtime.Simulation.IReplayFeed)
                     ? Loc.T("CHARACTER SELECT: START FROM THE MAIN MENU (APP SCENE)", "キャラクター選択はメインメニュー（App のシーン）から")
                     : string.Empty;
@@ -489,7 +489,7 @@ namespace Airerage.Runtime.UI
             if (_vote.RematchCountdown >= 0f)
             {
                 int seconds = Mathf.CeilToInt(_vote.RematchCountdown);
-                return Loc.T($"EVERYONE VOTED. REMATCH IN {seconds}", $"全員が投票しました。{seconds} 秒後に再戦");
+                return Loc.T($"REMATCH IN {seconds}", $"{seconds}秒後に再戦します");
             }
             if (_vote.RematchVotes <= 0)
             {
@@ -498,7 +498,7 @@ namespace Airerage.Runtime.UI
             string count = $"{_vote.RematchVotes}/{_vote.RematchVoters}";
             // ホストには、投票を流す方法も出す（ほかの項目を選べば投票は流れる）。
             return _target.CanRestart
-                ? Loc.T($"REMATCH VOTES {count}. CHOOSE ANOTHER OPTION TO CANCEL", $"再戦の投票 {count}。ほかの項目を選ぶと取りやめます")
+                ? Loc.T($"REMATCH VOTES {count}. CHOOSE ANOTHER OPTION TO CANCEL", $"再戦の投票 {count}　ほかの項目を選ぶとキャンセル")
                 : Loc.T($"REMATCH VOTES {count}", $"再戦の投票 {count}");
         }
 

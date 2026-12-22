@@ -79,7 +79,7 @@ namespace Airerage.Runtime.Social
             switch (id)
             {
                 case EmoteId.Hello:
-                    return Loc.T("HI!", "やあ！");
+                    return Loc.T("HI!", "こんにちは！");
                 case EmoteId.Nice:
                     return Loc.T("NICE!", "ナイス！");
                 case EmoteId.GoodGame:
@@ -112,21 +112,21 @@ namespace Airerage.Runtime.Social
             switch (phrase)
             {
                 case ChatPhrase.Hi:
-                    return Loc.T("HI! LET'S PLAY", "よろしく！");
+                    return Loc.T("HELLO!", "よろしく！");
                 case ChatPhrase.OneMore:
                     return Loc.T("ONE MORE!", "もう一回！");
                 case ChatPhrase.Wait:
-                    return Loc.T("WAIT A MOMENT", "ちょっと待って");
+                    return Loc.T("WAIT, PLEASE", "少し待って");
                 case ChatPhrase.Ready:
                     return Loc.T("READY!", "準備OK！");
                 case ChatPhrase.Switching:
-                    return Loc.T("CHANGING MY CHARACTER", "キャラを変えるね");
+                    return Loc.T("CHANGING CHARACTER", "キャラ変えます");
                 case ChatPhrase.Teams:
-                    return Loc.T("LET'S PLAY TEAMS", "チーム戦にしよう");
+                    return Loc.T("TEAM BATTLE?", "チーム戦しませんか？");
                 case ChatPhrase.Thanks:
                     return Loc.T("THANKS!", "ありがとう！");
                 case ChatPhrase.SeeYou:
-                    return Loc.T("GOOD GAMES, SEE YOU!", "おつかれさま！");
+                    return Loc.T("GOOD GAME!", "お疲れさまでした！");
                 default:
                     return string.Empty;
             }

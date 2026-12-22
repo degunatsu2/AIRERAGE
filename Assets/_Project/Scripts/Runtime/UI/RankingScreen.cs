@@ -44,7 +44,7 @@ namespace Airerage.Runtime.UI
         public const int RankedTab = 1;
 
         public const string HintEnglish = "↑↓: select     Enter / A: top / around you     R / Y: reload     ← → / LB RB: tab     Esc / B: back";
-        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 上位・自分の周り　　R ／ Y: 読み直し　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 上位・自分の順位　　R ／ Y: 更新　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
 
         [Tooltip("左の札の元（隠しておき、実行中に行の数だけ複製する）")]
         [SerializeField] private MenuOption _template;
@@ -290,7 +290,7 @@ namespace Airerage.Runtime.UI
                 return;
             }
             row.SetLabel("RANK TIERS");
-            row.SetSub("BRONZE - MASTER", "段位の一覧");
+            row.SetSub("BRONZE - MASTER", "ランク一覧");
             row.SetAccent(RankEmblems.ColorOf(StepNow.Tier), true);
         }
 
@@ -399,7 +399,7 @@ namespace Airerage.Runtime.UI
             string message = string.Empty;
             if (Ranking == null)
             {
-                message = Loc.T("The ranking is not available here", "ここではランキングを使えません");
+                message = Loc.T("The ranking is not available here", "ランキングを利用できません");
             }
             else if (view == null)
             {
@@ -412,8 +412,8 @@ namespace Airerage.Runtime.UI
             else if (view.Top.Count == 0)
             {
                 message = _board == RankingBoards.Ranked
-                    ? Loc.T("NO RANKED PLAYERS YET THIS SEASON", "このシーズンはまだだれも載っていません")
-                    : Loc.T("NO TIMES YET. BE THE FIRST!", "まだ記録がありません。最初の 1 人になろう！");
+                    ? Loc.T("NO RECORDS THIS SEASON", "このシーズンの記録はありません")
+                    : Loc.T("NO RECORDS", "記録がありません");
             }
             else
             {
@@ -444,8 +444,8 @@ namespace Airerage.Runtime.UI
             _message.gameObject.SetActive(message.Length > 0);
             _message.text = message;
             bool loaded = view != null && view.Succeeded;
-            _boardMode.text = _around ? Loc.T("AROUND YOU", "自分の周り") : Loc.T("TOP 10", "上位 10 人");
-            _boardTotal.text = loaded && view.Total > 0 ? Loc.T($"{view.Total} PLAYERS", $"{view.Total} 人") : string.Empty;
+            _boardMode.text = _around ? Loc.T("AROUND YOU", "自分の順位") : Loc.T("TOP 10", "上位10人");
+            _boardTotal.text = loaded && view.Total > 0 ? Loc.T($"{view.Total} PLAYERS", $"{view.Total}人") : string.Empty;
             _boardMode.color = Color.Lerp(accent, Color.white, 0.5f);
             ShowFooter(loaded ? view : null);
         }
@@ -484,7 +484,7 @@ namespace Airerage.Runtime.UI
                 _boardRows[shown].Place(-shown * BoardRowStep);
                 _boardRows[shown].Show(string.Empty, Color.white, RankEmblems.Texture(new RankStep(tier, 0)), Color.white,
                     RankEmblems.NameOf(tier, Loc.Japanese), tier == RankTier.Master ? string.Empty : "III → II → I", range,
-                    here ? Loc.T("YOU", "あなた") : string.Empty, here, RankEmblems.ColorOf(tier), shown, true);
+                    here ? Loc.T("YOU", "自分") : string.Empty, here, RankEmblems.ColorOf(tier), shown, true);
                 shown++;
             }
             for (int i = shown; i < _boardRows.Length; i++)
@@ -498,8 +498,8 @@ namespace Airerage.Runtime.UI
             _boardTotal.text = string.Empty;
             _footerRoot.SetActive(true);
             _footer.text = Loc.T(
-                "Beat stronger players to gain more. A new season starts every 3 months.",
-                "強い相手に勝つほど多く上がります。シーズンは 3 か月ごとです。");
+                "Rating depends on placement and opponents. Each season lasts 3 months.",
+                "レートは順位と対戦相手のレートで変動。シーズンは3か月ごと。");
         }
 
         // 表の下: 自分の記録と、すぐ上の人までの差。
@@ -509,19 +509,19 @@ namespace Airerage.Runtime.UI
             if (view != null && view.Own != null)
             {
                 string gap = view.GapText();
-                string place = Loc.T($"YOU: #{view.Own.Rank}", $"あなたは {view.Own.Rank} 位");
-                text = view.Own.Rank == 1 ? Loc.T("YOU ARE #1!", "あなたが 1 位！") : gap.Length > 0 ? $"{place}　　{gap}" : place;
+                string place = Loc.T($"YOU: #{view.Own.Rank}", $"自分の順位: {view.Own.Rank}位");
+                text = view.Own.Rank == 1 ? Loc.T("YOU: #1", "自分の順位: 1位") : gap.Length > 0 ? $"{place}　　{gap}" : place;
             }
             else if (_tab == TimeTab && _selected >= 0 && _selected < _listed.Count)
             {
                 TimeAttackRecord best = _profile.BestTimeOfStage(_listed[_selected].SceneName);
                 text = best != null
                     ? Loc.T($"YOUR BEST: {TimeAttackRecord.Format(best.Ticks)}", $"自己ベスト: {TimeAttackRecord.Format(best.Ticks)}")
-                    : Loc.T("CLEAR THIS STAGE IN SINGLE > TIME ATTACK TO ENTER", "SINGLE の TIME ATTACK でこのステージをクリアすると載ります");
+                    : Loc.T("NO RECORD. CLEAR THIS STAGE IN TIME ATTACK", "記録なし。TIME ATTACK でクリアすると登録されます");
             }
             else if (_tab == RankedTab && _ranked.Matches == 0)
             {
-                text = Loc.T("PLAY A RANKED MATCH TO ENTER (WAITING ROOM > MODE: RANKED)", "待機所の MODE を RANKED にして 1 試合すると載ります");
+                text = Loc.T("NO RECORD. PLAY A MATCH WITH MODE: RANKED", "記録なし。待機所の MODE で RANKED を選ぶと参加できます");
             }
             _footerRoot.SetActive(text.Length > 0);
             _footer.text = text;
@@ -548,14 +548,14 @@ namespace Airerage.Runtime.UI
             _ownGauge.rectTransform.sizeDelta = new Vector2(_gaugeWidth * RatingRules.StepProgress(_ranked.Rating), _ownGauge.rectTransform.sizeDelta.y);
             int next = RatingRules.NextStepAt(_ranked.Rating);
             _ownNext.text = next < 0
-                ? Loc.T("TOP TIER", "いちばん上の段位")
+                ? Loc.T("TOP TIER", "最高ランク")
                 : Loc.T($"{next - _ranked.Rating} RP TO {RankEmblems.NameOf(RatingRules.StepOf(next))}",
-                    $"{RankEmblems.NameOf(RatingRules.StepOf(next), true)} まであと {next - _ranked.Rating} RP");
+                    $"{RankEmblems.NameOf(RatingRules.StepOf(next), true)} まであと{next - _ranked.Rating} RP");
             int days = Math.Max(0, (int)Math.Ceiling((RatingRules.SeasonEnd(Season) - DateTime.UtcNow).TotalDays));
             string record = _ranked.Matches > 0
-                ? Loc.T($"{_ranked.Wins} WINS / {_ranked.Matches} MATCHES   BEST {_ranked.Best}", $"{_ranked.Matches} 戦 {_ranked.Wins} 勝　最高 {_ranked.Best} RP")
-                : Loc.T("NO RANKED MATCHES YET", "ランク戦はまだです");
-            string season = Loc.T($"SEASON {Season} ENDS IN {days} DAYS", $"シーズン {Season} はあと {days} 日");
+                ? Loc.T($"{_ranked.Wins} WINS / {_ranked.Matches} MATCHES   BEST {_ranked.Best}", $"{_ranked.Matches}戦{_ranked.Wins}勝　最高 {_ranked.Best} RP")
+                : Loc.T("NO RANKED MATCHES", "ランク戦の記録なし");
+            string season = Loc.T($"SEASON {Season} ENDS IN {days} DAYS", $"シーズン {Season}　残り{days}日");
             string last = _ranked.LastSeason > 0
                 ? "\n" + Loc.T($"SEASON {_ranked.LastSeason}: {RankEmblems.NameOf(RatingRules.StepOf(_ranked.LastRating))} ({_ranked.LastRating} RP)",
                     $"シーズン {_ranked.LastSeason}: {RankEmblems.NameOf(RatingRules.StepOf(_ranked.LastRating), true)}（{_ranked.LastRating} RP）")

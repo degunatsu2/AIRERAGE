@@ -52,8 +52,8 @@ namespace Airerage.Editor.Stages
                 Id = "SpaceStation",
                 Music = "Orbital",
                 DisplayName = "ORBITAL STATION",
-                Description = "Zero-g inside the hollow starships, warp gates that wrap around the edges, a roaming rescue gate below.",
-                DescriptionJa = "中が空洞の宇宙船の中は無重力。左右の端をつなぐワープゲートと、下を動き回る救助のゲート。",
+                Description = "A space station with zero gravity inside the ships. Warp gates connect both edges.",
+                DescriptionJa = "宇宙ステーション。宇宙船の中は無重力で、左右の端はワープゲートでつながっている。",
                 Color = new Color(0.65f, 0.45f, 1f),
                 Terrain = new[]
                 {

@@ -59,8 +59,8 @@ namespace Airerage.Editor.Stages
                 Id = "Wharf",
                 Music = "Wharf",
                 DisplayName = "FROZEN WHARF",
-                Description = "Bollards to hook onto, a hollow red container carried every 20 seconds, a cold sea under the piers you can only float in for a while.",
-                DescriptionJa = "ワイヤーをつなげるボラードと、20秒ごとに運ばれる中が空洞の赤いコンテナ。桟橋の下の冷たい海には、少しの間しか浮いていられない。",
+                Description = "A frozen wharf with bollards to hook and containers moved by crane. You sink after a few seconds in the sea.",
+                DescriptionJa = "接続できるボラードと、クレーンが運ぶコンテナのある埠頭。海には数秒しか浮けない。",
                 Color = new Color(0.95f, 0.35f, 0.25f),
                 Terrain = new[]
                 {

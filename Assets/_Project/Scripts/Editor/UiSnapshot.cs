@@ -264,7 +264,7 @@ namespace Airerage.Editor
                 share.transform.Find("CodeText").GetComponent<Text>().text = "K7Q2ZP";
                 share.transform.Find("Replay").GetComponent<Text>().text = "12/15 09:30  ATHLETIC  VS CPU  1:35";
                 share.transform.Find("Status").GetComponent<Text>().text =
-                    "共有コードを友だちに伝えてください。この画面を開いている間、何人でも受け取れます。\n送り終えた人: 2";
+                    "コードを相手に伝えてください。受信できるのは、この画面を開いている間だけです。\n送信済み 2人　　送信中 0人";
                 Transform frame = share.transform.Find("ProgressFrame");
                 frame.gameObject.SetActive(true);
                 ((RectTransform)frame.Find("Fill")).anchorMax = new Vector2(0.62f, 1f);
@@ -979,7 +979,7 @@ namespace Airerage.Editor
             Transform waiting = screens.transform.Find("OnlineWaiting");
             ShowOnly(screens, waiting);
             waiting.Find("Info").GetComponent<UnityEngine.UI.Text>().text = "HOSTING ON PORT 7777. FRIENDS JOIN WITH YOUR ADDRESS.";
-            waiting.Find("Message").GetComponent<UnityEngine.UI.Text>().text = "WHEN EVERYONE IS READY, CHARACTER SELECT STARTS";
+            waiting.Find("Message").GetComponent<UnityEngine.UI.Text>().text = "STARTS WHEN EVERYONE IS READY";
             string[] names = { "DEGU", "FRIEND", "WAITING...", "WAITING..." };
             string[] states = { "READY!", "NOT READY", string.Empty, string.Empty };
             // 札はスクロールの中身にある（実行中は OnlineMenu が並べるので、ここでは上から順に置く）。

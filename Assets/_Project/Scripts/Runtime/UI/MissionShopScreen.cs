@@ -38,7 +38,7 @@ namespace Airerage.Runtime.UI
         public const int ColorsTab = 4;
 
         public const string HintEnglish = "↑↓: select     Enter / A: buy · equip · reroll (press twice)     ← → / LB RB: tab     Esc / B: back";
-        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 交換・装備・引き直し（2回押す）　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 交換・設定・変更　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
 
         // 札の見本に出す名前（OnlineConnection.PlayerNameKey と同じ）。
         private const string PlayerNameKey = "Airerage.PlayerName";
@@ -336,7 +336,7 @@ namespace Airerage.Runtime.UI
             if (Equipped(key))
             {
                 sub = "EQUIPPED";
-                subJa = _tab == MusicTab ? "再生中" : "装備中";
+                subJa = "設定中";
             }
             else if (Owned(key))
             {
@@ -488,14 +488,14 @@ namespace Airerage.Runtime.UI
             {
                 _armed = -1;
                 _message = Loc.T($"Not enough points ({price - _profile.Points:N0} P more). Complete missions to earn points.",
-                    $"ポイントが足りません（あと {price - _profile.Points:N0} P）。ミッションを達成するともらえます。");
+                    $"ポイントが足りません（あと{price - _profile.Points:N0} P）。");
                 Describe(index);
                 return;
             }
             if (_armed != index)
             {
                 _armed = index;
-                _message = Loc.T($"Press again to buy for {price:N0} P.", $"もう一度押すと {price:N0} P で交換します。");
+                _message = Loc.T($"Press again to buy for {price:N0} P.", $"もう一度押すと、{price:N0} P で交換します。");
                 Describe(index);
                 return;
             }
@@ -505,7 +505,7 @@ namespace Airerage.Runtime.UI
                 Equip(key);
                 Store.Save(_profile);
                 UiSounds.Find()?.Play(SoundId.AchievementUnlock);
-                _message = Loc.T("Bought and equipped.", "交換して装備しました。");
+                _message = Loc.T("Bought and equipped.", "交換して設定しました。");
             }
             RefreshRows();
             Describe(index);
@@ -519,15 +519,15 @@ namespace Airerage.Runtime.UI
                 _armed = -1;
                 MissionSlot slot = _profile.Missions[index];
                 _message = slot != null && slot.Done
-                    ? Loc.T("Done. A new mission comes tomorrow.", "達成しました。明日、新しいミッションに替わります。")
-                    : Loc.T("You have already rerolled today.", "今日はもう引き直しました。");
+                    ? Loc.T("Completed. A new mission arrives tomorrow.", "達成済みです。次のミッションは明日追加されます。")
+                    : Loc.T("Already rerolled today.", "本日の変更は使用済みです。");
                 Describe(index);
                 return;
             }
             if (_armed != index)
             {
                 _armed = index;
-                _message = Loc.T("Press again to reroll this mission (once a day).", "もう一度押すと、このミッションを引き直します（1 日 1 回）。");
+                _message = Loc.T("Press again to reroll this mission (once a day).", "もう一度押すと、別のミッションに変更します（1日1回）。");
                 Describe(index);
                 return;
             }
@@ -535,7 +535,7 @@ namespace Airerage.Runtime.UI
             if (DailyMissions.TryReroll(_profile, index, now))
             {
                 Store.Save(_profile);
-                _message = Loc.T("Rerolled.", "引き直しました。");
+                _message = Loc.T("Rerolled.", "変更しました。");
             }
             RefreshRows();
             Describe(index);
@@ -623,7 +623,7 @@ namespace Airerage.Runtime.UI
             if (index < 0)
             {
                 ShowHeading(TabNames[_tab], MenuAccents.Network);
-                SetDescription(Loc.T("Nothing here yet.", "まだありません。"), MenuAccents.Network);
+                SetDescription(Loc.T("Nothing here.", "項目がありません。"), MenuAccents.Network);
                 return;
             }
             var text = new StringBuilder();
@@ -634,10 +634,10 @@ namespace Airerage.Runtime.UI
                 MissionDef def = DailyMissions.Find(slot?.Key);
                 accent = slot != null && slot.Done ? LockedAccent : TierAccents[index % TierAccents.Length];
                 string[] tiers = { "EASY", "MEDIUM", "HARD" };
-                string[] tiersJa = { "易", "中", "難" };
+                string[] tiersJa = { "初級", "中級", "上級" };
                 ShowHeading(tiers[index % 3], accent);
                 text.Append(DailyMissions.TextOf(def, slot, japanese, CharacterName));
-                text.Append('\n').Append(Loc.T("PROGRESS  ", "進み具合  ")).Append(slot != null && slot.Done ? Loc.T("DONE", "達成") : DailyMissions.ProgressText(def, slot));
+                text.Append('\n').Append(Loc.T("PROGRESS  ", "進行度  ")).Append(slot != null && slot.Done ? Loc.T("DONE", "達成") : DailyMissions.ProgressText(def, slot));
                 if (def != null)
                 {
                     text.Append('\n').Append(Loc.T($"REWARD  {DailyMissions.PointsOf(def.Tier)} P", $"報酬  {DailyMissions.PointsOf(def.Tier)} P（{tiersJa[index % 3]}）"));
@@ -645,8 +645,8 @@ namespace Airerage.Runtime.UI
                 TimeSpan left = DailyMissions.UntilNextDay(Clock());
                 text.Append('\n').Append(Loc.T($"NEW MISSIONS IN {(int)left.TotalHours}:{left.Minutes:00}", $"次のミッションまで {(int)left.TotalHours}:{left.Minutes:00}"));
                 text.Append('\n').Append(DailyMissions.CanReroll(_profile, index, Clock())
-                    ? Loc.T("Reroll: available (once a day)", "引き直し: できます（1 日 1 回）")
-                    : Loc.T("Reroll: used today", "引き直し: 今日は使いました"));
+                    ? Loc.T("Reroll: available (once a day)", "変更: 可能（1日1回）")
+                    : Loc.T("Reroll: used today", "変更: 使用済み"));
             }
             else
             {
@@ -656,11 +656,11 @@ namespace Airerage.Runtime.UI
                 text.Append(ItemDescription(key, japanese));
                 if (Equipped(key))
                 {
-                    text.Append('\n').Append(Loc.T("EQUIPPED", "装備中"));
+                    text.Append('\n').Append(Loc.T("EQUIPPED", "設定中"));
                 }
                 else if (Owned(key))
                 {
-                    text.Append('\n').Append(Loc.T("OWNED — press to equip", "所持 — 決定で装備"));
+                    text.Append('\n').Append(Loc.T("OWNED", "所持"));
                 }
                 else
                 {
@@ -681,19 +681,18 @@ namespace Airerage.Runtime.UI
             switch (_tab)
             {
                 case PatternsTab:
-                    return Loc.T("A pattern for your player card (waiting room, match intro, scoreboard, results).",
-                        "プレイヤーの札の模様（待機所・試合の始まりの紹介・右上の札・結果に出る）。");
+                    return Loc.T("Background for your player card.",
+                        "プレイヤーカードの背景");
                 case TitlesTab:
-                    return Loc.T("A title for your player card (waiting room, match intro).", "プレイヤーの札の称号（待機所・試合の始まりの紹介に出る）。");
+                    return Loc.T("Title for your player card.", "プレイヤーカードの称号");
                 case MusicTab:
                     return string.IsNullOrEmpty(key)
-                        ? Loc.T("The usual title theme in the title screen and menus.", "タイトルとメニューで、いつものタイトルの曲を流す。")
-                        : Loc.T("Play this stage's music in the title screen and menus. Playing now as a preview.",
-                            "このステージの曲を、タイトルとメニューで流す（今、試しに流しています）。");
+                        ? Loc.T("The default menu music.", "初期設定のメニュー曲")
+                        : Loc.T("Plays on the title screen and in menus. Previewing now.",
+                            "タイトルとメニューで流れる曲。試聴中");
                 case ColorsTab:
-                    return Loc.T("A color for this character's outfit. Choose it in character select with Z / X (LT / RT). "
-                        + "Your player color (the body) stays the same.",
-                        "このキャラクターの衣装の色。キャラクター選択で Z ／ X（LT ／ RT）で選ぶ。体のプレイヤーの色は変わらない。");
+                    return Loc.T("Outfit color. Switch with Z / X (LT / RT) in character select.",
+                        "衣装のカラー。キャラクター選択の Z ／ X（LT ／ RT）で切り替える。");
                 default:
                     return string.Empty;
             }

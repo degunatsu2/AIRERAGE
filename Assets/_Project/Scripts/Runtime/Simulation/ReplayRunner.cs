@@ -338,23 +338,23 @@ namespace Airerage.Runtime.Simulation
             }
             catch (MatchRecordingException exception)
             {
-                Fail(Loc.T("This replay cannot be played: ", "このリプレイは再生できません: ") + exception.Message);
+                Fail(Loc.T("This replay cannot be played: ", "リプレイを再生できません: ") + exception.Message);
                 return;
             }
             catch (FormatException exception)
             {
-                Fail(Loc.T("The match settings cannot be read: ", "試合の設定を読めません: ") + exception.Message);
+                Fail(Loc.T("The match settings cannot be read: ", "試合の設定を読み込めません: ") + exception.Message);
                 return;
             }
             catch (Exception exception) when (exception is System.IO.IOException || exception is UnauthorizedAccessException)
             {
-                Fail(Loc.T("The file cannot be read: ", "ファイルを読めません: ") + exception.Message);
+                Fail(Loc.T("The file cannot be read: ", "ファイルを読み込めません: ") + exception.Message);
                 return;
             }
             string stageScene = _flow != null && _flow.TargetStage != null ? _flow.TargetStage.SceneName : null;
             if (stageScene != null && stageScene != _setup.StageScene)
             {
-                Fail(Loc.T("The stage of this replay was not loaded.", "このリプレイのステージを読み込めていません。")
+                Fail(Loc.T("Could not load the stage.", "ステージを読み込めませんでした。")
                     + $" ({_setup.StageScene} / {stageScene})");
                 return;
             }
@@ -374,7 +374,7 @@ namespace Airerage.Runtime.Simulation
             catch (ArgumentException exception)
             {
                 _world = null;
-                Fail(Loc.T("This replay does not match the stage: ", "このリプレイはステージと合いません: ") + exception.Message);
+                Fail(Loc.T("This replay does not match the stage: ", "リプレイとステージの内容が一致しません: ") + exception.Message);
                 return;
             }
             // ステージの危険を切った試合は、入れなかった危険の見た目と音も隠す（docs/23 6.5）。
@@ -572,8 +572,8 @@ namespace Airerage.Runtime.Simulation
             }
             else
             {
-                ShowMessage(Loc.T(forward ? "No later knockouts found yet." : "No earlier knockouts.",
-                    forward ? "この先の撃破はまだ見つかっていません。" : "この前の撃破はありません。"));
+                ShowMessage(Loc.T(forward ? "No later KOs." : "No earlier KOs.",
+                    forward ? "この先に撃破はありません。" : "この前に撃破はありません。"));
             }
         }
 
@@ -605,7 +605,7 @@ namespace Airerage.Runtime.Simulation
                 {
                     _clipOut = -1;
                 }
-                ShowMessage(Loc.T("CLIP START ", "切り抜きの始め ") + FormatTime(_clipIn));
+                ShowMessage(Loc.T("CLIP START ", "クリップの開始 ") + FormatTime(_clipIn));
             }
             else
             {
@@ -614,7 +614,7 @@ namespace Airerage.Runtime.Simulation
                 {
                     _clipIn = -1;
                 }
-                ShowMessage(Loc.T("CLIP END ", "切り抜きの終わり ") + FormatTime(_clipOut));
+                ShowMessage(Loc.T("CLIP END ", "クリップの終了 ") + FormatTime(_clipOut));
             }
         }
 
@@ -626,7 +626,7 @@ namespace Airerage.Runtime.Simulation
             }
             _clipIn = -1;
             _clipOut = -1;
-            ShowMessage(Loc.T("CLIP CLEARED", "切り抜きを取り消しました"));
+            ShowMessage(Loc.T("CLIP CLEARED", "クリップの範囲を解除しました"));
         }
 
         /// <summary>
@@ -646,22 +646,22 @@ namespace Airerage.Runtime.Simulation
                 int end = _clipOut >= 0 ? _clipOut : Length;
                 if (end <= start)
                 {
-                    ShowMessage(Loc.T("The clip is empty.", "切り抜きの範囲がありません。"));
+                    ShowMessage(Loc.T("No clip range is set.", "クリップの範囲が指定されていません。"));
                     return null;
                 }
                 saved = Store.SaveClip(_recording.Clip(start, end), _path);
                 ShowMessage(saved != null
-                    ? Loc.T("CLIP SAVED TO SAVED ", "切り抜きを SAVED に保存しました ") + $"({FormatTime(end - start)})"
-                    : Loc.T("Could not save the clip.", "切り抜きを保存できませんでした。"));
+                    ? Loc.T("CLIP SAVED ", "クリップを SAVED に保存しました ") + $"({FormatTime(end - start)})"
+                    : Loc.T("Could not save the clip.", "クリップを保存できませんでした。"));
                 return saved;
             }
             if (Store.KindOf(_path) == ReplayStore.SavedFolder)
             {
-                ShowMessage(Loc.T("Already in SAVED.", "SAVED に保存済みです。"));
+                ShowMessage(Loc.T("Already saved.", "保存済みです。"));
                 return null;
             }
             saved = Store.Keep(_path);
-            ShowMessage(saved != null ? Loc.T("SAVED TO SAVED", "SAVED に保存しました") : Loc.T("Could not save.", "保存できませんでした。"));
+            ShowMessage(saved != null ? Loc.T("SAVED", "SAVED に保存しました") : Loc.T("Could not save.", "保存できませんでした。"));
             return saved;
         }
 

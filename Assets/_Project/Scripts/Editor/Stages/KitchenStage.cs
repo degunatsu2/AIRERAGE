@@ -121,8 +121,8 @@ namespace Airerage.Editor.Stages
                 Id = "Kitchen",
                 Music = "Kitchen",
                 DisplayName = "SWEET KITCHEN",
-                Description = "The oven blasts fire every 40 seconds. Ride the roll cakes across the sky, dive into the sink drain to be flushed up to the shelf, and hook the bouncing donuts.",
-                DescriptionJa = "40秒ごとにオーブンから火柱が噴き出す。空を渡るロールケーキに乗り、シンクの排水溝に飛び込めば棚の上まで流される。跳ねてくるドーナツにもワイヤーがつながる。",
+                Description = "A giant kitchen. The oven blasts fire every 40 seconds, and the sink drain leads up to the shelf.",
+                DescriptionJa = "巨大なキッチン。オーブンは40秒ごとに炎を噴き、シンクの排水溝は棚の上へ通じている。",
                 Color = new Color(1f, 0.6f, 0.75f),
                 Terrain = new[]
                 {

@@ -103,17 +103,17 @@ namespace Airerage.Runtime.Presentation
         {
             switch (row)
             {
-                case ResultRow.Score: return missions ? Loc.T("Rounds won", "取ったポイント") : Loc.T("Coins banked", "確定したコイン");
-                case ResultRow.CoinsEarned: return Loc.T("Coins earned", "手に入れたコイン");
-                case ResultRow.Knockouts: return Loc.T("Knockouts", "撃破した数");
-                case ResultRow.Falls: return Loc.T("Times knocked out", "撃破された数");
-                case ResultRow.Assists: return Loc.T("KOs you set up", "撃破のアシスト");
-                case ResultRow.Damage: return Loc.T("Damage dealt", "与えたダメージ");
-                case ResultRow.DamageTaken: return Loc.T("Damage taken", "受けたダメージ");
+                case ResultRow.Score: return missions ? Loc.T("Rounds won", "獲得ポイント") : Loc.T("Coins banked", "確定コイン");
+                case ResultRow.CoinsEarned: return Loc.T("Coins earned", "獲得コイン");
+                case ResultRow.Knockouts: return Loc.T("Knockouts", "撃破");
+                case ResultRow.Falls: return Loc.T("Times knocked out", "被撃破");
+                case ResultRow.Assists: return Loc.T("KOs you set up", "アシスト");
+                case ResultRow.Damage: return Loc.T("Damage dealt", "与ダメージ");
+                case ResultRow.DamageTaken: return Loc.T("Damage taken", "被ダメージ");
                 case ResultRow.MaxCombo: return Loc.T("Longest combo", "最長コンボ");
                 case ResultRow.TopSpeed: return Loc.T("m/s", "最高速度 m/s");
-                case ResultRow.Wires: return Loc.T("Wire hooks", "ワイヤーの接続");
-                default: return Loc.T("Attacks guarded", "ガードした数");
+                case ResultRow.Wires: return Loc.T("Wire hooks", "ワイヤー接続");
+                default: return Loc.T("Attacks guarded", "ガード");
             }
         }
 

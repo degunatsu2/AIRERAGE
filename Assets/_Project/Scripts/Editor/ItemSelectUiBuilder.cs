@@ -106,7 +106,7 @@ namespace Airerage.Editor
             description.gameObject.AddComponent<LineBreakText>();
             popupObject.SetActive(false);
 
-            MenuUiBuilder.CreateHint(panel, "↑↓←→: select     Wheel: scroll     Enter / A: choose     Esc / B: done", "↑↓←→:選択　　ホイール:スクロール　　Enter ／ A: 決定（もう一度で外す）　　Esc ／ B: 終わる");
+            MenuUiBuilder.CreateHint(panel, "↑↓←→: select     Wheel: scroll     Enter / A: choose     Esc / B: done", "↑↓←→:選択　　ホイール:スクロール　　Enter ／ A: 選択・解除　　Esc ／ B: 完了");
 
             var screen = panel.gameObject.AddComponent<ItemSelectScreen>();
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_options", options);

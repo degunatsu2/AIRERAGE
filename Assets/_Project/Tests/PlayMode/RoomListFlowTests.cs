@@ -145,7 +145,7 @@ namespace Airerage.PlayMode.Tests
             Assert.That(directory.Opened[0].Version, Is.EqualTo(BuildFingerprint.Value), "版を載せない");
             Assert.That(online.VisibilityButton.gameObject.activeInHierarchy, Is.True, "待機所に ROOM: PUBLIC がない");
             Assert.That(online.VisibilityButton.Label, Is.EqualTo("ROOM: PUBLIC"));
-            Assert.That(online.WaitingInfo, Does.Contain(Loc.T("QUICK MATCH: WAITING FOR PLAYERS", "QUICK MATCH: 参加者を待っています")),
+            Assert.That(online.WaitingInfo, Does.Contain(Loc.T("QUICK MATCH: WAITING FOR PLAYERS", "QUICK MATCH: 参加者を待機中")),
                 "QUICK MATCH で待っていることを出さない");
 
             // 公開をやめると一覧から外し、戻すと載せ直す。

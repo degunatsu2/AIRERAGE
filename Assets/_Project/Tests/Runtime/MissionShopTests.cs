@@ -200,8 +200,8 @@ namespace Airerage.Runtime.Tests
             Assert.That(second[0].Kind, Is.EqualTo(RewardNoticeKind.Mission));
             Assert.That(second[0].Key, Is.EqualTo("easy.play2"));
             Assert.That(second[0].Points, Is.EqualTo(DailyMissions.PointsOf(MissionTier.Easy)));
-            Assert.That(second[0].NameEn, Is.EqualTo("Finish 2 matches."));
-            Assert.That(second[0].NameJa, Is.EqualTo("試合を 2 回遊ぶ。"));
+            Assert.That(second[0].NameEn, Is.EqualTo("Play 2 matches"));
+            Assert.That(second[0].NameJa, Is.EqualTo("試合を2回プレイする"));
             Assert.That(profile.Points, Is.EqualTo(100));
             Assert.That(profile.Missions[0].Done, Is.True);
 
@@ -251,7 +251,7 @@ namespace Airerage.Runtime.Tests
                 key => key == "Thief" ? "THIEF" : key);
             RewardNotice mission = notices.Find(n => n.Key == "mid.char2");
             Assert.That(mission, Is.Not.Null);
-            Assert.That(mission.NameEn, Is.EqualTo("Finish 2 matches as THIEF."));
+            Assert.That(mission.NameEn, Is.EqualTo("Play 2 matches as THIEF"));
             Assert.That(mission.Character, Is.EqualTo("Thief"));
         }
 
@@ -260,7 +260,7 @@ namespace Airerage.Runtime.Tests
         {
             MissionDef speed = DailyMissions.Find("hard.speed30");
             var slot = new MissionSlot { Key = speed.Key, Progress = 1234 };
-            Assert.That(DailyMissions.TextOf(speed, slot, false), Is.EqualTo("Reach 30 m/s on your own."));
+            Assert.That(DailyMissions.TextOf(speed, slot, false), Is.EqualTo("Reach 30 m/s by your own movement"));
             Assert.That(DailyMissions.ProgressText(speed, slot), Is.EqualTo("12 / 30 m/s"));
             Assert.That(DailyMissions.ProgressText(DailyMissions.Find("easy.ko3"), new MissionSlot { Progress = 2 }), Is.EqualTo("2 / 3"));
         }

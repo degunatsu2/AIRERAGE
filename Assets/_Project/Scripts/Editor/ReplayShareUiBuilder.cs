@@ -44,7 +44,7 @@ namespace Airerage.Editor
             MenuOption folder = MenuUiBuilder.CreateMenuItem(panel, "OpenFolder", "OPEN FOLDER", top, new Vector2(110f, -658f), small);
             MenuOption back = MenuUiBuilder.CreateMenuItem(panel, "Back", "BACK", top, new Vector2(110f, -736f), small);
             string[] subsEnglish = { "GET A CODE", "WITH A CODE", "RECEIVED REPLAY", "FILES", string.Empty };
-            string[] subsJapanese = { "コードを作る", "コードで受け取る", "受け取ったリプレイ", "ファイルで渡す", string.Empty };
+            string[] subsJapanese = { "コードを発行", "コードを入力", "受信したリプレイ", "ファイルで共有", string.Empty };
             MenuOption[] options = { send, receive, watch, folder, back };
             for (int i = 0; i < options.Length; i++)
             {
@@ -77,7 +77,7 @@ namespace Airerage.Editor
             status.lineSpacing = 1.15f;
             MenuUiBuilder.CreateHint(panel,
                 "SEND: choose a replay and tell the code to your friends.   RECEIVE: enter a friend's code.   Esc / B: back",
-                "SEND: リプレイを選んで、出たコードを友だちに伝える　　RECEIVE: 友だちのコードを入れる　　Esc ／ B: 戻る");
+                "SEND: リプレイを選び、共有コードを発行　　RECEIVE: 共有コードを入力　　Esc ／ B: 戻る");
 
             var screen = panel.gameObject.AddComponent<ReplayShareScreen>();
             SandboxWireSceneBuilder.SetReference(screen, "_send", send);

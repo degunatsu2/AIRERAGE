@@ -59,7 +59,7 @@ namespace Airerage.Editor
             MenuOption refresh = MenuUiBuilder.CreateMenuItem(panel, "Refresh", "REFRESH", top, new Vector2(RightColumn, -428f), small);
             MenuOption back = MenuUiBuilder.CreateMenuItem(panel, "Back", "BACK", top, new Vector2(RightColumn, -526f), small);
             string[] subsEnglish = { "JOIN NOW", "OPEN A ROOM", "RELOAD", string.Empty };
-            string[] subsJapanese = { "すぐ対戦", "公開の部屋", "読み直す", string.Empty };
+            string[] subsJapanese = { "自動マッチング", "公開ルームを作成", "更新", string.Empty };
             MenuOption[] options = { quick, host, refresh, back };
             for (int i = 0; i < options.Length; i++)
             {
@@ -81,7 +81,7 @@ namespace Airerage.Editor
             status.lineSpacing = 1.15f;
             MenuUiBuilder.CreateHint(panel,
                 "Enter / A: join the room   QUICK MATCH: join or open a public room automatically   Esc / B: back",
-                "Enter ／ A: 部屋に入る　　QUICK MATCH: 公開の部屋に自動で入る・なければ立てる　　Esc ／ B: 戻る");
+                "Enter ／ A: 参加　　QUICK MATCH: 自動マッチング　　Esc ／ B: 戻る");
 
             var screen = panel.gameObject.AddComponent<RoomListScreen>();
             SandboxWireSceneBuilder.SetReference(screen, "_title", title);

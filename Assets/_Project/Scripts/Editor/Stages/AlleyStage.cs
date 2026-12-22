@@ -108,8 +108,8 @@ namespace Airerage.Editor.Stages
             {
                 Id = "Alley",
                 DisplayName = "BACK ALLEY",
-                Description = "A neon back alley over a sewer. Climb the manhole ladders fast, and get out of the sewer before the flood surge.",
-                DescriptionJa = "ネオンの路地裏と、その下の下水道。マンホールの梯子を一気に上り下りし、放流の前に下水道から逃げろ。",
+                Description = "A back alley and the sewer below, linked by ladders. The sewer floods every 40 seconds.",
+                DescriptionJa = "路地裏と、梯子でつながる下水道。下水道では40秒ごとに放流が起きる。",
                 Color = new Color(0.95f, 0.35f, 0.6f),
                 Terrain = new[]
                 {

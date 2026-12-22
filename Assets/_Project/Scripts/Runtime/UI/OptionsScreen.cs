@@ -773,7 +773,7 @@ namespace Airerage.Runtime.UI
             _access = new AccessibilitySettings();
             _access.Save();
             RefreshAccess();
-            SetPrompt(Loc.T("ACCESSIBILITY SETTINGS RESET", "ACCESSIBILITY の設定を元に戻しました"));
+            SetPrompt(Loc.T("ACCESSIBILITY SETTINGS RESET", "ACCESSIBILITY の設定を初期化しました"));
         }
 
         private void RefreshAccess()
@@ -819,7 +819,7 @@ namespace Airerage.Runtime.UI
             if (!_rules.StepRow(row, delta))
             {
                 SetPrompt(Loc.T($"{RuleSettings.NameOf(_rules.Preset)} CAN'T BE CHANGED. PICK CUSTOM 1-3 IN PRESET",
-                    $"{RuleSettings.NameOf(_rules.Preset)} は変えられません。PRESET で CUSTOM 1〜3 を選んでください"));
+                    $"{RuleSettings.NameOf(_rules.Preset)} は変更できません。変更するには CUSTOM 1〜3 を選択してください"));
                 return;
             }
             if (!quiet)
@@ -837,13 +837,13 @@ namespace Airerage.Runtime.UI
             }
             if (_rules.IsFixed)
             {
-                SetPrompt(Loc.T($"{RuleSettings.NameOf(_rules.Preset)} ALWAYS USES ITS OWN RULES", $"{RuleSettings.NameOf(_rules.Preset)} は決まった値のままです"));
+                SetPrompt(Loc.T($"{RuleSettings.NameOf(_rules.Preset)} ALWAYS USES ITS OWN RULES", $"{RuleSettings.NameOf(_rules.Preset)} は変更できません"));
                 return;
             }
             _rules.ResetPreset();
             RefreshRules();
             SetPrompt(Loc.T($"{RuleSettings.NameOf(_rules.Preset)} RESET TO THE STANDARD RULES",
-                $"{RuleSettings.NameOf(_rules.Preset)} を STANDARD の値に戻しました"));
+                $"{RuleSettings.NameOf(_rules.Preset)} を初期化しました"));
         }
 
         private void RefreshRules()
@@ -892,7 +892,7 @@ namespace Airerage.Runtime.UI
             _settings = new GameSettings { BindingOverrides = bindings };
             BuildResolutions();
             ApplyAndSave(true);
-            SetPrompt(Loc.T("GENERAL SETTINGS RESET", "GENERAL の設定を元に戻しました"));
+            SetPrompt(Loc.T("GENERAL SETTINGS RESET", "GENERAL の設定を初期化しました"));
         }
 
         // 今の設定を当てて保存する（音量は鳴っている BGM と効果音にもすぐ当てる）。
@@ -992,7 +992,7 @@ namespace Airerage.Runtime.UI
             if (binding < 0)
             {
                 SetPrompt(Loc.T($"{BindingSettings.Labels[actionIndex]} HAS NO {column.ToString().ToUpperInvariant()} BINDING",
-                    $"{BindingSettings.Labels[actionIndex]} には {column.ToString().ToUpperInvariant()} の割り当てがありません"));
+                    $"{BindingSettings.Labels[actionIndex]} には {column.ToString().ToUpperInvariant()} の割り当てはありません"));
                 return;
             }
             string previous = action.bindings[binding].effectivePath;
@@ -1000,9 +1000,9 @@ namespace Airerage.Runtime.UI
             cell.SetLabel("...");
             SetPrompt(column == BindingSettings.Column.Keyboard
                 ? Loc.T($"PRESS A KEY OR MOUSE BUTTON FOR {BindingSettings.Labels[actionIndex]}   (ESC: CANCEL)",
-                    $"{BindingSettings.Labels[actionIndex]} に割り当てるキーかマウスのボタンを押してください（Esc: やめる）")
+                    $"{BindingSettings.Labels[actionIndex]} に割り当てるキーかマウスのボタンを押してください（Esc: キャンセル）")
                 : Loc.T($"PRESS A BUTTON FOR {BindingSettings.Labels[actionIndex]}   (START: CANCEL)",
-                    $"{BindingSettings.Labels[actionIndex]} に割り当てるボタンを押してください（START: やめる）"), false);
+                    $"{BindingSettings.Labels[actionIndex]} に割り当てるボタンを押してください（START: キャンセル）"), false);
             // 変えている間は、メニューの移動・決定・戻るを止める（押したキーで項目が動かないように）。操作の組も止める。
             if (EventSystem.current != null)
             {
@@ -1031,7 +1031,7 @@ namespace Airerage.Runtime.UI
                 }
                 else
                 {
-                    message = Loc.T("CANCELLED", "やめました");
+                    message = Loc.T("CANCELLED", "キャンセルしました");
                 }
                 RefreshBindings();
                 SetPrompt(message);
@@ -1064,7 +1064,7 @@ namespace Airerage.Runtime.UI
             _inputActions.RemoveAllBindingOverrides();
             SaveBindings();
             RefreshBindings();
-            SetPrompt(Loc.T("CONTROLS RESET", "CONTROLS の割り当てを元に戻しました"));
+            SetPrompt(Loc.T("CONTROLS RESET", "CONTROLS の割り当てを初期化しました"));
         }
 
         private void SaveBindings()

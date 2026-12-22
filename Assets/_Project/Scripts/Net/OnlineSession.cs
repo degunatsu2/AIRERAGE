@@ -1066,12 +1066,12 @@ namespace Airerage.Net
         // ホストの待機所の状態の文（待ち受けと人数）。
         private string PlayersLabel()
         {
-            return Loc.T($"{HostingLabel}: {LobbyPlayerCount} player(s)", $"{HostingLabel}: {LobbyPlayerCount} 人");
+            return Loc.T($"{HostingLabel}: {LobbyPlayerCount} player(s)", $"{HostingLabel}: {LobbyPlayerCount}人");
         }
 
         private string HostingLabel => JoinCode.Length > 0
-            ? Loc.T($"Hosting online (code {JoinCode})", $"オンラインで待ち受け中（参加コード {JoinCode}）")
-            : Loc.T($"Hosting on port {Port}", $"ポート {Port} で待ち受け中");
+            ? Loc.T($"Hosting online (code {JoinCode})", $"オンラインで待機中（参加コード {JoinCode}）")
+            : Loc.T($"Hosting on port {Port}", $"ポート {Port} で待機中");
         public SimWorld World { get; private set; }
         public RollbackSession Session { get; private set; }
         public InputExchange Exchange { get; private set; }
@@ -1139,7 +1139,7 @@ namespace Airerage.Net
         private static OnlineSession HostWith(ushort port, OnlineStage stage, IReadOnlyList<CharacterConfig> characters, RollbackSettings settings)
         {
             OnlineSession session = HostOver(() => TransportLink.Host(port), stage, characters, settings);
-            session.Status = Loc.T($"Hosting on port {session.Port}", $"ポート {session.Port} で待ち受け中");
+            session.Status = Loc.T($"Hosting on port {session.Port}", $"ポート {session.Port} で待機中");
             return session;
         }
 
@@ -1150,7 +1150,7 @@ namespace Airerage.Net
         {
             OnlineSession session = HostOver(() => TransportLink.HostRelay(allocation.ServerData), null, characters, settings);
             session.JoinCode = allocation.JoinCode;
-            session.Status = Loc.T($"Hosting online. Join code: {allocation.JoinCode}", $"オンラインで待ち受け中。参加コード: {allocation.JoinCode}");
+            session.Status = Loc.T($"Hosting online. Join code: {allocation.JoinCode}", $"オンラインで待機中。参加コード: {allocation.JoinCode}");
             return session;
         }
 
@@ -2189,8 +2189,8 @@ namespace Airerage.Net
             // 途中から入って待っている人の待機所の表示を、すぐに「対戦中」にする（ホストだけが送る）。
             BroadcastLobby();
             Status = _spectator != null
-                ? Loc.T($"Spectating {playerCount} players", $"{playerCount} 人の試合を観戦中")
-                : Loc.T($"Running: player {LocalPlayer + 1} of {playerCount}", $"対戦中: {playerCount} 人のうちプレイヤー {LocalPlayer + 1}");
+                ? Loc.T($"Spectating {playerCount} players", $"{playerCount}人の試合を観戦中")
+                : Loc.T($"Running: player {LocalPlayer + 1} of {playerCount}", $"対戦中: プレイヤー {LocalPlayer + 1}（{playerCount}人）");
             // ステージを読み込んでいる間に届いた、この試合の抜けた・期限・戻るの知らせ（届いた順に）。
             foreach (byte[] notice in _pendingLeaves)
             {
@@ -2273,7 +2273,7 @@ namespace Airerage.Net
                     _away[returning].Extend(returnTick - 1);
                     _away[returning].End(returnTick - 1);
                     _departed[returning] = false;
-                    Status = Loc.T($"Player {returning + 1} is back in the match", $"プレイヤー {returning + 1} が試合に戻りました");
+                    Status = Loc.T($"Player {returning + 1} rejoined", $"プレイヤー {returning + 1} が復帰しました");
                     return;
             }
         }
@@ -2443,7 +2443,7 @@ namespace Airerage.Net
                                 // 1 人だけになったか、外せなかったら、試合を終える（残りの人も止まったままにしないよう、接続を切る）。
                                 DecideRankedAlone();
                                 State = SessionState.Ended;
-                                Status = Loc.T($"Player {p + 1} disconnected", $"プレイヤー {p + 1} の接続が切れました");
+                                Status = Loc.T($"Player {p + 1} disconnected", $"プレイヤー {p + 1} が切断しました");
                                 DisconnectAll();
                             }
                         }
@@ -2712,7 +2712,7 @@ namespace Airerage.Net
                     }
                     _rejoin = RejoinPhase.None;
                     State = SessionState.Ended;
-                    Status = Loc.T("Disconnected from the host", "ホストとの接続が切れました");
+                    Status = Loc.T("Disconnected from the host", "ホストとの接続が切断されました");
                     break;
 
                 case TransportLink.EventKind.Data:
@@ -2800,7 +2800,7 @@ namespace Airerage.Net
                                 break;
                             }
                             State = SessionState.Ended;
-                            Status = Loc.T("The host refused (the room is full)", "ホストに断られました（満員）");
+                            Status = Loc.T("The room is full", "ルームが満員です");
                             break;
                         case NetKind.Start:
                             NetMessages.ReadStart(e.Data, out int count, out int match, out string json);
@@ -2960,8 +2960,8 @@ namespace Airerage.Net
                     _rejoin = RejoinPhase.None;
                     State = SessionState.Ended;
                     Status = reason == RejoinRefusal.NoMatch
-                        ? Loc.T("Could not get back: the match has ended", "試合が終わっていたので戻れませんでした")
-                        : Loc.T("Could not get back to the match", "試合に戻れませんでした");
+                        ? Loc.T("The match has already ended", "試合はすでに終了しています")
+                        : Loc.T("Could not rejoin the match", "試合に復帰できませんでした");
                     _link.Disconnect(0);
                     return false;
                 default:
@@ -3082,7 +3082,7 @@ namespace Airerage.Net
             }
             _away[player].Begin(fromTick, through);
             _departed[player] = true;
-            Status = Loc.T($"Player {player + 1} left. The match goes on", $"プレイヤー {player + 1} が抜けました。試合は続きます");
+            Status = Loc.T($"Player {player + 1} left", $"プレイヤー {player + 1} が退出しました");
         }
 
         // クライアント: ホストと版が違うので抜ける（どちらの版かを出す。hostFingerprint が空ならホストが前の版）。
@@ -3090,10 +3090,10 @@ namespace Airerage.Net
         {
             VersionMismatch = true;
             State = SessionState.Ended;
-            string host = string.IsNullOrEmpty(hostFingerprint) ? Loc.T("older", "前の版") : BuildFingerprint.Short(hostFingerprint);
+            string host = string.IsNullOrEmpty(hostFingerprint) ? Loc.T("older", "旧バージョン") : BuildFingerprint.Short(hostFingerprint);
             string mine = BuildFingerprint.Short(LocalFingerprint);
-            Status = Loc.T($"Version mismatch (host: {host}, you: {mine}). Everyone needs the same build: update the game",
-                $"ゲームのバージョンが違います（ホスト: {host}、あなた: {mine}）。全員が同じ版に更新してください");
+            Status = Loc.T($"Different game version (host: {host}, you: {mine}). Update to the same version",
+                $"ゲームのバージョンが異なります（ホスト: {host}、自分: {mine}）。同じバージョンに更新してください");
             Debug.LogWarning($"OnlineSession: ホストと版が違うので抜けます（ホスト {host}、自分 {mine}）");
             _link.Disconnect(0);
         }

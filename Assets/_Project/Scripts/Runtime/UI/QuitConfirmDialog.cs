@@ -31,8 +31,8 @@ namespace Airerage.Runtime.UI
         public string Message => _message != null ? _message.text : string.Empty;
 
         /// <summary>確認の文（英語と日本語）。</summary>
-        public const string MessageEnglish = "QUIT THE GAME. ARE YOU SURE?";
-        public const string MessageJapanese = "ゲームを終了します。本当によろしいですか？";
+        public const string MessageEnglish = "QUIT THE GAME?";
+        public const string MessageJapanese = "ゲームを終了しますか？";
 
         private void Awake()
         {

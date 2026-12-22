@@ -183,7 +183,7 @@ namespace Airerage.Net
             string joinCode = JoinCodes.Normalize(code);
             if (joinCode.Length == 0)
             {
-                Fail(ReplayShareProblem.ServiceFailed, Loc.T("Enter the share code from your friend.", "友だちの共有コードを入れてください。"));
+                Fail(ReplayShareProblem.ServiceFailed, Loc.T("Enter a share code.", "共有コードを入力してください。"));
                 return false;
             }
             Code = joinCode;

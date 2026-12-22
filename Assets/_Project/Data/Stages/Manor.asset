@@ -15,8 +15,8 @@ MonoBehaviour:
   _displayName: VAMPIRE MANOR
   _nameJa: "\u5438\u8840\u9B3C\u306E\u9928"
   _sceneName: Stage_Manor
-  _description: 'Outside a vampire''s manor. Demon hands crawl the graveyard and
-    the farm: get caught and you are dragged into the prison in the sky.'
-  _descriptionJa: "\u5438\u8840\u9B3C\u306E\u9928\u306E\u5916\u3002\u5893\u5834\u3068\u8FB2\u5712\u3092\u60AA\u9B54\u306E\u624B\u304C\u9019\u3044\u56DE\u308A\u3001\u6355\u307E\u308B\u3068\u4E0A\u7A7A\u306E\u7262\u5C4B\u3078\u5F15\u304D\u305A\u308A\u8FBC\u307E\u308C\u308B\u3002"
+  _description: A vampire's manor and graveyard. Demon hands take whoever they catch
+    to a cage in the sky.
+  _descriptionJa: "\u5438\u8840\u9B3C\u306E\u9928\u3068\u5893\u5834\u3002\u60AA\u9B54\u306E\u624B\u306B\u6355\u307E\u308B\u3068\u3001\u4E0A\u7A7A\u306E\u7262\u5C4B\u3078\u79FB\u3055\u308C\u308B\u3002"
   _color: {r: 0.75, g: 0.2, b: 0.35, a: 1}
   _music: {fileID: 11400000, guid: d1ea5a96dbd38cfdb850372281c744cb, type: 2}

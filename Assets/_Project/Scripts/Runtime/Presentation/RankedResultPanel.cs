@@ -167,7 +167,7 @@ namespace Airerage.Runtime.Presentation
             {
                 int match = Mathf.Min(RatingRules.PlacementMatches, rank.Matches + 1);
                 GuidePlate.DrawText(new Rect(area.xMax - 470f, area.y + 16f, 440f, 36f),
-                    Loc.T($"PLACEMENT {match} / {RatingRules.PlacementMatches}", $"始めの {RatingRules.PlacementMatches} 試合: {match} 試合目（大きく動く）"), _smallRight, Even);
+                    Loc.T($"PLACEMENT {match} / {RatingRules.PlacementMatches}", $"認定戦 {match} / {RatingRules.PlacementMatches}"), _smallRight, Even);
             }
 
             // 次の段までのゲージ: 今の段の中の進み具合。増えた分は明るく、減った分は赤く残す。
@@ -201,14 +201,14 @@ namespace Airerage.Runtime.Presentation
             {
                 GuidePlate.DrawText(new Rect(textX, area.y + 92f, 640f, 34f), outcome == null
                     ? Loc.T("CALCULATING...", "集計中……")
-                    : Loc.T("NO CONTEST (rating unchanged)", "無効試合（レートは動きません）"), _small, Even);
+                    : Loc.T("NO CONTEST (rating unchanged)", "無効試合（レート変動なし）"), _small, Even);
             }
             int next = RatingRules.NextStepAt(ShownRating);
             if (next > 0 && (decided || outcome == null))
             {
                 GuidePlate.DrawText(new Rect(area.xMax - 470f, area.y + 92f, 440f, 34f),
                     Loc.T($"{next - ShownRating} RP TO {RankEmblems.NameOf(RatingRules.StepOf(next))}",
-                        $"{RankEmblems.NameOf(RatingRules.StepOf(next), true)} まであと {next - ShownRating} RP"), _smallRight, Even);
+                        $"{RankEmblems.NameOf(RatingRules.StepOf(next), true)} まであと{next - ShownRating} RP"), _smallRight, Even);
             }
             GUI.color = Color.white;
         }

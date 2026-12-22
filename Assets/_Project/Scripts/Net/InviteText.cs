@@ -26,7 +26,7 @@ namespace Airerage.Net
 
         // 参加コードの前に書く言葉（長いものから調べる。「CODE」は英語の文の「JOIN CODE」の一部でもある）。
         private static readonly string[] CodeMarkers = { "JOIN CODE", "参加コード", "CODE", "コード" };
-        private static readonly string[] VersionMarkers = { "VERSION", "版", "VER" };
+        private static readonly string[] VersionMarkers = { "VERSION", "バージョン", "版", "VER" };
 
         /// <summary>招待の文（japanese なら日本語）。hostName は部屋の持ち主の名前（空なら書かない）、version は版の短い形。</summary>
         public static string Compose(string code, string hostName, string version, bool japanese)
@@ -35,27 +35,27 @@ namespace Airerage.Net
             var builder = new StringBuilder(200);
             if (japanese)
             {
-                builder.Append(GameMarker).Append(" で一緒に遊ぼう！");
+                builder.Append(GameMarker).Append(" の対戦ルームに招待されています");
                 if (name.Length > 0)
                 {
-                    builder.Append("（").Append(name).Append(" の部屋）");
+                    builder.Append("（").Append(name).Append(" のルーム）");
                 }
                 builder.Append('\n').Append("参加コード: ").Append(code);
-                builder.Append('\n').Append("入り方: NETWORK → ONLINE MATCH → JOIN WITH CODE（この文をまるごと貼っても入れます）");
+                builder.Append('\n').Append("参加方法: NETWORK → ONLINE MATCH → JOIN WITH CODE（この文を貼り付けても入力できます）");
                 if (!string.IsNullOrEmpty(version))
                 {
-                    builder.Append('\n').Append("版: ").Append(version);
+                    builder.Append('\n').Append("バージョン: ").Append(version);
                 }
             }
             else
             {
-                builder.Append("Join me in ").Append(GameMarker).Append('!');
+                builder.Append("Invitation to an ").Append(GameMarker).Append(" room");
                 if (name.Length > 0)
                 {
                     builder.Append(" (").Append(name).Append("'s room)");
                 }
                 builder.Append('\n').Append("JOIN CODE: ").Append(code);
-                builder.Append('\n').Append("How to join: NETWORK > ONLINE MATCH > JOIN WITH CODE (pasting this whole message works too)");
+                builder.Append('\n').Append("How to join: NETWORK > ONLINE MATCH > JOIN WITH CODE (you can paste this whole message)");
                 if (!string.IsNullOrEmpty(version))
                 {
                     builder.Append('\n').Append("Version: ").Append(version);
