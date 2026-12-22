@@ -55,8 +55,9 @@ namespace Airerage.PlayMode.Tests
             public IReadOnlyList<StagePlatform> Platforms => PlatformList;
             public IReadOnlyList<StageTrap> Traps => new StageTrap[0];
             public StageState Stage => StageState;
-            public IReadOnlyList<StageZone> Zones => new StageZone[0];
-            public IReadOnlyList<StageZone> ActiveZones => new StageZone[0];
+            public readonly List<StageZone> ZoneList = new List<StageZone>();
+            public IReadOnlyList<StageZone> Zones => ZoneList;
+            public IReadOnlyList<StageZone> ActiveZones => ZoneList;
             public bool TryGetClone(int index, out CharacterState clone) => Clones.TryGetValue(index, out clone);
             public PlayerStats StatsOf(int index) => default;
             public IReadOnlyList<CoinSpawnPoint> CoinSpawns => new CoinSpawnPoint[0];
@@ -193,6 +194,38 @@ namespace Airerage.PlayMode.Tests
                 feed.States[3] = waiting;
                 yield return Frames(2);
                 Assert.That(map.PlayerMarks, Is.EqualTo(3), "復帰を待っている人を出した");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Minimap_ShowsDroppedItemsAndGimmicks_AndPaintsTheDangerOnlyWhileItMatters()
+        {
+            AccessibilitySettings.DeleteSaved();
+            using (Rig rig = CreateMap())
+            {
+                ManualFeed feed = rig.Feed;
+                MinimapHud map = rig.Map;
+                feed.Advance = false;
+                yield return Frames(2);
+                Assert.That(map.ItemMarks + map.GimmickMarks + map.DangerAreas, Is.Zero);
+
+                feed.WorldObjects.Add(new WorldObject { Kind = WorldObjectKind.DroppedItem, Owner = -1, Position = new System.Numerics.Vector2(5f, 5f), Variant = 1 });
+                feed.WorldObjects.Add(new WorldObject { Kind = WorldObjectKind.Portal, Owner = 0, Position = new System.Numerics.Vector2(8f, 5f) });
+                feed.ZoneList.Add(new StageZone(StageZoneKind.JumpPad, -10f, 0f, -7f, 1f, new System.Numerics.Vector2(0f, 1f), 30f, 0f));
+                // 10 秒ごとに 1 秒だけ効き、2 秒前から予告する危険。
+                feed.ZoneList.Add(new StageZone(StageZoneKind.Hazard, 10f, 0f, 20f, 20f, new System.Numerics.Vector2(0f, 1f), 10f, 0f,
+                    new StageZoneTiming(600, 60, 0, 0, 120), default, 4f));
+                feed.Tick = 200;
+                yield return Frames(2);
+                Assert.That(map.ItemMarks, Is.EqualTo(1), "落ちているアイテムだけを出す");
+                Assert.That(map.GimmickMarks, Is.EqualTo(2), "ジャンプ台と危険の記号がない");
+                Assert.That(map.DangerAreas, Is.Zero, "休んでいる危険の範囲を塗った");
+                feed.Tick = 520;
+                yield return Frames(2);
+                Assert.That(map.DangerAreas, Is.EqualTo(1), "予告の間に範囲を塗らない");
+                feed.Tick = 630;
+                yield return Frames(2);
+                Assert.That(map.DangerAreas, Is.EqualTo(1), "効いている間に範囲を塗らない");
             }
         }
 

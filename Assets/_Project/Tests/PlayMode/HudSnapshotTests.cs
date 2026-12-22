@@ -84,6 +84,70 @@ namespace Airerage.PlayMode.Tests
             OnGuiCapture.SaveAll($"{Folder}/Hud_Chain_2.png", camera);
         }
 
+        /// <summary>結果の画面（下の REMATCH などの項目と一緒に。2026-12-22 の指摘: 項目を暗くしない）。</summary>
+        [UnityTest]
+        public IEnumerator CaptureResultsWithTheMenu()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            OnGuiCapture.SetScreen(1920, 1080);
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = UnityEngine.Object.FindFirstObjectByType<GameFlow>();
+            yield return WaitFor(() => flow.Current == GameFlow.FlowScreen.Menu && !flow.IsLoading);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var four = new List<LocalPlayerSetup> { new LocalPlayerSetup(new InputDevice[] { keyboard }, "KEYBOARD", 0) };
+            for (int i = 1; i < 4; i++)
+            {
+                four.Add(LocalPlayerSetup.Cpu(i, CpuLevel.Easy));
+            }
+            flow.StartLocal(flow.Stages.Stages[0], four, timed: true, single: true);
+            LocalMatchRunner runner = null;
+            yield return WaitFor(() => Ready(flow, out runner));
+            runner.MatchRules.CountdownTicks = 10;
+            runner.MatchRules.DurationTicks = 60;
+            runner.Restart();
+            var results = UnityEngine.Object.FindFirstObjectByType<Airerage.Runtime.UI.ResultsMenu>();
+            yield return WaitFor(() => results.IsOpen);
+            yield return Wait(2f);
+            Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
+            OnGuiCapture.SaveAll($"{Folder}/Hud_Results.png", camera, canvases: true);
+        }
+
+        /// <summary>ミニマップ（docs/23 6.31）: いくつかのステージで、人を追うカメラ（タイムアタック）の画面と、地図の部分の拡大を撮る。</summary>
+        [UnityTest]
+        public IEnumerator CaptureMinimaps()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            OnGuiCapture.SetScreen(1920, 1080);
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = UnityEngine.Object.FindFirstObjectByType<GameFlow>();
+            yield return WaitFor(() => flow.Current == GameFlow.FlowScreen.Menu && !flow.IsLoading);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            string only = Environment.GetEnvironmentVariable("AIRERAGE_MAP_STAGES");
+            for (int index = 0; index < flow.Stages.Stages.Count; index++)
+            {
+                var stage = flow.Stages.Stages[index];
+                if (!string.IsNullOrEmpty(only) && Array.IndexOf(only.Split(','), stage.SceneName) < 0)
+                {
+                    continue;
+                }
+                var one = new List<LocalPlayerSetup> { new LocalPlayerSetup(new InputDevice[] { keyboard }, "KEYBOARD", 0) };
+                flow.StartLocal(stage, one, timed: false, single: true, timeAttack: true);
+                yield return Wait(0.3f);
+                LocalMatchRunner runner = null;
+                yield return WaitFor(() => Ready(flow, out runner) && flow.TargetStage == stage);
+                // 地図だけを見るので、3D は描かない（速く進める）。
+                Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
+                camera.cullingMask = 0;
+                yield return WaitFor(() => runner.CurrentTick > runner.World.Rules.CountdownTicks + 20);
+                runner.World.Objects.Add(new Airerage.Core.Objects.WorldObject { Kind = Airerage.Core.Objects.WorldObjectKind.DroppedItem, Owner = -1,
+                    Position = new System.Numerics.Vector2(-14f, 12f), Variant = 4 });
+                yield return Wait(0.2f);
+                OnGuiCapture.SaveAll($"{Folder}/Map_{index:00}_{stage.SceneName}.png", camera);
+            }
+        }
+
         private static bool Ready(GameFlow flow, out LocalMatchRunner runner)
         {
             runner = UnityEngine.Object.FindFirstObjectByType<LocalMatchRunner>();

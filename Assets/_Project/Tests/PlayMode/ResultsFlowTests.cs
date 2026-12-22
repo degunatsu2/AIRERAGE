@@ -72,6 +72,13 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(results.CharacterSelect.Button.interactable && results.MainMenu.Button.interactable, Is.True);
                 Assert.That(results.Exit != null && results.Exit.gameObject.activeInHierarchy, Is.False, "ローカル対戦で EXIT を出している（MAIN MENU で抜ける）");
 
+                // 背景の暗い面は項目の後ろにあり、項目は暗く下げない（2026-12-22 のユーザーの指摘）。
+                yield return WaitFor(() => results.ShadeAlpha > 0.5f, 3f, "結果の背景を暗くしない");
+                Transform panel = results.Rematch.transform.parent;
+                Assert.That(panel.GetChild(0).name, Is.EqualTo("Shade"), "暗い面が項目の後ろにない");
+                Assert.That(UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results.ShadeByMenu, Is.True, "結果の表が項目の上から暗くしている");
+                Assert.That(results.CharacterSelect.IsReceded || results.MainMenu.IsReceded, Is.False, "選んでいない項目を暗く下げている");
+
                 // ページ（順位・データの表。docs/23 6.30）: RB・Tab で次、LB・Q で前。項目の選択は動かない。
                 ResultsView pages = UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results;
                 Assert.That(pages.Page, Is.EqualTo(0), "結果は順位のページから始まる");

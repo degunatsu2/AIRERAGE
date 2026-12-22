@@ -138,6 +138,11 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        private MatchHud _matchHud;
+
+        /// <summary>左上に出しているか（結果の画面。テスト用）。</summary>
+        public bool AtTop { get; private set; }
+
         private void OnGUI()
         {
             if (_current == null || Event.current.type != EventType.Repaint)
@@ -155,9 +160,17 @@ namespace Airerage.Runtime.Presentation
             float ease = 1f - Mathf.Pow(1f - appear, 3f);
             float alpha = (1f - leave) * Mathf.Clamp01(appear * 2f);
             float lift = (1f - ease) * 60f + leave * 24f;
-            var pivot = new Vector2(Screen.width * 0.5f, Screen.height);
+            // 結果の画面では、下の項目（REMATCH など）に重ならないよう、左上の見出し（RESULT）の上に出す（上から下りてくる）。
+            if (_matchHud == null)
+            {
+                _matchHud = FindFirstObjectByType<MatchHud>();
+            }
+            AtTop = _matchHud != null && _matchHud.ShowingResults;
+            var pivot = AtTop ? Vector2.zero : new Vector2(Screen.width * 0.5f, Screen.height);
             GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), pivot);
-            var rect = new Rect(pivot.x - Width * 0.5f, Screen.height - 128f - Height + lift, Width, Height);
+            Rect rect = AtTop
+                ? new Rect(36f, 8f - lift, Width, Height)
+                : new Rect(pivot.x - Width * 0.5f, Screen.height - 128f - Height + lift, Width, Height);
             Color accent = AccentOf(_current.Kind);
 
             // 斜めの札（裏の札 → 暗い地 → 縁 → 光の筋）。

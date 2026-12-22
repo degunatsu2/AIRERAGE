@@ -75,6 +75,18 @@ namespace Airerage.Runtime.Presentation
         /// <summary>ランク戦の表示（テスト用にも見せる）。</summary>
         public RankedResultPanel RankedPanel => _ranked ?? (_ranked = new RankedResultPanel());
 
+        /// <summary>背景を暗くする色（試合の画面の上に敷く。結果の札と下の項目はこの上に出す）。</summary>
+        public static readonly Color Shade = new Color(0.01f, 0.02f, 0.05f, 0.62f);
+
+        /// <summary>今の背景の暗さ（0〜1。出し始めの 0.3 秒で暗くなる）。</summary>
+        public float ShadeAmount => Ease((Time.unscaledTime - _shownAt) / 0.3f);
+
+        /// <summary>
+        /// 背景を暗くするのを、下の項目の画面（ResultsMenu。uGUI）に任せるか。OnGUI は uGUI より手前に描くので、ここで画面全体を暗くすると
+        /// REMATCH などの項目まで暗くなり、押せないように見えた（2026-12-22 のユーザーの指摘）。項目の画面が自分の札の後ろに暗い面を敷く。
+        /// </summary>
+        public bool ShadeByMenu { get; set; }
+
         /// <summary>結果を出し始めた（1 ページ目から、出てくる動きをやり直す）。</summary>
         public void Open()
         {
@@ -108,7 +120,10 @@ namespace Airerage.Runtime.Presentation
             _x = (Screen.width - BaseWidth * _u) * 0.5f;
             _y = Mathf.Max(0f, (Screen.height - (ContentHeight + MenuHeight) * _u) * 0.5f);
             Prepare();
-            Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.01f, 0.02f, 0.05f, 0.62f * Ease((Time.unscaledTime - _shownAt) / 0.3f)));
+            if (!ShadeByMenu)
+            {
+                Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(Shade.r, Shade.g, Shade.b, Shade.a * ShadeAmount));
+            }
             bool turned = DrawHeader();
             if (Page == 0)
             {

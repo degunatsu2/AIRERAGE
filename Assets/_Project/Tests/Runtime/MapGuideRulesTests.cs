@@ -124,16 +124,16 @@ namespace Airerage.Runtime.Tests
         [Test]
         public void CoinSize_GrowsWithValue_AndPicksTheLook()
         {
-            float one = MinimapHud.CoinSize(1, out int lookOne);
-            float three = MinimapHud.CoinSize(3, out _);
-            float red = MinimapHud.CoinSize(5, out int lookRed);
-            float chunk = MinimapHud.CoinSize(20, out int lookChunk);
-            float jackpot = MinimapHud.CoinSize(100, out int lookJackpot);
+            // 見た目の分け方はコインの表示（CoinView）と同じ: 1 枚・3 枚・赤いコイン（20 枚）・100 枚。重いほど大きい。
+            float one = MinimapHud.CoinSize(1, out CoinLook lookOne);
+            float three = MinimapHud.CoinSize(3, out CoinLook lookThree);
+            float red = MinimapHud.CoinSize(20, out CoinLook lookRed);
+            float jackpot = MinimapHud.CoinSize(100, out CoinLook lookJackpot);
             Assert.That(one, Is.LessThan(three));
             Assert.That(three, Is.LessThan(red));
-            Assert.That(red, Is.LessThan(chunk));
-            Assert.That(chunk, Is.LessThan(jackpot));
-            Assert.That(new[] { lookOne, lookRed, lookChunk, lookJackpot }, Is.EqualTo(new[] { 0, 1, 0, 2 }), "金色・赤・金色・虹色");
+            Assert.That(red, Is.LessThan(jackpot));
+            Assert.That(new[] { lookOne, lookThree, lookRed, lookJackpot },
+                Is.EqualTo(new[] { CoinLook.Single, CoinLook.Triple, CoinLook.Red, CoinLook.Rainbow }));
         }
     }
 }

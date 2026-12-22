@@ -253,7 +253,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (MatchFlow.PhaseAt(_feed.Rules, _feed.Match, _feed.CurrentTick) == MatchPhase.Countdown)
             {
-                GuidePlate.DrawText(new Rect(0f, Screen.height - 110f, Screen.width, 30f),
+                GuidePlate.DrawText(new Rect(0f, Screen.height - 138f, Screen.width, 30f),
                     Loc.T("BACKSPACE / PAUSE → RETRY: START OVER", "Backspace ／ 一時停止の RETRY: やり直す"), _smallStyle,
                     new Color(1f, 1f, 1f, 0.85f));
             }

@@ -23,6 +23,9 @@ namespace Airerage.Runtime.UI
     /// 一時停止のメニューを開いている間は、選んでいる項目を奪わない。
     /// 結果を出している間は、試合中の表示（技の札、右上の表、お知らせ、コンボ、画面の端の札、頭上の数など）を止めて消す
     /// （_hideDuringResults。結果に重なって見えなかった。ユーザーの指摘、2026-10-19）。閉じたら（再戦）戻す。
+    /// 背景を暗くする面は、この画面のいちばん後ろに敷く（_shade。結果の札と同じく、項目は暗くしない。2026-12-22 のユーザーの指摘）。
+    /// 選んでいない項目を半分の濃さに下げる動き（MenuOption の Recede）も、暗い背景では押せないように見えるので、ここでは使わない。
+    /// タイムアタックの結果は背景を暗くしないので、面も出さない。
     /// </summary>
     public sealed class ResultsMenu : MonoBehaviour
     {
@@ -63,6 +66,7 @@ namespace Airerage.Runtime.UI
         private bool _tooFew;
         private int _selectAtFrame = -1;
         private Texture2D _exitTexture;
+        private Image _shade;
         private readonly System.Collections.Generic.List<Behaviour> _hidden = new System.Collections.Generic.List<Behaviour>();
 
         /// <summary>出しているか。</summary>
@@ -144,7 +148,44 @@ namespace Airerage.Runtime.UI
                     _exitIcon.texture = _exitTexture;
                 }
             }
+            CreateShade();
+            foreach (MenuOption option in new[] { _rematch, _characterSelect, _menu, _exit })
+            {
+                if (option != null)
+                {
+                    option.SetRecede(false);
+                }
+            }
             _panel.SetActive(false);
+        }
+
+        // 背景を暗くする面（項目の後ろ。シーンを作り直さずに、起動時に作る）。
+        private void CreateShade()
+        {
+            var shade = new GameObject("Shade", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            shade.transform.SetParent(_panel.transform, false);
+            shade.transform.SetAsFirstSibling();
+            var rect = (RectTransform)shade.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            // 画面の端に細い明るい線が残らないよう、少しはみ出す。
+            rect.offsetMin = new Vector2(-4f, -4f);
+            rect.offsetMax = new Vector2(4f, 4f);
+            _shade = shade.GetComponent<Image>();
+            _shade.raycastTarget = false;
+            _shade.color = Color.clear;
+        }
+
+        /// <summary>項目の後ろの暗い面の濃さ（テスト用）。</summary>
+        public float ShadeAlpha => _shade != null ? _shade.color.a : 0f;
+
+        // 暗い面は結果の表（ResultsView）と同じ時間で濃くする。タイムアタックの結果（TimeAttackHud）は背景を暗くしない。
+        private void UpdateShade()
+        {
+            Color shade = ResultsView.Shade;
+            bool timeAttack = _target is Airerage.Runtime.Simulation.ITimeAttackFeed feed && feed.TimeAttack != null;
+            shade.a *= timeAttack ? 0f : _hud.Results.ShadeAmount;
+            _shade.color = shade;
         }
 
         private void OnDestroy()
@@ -183,6 +224,7 @@ namespace Airerage.Runtime.UI
             {
                 return;
             }
+            UpdateShade();
             RefreshAvailability();
             if (_exitIcon != null && _exit != null && _exit.LabelText != null)
             {
@@ -228,7 +270,9 @@ namespace Airerage.Runtime.UI
         private void Open()
         {
             PauseMenu.EnsureEventSystem();
+            _hud.Results.ShadeByMenu = true;
             _panel.SetActive(true);
+            UpdateShade();
             foreach (Behaviour hud in _hideDuringResults)
             {
                 if (hud != null && hud.enabled)
