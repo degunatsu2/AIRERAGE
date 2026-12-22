@@ -181,6 +181,19 @@ namespace Airerage.Editor
             Debug.Log("FlowSceneBuilder: Match_Training、Match_Local、Match_Online、Match_Replay、Match_Tutorial、Menu を作った");
         }
 
+        /// <summary>
+        /// キャラクターの見た目（箱・衣装・3D モデル）を持つシーンだけを作り直す: 戦車のプレハブ、試合の仕組みとメニュー、検証用の 3 つのシーン
+        /// （キャラクターの 3D モデルを足した・親子を変えたときの近道。形と絵だけを差し替えたときは、JuggernautModelBuilder だけでよい）。
+        /// </summary>
+        public static void BuildCharacterScenes()
+        {
+            Characters.JuggernautModelBuilder.Build();
+            SandboxWireSceneBuilder.Build();
+            SandboxCombatSceneBuilder.Build();
+            SandboxOnlineSceneBuilder.Build();
+            BuildMatchesAndMenu();
+        }
+
         private static void BuildAthleticStage()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);

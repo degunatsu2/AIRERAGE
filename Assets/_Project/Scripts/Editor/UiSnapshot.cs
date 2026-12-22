@@ -703,6 +703,73 @@ namespace Airerage.Editor
             Object.DestroyImmediate(boxMaterial);
         }
 
+        /// <summary>
+        /// JUGGERNAUT の戦車のモデル（docs/13 3.37）を作り直して、明るい・暗いステージに置いて撮る: 横・斜め前・斜め後ろ・ハッチを開けた上から・
+        /// 履帯を 1 枚分ずつ進めた足回り・砲を上げて砲塔を回した姿・ほかの色とプレイヤーの色。Logs/Snapshots/Tank_*.png。
+        /// </summary>
+        public static void CaptureTank()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            GameObject prefab = Characters.JuggernautModelBuilder.Build();
+            foreach (string scene in new[] { "Stage_Athletic", "Stage_CityNight" })
+            {
+                OpenStage(scene);
+                bool main = scene == "Stage_Athletic";
+                var tank = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                tank.transform.position = main ? new Vector3(0f, 30f, 0f) : new Vector3(0f, 24f, 0f);
+                var view = tank.GetComponent<JuggernautModelView>();
+                view.Paint(0);
+                Transform pose = tank.transform.Find("Pose");
+                Dictionary<string, Transform> parts = pose.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+                Vector3 center = tank.transform.position;
+                WithCamera(camera =>
+                {
+                    void Shot(string name, float yaw, Vector3 from, Vector3 at, float fov, int width = 1000, int height = 800)
+                    {
+                        pose.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                        camera.fieldOfView = fov;
+                        camera.transform.position = center + from;
+                        camera.transform.LookAt(center + at);
+                        RenderCamera(camera, new Vector2Int(width, height), $"{OutputFolder}/Tank_{(main ? "Day" : "Night")}_{name}.png");
+                    }
+                    Shot("Side", 13f, new Vector3(0f, 0.6f, -12f), new Vector3(0.2f, 0f, 0f), 16f);
+                    Shot("Front", 40f, new Vector3(1.5f, 2.2f, -9f), new Vector3(0.2f, 0f, 0f), 20f);
+                    if (!main)
+                    {
+                        return;
+                    }
+                    Shot("Left", 167f, new Vector3(0f, 0.6f, -12f), new Vector3(-0.2f, 0f, 0f), 16f);
+                    Shot("Rear", 215f, new Vector3(1.5f, 2.6f, -9f), Vector3.zero, 20f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var block = new MaterialPropertyBlock();
+                        parts["Gear_R"].GetComponent<Renderer>().GetPropertyBlock(block);
+                        block.SetFloat("_Roll", i * 0.03f);
+                        parts["Gear_R"].GetComponent<Renderer>().SetPropertyBlock(block);
+                        Shot("Roll" + i, 0f, new Vector3(0f, -0.4f, -6f), new Vector3(0f, -0.55f, 0f), 17f, 1200, 640);
+                    }
+                    parts["Turret"].localRotation = Quaternion.Euler(0f, 30f, 0f);
+                    parts["Gun"].localRotation = Quaternion.Euler(0f, 0f, 45f);
+                    parts["Hatch"].localRotation = Quaternion.Euler(0f, 0f, 108f);
+                    parts["Cabin"].gameObject.SetActive(true);
+                    Shot("Open", 13f, new Vector3(1f, 5f, -8f), new Vector3(0f, 0.3f, 0f), 20f);
+                    parts["Turret"].localRotation = parts["Gun"].localRotation = parts["Hatch"].localRotation = Quaternion.identity;
+                    parts["Cabin"].gameObject.SetActive(false);
+                    for (int palette = 1; palette < CharacterPalettes.Count; palette++)
+                    {
+                        view.SetOwnerColor(Color.HSVToRGB(palette / 6f, 0.75f, 1f));
+                        view.Paint(palette);
+                        Shot("Palette" + palette, 25f, new Vector3(1f, 1.4f, -9.5f), new Vector3(0.2f, 0f, 0f), 18f, 700, 560);
+                    }
+                    // 試合の画面の大きさ（カメラの距離 30 m）。
+                    view.SetOwnerColor(new Color(0.25f, 0.75f, 1f));
+                    view.Paint(0);
+                    Shot("Game", 13f, new Vector3(0f, 1.5f, -30f), Vector3.zero, 40f, 1920, 1080);
+                });
+                Object.DestroyImmediate(tank);
+            }
+        }
+
         // コインの見本（1 枚・3 枚・赤・虹色）を、火口（赤い光）と雪原（明るい光）に並べて撮る（光で色が変わらないか。2026-10-21）。
         private static void CaptureCoins()
         {
@@ -742,6 +809,9 @@ namespace Airerage.Editor
                 Vector3 body = costume.transform.position + Vector3.up * 0.2f;
                 foreach (CharacterCostume look in Enum.GetValues(typeof(CharacterCostume)))
                 {
+                    // 体の大きさはキャラクターごと（JUGGERNAUT は戦車の大きさ）。ゲームの中では CharacterView が伸ばす。
+                    System.Numerics.Vector3 size = (look == CharacterCostume.Juggernaut ? Airerage.Core.Simulation.CharacterPresets.Juggernaut().Movement : new Airerage.Core.Movement.MovementTuning()).HalfExtents;
+                    costume.transform.localScale = new Vector3(size.X * 2f, size.Y * 2f, size.Z * 2f);
                     costume.Show(look, force: true);
                     camera.fieldOfView = 30f;
                     camera.transform.position = body + new Vector3(0f, 0.4f, -6f);

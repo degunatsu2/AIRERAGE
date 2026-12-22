@@ -9,7 +9,8 @@ namespace Airerage.Runtime.Presentation
     /// 部品を作っておき（向きで左右が変わらない部品は箱の子、変わる部品は向きの印の子）、選ばれているキャラクターの衣装だけを出す。
     /// 箱が隠れている間（復帰待ち・点滅）は、箱の子の部品も隠す（向きの印の子は CharacterView が隠す）。
     /// 文字（STORM RUNNER のゼッケンの「風」）は、ビルダーが日本語の字体（GameFonts）で作っておく。
-    /// 箱の形と違う衣装（JUGGERNAUT の戦車）は、箱そのものを見せない（影だけ落とす。箱の表示のオン・オフは、隠すかどうかの合図に使い続ける）。
+    /// 3D モデル（CharacterModelView。JUGGERNAUT の戦車）の衣装は、箱と向きの印を描かない（影も落とさない。箱の表示のオン・オフは、隠すか
+    /// どうかの合図に使い続ける）。モデルの色は、モデルが自分で塗る。
     /// 色違い（V-14。CharacterPalettes）は、衣装の部品の色だけを MaterialPropertyBlock で替える（材質は共有のまま。体の箱はプレイヤーの色のまま）。
     /// </summary>
     public sealed class CostumeView : MonoBehaviour
@@ -20,8 +21,10 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private GameObject[] _facingSets = new GameObject[0];
         [Tooltip("箱の表示（これが隠れていたら衣装も隠す）")]
         [SerializeField] private Renderer _body;
-        [Tooltip("衣装ごとに、箱そのものを見せない（影だけ）か（同じ順。なければ見せる）")]
+        [Tooltip("衣装ごとに、箱そのものを描かないか（同じ順。なければ描く）")]
         [SerializeField] private bool[] _hidesBody = new bool[0];
+        [Tooltip("向きの印（目の帯と、横へ突き出た印）。箱を描かない衣装では描かない")]
+        [SerializeField] private Renderer[] _facingMarks = new Renderer[0];
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -34,16 +37,20 @@ namespace Airerage.Runtime.Presentation
         /// <summary>今出している衣装（テスト用）。</summary>
         public CharacterCostume Current { get; private set; }
 
+        /// <summary>今の衣装の 3D モデル（箱と部品だけの衣装なら null）。</summary>
+        public CharacterModelView Model { get; private set; }
+
         /// <summary>今の色違い（CharacterPalettes の番号。0 はいつもの色）。</summary>
         public int Palette { get; private set; }
 
         /// <summary>設定する（シーンのビルダー用）。</summary>
-        public void Configure(GameObject[] bodySets, GameObject[] facingSets, Renderer body, bool[] hidesBody = null)
+        public void Configure(GameObject[] bodySets, GameObject[] facingSets, Renderer body, bool[] hidesBody = null, Renderer[] facingMarks = null)
         {
             _bodySets = bodySets;
             _facingSets = facingSets;
             _body = body;
             _hidesBody = hidesBody ?? new bool[0];
+            _facingMarks = facingMarks ?? new Renderer[0];
         }
 
         private void Awake()
@@ -99,10 +106,18 @@ namespace Airerage.Runtime.Presentation
             _bodyRenderers = index < _bodySets.Length && _bodySets[index] != null
                 ? _bodySets[index].GetComponentsInChildren<Renderer>(true)
                 : new Renderer[0];
+            Model = index < _bodySets.Length && _bodySets[index] != null ? _bodySets[index].GetComponentInChildren<CharacterModelView>(true) : null;
+            bool hide = index < _hidesBody.Length && _hidesBody[index];
             if (_body != null)
             {
-                bool hide = index < _hidesBody.Length && _hidesBody[index];
-                _body.shadowCastingMode = hide ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+                _body.forceRenderingOff = hide;
+            }
+            foreach (Renderer mark in _facingMarks)
+            {
+                if (mark != null)
+                {
+                    mark.forceRenderingOff = hide;
+                }
             }
             _shownVisible = !_shownVisible;
             SyncVisibility();
@@ -124,6 +139,10 @@ namespace Airerage.Runtime.Presentation
             int index = (int)Current;
             AddParts(_bodySets, index);
             AddParts(_facingSets, index);
+            if (Model != null)
+            {
+                Model.Paint(palette);
+            }
             if (palette == 0)
             {
                 return;
@@ -136,9 +155,17 @@ namespace Airerage.Runtime.Presentation
 
         private void AddParts(GameObject[] sets, int index)
         {
-            if (index < sets.Length && sets[index] != null)
+            if (index >= sets.Length || sets[index] == null)
             {
-                _painted.AddRange(sets[index].GetComponentsInChildren<Renderer>(true));
+                return;
+            }
+            foreach (Renderer part in sets[index].GetComponentsInChildren<Renderer>(true))
+            {
+                // 3D モデルの部品は、モデルが塗る。
+                if (Model == null || !part.transform.IsChildOf(Model.transform))
+                {
+                    _painted.Add(part);
+                }
             }
         }
 

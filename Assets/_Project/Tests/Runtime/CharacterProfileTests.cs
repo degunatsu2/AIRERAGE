@@ -56,18 +56,18 @@ namespace Airerage.Runtime.Tests
         public void CooldownLine_ShowsSeconds_Stacks_AndTheGaugeForTheSuper()
         {
             CombatTuning standard = CharacterPresets.Standard().Combat;
-            Assert.That(CharacterSelectScreen.CooldownText(standard, AttackSlot.Special1, ""), Is.EqualTo("クールタイム 4 秒"));
-            Assert.That(CharacterSelectScreen.CooldownText(standard, AttackSlot.Special2, ""), Is.EqualTo("クールタイム 6 秒"));
+            Assert.That(CharacterSelectScreen.CooldownText(standard, AttackSlot.Special1, ""), Is.EqualTo("クールタイム 4秒"));
+            Assert.That(CharacterSelectScreen.CooldownText(standard, AttackSlot.Special2, ""), Is.EqualTo("クールタイム 6秒"));
             Assert.That(CharacterSelectScreen.CooldownText(standard, AttackSlot.Super, ""), Is.EqualTo("必要ゲージ 70%"));
 
             CombatTuning space = CharacterPresets.SpaceTraveler().Combat;
-            Assert.That(CharacterSelectScreen.CooldownText(space, AttackSlot.Special1, ""), Is.EqualTo("クールタイム 10 秒  ／  スタック 2"));
+            Assert.That(CharacterSelectScreen.CooldownText(space, AttackSlot.Special1, ""), Is.EqualTo("クールタイム 10秒  ／  スタック 2"));
 
             CombatTuning odd = CharacterPresets.Standard().Combat;
             odd.Special1CooldownTicks = 90;
             odd.SuperGaugeCost = 755;
             Assert.That(CharacterSelectScreen.CooldownText(odd, AttackSlot.Special1, "効果が終わってから"),
-                Is.EqualTo("クールタイム 1.5 秒（効果が終わってから）"));
+                Is.EqualTo("クールタイム 1.5秒（効果が終わってから）"));
             Assert.That(CharacterSelectScreen.CooldownText(odd, AttackSlot.Super, ""), Is.EqualTo("必要ゲージ 75.5%"));
 
             // 英語。

@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: JuggernautGear
+  m_Shader: {fileID: 4800000, guid: c22a741c800f4912b1359c30e12be41a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _GEAR_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 21364127e37d19e089085200a2704f06, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 4b9d2f32686922d13a9d7847781ad41b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 5d4f921b9ede18131888e8d1d81138dd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PaintMap:
+        m_Texture: {fileID: 2800000, guid: 361f7c40bd1c85d02994a5747a997cb9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _EnvStrength: 0.9
+    - _Flash: 0
+    - _Gear: 1
+    - _GlowBoost: 2.6
+    - _Lift: 0.22
+    - _RimPower: 3.2
+    - _RimStrength: 0.45
+    - _Roll: 0
+    - _TrackPitch: 0.08784
+    m_Colors:
+    - _FlashColor: {r: 1, g: 1, b: 1, a: 1}
+    - _IdentColor: {r: 0.24999997, g: 0.75, b: 1, a: 1}
+    - _MarkColor: {r: 0.94, g: 0.88, b: 0.7, a: 1}
+    - _PaintColor: {r: 0.32999998, g: 0.41999996, b: 0.19999996, a: 1}
+    - _PaintColor2: {r: 0.18999997, g: 0.24999997, b: 0.12999997, a: 1}
+    - _RimColor: {r: 0.85, g: 0.92, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

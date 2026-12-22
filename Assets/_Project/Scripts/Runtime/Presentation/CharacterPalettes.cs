@@ -247,7 +247,7 @@ namespace Airerage.Runtime.Presentation
                 case CharacterCostume.Thief:
                     return new[] { new Color(0.13f, 0.12f, 0.15f), new Color(0.72f, 0.12f, 0.12f), new Color(0.62f, 0.4f, 0.2f), new Color(0.36f, 0.22f, 0.1f) };
                 case CharacterCostume.Juggernaut:
-                    return new[] { new Color(0.33f, 0.42f, 0.2f), new Color(0.24f, 0.31f, 0.15f), new Color(0.3f, 0.3f, 0.28f), new Color(0.12f, 0.12f, 0.11f) };
+                    return new[] { new Color(0.37f, 0.47f, 0.23f), new Color(0.22f, 0.29f, 0.155f), new Color(0.3f, 0.3f, 0.28f), new Color(0.12f, 0.12f, 0.11f) };
                 default:
                     return new Color[0];
             }

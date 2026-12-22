@@ -104,12 +104,12 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(characters.ShownSkillName(1), Is.EqualTo("スペースミサイル"));
                 Assert.That(characters.ShownSkillName(2), Is.EqualTo("コズミックレイ"));
                 Assert.That(characters.ShownSkillDescription(0), Does.Contain("ポータル"), "技の説明を出さない");
-                Assert.That(characters.ShownSkillCooldown(0), Is.EqualTo("クールタイム 10 秒  ／  スタック 2"));
-                Assert.That(characters.ShownSkillCooldown(1), Is.EqualTo("クールタイム 6 秒"));
+                Assert.That(characters.ShownSkillCooldown(0), Is.EqualTo("クールタイム 10秒  ／  スタック 2"));
+                Assert.That(characters.ShownSkillCooldown(1), Is.EqualTo("クールタイム 6秒"));
                 Assert.That(characters.ShownSkillCooldown(2), Is.EqualTo("必要ゲージ 100%"));
                 yield return Tap(keyboard, Key.LeftArrow);
                 Assert.That(characters.ShownDetailName, Is.EqualTo(CharacterPresets.StormRunnerName), "技の説明がカーソルについてこない");
-                Assert.That(characters.ShownSkillCooldown(0), Is.EqualTo("クールタイム 10 秒（効果が終わってから）"));
+                Assert.That(characters.ShownSkillCooldown(0), Is.EqualTo("クールタイム 10秒（効果の終了後）"));
                 yield return Tap(keyboard, Key.F1);
                 Assert.That(characters.DetailsOpen, Is.False, "もう一度 F1 で引っ込まない");
                 yield return Tap(keyboard, Key.RightArrow);

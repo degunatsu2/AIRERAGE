@@ -47,8 +47,9 @@ namespace Airerage.PlayMode.Tests
             CharacterView view = runner.PlayerView;
             CharacterConfig config = feed.GetConfig(0);
             Assert.That(view.transform.localScale.x, Is.EqualTo(config.Movement.HalfWidth * 2f).Within(0.01f), "体を大きく見せていない");
-            Assert.That(view.GetComponent<Renderer>().shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly),
-                "戦車の衣装なのに箱そのものを見せている");
+            Assert.That(view.GetComponent<Renderer>().forceRenderingOff, Is.True, "戦車の 3D モデルなのに箱そのものを描いている");
+            var model = view.Costume.Model as JuggernautModelView;
+            Assert.That(model, Is.Not.Null, "戦車の 3D モデルがない");
 
             // 地上技（TURRET SPIN）: 押し続けると、体ごと水平に回る。
             yield return WaitUntil(() => feed.GetState(0).Grounded && feed.GetState(0).Action.IsFree, 2f);
@@ -64,6 +65,7 @@ namespace Airerage.PlayMode.Tests
             }
             Assert.That(angles.Count, Is.GreaterThan(3), "回る地上技で体が回らない");
             Assert.That(sustainGauge, Is.True, "押し続けている間に、限界までの円形ゲージを出さない");
+            Assert.That(Quaternion.Angle(view.transform.rotation, Quaternion.identity), Is.LessThan(0.01f), "砲塔だけでなく、体ごと回している");
             yield return WaitUntil(() => feed.GetState(0).Action.IsFree, 2f);
 
             // Q（FLAK）: 構えると、斜め後ろの上に「強」、操作している人には弾道の予測線、カメラはステージ全体。

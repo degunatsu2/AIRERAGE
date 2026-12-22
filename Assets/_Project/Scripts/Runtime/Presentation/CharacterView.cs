@@ -221,14 +221,25 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>
         /// キャラクター character の衣装を、色違い palette（CharacterPalettes の番号。V-14）で出す（試合の仕組みが毎フレーム呼ぶ。
-        /// 変わったときだけ入れ替えて塗り直す）。
+        /// 変わったときだけ入れ替えて塗り直す）。owner は、この人を見分ける色（3D モデルのプレイヤーの色の線。なければ箱の材質の色）。
         /// </summary>
-        public void SetCostume(CharacterConfigAsset character, int palette = 0)
+        public void SetCostume(CharacterConfigAsset character, int palette = 0, Color? owner = null)
         {
             if (_costume != null)
             {
                 _costume.Show(character, palette);
+                if (_costume.Model != null)
+                {
+                    _costume.Model.SetOwnerColor(owner ?? BoxColor());
+                }
             }
+        }
+
+        // 箱の材質の色（シーンのビルダーがプレイヤーごとに付けた色）。
+        private Color BoxColor()
+        {
+            Material material = _renderer != null || TryGetComponent(out _renderer) ? _renderer.sharedMaterial : null;
+            return material != null ? material.GetColor(BaseColorId) : Color.white;
         }
 
         /// <summary>撃破されて復帰を待っているので、見えなくしているか。</summary>
@@ -283,8 +294,9 @@ namespace Airerage.Runtime.Presentation
             RenderGuard(current);
             RenderBursts(current, combat);
             RenderBoostGauges(current, skills);
-            RenderCapture(current);
+            RenderCapture(current, combat);
             RenderVisibility(current);
+            RenderModel(current, combat, skills, tint);
             RenderRespawn(current, respawnDelayTicks);
             if (HiddenForInvisible || current.Combat.IsAway)
             {
@@ -503,8 +515,40 @@ namespace Airerage.Runtime.Presentation
             {
                 SpinDegrees = degrees;
                 FlipDegrees = flip;
-                transform.rotation = Quaternion.Euler(0f, degrees, flip);
+                transform.rotation = BodyRotation(state, combat);
             }
+        }
+
+        // 箱（と、その子の衣装・モデル）の回転。砲塔だけを回して見せるモデル（CharacterModelView.HandlesSweep）では、水平に回る技でも
+        // 箱ごとは回さない。
+        private Quaternion BodyRotation(in CharacterState state, CombatTuning combat)
+        {
+            bool model = _costume != null && _costume.Model != null && _costume.Model.HandlesSweep;
+            bool sweeping = model && state.Action.Kind == ActionKind.Attack && !combat.Get(state.Action.Attack).SpinPerHit
+                && SweepAngle(combat.Get(state.Action.Attack), state.Action.Ticks, out _);
+            return Quaternion.Euler(0f, sweeping ? 0f : SpinDegrees, FlipDegrees);
+        }
+
+        // 3D モデルの衣装なら、今の状態の姿勢にする。撃破技をためている間は黄色、ヒットストップで受けた間は白、凍っている間は水色に光らせる。
+        private void RenderModel(in CharacterState state, CombatTuning combat, SkillTuning skills, Tint tint)
+        {
+            CharacterModelView model = _costume != null ? _costume.Model : null;
+            if (model == null)
+            {
+                return;
+            }
+            Color flash = Color.clear;
+            if (tint == Tint.Hitstop || tint == Tint.Frozen || tint == Tint.Hitstun)
+            {
+                flash = ColorOf(tint);
+                flash.a = tint == Tint.Hitstop ? 0.75f : tint == Tint.Frozen ? 0.45f : 0.16f;
+            }
+            else if (state.Action.KoCharging)
+            {
+                flash = _chargeColor;
+                flash.a = 0.25f + 0.2f * Mathf.Sin(Time.time * 24f);
+            }
+            model.Render(state, combat, skills, SpinDegrees, flash);
         }
 
         // 向きの印: 右向きで作ってあり、左を向いたら左右を反転する（回る技の間は、体と一緒に回る）。
@@ -564,7 +608,7 @@ namespace Airerage.Runtime.Presentation
 
         // 悪魔の手に握られている間: 指が閉じて体を握り、紫の渦に体が小さくなりながら回って吸い込まれ、見えなくなる。放された（牢屋に
         // 現れた）瞬間に、その場で渦が一瞬広がる。
-        private void RenderCapture(in CharacterState state)
+        private void RenderCapture(in CharacterState state, CombatTuning combat)
         {
             CombatState c = state.Combat;
             if (c.IsCaptured && InCoil(state))
@@ -592,7 +636,7 @@ namespace Airerage.Runtime.Presentation
             if (_shownCaptured)
             {
                 _shownCaptured = false;
-                transform.rotation = Quaternion.Euler(0f, SpinDegrees, FlipDegrees);
+                transform.rotation = BodyRotation(state, combat);
                 if (_captureEffect != null)
                 {
                     _captureEffect.Hide();
@@ -876,6 +920,14 @@ namespace Airerage.Runtime.Presentation
                 // 色違いは MaterialPropertyBlock なので複製に写らない。外す前の同じ並びの部品へ塗り直す。
                 _costume.PaintCopy(GetComponentsInChildren<Renderer>(true), copy.GetComponentsInChildren<Renderer>(true));
             }
+            // 出していない衣装の 3D モデルは写さない（重い）。
+            foreach (CharacterModelView model in copy.GetComponentsInChildren<CharacterModelView>(true))
+            {
+                if (_costume == null || _costume.Model == null)
+                {
+                    DestroyImmediate(model.gameObject);
+                }
+            }
             foreach (MonoBehaviour behaviour in copy.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 DestroyImmediate(behaviour);
@@ -885,6 +937,11 @@ namespace Airerage.Runtime.Presentation
                 if (part is MeshRenderer)
                 {
                     part.enabled = true;
+                }
+                else if (part is ParticleSystemRenderer)
+                {
+                    // 粒の表示だけは外せない（粒の部品が必要としている）ので、物ごと消す。
+                    DestroyImmediate(part.gameObject);
                 }
                 else
                 {
