@@ -52,7 +52,7 @@ def leg_point(z, phi, grow=0.0, detail=True):
     return np.stack([x, y, z], -1)
 
 
-LEG_ROWS = np.r_[.710, .694, .683, np.linspace(.665, .585, 5), np.array([.565, .547, .531, .517, .504, .491, .477, .461, .443]), np.linspace(.420, .165, 11)]
+LEG_ROWS = np.r_[.710, .694, .683, np.linspace(.665, .580, 6), np.linspace(.565, .400, 15), np.linspace(.384, .165, 12)]
 LEG_N = 24
 
 

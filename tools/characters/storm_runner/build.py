@@ -65,7 +65,7 @@ COLLECTIONS = [('00_REFERENCE', []), ('01_BODY', ['SR_Body', 'SR_Eyes', 'SR_Teet
                ('02_HAIR', ['SR_Hair_Base', 'SR_Hair_Bangs', 'SR_Hair_Ponytail', 'SR_Hair_Strands']),
                ('03_CLOTHING', ['SR_Jacket', 'SR_Shirt', 'SR_Shorts', 'SR_CompressionShorts', 'SR_Socks']),
                ('04_FOOTWEAR', ['SR_Shoe_L', 'SR_Shoe_R']), ('05_RIG', []), ('06_ATTACH_POINTS', []), ('07_LIGHTS_CAMERAS', [])]
-LINE = dict(SR_Eyes=0, SR_Teeth=0)
+LINE = dict(SR_Eyes=0, SR_Teeth=0, SR_Body=.0013, SR_Jacket=.0019, SR_Shorts=.0017, SR_CompressionShorts=.0015, SR_Shoe_L=.0017, SR_Shoe_R=.0017, SR_Socks=.0015, SR_Shirt=.0012)
 
 
 def all_parts(only=None):
@@ -135,6 +135,12 @@ SHOTS = {
     'hipsside': lambda S: (S.turn_camera(90, .78, 1900, (900, 760), cz=.9), (900, 760)),
     'hand': lambda S: (S.turn_camera(50, .79, 4000, (900, 760), cz=.9, cx=.37, cy=0), (900, 760)),
     'vback': lambda S: (S.camera('c_vb', (0, CAM_DIST, 1.0), (0, 0, 1.0), (832, 1248), 747.6, CAM_DIST, (416 - 405.5, -(624 - 487))), (832, 1248)),
+    'up0': lambda S: (S.turn_camera(0, 1.10, 1600, (1000, 1000), cz=1.1), (1000, 1000)),
+    'up34': lambda S: (S.turn_camera(38, 1.10, 1600, (1000, 1000), cz=1.1), (1000, 1000)),
+    'up90': lambda S: (S.turn_camera(90, 1.10, 1600, (1000, 1000), cz=1.1), (1000, 1000)),
+    'up150': lambda S: (S.turn_camera(150, 1.10, 1600, (1000, 1000), cz=1.1), (1000, 1000)),
+    'hipsback': lambda S: (S.turn_camera(150, .78, 1900, (900, 760), cz=.9), (900, 760)),
+    'palm': lambda S: (S.turn_camera(-62, .76, 4200, (900, 900), cz=.76, cx=.36), (900, 900)),
     'ref': lambda S: (S.ref_camera(), (IMG_W, IMG_H)),
 }
 for _a in (0, 45, 90, 135, 180, 225, 270, 315):

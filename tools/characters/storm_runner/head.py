@@ -506,6 +506,7 @@ def face_mesh():
         w[c_] = 0
     pn = proxy_normal(np.asarray(V))
     pn[:, 0] = np.where(np.abs(V[:, 0]) < 1e-7, 0, pn[:, 0])
+    pn = unit(pn + np.array([0, -.55, 0]) * smoothstep(.25, -.35, pn[:, 1])[:, None])          # 正面の影を浅く（立ち絵の顔は全体が明るい）
     half.n = unit(nn_ * (1 - w[:, None]) + pn * w[:, None])
     half.n[np.abs(V[:, 0]) < 1e-7, 0] = 0
     half.n = unit(half.n)

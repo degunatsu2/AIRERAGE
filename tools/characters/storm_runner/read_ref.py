@@ -1,6 +1,6 @@
 """立ち絵（正面）と動画（後ろ）から、上着とショーツの陰影の段階だけを読み取って tones.npz にする。1 回だけ使う道具。
 
-使い方: python read_ref.py <立ち絵.png> <動画の後ろのコマ.png>
+使い方: python read_ref.py <立ち絵.png> <動画の後ろのコマ.png> <動画の左横のコマ.png>
 絵そのものは写さず、「明るい・中間・暗い・いちばん暗い」の 4 段の領域だけを取り出す。
 """
 import sys
@@ -70,5 +70,9 @@ if __name__ == '__main__':
     s[:578] = s[688:] = 0
     s[:, :290] = s[:, 525:] = 0
     out['back_shorts'] = clean(s, 1.2)
+    w = cv2.imread(sys.argv[3])[:, :, ::-1]
+    j = classify(w, 'jacket_back')
+    j[:, :397] = j[:, 507:] = 0
+    out['side_sleeve'] = clean(j, 1.4)
     np.savez_compressed('tones.npz', **out)
     print({k: (v.shape, np.bincount(v.ravel()).tolist()) for k, v in out.items()})

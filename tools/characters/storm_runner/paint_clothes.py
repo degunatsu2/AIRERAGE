@@ -116,16 +116,26 @@ def jacket(out, size):
     zipt = (u > .650) & (u < .656) & (v < .04)
     pull = (u > .650) & (u < .656) & (v >= .04) & (v < .09)
     front = n[..., 1] < .02
-    front = np.where(collar_i | flap, True, front)
+    ang = (u - .665) / .330                                     # 袖の輪の位置: 0 = 外、.5 = 内
+    front = np.where(collar_i | flap, True, np.where(sleeve, ang < .5, front))
 
     q = to_px(p)
-    ft = tone_lookup(T['front_jacket'], q[..., 0] - OFF, q[..., 1], (1, 2, 3, 4))
+    # すその線より下は読まない（すその線は左が高い）
+    hx = q[..., 0] - OFF
+    hy = np.minimum(q[..., 1], np.where((p[..., 2] < .90) & ~sleeve, 876 + np.clip(hx - 460, 0, 170) * .150, 1e4))
+    ft = tone_lookup(T['front_jacket'], hx, hy, (1, 2, 3, 4))
     # 後ろ: 動画のこまの位置へ（すその高さの違いを合わせる）
-    vz = pchip([.80, .843, .9045, .95, 1.10, 1.40], [.830, .873, .909, .955, 1.10, 1.40], p[..., 2])
+    vz = pchip([.80, .843, .9045, .95, 1.10, 1.40], [.880, .882, .909, .955, 1.10, 1.40], p[..., 2])
     k = CAM_DIST / (CAM_DIST - p[..., 1])
-    bx, by = 405.5 - p[..., 0] * 747.6 * k * .985, 487 - (vz - 1) * 747.6 * k
+    bpx = np.where(sleeve, -np.abs(p[..., 0]), p[..., 0])      # 左袖の後ろは髪に隠れているので、右袖を写す
+    bx, by = 405.5 - bpx * 747.6 * k * .985, 487 - (vz - 1) * 747.6 * k
     bt = tone_lookup(T['back_jacket'], bx, by, (1, 2, 3, 4), s=1.2)
     t = np.where(front[..., None], ft, bt)
+    # 袖の外側: 横から見たコマの陰影
+    sx = 410 + (p[..., 1] + .034) * 747.6
+    st_ = tone_lookup(T['side_sleeve'], np.clip(sx, 402, 500), (1.6519 - p[..., 2]) * 747.6, (1, 2, 3, 4), s=1.2)
+    sd = sleeve & ((ang < .085) | (ang > .885)) & (p[..., 2] < 1.17) & (p[..., 2] > .885)
+    t = np.where(sd[..., None], st_, t)
     # 襟の外側: 明るいまま。下に影
     dn = poly_dist(p, V[info['neck']])
     t[collar_o] = [1, 0, 0, 0]
@@ -152,8 +162,7 @@ def jacket(out, size):
     # ---- ライムの 2 本線（肩から袖口の手前まで） ----
     O = {k_: V[info['outer'][k_]] for k_ in (0, 1)}
     C = {k_: V[info['cuff'][k_]] for k_ in (0, 1)}
-    d = np.where(left, poly_dist(p, O[0][:J.NF // 2 + 1 + 13 * J.SUB]), poly_dist(p, O[1][:J.NF // 2 + 1 + 13 * J.SUB]))
-    ax = {k_: unit(C[k_].mean(0) - O[k_][-9]) for k_ in (0, 1)}
+    d = np.where(left, poly_dist(p, O[0]), poly_dist(p, O[1]))
     dc = np.where(left, poly_dist(p, C[0]), poly_dist(p, C[1]))
     body_up = (v > .55) & (u < .6405)
     # 袖口の輪より手前だけ
@@ -215,10 +224,10 @@ def jacket(out, size):
     s.put(A.read(A.polys(lo), fx, fy) * mk, '84DC02', '6BA800')
     s.put(A.read(pe, fx, fy) * bodyf, '0B4A2E', '08361F', alpha=.95)
     # 襟の下・袖の影のつなぎ
-    s.put(flap * smoothstep(.0, 1, (u - .6585) / .003), '05939C', '057C88', alpha=.0)
+    s.put((flap & (u > .6614)) | ((u > .642) & (u < .6505) & (v > .28)), '058E99', '05707E')
     # ファスナー
     s.put(zipt * 1.0, 'A9AEBD', '7D8296')
-    s.put(pull * 1.0, 'EFF1F6', 'B9BED0')
+    s.put(pull * 1.0, 'E6E9F0', 'AEB4C6')
     s.save(out, 'Jacket')
 
 
@@ -295,7 +304,6 @@ def shorts(out, size):
     line = np.maximum(band(np.abs(d - .0076), -1, .0008, dens), band(np.abs(ds - .0040), -1, .0008, dens))
     s.put(line * (1 - np.maximum(band(d, -1, .0070, dens), band(ds, -1, .0035, dens))), '0A1024', '070B1A')
     s.put(pipe, W, WS)
-    s.put(pipe * t[..., 1] * (d < .01), 'C5CBE7', 'A2AACF')
     s.save(out, 'Shorts')
 
 
@@ -367,7 +375,7 @@ def shoes(out, size):
     dens = size / .62
     LN = ('4C7A10', '38600C')
     # ---- 甲の下のほう・かかとの影（立ち絵の塗り） ----
-    low = np.clip((.0330 + .006 * np.sin(fy * 30) - Z) * 900, 0, 1) * up * (fy < -.10)
+    low = np.clip((.0365 + .004 * np.sin(fy * 30) - Z) * 900, 0, 1) * up * (fy < -.10)
     s.put(low, '86CE06', '5AA008')
     A = Art(-.22, 0, .10, .16, 9000)
     SV = lambda pts: [((a - 285) / 748 - .203, (1231 - b_) / 748) for a, b_ in pts]
@@ -385,8 +393,7 @@ def shoes(out, size):
     col = SV([(352, 1187), (372, 1177), (392, 1167.5), (406, 1160), (420, 1168), (435, 1175), (450, 1175.5), (461, 1167), (469, 1153)])
     heel = SV([(437, 1209), (455, 1195), (470, 1180), (482, 1168)])
     nn = 1 - np.maximum(N1, W1)
-    s.put(A.read(A.lines([cap, vee, col, heel], .0010), fy, Z) * up * nn, *LN, alpha=.95)
-    s.put(A.read(A.lines([[(a, b_ - .0032) for a, b_ in cap[:-1]]], .0006), fy, Z) * up * nn, *LN, alpha=.45)
+    s.put(A.read(A.lines([vee, col, heel], .0010), fy, Z) * up * nn, *LN, alpha=.95)
     # くるぶしのまわりのふくらみの影
     pad = [col + SV([(462, 1158), (440, 1170), (424, 1163), (408, 1155)])]
     s.put(A.read(A.polys([[(a, b_) for a, b_ in SV([(406, 1160), (420, 1168), (435, 1175), (450, 1175.5), (461, 1167), (450, 1171), (436, 1170.5), (421, 1163.5)])]]), fy, Z) * side, '86CE06', '5AA008')
@@ -395,6 +402,9 @@ def shoes(out, size):
     top = np.clip((nz - .15) * 8, 0, 1) * up
     pan = [(-.0335, -.070), (-.0325, -.095), (-.0300, -.130), (-.0285, -.150), (-.0235, -.1585), (-.010, -.1605), (.010, -.1605), (.0235, -.1585), (.0285, -.150), (.0300, -.130), (.0325, -.095), (.0335, -.070)]
     thr = [(-.0150, -.072), (-.0165, -.100), (-.0165, -.130), (-.0140, -.1435), (-.007, -.1470), (.007, -.1470), (.0140, -.1435), (.0165, -.130), (.0165, -.100), (.0150, -.072)]
+    cap = [(-.0520, -.1130), (-.0465, -.1230), (-.0405, -.1330), (-.0415, -.1500), (-.0365, -.1660), (-.0210, -.1755), (0, -.1780), (.0210, -.1755), (.0365, -.1660), (.0415, -.1500), (.0405, -.1330), (.0465, -.1230), (.0520, -.1130)]
+    s.put(B.read(B.lines([cap], .0011), fx, fy) * up * nn, *LN, alpha=.95)
+    s.put(B.read(B.lines([[(a * 1.05, b_ - .0036) for a, b_ in cap[2:-2]]], .0006), fx, fy) * up * nn, *LN, alpha=.45)
     s.put(B.read(B.polys([thr], smooth=False), fx, fy) * top, 'A9DC04', '62AA08')
     s.put(B.read(B.lines([pan], .0011), fx, fy) * top * nn, *LN, alpha=.95)
     s.put(B.read(B.lines([thr], .0010), fx, fy) * top, *LN, alpha=.9)
@@ -410,13 +420,13 @@ def shoes(out, size):
     s.put(sole & (v > .125) & (v < .146), '4C7A10', '38600C')
     s.put(sole & (v < .055), '55901A', '3C6A12')
     # つま先の当て（底のライムが前へ巻き上がる）
-    hw = .0115 + .0110 * smoothstep(.030, .010, Z)
-    toe = np.clip((hw - a) * 2500, 0, 1) * sole * (v > .08) * (fy < -.165) * (ny < -.2)
+    hw = .0160 + .0260 * smoothstep(.300, .150, v) ** 1.6
+    toe = np.clip((hw - a) * 2500, 0, 1) * sole * (v > .08) * (fy < -.135)
     s.put(toe, 'B4E604', '66AE0A')
-    s.put(np.clip(1 - np.abs(a - hw) * 1400, 0, 1) * sole * (v > .08) * (fy < -.165) * (ny < -.2) * 1.0, *LN, alpha=.95)
-    s.put(toe * np.clip((.0140 - Z) * 500, 0, 1), '6FAE10', '4C8010')
-    for zz in (.0145, .0110, .0080):
-        s.put(toe * band(np.abs(Z - zz), -1, .0004, 2500), *LN, alpha=.6)
+    s.put(np.clip(1 - np.abs(a - hw) * 1400, 0, 1) * sole * (v > .08) * (fy < -.135), *LN, alpha=.95)
+    s.put(toe * np.clip((.165 - v) * 60, 0, 1), '84C40C', '589410')
+    for zz in (.200, .160, .125):
+        s.put(toe * np.clip(1 - np.abs(v - zz) * 400, 0, 1), *LN, alpha=.55)
     # ---- ベロの白い札 ----
     tg = (u > .298) & (u < .402) & (v > .337) & (v < .358)
     s.put(tg, 'BDF000', '70BC0A')
@@ -444,8 +454,9 @@ def skin(out, size):
     kn = bump(z, .487, .050) * np.exp(-((ph - np.pi / 2) / .95) ** 2) * b.ok
     s.put(kn, 'FCC4A8', 'E99A86', alpha=.55)
     A = Art(630, 1280, 800, 1420, 6)
-    sh = [[(679, 1306), (691, 1323), (706, 1335), (719, 1349), (724, 1368), (713, 1361), (704, 1350), (692, 1336)], [(753, 1303), (751, 1317), (737, 1333), (743, 1318)]]
-    s.put(A.read(A.polys(sh), X, Y) * fr, 'F0A890', 'D98A78', alpha=.85)
+    sh = [[(672, 1306), (681, 1318), (693, 1329), (705, 1337), (708, 1350), (709, 1364), (700, 1358), (694, 1352), (690, 1364), (688, 1380), (683, 1352), (676, 1330)], [(743, 1302), (741, 1322), (731, 1352), (729, 1330), (735, 1314)]]
+    s.put(A.read(A.polys(sh), X, Y) * fr, 'E9A08C', 'CF8071', alpha=.9)
+    s.put(A.read(A.lines([[(676, 1309), (688, 1328), (695, 1338), (700, 1354)]], 1.1), X, Y) * fr, 'A9645A', '8E4E4A', alpha=.85)
     # ひざの裏
     bk = np.exp(-((ph + np.pi / 2) / .55) ** 2) * bump(z, .505, .010) * b.ok
     s.put(np.clip(bk * 3 - 1.2, 0, 1), 'F2B09A', 'DB8F7D', alpha=.8)
@@ -467,7 +478,26 @@ def skin(out, size):
     tip = smoothstep(.775, .715, p[..., 2])
     s.put(isl * tip, 'FBC0A6', 'E5968A', alpha=.55)
     s.put(palm * 1.0, 'FFD0B6', 'E9A08E', alpha=.6)
-    np.save('/tmp/claude-0/s/103577922674/scratchpad/sr/hand_v.npy', d['v']) if os.path.isdir('/tmp/claude-0/s/103577922674/scratchpad/sr') else None
+    # つめ
+    V = np.asarray(raw.v)
+    for tip_, wid, N in (((.3362, -.0478, .7212), .0040, (1, 0, 0)), ((.3384, -.0207, .7103), .0042, (1, 0, 0)), ((.3450, .0088, .7195), .0040, (1, 0, 0)), ((.3409, .0262, .7454), .0034, (1, 0, 0)), ((.3183, -.0754, .7833), .0050, (.62, -.78, 0))):
+        T_ = np.array(tip_)
+        c = V[np.linalg.norm(V - T_, axis=1) < .030]
+        ax = np.linalg.svd(c - c.mean(0), full_matrices=False)[2][0]
+        ax = ax * np.sign(np.dot(ax, T_ - c.mean(0)))
+        N = unit(np.array(N, float) - ax * np.dot(N, ax))
+        B_ = np.cross(ax, N)
+        mid = c[np.dot(c - T_, ax) > -.012].mean(0)
+        d_ = p - mid
+        al, la = np.dot(T_ - mid, ax) - d_ @ ax, d_ @ B_
+        e = (np.abs(al - .0068) / .0056) ** 2.5 + (np.abs(la) / wid) ** 2.5
+        on = isl * (b.n @ N > .25)
+        s.put(on * np.clip((1.0 - e) * 6, 0, 1), 'FFE9DF', 'F3BDB0')
+        s.put(on * np.clip(1 - np.abs(e - 1.05) * 4.5, 0, 1), 'DB9A88', 'B96F64', alpha=.8)
+    # 手のひらのしわ
+    A = Art(-.09, .70, .035, .92, 8000)
+    cr = [[(-.052, .816), (-.034, .824), (-.020, .842), (-.014, .870)], [(.020, .814), (.000, .820), (-.022, .815), (-.040, .806)]]
+    s.put(A.read(A.lines(cr, .0009), p[..., 1], p[..., 2]) * palm * (b.n[..., 0] < -.3), 'D9917F', 'B96F64', alpha=.75)
     s.save(out, 'Skin')
 
 
