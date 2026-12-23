@@ -1,0 +1,158 @@
+"""STORM RUNNER の全部の部品を作って Blender に置く。
+
+使い方: blender -b --python-exit-code 1 -P build.py -- [--only 頭,髪…] [--save x.blend] [--shots 種類…] [--out フォルダ]
+"""
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import numpy as np          # noqa: E402
+from srkit import *         # noqa: E402
+import head as H            # noqa: E402
+import eyes as E            # noqa: E402
+
+
+def head_parts():
+    body, I = H.face_mesh()
+    ear = H.ear_mesh()
+    body.join(ear)
+    body.join(ear.mirrored())
+    ey = Mesh('SR_Eyes')
+    s = E.sclera()
+    for side in (1, -1):
+        q = s if side > 0 else s.mirrored()
+        ey.join(q)
+        for d in E.eye_parts(side):
+            ey.join(d if side > 0 else d.mirrored())
+    # まつげと眉は表情で動く
+    shapes = {'Blink': (H.CLOSE_TOP, H.EYE_BOT, 1.0), 'EyeJoy': (H.JOY, H.JOY, .45), 'EyeWide': (H.WIDE_TOP, H.EYE_BOT, 0.0)}
+    BR = {'BrowUp': (-5.0, 0, 1.0), 'BrowSad': (0.5, 4.0, 0), 'BrowAngry': (2.0, -4.0, 0)}
+
+    def lash(top, bot, drop):
+        m = Mesh('lash')
+        b, t = E.lash_upper(top, drop)
+        m.join(E.strip_pts(t, b, 'lash', .0030, .0009))
+        for q in E.spikes(None, top, drop):
+            m.join(q)
+        m.join(E.lash_lower(bot))
+        return m
+    base = lash(H.EYE_TOP, H.EYE_BOT, 0)
+    lk = {k: np.asarray(lash(*v).v) for k, v in shapes.items()}
+    br = E.brow()
+    bk = {k: np.asarray(E.brow(*v).v) for k, v in BR.items()}
+    for side in (1, -1):
+        tag = '_L' if side > 0 else '_R'
+        for src, ks in ((base, lk), (br, bk)):
+            m = Mesh('x')
+            m.join(src)
+            for k, p in ks.items():
+                m.keys[k + (tag if src is base else '')] = p
+            if side < 0:
+                q = m.mirrored()
+                q.keys = {k: np.asarray(p) * [-1, 1, 1] for k, p in m.keys.items()}
+                m = q
+            ey.join(m)
+    te = Mesh('SR_Teeth')
+    te.join(E.teeth())
+    te.join(E.teeth(True))
+    te.join(E.tongue())
+    return dict(SR_Body=body, SR_Eyes=ey, SR_Teeth=te)
+
+
+COLLECTIONS = [('00_REFERENCE', []), ('01_BODY', ['SR_Body', 'SR_Eyes', 'SR_Teeth']),
+               ('02_HAIR', ['SR_Hair_Base', 'SR_Hair_Bangs', 'SR_Hair_Ponytail', 'SR_Hair_Strands']),
+               ('03_CLOTHING', ['SR_Jacket', 'SR_Shirt', 'SR_Shorts', 'SR_CompressionShorts', 'SR_Socks']),
+               ('04_FOOTWEAR', ['SR_Shoe_L', 'SR_Shoe_R']), ('05_RIG', []), ('06_ATTACH_POINTS', []), ('07_LIGHTS_CAMERAS', [])]
+LINE = dict(SR_Eyes=0, SR_Teeth=0)
+
+
+def all_parts(only=None):
+    P = {}
+    makers = [('head', head_parts)]
+    for mod, fn in (('hair', 'hair_parts'), ('jacket', 'jacket_parts'), ('bottoms', 'bottom_parts'), ('shoes', 'shoe_parts'), ('limbs', 'limb_parts')):
+        if os.path.exists(os.path.join(HERE, mod + '.py')):
+            makers.append((mod, lambda mod=mod, fn=fn: getattr(__import__(mod), fn)()))
+    for name, fn in makers:
+        if only and name not in only:
+            continue
+        t = time.time()
+        for k, m in fn().items():
+            if k in P:
+                P[k].join(m)
+            else:
+                m.name = k
+                P[k] = m
+        print(f'{name}: {time.time() - t:.1f}s')
+    return P
+
+
+def main():
+    import argparse
+    a = argparse.ArgumentParser()
+    a.add_argument('--only', default='')
+    a.add_argument('--save', default='')
+    a.add_argument('--shots', nargs='*', default=[])
+    a.add_argument('--out', default='.')
+    a.add_argument('--tex', default=os.path.join(HERE, 'textures'))
+    a.add_argument('--key', nargs='*', default=[])
+    a.add_argument('--samples', type=int, default=6)
+    a = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+    import scene as S
+    S.reset()
+    P = all_parts([x for x in a.only.split(',') if x])
+    cols = {}
+    for cn, names in COLLECTIONS:
+        cols[cn] = S.collection(cn)
+        for n in names:
+            if n in P:
+                o = S.to_object(P[n], cols[cn], a.tex, LINE.get(n, .0011))
+                e = P[n].edges_open()
+                print(f'  {n}: 頂点 {len(P[n].v)} 面 {len(P[n].f)} 三角 {sum(len(q) - 2 for q in P[n].f)} 開いた辺 {e[0]} 3 面以上の辺 {e[1]}')
+                for k in a.key:
+                    nm, v = k.split('=')
+                    if o.data.shape_keys and nm in o.data.shape_keys.key_blocks:
+                        o.data.shape_keys.key_blocks[nm].value = float(v)
+    L = S.lights(cols['07_LIGHTS_CAMERAS'])
+    S.key_dir(L, 16, 38)
+    S.setup((640, 640), a.samples)
+    shots(S, a)
+    if a.save:
+        bpy_save(a.save)
+
+
+SHOTS = {
+    'face': lambda S: (S.camera('c_face', (0, -CAM_DIST, 1.42), (0, 0, 1.42), (900, 900), 3300, CAM_DIST), (900, 900)),
+    'face34': lambda S: (S.turn_camera(38, 1.43, 3300, (900, 900)), (900, 900)),
+    'faceside': lambda S: (S.turn_camera(90, 1.43, 3000, (900, 900)), (900, 900)),
+    'faceback': lambda S: (S.turn_camera(180, 1.43, 3000, (900, 900)), (900, 900)),
+    'shoe': lambda S: (S.turn_camera(40, .075, 2700, (900, 700), cz=.45, cx=.10, cy=-.02), (900, 700)),
+    'shoeside': lambda S: (S.turn_camera(90, .075, 2700, (900, 700), cx=.10, cy=-.02), (900, 700)),
+    'shoeback': lambda S: (S.turn_camera(200, .075, 2700, (900, 700), cz=.40, cx=.10, cy=-.02), (900, 700)),
+    'shoefront': lambda S: (S.camera('c_sf', (.10, -CAM_DIST, 1.0), (.10, 0, 1.0), (900, 700), 2700, CAM_DIST, (0, (.09 - 1.0) * 2700)), (900, 700)),
+    'hips': lambda S: (S.turn_camera(30, .78, 1900, (900, 760), cz=.9), (900, 760)),
+    'hipsside': lambda S: (S.turn_camera(90, .78, 1900, (900, 760), cz=.9), (900, 760)),
+    'hand': lambda S: (S.turn_camera(50, .79, 4000, (900, 760), cz=.9, cx=.37, cy=0), (900, 760)),
+    'ref': lambda S: (S.ref_camera(), (IMG_W, IMG_H)),
+}
+for _a in (0, 45, 90, 135, 180, 225, 270, 315):
+    SHOTS[f'h{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, 1.455, 1450, (900, 760)), (900, 760))
+    SHOTS[f't{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .80, 700, (840, 1248), cz=1.0), (840, 1248))
+
+
+def shots(S, a):
+    for n in a.shots:
+        t = time.time()
+        cam, res = SHOTS[n](S)
+        S.render(os.path.join(a.out, n + '.png'), cam, res, a.samples)
+        print(f'shot {n}: {time.time() - t:.1f}s')
+
+
+def bpy_save(p):
+    import bpy
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(p), compress=True)
+
+
+if __name__ == '__main__':
+    main()

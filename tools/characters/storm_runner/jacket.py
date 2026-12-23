@@ -1,0 +1,389 @@
+"""ウインドブレーカーと、その中の白い T シャツ。
+
+身頃は前の開き（ファスナー）から背中を回る 1 枚の格子。わきの高さから上は前後に分かれ、肩の線でつながる。
+空いた輪（袖ぐり）から袖の筒が続き、首の線から襟が立つ。袖は立ち絵の左右それぞれの輪郭から作る。
+"""
+import numpy as np
+from srkit import *
+import limbs as L
+
+NF, NB, NS, K = 10, 10, 4, 10            # 前・後ろ（片側）・わきの下の辺の数、わきから肩までの行の数
+MID = 630.5                              # 立ち絵での上着の中心線
+
+
+def tab(t, z):
+    a = np.array(t)
+    return pchip(a[:, 0], a[:, 1], z)
+
+
+_W = [(.843, .1475), (.870, .1480), (.896, .1470), (.906, .1480), (.920, .1535), (.938, .1550), (.960, .1510), (.990, .1420), (1.030, .1345), (1.080, .1310), (1.121, .1310)]
+_F = [(.843, -.1120), (.870, -.1130), (.896, -.1140), (.906, -.1165), (.920, -.1240), (.938, -.1270), (.960, -.1240), (.990, -.1200), (1.030, -.1185), (1.080, -.1185), (1.121, -.1175)]
+_B = [(.843, .0830), (.870, .0840), (.896, .0835), (.906, .0860), (.920, .0940), (.938, .0980), (.960, .0980), (.990, .0955), (1.030, .0925), (1.080, .0895), (1.121, .0890)]
+# 前の開きの、中心線からの幅（下は閉じている）
+_OPEN = [(.843, .0), (.955, .0), (.962, .0012), (.985, .0085), (1.048, .0240), (1.105, .0370), (1.150, .0490), (1.194, .0620), (1.247, .0820)]
+
+
+def section(z, phi, grow=0.0):
+    z, phi = np.broadcast_arrays(np.asarray(z, float), np.asarray(phi, float))
+    w, f, b = tab(_W, z) + grow, tab(_F, z) - grow, tab(_B, z) + grow
+    c, s = np.cos(phi), np.sin(phi)
+    n = 2.45
+    r = (np.abs(c) ** n + np.abs(s) ** n) ** (-1 / n)
+    ym = .006
+    return np.stack([w * c * r, ym - np.where(s > 0, ym - f, b - ym) * s * r, z], -1)
+
+
+ROWS = np.array([.843, .8480, .872, .896, .9035, .912, .926, .940, .956, .974, .996, 1.022, 1.050, 1.080, 1.102, 1.121])
+
+
+def body_rows():
+    """わきより下の行。列は 右前のファスナー → 右わき → 背中 → 左わき → 左前。返すのは左半分（前 → 背中）。"""
+    P = []
+    for z in ROWS:
+        x0 = float(tab(_OPEN, z))
+        # x0 になる角度
+        ph = np.linspace(np.pi * .25, np.pi / 2, 400)
+        xs = section(z, ph)[:, 0]
+        p0 = np.interp(x0, xs[::-1], ph[::-1])
+        pf = np.radians(24)
+        a = np.r_[np.linspace(p0, pf, NF + 1), np.linspace(pf, -np.radians(20), NS + 1)[1:], np.linspace(-np.radians(20), -np.pi / 2, NB + 1)[1:]]
+        P.append(section(z, a))
+    return np.array(P)
+
+
+def coons(b, t, l, r):
+    """4 辺から面を張る。b, t: 下と上の辺（列の並び）、l, r: 左と右の辺（行の並び）。"""
+    n, m = len(b) - 1, len(l) - 1
+    u, v = np.linspace(0, 1, n + 1)[None, :, None], np.linspace(0, 1, m + 1)[:, None, None]
+    c = (1 - v) * b[None] + v * t[None] + (1 - u) * l[:, None] + u * r[:, None]
+    return c - ((1 - u) * (1 - v) * b[0] + u * (1 - v) * b[-1] + (1 - u) * v * t[0] + u * v * t[-1])
+
+
+SH = np.array([.1745, .0170, 1.2030])                       # 袖ぐりの頂点（肩の落ちた所）
+NK_F = np.array([.0820, -.0780, 1.2470])                    # 襟の付け根の前の端
+NK_S = np.array([.0690, .0150, 1.2980])                     # 首の横
+NK_B = np.array([.0000, .0660, 1.3010])                     # 首の後ろ
+
+
+def upper(P):
+    low = P[-1]
+    fr, bk = low[:NF + 1], low[NF + NS:]
+    h = NF // 2
+    # 上の辺: 襟の付け根（前の端 → 首の横）と、肩の線（首の横 → 袖ぐりの頂点）
+    neck_f = spline(np.array([NK_F, [.0815, -.0480, 1.2680], [.0765, -.0140, 1.2870], NK_S]), h + 1)
+    sh = spline(np.array([NK_S, [.0960, .0155, 1.2880], [.1240, .0160, 1.2720], [.1510, .0165, 1.2430], SH]), h + 1)
+    neck_b = spline(np.array([NK_S, [.0550, .0420, 1.3000], [.0300, .0600, 1.3005], NK_B]), h + 1)
+    top_f = np.vstack([neck_f, sh[1:]])
+    top_b = np.vstack([sh[::-1], neck_b[1:]])
+    v = np.linspace(0, 1, K + 1)
+    zz = low[0, 2] + (NK_F[2] - low[0, 2]) * v
+    edge = np.array([[float(tab(_OPEN, z)), 0, z] for z in zz])
+    edge[:, 1] = pchip([1.121, 1.150, 1.194, 1.247], [low[0, 1], -.1140, -.1030, NK_F[1]], zz)
+    A = lambda p, q, m: spline(np.array([p, m, q]), K + 1)
+    arm_f = A(fr[-1], SH, np.array([.1480, -.0420, 1.1630]))
+    arm_b = A(bk[0], SH, np.array([.1490, .0700, 1.1660]))
+    mid = spline(np.array([bk[-1], [0, .0905, 1.170], [0, .0880, 1.225], [0, .0790, 1.270], NK_B]), K + 1)
+    F = coons(fr, top_f, edge, arm_f)
+    B = coons(bk, top_b, arm_b, mid)
+    # 胸と肩甲骨の丸み
+    u = np.linspace(0, 1, NF + 1)
+    bf = np.sin(np.pi * np.clip(v, 0, 1))[:, None] * np.sin(np.pi * u)[None]
+    F = F + bf[..., None] * np.array([.0, -.0120, .0030])
+    B = B + bf[..., None] * np.array([.0, .0100, .0030])
+    return F, B
+
+
+# ---------- 袖（立ち絵の画素。絵の左の袖と右の袖を別々に読む） ----------
+SLEEVE_L = dict(          # 絵の左 = 本人の右
+    O=[(433, 512), (412, 556), (390, 606), (370, 648), (350, 676), (329, 700), (313, 726), (309, 756), (306, 784), (288, 801), (271, 814), (277, 836), (268, 850), (272, 866), (256, 884), (238, 903)],
+    I=[(490, 592), (489, 630), (492, 668), (486, 704), (478, 727), (464, 755), (450, 778), (440, 803), (430, 824), (412, 838), (393, 846), (389, 868), (364, 880), (338, 903), (313, 923), (286, 942)])
+SLEEVE_R = dict(
+    O=[(836, 510), (860, 562), (882, 612), (905, 653), (928, 678), (944, 702), (950, 730), (956, 759), (984, 769), (990, 798), (994, 820), (1008, 830), (1004, 850), (1003, 868), (1013, 886), (1024, 903)],
+    I=[(780, 592), (780, 630), (778, 668), (783, 704), (789, 735), (800, 768), (816, 792), (834, 810), (856, 821), (862, 848), (878, 862), (905, 870), (914, 889), (938, 901), (958, 922), (981, 941)])
+SY = np.array([.0170, .0180, .0190, .0200, .0205, .0205, .0195, .0180, .0165, .0145, .0125, .0105, .0085, .0060, .0050, .0040])       # 奥行きの中心
+SD = np.array([.0580, .0625, .0650, .0665, .0680, .0695, .0690, .0670, .0640, .0600, .0590, .0520, .0500, .0365, .0330, .0315])       # 奥行きの半分
+SUB = 2
+
+
+def sleeve(side, ring):
+    """side: +1 本人の左（絵の右）、-1 右。ring は袖ぐりの輪（頂点 → 前 → わきの下 → 後ろ）。"""
+    d = SLEEVE_R if side > 0 else SLEEVE_L
+    O, I = np.array(d['O'], float), np.array(d['I'], float)
+    to = lambda p, y: np.column_stack([from_px(p[:, 0] + (634 - MID), p[:, 1], y)])
+    # 輪郭線の太さの分だけ内へ
+    dr = unit(I - O)
+    o, i = to(O + dr * 2.5, SY), to(I - dr * 2.5, SY)
+    n = len(O)
+    q = np.linspace(0, n - 1, (n - 1) * SUB + 1)
+    f = lambda a: np.stack([pchip(np.arange(n), a[:, k], q) for k in range(a.shape[1])], 1)
+    o, i, yd = f(o), f(i), pchip(np.arange(n), SD, q)
+    o[:, 0], i[:, 0] = np.abs(o[:, 0]), np.abs(i[:, 0])
+    N = len(ring)
+    # 輪の角度: 0 = 外、前まわりで 180 度 = 内
+    k = np.arange(N)
+    th = np.where(k <= K, np.pi * .84 * k / K, np.where(k <= K + NS, np.pi * (.84 + .32 * (k - K) / NS), np.pi * (1.16 + .84 * (k - K - NS) / K)))
+    rows = []
+    for j in range(1, len(q)):
+        t = q[j] / (n - 1)
+        c, u = (o[j] + i[j]) / 2, (o[j] - i[j]) / 2
+        cs, sn = np.cos(th), np.sin(th)
+        m = 2.25
+        r = (np.abs(cs) ** m + np.abs(sn) ** m) ** (-1 / m)
+        # たるみ: 斜めに巻く畝。ひじから先で大きく、袖口では消える
+        env = smoothstep(.22, .55, t) * (1 - smoothstep(.80, .87, t))
+        ph = q[j] * 1.95 + .9 * np.cos(th - .5) * side
+        w = env * .0052 * (np.sin(ph * np.pi) + .35 * np.sin(ph * 2.1 * np.pi + th))
+        w = w * (.35 + .65 * np.abs(sn))
+        p = c + u[None] * (cs * r)[:, None] + np.array([0, -1.0, 0]) * ((yd[j] + w) * sn * r)[:, None]
+        g = (1 - smoothstep(0, 3.2, q[j])) ** 1.2                      # 袖ぐりの輪からなめらかに移る
+        if j < 7:
+            s0 = ring + (c - ring.mean(0))
+            p = p * (1 - g) + s0 * g
+        rows.append(p)
+    return np.array(rows), th
+
+
+def jacket():
+    m = Mesh('SR_Jacket', 'M_SR_Jacket')
+    P = body_rows()
+    F, B = upper(P)
+    hc = P.shape[1]                                              # 片側の列の数
+    R = len(ROWS)
+    side_len = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[-1], axis=0), axis=1))]
+    side_len /= side_len[-1]
+    us = .3225 + .3175 * side_len                                  # 背中の中心が端、前の開きが端… 左半分は右側
+    # u: 右前 0.005 → 背中 0.3225 → 左前 0.64
+    uL = lambda c: .640 - .3175 * side_len[c]
+    uR = lambda c: .005 + .3175 * side_len[c]
+    h = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, 0], axis=0), axis=1))]
+    top = h[-1] + .150
+    v_low = .30 + .695 * h / top
+    v_up = np.linspace(v_low[-1], .995, K + 1)
+    ids = {}
+
+    def vert(key, p):
+        if key not in ids:
+            ids[key] = len(m.v)
+            m.v.append(list(map(float, p)))
+        return ids[key]
+    X = np.array([-1, 1, 1.0])
+
+    def quad(ks, uv, mir):
+        if mir:
+            ks, uv = ks[::-1], uv[::-1]
+        m.f.append(ks)
+        m.uv.append(uv)
+        m.m.append(0)
+    for mir in (0, 1):
+        s = (lambda p: p * X) if mir else (lambda p: p)
+        u = uR if mir else uL
+        nm = lambda r, c: ('b', r, c, mir if c < hc - 1 else 2)
+        # 下の格子
+        for r in range(R):
+            for c in range(hc):
+                vert(nm(r, c), s(P[r, c]))
+        for r in range(R - 1):
+            for c in range(hc - 1):
+                quad([ids[nm(r, c)], ids[nm(r, c + 1)], ids[nm(r + 1, c + 1)], ids[nm(r + 1, c)]],
+                     [(u(c), v_low[r]), (u(c + 1), v_low[r]), (u(c + 1), v_low[r + 1]), (u(c), v_low[r + 1])], mir)
+        # 上: 前と後ろ。肩の線は共有
+        def fn(r, c):
+            return nm(R - 1, c) if r == 0 else ('f', r, c, mir)
+
+        def bn(r, c):
+            if r == 0:
+                return nm(R - 1, NF + NS + c)
+            if r == K and c <= NB // 2:
+                return ('f', K, NF - c, mir)                       # 肩の線
+            return ('k', r, c, mir if c < NB else 2)
+        for r in range(1, K + 1):
+            for c in range(NF + 1):
+                vert(fn(r, c), s(F[r, c]))
+        for r in range(1, K + 1):
+            for c in range(NB + 1):
+                k = bn(r, c)
+                if k[0] == 'f' and c == 0:
+                    pass
+                vert(k, s(B[r, c]))
+        for r in range(K):
+            for c in range(NF):
+                quad([ids[fn(r, c)], ids[fn(r, c + 1)], ids[fn(r + 1, c + 1)], ids[fn(r + 1, c)]],
+                     [(u(c), v_up[r]), (u(c + 1), v_up[r]), (u(c + 1), v_up[r + 1]), (u(c), v_up[r + 1])], mir)
+            for c in range(NB):
+                a = NF + NS + c
+                quad([ids[bn(r, c)], ids[bn(r, c + 1)], ids[bn(r + 1, c + 1)], ids[bn(r + 1, c)]],
+                     [(u(a), v_up[r]), (u(a + 1), v_up[r]), (u(a + 1), v_up[r + 1]), (u(a), v_up[r + 1])], mir)
+        # 袖ぐりの輪: 頂点 → 前 → わきの下 → 後ろ
+        ring = [fn(r, NF) for r in range(K, -1, -1)] + [nm(R - 1, NF + j) for j in range(1, NS + 1)] + [bn(r, 0) for r in range(1, K)]
+        ri = [ids[k] for k in ring]
+        rp = np.asarray(m.v)[ri] * (X if mir else 1)
+        S, th = sleeve(-1 if mir else 1, rp)
+        N = len(ri)
+        L0 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.concatenate([rp[None], S])[:, 0], axis=0), axis=1) + np.linalg.norm(np.diff(np.concatenate([rp[None], S])[:, N // 2], axis=0), axis=1))]
+        L0 /= L0[-1]
+        v0, v1 = (.505, .995) if mir else (.010, .490)
+        sv = v1 - (v1 - v0) * L0
+        su = .665 + .330 * np.linspace(0, 1, N + 1)
+        prev = ri
+        for r in range(len(S)):
+            idx = [len(m.v) + i for i in range(N)]
+            m.v.extend(s(S[r]).tolist())
+            for i in range(N):
+                j = (i + 1) % N
+                quad([prev[i], prev[j], idx[j], idx[i]], [(su[i], sv[r]), (su[i + 1], sv[r]), (su[i + 1], sv[r + 1]), (su[i], sv[r + 1])], mir)
+            prev = idx
+        # 袖口の折り返し
+        cu = S[-1]
+        cc, ax = cu.mean(0), unit(S[-1].mean(0) - S[-3].mean(0))
+        rd = unit(cu - cc)
+        for inn, ad in ((.0014, .0016), (.0046, .0008), (.0060, -.0060), (.0064, -.0220)):
+            idx = [len(m.v) + i for i in range(N)]
+            m.v.extend(s(cu - rd * inn + ax * ad).tolist())
+            for i in range(N):
+                j = (i + 1) % N
+                quad([prev[i], prev[j], idx[j], idx[i]], [(su[i], v0 - .004)] * 2 + [(su[i], v0 - .006)] * 2, mir)
+            prev = idx
+        # すその折り返し
+        hr = [ids[nm(0, c)] for c in range(hc)]
+        prev = hr
+        p0 = P[0]
+        rd = unit(p0 * [1, 1, 0])
+        for t_, (inn, ad) in enumerate(((.0012, -.0016), (.0045, -.0010), (.0058, .0060), (.0062, .0300))):
+            row = []
+            for c in range(hc):
+                row.append(vert(('h', t_, c, mir if c < hc - 1 else 2), s(p0[c] - rd[c] * inn + np.array([0, 0, ad]))))
+            for c in range(hc - 1):
+                quad([prev[c], row[c], row[c + 1], prev[c + 1]], [(u(c), .294)] * 2 + [(u(c + 1), .294)] * 2, mir)
+            prev = row
+    # ---- 襟: 首の線（右前 → 背中 → 左前）から立ち上がり、内側へ折り返す ----
+    h2 = NF // 2
+    nk = [('f', K, c, 1) for c in range(h2 + 1)] + [('k', K, c, 1 if c < NB else 2) for c in range(h2 + 1, NB + 1)]
+    nk += [('k', K, c, 0) for c in range(NB - 1, h2, -1)] + [('f', K, c, 0) for c in range(h2, -1, -1)]
+    ni = [ids[k] for k in nk]
+    base = np.asarray(m.v)[ni]
+    half = np.array([[.1090, -.0800, 1.2935], [.1010, -.0500, 1.3110], [.0885, -.0140, 1.3255], [.0770, .0180, 1.3370], [.0490, .0600, 1.3490], [.0, .0770, 1.3540]])
+    hs = spline(half, len(ni) // 2 + 1)
+    topc = np.vstack([hs * X, hs[::-1][1:]])
+    M = len(ni)
+    cen = np.array([0, .0100, 0])
+    rows, V = [], []
+    mid_out = lambda t: base * (1 - t) + topc * t
+    outw = unit((topc - cen) * [1, 1, 0])
+    for t in (.16, .36, .60, .84, 1.0):
+        rows.append(mid_out(t) + outw * (.0030 * np.sin(np.pi * t))[..., None] if np.ndim(t) else mid_out(t) + outw * (.0032 * np.sin(np.pi * t)))
+        V.append(.035 + .115 * t)
+    inn = outw.copy()
+    rows.append(topc - inn * .0020 + [0, 0, .0016]); V.append(.156)
+    rows.append(topc - inn * .0042 + [0, 0, .0002]); V.append(.160)
+    for t in (.80, .55, .28, .02):
+        rows.append(mid_out(t) - inn * .0046 + outw * (.0026 * np.sin(np.pi * t))); V.append(.160 + .115 * (1 - t))
+    rows.append(mid_out(0) - inn * .012 + [0, 0, -.018]); V.append(.290)
+    cl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(topc, axis=0), axis=1))]
+    cu = .005 + .635 * cl / cl[-1]
+    prev = ni
+    pv = .035
+    coll = [ni]
+    for p, v in zip(rows, V):
+        idx = [len(m.v) + i for i in range(M)]
+        m.v.extend(p.tolist())
+        for i in range(M - 1):
+            quad([prev[i], prev[i + 1], idx[i + 1], idx[i]], [(cu[i], pv), (cu[i + 1], pv), (cu[i + 1], v), (cu[i], v)], 1)
+        prev, pv = idx, v
+        coll.append(idx)
+    # ---- 前のふちの見返し（内側へ折った細い帯）: すそ → 襟の先 ----
+    V3 = np.asarray(m.v)
+    for mir in (0, 1):
+        nm = lambda r, c: ('b', r, c, mir if c < hc - 1 else 2)
+        e = [ids[nm(r, 0)] for r in range(R)] + [ids[('f', r, 0, mir)] for r in range(1, K + 1)] + [q[0 if mir else -1] for q in coll[1:6]]
+        g = [ids[nm(r, 1)] for r in range(R)] + [ids[('f', r, 1, mir)] for r in range(1, K + 1)] + [q[1 if mir else -2] for q in coll[1:6]]
+        p, d = V3[e], unit(V3[g] - V3[e])
+        n = unit(np.cross(np.gradient(p, axis=0), d)) * (1 if mir else -1)
+        if (n[:, 1] > 0).mean() > .5:
+            n = -n
+        prev = e
+        for a, b in ((-.0006, .0024), (.0040, .0044), (.0200, .0050)):
+            idx = [len(m.v) + i for i in range(len(e))]
+            m.v.extend((p + d * a - n * b).tolist())
+            for i in range(len(e) - 1):
+                quad([prev[i], prev[i + 1], idx[i + 1], idx[i]], [(.650, .30 + i * .02), (.650, .32 + i * .02), (.655, .32 + i * .02), (.655, .30 + i * .02)], mir)
+            prev = idx
+    n = m.normals()
+    k = ids[('b', 12, 5, 0)]
+    if np.dot(n[k], np.asarray(m.v)[k] * [1, 1, 0]) < 0:
+        m.f = [f[::-1] for f in m.f]
+        m.uv = [u[::-1] for u in m.uv]
+    m._ids, m._coll = ids, coll
+    return m
+
+
+def zipper(j):
+    """ファスナー: ふちに沿う細い帯（むし）と、引き手。"""
+    o = Mesh('zip', 'M_SR_Jacket')
+    ids = j._ids
+    V = np.asarray(j.v)
+    import shoes as S
+    for mir in (0, 1):
+        nm = lambda r: ('b', r, 0, mir)
+        e = [ids[nm(r)] for r in range(len(ROWS))] + [ids[('f', r, 0, mir)] for r in range(1, K + 1)] + [q[0 if mir else -1] for q in j._coll[1:6]]
+        p = V[e]
+        s = -1 if mir else 1
+        # 閉じた所は中央に 1 本ずつ寄せ、開いた所はふちに沿わせる
+        p = p + np.array([s * -.0004, -.0012, 0])
+        nr = np.tile([s * -.12, -1.0, .10], (len(p), 1))
+        q = S.strap(p, nr, .0068, .0016, (.6525, .02), len(p) * 2)
+        q.mats = ['M_SR_Jacket']
+        o.join(q)
+    # 引き手
+    z = .955
+    y = float(section(z, np.pi / 2)[1])
+    def box(c, s, uv):
+        b = Mesh('b', 'M_SR_Jacket')
+        x = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]) * np.array(s) / 2 + c
+        b.add(x, [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], np.tile(uv, (8, 1)))
+        return S.orient(b)
+    o.join(box([0, y - .0050, z], [.0125, .0085, .0150], (.6525, .06)))
+    o.join(box([0, y - .0088, z - .0190], [.0110, .0030, .0230], (.6525, .06)))
+    o.attrs['outline'] = np.full(len(o.v), .6)
+    return o
+
+
+def shirt():
+    """白い T シャツ。見えるのは前の開きの中だけなので、袖ぐりは作らず、肩まわりは上着の下で首へすぼめる。"""
+    m = Mesh('SR_Shirt', 'M_SR_Shirt')
+    N = 32
+    ph = np.linspace(0, 2 * np.pi, N, endpoint=False) - np.pi / 2         # 0 列目が後ろ
+    neck = lambda grow, up: np.stack([(.0585 + grow) * np.cos(ph), np.where(np.sin(ph) > 0, -.0030 - (.0640 + grow) * np.sin(ph), -.0030 - (.0480 + grow) * np.sin(ph)),
+                                      1.2990 + up - .0500 * smoothstep(-.15, 1.0, np.sin(ph)) ** 1.15], -1)
+    rows, V = [], []
+    for z, w, f, b in ((.930, .118, -.098, .070), (.975, .116, -.099, .070), (1.020, .115, -.101, .070), (1.060, .115, -.1035, .070), (1.095, .115, -.1045, .070), (1.125, .114, -.1025, .070)):
+        c, s = np.cos(ph), np.sin(ph)
+        r = (np.abs(c) ** 2.35 + np.abs(s) ** 2.35) ** (-1 / 2.35)
+        rows.append(np.stack([w * c * r, -np.where(s > 0, -f, b) * s * r, np.full(N, z)], -1))
+    e = rows[-1]
+    nb = neck(.0100, -.0140)
+    for t in (.22, .44, .66, .84, 1.0):
+        q = e * (1 - t) + nb * t
+        q[:, 2] = e[:, 2] + (nb[:, 2] - e[:, 2]) * (t ** .92)
+        q += unit(q * [1, 1, 0]) * (.0045 * np.sin(np.pi * t))
+        rows.append(q)
+    k = len(rows)
+    # 襟（紺のリブ）
+    for g, u in ((.0106, -.0128), (.0096, -.0030), (.0050, .0048), (.0012, .0070), (-.0006, .0050), (.0000, -.0080)):
+        rows.append(neck(g, u))
+    R = len(rows)
+    v = np.r_[np.linspace(.01, .80, k), np.linspace(.84, .99, R - k)]
+    uv = np.stack([np.stack([.005 + .99 * np.linspace(0, 1, N + 1), np.full(N + 1, a)], 1) for a in v])
+    m.grid(np.array(rows), uv, close_u=True)
+    i = 3 * N + 5
+    if np.dot(m.normals()[i], np.asarray(m.v)[i] * [1, 1, 0]) < 0:
+        m.f = [f[::-1] for f in m.f]
+        m.uv = [u[::-1] for u in m.uv]
+    m.attrs['outline'] = np.ones(len(m.v))
+    return m
+
+
+def jacket_parts():
+    j = jacket()
+    z = zipper(j)
+    j.join(z)
+    return dict(SR_Jacket=j, SR_Shirt=shirt())
