@@ -98,16 +98,22 @@ def main():
     a.add_argument('--tex', default=os.path.join(HERE, 'textures'))
     a.add_argument('--key', nargs='*', default=[])
     a.add_argument('--samples', type=int, default=6)
+    a.add_argument('--poses', nargs='*', default=None, help='rig.POSES の名前（all で全部）。--shots の向きで、名前_向き.png に描く')
+    a.add_argument('--rig', action='store_true')
     a = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
     import scene as S
     S.reset()
     P = all_parts([x for x in a.only.split(',') if x])
-    cols = {}
+    cols, objs = {}, []
+    if a.rig or a.poses is not None:
+        import rig
+        rig.apply(P)
     for cn, names in COLLECTIONS:
         cols[cn] = S.collection(cn)
         for n in names:
             if n in P:
                 o = S.to_object(P[n], cols[cn], a.tex, LINE.get(n, .0011))
+                objs.append(o)
                 e = P[n].edges_open()
                 print(f'  {n}: 頂点 {len(P[n].v)} 面 {len(P[n].f)} 三角 {sum(len(q) - 2 for q in P[n].f)} 開いた辺 {e[0]} 3 面以上の辺 {e[1]}')
                 for k in a.key:
@@ -117,7 +123,15 @@ def main():
     L = S.lights(cols['07_LIGHTS_CAMERAS'])
     S.key_dir(L, 16, 38)
     S.setup((640, 640), a.samples)
-    shots(S, a)
+    if a.rig or a.poses is not None:
+        arm = S.armature(cols['05_RIG'], objs)
+        arm.hide_render = True
+        for p in (list(rig.POSES) if a.poses == ['all'] else a.poses or []):
+            S.pose(arm, P, p)
+            shots(S, a, p + '_')
+        S.pose(arm, P, '1_A')
+    if a.poses is None:
+        shots(S, a)
     if a.save:
         bpy_save(a.save)
 
@@ -141,6 +155,15 @@ SHOTS = {
     'up150': lambda S: (S.turn_camera(150, 1.10, 1600, (1000, 1000), cz=1.1), (1000, 1000)),
     'hipsback': lambda S: (S.turn_camera(150, .78, 1900, (900, 760), cz=.9), (900, 760)),
     'palm': lambda S: (S.turn_camera(-62, .76, 4200, (900, 900), cz=.76, cx=.36), (900, 900)),
+    'knee45': lambda S: (S.turn_camera(50, .62, 1500, (1000, 1000), cz=.8), (1000, 1000)),
+    'knee90': lambda S: (S.turn_camera(90, .62, 1500, (1000, 1000), cz=.8), (1000, 1000)),
+    'lap': lambda S: (S.turn_camera(12, .74, 1500, (1000, 1000), cz=1.1), (1000, 1000)),
+    'seat': lambda S: (S.turn_camera(150, .74, 1500, (1000, 1000), cz=.8), (1000, 1000)),
+    'arm34': lambda S: (S.turn_camera(30, 1.12, 1300, (1000, 1000), cz=1.1), (1000, 1000)),
+    'arm120': lambda S: (S.turn_camera(140, 1.12, 1300, (1000, 1000), cz=1.1), (1000, 1000)),
+    'arm90': lambda S: (S.turn_camera(88, 1.05, 1900, (900, 900), cz=1.05), (900, 900)),
+    'arm180': lambda S: (S.turn_camera(180, 1.12, 1100, (1100, 800), cz=1.1), (1100, 800)),
+    'arm0': lambda S: (S.turn_camera(0, 1.12, 1100, (1100, 800), cz=1.1), (1100, 800)),
     'ref': lambda S: (S.ref_camera(), (IMG_W, IMG_H)),
 }
 for _a in (0, 45, 90, 135, 180, 225, 270, 315):
@@ -148,11 +171,11 @@ for _a in (0, 45, 90, 135, 180, 225, 270, 315):
     SHOTS[f't{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .80, 700, (840, 1248), cz=1.0), (840, 1248))
 
 
-def shots(S, a):
+def shots(S, a, prefix=''):
     for n in a.shots:
         t = time.time()
         cam, res = SHOTS[n](S)
-        S.render(os.path.join(a.out, n + '.png'), cam, res, a.samples)
+        S.render(os.path.join(a.out, prefix + n + '.png'), cam, res, a.samples)
         print(f'shot {n}: {time.time() - t:.1f}s')
 
 

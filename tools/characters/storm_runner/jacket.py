@@ -175,7 +175,7 @@ def jacket():
     v_low = .30 + .695 * h / top
     v_up = np.linspace(v_low[-1], .995, K + 1)
     ids = {}
-    info = dict(outer={}, ring={}, cuff={}, edge={})
+    info = dict(outer={}, ring={}, cuff={}, edge={}, sleeve={})
 
     def vert(key, p):
         if key not in ids:
@@ -242,6 +242,7 @@ def jacket():
         su = .665 + .330 * np.linspace(0, 1, N + 1)
         prev = ri
         ol = [ids[('f', K, c, mir)] for c in range(NF // 2, NF + 1)]
+        first = len(m.v)
         for r in range(len(S)):
             idx = [len(m.v) + i for i in range(N)]
             if SQ[r + 1] <= CUFF + 1e-6:
@@ -264,6 +265,7 @@ def jacket():
                 j = (i + 1) % N
                 quad([prev[i], prev[j], idx[j], idx[i]], [(su[i], v0 - .004)] * 2 + [(su[i], v0 - .006)] * 2, mir)
             prev = idx
+        info['sleeve'][mir] = (first, len(m.v), N)                    # 袖の頂点の範囲と、1 周の数
         # すその折り返し
         hr = [ids[nm(0, c)] for c in range(hc)]
         prev = hr
@@ -375,6 +377,7 @@ def jacket():
         m.uv = [u[::-1] for u in m.uv]
     m._ids, m._coll = ids, coll
     info['neck'] = ni
+    info['total'], info['sq'] = len(m.v), SQ
     m._info = info
     return m
 

@@ -169,7 +169,8 @@ def spikes(open_top, lid_top, drop):
         nrm = unit(np.gradient(line, axis=0))[:, ::-1] * [1, -1]
         ww = np.array([1, .8, .55, .3, .05])[:, None] * w
         a_, b_ = line + nrm * ww, line - nrm * ww
-        if np.cross(a_[2] - a_[0], b_[0] - a_[0]) < 0:
+        u_, v_ = a_[2] - a_[0], b_[0] - a_[0]
+        if u_[0] * v_[1] - u_[1] * v_[0] < 0:
             a_, b_ = b_, a_
         out.append(strip_pts(a_, b_, 'lash', .0014, .0002, .2, .5))
     return out

@@ -271,3 +271,64 @@ def render(path, cam, res, samples=8):
     s.eevee.taa_render_samples = samples
     s.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+# ---------------------------------------------------------------- 骨
+
+def armature(col, parts):
+    """rig.BONES から骨組みを作り、部品（Mesh の groups を頂点グループにした物）につなぐ。"""
+    import rig
+    from mathutils import Vector
+    d = bpy.data.armatures.new('SR_Armature')
+    o = bpy.data.objects.new('SR_Armature', d)
+    col.objects.link(o)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode='EDIT')
+    for n, (pr, h, t, up) in rig.BONES.items():
+        b = d.edit_bones.new(n)
+        b.head, b.tail = Vector(h), Vector(t)
+        b.align_roll(Vector(up))
+        if pr:
+            b.parent = d.edit_bones[pr]
+            b.use_connect = (Vector(rig.BONES[pr][2]) - b.head).length < 1e-6 and not n.startswith('Head')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    d.display_type = 'STICK'
+    o.show_in_front = True
+    for n in rig.BONES:
+        q = np.array(d.bones[n].matrix_local.to_3x3())
+        if np.abs(q - rig.rest(n)).max() > 1e-3:
+            raise RuntimeError(f'骨の向きが式と違う: {n}')
+    for sd in ('.L', '.R'):                                           # すその補助の骨は、ももに付いて動く（rig.follow と同じ）
+        c = o.pose.bones['JacketHem' + sd].constraints.new('TRANSFORM')
+        c.name = 'すそを押し上げる'
+        c.target, c.subtarget = o, 'UpperLeg' + sd
+        c.target_space = c.owner_space = 'LOCAL'
+        c.map_from = c.map_to = 'ROTATION'
+        c.from_min_x_rot, c.from_max_x_rot = math.radians(rig.HEM[0]), math.radians(rig.HEM[1])
+        c.map_to_x_from, c.to_min_x_rot, c.to_max_x_rot = 'X', 0, math.radians(rig.HEM[2])
+    for m in parts:
+        m.parent = o
+        md = m.modifiers.new('Armature', 'ARMATURE')
+        md.object = o
+        m.modifiers.move(len(m.modifiers) - 1, 0)                     # 輪郭線より先に動かす
+    return o
+
+
+def pose(arm, P, name):
+    """rig.POSES の名前のポーズにする。地面のポーズは、靴のいちばん低い所を 0 に合わせる。"""
+    import rig
+    from mathutils import Matrix
+    M, R = rig.solve(rig.POSES[name])
+    drop = 0.0
+    if name in rig.GROUND:
+        drop = min(rig.deform(P[k], M)[:, 2].min() for k in ('SR_Shoe_L', 'SR_Shoe_R') if k in P)
+    for pb in arm.pose.bones:
+        q = rig.rest(pb.name)
+        b = np.eye(4)
+        if not pb.name.startswith('JacketHem'):                       # すそは制約が動かす
+            b[:3, :3] = q.T @ R.get(pb.name, np.eye(3)) @ q
+        if pb.name == 'Hips':
+            b[:3, 3] = q.T @ np.array([0, 0, -drop])
+        pb.matrix_basis = Matrix(b.tolist())
+    bpy.context.view_layer.update()
+    return drop
