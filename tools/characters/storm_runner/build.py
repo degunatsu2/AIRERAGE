@@ -22,12 +22,15 @@ def head_parts():
     ey = Mesh('SR_Eyes')
     s = E.sclera()
     for side in (1, -1):
-        q = s if side > 0 else s.mirrored()
-        ey.join(q)
-        for d in E.eye_parts(side):
-            ey.join(d if side > 0 else d.mirrored())
+        tag = '_L' if side > 0 else '_R'
+        for d in [s] + E.eye_parts(side):
+            q = Mesh('x')
+            q.join(d if side > 0 else d.mirrored())
+            for k in ('Blink', 'EyeJoy'):                              # 閉じたまぶたから透けないように、少し奥へ
+                q.keys[k + tag] = np.asarray(q.v) + (0, .014, 0)
+            ey.join(q)
     # まつげと眉は表情で動く
-    shapes = {'Blink': (H.CLOSE_TOP, H.EYE_BOT, 1.0), 'EyeJoy': (H.JOY, H.JOY, .45), 'EyeWide': (H.WIDE_TOP, H.EYE_BOT, 0.0)}
+    shapes = {'Blink': (H.CLOSE_TOP, H.CLOSE_TOP, 1.0), 'EyeJoy': (H.JOY, H.JOY, .45), 'EyeWide': (H.WIDE_TOP, H.EYE_BOT, 0.0)}
     BR = {'BrowUp': (-5.0, 0, 1.0), 'BrowSad': (0.5, 4.0, 0), 'BrowAngry': (2.0, -4.0, 0)}
 
     def lash(top, bot, drop):
@@ -36,12 +39,16 @@ def head_parts():
         m.join(E.strip_pts(t, b, 'lash', .0030, .0009))
         for q in E.spikes(None, top, drop):
             m.join(q)
-        m.join(E.lash_lower(bot))
+        m.join(E.lash_lower(bot, 1 - .9 * min(drop * 2.5, 1)))                    # 閉じた目では、目尻の茶色を細く
         return m
     base = lash(H.EYE_TOP, H.EYE_BOT, 0)
     lk = {k: np.asarray(lash(*v).v) for k, v in shapes.items()}
     br = E.brow()
     bk = {k: np.asarray(E.brow(*v).v) for k, v in BR.items()}
+    for d in E.lash_dots():
+        base.join(d)
+    for k in lk:
+        lk[k] = np.vstack([lk[k]] + [np.asarray(d.v) for d in E.lash_dots(k == 'EyeJoy')])
     for side in (1, -1):
         tag = '_L' if side > 0 else '_R'
         for src, ks in ((base, lk), (br, bk)):
@@ -54,10 +61,16 @@ def head_parts():
                 q.keys = {k: np.asarray(p) * [-1, 1, 1] for k, p in m.keys.items()}
                 m = q
             ey.join(m)
+    ey.join(E.nose_mark())
+    # 歯と舌: 口を縦に開けたときは、上の歯が少しだけ見え、下は舌になる
     te = Mesh('SR_Teeth')
-    te.join(E.teeth())
-    te.join(E.teeth(True))
-    te.join(E.tongue())
+    up, lo, tg = E.teeth(), E.teeth(True), E.tongue()
+    for key, (top, bot), show in (('Mouth_A', H.MOUTH_A, .30), ('Mouth_O', H.MOUTH_O, .16), ('Mouth_U', H.MOUTH_U, .10), ('Mouth_E', H.MOUTH_E, .62)):
+        zt, zb = H.face_px(0.0, top[0][1])[2], H.face_px(0.0, bot[0][1])[2]
+        for m, dz in ((up, zt - show * (zt - zb) - 1.3580), (lo, zb - .0010 - 1.3594), (tg, zb + .30 * (zt - zb) - 1.3532)):
+            m.keys[key] = np.asarray(m.v) + (0, .0110 if m is lo else 0, dz)
+    for m in (up, lo, tg):
+        te.join(m)
     return dict(SR_Body=body, SR_Eyes=ey, SR_Teeth=te)
 
 
@@ -99,6 +112,7 @@ def main():
     a.add_argument('--key', nargs='*', default=[])
     a.add_argument('--samples', type=int, default=6)
     a.add_argument('--poses', nargs='*', default=None, help='rig.POSES の名前（all で全部）。--shots の向きで、名前_向き.png に描く')
+    a.add_argument('--faces', nargs='*', default=[], help='rig.FACES の名前（all で全部）')
     a.add_argument('--rig', action='store_true')
     a = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
     import scene as S
@@ -130,8 +144,15 @@ def main():
             S.pose(arm, P, p)
             shots(S, a, p + '_')
         S.pose(arm, P, '1_A')
-    if a.poses is None:
+    if a.poses is None and not a.faces:
         shots(S, a)
+    if a.faces:
+        import rig
+        for n in (list(rig.FACES) if a.faces == ['all'] else a.faces):
+            for o in objs:
+                for k in (o.data.shape_keys.key_blocks if o.data.shape_keys else []):
+                    k.value = rig.FACES[n].get(k.name, 0) if k.name != 'Basis' else 0
+            shots(S, a, 'face_' + n + '_')
     if a.save:
         bpy_save(a.save)
 
@@ -161,6 +182,15 @@ SHOTS = {
     'seat': lambda S: (S.turn_camera(150, .74, 1500, (1000, 1000), cz=.8), (1000, 1000)),
     'arm34': lambda S: (S.turn_camera(30, 1.12, 1300, (1000, 1000), cz=1.1), (1000, 1000)),
     'arm120': lambda S: (S.turn_camera(140, 1.12, 1300, (1000, 1000), cz=1.1), (1000, 1000)),
+    'expr': lambda S: (S.camera('c_ex', (0, -CAM_DIST, 1.43), (0, 0, 1.43), (640, 640), 2700, CAM_DIST), (640, 640)),
+    'expr40': lambda S: (S.turn_camera(40, 1.43, 2700, (640, 640)), (640, 640)),
+    'eye': lambda S: (S.camera('c_ey', (.036, -CAM_DIST, 1.428), (.036, 0, 1.428), (560, 460), 6500, CAM_DIST), (560, 460)),
+    'lid': lambda S: (S.camera('c_ld', (.044, -CAM_DIST, 1.406), (.044, 0, 1.406), (560, 460), 26000, CAM_DIST), (560, 460)),
+    'lid2': lambda S: (S.camera('c_ld2', (.044 + 2.4, -CAM_DIST + .8, .706), (.044, -.09, 1.406), (560, 460), 26000, CAM_DIST), (560, 460)),
+    'low': lambda S: (S.camera('c_lw', (.062, -CAM_DIST, 1.412), (.062, 0, 1.412), (560, 460), 20000, CAM_DIST), (560, 460)),
+    'lip': lambda S: (S.camera('c_li', (0, -CAM_DIST, 1.359), (0, 0, 1.359), (560, 460), 32000, CAM_DIST), (560, 460)),
+    'corner': lambda S: (S.camera('c_mc', (.021, -CAM_DIST, 1.3625), (.021, 0, 1.3625), (560, 460), 32000, CAM_DIST), (560, 460)),
+    'mouth': lambda S: (S.camera('c_mo', (0, -CAM_DIST, 1.358), (0, 0, 1.358), (560, 460), 8000, CAM_DIST), (560, 460)),
     'arm90': lambda S: (S.turn_camera(88, 1.05, 1900, (900, 900), cz=1.05), (900, 900)),
     'arm180': lambda S: (S.turn_camera(180, 1.12, 1100, (1100, 800), cz=1.1), (1100, 800)),
     'arm0': lambda S: (S.turn_camera(0, 1.12, 1100, (1100, 800), cz=1.1), (1100, 800)),

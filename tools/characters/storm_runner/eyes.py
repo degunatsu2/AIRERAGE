@@ -15,7 +15,7 @@ def at_uv(region, u, v):
     return np.stack([x0 + (x1 - x0) * np.asarray(u, float), 1 - (y0 + (y1 - y0) * np.asarray(v, float))], -1)
 
 
-IRIS_C, IRIS_R = (50.2, 252.6), (15.4, 19.4)
+IRIS_C, IRIS_R = (50.8, 250.6), (15.4, 18.6)
 RECESS = .0046
 
 
@@ -132,26 +132,36 @@ def strip_pts(a, b, region, front, back, u0=0.0, u1=1.0, surf=None):
     return m
 
 
-LASH_TOP = [(29.2, 251.2), (31.6, 243.6), (36.6, 236.0), (43.0, 231.0), (51.0, 227.9), (59.0, 227.4), (66.5, 230.2), (73.5, 235.4),
-            (79.6, 240.6), (84.6, 245.2)]
+LASH_TOP = [(28.4, 250.4), (31.2, 244.2), (36.2, 235.4), (42.6, 229.2), (50.6, 225.8), (59.4, 226.0), (67.0, 228.7), (75.0, 233.2),
+            (81.0, 238.0), (85.6, 243.2)]
+TAIL = [(78.8, 248.4), (80.8, 248.4), (82.8, 247.8), (84.6, 246.4), (85.8, 244.2)]
 
 
 def lash_upper(lid_top, drop=0.0):
     """上まつげ。下のふちは上まぶたの線、上のふちは立ち絵の帯の形。drop は閉じる割合。"""
     n = 23
     inner = spline(lid_top, n - 5)
-    tail = np.array([(79.4, 252.0), (81.4, 251.0), (83.0, 249.4), (84.2, 247.4), (84.6, 245.6)])
+    if drop >= .99:                                                 # 閉じた目: 下へふくらむ弧に、目尻のはね
+        b = np.vstack([inner, [(80.6, 254.4), (82.8, 253.6), (85.0, 253.4), (87.0, 253.8), (88.6, 254.8)]])
+        th = np.interp(np.linspace(0, 1, n), [0, .12, .35, .6, .78, .9, 1], [.8, 2.4, 4.2, 5.4, 6.0, 4.0, .2])
+        return b, b + np.array([.10, -1.0]) * th[:, None]
+    if drop >= .4:                                                  # 笑った目: 上へふくらむ弧に、目尻のはね
+        b = np.vstack([inner, [(79.8, 257.6), (81.8, 257.8), (83.8, 257.4), (85.6, 256.4), (87.2, 254.8)]])
+        th = np.interp(np.linspace(0, 1, n), [0, .12, .35, .6, .78, .9, 1], [.6, 2.8, 5.0, 5.8, 5.6, 4.0, .2])
+        return b, b + unit(b - np.array([56.0, 268.0])) * th[:, None]
+    tail = np.array(TAIL, float)
     tail[:, 1] += drop * 7.5
     b = np.vstack([inner, tail])
     a = spline(LASH_TOP, 60)
     # 上のふちを、下のふちに対応する位置で取る
     sb = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b, axis=0), axis=1))]
     top = at(a, np.clip((sb / sb[-1]) ** .96, 0, 1))
-    open_b = np.vstack([spline(H.EYE_TOP, n - 5), [(79.4, 252.0), (81.4, 251.0), (83.0, 249.4), (84.2, 247.4), (84.6, 245.6)]])
-    w = np.array([1.0] * (n - 5) + [1, 1, 1, 1, 1])[:, None]
-    flat = 1 - .35 * drop
-    top = b + (top - open_b) * np.array([1.0, flat]) * w
+    open_b = np.vstack([spline(H.EYE_TOP, n - 5), TAIL])
+    flat = 1 - np.interp(drop, [0, .45, 1], [0, .16, .62])
+    top = b + (top - open_b) * np.array([1.0, flat])
     top[-1] = b[-1] + (0.2, -.2)
+    for i, q in enumerate((.12, .45, .8)):                          # 目頭へ細くなる
+        top[i] = b[i] + (top[i] - b[i]) * q
     return b, top
 
 
@@ -160,10 +170,11 @@ def spikes(open_top, lid_top, drop):
     b, top = lash_upper(lid_top, drop)
     b0, top0 = lash_upper(H.EYE_TOP, 0)
     out = []
-    for i, tip, w in ((14, (66.6, 224.9), 1.1), (17, (81.6, 232.4), 1.3), (4, (28.4, 241.6), .8), (2, (26.6, 250.2), .8)):
+    for i, tip, w in ((11, (69.4, 223.6), .9), (15, (80.8, 230.4), .9), (17, (86.0, 235.4), 1.0), (5, (26.4, 241.4), .7), (2, (26.0, 251.4), .7)):
         root = top[i]
         d = np.array(tip) - top0[i]
-        d[1] += drop * abs(d[1]) * .4
+        d[1] += drop * abs(d[1]) * 1.5                             # 閉じたときは下へ向く
+        d *= 1 - drop * (.65 if i < 8 else .25)
         c = np.array([root + (0, .6), root + d * .5 + (0, .5), root + d])
         line = spline(c, 5)
         nrm = unit(np.gradient(line, axis=0))[:, ::-1] * [1, -1]
@@ -176,15 +187,33 @@ def spikes(open_top, lid_top, drop):
     return out
 
 
-def lash_lower(lid_bot, lift=0.0):
+def lash_lower(lid_bot, k=1.0):
     """目尻の下の細い茶色の影（外側の下まつげ）。"""
     bot = spline(lid_bot, 40)[::-1]
     b = bot[:16:3]
     b = at(bot[:17], np.linspace(0, 1, 7))
-    w = np.array([4.2, 3.8, 3.0, 2.2, 1.5, .8, .1])[:, None]
+    w = np.array([8.2, 6.4, 4.6, 3.0, 1.7, .8, .1])[:, None] * k
     n = unit(b - np.array([54.0, 251.0]))
     o = b + n * w
     return strip_pts(b, o, 'lash_low', .0009, .0004)
+
+
+def nose_mark():
+    """鼻の下の短い線（立ち絵の鼻の印）。面に描くと鼻の下側の面で伸びるので、小さな帯にする。"""
+    py = np.array([290.2, 291.2, 292.4, 293.6, 294.6])
+    w = np.array([.25, .55, .6, .5, .2])
+    return strip_pts(np.stack([w, py], 1), np.stack([-w, py], 1), 'lash_low', .0004, .0004, 0, .1)
+
+
+def lash_dots(hide=False):
+    """下まぶたの小さなまつげの点。笑った目では隠す（面に描くと、まぶたと一緒に伸びてしまう）。"""
+    o = []
+    for h, py, w in ((67.6, 266.4, 1.3), (61.6, 269.2, 1.4), (55.8, 270.2, 1.7), (50.8, 270.8, 2.0), (46.4, 270.2, 1.6)):
+        t = np.linspace(-1, 1, 5)
+        k = .02 if hide else 1.0
+        e = np.sqrt(np.maximum(1 - (t * .92) ** 2, 0)) * w * .42 * k
+        o.append(strip_pts(np.stack([h + t * w * .72 * k, py - e], 1), np.stack([h + t * w * .72 * k, py + e], 1), 'lash_low', -.0030 if hide else .0003, .0034 if hide else .0003, 0, .1))
+    return o
 
 
 BROW_C = [(23.0, 207.0), (30.0, 203.8), (39.0, 201.2), (49.0, 200.0), (59.0, 200.3), (69.0, 202.2), (79.0, 205.4), (88.0, 209.6)]
@@ -208,7 +237,7 @@ def teeth(lower=False, open_=0.0):
     n = 17
     t = np.linspace(-1.42, 1.42, n)
     a, b = (.0208, .0130) if not lower else (.0207, .0129)
-    x, y = a * np.sin(t), -.1012 + b * (1 - np.cos(t)) + (.0005 if lower else 0)
+    x, y = a * np.sin(t), -.1000 + b * (1 - np.cos(t)) + (.0005 if lower else 0)
     zt, zb = (1.3745, 1.3580) if not lower else (1.3594, 1.3496)
     zb = zb + .0016 * np.abs(np.sin(t)) ** 2
     zt = np.full(n, zt)
@@ -238,7 +267,7 @@ def eye_parts(side):
     iris = disc(IRIS_C, IRIS_R, 32, 4, dish=.0022, side=side)
     pupil = disc((50.2 - .6 * side, 251.0), (4.0, 8.2), 16, 2, dish=.0018, lift=.0004, region='pupil', side=side, squash=lambda a, b: capsule(a, b))
     # 光は絵の左上（本人の右目は目尻の側、左目は目頭の側）
-    hi = disc((IRIS_C[0] - 6.6 * side, 241.8), (3.3, 3.4), 16, 1, lift=.0011, region='light', side=side)
+    hi = disc((IRIS_C[0] - 6.6 * side, 240.0), (3.3, 3.4), 16, 1, lift=.0011, region='light', side=side)
     hi2 = disc((50.2 - .6 * side - .4 * side, 246.0), (1.7, 1.8), 8, 1, lift=.0013, region='light2', side=side)
     return [iris, pupil, hi, hi2]
 

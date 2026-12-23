@@ -99,17 +99,17 @@ def detail(x, z):
 
 # ---------- 目と口の輪郭（中心線からの画素, 縦の画素） ----------
 
-EYE_IN, EYE_OUT = (32.0, 253.0), (76.2, 251.0)
-EYE_TOP = [EYE_IN, (34.2, 245.0), (40.0, 238.4), (49.0, 235.0), (59.5, 235.2), (68.0, 239.0), (73.6, 244.6), EYE_OUT]
-EYE_BOT = [EYE_IN, (33.8, 259.6), (39.6, 266.2), (49.0, 269.8), (59.5, 269.6), (67.6, 265.8), (73.4, 259.0), EYE_OUT]
-CLOSE_TOP = [EYE_IN, (36.5, 258.8), (43.0, 263.4), (50.5, 265.6), (59.5, 265.4), (67.0, 262.2), (72.6, 257.4), EYE_OUT]
+EYE_IN, EYE_OUT = (32.0, 253.0), (76.6, 248.8)
+EYE_TOP = [EYE_IN, (34.2, 245.0), (40.0, 238.4), (49.0, 235.0), (59.5, 235.2), (68.0, 238.4), (73.6, 243.0), EYE_OUT]
+EYE_BOT = [EYE_IN, (33.8, 259.6), (39.6, 266.2), (49.0, 269.8), (59.5, 269.6), (67.2, 264.9), (73.2, 257.6), EYE_OUT]
+CLOSE_TOP = [(32.0, 255.6), (37.2, 261.0), (43.8, 264.8), (51.4, 266.6), (59.6, 266.2), (67.4, 263.8), (73.6, 260.0), (78.2, 255.8)]
 JOY = [(32.6, 256.5), (37.5, 248.8), (43.5, 244.6), (51.0, 242.4), (59.5, 242.8), (67.8, 246.4), (74.0, 251.6), (78.0, 256.5)]
 WIDE_TOP = [(31.8, 251.0), (33.8, 241.6), (39.6, 233.8), (48.8, 229.4), (59.6, 229.8), (68.8, 233.8), (75.0, 240.6), (78.0, 248.8)]
 
 MOUTH_TOP = [(0, 314.4), (8.0, 314.2), (15.5, 313.3), (20.5, 312.9), (23.6, 315.0)]
 MOUTH_BOT = [(0, 327.6), (7.5, 326.8), (14.0, 324.2), (19.5, 320.0), (23.6, 315.0)]
 CLOSED_TOP = [(0, 318.6), (6.0, 318.2), (11.0, 317.0), (15.5, 315.2), (18.6, 313.6)]
-CLOSED_BOT = [(0, 319.2), (6.0, 318.8), (11.0, 317.6), (15.5, 315.8), (18.6, 313.6)]
+CLOSED_BOT = [(0, 318.0), (6.0, 317.6), (11.0, 316.4), (15.5, 314.8), (18.6, 313.6)]
 MOUTH_A = ([(0, 312.0), (6.0, 312.0), (11.6, 312.6), (15.6, 314.6), (17.6, 318.4)],
            [(0, 337.4), (6.4, 336.2), (11.8, 332.4), (15.8, 326.0), (17.6, 318.4)])
 MOUTH_I = ([(0, 316.0), (8.0, 315.8), (15.0, 315.4), (20.0, 315.4), (22.6, 316.8)],
@@ -127,8 +127,8 @@ XC = [0.0, .0036, .0080, .0135, .0195]            # 中央〜目頭の側
 EYE_COLS, EYE_ROWS = 10, 7
 N_SIDE, N_BACK = 5, 8                              # 目尻〜耳、耳〜後頭部
 ZR_TOP = [1.5745, 1.566, 1.550, 1.530, 1.510, 1.490, 1.471, 1.4555]   # 頭の上〜目の上の輪の外
-ZR_EYE = (1.4470, 1.3995)                          # 目の区画の上と下
-ZR_NOSE = [1.3950, 1.3912, 1.3882, 1.3858, 1.3836, 1.3812, 1.3780]
+ZR_EYE = (1.4480, 1.3966)                          # 目の区画の上と下
+ZR_NOSE = [1.3934, 1.3906, 1.3882, 1.3858, 1.3836, 1.3812, 1.3780]
 ZR_MOUTH = (1.3728, 1.3405)
 MOUTH_ROWS, MOUTH_COLS = 6, 5
 ZR_CHIN = [1.3345, 1.3288, 1.3250, 1.3226]
@@ -169,7 +169,7 @@ def build_face():
     f = (ph0 - ph0[0]) / (ph0[-1] - ph0[0])
     ph_s = top + (jaw_s - top) * (.35 * f + .65 * q)
     ph_b = top + (jaw_b - top) * q
-    w1 = np.where(th <= np.pi / 2, smoothstep(np.radians(12), np.radians(92), th), 1.0)
+    w1 = np.where(th <= np.pi / 2, smoothstep(np.radians(26), np.radians(92), th), 1.0)
     w2 = smoothstep(np.pi / 2, np.pi, th)
     ph = (ph0[:, None] * (1 - w1) + ph_s[:, None] * w1) * (1 - w2) + ph_b[:, None] * w2
     # あごの線は、正面のあご先から耳の下へ
@@ -275,10 +275,22 @@ def build_face():
     nb = [np.array(sorted(s)) for s in nb]
     free = np.nonzero(~fx)[0]
     mid = np.nonzero(np.abs(X[:, 0]) < 1e-9)[0]
+    X0 = X.copy()
+    keep = np.zeros(len(X))
+    # 目の区画の下のふちは、目の輪郭から決まった間を空けて置く（行は横へ行くほど上がるので、そのままだと目の輪郭の中へ入り込む）
+    out = unit(con - np.array([54.0, 252.0]))
+    k_ = np.arange(ne)
+    ww = smoothstep(17, 20, k_) * smoothstep(ne + .5, ne - 3.5, k_)
+    tg = con + out * 7.0
+    X0[order] = X0[order] * (1 - ww[:, None]) + face_px(tg[:, 0], tg[:, 1]) * ww[:, None]
+    X[order] = X0[order]
+    keep[order] = .2 + .8 * ww
     for it in range(26):
         Y = X.copy()
         for i in free:
             Y[i] = X[i] * .45 + X[nb[i]].mean(0) * .55
+            if keep[i]:
+                Y[i] = Y[i] * (1 - keep[i]) + X0[i] * keep[i]
         Y[mid, 0] = 0
         d2 = Y[free] - C
         X[free] = hit(d2)
@@ -390,11 +402,11 @@ def face_mesh():
         pa, pb = face_px(a[:, 0], a[:, 1]), face_px(b[:, 0], b[:, 1])
         s = pa - pb
         for r, ids in enumerate(I['mrings']):
-            w = [.30, .66, 1.0][r]
+            w = [.72, 1.0, 1.0][r]
             for j in range(nm):
                 d[ids[j]] += s[j] * w
         for j in range(nm):
-            d[I['mb'][j]] += s[j] * .10
+            d[I['mb'][j]] += s[j] * .24
         if jaw_drop:
             z, y, x = X[:, 2], X[:, 1], np.abs(X[:, 0])
             w = smoothstep(1.352, 1.332, z) * smoothstep(-.030, -.075, y) * smoothstep(.055, .020, x)
@@ -413,8 +425,8 @@ def face_mesh():
         d[:, 1] -= up * .5 * w
         return d
 
-    keys['Blink'] = eye_key(CLOSE_TOP, EYE_BOT)
-    keys['EyeJoy'] = eye_key(JOY, [(a, b + .3) for a, b in JOY]) + cheek(.0018)
+    keys['Blink'] = eye_key([(a, b + .5) for a, b in CLOSE_TOP], [(a, b - .5) for a, b in CLOSE_TOP])                # 少し重ねて、すき間を作らない
+    keys['EyeJoy'] = eye_key([(a, b + .5) for a, b in JOY], [(a, b - .7) for a, b in JOY]) + cheek(.0018)
     keys['EyeWide'] = eye_key(WIDE_TOP, [(a, b + (1.0 if 0 < i < 7 else 0)) for i, (a, b) in enumerate(EYE_BOT)])
     keys['MouthClose'] = mouth_key(CLOSED_TOP, CLOSED_BOT)
     keys['Mouth_A'] = mouth_key(*MOUTH_A, jaw_drop=.0075)
@@ -430,7 +442,11 @@ def face_mesh():
     def rim(ids, closed, steps, mat, uvf, flip=False):
         src = np.array(ids)
         cen = X[src].mean(0) if closed else np.array([0, X[src, 1].mean(), X[src, 2].mean()])
-        prev, pk = src, None
+        # 縁の頂点は面と分ける（縁の奥向きの面が、まぶたや唇の法線を引っ張らないように）
+        prev = np.arange(len(half.v), len(half.v) + len(src))
+        half.v.extend(X[src].tolist())
+        for k_, dk in keys.items():
+            more.setdefault(k_, []).append(dk[src])
         for scale, back, dz in steps:
             def f(P):
                 c = P.mean(0) if closed else np.array([0, P[:, 1].mean(), P[:, 2].mean()])
@@ -460,7 +476,7 @@ def face_mesh():
 
     more = {}
     lid = lambda i, j, s: uv[I['eye'][j % ne]]
-    rim(I['eye'], True, [(.995, .0011, 0), (1.03, .0052, 0)], 'M_SR_Face', lid)
+    rim(I['eye'], True, [(.995, .0011, 0), (1.05, .0095, 0)], 'M_SR_Face', lid)
     lip = lambda i, j, s: uv[I['mouth'][j]]
     e1 = rim(I['mouth'], False, [(.985, .0012, 0)], 'M_SR_Face', lip)
     # 口の中（袋）
@@ -468,7 +484,7 @@ def face_mesh():
     src = np.array(I['mouth'])
     prev = e1
     nn = len(src)
-    prof = [(1.10, .0040), (1.28, .0100), (1.30, .0200), (1.10, .0290), (.60, .0350), (.02, .0365)]
+    prof = [(1.14, .0032), (1.26, .0100), (1.30, .0200), (1.10, .0290), (.60, .0350), (.02, .0365)]
     for r, (sc, back) in enumerate(prof):
         def f(P, sc=sc, back=back):
             c = np.array([0, P[:, 1].mean() * .5 - .05, P[:, 2].mean()])
@@ -501,6 +517,8 @@ def face_mesh():
     nn_ = half.normals()
     w = np.zeros(len(V))
     w[:n0] = smoothstep(1.330, 1.345, X[:, 2]) * .85
+    for r, ids in enumerate(I['rings']):                              # まぶたは表情で動くので、面のとおりの法線に近づける
+        w[np.array(ids)] = 0
     w[chain[1]] = 0
     for c_ in chain[1:]:
         w[c_] = 0
@@ -510,6 +528,20 @@ def face_mesh():
     half.n = unit(nn_ * (1 - w[:, None]) + pn * w[:, None])
     half.n[np.abs(V[:, 0]) < 1e-7, 0] = 0
     half.n = unit(half.n)
+    # 影を出しにくくする度合い（目のまわりと鼻の下。小さな面の向きの乱れが影のしみに見えるため）
+    lit = np.zeros(len(V))
+    for r, ids in enumerate(I['rings']):
+        lit[np.array(ids)] = (.25, .6, .7, .7)[r]
+    lit[n0:] = .7
+    zn = face_px(0.0, 291.0)[2]
+    lit[:n0] = np.maximum(lit[:n0], .7 * smoothstep(.016, .010, np.hypot(X[:, 0], (X[:, 2] - zn) * .8)) * (X[:, 1] < -.05))
+    half.attrs['lit'] = lit
+    # 目と口のふちには輪郭線を出さない（まつげと、絵に描いた口の線がある）
+    thin = np.ones(len(V))
+    thin[n0:] = 0
+    for ids in list(I['rings']) + list(I['mrings'][1:]) + [I['eye'], I['mouth']]:
+        thin[np.array(ids)] = 0
+    half.attrs['outline'] = thin
     half.keys = {k_: V + np.vstack([d] + more[k_]) for k_, d in keys.items()}
     full = half
     mir = half.mirrored()

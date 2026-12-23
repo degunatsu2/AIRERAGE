@@ -131,6 +131,15 @@ def material(name, tex_dir=None):
                 else:
                     L.new(t.outputs['Color'], g.inputs[socket])
     g.inputs['Edge'].default_value = EDGE.get(name, .46)
+    if name == 'M_SR_Face':
+        at = N.new('ShaderNodeVertexColor')
+        at.layer_name = 'SR_Mask'
+        sc, su = N.new('ShaderNodeSeparateColor'), N.new('ShaderNodeMath')
+        su.operation = 'SUBTRACT'
+        su.inputs[0].default_value = EDGE[name]
+        L.new(at.outputs['Color'], sc.inputs[0])
+        L.new(sc.outputs['Green'], su.inputs[1])
+        L.new(su.outputs[0], g.inputs['Edge'])
     if name == 'M_SR_Hair':
         g.inputs['Rim'].default_value = 0.0
     return m
@@ -153,6 +162,15 @@ def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M
         me.normals_split_custom_set_from_vertices(nn.tolist())
     o = bpy.data.objects.new(m.name, me)
     col.objects.link(o)
+    # 頂点の色: 赤 = 輪郭線の太さ、緑 = 影を出しにくくする度合い
+    ones, zeros = np.ones(len(m.v)), np.zeros(len(m.v))
+    thick = np.array(m.attrs.get('outline', ones), float)
+    for q, k in zip(m.f, m.m):
+        if m.mats[k] in outline_skip or not outline:
+            thick[q] = 0
+    vc = np.stack([np.clip(thick, 0, 1), np.clip(m.attrs.get('lit', zeros), 0, 1), zeros, ones], 1)
+    ca = me.color_attributes.new('SR_Mask', 'FLOAT_COLOR', 'CORNER')
+    ca.data.foreach_set('color', vc[np.array([i for q in m.f for i in q])].astype(np.float32).ravel())
     if m.keys:
         o.shape_key_add(name='Basis', from_mix=False)
         for k, p in m.keys.items():
@@ -167,28 +185,64 @@ def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M
     if m.name in ('SR_Hair_Bangs', 'SR_Hair_Strands', 'SR_Eyes'):       # 顔に落ちる影は絵に描いてある
         o.visible_shadow = False
     if outline:
-        add_outline(o, outline, m, outline_skip)
+        add_outline(o, outline)
     return o
 
 
-def add_outline(o, width, m, skip=()):
+def outline_group():
+    """輪郭線の殻を足す節点の組: 面を写し、向きを裏返し、頂点の色の赤 × 太さだけ外へ押し出す。"""
+    g = bpy.data.node_groups.get('SR_Outline')
+    if g:
+        return g
+    g = bpy.data.node_groups.new('SR_Outline', 'GeometryNodeTree')
+    g.is_modifier = True
+    f = g.interface
+    f.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    w = f.new_socket('Width', in_out='INPUT', socket_type='NodeSocketFloat')
+    w.default_value, w.subtype = .0011, 'DISTANCE'
+    f.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    N, L = g.nodes, g.links
+    i, o = N.new('NodeGroupInput'), N.new('NodeGroupOutput')
+    at = N.new('GeometryNodeInputNamedAttribute')
+    at.data_type = 'FLOAT_COLOR'
+    at.inputs['Name'].default_value = 'SR_Mask'
+    sc = N.new('FunctionNodeSeparateColor')
+    L.new(at.outputs['Attribute'], sc.inputs[0])
+    # 太さが 0 の所には殻を作らない
+    lt = N.new('FunctionNodeCompare')
+    lt.data_type, lt.operation = 'FLOAT', 'LESS_THAN'
+    lt.inputs['B'].default_value = .02
+    L.new(sc.outputs['Red'], lt.inputs['A'])
+    de = N.new('GeometryNodeDeleteGeometry')
+    de.domain, de.mode = 'FACE', 'ONLY_FACE'
+    L.new(i.outputs['Geometry'], de.inputs['Geometry'])
+    L.new(lt.outputs['Result'], de.inputs['Selection'])
+    mu = N.new('ShaderNodeMath')
+    mu.operation = 'MULTIPLY'
+    L.new(sc.outputs['Red'], mu.inputs[0])
+    L.new(i.outputs['Width'], mu.inputs[1])
+    sv = N.new('ShaderNodeVectorMath')
+    sv.operation = 'SCALE'
+    L.new(N.new('GeometryNodeInputNormal').outputs[0], sv.inputs[0])
+    L.new(mu.outputs[0], sv.inputs['Scale'])
+    sp = N.new('GeometryNodeSetPosition')
+    L.new(de.outputs['Geometry'], sp.inputs['Geometry'])
+    L.new(sv.outputs[0], sp.inputs['Offset'])
+    fl, sm, jo = N.new('GeometryNodeFlipFaces'), N.new('GeometryNodeSetMaterial'), N.new('GeometryNodeJoinGeometry')
+    sm.inputs['Material'].default_value = material('M_SR_Outline')
+    L.new(sp.outputs['Geometry'], fl.inputs[0])
+    L.new(fl.outputs[0], sm.inputs['Geometry'])
+    L.new(sm.outputs[0], jo.inputs[0])
+    L.new(i.outputs['Geometry'], jo.inputs[0])
+    L.new(jo.outputs[0], o.inputs[0])
+    return g
+
+
+def add_outline(o, width):
     """裏返した殻で輪郭線を出す（ゲームの中では同じ事をシェーダーで行う）。"""
-    vg = o.vertex_groups.new(name='OUTLINE')
-    w = np.ones(len(m.v))
-    if 'outline' in m.attrs:
-        w = np.asarray(m.attrs['outline'])
-    for q, k in zip(m.f, m.m):
-        if m.mats[k] in skip:
-            w[q] = 0
-    for q in np.unique(np.round(w, 2)):
-        vg.add(np.nonzero(np.round(w, 2) == q)[0].tolist(), float(q), 'REPLACE')
-    o.data.materials.append(material('M_SR_Outline'))
-    s = o.modifiers.new('Outline', 'SOLIDIFY')
-    s.thickness, s.offset, s.use_flip_normals = -width, 1.0, True
-    s.use_rim = False
-    s.material_offset = len(o.data.materials) - 1
-    s.vertex_group = 'OUTLINE'
-    s.use_quality_normals = False
+    s = o.modifiers.new('Outline', 'NODES')
+    s.node_group = outline_group()
+    s[[k.identifier for k in s.node_group.interface.items_tree if k.name == 'Width'][0]] = width
 
 
 def lights(col):
@@ -196,6 +250,7 @@ def lights(col):
     d.energy, d.angle = math.pi, math.radians(.4)
     o = bpy.data.objects.new('SR_KeyLight', d)
     o.rotation_euler = (math.radians(48), 0, math.radians(-24))
+    d.use_shadow = not os.environ.get('SR_NOSHADOW')
     col.objects.link(o)
     w = bpy.data.worlds.new('SR_World')
     w.use_nodes = True

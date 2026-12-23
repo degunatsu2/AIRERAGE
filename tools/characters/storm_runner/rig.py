@@ -417,6 +417,20 @@ POSES = {
 GROUND = ('5_hip_bend', '6_deep_knee', '8_toe_point', 'run')          # 足が地面に着く高さまで下げるポーズ
 
 
+# 表情の確認（シェイプキーの組み合わせ）
+FACES = {
+    'neutral': {},
+    'smile_closed': dict(MouthClose=1),
+    'joy': dict(EyeJoy_L=1, EyeJoy_R=1),
+    'blink': dict(Blink_L=1, Blink_R=1, MouthClose=1),
+    'wink': dict(EyeJoy_L=1, BrowUp=.4),
+    'surprise': dict(EyeWide_L=1, EyeWide_R=1, BrowUp=1, Mouth_O=1),
+    'angry': dict(BrowAngry=1, Mouth_I=1),
+    'sad': dict(BrowSad=1, MouthClose=1),
+    'A': dict(Mouth_A=1), 'I': dict(Mouth_I=1), 'U': dict(Mouth_U=1), 'E': dict(Mouth_E=1), 'O': dict(Mouth_O=1),
+}
+
+
 def rest(name):
     """骨の向きの行列（列 = x, y, z）。y は頭から尾、z は「面の向き」に近い側。Blender の align_roll と同じ。"""
     _, h, t, up = BONES[name]

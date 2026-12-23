@@ -95,7 +95,25 @@ def mirror(ls, c=630.5):
     return [[(2 * c - x, y) for x, y in l] for l in ls]
 
 
-T = np.load(os.path.join(HERE, 'tones.npz'))
+def despeckle(a, small):
+    """読み取った陰影の段から、小さな島（ノイズ）を、まわりの段で埋める。"""
+    a = a.copy()
+    for k in range(1, int(a.max()) + 1):
+        n, lab, st, _ = cv2.connectedComponentsWithStats((a == k).astype(np.uint8), connectivity=4)
+        for i in range(1, n):
+            if st[i, cv2.CC_STAT_AREA] >= small:
+                continue
+            x, y, w, h = st[i, :4]
+            x0, y0 = max(x - 1, 0), max(y - 1, 0)
+            c = lab[y0:y + h + 1, x0:x + w + 1] == i
+            ed = cv2.dilate(c.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~c
+            v = a[y0:y + h + 1, x0:x + w + 1]
+            if ed.any():
+                v[c] = np.bincount(v[ed]).argmax()
+    return a
+
+
+T = {k: despeckle(v, 26 if k.startswith('front') else 14) for k, v in np.load(os.path.join(HERE, 'tones.npz')).items()}
 
 
 # ---------------------------------------------------------------- 上着
