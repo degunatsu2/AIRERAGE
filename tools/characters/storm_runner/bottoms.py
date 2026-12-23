@@ -3,28 +3,42 @@ import numpy as np
 from srkit import *
 import limbs as L
 
-N = 40              # 腰まわりの列（左右で半分ずつ）
+N = 52              # 腰まわりの列（左右で半分ずつ）
 CR = 4              # 股の下をつなぐ辺の数
+
+
+def dense(n, a0, a1, c, w, k):
+    """a0 から a1 までを n 等分する角度。c の近くを（周期で見て）k 倍ほど細かくする。"""
+    a = np.linspace(a0, a1, 2001)
+    d = (a - c + np.pi) % (2 * np.pi) - np.pi
+    r = 1 + (k - 1) * np.exp(-(d / w) ** 2)
+    m = np.r_[0, np.cumsum((r[1:] + r[:-1]) / 2)]
+    return np.interp(np.linspace(0, m[-1], n + 1), m, a)
+
+
+SIDE = np.radians(8)          # わきの切れ込みの角度
 
 
 def pelvis(z, phi, grow=0.0, n=2.35):
     """腰まわりの断面。phi は 0 = 本人の左、90 度 = 前。"""
     w = pchip([.700, .735, .770, .800, .840, .880, .920], [.1405, .1430, .1435, .1405, .1330, .1270, .1230], z) + grow
     yf = pchip([.700, .735, .770, .800, .840, .880, .920], [-.0850, -.0880, -.0900, -.0910, -.0900, -.0890, -.0880], z) - grow
-    yb = pchip([.700, .735, .770, .800, .840, .880, .920], [.0600, .0720, .0810, .0840, .0800, .0720, .0660], z) + grow
+    yb = pchip([.700, .735, .770, .800, .828, .845, .880, .920], [.0600, .0720, .0815, .0830, .0780, .0690, .0610, .0580], z) + grow
     c, s = np.cos(phi), np.sin(phi)
     r = (np.abs(c) ** n + np.abs(s) ** n) ** (-1 / n)
     ym = (yf + yb) / 2 * .5
     return np.stack([w * c * r, ym - np.where(s > 0, ym - yf, yb - ym) * s * r, np.broadcast_to(z, np.shape(c))], -1)
 
 
-def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr):
+def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr, blend=1.6):
     """腰の輪が股で 2 つに分かれて脚の筒になる形。
 
     zs: 腰の行（上から）、z_cr: 股の高さ、legfun(t, phi) -> 脚の筒（t = 0 が股のすぐ下、1 がすそ）。
     """
     m = Mesh(name, mat)
-    ph = np.linspace(0, 2 * np.pi, N, endpoint=False) + np.pi / 2                   # 0 列目が前の真ん中
+    # 0 列目が前の真ん中。わきを細かく
+    half = dense(N // 2, np.pi / 2, 3 * np.pi / 2, np.pi - SIDE, .42, 2.6)
+    ph = np.r_[half, (3 * np.pi - half[::-1])[1:-1]]
     P = np.array([pelvis(z, ph, grow) for z in zs])
     u0, v0, u1, v1 = uvr
     vrow = lambda k, n: v1 + (v0 - v1) * k / n
@@ -60,7 +74,8 @@ def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr):
         a = np.arctan2(-(TP[:, 1] - c[1]) / .092, (TP[:, 0] - c[0]) * sx / .074)
         a = np.unwrap(a)
         # 均等に近づける
-        e = a[0] + np.sign(a[-1] - a[0]) * np.linspace(0, 2 * np.pi * (K - 1) / K, K)
+        sg = np.sign(a[-1] - a[0])
+        e = dense(K, a[0], a[0] + sg * 2 * np.pi, SIDE, .46, 3.0)[:-1]
         prev = top
         for r in range(1, leg_rows + 1):
             t = r / leg_rows
@@ -68,7 +83,7 @@ def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr):
             q = legfun(t, aa, TP[:, 2])
             q[:, 0] *= sx
             if t < 1:                                   # 上の輪からなめらかに移る
-                g = (1 - t) ** 1.6
+                g = (1 - t) ** blend
                 q[:, :2] = q[:, :2] * (1 - g) + TP[:, :2] * g
             idx = [len(m.v) + i for i in range(K)]
             m.v.extend(q.tolist())
@@ -119,7 +134,7 @@ def compression():
     def lf(t, a, zt):
         z = zt + (.6870 - zt) * t
         return L.leg_point(z, a, .0036, False)
-    m = trousers('SR_CompressionShorts', 'M_SR_Compression', np.linspace(.850, .768, 5), .757, 6, lf, -.0060, (.01, .01, .99, .99))
+    m = trousers('SR_CompressionShorts', 'M_SR_Compression', np.linspace(.870, .802, 5), .786, 8, lf, -.0070, (.01, .01, .99, .99), 2.6)
     for r in m._rings.values():
         hem(m, r, [(.0016, -.0012), (.0040, .0010), (.0048, .0060)], (.5, .005), m._flip)
     return m
@@ -129,9 +144,11 @@ SH_HEM = .7265
 
 
 def shorts_hem_z(a):
-    """すその高さ。わきは切れ込みで上がる。"""
-    d = np.abs((np.asarray(a) + np.pi) % (2 * np.pi) - np.pi)
-    return SH_HEM + .050 * (1 - smoothstep(.0, .80, d)) ** 1.3
+    """すその高さ。前の身頃の角は丸く上がり、後ろの身頃との間に切れ込みができる（立ち絵の白いふちから読んだ）。"""
+    d = np.degrees((np.asarray(a) + np.pi) % (2 * np.pi) - np.pi)
+    x = [-180, -60, -36, -22, -14, -8, -3, 2, 7, 14, 24, 32, 40, 48, 56, 68, 90, 180]
+    y = [.7270, .7275, .7300, .7370, .7460, .7580, .7720, .7820, .7800, .7740, .7650, .7580, .7515, .7455, .7405, .7340, .7285, .7270]
+    return pchip(x, y, d)
 
 
 def shorts():
@@ -142,12 +159,15 @@ def shorts():
         r = (np.abs(c) ** n + np.abs(s) ** n) ** (-1 / n)
         w_out = .0745 + .0035 * t
         w_in = .0770 - .0010 * t
-        x = .0830 + np.where(c > 0, w_out, w_in) * c * r
+        # 後ろの身頃は、切れ込みの所で外へ開く
+        d = (np.asarray(a) + np.pi) % (2 * np.pi) - np.pi
+        flare = .0085 * t * np.exp(-((d + np.radians(13)) / .24) ** 2) - .0030 * t * np.exp(-((d - np.radians(22)) / .34) ** 2)
+        x = .0830 + (np.where(c > 0, w_out, w_in) + flare) * c * r
         y = -.0060 - np.where(s > 0, .0905 + .0070 * t, .0880 + .0030 * t) * s * r
         # すその波（前は股から外へ流れる引きつれ）
         y = y - np.where(s > 0, 1, -1) * .0022 * t * np.cos(3.2 * a + .6) * np.abs(s)
         return np.stack([x, y, np.broadcast_to(z, x.shape)], -1)
-    m = trousers('SR_Shorts', 'M_SR_Shorts', np.array([.905, .888, .871, .854, .838, .822, .807, .793]), .7640, 6, lf, .0125, (.01, .06, .99, .99))
+    m = trousers('SR_Shorts', 'M_SR_Shorts', np.array([.905, .888, .872, .857, .842, .828, .815, .803, .793]), .7640, 6, lf, .0125, (.01, .06, .99, .99))
     # 引きつれとしわ
     v = np.asarray(m.v)
     n = m.normals()
@@ -162,7 +182,7 @@ def shorts():
     v = v + n * (fold - .0008)[:, None] * smoothstep(.735, .765, v[:, 2])[:, None]
     m.v = v.tolist()
     for r in m._rings.values():
-        hem(m, r, [(.0006, -.0016), (.0030, -.0010), (.0042, .0050), (.0048, .0300)], (.5, .02), m._flip)
+        hem(m, r, [(.0006, -.0010), (.0026, -.0006), (.0034, .0040), (.0036, .0120)], (.5, .02), m._flip)
     return m
 
 
@@ -179,7 +199,7 @@ def socks():
         p = L.leg_point(np.full(24, z), ph, g, False)
         if z < .128:                                     # 足首から足へ: 靴の中で前へ広がる
             t = smoothstep(.128, .082, z)
-            p[:, 1] = np.where(p[:, 1] < .035, p[:, 1] - .022 * t * np.clip((.035 - p[:, 1]) / .03, 0, 1), p[:, 1])
+            p[:, 1] = np.where(p[:, 1] < .035, p[:, 1] - .022 * t * np.clip((.035 - p[:, 1]) / .03, 0, 1), p[:, 1] + .010 * t * np.clip((p[:, 1] - .035) / .03, 0, 1))
         rows.append(p)
     P = np.array(rows)
     R = len(P)

@@ -134,6 +134,7 @@ SHOTS = {
     'hips': lambda S: (S.turn_camera(30, .78, 1900, (900, 760), cz=.9), (900, 760)),
     'hipsside': lambda S: (S.turn_camera(90, .78, 1900, (900, 760), cz=.9), (900, 760)),
     'hand': lambda S: (S.turn_camera(50, .79, 4000, (900, 760), cz=.9, cx=.37, cy=0), (900, 760)),
+    'vback': lambda S: (S.camera('c_vb', (0, CAM_DIST, 1.0), (0, 0, 1.0), (832, 1248), 747.6, CAM_DIST, (416 - 405.5, -(624 - 487))), (832, 1248)),
     'ref': lambda S: (S.ref_camera(), (IMG_W, IMG_H)),
 }
 for _a in (0, 45, 90, 135, 180, 225, 270, 315):

@@ -139,11 +139,11 @@ def neck_ring(th, k):
     s, c = np.sin(th), -np.cos(th)
     z0 = 1.3475 + .0205 * (1 + c) / 2 + .0045 * np.abs(s)
     z = z0 + (1.216 - z0) * k
-    wide = smoothstep(.45, 1.0, k)
-    rx = .0288 + .0012 * smoothstep(0, .3, k) + .030 * wide
-    ryf = .0325 + .012 * wide
-    ryb = .0335 + .014 * wide
-    yc = -.0030 + .010 * k - .004 * wide
+    # 首から肩へ広がる（立ち絵の首のふちと、襟ぐりの中の肌）
+    rx = pchip([1.216, 1.262, 1.280, 1.292, 1.302, 1.313, 1.330, 1.3475, 1.380], [.0760, .0665, .0590, .0490, .0395, .0340, .0312, .0298, .0296], z)
+    ryf = pchip([1.216, 1.262, 1.280, 1.300, 1.3475, 1.380], [.0600, .0470, .0415, .0360, .0325, .0320], z)
+    ryb = pchip([1.216, 1.262, 1.290, 1.310, 1.3475, 1.380], [.0750, .0660, .0520, .0410, .0335, .0335], z)
+    yc = -.0030 + .010 * np.clip(k, 0, .7)
     y = np.where(c < 0, yc + c * ryf, yc + c * ryb)
     return np.stack([rx * s, y, z], -1)
 
@@ -310,7 +310,7 @@ def build_face():
             quad([prev[j], ids[j], ids[j + 1], prev[j + 1]], 0)
         prev = ids
     neck_rows = []
-    for t in (0, .10, .22, .36, .50, .62, .73, .82, .91, 1.0):
+    for t in (0, .11, .22, .32, .40, .47, .54, .62, .73, .86):
         ids = np.arange(len(X), len(X) + ncol)
         X = np.vstack([X, neck_ring(th, t)])
         neck_rows.append(ids)
