@@ -4,23 +4,29 @@ using UnityEngine;
 namespace Airerage.Editor.Characters
 {
     /// <summary>
-    /// キャラクターの 3D モデル（Models/Characters の FBX と絵。tools/characters の道具が書き出す。docs/13 3.37）の取り込みの設定。
-    /// - 形: 材質は FBX から作らない。法線は書き出したもの、接線は絵を焼いた道具と同じ MikkTSpace。履帯の動きの UV（2〜4 組目）を残す。
+    /// キャラクターと身に付ける装置の 3D モデル（Models/Characters・Models/Equipment の FBX と絵。tools/characters・tools/equipment の道具が書き出す。
+    /// docs/13 3.37、docs/25）の取り込みの設定。
+    /// - 形: 材質は FBX から作らない（装置は、同じ名前の材質をビルダーが割り当てる）。法線は書き出したもの、接線は絵を焼いた道具と同じ MikkTSpace。履帯の動きの UV（2〜4 組目）を残す。
     ///   遠くで粗い形に替わる段（Mesh LOD）を作る。
     /// - 絵: 名前の終わりで見分ける（_Base は色、_Normal は法線、ほかは数値の絵）。どれも縮小の段を作る。
     /// </summary>
     public sealed class CharacterModelImport : AssetPostprocessor
     {
         public const string ModelFolder = "Assets/_Project/Models/Characters/";
+        public const string EquipmentFolder = "Assets/_Project/Models/Equipment/";
+
+        private bool IsEquipment => assetPath.StartsWith(EquipmentFolder);
+
+        private bool IsTarget => assetPath.StartsWith(ModelFolder) || IsEquipment;
 
         private void OnPreprocessModel()
         {
-            if (!assetPath.StartsWith(ModelFolder))
+            if (!IsTarget)
             {
                 return;
             }
             var importer = (ModelImporter)assetImporter;
-            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            importer.materialImportMode = IsEquipment ? ModelImporterMaterialImportMode.ImportViaMaterialDescription : ModelImporterMaterialImportMode.None;
             importer.importAnimation = false;
             importer.animationType = ModelImporterAnimationType.None;
             importer.importCameras = false;
@@ -42,7 +48,7 @@ namespace Airerage.Editor.Characters
 
         private void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(ModelFolder))
+            if (!IsTarget)
             {
                 return;
             }

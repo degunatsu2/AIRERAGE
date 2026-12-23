@@ -42,6 +42,8 @@ class Kit:
         self.parts = []
         self.nodes = {}
         self.mats = []
+        # 数を入れると、これより角の多い面を三角に割る（穴のあいた面も正しく扱えるように。cull の前に要る）。
+        self.max_sides = None
 
     # ---------------------------------------------------------------- 動かす単位
 
@@ -52,11 +54,18 @@ class Kit:
     # ---------------------------------------------------------------- 網 → 部品
 
     def add(self, bm, name, node, mat, bevel=0.0, seg=2, smooth=True, density=1.0, sym=False, unique=False, angle=32.0, cuts=None, weighted=True,
-            matrix=None, bevel_angle=28.0):
-        """bmesh を部品にする。sym は y を反転した写しも作る（unique なら写しの絵は別に描く）。"""
+            matrix=None, bevel_angle=28.0, recalc=True):
+        """bmesh を部品にする。sym は y を反転した写しも作る（unique なら写しの絵は別に描く）。
+
+        recalc を False にすると、面の向きを作ったままにする（文字のような、閉じていない網）。
+        """
         if matrix is not None:
             bm.transform(matrix)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if recalc:
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            # 薄い箱では、まれに全部が内向きになる。
+            if self.max_sides and bm.calc_volume(signed=True) < 0:
+                bmesh.ops.reverse_faces(bm, faces=bm.faces)
         mesh = bpy.data.meshes.new(name)
         bm.to_mesh(mesh)
         bm.free()
@@ -64,8 +73,12 @@ class Kit:
         bpy.context.scene.collection.objects.link(obj)
         for poly in mesh.polygons:
             poly.use_smooth = smooth
-        mesh.use_auto_smooth = True
-        mesh.auto_smooth_angle = math.radians(angle)
+        if hasattr(mesh, "use_auto_smooth"):
+            mesh.use_auto_smooth = True
+            mesh.auto_smooth_angle = math.radians(angle)
+        elif smooth:
+            # Blender 4.1 から auto smooth がなくなり、角の印で分ける。
+            mesh.set_sharp_from_angle(angle=math.radians(angle))
         helpers = []
         for cut in cuts or []:
             helper = self._cutter(cut)
@@ -86,6 +99,11 @@ class Kit:
             mod = obj.modifiers.new("Weighted", 'WEIGHTED_NORMAL')
             mod.weight = 50
             mod.keep_sharp = True
+        if self.max_sides:
+            mod = obj.modifiers.new("Split", 'TRIANGULATE')
+            mod.min_vertices = self.max_sides + 1
+            if hasattr(mod, "keep_custom_normals"):
+                mod.keep_custom_normals = True
         part = self._evaluate(obj, name, node, density)
         part.mi[:] = self.mat(mat)
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -117,7 +135,8 @@ class Kit:
         graph = bpy.context.evaluated_depsgraph_get()
         evaluated = obj.evaluated_get(graph)
         mesh = evaluated.to_mesh()
-        mesh.calc_normals_split()
+        if hasattr(mesh, "calc_normals_split"):
+            mesh.calc_normals_split()
         part = Part(name, node, density)
         n = len(mesh.vertices)
         part.co = np.empty(n * 3, np.float32)
@@ -130,7 +149,10 @@ class Kit:
         part.loop_vert = np.empty(len(mesh.loops), np.int32)
         mesh.loops.foreach_get("vertex_index", part.loop_vert)
         part.normal = np.empty(len(mesh.loops) * 3, np.float32)
-        mesh.loops.foreach_get("normal", part.normal)
+        if hasattr(mesh, "corner_normals"):
+            mesh.corner_normals.foreach_get("vector", part.normal)
+        else:
+            mesh.loops.foreach_get("normal", part.normal)
         part.normal = part.normal.reshape(-1, 3)
         part.mi = np.zeros(len(mesh.polygons), np.int32)
         evaluated.to_mesh_clear()
@@ -179,6 +201,61 @@ class Kit:
             m.share = p.share
         return p
 
+    # ---------------------------------------------------------------- 見えない面
+
+    def cull(self, poses=(None,), clear=(), rays=40, seed=5):
+        """外から見えない面を消す。面の上の点から外へ 1 本でも抜ければ残す。
+
+        poses は、動く部品の置き方（part → 4×4 の numpy か None）の並び。どれか 1 つの置き方で見えれば残す。clear は透けている単位の名前（後ろを隠さず、消しもしない）。
+        """
+        from mathutils.bvhtree import BVHTree
+        rng = np.random.default_rng(seed)
+        z = 1 - rng.random(rays) * 0.97
+        a = rng.random(rays) * 2 * math.pi
+        flat = np.sqrt(1 - z * z)
+        local = np.stack([flat * np.cos(a), flat * np.sin(a), z], 1)
+        seen = [np.full(len(p.poly_start), p.node in clear) for p in self.parts]
+        for pose in poses:
+            verts, tris, base, moved = [], [], 0, []
+            for p in self.parts:
+                m = pose(p) if pose else None
+                co = p.co if m is None else p.co @ m[:3, :3].T + m[:3, 3]
+                nr = p.normal if m is None else p.normal @ m[:3, :3].T
+                moved.append((co, nr))
+                if p.node not in clear:
+                    for s, t in zip(p.poly_start, p.poly_total):
+                        v = p.loop_vert[s:s + t] + base
+                        tris += [(int(v[0]), int(v[i]), int(v[i + 1])) for i in range(1, t - 1)]
+                    verts += co.tolist()
+                    base += len(co)
+            tree = BVHTree.FromPolygons(verts, tris, all_triangles=True, epsilon=0.0)
+            size = float(np.ptp(np.array(verts), axis=0).max())
+            for (co, _), p, ok in zip(moved, self.parts, seen):
+                for f, (s, t) in enumerate(zip(p.poly_start, p.poly_total)):
+                    if ok[f]:
+                        continue
+                    v = co[p.loop_vert[s:s + t]]
+                    n = np.cross(v[1:-1] - v[0], v[2:] - v[0]).sum(0)
+                    length = np.linalg.norm(n)
+                    if length < 1e-12:
+                        continue
+                    n /= length
+                    u = np.cross(n, (1.0, 0, 0) if abs(n[0]) < 0.8 else (0, 1.0, 0))
+                    u /= np.linalg.norm(u)
+                    dirs = (local @ np.stack([u, np.cross(n, u), n])).tolist()
+                    spots = np.concatenate([v.mean(0)[None], (v[0] + v[1:-1] + v[2:]) / 3, v * 0.9 + v.mean(0) * 0.1]) + n * size * 2e-5
+                    ok[f] = any(tree.ray_cast(q, d, size * 3)[0] is None for q in spots[:80].tolist() for d in dirs)
+        gone = 0
+        for p, ok in zip(self.parts, seen):
+            gone += int((p.poly_total[~ok] - 2).sum())
+            loops = np.concatenate([np.arange(s, s + t) for s, t in zip(p.poly_start[ok], p.poly_total[ok])] or [np.zeros(0, np.int64)])
+            used, index = np.unique(p.loop_vert[loops], return_inverse=True)
+            p.co, p.loop_vert, p.normal = p.co[used], index.astype(np.int32), p.normal[loops]
+            p.poly_total, p.mi = p.poly_total[ok], p.mi[ok]
+            p.poly_start = np.concatenate([[0], np.cumsum(p.poly_total)[:-1]]).astype(np.int32) if len(p.poly_total) else p.poly_start[:0]
+        self.parts = [p for p in self.parts if len(p.poly_total)]
+        return gone
+
     # ---------------------------------------------------------------- 数
 
     def triangles(self):
@@ -221,7 +298,8 @@ class Kit:
         mesh.update(calc_edges=True)
         mesh.validate(clean_customdata=False)
         mesh.polygons.foreach_set("use_smooth", np.ones(len(starts), bool))
-        mesh.use_auto_smooth = True
+        if hasattr(mesh, "use_auto_smooth"):
+            mesh.use_auto_smooth = True
         mesh.normals_split_custom_set(np.concatenate(normals).tolist())
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)

@@ -878,6 +878,45 @@ namespace Airerage.Editor
             });
         }
 
+        /// <summary>ストックホルダー（docs/25）のプレハブを作り直し、昼と夜のステージの光の中で撮る（前・斜め・裏・色違い・門）。</summary>
+        public static void CaptureStockHolder()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            GameObject prefab = Characters.StockHolderBuilder.Build();
+            foreach (string scene in new[] { "Stage_Athletic", "Stage_CityNight" })
+            {
+                OpenStage(scene);
+                string time = scene == "Stage_Athletic" ? "Day" : "Night";
+                var holder = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                Vector3 center = scene == "Stage_Athletic" ? new Vector3(0f, 30f, 0f) : new Vector3(0f, 46f, 0f);
+                // 10 倍に拡大して撮る（近くを撮ると、ステージ用のカメラの設定で欠けるため）。正面をカメラ（−Z の側）へ向ける。
+                holder.transform.SetPositionAndRotation(center, Quaternion.Euler(0f, 180f, 0f));
+                holder.transform.localScale = Vector3.one * 10f;
+                var view = holder.GetComponent<StockHolderView>();
+                WithCamera(camera =>
+                {
+                    camera.fieldOfView = 20f;
+                    void Shot(string name, Vector3 from, float distance = 3f)
+                    {
+                        camera.transform.position = center + from.normalized * distance;
+                        camera.transform.LookAt(center);
+                        RenderCamera(camera, new Vector2Int(900, 900), $"{OutputFolder}/StockHolder_{time}_{name}.png");
+                    }
+                    var quarter = new Vector3(-0.62f, 0.34f, -1f);
+                    Shot("Front", Vector3.back);
+                    Shot("Quarter", quarter);
+                    Shot("Back", new Vector3(0.7f, 0.35f, 1f));
+                    Shot("Far", quarter, 9f);
+                    view.GateOpen = 1f;
+                    view.Resonance = new Color(0.96f, 0.22f, 0.12f);
+                    Shot("RedOpen", quarter);
+                    view.GateOpen = 0f;
+                    view.Resonance = new Color(0.94f, 0.78f, 0.12f);
+                    Shot("Yellow", quarter);
+                });
+            }
+        }
+
         private static void OpenStage(string scene)
         {
             string[] found = AssetDatabase.FindAssets($"{scene} t:Scene");

@@ -84,8 +84,12 @@ def _area(p):
     return _areas(p)[1]
 
 
-def bake(kit, size, samples, place=None, far=(0, -8, 0)):
-    """塗るための情報を焼く。place(part) は、焼くときだけ動かす行列（4×4 の numpy。なければ None）。"""
+def bake(kit, size, samples, place=None, far=(0, -8, 0), lo=(-1.0, -0.8, -0.1), span=2.7, reach=(0.45, 0.030, 0.014), corner=0.0035, apart=0.0):
+    """塗るための情報を焼く。place(part) は、焼くときだけ動かす行列（4×4 の numpy。なければ None）。
+
+    lo・span は位置を絵に入れる範囲、reach は影（遠く・すぐそば・角）を見る距離、corner は角を丸めて見せる半径（どれも網の単位。
+    初めの値は戦車のメートル）。apart > 0 なら、角を焼くときだけ部品どうしをこの距離ずつ離す（埋まった部品の面を角と数えない）。
+    """
     import copy
     owners, others = [], []
     for i, p in enumerate(kit.parts):
@@ -122,8 +126,7 @@ def bake(kit, size, samples, place=None, far=(0, -8, 0)):
         o.select_set(False)
     target.select_set(True)
     bpy.context.view_layer.objects.active = target
-    lo = np.array([-1.0, -0.8, -0.1], np.float32)
-    span = 2.7
+    lo = np.array(lo, np.float32)
 
     def run(kind, samples, make):
         nt = mat.node_tree
@@ -157,9 +160,9 @@ def bake(kit, size, samples, place=None, far=(0, -8, 0)):
 
     def make_ao(nt, out):
         c = nt.nodes.new("ShaderNodeCombineColor")
-        nt.links.new(ao(nt, 0.45, False, 2), c.inputs[0])
-        nt.links.new(ao(nt, 0.030, False, 1), c.inputs[1])
-        nt.links.new(ao(nt, 0.014, True, 1), c.inputs[2])
+        nt.links.new(ao(nt, reach[0], False, 2), c.inputs[0])
+        nt.links.new(ao(nt, reach[1], False, 1), c.inputs[1])
+        nt.links.new(ao(nt, reach[2], True, 1), c.inputs[2])
         emit(nt, out, c.outputs[0])
 
     def make_pos(nt, out):
@@ -201,7 +204,7 @@ def bake(kit, size, samples, place=None, far=(0, -8, 0)):
         d = nt.nodes.new("ShaderNodeBsdfDiffuse")
         b = nt.nodes.new("ShaderNodeBevel")
         b.samples = 4
-        b.inputs["Radius"].default_value = 0.0035
+        b.inputs["Radius"].default_value = corner
         nt.links.new(b.outputs[0], d.inputs["Normal"])
         nt.links.new(d.outputs[0], out.inputs["Surface"])
 
@@ -219,6 +222,19 @@ def bake(kit, size, samples, place=None, far=(0, -8, 0)):
     r["nor"] = run('EMIT', 4, make_nor) * 2 - 1
     a = run('EMIT', samples, make_ao)
     r["ao"], r["cav"], r["edge"] = a[..., 0].copy(), a[..., 1].copy(), 1 - a[..., 2]
+    if apart > 0:
+        co = np.empty(len(target.data.vertices) * 3, np.float32)
+        target.data.vertices.foreach_get("co", co)
+        side = int(math.ceil(len(owners) ** (1 / 3)))
+        offset = np.concatenate([np.tile(np.array([k % side, k // side % side, k // side // side], np.float32) * apart, (len(q.co), 1)) for k, (_, q) in enumerate(owners)])
+        target.data.vertices.foreach_set("co", (co.reshape(-1, 3) + offset).ravel())
+        target.data.update()
+
+        def make_edge(nt, out):
+            emit(nt, out, ao(nt, reach[2], True, 2))
+        r["edge"] = 1 - run('EMIT', samples, make_edge)[..., 0].copy()
+        target.data.vertices.foreach_set("co", co)
+        target.data.update()
     r["tan"] = run('NORMAL', max(8, samples // 4), make_tan) * 2 - 1
     r["names"] = [kit.parts[i].name for i, _ in owners]
     r["mats"] = list(kit.mats)
