@@ -437,7 +437,7 @@ def gate(kit):
     bm, _ = coin(prof, (0, 0, 0), axis, 18)
     bm.transform(m)
     kit.add(bm, "Sleeve", n, "dark", bevel=0.08, seg=1, density=1.1, angle=32, bevel_angle=30)
-    # 閉まっていると見える差し色の帯。
+    # いつも見える差し色の帯（実物のねじ込み式では、閉まっていないときに見える印の場所）。
     band = mk.lathe([(3.76, 21.35), (3.98, 21.35), (3.98, 23.05), (3.76, 23.05)], (0, 0, 0), axis, 40, closed=True)
     band.transform(m)
     kit.add(band, "Band", "SH_Accent_Gate", "accent", bevel=0.08, seg=1, density=0.9)
