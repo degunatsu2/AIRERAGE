@@ -312,7 +312,7 @@ def jacket(m, p):
     o = spine(p, head=False)
     # すその前は、補助の骨で押し上げる
     z, x, y = p[:, 2], p[:, 0], p[:, 1]
-    g = (1 - ramp(z, .868, .908)) * (1 - ramp(y, -.088, -.020)) * ~is_sl
+    g = (1 - ramp(z, *GZ)) * (1 - ramp(y, *GY)) * ~is_sl
     o.scale(1 - g)
     lf = ramp(x, -.035, .035)
     o.add('JacketHem.L', g * lf)
@@ -405,7 +405,7 @@ POSES = {
     '3_elbow_bend': raise_arms(60) + [('LowerArm.L', tuple(_elbow('.L')), 105), ('LowerArm.R', tuple(_elbow('.R')), 60)],
     '4_wrist_bend': [('LowerArm.L', tuple(_elbow('.L')), 45), ('LowerArm.R', tuple(_elbow('.R')), 45), ('Hand.L', tuple(_elbow('.L')), 45), ('Hand.R', tuple(_elbow('.R')), -45)] + fist('.R', 60),
     '5_hip_bend': crouch(62, 62, 0) + [('Spine', X, 10), ('Chest', X, 8)],
-    '6_deep_knee': crouch(136, 134, 22) + [('Hips', X, 24), ('Spine', X, 12), ('Chest', X, 10), ('Neck', X, -14), ('Head', X, -16)] + raise_arms(48),
+    '6_deep_knee': crouch(110, 124, 36) + [('Hips', X, 30), ('Spine', X, 12), ('Chest', X, 10), ('Neck', X, -14), ('Head', X, -16)] + raise_arms(48),
     '7_leg_forward': [('UpperLeg.L', X, -92), ('LowerLeg.L', X, 88), ('Foot.L', X, 10)],
     '8_toe_point': [('Foot.L', X, 42), ('Toes.L', X, 0), ('Foot.R', X, 34), ('Toes.R', X, -34)],
     '9_twist': [('Spine', Z, 14), ('Chest', Z, 14), ('UpperChest', Z, 12), ('Head', Z, 10), ('Hips', Z, -8)],
@@ -446,6 +446,7 @@ def rot(axis, deg):
 
 
 HEM = (10.0, 120.0, 140.0)                       # ももを前へ上げた角度がこの間のとき、すそを 0 度から 3 つ目の角度まで上げる
+GY, GZ = (-.088, -.020), (.868, .908)            # すその骨に付いていく範囲（前後、高さ）
 
 
 def follow(R):

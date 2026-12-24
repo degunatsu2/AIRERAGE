@@ -324,14 +324,15 @@ def shorts(out, size):
     k = CAM_DIST / (CAM_DIST - p[..., 1])
     bt = tone_lookup(T['back_shorts'], 407 - p[..., 0] * 747.6 * k * .87, 487 - (p[..., 2] + .017 - 1) * 747.6 * k, (1, 2), s=1.2)
     t = np.where(front[..., None], ft, bt)
-    s = Sheet(size, '22355B', '141F40')
-    s.put(t[..., 1], '14213F', '0C1430')
     dens = size / 1.05
-    # 前の真ん中と後ろの真ん中の縫い目
-    s.put(band(np.abs(p[..., 0]), -1, .0007, dens), '0B1430', '080E22', alpha=.85)
     ring = {k_: V[list(r) + [r[0]]] for k_, r in m._rings.items()}
     x = p[..., 0]
     d = np.where(x < 0, poly_dist(p, ring[0]), poly_dist(p, ring[1])) if ring[0][:, 0].mean() < 0 else np.where(x < 0, poly_dist(p, ring[1]), poly_dist(p, ring[0]))
+    # 前のすその近くの細かな染みは消す（股の影は残す）
+    s = Sheet(size, '22355B', '141F40')
+    s.put(t[..., 1] * np.where(front, np.maximum(smoothstep(.016, .034, d), smoothstep(.060, .035, np.abs(x))), 1), '14213F', '0C1430')
+    # 前の真ん中と後ろの真ん中の縫い目
+    s.put(band(np.abs(p[..., 0]), -1, .0007, dens), '0B1430', '080E22', alpha=.85)
     # わきの線: 切れ込みの頂点から腰へ
     a, zz = np.radians([7, 12, 19, 25, 30]), np.array([.780, .812, .845, .875, .905])
     side = np.array([B.pelvis(z_, a_, .0125) for z_, a_ in zip(zz, a)], float)

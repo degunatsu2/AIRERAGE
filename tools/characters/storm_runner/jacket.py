@@ -287,14 +287,17 @@ def jacket():
         nm = lambda r, c: ('b', r, c, mir if c < hc - 1 else 2)
         cl_ = list(range(0, NF - 3))
         rows_ = [[ids[nm(r, c)] for c in cl_] for r in range(1, R)] + [[ids[('f', r, c, mir)] for c in cl_] for r in range(1, K)] + [[ids[('f', K, c, mir)] for c in cl_]]
-        prev = None
-        for rw in rows_:
-            idx = [len(m.v) + i for i in range(len(rw))]
-            m.v.extend((Vp[rw] - Vn[rw] * .0045).tolist())
-            if prev:
-                for i in range(len(rw) - 1):
-                    quad([prev[i + 1], prev[i], idx[i], idx[i + 1]], [(.6490, .40)] * 4, mir)
-            prev = idx
+        yoke = [[ids[('f', r, c, mir)] for c in range(NF - 4, NF + 1)] for r in range(4, K + 1)]          # 肩の近く
+        back = [[ids[('f', K, NF - c, mir) if r == K and c <= NB // 2 else ('k', r, c, mir if c < NB else 2)] for c in range(NB + 1)] for r in range(3, K + 1)]  # 背中の上の方（襟もとのすきまから見える）
+        for rs in (rows_, yoke, back):
+            prev = None
+            for rw in rs:
+                idx = [len(m.v) + i for i in range(len(rw))]
+                m.v.extend((Vp[rw] - Vn[rw] * .0045).tolist())
+                if prev:
+                    for i in range(len(rw) - 1):
+                        quad([prev[i + 1], prev[i], idx[i], idx[i + 1]], [(.6490, .40)] * 4, mir)
+                prev = idx
     # ---- 襟: 首の線（右前 → 背中 → 左前）から立ち上がり、内側へ折り返す ----
     h2 = NF // 2
     nk = [('f', K, c, 1) for c in range(h2 + 1)] + [('k', K, c, 1 if c < NB else 2) for c in range(h2 + 1, NB + 1)]
@@ -369,7 +372,7 @@ def jacket():
         m.v.extend((pp - n[o0:R + K] * .0010 + ins * (w * .8)[:, None] + np.array([0, .0110, 0])).tolist())
         for ra, rb, ua, ub in ((row0, rowm, .6545, .6580), (rowm, row1, .6580, .6620), (row1, row2, .6620, .6625)):
             for i in range(len(ee) - 1):
-                quad([ra[i], rb[i], rb[i + 1], ra[i + 1]], [(ua, .30 + tt[i] * .65), (ub, .30 + tt[i] * .65), (ub, .30 + tt[i + 1] * .65), (ua, .30 + tt[i + 1] * .65)], mir)
+                quad([ra[i + 1], rb[i + 1], rb[i], ra[i]], [(ua, .30 + tt[i + 1] * .65), (ub, .30 + tt[i + 1] * .65), (ub, .30 + tt[i] * .65), (ua, .30 + tt[i] * .65)], mir)
     n = m.normals()
     k = ids[('b', 12, 5, 0)]
     if np.dot(n[k], np.asarray(m.v)[k] * [1, 1, 0]) < 0:

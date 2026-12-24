@@ -114,6 +114,35 @@ def hand():
     return m
 
 
+def fit_cuff(body, jacket):
+    """手首をそで口の中へ収める: そで口のふちの輪（折り返しの 4 周の手前）より外へ出る所を、内側へなめらかに寄せる。"""
+    V, J = np.asarray(body.v, float), np.asarray(jacket.v, float)
+    body.keys = {k: np.array(p, float) for k, p in body.keys.items()}
+    part = np.asarray(body.attrs['part'])
+    for mir, (_, end, n) in jacket._info['sleeve'].items():
+        c = J[end - 5 * n:end - 4 * n]
+        o = c.mean(0)
+        ax = unit(np.linalg.svd(c - o)[2][2])
+        i = np.nonzero((part == 2) & (V[:, 0] * o[0] > 0))[0]
+        ax = ax * np.sign((V[i].mean(0) - o) @ ax)
+        e1 = unit(np.cross(ax, [0, 1, 0]))
+        e2 = np.cross(ax, e1)
+        ang = lambda q: np.arctan2(q @ e2, q @ e1)
+        a = ang(c - o)
+        k = np.argsort(a)
+        rc = np.linalg.norm((c - o) - np.outer((c - o) @ ax, ax), axis=1)
+        q = V[i] - o
+        t = q @ ax
+        r = q - np.outer(t, ax)
+        l = np.linalg.norm(r, axis=1)
+        lim = np.interp(ang(q), a[k], rc[k], period=2 * np.pi) - .0070     # そで口の裏の厚みの分だけ内側
+        over = np.maximum(l - lim, 0) * smoothstep(.030, .0, t)
+        move = r / np.maximum(l, 1e-6)[:, None] * over[:, None]
+        for a_ in [V] + list(body.keys.values()):
+            a_[i] -= move
+    body.v = V
+
+
 def limb_parts():
     b = Mesh('SR_Body')
     for p in (leg(), hand()):

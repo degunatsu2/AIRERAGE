@@ -11,8 +11,9 @@
 | `juggernaut/bake.py` → `paint.py` | 焼く → 塗る（Base・Paint・Mask・Normal の 4 枚、2048 四方） |
 | `juggernaut/render.py`・`look.py` | 形だけの下見・絵を貼った下見 |
 | `juggernaut/export.py` | FBX を書く（履帯と車輪の動きは UV1〜3 に入れる） |
+| `storm_runner/` | STORM RUNNER（人型・アニメ調。Blender 4.5 LTS）。使い方は [`storm_runner/README.md`](storm_runner/README.md) |
 
-## 作り直す手順
+## 作り直す手順（JUGGERNAUT）
 
 ```bash
 W=作業フォルダ
@@ -26,7 +27,7 @@ Unity では `Airerage.Editor.Characters.JuggernautModelBuilder.Build` がプレ
 `FlowSceneBuilder.BuildCharacterScenes`（キャラクターのいる全シーン）。見た目は `UiSnapshot.CaptureTank` と
 `JuggernautPoseSnapshotTests`（PlayMode。描画が要るので xvfb-run と -force-glcore）で撮る。
 
-## 決まり
+## 決まり（JUGGERNAUT）
 
 - 塗装の色は絵に焼かない。`Juggernaut_Paint.png` の R・G・B・A が、主の色・迷彩の色・印の色・プレイヤーの色の場所で、色はシェーダー
   `Airerage/CharacterLit` が塗る（色違いとプレイヤーの色のため）。

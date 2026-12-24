@@ -98,6 +98,9 @@ def all_parts(only=None):
                 m.name = k
                 P[k] = m
         print(f'{name}: {time.time() - t:.1f}s')
+    if 'SR_Jacket' in P and 'part' in P['SR_Body'].attrs and not only:
+        import limbs
+        limbs.fit_cuff(P['SR_Body'], P['SR_Jacket'])
     return P
 
 
@@ -114,6 +117,7 @@ def main():
     a.add_argument('--poses', nargs='*', default=None, help='rig.POSES の名前（all で全部）。--shots の向きで、名前_向き.png に描く')
     a.add_argument('--faces', nargs='*', default=[], help='rig.FACES の名前（all で全部）')
     a.add_argument('--rig', action='store_true')
+    a.add_argument('--follow', action='store_true', help='まわりから撮る向き（t・h）では、光もカメラと一緒に回す（ターンテーブル動画と同じ）')
     a = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
     import scene as S
     S.reset()
@@ -135,6 +139,7 @@ def main():
                     if o.data.shape_keys and nm in o.data.shape_keys.key_blocks:
                         o.data.shape_keys.key_blocks[nm].value = float(v)
     L = S.lights(cols['07_LIGHTS_CAMERAS'])
+    a.light = L
     S.key_dir(L, 16, 38)
     S.setup((640, 640), a.samples)
     if a.rig or a.poses is not None:
@@ -198,6 +203,7 @@ SHOTS = {
 }
 for _a in (0, 45, 90, 135, 180, 225, 270, 315):
     SHOTS[f'h{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, 1.455, 1450, (900, 760)), (900, 760))
+    SHOTS[f'p{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .84, 600, (1000, 1150), cz=1.0), (1000, 1150))
     SHOTS[f't{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .80, 700, (840, 1248), cz=1.0), (840, 1248))
 
 
@@ -205,6 +211,7 @@ def shots(S, a, prefix=''):
     for n in a.shots:
         t = time.time()
         cam, res = SHOTS[n](S)
+        S.key_dir(a.light, 16 - (float(n[1:]) if a.follow and n[0] in 'th' and n[1:].isdigit() else 0), 38)
         S.render(os.path.join(a.out, prefix + n + '.png'), cam, res, a.samples)
         print(f'shot {n}: {time.time() - t:.1f}s')
 

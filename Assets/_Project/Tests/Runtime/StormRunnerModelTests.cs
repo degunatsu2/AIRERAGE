@@ -1,0 +1,141 @@
+using System.Collections.Generic;
+using System.Linq;
+using Airerage.Runtime.Presentation;
+using NUnit.Framework;
+using Unity.Collections;
+using UnityEditor;
+using UnityEngine;
+
+namespace Airerage.Runtime.Tests
+{
+    /// <summary>STORM RUNNER の 3D モデル（docs/26）のプレハブ: 部品の名前・材質・骨・表情・大きさ・上着のすその補助の骨。</summary>
+    public sealed class StormRunnerModelTests
+    {
+        private const string PrefabPath = "Assets/_Project/Models/Characters/StormRunner/StormRunner.prefab";
+
+        private static readonly string[] Parts =
+        {
+            "SR_Body", "SR_Eyes", "SR_Teeth", "SR_Hair_Base", "SR_Hair_Bangs", "SR_Hair_Ponytail", "SR_Hair_Strands", "SR_Jacket", "SR_Shirt", "SR_Shorts",
+            "SR_CompressionShorts", "SR_Socks", "SR_Shoe_L", "SR_Shoe_R",
+        };
+
+        private GameObject _model;
+
+        [SetUp]
+        public void SetUp()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            Assert.That(prefab, Is.Not.Null, PrefabPath);
+            _model = Object.Instantiate(prefab);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_model);
+        }
+
+        [Test]
+        public void Parts_HaveTheAgreedNamesAndToonMaterials()
+        {
+            SkinnedMeshRenderer[] renderers = _model.GetComponentsInChildren<SkinnedMeshRenderer>();
+            Assert.That(renderers.Select(r => r.name), Is.EquivalentTo(Parts));
+            foreach (Material material in renderers.SelectMany(r => r.sharedMaterials))
+            {
+                Assert.That(material.name, Does.StartWith("M_SR_"));
+                Assert.That(material.shader.name, Is.EqualTo("Airerage/CharacterToon"));
+                Assert.That(material.GetTexture("_BaseMap"), Is.Not.Null, material.name);
+                Assert.That(material.GetTexture("_ShadeMap"), Is.Not.Null, material.name);
+            }
+        }
+
+        [Test]
+        public void Avatar_IsHumanoidWithFingersAndToes()
+        {
+            var animator = _model.GetComponent<Animator>();
+            Assert.That(animator.avatar.isValid && animator.avatar.isHuman, Is.True);
+            foreach (HumanBodyBones bone in new[]
+            {
+                HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck, HumanBodyBones.Head, HumanBodyBones.LeftShoulder,
+                HumanBodyBones.RightHand, HumanBodyBones.LeftIndexDistal, HumanBodyBones.RightThumbProximal, HumanBodyBones.LeftToes, HumanBodyBones.RightToes,
+            })
+            {
+                Assert.That(animator.GetBoneTransform(bone), Is.Not.Null, bone.ToString());
+            }
+            // 左右が入れ替わっていない（正面は +Z なので、本人の左は −X）。
+            Assert.That(animator.GetBoneTransform(HumanBodyBones.LeftHand).position.x, Is.LessThan(-0.1f));
+        }
+
+        [Test]
+        public void Size_IsAbout160Centimetres()
+        {
+            Assert.That(_model.transform.localScale, Is.EqualTo(Vector3.one));
+            Bounds body = BoundsOf("SR_Shoe_L", "SR_Hair_Base");
+            Assert.That(body.min.y, Is.InRange(-0.01f, 0.01f), "靴の底");
+            Assert.That(body.max.y, Is.InRange(1.55f, 1.65f), "頭の上");
+        }
+
+        [Test]
+        public void Face_HasTheExpressionShapes()
+        {
+            var shapes = new HashSet<string>();
+            foreach (SkinnedMeshRenderer renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                for (int i = 0; i < renderer.sharedMesh.blendShapeCount; i++)
+                {
+                    shapes.Add(renderer.sharedMesh.GetBlendShapeName(i));
+                }
+            }
+            Assert.That(shapes, Is.SupersetOf(new[]
+            {
+                "Blink_L", "Blink_R", "EyeJoy_L", "EyeJoy_R", "EyeWide_L", "EyeWide_R", "BrowUp", "BrowAngry", "BrowSad", "MouthClose", "Mouth_A", "Mouth_I",
+                "Mouth_U", "Mouth_E", "Mouth_O",
+            }));
+        }
+
+        [Test]
+        public void JacketHem_LiftsWithTheThigh()
+        {
+            Transform thigh = Bone("UpperLeg.L");
+            Transform hem = Bone("JacketHem.L");
+            var follow = _model.GetComponent<HelperBoneFollow>();
+            Quaternion rest = hem.localRotation;
+            follow.Apply();
+            Assert.That(Quaternion.Angle(rest, hem.localRotation), Is.LessThan(0.1f), "元の姿勢では動かない");
+            thigh.localRotation *= Quaternion.Euler(65f, 0f, 0f);
+            follow.Apply();
+            Assert.That(Quaternion.Angle(rest, hem.localRotation), Is.EqualTo(70f).Within(1f), "ももを 65 度上げると、すそは 70 度上がる");
+        }
+
+        [Test]
+        public void HoldingPoint_IsAtTheLeftAnkle()
+        {
+            Transform socket = Bone("SOCKET_StockHolder_LeftAnkle");
+            Assert.That(socket.parent.name, Is.EqualTo("LowerLeg.L").Or.EqualTo("Foot.L"));
+            Assert.That(socket.position.y, Is.InRange(0.05f, 0.25f));
+            Assert.That(socket.GetComponents<Component>().Length, Is.EqualTo(1), "見えない目印だけ");
+        }
+
+        // 頂点から求めた範囲（Renderer.bounds は動きの分の余裕を含む）。元の姿勢なので、どの骨を通しても同じ位置になる。
+        private Bounds BoundsOf(params string[] names)
+        {
+            var all = new List<Vector3>();
+            foreach (SkinnedMeshRenderer renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => names.Contains(r.name)))
+            {
+                Matrix4x4 toWorld = renderer.bones[0].localToWorldMatrix * renderer.sharedMesh.bindposes[0];
+                using Mesh.MeshDataArray array = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(renderer.sharedMesh);
+                using var positions = new NativeArray<Vector3>(array[0].vertexCount, Allocator.TempJob);
+                array[0].GetVertices(positions);
+                all.AddRange(positions.Select(p => toWorld.MultiplyPoint3x4(p)));
+            }
+            Vector3 min = all.Aggregate(Vector3.Min);
+            Vector3 max = all.Aggregate(Vector3.Max);
+            return new Bounds((min + max) * 0.5f, max - min);
+        }
+
+        private Transform Bone(string name)
+        {
+            return _model.GetComponentsInChildren<Transform>().Single(t => t.name == name);
+        }
+    }
+}

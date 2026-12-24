@@ -917,6 +917,106 @@ namespace Airerage.Editor
             }
         }
 
+        // STORM RUNNER の確認用の姿勢（人の筋肉の値。HumanTrait.MuscleName の名前と −1〜1。ももは − が前）。
+        private static readonly (string Name, (string Muscle, float Value)[] Values)[] StormRunnerPoses =
+        {
+            ("Run", new[]
+            {
+                ("Spine Front-Back", 0.12f), ("Left Upper Leg Front-Back", -0.35f), ("Left Lower Leg Stretch", -0.25f), ("Right Upper Leg Front-Back", 0.95f),
+                ("Right Lower Leg Stretch", -0.1f), ("Left Arm Down-Up", -0.55f), ("Right Arm Down-Up", -0.55f), ("Left Arm Front-Back", -0.55f),
+                ("Right Arm Front-Back", 0.55f), ("Left Forearm Stretch", -0.1f), ("Right Forearm Stretch", -0.1f),
+            }),
+            ("Crouch", new[]
+            {
+                ("Spine Front-Back", 0.25f), ("Left Upper Leg Front-Back", -0.7f), ("Right Upper Leg Front-Back", -0.7f), ("Left Lower Leg Stretch", -0.7f),
+                ("Right Lower Leg Stretch", -0.7f), ("Left Arm Down-Up", -0.4f), ("Right Arm Down-Up", -0.4f),
+            }),
+        };
+
+        /// <summary>STORM RUNNER のモデル（docs/26）のプレハブを作り直し、昼と夜のステージの光の中で撮る（4 方向・顔・人の筋肉の値で付けた姿勢・試合の距離）。</summary>
+        public static void CaptureStormRunner()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            GameObject prefab = Characters.StormRunnerModelBuilder.Build();
+            foreach (string scene in new[] { "Stage_Athletic", "Stage_CityNight" })
+            {
+                OpenStage(scene);
+                string time = scene == "Stage_Athletic" ? "Day" : "Night";
+                // 撃破の線の内側（線の上では、膜が体に重なって写る）。
+                Vector3 feet = scene == "Stage_Athletic" ? new Vector3(0f, 30f, 0f) : new Vector3(0f, 40f, 0f);
+                // 正面をカメラ（−Z の側）へ向ける。
+                GameObject Place()
+                {
+                    var made = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                    made.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, 180f, 0f));
+                    return made;
+                }
+                WithCamera(camera =>
+                {
+                    camera.nearClipPlane = 0.05f;
+                    camera.fieldOfView = 26f;
+                    void Shot(string name, Vector3 from, float height, float distance, Vector2Int size)
+                    {
+                        Vector3 center = feet + Vector3.up * height;
+                        camera.transform.position = center + from.normalized * distance;
+                        camera.transform.LookAt(center);
+                        RenderCamera(camera, size, $"{OutputFolder}/StormRunner_{time}_{name}.png");
+                    }
+                    var tall = new Vector2Int(800, 1200);
+                    var quarter = new Vector3(-0.7f, 0.05f, -1f);
+                    GameObject model = Place();
+                    Shot("Front", Vector3.back, 0.84f, 4f, tall);
+                    Shot("Quarter", quarter, 0.84f, 4f, tall);
+                    Shot("Side", Vector3.right, 0.84f, 4f, tall);
+                    Shot("Back", Vector3.forward, 0.84f, 4f, tall);
+                    Shot("Face", Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
+                    // 一度描いた皮は同じフレームの中では作り直されないので、表情は新しく置いて付ける。
+                    Object.DestroyImmediate(model);
+                    model = Place();
+                    foreach (SkinnedMeshRenderer part in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    {
+                        for (int i = 0; i < part.sharedMesh.blendShapeCount; i++)
+                        {
+                            if (part.sharedMesh.GetBlendShapeName(i).EndsWith("EyeJoy_L") || part.sharedMesh.GetBlendShapeName(i).EndsWith("EyeJoy_R"))
+                            {
+                                part.SetBlendShapeWeight(i, 100f);
+                            }
+                        }
+                    }
+                    Shot("Joy", Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
+                    camera.fieldOfView = 50f;
+                    Shot("Match", Vector3.back, 0.84f, 22f, new Vector2Int(1600, 900));
+                    camera.fieldOfView = 26f;
+                    Object.DestroyImmediate(model);
+                    foreach ((string name, (string Muscle, float Value)[] values) in StormRunnerPoses)
+                    {
+                        model = Place();
+                        // 体の位置は世界の座標で読み、本人からの相対で書くので、原点で姿勢を作ってから置く。
+                        model.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                        var handler = new HumanPoseHandler(model.GetComponent<Animator>().avatar, model.transform);
+                        var pose = new HumanPose();
+                        handler.GetHumanPose(ref pose);
+                        foreach ((string muscle, float value) in values)
+                        {
+                            int index = Array.IndexOf(HumanTrait.MuscleName, muscle);
+                            if (index < 0)
+                            {
+                                throw new InvalidOperationException($"人の筋肉の名前が違う: {muscle}");
+                            }
+                            pose.muscles[index] = value;
+                        }
+                        handler.SetHumanPose(ref pose);
+                        handler.Dispose();
+                        model.GetComponent<HelperBoneFollow>().Apply();
+                        model.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, 180f, 0f));
+                        Shot(name, quarter, 0.84f, 4f, tall);
+                        Shot(name + "Side", Vector3.right, 0.84f, 4f, tall);
+                        Object.DestroyImmediate(model);
+                    }
+                });
+            }
+        }
+
         private static void OpenStage(string scene)
         {
             string[] found = AssetDatabase.FindAssets($"{scene} t:Scene");

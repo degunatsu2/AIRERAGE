@@ -237,7 +237,7 @@ def teeth(lower=False, open_=0.0):
     n = 17
     t = np.linspace(-1.42, 1.42, n)
     a, b = (.0208, .0130) if not lower else (.0207, .0129)
-    x, y = a * np.sin(t), -.1000 + b * (1 - np.cos(t)) + (.0005 if lower else 0)
+    x, y = a * np.sin(t), -.0950 + b * (1 - np.cos(t)) + (.0005 if lower else 0)
     zt, zb = (1.3745, 1.3580) if not lower else (1.3594, 1.3496)
     zb = zb + .0016 * np.abs(np.sin(t)) ** 2
     zt = np.full(n, zt)
@@ -256,7 +256,7 @@ def tongue():
     u, w = np.meshgrid(np.linspace(-1, 1, c), np.linspace(0, 1, r))
     wid = .0125 * (1 - .55 * w ** 3)
     x = u * wid
-    y = -.066 - .027 * w
+    y = -.061 - .027 * w
     z = 1.3480 + .0052 * np.sqrt(np.maximum(1 - (u * .96) ** 2, 0)) - .0050 * w ** 2 + .0010 * np.abs(u) ** 2
     m.grid(np.stack([x, y, z], -1)[::-1], at_uv('tongue', (u + 1) / 2, w)[::-1], flip=False)
     return m

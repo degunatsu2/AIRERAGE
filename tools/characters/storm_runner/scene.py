@@ -140,8 +140,7 @@ def material(name, tex_dir=None):
         L.new(at.outputs['Color'], sc.inputs[0])
         L.new(sc.outputs['Green'], su.inputs[1])
         L.new(su.outputs[0], g.inputs['Edge'])
-    if name == 'M_SR_Hair':
-        g.inputs['Rim'].default_value = 0.0
+    m.use_backface_culling = True                                     # ゲームと同じく、裏は描かない（裏返った面があれば、ここで見つかる）
     return m
 
 

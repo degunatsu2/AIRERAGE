@@ -1,0 +1,52 @@
+# STORM RUNNER の 3D モデル（tools/characters/storm_runner）
+
+形・絵・骨・表情を、スクリプトだけで作る道具。設計と仮に決めたことは `docs/26`。Blender は **4.5 LTS**、Python は numpy・OpenCV・Pillow。
+座標は x = 本人の左、y = 後ろ、z = 上（メートル）。立ち絵（1280 × 1920）の画素と座標は、`srkit.py` の透視カメラで結び付けている。
+
+| ファイル | 役割 |
+|---|---|
+| `srkit.py` | 共通の道具（曲線・網・立ち絵の画素と座標の変換） |
+| `head.py`・`eyes.py`・`hair.py` | 顔・首・表情 ／ 目・まつげ・眉・口の中 ／ 髪 |
+| `jacket.py`・`bottoms.py`・`limbs.py`・`shoes.py` | 上着と T シャツ ／ ショーツと靴下 ／ 脚と手 ／ 靴 |
+| `rig.py` | 骨・重み・確認の姿勢・表情の組み合わせ |
+| `canvas.py`・`bake.py` | 絵を描く道具・網の UV から画素ごとの位置を求める道具 |
+| `paint_face.py`・`paint_hair.py`・`paint_clothes.py` | 絵を描く（`textures/` へ。Git には入れない） |
+| `scene.py` | Blender の材質・輪郭線・光・カメラ |
+| `build.py` | 組み立てて撮る（試すときに使う） |
+| `export.py` | `.blend` と FBX を書き出す |
+| `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
+| `read_ref.py` → `tones.npz` | 立ち絵と動画から、影の段の領域だけを読む（1 回だけ使った） |
+| `ear_cc0.npz`・`hand_cc0.npz` | 耳と手の元の網（Blender Studio「Human Base Meshes」、CC0） |
+
+## 作り直す手順
+
+```bash
+cd tools/characters/storm_runner; A=../../../Art/StormRunner; U=../../../Assets/_Project/Models/Characters/StormRunner
+python3 paint_clothes.py textures; python3 paint_face.py textures; python3 paint_hair.py textures       # 合わせて数分
+blender -b -noaudio --python-exit-code 1 -P export.py -- textures $A/StormRunner.blend $U/StormRunner.fbx $A/reference
+cp textures/T_SR_*.png $U/Textures/
+```
+
+Unity では、メニューの「Airerage > STORM RUNNER のモデルのプレハブを作り直す」（`StormRunnerModelBuilder`）がプレハブを作り、`UiSnapshot.CaptureStormRunner` が昼と夜の
+ステージの光で撮る。部品・骨・表情は `StormRunnerModelTests` が確かめる。
+
+確認画像（画面のない Linux では `xvfb-run -a` を付ける）:
+
+```bash
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --follow --shots t0 t45 t90 t135 t180 t225 t270 t315 h45 h135 h180
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --shots ref face face34 faceside up34 up150 hips hipsback hand palm shoe shoeside shoeback
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --poses 1_A 2_arms_horizontal --shots p0       # 3〜7・9 は p45、8 と run は p90
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --faces all --shots expr
+python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unityの撮影のフォルダ      # 後ろの 2 つは省ける
+```
+
+`--follow` は、光をカメラと一緒に回す（ターンテーブル動画と同じ条件）。`SR_FAST=1` を付けて絵を描くと、粗いが速い。
+
+## 直すときの手がかり
+
+- **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。表情は `CLOSE_TOP`・`JOY` など。
+- **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
+- **影の出る境目**: `scene.py` の `EDGE`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。
+- **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。
+- **すその動き**: `rig.py` の `HEM` と `StormRunnerModelBuilder` の `HemFrom`・`HemTo` を同じ値にする。
+- 面の裏表を間違えると、黒い板（輪郭線の内側）に見える。

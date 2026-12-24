@@ -20,6 +20,8 @@
 
 ### 1.2 STORM RUNNER（キャラ B）
 
+見た目と設定の資料は [`briefs/2026-12-23_storm_runner_blender_v1.0.md`](briefs/2026-12-23_storm_runner_blender_v1.0.md)、3D モデルは [26](26_storm_runner_model.md)。
+
 | 枠 | 名前 | 内容 |
 |---|---|---|
 | 空中技 | — | 一旦デフォルトと同じ（案は 2 章） |
