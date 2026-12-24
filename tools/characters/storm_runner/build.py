@@ -98,7 +98,7 @@ def all_parts(only=None):
                 m.name = k
                 P[k] = m
         print(f'{name}: {time.time() - t:.1f}s')
-    if 'SR_Jacket' in P and 'part' in P['SR_Body'].attrs and not only:
+    if 'SR_Jacket' in P and 'part' in P['SR_Body'].attrs and (not only or 'limbs' in only):
         import limbs
         limbs.fit_cuff(P['SR_Body'], P['SR_Jacket'])
     return P
@@ -169,11 +169,15 @@ SHOTS = {
     'faceback': lambda S: (S.turn_camera(180, 1.43, 3000, (900, 900)), (900, 900)),
     'shoe': lambda S: (S.turn_camera(40, .075, 2700, (900, 700), cz=.45, cx=.10, cy=-.02), (900, 700)),
     'shoeside': lambda S: (S.turn_camera(90, .075, 2700, (900, 700), cx=.10, cy=-.02), (900, 700)),
+    'shoein': lambda S: (S.turn_camera(-55, .075, 2700, (900, 700), cz=.45, cx=.10, cy=-.02), (900, 700)),
+    'refshoe': lambda S: (S.camera('c_rs', (0, -S.CAM_DIST, S.CAM_Z), (0, 0, S.CAM_Z), (800, 1080), S.PX_PER_M * 4.65, S.CAM_DIST, ((768 - S.IMG_CX) * 4.65, -(1784 - S.IMG_CY) * 4.65)), (800, 1080)),
+    'shoezoom': lambda S: (S.turn_camera(40, .075, 8000, (1100, 900), cz=.45, cx=-.07, cy=-.02), (1100, 900)),
     'shoeback': lambda S: (S.turn_camera(200, .075, 2700, (900, 700), cz=.40, cx=.10, cy=-.02), (900, 700)),
     'shoefront': lambda S: (S.camera('c_sf', (.10, -CAM_DIST, 1.0), (.10, 0, 1.0), (900, 700), 2700, CAM_DIST, (0, (.09 - 1.0) * 2700)), (900, 700)),
     'hips': lambda S: (S.turn_camera(30, .78, 1900, (900, 760), cz=.9), (900, 760)),
     'hipsside': lambda S: (S.turn_camera(90, .78, 1900, (900, 760), cz=.9), (900, 760)),
     'hand': lambda S: (S.turn_camera(50, .79, 4000, (900, 760), cz=.9, cx=.37, cy=0), (900, 760)),
+    'handfar': lambda S: (S.turn_camera(20, 1.0, 1500, (900, 760), cz=1.1, cx=.42, cy=0), (900, 760)),
     'vback': lambda S: (S.camera('c_vb', (0, CAM_DIST, 1.0), (0, 0, 1.0), (832, 1248), 747.6, CAM_DIST, (416 - 405.5, -(624 - 487))), (832, 1248)),
     'up0': lambda S: (S.turn_camera(0, 1.10, 1600, (1000, 1000), cz=1.1), (1000, 1000)),
     'up34': lambda S: (S.turn_camera(38, 1.10, 1600, (1000, 1000), cz=1.1), (1000, 1000)),

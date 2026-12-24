@@ -1,10 +1,11 @@
-"""脚と手。脚は立ち絵の左右のふちと動画の横顔の前後のふちから作る。手は CC0 の素体の網を、骨の向きと大きさに合わせて使う。
+"""脚と手。脚は立ち絵の左右のふちと動画の横顔の前後のふちから作る。手は handmesh.py。
 
 左右の脚は左右対称（立ち絵の左右の脚は傾きが違うので、平均を取った）。
 """
 import os
 import numpy as np
 from srkit import *
+from handmesh import hand, WRIST
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 立ち絵の高さ（py）ごとの、中心線から外のふちと内のふちまでの画素（左右の平均、線の太さを除いた値）
@@ -72,48 +73,6 @@ def leg():
     return m
 
 
-# ---------- 手 ----------
-
-ARM_ANG = np.radians(37.0)                     # 腕の開き（真下からの角度）
-WRIST = np.array([.3300, .0040, .8370])        # 手首の位置
-HAND_SCALE = .875
-_B_WRIST = np.array([.3292, -.0165, .8800])
-
-
-def hand_map(p):
-    """素体の座標 → この身体の左手の座標。"""
-    q = (np.asarray(p, float) - _B_WRIST) * HAND_SCALE
-    q[..., 1] *= .96
-    a = ARM_ANG - .045
-    c, s = np.cos(a), np.sin(a)
-    return np.stack([q[..., 0] * c - q[..., 2] * s, q[..., 1], q[..., 0] * s + q[..., 2] * c], -1) + WRIST
-
-
-def hand():
-    d = np.load(os.path.join(HERE, 'hand_cc0.npz'))
-    v0, f = d['v'].astype(float), d['f']
-    v = v0.copy()
-    # 指を細く、先をすっきりと（アニメ調）
-    tip = smoothstep(.800, .715, v[:, 2])
-    v = hand_map(v)
-    m = Mesh('hand', 'M_SR_Skin')
-    nrm = Mesh('t')
-    nrm.add(v0, [[int(i) for i in q if i >= 0] for q in f])
-    n0 = nrm.normals()
-    q = [[int(i) for i in a if i >= 0] for a in f]
-    # 絵: 手の甲（外向き +x）と手のひら（内向き）を別の島に
-    U = lambda i, back: (((v0[i, 1] + .092) / .125) * .235 + (.505 if back else .755), .02 + (v0[i, 2] - .700) / .225 * .46)
-    uv = []
-    for a in q:
-        fn = np.cross(v0[a[1]] - v0[a[0]], v0[a[2]] - v0[a[0]])
-        b = fn[0] > 0
-        uv.append([U(i, b) for i in a])
-    m.add(v, q, uv)
-    m.attrs['part'] = np.full(len(m.v), 2.0)
-    m.attrs['outline'] = .55 + .35 * (1 - tip)
-    return m
-
-
 def fit_cuff(body, jacket):
     """手首をそで口の中へ収める: そで口のふちの輪（折り返しの 4 周の手前）より外へ出る所を、内側へなめらかに寄せる。"""
     V, J = np.asarray(body.v, float), np.asarray(jacket.v, float)
@@ -135,8 +94,8 @@ def fit_cuff(body, jacket):
         t = q @ ax
         r = q - np.outer(t, ax)
         l = np.linalg.norm(r, axis=1)
-        lim = np.interp(ang(q), a[k], rc[k], period=2 * np.pi) - .0070     # そで口の裏の厚みの分だけ内側
-        over = np.maximum(l - lim, 0) * smoothstep(.030, .0, t)
+        lim = np.interp(ang(q), a[k], rc[k], period=2 * np.pi) - .0058     # そで口の裏の厚みの分だけ内側
+        over = np.maximum(l - lim, 0) * smoothstep(.034, .005, t)
         move = r / np.maximum(l, 1e-6)[:, None] * over[:, None]
         for a_ in [V] + list(body.keys.values()):
             a_[i] -= move
@@ -148,5 +107,4 @@ def limb_parts():
     for p in (leg(), hand()):
         b.join(p)
         b.join(p.mirrored())
-    b.n = None
     return dict(SR_Body=b)

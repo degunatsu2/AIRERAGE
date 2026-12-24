@@ -1,5 +1,5 @@
 """撮った画像と参考の絵を、名前入りの確認画像（JPEG）にまとめる（docs/26）。
-python3 board.py 撮った画像のフォルダ 参考の絵のフォルダ 出力フォルダ [ターンテーブル動画のコマのフォルダ]
+python3 board.py 撮った画像のフォルダ 参考の絵のフォルダ 出力フォルダ [ターンテーブル動画のコマのフォルダ [Unity の撮影のフォルダ [前の版を撮ったフォルダ]]]
 
 撮った画像の名前は build.py の SHOTS（ポーズは「名前_向き」、表情は「face_名前_expr」）。動画のコマ（turn_0.png 〜 turn_315.png）を渡すと、
 参考の 8 方向の一覧 contact_sheet.jpg と、モデルと並べた compare_turntable.jpg も作る。
@@ -14,11 +14,13 @@ INK, PAPER, SOFT = (24, 27, 31), (147, 160, 158), (58, 66, 68)
 ANGLES = [(0, '正面'), (45, '左斜め前'), (90, '左'), (135, '左斜め後ろ'), (180, '背面'), (225, '右斜め後ろ'), (270, '右'), (315, '右斜め前')]
 POSES = [('1_A', 'p0', '1  A ポーズ'), ('2_arms_horizontal', 'p0', '2  腕を水平'), ('3_elbow_bend', 'p45', '3  肘を曲げる'), ('4_wrist_bend', 'p45', '4  手首を曲げる・拳'),
          ('5_hip_bend', 'p45', '5  股関節を曲げる'), ('6_deep_knee', 'p45', '6  深くしゃがむ'), ('7_leg_forward', 'p45', '7  足を前へ'), ('8_toe_point', 'p90', '8  つま先を伸ばす'),
-         ('9_twist', 'p45', '9  上半身をひねる'), ('run', 'p90', '走る（おまけ）')]
+         ('9_twist', 'p45', '9  上半身をひねる'), ('run', 'p90', '走る（おまけ）'), ('arms_up', 'p0', '腕を上げる'), ('arms_up', 'p45', '腕を上げる（斜め）'), ('arms_front', 'p45', '腕を前後に振る')]
 FACES = [('neutral', '基本（立ち絵の笑顔）'), ('joy', '喜び'), ('blink', 'まばたき'), ('wink', 'ウインク'), ('surprise', '驚き'), ('angry', '怒り'), ('sad', '悲しみ'),
          ('A', 'あ'), ('I', 'い'), ('U', 'う'), ('E', 'え'), ('O', 'お')]
+GAZE = [('look_side', 'expr', '目を横へ'), ('look_side', 'expr40', '目を横へ（斜め）'), ('look_up', 'expr', '目を上へ'), ('look_up', 'expr40', '目を上へ（斜め）')]
+BEFORE = [('face34', '顔（斜め）'), ('faceside', '顔（横）'), ('2_arms_horizontal_p0', '腕を水平'), ('up34', '肩'), ('palm', '手のひら'), ('shoe', '靴（斜め前）'), ('shoeside', '靴（外側）')]
 DETAILS = [('face34', '顔（斜め）'), ('faceside', '顔（左）'), ('h45', '髪（左斜め前）'), ('h180', '髪（後ろ）'), ('up34', '上着（斜め前）'), ('up150', '上着（斜め後ろ）'),
-           ('hips', 'ショーツ・インナー'), ('hipsback', 'ショーツ（斜め後ろ）'), ('shoe', '靴（斜め前）'), ('shoeside', '靴（外側）'), ('shoeback', '靴（斜め後ろ）'), ('palm', '手のひら')]
+           ('hips', 'ショーツ・インナー'), ('hipsback', 'ショーツ（斜め後ろ）'), ('shoe', '靴（斜め前）'), ('shoeside', '靴（外側）'), ('shoein', '靴（内側）'), ('shoeback', '靴（斜め後ろ）'), ('hand', '手の甲'), ('palm', '手のひら'), ('eye', '目'), ('refshoe', '靴（立ち絵と同じカメラ）')]
 
 
 def font(size, bold=True):
@@ -56,7 +58,7 @@ def main():
     go('compare_face', 'フェイスアップとの比較', '左が参考、右が 3D モデル', [(r('face'), 'フェイスアップ（参考）'), (im('face'), '3D モデル')], 2, 1000)
     go('details', '細部', '光は左上の手前から 1 つ', [(im(n), t) for n, t in DETAILS], 4, 640)
     go('poses', '確認のポーズ', '骨だけで曲げた。補正の形は使っていない', [(im(f'{p}_{s}'), n) for p, s, n in POSES], 5, 520)
-    go('expressions', '表情', 'シェイプキーの組み合わせ', [(im(f'face_{n}_expr'), t) for n, t in FACES], 4, 560)
+    go('expressions', '表情', '上の 3 段はシェイプキーの組み合わせ、下の段は目の骨', [(im(f'face_{n}_expr'), t) for n, t in FACES] + [(im(f'{p}_{s}'), t) for p, s, t in GAZE], 4, 560)
     if len(sys.argv) > 4:
         v = lambda a: Image.open(os.path.join(sys.argv[4], f'turn_{a}.png')).convert('RGB')
         board(os.path.join(ref, 'contact_sheet.jpg'), 'ターンテーブル動画の 8 方向', '角度は、同じ向きに見えるコマから選んだおおよその値', [(v(a), n) for a, n in ANGLES], 4, 620)
@@ -68,8 +70,13 @@ def main():
 
     if len(sys.argv) > 5:
         u = lambda n: Image.open(os.path.join(sys.argv[5], f'StormRunner_{n}.png')).convert('RGB')
-        go('unity', 'Unity での見た目', 'ゲームのステージの光（上は昼、下は夜のビル街）で撮った', [(u(f'{t}_{n}'), f'{d}・{c}') for t, d in (('Day', '昼'), ('Night', '夜'))
-                                                                    for n, c in (('Front', '正面'), ('Quarter', '斜め'), ('Side', '横'), ('Run', '走る'), ('CrouchSide', 'しゃがむ'))], 5, 520)
+        both = lambda shots: [(u(f'{t}_{n}'), f'{d}・{c}') for t, d in (('Day', '昼'), ('Night', '夜')) for n, c in shots]
+        note = 'ゲームのステージの光（上は昼、下は夜のビル街）で撮った'
+        go('unity', 'Unity での見た目', note, both((('Front', '正面'), ('Quarter', '斜め'), ('Side', '横'), ('Run', '走る'), ('ArmsUp', '腕を上げる'), ('CrouchSide', 'しゃがむ'))), 6, 520)
+        go('unity_face', 'Unity での顔', note, both((('Face', '正面'), ('FaceQuarter', '斜め'), ('FaceSide', '横'), ('Look', '目を横へ'))), 4, 640)
+    if len(sys.argv) > 6:
+        old = lambda n: Image.open(os.path.join(sys.argv[6], n + '.png')).convert('RGB')
+        go('before_after', '作り直す前と後（2026-12-24）', '上が前の版、下が今の版。同じカメラで撮った', [(old(n), t + '・前') for n, t in BEFORE] + [(im(n), t + '・後') for n, t in BEFORE], len(BEFORE), 460)
 
 
 if __name__ == '__main__':

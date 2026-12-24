@@ -211,12 +211,12 @@ class Mesh:
         return base
 
     def mirrored(self):
-        """左右を反転した写し（x の符号を変え、面の向きを直す）。"""
+        """左右を反転した写し（x の符号を変え、面の向きを直す）。四角形を三角形に割る対角線は元と同じにする（絵の線がずれないように）。"""
         o = Mesh(self.name)
         s = np.array([-1, 1, 1.0])
         o.v = (np.asarray(self.v) * s).tolist()
-        o.f = [q[::-1] for q in self.f]
-        o.uv = [u[::-1] for u in self.uv]
+        o.f = [q[:1] + q[:0:-1] for q in map(list, self.f)]
+        o.uv = [u[:1] + u[:0:-1] for u in map(list, self.uv)]
         o.m, o.mats = list(self.m), list(self.mats)
         o.n = None if self.n is None else np.asarray(self.n) * s
         o.keys = {swap_side(k): np.asarray(p) * s for k, p in self.keys.items()}

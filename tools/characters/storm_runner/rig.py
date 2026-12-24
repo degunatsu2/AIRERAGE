@@ -6,12 +6,15 @@ import os
 import numpy as np
 from srkit import *
 import limbs as L
+import handmesh as HM
 import shoes as SH
 import hair as HR
+import head as H
+import eyes as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SHO = np.array([.1450, .0140, 1.1660])           # 肩
-ELB = np.array([.2230, .0230, .9850])            # ひじ（肩と手首を結ぶ線より少し後ろ）
+SHO = np.array([.1240, .0150, 1.2250])           # 肩（上腕の骨の頭。服の上の線から 4 cm ほど下、あごから 10 cm 下）
+ELB = np.array([.2240, .0240, 1.0320])           # ひじ（肩と手首を結ぶ線より少し後ろ）
 WRI = L.WRIST
 HIP = np.array([.0800, .0000, .8000])            # 股関節
 KNE = np.array([.0768, -.0120, .4870])           # ひざ（少し前）
@@ -19,16 +22,12 @@ ANK = np.array([SH.AX, SH.AY, .0880])            # 足首
 BALL, TOE = SH.place(np.array([0, -.1180, .0220])), SH.place(np.array([0, -.2000, .0180]))
 
 # 指（素体の座標）: 付け根、第 2 関節、第 1 関節、先
-_FINGERS = dict(
-    Thumb=[(.3250, -.0400, .8720), (.3225, -.0600, .8380), (.3185, -.0690, .8100), (.3170, -.0790, .7835)],
-    Index=[(.3470, -.0440, .8180), (.3465, -.0455, .7765), (.3410, -.0465, .7480), (.3335, -.0475, .7215)],
-    Middle=[(.3490, -.0235, .8200), (.3480, -.0230, .7745), (.3420, -.0225, .7435), (.3365, -.0215, .7110)],
-    Ring=[(.3490, -.0035, .8150), (.3485, .0010, .7720), (.3440, .0045, .7455), (.3390, .0075, .7200)],
-    Little=[(.3475, .0150, .8110), (.3465, .0205, .7790), (.3420, .0240, .7625), (.3370, .0265, .7455)])
+_FINGERS = HM.JOINTS
 _SEG = ('Proximal', 'Intermediate', 'Distal')
 PONY_N = 5
 _PC = np.asarray(HR.pony_center(121))
 _PS = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_PC, axis=0), axis=1))]
+EYE = H.face_px(*E.EYE_C) + (0, .0550, 0)          # 目の骨: 虹彩の面の 5 cm ほど奥
 SIDE_Z = (1.4350, 1.3600, 1.2900, 1.2300)        # 横髪の揺れ骨の節
 
 
@@ -39,18 +38,18 @@ def bones():
     b['Hips'] = (None, (0, .0080, .8500), (0, .0100, .9050), f)
     b['Spine'] = ('Hips', (0, .0100, .9050), (0, .0120, 1.0000), f)
     b['Chest'] = ('Spine', (0, .0120, 1.0000), (0, .0160, 1.0950), f)
-    b['UpperChest'] = ('Chest', (0, .0160, 1.0950), (0, .0280, 1.2350), f)
-    b['Neck'] = ('UpperChest', (0, .0280, 1.2350), (0, .0220, 1.3350), f)
-    b['Head'] = ('Neck', (0, .0220, 1.3350), (0, .0220, 1.5980), f)
+    b['UpperChest'] = ('Chest', (0, .0160, 1.0950), (0, .0300, 1.2620), f)
+    b['Neck'] = ('UpperChest', (0, .0300, 1.2620), (0, .0170, 1.3440), f)
+    b['Head'] = ('Neck', (0, .0170, 1.3440), (0, .0170, 1.5980), f)
     for sd, x in (('.L', 1), ('.R', -1)):
         m = lambda p: tuple(np.asarray(p, float) * (x, 1, 1))
-        b['Shoulder' + sd] = ('UpperChest', m((.0250, .0180, 1.1960)), m(SHO), f)
+        b['Shoulder' + sd] = ('UpperChest', m((.0200, .0080, 1.2440)), m(SHO), f)
         b['UpperArm' + sd] = ('Shoulder' + sd, m(SHO), m(ELB), f)
         b['LowerArm' + sd] = ('UpperArm' + sd, m(ELB), m(WRI), f)
-        ax = unit(L.hand_map(np.array(_FINGERS['Middle'][0])) - WRI)
+        ax = unit(np.mean([_FINGERS[k][0] for k in HM.NAMES], 0) - WRI)
         b['Hand' + sd] = ('LowerArm' + sd, m(WRI), m(WRI + ax * .055), f)
         for k, q in _FINGERS.items():
-            j = L.hand_map(np.array(q))
+            j = q
             pr = 'Hand' + sd
             for i, s in enumerate(_SEG):
                 n = f'{k}{s}{sd}'
@@ -62,6 +61,8 @@ def bones():
         b['Toes' + sd] = ('Foot' + sd, m(BALL), m(TOE), (0, 0, 1))
         # 上着のすそ（前）。ももを上げると、すそが押し上げられる（follow を参照）
         b['JacketHem' + sd] = ('Hips', m((.0700, -.1180, .9060)), m((.0700, -.1180, .8430)), f)
+        # 目: 凹んだ虹彩が白目の面に沿って動くように、回す中心を奥に置く
+        b['Eye' + sd] = ('Head', m(EYE), m(EYE + np.array([0, -.030, 0])), (0, 0, 1))
         # 横髪
         pts = [np.array([[.0900, .0960, .1020, .1100][i], [-.040, -.050, -.052, -.058][i], z]) for i, z in enumerate(SIDE_Z)]
         pr = 'Head'
@@ -106,10 +107,10 @@ def spine(p, w=1.0, head=True):
     z, y = p[:, 2], p[:, 1]
     o = W(len(p))
     s1, s2, s3 = ramp(z, .868, .940), ramp(z, .955, 1.045), ramp(z, 1.050, 1.140)
-    nk = ramp(z, 1.232, 1.292) if head else 0 * z
-    hd = ramp(z, 1.292, 1.348) if head else 0 * z
+    nk = ramp(z, 1.246, 1.302) if head else 0 * z
+    hd = ramp(z, 1.300, 1.356) if head else 0 * z
     if head:                                                          # あごの下は頭と動く
-        hd = np.maximum(hd, ramp(y, -.030, -.058) * ramp(z, 1.292, 1.318))
+        hd = np.maximum(hd, ramp(y, -.030, -.058) * ramp(z, 1.300, 1.324))
         nk = np.maximum(nk, hd)
     o.add('Hips', (1 - s1) * w)
     o.add('Spine', s1 * (1 - s2) * w)
@@ -141,12 +142,27 @@ def legs(p, o, amount=1.0):
 def shoulder(p, o, amount=1.0):
     """肩の近くの胴を鎖骨へ。"""
     x, z = np.abs(p[:, 0]), p[:, 2]
-    c = ramp(x, .045, .135) * ramp(z, 1.075, 1.165) * .55 * amount
+    fr = ramp(-p[:, 1], .015, .065)                                  # 胸の前は、前立てが寄らないように外から
+    c = ramp(x, .020 + .050 * fr, .092 + .055 * fr) * ramp(z, 1.100, 1.225) * .85 * amount
     mv = o.get('UpperChest', 0 * x) * c
     o['UpperChest'] = o['UpperChest'] - mv
     for sd, on in (('.L', p[:, 0] >= 0), ('.R', p[:, 0] < 0)):
         o.add('Shoulder' + sd, mv * on)
     return o
+
+
+# 肩を分ける面の向き: 鎖骨の向き（横）と上腕の向きの真ん中
+ARM_DIR = unit(ELB - SHO)
+SPLIT = unit(ARM_DIR + np.array([1.0, 0, 0]))
+
+
+def arm_top(q):
+    """肩の上の側の、腕の割合。関節の 6 cm 内側から 9 cm 外側までで、ゆっくり渡す。
+
+    狭いと、上げたときに肩の線が段になる（肩の線の点を 60・90・130 度まで動かして、折れがいちばん小さい幅を選んだ）。
+    """
+    fr = ramp(-q[:, 1], .015, .065)
+    return ramp((q - SHO) @ SPLIT, -.062, .087) * (1 - fr * (1 - ramp(q[:, 0], .078, .140)))
 
 
 def arm(p, o, f, sd, x):
@@ -170,7 +186,8 @@ def seg_dist(p, line):
     return best
 
 
-def hand(p, sd, x):
+def hand(p, sd, x, digit):
+    """digit は指の番号（0 = 手のひら、1〜4 = 人さし指〜小指、5 = 親指）。指の面は、その指の骨だけで動く。"""
     q = p * (x, 1, 1)
     o = W(len(p))
     ax = unit(WRI - ELB)
@@ -178,7 +195,7 @@ def hand(p, sd, x):
     o.add('LowerArm' + sd, 1 - h)
     D, F = [], []
     names = list(_FINGERS)
-    J = {k: L.hand_map(np.array(v)) for k, v in _FINGERS.items()}
+    J = _FINGERS
     for k in names:
         j = J[k]
         d = seg_dist(q, j)
@@ -188,6 +205,10 @@ def hand(p, sd, x):
         D.append(np.exp(-(d / .0048) ** 2 + 0))
         F.append(ramp(s, -.45 * r, 1.05 * r) if k != 'Thumb' else ramp(s, -.010, .022))
     D = np.array(D) + 1e-12
+    for i, k in enumerate(names):
+        g = digit == (5 if k == 'Thumb' else HM.NAMES.index(k) + 1)
+        D[:, g] = 0
+        D[i, g] = 1
     D = D / D.sum(0)
     # 親指は、手のひらの面から離れた所だけ
     F = D * np.array(F)
@@ -256,7 +277,13 @@ def weights(m):
     p = np.asarray(m.v, float)
     n = len(p)
     name = m.name
-    if name in ('SR_Eyes', 'SR_Teeth', 'SR_Hair_Base', 'SR_Hair_Bangs'):
+    if name == 'SR_Eyes':                                             # 虹彩・瞳は目の骨、光は半分だけ付いていく。まぶた・白目・角膜は頭
+        g = np.asarray(m.attrs['gaze'])
+        o = rigid(p, 'Head')
+        o.scale(1 - g)
+        o.add('Eye.L', g * (p[:, 0] > 0)), o.add('Eye.R', g * (p[:, 0] <= 0))
+        return o
+    if name in ('SR_Teeth', 'SR_Hair_Base', 'SR_Hair_Bangs'):
         return rigid(p, 'Head')
     if name == 'SR_Hair_Strands':
         return side_hair(p)
@@ -274,7 +301,7 @@ def weights(m):
         out.append((i, legs(p[i], w)))
         for sd, x in (('.L', 1), ('.R', -1)):
             i = np.nonzero((part == 2) & (p[:, 0] * x > 0))[0]
-            out.append((i, hand(p[i], sd, x)))
+            out.append((i, hand(p[i], sd, x, np.asarray(m.attrs['digit'])[i])))
         return merge(n, out)
     if name in ('SR_Shorts', 'SR_CompressionShorts', 'SR_Socks'):
         return legs(p, spine(p, head=False))
@@ -296,19 +323,32 @@ def weights(m):
 
 
 def jacket(m, p):
-    """上着。本体もファスナーも裏地も、同じ式で決める（近い点から借りると、ひねったときにふちが波打つ）。"""
+    """上着。本体もファスナーも裏地も、同じ式で決める（近い点から借りると、ひねったときにふちが波打つ）。
+
+    腕の割合は、肩の上の側では関節からの位置、わきの下では袖ぐりの線からの距離で決め、その間を高さでつなぐ。
+    """
     info = m._info
     n = len(p)
-    AR = .34                                                          # 袖ぐりの線での、腕の割合
+    LOW = .45                                                         # わきの下の袖ぐりの線での、腕の割合
     f = {0: np.zeros(n), 1: np.zeros(n)}
     is_sl = np.zeros(n, bool)
     for mir in (0, 1):
         is_sl[info['sleeve'][mir][0]:info['sleeve'][mir][1]] = True
+
+    def torso(q, ring):
+        t = ramp(q[:, 2], 1.128, 1.205)
+        return t * arm_top(q) + (1 - t) * LOW * (1 - ramp(seg_dist(q, ring), -.012, .062))
     for mir, side in ((0, 1), (1, -1)):
         a, b, N = info['sleeve'][mir]
-        f[mir] = np.where(~is_sl & (p[:, 0] * side > .04), AR * (1 - ramp(seg_dist(p, p[info['ring'][mir]]), -.012, .058)), 0)
+        s_ = np.array([side, 1, 1.0])
+        ring = p[info['ring'][mir]] * s_
+        f[mir] = np.where(~is_sl & (p[:, 0] * side > .02), torso(p * s_, ring), 0)
+        # 袖: 袖ぐりの線の割合から始めて、上の側はすぐ、わきの下は 6 cm ほどで腕だけにする
         r = np.minimum(np.arange(b - a) // N, len(info['sq']) - 2)
-        f[mir][a:b] = AR + (1 - AR) * ramp(np.asarray(info['sq'])[r + 1], -.6, 3.4)
+        k = np.arange(b - a) % N
+        base = torso(ring[:N], ring)[k]
+        low = 1 - ramp(ring[:N, 2], 1.128, 1.205)[k]
+        f[mir][a:b] = base + (1 - base) * ramp(np.asarray(info['sq'])[r + 1], -.3, 1.0 + 1.4 * low)
     o = spine(p, head=False)
     # すその前は、補助の骨で押し上げる
     z, x, y = p[:, 2], p[:, 0], p[:, 1]
@@ -365,28 +405,33 @@ def _elbow(sd):
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 
 
-def raise_arms(deg_l, deg_r=None, share=.25):
-    """腕を真下からの角度 deg まで横へ上げる（A ポーズの上腕は約 23 度）。"""
+ARM_REST = float(np.degrees(np.arctan2(ELB[0] - SHO[0], SHO[2] - ELB[2])))      # A ポーズの上腕の、真下からの角度（約 27 度）
+
+
+def raise_arms(deg_l, deg_r=None, share=.33):
+    """腕を真下からの角度 deg まで横へ上げる。実際の肩と同じく、上腕 2 に対して鎖骨が 1 の割合で一緒に上がる。"""
     o = []
     for sd, s, d in (('.L', -1, deg_l), ('.R', 1, deg_l if deg_r is None else deg_r)):
-        d = d - 23.3
+        d = d - ARM_REST
         o += [('Shoulder' + sd, Y, s * d * share), ('UpperArm' + sd, Y, s * d * (1 - share))]
     return o
 
 
 def fist(sd, a=70):
+    """指を曲げる。a は付け根・第二・第一関節の曲げの目安（まっすぐな手から測るので、始めの曲がりの分を引く）。"""
     x = 1 if sd == '.L' else -1
     o = []
-    for k in ('Index', 'Middle', 'Ring', 'Little'):
-        j = L.hand_map(np.array(_FINGERS[k])) * (x, 1, 1)
-        u = unit(j[3] - j[0])
-        palm = unit(np.array([-x * .80, 0, -.60]))                   # 手のひらの側
-        ax = unit(np.cross(u, palm))
+    palm = -HM.N * (x, 1, 1)
+    base = HM.T * (x, 1, 1)
+    for k in HM.NAMES:
+        j = _FINGERS[k] * (x, 1, 1)
+        d = [base] + list(unit(np.diff(j, axis=0)))
+        ax = unit(np.cross(base, palm))
         for i, s in enumerate(_SEG):
-            o.append((f'{k}{s}{sd}', ax, a * (.95, 1.15, .75)[i]))
-    j = L.hand_map(np.array(_FINGERS['Thumb'])) * (x, 1, 1)
-    u = unit(j[3] - j[0])
-    ax = unit(np.cross(u, unit(np.array([-x * .3, .9, -.2]))))
+            now = np.degrees(np.arccos(np.clip(d[i] @ d[i + 1], -1, 1)))
+            o.append((f'{k}{s}{sd}', ax, max(a * (.95, 1.20, .80)[i] - now, 0)))
+    j = _FINGERS['Thumb'] * (x, 1, 1)
+    ax = unit(np.cross(unit(j[3] - j[0]), -unit(HM.THUMB_D * (x, 1, 1))))
     for i, s in enumerate(_SEG):
         o.append((f'Thumb{s}{sd}', ax, a * (.30, .45, .60)[i]))
     return o
@@ -409,11 +454,17 @@ POSES = {
     '7_leg_forward': [('UpperLeg.L', X, -92), ('LowerLeg.L', X, 88), ('Foot.L', X, 10)],
     '8_toe_point': [('Foot.L', X, 42), ('Toes.L', X, 0), ('Foot.R', X, 34), ('Toes.R', X, -34)],
     '9_twist': [('Spine', Z, 14), ('Chest', Z, 14), ('UpperChest', Z, 12), ('Head', Z, 10), ('Hips', Z, -8)],
+    'look_side': [('Eye.L', Z, 7), ('Eye.R', Z, 7)],
+    'look_other': [('Eye.L', Z, -7), ('Eye.R', Z, -7)],
+    'look_up': [('Eye.L', X, -5), ('Eye.R', X, -5)],
+    'look_down': [('Eye.L', X, 6), ('Eye.R', X, 6)],
     'run': [('Hips', X, 6), ('Spine', X, 5), ('Chest', Z, 12), ('UpperChest', Z, 8), ('Head', X, -8), ('Head', Z, -14)]
            + [('UpperLeg.L', X, -68), ('LowerLeg.L', X, 82), ('Foot.L', X, -8), ('UpperLeg.R', X, 28), ('LowerLeg.R', X, 42), ('Foot.R', X, 34), ('Toes.R', X, -22)]
            + [('UpperArm.L', X, 46), ('LowerArm.L', tuple(_elbow('.L')), 88), ('UpperArm.R', X, -34), ('LowerArm.R', tuple(_elbow('.R')), 92)] + fist('.L', 55) + fist('.R', 55)
            + [(f'Ponytail{i}', X, 12 - 2 * i) for i in range(1, 6)],
 }
+POSES['arms_front'] = [('Shoulder.L', Z, -8), ('UpperArm.L', X, 62), ('UpperArm.R', X, -34)]
+POSES['arms_up'] = raise_arms(150) + [('LowerArm.L', Y, 8), ('LowerArm.R', Y, -8)]
 GROUND = ('5_hip_bend', '6_deep_knee', '8_toe_point', 'run')          # 足が地面に着く高さまで下げるポーズ
 
 

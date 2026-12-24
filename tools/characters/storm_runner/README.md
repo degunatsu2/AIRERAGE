@@ -7,7 +7,7 @@
 |---|---|
 | `srkit.py` | 共通の道具（曲線・網・立ち絵の画素と座標の変換） |
 | `head.py`・`eyes.py`・`hair.py` | 顔・首・表情 ／ 目・まつげ・眉・口の中 ／ 髪 |
-| `jacket.py`・`bottoms.py`・`limbs.py`・`shoes.py` | 上着と T シャツ ／ ショーツと靴下 ／ 脚と手 ／ 靴 |
+| `jacket.py`・`bottoms.py`・`limbs.py`・`handmesh.py`・`shoes.py` | 上着と T シャツ ／ ショーツと靴下 ／ 脚と手の置き方 ／ 手の網 ／ 靴 |
 | `rig.py` | 骨・重み・確認の姿勢・表情の組み合わせ |
 | `canvas.py`・`bake.py` | 絵を描く道具・網の UV から画素ごとの位置を求める道具 |
 | `paint_face.py`・`paint_hair.py`・`paint_clothes.py` | 絵を描く（`textures/` へ。Git には入れない） |
@@ -16,7 +16,8 @@
 | `export.py` | `.blend` と FBX を書き出す |
 | `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
 | `read_ref.py` → `tones.npz` | 立ち絵と動画から、影の段の領域だけを読む（1 回だけ使った） |
-| `ear_cc0.npz`・`hand_cc0.npz` | 耳と手の元の網（Blender Studio「Human Base Meshes」、CC0） |
+| `ear_cc0.npz` | 耳の元の網（Blender Studio「Human Base Meshes」、CC0） |
+| `hand_cc0.npz` | 前の版の手の元の網（同じ配布元）。今は使っていない |
 
 ## 作り直す手順
 
@@ -34,10 +35,10 @@ Unity では、メニューの「Airerage > STORM RUNNER のモデルのプレ�
 
 ```bash
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --follow --shots t0 t45 t90 t135 t180 t225 t270 t315 h45 h135 h180
-blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --shots ref face face34 faceside up34 up150 hips hipsback hand palm shoe shoeside shoeback
-blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --poses 1_A 2_arms_horizontal --shots p0       # 3〜7・9 は p45、8 と run は p90
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --shots ref face face34 faceside up34 up150 hips hipsback hand palm shoe shoein shoeside shoeback refshoe
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --poses 1_A 2_arms_horizontal arms_up --shots p0       # 3〜7・9 は p45、8 と run は p90
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --faces all --shots expr
-python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unityの撮影のフォルダ      # 後ろの 2 つは省ける
+python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unityの撮影のフォルダ 前の版を撮ったフォルダ      # 後ろの 3 つは省ける
 ```
 
 `--follow` は、光をカメラと一緒に回す（ターンテーブル動画と同じ条件）。`SR_FAST=1` を付けて絵を描くと、粗いが速い。
@@ -45,6 +46,8 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
 ## 直すときの手がかり
 
 - **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。表情は `CLOSE_TOP`・`JOY` など。
+- **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
+- **靴**: 帯と当て布の線は、立ち絵の画素（`shoes.py` の表）と、横の絵の座標（`paint_clothes.py` の `SV`）で決めている。靴下は `keep_inside` で革の内側に収める。
 - **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
 - **影の出る境目**: `scene.py` の `EDGE`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。
 - **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。

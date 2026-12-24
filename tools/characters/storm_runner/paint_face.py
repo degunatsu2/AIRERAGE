@@ -51,8 +51,16 @@ def skin():
     px_ = griddata(P0[keep], np.stack([gx[::st, ::st].ravel(), gy[::st, ::st].ravel()], 1)[keep], (xx, yy), method='linear', fill_value=-1e4)
     px_ = cv2.resize(px_.astype(np.float32), (u1 - u0, v1 - v0), interpolation=cv2.INTER_LINEAR)
     m = cv2.remap(hm, (px_[..., 0] - X0) * k, (px_[..., 1] - Y0) * k, cv2.INTER_LINEAR, borderValue=0).astype(np.float32) / 255
+    # 目より下のほほとこめかみには落とさない（横から見たとき、切れはしが帯になって見える）。頬より外は、生え際まで続ける
+    ah = np.abs(px_[..., 0] - H.FACE_PX)
+    lim = np.interp(ah, [0, 25, 33, 60, 84], [400, 400, 240, 234, 226])
+    m = np.where(ah < 84, m, 0) * np.clip((lim - px_[..., 1]) * 3 + .5, 0, 1)
     full = np.zeros((w, w), np.float32)
     full[v0:v1, u0:u1] = m
+    for s_ in (1, -1):
+        e = fuv([(H.FACE_PX + s_ * a_, b_) for a_, b_ in ((80, 100), (80, 160), (80, 226.5), (84, 226))])
+        far = .5 + s_ * .36
+        full = np.maximum(full, c.poly([tuple(q_) for q_ in e] + [(far, e[-1][1] + .02), (far, e[0][1])]))
     c.put(full, 'E99C8D', .92)
     # 頬の赤み
     for uv in both([(55.5, 283)]):

@@ -2,6 +2,7 @@
 import numpy as np
 from srkit import *
 import limbs as L
+import shoes as SH
 
 N = 52              # 腰まわりの列（左右で半分ずつ）
 CR = 4              # 股の下をつなぐ辺の数
@@ -202,6 +203,7 @@ def socks():
             p[:, 1] = np.where(p[:, 1] < .035, p[:, 1] - .022 * t * np.clip((.035 - p[:, 1]) / .03, 0, 1), p[:, 1] + .010 * t * np.clip((p[:, 1] - .035) / .03, 0, 1))
         rows.append(p)
     P = np.array(rows)
+    P[P[..., 2] < .125] = SH.keep_inside(P[P[..., 2] < .125])
     R = len(P)
     v = np.r_[.99, .985, .975, .97 - .95 * (zs[0] - zs) / (zs[0] - zs[-1])]
     uv = np.stack([np.stack([.01 + .98 * np.linspace(0, 1, 25), np.full(25, a)], 1) for a in v])

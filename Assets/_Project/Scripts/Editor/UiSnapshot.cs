@@ -931,6 +931,13 @@ namespace Airerage.Editor
                 ("Spine Front-Back", 0.25f), ("Left Upper Leg Front-Back", -0.7f), ("Right Upper Leg Front-Back", -0.7f), ("Left Lower Leg Stretch", -0.7f),
                 ("Right Lower Leg Stretch", -0.7f), ("Left Arm Down-Up", -0.4f), ("Right Arm Down-Up", -0.4f),
             }),
+            ("ArmsUp", new[]
+            {
+                ("Left Arm Down-Up", 0.95f), ("Right Arm Down-Up", 0.95f), ("Left Shoulder Down-Up", 0.7f), ("Right Shoulder Down-Up", 0.7f),
+                ("Left Forearm Stretch", 0.75f), ("Right Forearm Stretch", 0.75f),
+            }),
+            // 視線（目の骨）。凹んだ虹彩だけが動き、まぶたと角膜は動かない。
+            ("Look", new[] { ("Left Eye In-Out", 0.9f), ("Right Eye In-Out", -0.9f) }),
         };
 
         /// <summary>STORM RUNNER のモデル（docs/26）のプレハブを作り直し、昼と夜のステージの光の中で撮る（4 方向・顔・人の筋肉の値で付けた姿勢・試合の距離）。</summary>
@@ -970,6 +977,8 @@ namespace Airerage.Editor
                     Shot("Side", Vector3.right, 0.84f, 4f, tall);
                     Shot("Back", Vector3.forward, 0.84f, 4f, tall);
                     Shot("Face", Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
+                    Shot("FaceQuarter", quarter, 1.42f, 1.1f, new Vector2Int(900, 900));
+                    Shot("FaceSide", Vector3.right, 1.42f, 1.1f, new Vector2Int(900, 900));
                     // 一度描いた皮は同じフレームの中では作り直されないので、表情は新しく置いて付ける。
                     Object.DestroyImmediate(model);
                     model = Place();
@@ -1009,7 +1018,14 @@ namespace Airerage.Editor
                         handler.Dispose();
                         model.GetComponent<HelperBoneFollow>().Apply();
                         model.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, 180f, 0f));
-                        Shot(name, quarter, 0.84f, 4f, tall);
+                        if (name == "Look")
+                        {
+                            Shot(name, Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
+                        }
+                        else
+                        {
+                            Shot(name, quarter, name == "ArmsUp" ? 1f : 0.84f, 4f, tall);
+                        }
                         Shot(name + "Side", Vector3.right, 0.84f, 4f, tall);
                         Object.DestroyImmediate(model);
                     }

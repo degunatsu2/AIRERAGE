@@ -15,46 +15,91 @@ def at_uv(region, u, v):
     return np.stack([x0 + (x1 - x0) * np.asarray(u, float), 1 - (y0 + (y1 - y0) * np.asarray(v, float))], -1)
 
 
+# 目は 4 つの層を、まぶたの奥へ重ねる（近年の 3D モデルの作り。docs/26 の 4 章）:
+#   手前から 角膜（透明で、光沢だけが見える。手前へふくらむ） → ハイライト → ひとみと虹彩（奥へ凹んだ皿） → 白目（真ん中へ向かってくぼむ椀）
+# 虹彩が凹んでいるので、横から見るとひとみが見る人の側へ寄って見え（視差）、角膜に載ったハイライトとの間にも奥行きが出る。
 IRIS_C, IRIS_R = (50.8, 250.6), (15.4, 18.6)
-RECESS = .0046
+EYE_C, EYE_R = (54.0, 252.4), (24.5, 20.0)      # 目の開いた所の中心と、奥へ下げ始める大きさ
+RIM = .0036                                     # まぶたのふちの奥での、白目の深さ
+BOWL = .0034                                    # 白目の椀の深さ
+DISH = .0052                                    # 虹彩の皿の深さ（ふちから中心まで）
+
+
+def _el(h, py, c, r):
+    return np.hypot((np.asarray(h, float) - c[0]) / r[0], (np.asarray(py, float) - c[1]) / r[1])
+
+
+def _base(h, py):
+    """顔の面から、白目の椀の深さだけ下げた面。"""
+    p = H.face_px(h, py)
+    e = _el(h, py, EYE_C, EYE_R)
+    p[..., 1] += RIM + BOWL * (1 - smoothstep(.30, 1.0, e)) + .016 * np.maximum(e - 1, 0)
+    return p
 
 
 def eye_plane(h, py):
-    """白目の面。顔の面から奥へ下げ、虹彩の所はさらに少しくぼませる。"""
+    """白目の面。虹彩の後ろは、虹彩の皿よりさらに深い。"""
+    p = _base(h, py)
+    r = _el(h, py, IRIS_C, IRIS_R)
+    p[..., 1] += (DISH + .0018) * np.clip(1.0 - r, 0, 1) ** .8
+    return p
+
+
+def iris_plane(h, py):
+    """虹彩の面。ふちは白目に付き、中心へ向かって凹む。"""
+    p = _base(h, py)
+    r = _el(h, py, IRIS_C, IRIS_R)
+    p[..., 1] += DISH * np.clip(1 - r, 0, 1) ** .85 - .0005
+    return p
+
+
+def cornea_plane(h, py):
+    """角膜の面。ふちはまぶたのすぐ奥、真ん中は手前へふくらむ。"""
     p = H.face_px(h, py)
-    r = np.hypot((np.asarray(h) - IRIS_C[0]) / IRIS_R[0], (np.asarray(py) - IRIS_C[1]) / IRIS_R[1])
-    out = np.hypot((np.asarray(h) - 54.0) / 24.5, (np.asarray(py) - 252.4) / 20.0)
-    p[..., 1] += RECESS + .0014 * (1 - smoothstep(.35, 1.10, r)) + .016 * np.maximum(out - 1, 0)
+    e = _el(h, py, EYE_C, EYE_R)
+    p[..., 1] += .0030 - .0021 * np.maximum(1 - e ** 2, 0) + .012 * np.maximum(e - 1, 0)
     return p
 
 
 def sclera():
     m = Mesh('sclera', 'M_SR_Eyes')
-    h, py = np.linspace(26, 82, 15), np.linspace(227, 277, 11)
+    h, py = np.linspace(26, 82, 23), np.r_[214, 220.5, np.linspace(227, 277, 19), 283.5, 290]
     hh, pp = np.meshgrid(h, py)
-    uv = at_uv('sclera', (hh - 26) / 56, (pp - 227) / 50)
+    uv = at_uv('sclera', (hh - 26) / 56, np.clip((pp - 227) / 50, 0, 1))
     m.grid(eye_plane(hh, pp), uv, flip=False)
+    # 虹彩の後ろのくぼみも一緒に動かす（動かさないと、視線を振ったときに虹彩が白目に埋まる）。ふちは動かさない
+    m.attrs['gaze'] = (1 - smoothstep(1.05, 1.60, _el(hh, pp, IRIS_C, IRIS_R))).ravel()
     return m
 
 
-def disc(center, radius, n=32, rings=4, dish=0.0, lift=0.0, region='iris', squash=None, side=1):
-    """目の面の上の円い板。dish は中心のくぼみ、lift は手前への浮き。side=-1 で本人の右目（絵の向きは同じ）。"""
+def cornea():
+    """透明な角膜。材質 M_SR_Cornea（光沢だけを足す）。"""
+    m = Mesh('cornea', 'M_SR_Cornea')
+    h, py = np.linspace(27, 81, 13), np.linspace(229, 275, 11)
+    hh, pp = np.meshgrid(h, py)
+    m.grid(cornea_plane(hh, pp), np.stack([(hh - 27) / 54, 1 - (pp - 229) / 46], -1), flip=False)
+    return m
+
+
+def disc(center, radius, n=32, rings=4, plane=None, lift=0.0, region='iris', squash=None, side=1, gaze=0.0):
+    """目の層の上の円い板。plane は載せる面、lift は手前への浮き。side=-1 で本人の右目（絵の向きは同じ）。"""
     m = Mesh('disc', 'M_SR_Eyes')
-    c0 = eye_plane(IRIS_C[0], IRIS_C[1])
-    k = 1 / PX_PER_M * (CAM_DIST + c0[1]) / CAM_DIST
+    plane = plane or iris_plane
     t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+
+    def pt(dx, dy):
+        hpx, ppx = center[0] + dx * radius[0], center[1] + dy * radius[1]
+        p = plane(hpx, ppx)
+        p[..., 1] -= lift
+        return p, at_uv(region, .5 + dx / 2 * side, .5 + dy / 2)
     vs, uvs = [], []
     for r in np.linspace(0, 1, rings + 1)[1:]:
         dx, dy = np.cos(t) * r, -np.sin(t) * r
         if squash:
             dx, dy = squash(dx, dy)
-        hpx, ppx = center[0] + dx * radius[0], center[1] + dy * radius[1]
-        x = c0[0] + (hpx - IRIS_C[0]) * k
-        z = c0[2] - (ppx - IRIS_C[1]) * k
-        y = eye_plane(hpx, ppx)[:, 1] - .0007 - lift
-        vs.append(np.stack([x, y, z], 1))
-        uu = .5 + dx / 2 * side
-        uvs.append(at_uv(region, uu, .5 + dy / 2))
+        p, u = pt(dx, dy)
+        vs.append(p)
+        uvs.append(u)
     v = np.vstack(vs)
     uv = np.vstack(uvs)
     f = []
@@ -63,12 +108,17 @@ def disc(center, radius, n=32, rings=4, dish=0.0, lift=0.0, region='iris', squas
         for j in range(n):
             j2 = (j + 1) % n
             f.append([r * n + j, (r + 1) * n + j, (r + 1) * n + j2, r * n + j2])
-    nf, extra, extra_uv = cap_quads(v[:n], uv[:n], np.array([0, dish * .25, 0]))
+    q = np.column_stack([np.cos(t) / rings, -np.sin(t) / rings])
+    if squash:
+        q = np.column_stack(squash(q[:, 0], q[:, 1]))
+    nf, extra, _ = cap_quads(np.column_stack([q, np.zeros(n)]), uv[:n])
     base = len(v)
-    f += [[i if i < n else i - n + base for i in q] for q in nf]
-    v = np.vstack([v, extra]) if len(extra) else v
-    uv = np.vstack([uv, extra_uv]) if len(extra) else uv
+    f += [[i if i < n else i - n + base for i in k] for k in nf]
+    if len(extra):
+        p, u = pt(extra[:, 0], extra[:, 1])
+        v, uv = np.vstack([v, p]), np.vstack([uv, u])
     m.add(v, f, uv)
+    m.attrs['gaze'] = np.full(len(v), gaze)
     return m
 
 
@@ -231,13 +281,17 @@ def brow(dy=0.0, tilt=0.0, arch=0.0):
 
 # ---------- 口 ----------
 
+MOUTH_Y = -.0912                                # 前歯の表の奥行き（唇のすぐ奥）
+
+
 def teeth(lower=False, open_=0.0):
-    """歯の帯。絵のとおり 1 本ずつは分けない。"""
+    """歯の帯。絵のとおり 1 本ずつは分けない。唇の面のすぐ奥を同じ曲がりでたどり、斜めから見ても口の端まで白く見える。"""
     m = Mesh('teeth', 'M_SR_Eyes')
     n = 17
-    t = np.linspace(-1.42, 1.42, n)
-    a, b = (.0208, .0130) if not lower else (.0207, .0129)
-    x, y = a * np.sin(t), -.0950 + b * (1 - np.cos(t)) + (.0005 if lower else 0)
+    h = np.linspace(-26, 26, n)
+    q = H.face_px(np.abs(h), np.full(n, 319.0))
+    x, y = q[:, 0] * np.sign(h), q[:, 1] + .0032 + .0040 * smoothstep(18, 27, np.abs(h)) + (.0005 if lower else 0)
+    t = h / 26 * np.pi / 2
     zt, zb = (1.3745, 1.3580) if not lower else (1.3594, 1.3496)
     zb = zb + .0016 * np.abs(np.sin(t)) ** 2
     zt = np.full(n, zt)
@@ -256,20 +310,20 @@ def tongue():
     u, w = np.meshgrid(np.linspace(-1, 1, c), np.linspace(0, 1, r))
     wid = .0125 * (1 - .55 * w ** 3)
     x = u * wid
-    y = -.061 - .027 * w
+    y = MOUTH_Y + .034 - .027 * w
     z = 1.3480 + .0052 * np.sqrt(np.maximum(1 - (u * .96) ** 2, 0)) - .0050 * w ** 2 + .0010 * np.abs(u) ** 2
     m.grid(np.stack([x, y, z], -1)[::-1], at_uv('tongue', (u + 1) / 2, w)[::-1], flip=False)
     return m
 
 
 def eye_parts(side):
-    """片目の部品（本人の左の形で作り、右は左右を写す。虹彩の絵の向きは両目で同じ）。"""
-    iris = disc(IRIS_C, IRIS_R, 32, 4, dish=.0022, side=side)
-    pupil = disc((50.2 - .6 * side, 251.0), (4.0, 8.2), 16, 2, dish=.0018, lift=.0004, region='pupil', side=side, squash=lambda a, b: capsule(a, b))
-    # 光は絵の左上（本人の右目は目尻の側、左目は目頭の側）
-    hi = disc((IRIS_C[0] - 6.6 * side, 240.0), (3.3, 3.4), 16, 1, lift=.0011, region='light', side=side)
-    hi2 = disc((50.2 - .6 * side - .4 * side, 246.0), (1.7, 1.8), 8, 1, lift=.0013, region='light2', side=side)
-    return [iris, pupil, hi, hi2]
+    """片目の部品（本人の左の形で作り、右は左右を写す。虹彩の絵の向きは両目で同じ）。gaze は目の骨に付いていく割合。"""
+    iris = disc(IRIS_C, IRIS_R, 40, 7, side=side, gaze=1.0)
+    pupil = disc((50.2 - .6 * side, 251.0), (4.0, 8.2), 20, 3, lift=.0004, region='pupil', side=side, squash=capsule, gaze=1.0)
+    # 光は絵の左上（本人の右目は目尻の側、左目は目頭の側）。角膜のすぐ下に浮かべ、視線には半分だけ付いていく
+    hi = disc((IRIS_C[0] - 6.6 * side, 240.0), (3.3, 3.4), 20, 2, cornea_plane, -.0006, 'light', side=side, gaze=.45)
+    hi2 = disc((50.2 - .6 * side - .4 * side, 246.0), (1.7, 1.8), 12, 1, cornea_plane, -.0006, 'light2', side=side, gaze=.45)
+    return [iris, pupil, hi, hi2, cornea()]
 
 
 def capsule(dx, dy):

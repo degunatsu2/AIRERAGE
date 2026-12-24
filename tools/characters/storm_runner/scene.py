@@ -6,7 +6,7 @@ import numpy as np
 from srkit import *
 
 COL = {}
-FLAT = dict(M_SR_Face='FFD6BA', M_SR_Skin='FFD6BA', M_SR_Eyes='F4F6FA', M_SR_Hair='4A3A36', M_SR_Jacket='14D8C6', M_SR_Shirt='F6F7FB', M_SR_Shorts='22305A',
+FLAT = dict(M_SR_Face='FFD6BA', M_SR_Skin='FFD6BA', M_SR_Eyes='F4F6FA', M_SR_Cornea='FFFFFF', M_SR_Hair='4A3A36', M_SR_Jacket='14D8C6', M_SR_Shirt='F6F7FB', M_SR_Shorts='22305A',
             M_SR_Compression='23262E', M_SR_Socks='F7F8FC', M_SR_Shoes='BDEB12', M_SR_Outline='1A1518')
 SHADE = dict(M_SR_Face='E9A08C', M_SR_Skin='E9A08C', M_SR_Eyes='C9CDE4', M_SR_Hair='241C26', M_SR_Jacket='0591A0', M_SR_Shirt='C5C9E6', M_SR_Shorts='121A38',
              M_SR_Compression='101218', M_SR_Socks='C6CAE6', M_SR_Shoes='66B40C')
@@ -108,6 +108,9 @@ def material(name, tex_dir=None):
         m.use_backface_culling_shadow = True
         m.surface_render_method = 'DITHERED'
         return m
+    if name == 'M_SR_Cornea':
+        cornea(m, out)
+        return m
     g = N.new('ShaderNodeGroup')
     g.node_tree = toon_group()
     L.new(g.outputs[0], out.inputs[0])
@@ -144,7 +147,41 @@ def material(name, tex_dir=None):
     return m
 
 
-def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M_SR_Eyes',)):
+def cornea(m, out):
+    """角膜: 透明で、かすめて見たときの白い映り込みと、光の照り返しだけを足す（Airerage/CharacterCornea と同じ式）。"""
+    N, L = m.node_tree.nodes, m.node_tree.links
+    gl = N.new('ShaderNodeBsdfAnisotropic')
+    gl.inputs['Roughness'].default_value = .22
+    rgb, bw = N.new('ShaderNodeShaderToRGB'), N.new('ShaderNodeSeparateColor')
+    L.new(gl.outputs[0], rgb.inputs[0])
+    L.new(rgb.outputs['Color'], bw.inputs[0])
+    lw = N.new('ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = .5
+
+    def op(o, a, b):
+        k = N.new('ShaderNodeMath')
+        k.operation = o
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                k.inputs[i].default_value = v
+            else:
+                L.new(v, k.inputs[i])
+        return k.outputs[0]
+    rim = op('MULTIPLY', op('POWER', lw.outputs['Facing'], 3.0), .30)
+    spec = op('MULTIPLY', op('MINIMUM', bw.outputs[0], 1.0), .35)
+    fac = op('MINIMUM', op('ADD', rim, spec), .6)
+    tr, em, mx = N.new('ShaderNodeBsdfTransparent'), N.new('ShaderNodeEmission'), N.new('ShaderNodeMixShader')
+    em.inputs['Color'].default_value = (.86, .95, 1, 1)
+    L.new(fac, mx.inputs[0])
+    L.new(tr.outputs[0], mx.inputs[1])
+    L.new(em.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], out.inputs[0])
+    m.surface_render_method = 'BLENDED'
+    m.use_backface_culling = True
+    m.diffuse_color = (.9, .97, 1, .15)
+
+
+def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M_SR_Eyes', 'M_SR_Cornea')):
     me = bpy.data.meshes.new(m.name)
     me.from_pydata(np.asarray(m.v).tolist(), [], m.f)
     for n in m.mats:
@@ -157,7 +194,10 @@ def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M
         print('VALIDATE', m.name, '直した面がある')
     me.update()
     if m.n is not None:
-        nn = np.asarray(m.n, float)
+        nn = np.asarray(m.n, float)                     # 長さ 0 の所は、面から計算した法線のまま
+        z = np.linalg.norm(nn, axis=1) < .5
+        if z.any():
+            nn = np.where(z[:, None], m.normals(), nn)
         me.normals_split_custom_set_from_vertices(nn.tolist())
     o = bpy.data.objects.new(m.name, me)
     col.objects.link(o)
@@ -183,6 +223,8 @@ def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M
             g.add(np.nonzero(np.abs(np.round(w, 3) - q) < 1e-6)[0].tolist(), float(q), 'REPLACE')
     if m.name in ('SR_Hair_Bangs', 'SR_Hair_Strands', 'SR_Eyes'):       # 顔に落ちる影は絵に描いてある
         o.visible_shadow = False
+    if m.name == 'SR_Body':                                             # 丸めた法線と面の向きの差で、影の境目がざらつくのを防ぐ
+        o.shadow_terminator_normal_offset, o.shadow_terminator_geometry_offset = .012, .5
     if outline:
         add_outline(o, outline)
     return o

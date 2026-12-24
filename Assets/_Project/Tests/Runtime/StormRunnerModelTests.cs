@@ -43,6 +43,11 @@ namespace Airerage.Runtime.Tests
             foreach (Material material in renderers.SelectMany(r => r.sharedMaterials))
             {
                 Assert.That(material.name, Does.StartWith("M_SR_"));
+                if (material.name == "M_SR_Cornea")
+                {
+                    Assert.That(material.shader.name, Is.EqualTo("Airerage/CharacterCornea"));
+                    continue;
+                }
                 Assert.That(material.shader.name, Is.EqualTo("Airerage/CharacterToon"));
                 Assert.That(material.GetTexture("_BaseMap"), Is.Not.Null, material.name);
                 Assert.That(material.GetTexture("_ShadeMap"), Is.Not.Null, material.name);
@@ -91,6 +96,34 @@ namespace Airerage.Runtime.Tests
                 "Blink_L", "Blink_R", "EyeJoy_L", "EyeJoy_R", "EyeWide_L", "EyeWide_R", "BrowUp", "BrowAngry", "BrowSad", "MouthClose", "Mouth_A", "Mouth_I",
                 "Mouth_U", "Mouth_E", "Mouth_O",
             }));
+        }
+
+        [Test]
+        public void Shoulders_AreJustBelowTheShoulderLineOfTheJacket()
+        {
+            // 腕の付け根が低いと、腕を上げたときに肩から離れて見える（ユーザーの指摘、2026-12-24）。
+            var animator = _model.GetComponent<Animator>();
+            foreach (HumanBodyBones bone in new[] { HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm })
+            {
+                Vector3 joint = animator.GetBoneTransform(bone).position;
+                Assert.That(joint.y, Is.InRange(1.20f, 1.25f), bone.ToString());
+                Assert.That(Mathf.Abs(joint.x), Is.InRange(0.11f, 0.14f), bone.ToString());
+            }
+        }
+
+        [Test]
+        public void Eyes_HaveBonesOfTheirOwnAndAGlossyLayer()
+        {
+            var animator = _model.GetComponent<Animator>();
+            SkinnedMeshRenderer eyes = _model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "SR_Eyes");
+            foreach (HumanBodyBones bone in new[] { HumanBodyBones.LeftEye, HumanBodyBones.RightEye })
+            {
+                Transform eye = animator.GetBoneTransform(bone);
+                Assert.That(eye, Is.Not.Null, bone.ToString());
+                Assert.That(eye.name, Does.StartWith("Eye."), "横髪などの別の骨が目に割り当てられていない");
+                Assert.That(eyes.bones, Does.Contain(eye), "虹彩が目の骨に付いていく");
+            }
+            Assert.That(eyes.sharedMaterials.Select(m => m.name), Is.EquivalentTo(new[] { "M_SR_Eyes", "M_SR_Cornea" }));
         }
 
         [Test]
