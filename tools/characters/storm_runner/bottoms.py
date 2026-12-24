@@ -31,10 +31,11 @@ def pelvis(z, phi, grow=0.0, n=2.35):
     return np.stack([w * c * r, ym - np.where(s > 0, ym - yf, yb - ym) * s * r, np.broadcast_to(z, np.shape(c))], -1)
 
 
-def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr, blend=1.6):
+def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr, blend=1.6, share=False, N=N):
     """腰の輪が股で 2 つに分かれて脚の筒になる形。
 
     zs: 腰の行（上から）、z_cr: 股の高さ、legfun(t, phi) -> 脚の筒（t = 0 が股のすぐ下、1 がすそ）。
+    share: 左右の脚で同じ絵を（鏡に映して）使う。脚 1 本に絵の幅の全部を使えるので、縫い目まで細かく描ける。
     """
     m = Mesh(name, mat)
     # 0 列目が前の真ん中。わきを細かく
@@ -42,6 +43,7 @@ def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr, blend=1.6):
     ph = np.r_[half, (3 * np.pi - half[::-1])[1:-1]]
     P = np.array([pelvis(z, ph, grow) for z in zs])
     u0, v0, u1, v1 = uvr
+    GAP = .012                                                      # 腰と脚の絵の島の間（つながった絵にすると、継ぎ目に線がにじむ）
     vrow = lambda k, n: v1 + (v0 - v1) * k / n
     R = len(zs)
     T = R + leg_rows
@@ -89,13 +91,17 @@ def trousers(name, mat, zs, z_cr, leg_rows, legfun, grow, uvr, blend=1.6):
             idx = [len(m.v) + i for i in range(K)]
             m.v.extend(q.tolist())
             uu = np.linspace(0, 1, K + 1)
-            ua = u0 + (u1 - u0) * ((uu * .5) if side == 0 else (.5 + uu * .5))
-            va, vb = vrow(R - 1 + r - 1, T), vrow(R - 1 + r, T)
+            ua = u0 + (u1 - u0) * ((uu * .492) if side == 0 else (.508 + uu * .492))
+            ub = ua[1:]
+            if share:
+                k_ = np.arange(K) if side == 0 else (H - 1 - np.arange(K)) % K
+                ua, ub = (u0 + (u1 - u0) * (k_ + e_) / K for e_ in ((0, 1) if side == 0 else (1, 0)))
+            va, vb = (v0 + (vrow(R - 1, T) - GAP - v0) * (1 - k_ / leg_rows) for k_ in (r - 1, r))
             for i in range(K):
                 j = (i + 1) % K
                 f = [prev[i], idx[i], idx[j], prev[j]]
                 m.f.append(f)
-                m.uv.append([(ua[i], va), (ua[i], vb), (ua[i + 1], vb), (ua[i + 1], va)])
+                m.uv.append([(ua[i], va), (ua[i], vb), (ub[i], vb), (ub[i], va)])
                 m.m.append(0)
             prev = idx
         rings[side] = prev
@@ -131,13 +137,22 @@ def hem(m, ring, drops, uvv, flip):
         prev = idx
 
 
+CP_HEM = .6870          # 黒いコンプレッションショーツのすその高さ
+CP_GROW = .0014         # 肌からの浮き。薄い伸びる布なので、厚みはほとんど見せない
+
+
 def compression():
+    """薄い伸びる布のショーツ。肌にぴったり沿わせ、すそは 1 mm に満たない厚みで肌に着ける。"""
     def lf(t, a, zt):
-        z = zt + (.6870 - zt) * t
-        return L.leg_point(z, a, .0036, False)
-    m = trousers('SR_CompressionShorts', 'M_SR_Compression', np.linspace(.870, .802, 5), .786, 8, lf, -.0070, (.01, .01, .99, .99), 2.6)
+        z = zt + (CP_HEM - zt) * t
+        hide = smoothstep(.738, .756, z) * smoothstep(.35, -.25, np.cos(a))              # ショーツの股の布から出ないように、見えない所は細く
+        return L.leg_point(z, a, CP_GROW - .0065 * hide, False)
+    m = trousers('SR_CompressionShorts', 'M_SR_Compression', np.linspace(.870, .802, 5), .786, 11, lf, -.0070, (.01, .01, .99, .99), 2.6, share=True)
+    line = np.ones(len(m.v))
     for r in m._rings.values():
-        hem(m, r, [(.0016, -.0012), (.0040, .0010), (.0060, .0060)], (.5, .005), m._flip)
+        line[r] = .45                                                    # すその輪郭線は細く（太いと布が厚く見える）
+        hem(m, r, [(.0006, -.0002), (.0016, .0012), (.0036, .0060)], (.5, .005), m._flip)
+    m.attrs['outline'] = np.r_[line, np.full(len(m.v) - len(line), .30)]
     return m
 
 
@@ -168,7 +183,7 @@ def shorts():
         # すその波（前は股から外へ流れる引きつれ）
         y = y - np.where(s > 0, 1, -1) * .0022 * t * np.cos(3.2 * a + .6) * np.abs(s)
         return np.stack([x, y, np.broadcast_to(z, x.shape)], -1)
-    m = trousers('SR_Shorts', 'M_SR_Shorts', np.array([.905, .888, .872, .857, .842, .828, .815, .803, .793]), .7640, 6, lf, .0125, (.01, .06, .99, .99))
+    m = trousers('SR_Shorts', 'M_SR_Shorts', np.array([.905, .888, .872, .857, .842, .828, .815, .803, .793]), .7640, 7, lf, .0125, (.01, .06, .99, .99), N=76)
     # 引きつれとしわ
     v = np.asarray(m.v)
     n = m.normals()

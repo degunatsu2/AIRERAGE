@@ -350,8 +350,11 @@ def jacket():
         if (n[:, 1] > 0).mean() > .5:
             n = -n
         prev = e
+        thin = info.setdefault('thin', [])
+        thin += e               # ファスナーの帯に隠れる所。輪郭線の殻が帯の横からのぞくので、線をなくす
         for a, b in ((-.0006, .0024), (.0040, .0044), (.0200, .0050)):
             idx = [len(m.v) + i for i in range(len(e))]
+            thin += idx
             m.v.extend((p + d * a - n * b).tolist())
             for i in range(len(e) - 1):
                 quad([prev[i], prev[i + 1], idx[i + 1], idx[i]], [(.6490, .40)] * 4, mir)
@@ -360,12 +363,13 @@ def jacket():
         o0 = R - 7
         ee, pp = e[o0:R + K], p[o0:R + K]
         tt = np.linspace(0, 1, len(ee))
-        w = pchip([.93, .960, 1.05, 1.17, 1.206, 1.250], [.0010, .0015, .0040, .0090, .0140, .0205], pp[:, 2])
+        w = pchip([.93, .960, 1.05, 1.17, 1.206, 1.250], [.0010, .0015, .0040, .0088, .0118, .0146], pp[:, 2])          # 上の端は、襟の内側の布のふちに続く幅
         ins = np.array([1.0 if mir else -1.0, 0, 0])
         row0 = [len(m.v) + i for i in range(len(ee))]
         m.v.extend((pp - n[o0:R + K] * .0016 - ins * -.0008).tolist())
         rowm = [len(m.v) + i for i in range(len(ee))]
         m.v.extend((pp - n[o0:R + K] * .0022 + ins * (w * .55)[:, None]).tolist())
+        thin += row0 + rowm
         row1 = [len(m.v) + i for i in range(len(ee))]
         m.v.extend((pp - n[o0:R + K] * .0010 + ins * w[:, None] + np.array([0, .0050, 0])).tolist())
         row2 = [len(m.v) + i for i in range(len(ee))]
@@ -419,7 +423,7 @@ def zipper(j):
 def shirt():
     """白い T シャツ。見えるのは前の開きの中だけなので、袖ぐりは作らず、肩まわりは上着の下で首へすぼめる。"""
     m = Mesh('SR_Shirt', 'M_SR_Shirt')
-    N = 32
+    N = 48
     ph = np.linspace(0, 2 * np.pi, N, endpoint=False) - np.pi / 2         # 0 列目が後ろ
     sp = np.clip(np.sin(ph), 0, 1)
     sn = np.clip(-np.sin(ph), 0, 1)
@@ -462,12 +466,15 @@ def shirt():
     if np.dot(m.normals()[i], np.asarray(m.v)[i] * [1, 1, 0]) < 0:
         m.f = [f[::-1] for f in m.f]
         m.uv = [u[::-1] for u in m.uv]
-    m.attrs['outline'] = np.ones(len(m.v))
+    # 襟ぐりは首の肌に触れているので、線の殻が肌に埋まって途切れる。輪郭線は使わず、ふちの濃い線を絵に描く（paint_clothes.shirt）
+    m.attrs['outline'] = np.where(np.repeat(np.arange(R), len(m.v) // R) >= k - 1, 0.0, 1.0)
     return m
 
 
 def jacket_parts():
     j = jacket()
+    j.attrs['outline'] = np.ones(len(j.v))
+    j.attrs['outline'][j._info['thin']] = 0
     z = zipper(j)
     j.join(z)
     # わきの前は、腕を前で組むと縮んで重なる。裏返った面でも法線は手前を向くので、

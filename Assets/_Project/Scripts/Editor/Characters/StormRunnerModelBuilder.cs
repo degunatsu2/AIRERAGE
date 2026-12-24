@@ -42,6 +42,9 @@ namespace Airerage.Editor.Characters
         private static readonly Vector3 EyeMin = new Vector3(0f, -7f, -6f);
         private static readonly Vector3 EyeMax = new Vector3(0f, 7f, 5f);
 
+        // 骨の位置が同じとみなす差（m）。
+        private const float SamePosition = 1e-5f;
+
         [MenuItem("Airerage/STORM RUNNER のモデルのプレハブを作り直す")]
         private static void BuildFromMenu()
         {
@@ -57,7 +60,7 @@ namespace Airerage.Editor.Characters
             {
                 throw new InvalidOperationException($"STORM RUNNER のモデル {ModelPath} が読み込めない（Git LFS を取り込んだか確かめる）");
             }
-            AssignEyeBones(importer);
+            ConfigureAvatar(importer);
             Dictionary<AssetImporter.SourceAssetIdentifier, Object> map = importer.GetExternalObjectMap();
             bool changed = false;
             foreach (KeyValuePair<string, Material> entry in materials)
@@ -110,13 +113,14 @@ namespace Airerage.Editor.Characters
         }
 
         /// <summary>
-        /// 人の目に、目の骨を割り当てる。取り込みの設定には前に自動で決めた割り当てが残るので、骨を足しただけでは変わらない
-        /// （目の骨がなかった版では、横髪の骨が目に割り当てられていた）。違っていたら、割り当てを空にして自動で決め直させる。
+        /// 人の骨の割り当てを、今の FBX に合わせる。取り込みの設定には、前の版で決めた割り当てと、骨の元の位置が残る
+        /// （残ったままだと、目に横髪の骨が割り当てられたり、姿勢を付けたときに、動かした骨だけが前の位置へ戻ったりする）。
+        /// 今の骨と違っていたら、割り当てを空にして自動で決め直させる。
         /// </summary>
-        private static void AssignEyeBones(ModelImporter importer)
+        private static void ConfigureAvatar(ModelImporter importer)
         {
             bool Assigned() => EyeBones.All(eye => importer.humanDescription.human.Any(h => h.humanName == eye.Human && h.boneName == eye.Bone));
-            if (!Assigned())
+            if (!Assigned() || MovedBones(importer.humanDescription).Any())
             {
                 HumanDescription empty = importer.humanDescription;
                 empty.human = Array.Empty<HumanBone>();
@@ -128,10 +132,16 @@ namespace Airerage.Editor.Characters
                 {
                     throw new InvalidOperationException("STORM RUNNER の目の骨が、人の目に割り当てられない");
                 }
+                string moved = string.Join(", ", MovedBones(importer.humanDescription));
+                if (moved.Length > 0)
+                {
+                    throw new InvalidOperationException($"STORM RUNNER の骨の元の位置が、取り込みの設定と FBX で違う: {moved}");
+                }
             }
             HumanDescription description = importer.humanDescription;
-            HumanBone[] human = description.human;
-            bool changed = false;
+            // あごの骨はない（口は形で動かす）。自動の割り当ては、近くの横髪の骨をあごにしてしまうので外す。
+            HumanBone[] human = description.human.Where(h => h.humanName != "Jaw").ToArray();
+            bool changed = human.Length != description.human.Length;
             for (int i = 0; i < human.Length; i++)
             {
                 HumanLimit limit = human[i].limit;
@@ -147,6 +157,14 @@ namespace Airerage.Editor.Characters
                 importer.humanDescription = description;
                 importer.SaveAndReimport();
             }
+        }
+
+        // 取り込みの設定にある元の位置と、FBX の位置が違う骨。
+        private static IEnumerable<string> MovedBones(HumanDescription description)
+        {
+            Dictionary<string, Vector3> model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath).GetComponentsInChildren<Transform>()
+                .ToDictionary(t => t.name, t => t.localPosition);
+            return description.skeleton.Skip(1).Where(b => !model.TryGetValue(b.name, out Vector3 at) || Vector3.Distance(at, b.position) > SamePosition).Select(b => b.name);
         }
 
         private static Dictionary<string, Material> Materials()

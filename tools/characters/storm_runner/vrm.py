@@ -16,6 +16,7 @@ import numpy as np
 from mathutils import Vector
 
 import rig
+import eyes as E
 import scene as S
 from build import LINE
 
@@ -210,7 +211,7 @@ def humanoid(v):
     eye = Vector(rig.EYE)
     a = v.look_at
     a.type = 'bone'
-    a.offset_from_head_bone = (0, eye.z - head.z, -(eye.y - .055 - head.y))
+    a.offset_from_head_bone = (0, eye.z - head.z, -(E.iris_plane(*E.IRIS_C)[1] - head.y))
     for k, d in GAZE.items():
         r = getattr(a, 'range_map_' + k)
         r.input_max_value, r.output_scale = 90, d

@@ -169,8 +169,8 @@ def cornea(m, out):
             else:
                 L.new(v, k.inputs[i])
         return k.outputs[0]
-    rim = op('MULTIPLY', op('POWER', lw.outputs['Facing'], 3.0), .30)
-    spec = op('MULTIPLY', op('MINIMUM', bw.outputs[0], 1.0), .35)
+    rim = op('MULTIPLY', op('POWER', lw.outputs['Facing'], 3.0), .12)
+    spec = op('MULTIPLY', op('MINIMUM', bw.outputs[0], 1.0), .10)
     fac = op('MINIMUM', op('ADD', rim, spec), .6)
     tr, em, mx = N.new('ShaderNodeBsdfTransparent'), N.new('ShaderNodeEmission'), N.new('ShaderNodeMixShader')
     em.inputs['Color'].default_value = (.86, .95, 1, 1)

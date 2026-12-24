@@ -101,68 +101,115 @@ def reg(name):
     return lambda u, v: E.at_uv(name, u, v)
 
 
+def _region(c, name):
+    """区画の画素の範囲と、区画の中を -1〜1（右・下が正）とした座標。"""
+    x0, y0, x1, y1 = E.ATLAS[name]
+    i0, i1, j0, j1 = (int(round(k * c.w)) for k in (y0, y1, x0, x1))
+    y, x = np.mgrid[i0:i1, j0:j1].astype(np.float32) + .5
+    return (slice(i0, i1), slice(j0, j1)), (x / c.w - x0) / (x1 - x0) * 2 - 1, (y / c.w - y0) / (y1 - y0) * 2 - 1
+
+
+def _st(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _ramp(v, stops):
+    """値 v を、(位置, 色) の列で色にする。"""
+    p = np.array([q[0] for q in stops], np.float32)
+    k = np.array([rgb(q[1]) for q in stops])
+    return np.stack([np.interp(v, p, k[:, i]) for i in range(3)], -1).astype(np.float32)
+
+
 def iris(c):
-    f = reg('iris')
-    cx, cy, rx, ry = 585.2, 252.6, 15.4, 19.4
-    P = lambda pts: np.array([f(.5 + (x - cx) / rx / 2, .5 + (y - cy) / ry / 2) for x, y in pts])
-    x0, y0, x1, y1 = E.ATLAS['iris']
-    ex, ey = (x1 - x0) / 2, (y1 - y0) / 2
-    mid = P([(cx, cy)])[0]
-    whole = c.ellipse(mid, (ex, ey))
-    c.put(c.poly([(x0 - .01, 1 - y0 + .01), (x1 + .005, 1 - y0 + .01), (x1 + .005, 1 - y1 - .005), (x0 - .01, 1 - y1 - .005)]), '06303F')
-    c.put(whole, '071428')
-    inner = c.ellipse(mid, (ex * .905, ey * .93))
-    c.grad(inner, '0A3F7C', '14204E', P([(571, 250)])[0], P([(600, 250)])[0])
-    # 上の青紫の明るい所
-    v = c.poly(P([(581.2, 239.5), (584.5, 236.6), (589.5, 237.2), (594.5, 240.6), (597.4, 245.4), (596.4, 249.0), (591.6, 248.2), (587.6, 244.2), (583.4, 243.6)]), True)
-    c.grad(np.minimum(v, inner), '5566B4', '2C3A84', P([(585, 237)])[0], P([(595, 249)])[0], .95)
-    # 水色の部分（下半分。上のふちは波打つ）
-    low = c.poly(P([(572.4, 258.0), (573.6, 254.2), (576.4, 251.6), (580.0, 249.8), (584.0, 247.4), (588.4, 248.4), (592.0, 250.2), (595.2, 252.6),
-                    (597.6, 256.4), (598.0, 261.0), (595.6, 266.0), (591.0, 269.6), (585.4, 270.6), (579.4, 269.2), (575.0, 265.0), (572.8, 261.4)]), True)
-    c.grad(np.minimum(low, inner), '0E97AE', '16E0DC', P([(585, 249)])[0], P([(585, 263)])[0])
-    c.put(np.minimum(c.blur(c.ellipse(P([(596.0, 262.5)])[0], (ex * .20, ey * .22)), 14), inner), '1286CC', .8)
-    c.put(np.minimum(c.blur(c.ellipse(P([(574.6, 255.6)])[0], (ex * .10, ey * .16)), 9), inner), '2F9BCB', .8)
-    # 下の明るい反射
-    c.put(np.minimum(c.blur(c.ellipse(P([(585.6, 264.6)])[0], (ex * .42, ey * .22)), 9), inner), '46F2CC', .95)
-    c.put(np.minimum(c.blur(c.ellipse(P([(586.0, 265.2)])[0], (ex * .29, ey * .150)), 3), inner), 'CBE9B2')
-    # 下のふちの濃い線
-    c.put(np.minimum(c.line(P([(575.4, 265.4), (579.8, 269.4), (585.4, 271.2), (591.2, 270.0), (596.2, 265.6)]), [10, 20, 26, 20, 10], True, (.2, .2)), whole), '053446')
-    # 両下の白い切れ込み（ふちの光）
-    for q in ([(568.6, 261.0), (572.4, 261.0), (575.6, 259.2), (577.2, 259.4), (576.6, 262.6), (574.8, 264.2), (576.8, 266.6), (579.6, 268.8), (578.4, 271.0), (572.0, 268.0)],
-              [(603.0, 258.0), (598.6, 258.8), (596.2, 257.6), (594.8, 259.8), (595.2, 262.0), (597.6, 262.2), (596.8, 264.6), (595.0, 267.6), (599.0, 268.4), (604.0, 262.0)]):
-        c.put(c.poly(P(q)), 'F7FAFF')
+    """虹彩。立ち絵の配色（上は紺、下は水色、いちばん下に黄緑の照り返し）のまま、作りを整える:
+    濃いふち、中心から外へ伸びる細い筋、ひとみ、上まぶたの影、下の三日月の照り返し。"""
+    box, x, y = _region(c, 'iris')
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    ell = lambda cx, cy, rx, ry, deg=0: np.hypot(((x - cx) * np.cos(np.radians(deg)) + (y - cy) * np.sin(np.radians(deg))) / rx,
+                                                 (-(x - cx) * np.sin(np.radians(deg)) + (y - cy) * np.cos(np.radians(deg))) / ry)
+    a = _ramp(y, [(-1, '151C55'), (-.50, '20408F'), (-.16, '1C68B4'), (.10, '129FC4'), (.40, '14CBCF'), (.72, '35E3CE'), (1, '2CCFC8')])
+
+    def mix(m, col, k=1.0):
+        nonlocal a
+        q = np.clip(m * k, 0, 1)[..., None]
+        a = a * (1 - q) + (rgb(col) if isinstance(col, str) else col) * q
+    # 中心から外へ伸びる筋（太い筋と細い筋。長さもばらつかせる）
+    rnd = np.random.default_rng(6)
+    n1 = sum(rnd.uniform(.5, 1) * np.cos(k * th + rnd.uniform(0, 6.28)) for k in (13, 17, 22, 29))
+    n2 = sum(rnd.uniform(.5, 1) * np.cos(k * th + rnd.uniform(0, 6.28)) for k in (41, 53, 67, 79))
+    n1, n2 = n1 / 2.2, n2 / 2.2
+    env = _st(.30, .52, r) * (1 - _st(.84, .94, r))
+    low = _st(-.35, .35, y)
+    mix(_st(.15, .9, n1) * env * (.25 + .75 * low), '9BF5EA', .34)
+    mix(_st(.2, 1.0, -n1) * env, '0A4E94', .34)
+    mix(_st(.45, .95, n2) * env * (1 - _st(.62 + .12 * n1, .80 + .12 * n1, r)) * (.3 + .7 * low), 'D2FFF4', .42)
+    mix(_st(.55, 1.0, -n2) * env, '083F78', .30)
+    # 上まぶたの影（下のふちは、まぶたと平行な弧）
+    sh = 1 - _st(-.055, .035, y - (-.02 + .20 * x * x))
+    mix(sh, '172062', .52)
+    # 影の中の、青紫の照り返し
+    mix(1 - _st(.55, 1.05, ell(.30, -.52, .46, .24, 26)), '6E7FDC', .62)
+    mix(1 - _st(.55, 1.05, ell(-.52, -.18, .16, .34, 14)), '3F7FD0', .40)
+    # 下の三日月の照り返しと、黄緑
+    cres = np.exp(-((ell(0, -.10, 1.0, 1.0) - .86) / .13) ** 2) * _st(.10, .62, y)
+    mix(cres, '8CFADC', .85)
+    mix(1 - _st(.45, 1.05, ell(.02, .66, .40, .17)), 'DDF6A6', .92)
+    # ひとみ（縦長の楕円。下に、奥の明るさが少しだけ透ける）
+    p = ell(0, .01, .235, .335)
+    mix(np.exp(-((p - 1.12) / .16) ** 2) * low, '7DF0E6', .50)
+    mix(1 - _st(.93, 1.05, p), _ramp(y, [(-.34, '060B22'), (.02, '0A1838'), (.34, '123A66')]))
+    mix(1 - _st(.30, 1.0, ell(0, .17, .10, .13)), '2FA0B8', .60)
+    # 濃いふち（上は太く紺、下は細く青緑）
+    w = .13 - .055 * _st(-.2, .9, y)
+    mix(_st(1 - w * 1.45, 1 - w * .62, r), _ramp(y, [(-1, '080D2C'), (0, '0A2350'), (1, '0C5C74')]))
+    # 小さな光の粒
+    for q in ((.47, .27, .042), (.36, .47, .026), (-.50, .40, .032)):
+        mix(1 - _st(.7, 1.1, ell(q[0], q[1], q[2], q[2] * .85)), 'F2FFFA', .85)
+    c.a[box] = a
 
 
 def eyes():
     c = Canvas(2048, 'FFFFFF')
     c.a[:] = rgb('F9FAFF')
     iris(c)
-    # 白目: 上まぶたの影
-    f = reg('sclera')
-    P = lambda pts: np.array([f((h - 26) / 56, (py - 227) / 50) for h, py in pts])
-    sh = c.poly(P([(24, 224), (84, 224), (84, 254), (77.5, 253.5), (74.0, 250.0), (69.0, 245.4), (63.5, 242.6), (56, 241.0), (46, 241.0), (38, 244.0), (33.5, 249.5), (30.0, 254.0), (24, 254)]))
-    x0, y0, x1, y1 = E.ATLAS['sclera']
-    box = c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)])
-    c.put(np.minimum(sh, box), 'CDCEDF')
-    # ひとみ: 濃いふちの中に明るい縦の光
-    x0, y0, x1, y1 = E.ATLAS['pupil']
-    f = reg('pupil')
-    c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '04162C')
-    cap = c.poly([f(u, v) for u, v in ((.38, .26), (.44, .17), (.56, .17), (.63, .25), (.66, .50), (.69, .72), (.62, .81), (.50, .83), (.37, .81), (.30, .72), (.33, .50))], True)
-    c.grad(cap, 'FFFFFF', 'B9DAD8', f(.5, .15), f(.5, .9))
+    # 白目: 上まぶたの影（まつげに近いほど濃い）、目頭の赤み
+    box, u, v = _region(c, 'sclera')
+    h, py = 26 + (u + 1) / 2 * 56, 227 + (v + 1) / 2 * 50
+    lid = np.interp(h, *np.array(spline(H.EYE_TOP, 80)).T)                                        # 上まぶたのふちの高さ
+    d = py - lid
+    edge = 5.4 + 2.2 * _st(56, 74, h) + 1.6 * _st(44, 34, h)
+    q = (1 - _st(edge - .7, edge + .7, d))[..., None]
+    a = np.empty(h.shape + (3,), np.float32)
+    a[:] = rgb('FBFCFF')
+    a = a * (1 - q) + _ramp(d, [(0, 'A9B0D4'), (4.5, 'C3C9E4'), (8, 'CED3EA')]) * q
+    q = (_st(37.0, 31.0, h) * .55)[..., None]
+    a = a * (1 - q) + rgb('F2B9B0') * q
+    c.a[box] = a
     for r in ('light', 'light2'):
         x0, y0, x1, y1 = E.ATLAS[r]
         c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'FFFFFF')
-    # まつげ
-    x0, y0, x1, y1 = E.ATLAS['lash']
-    f = reg('lash')
-    b = c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)])
-    c.put(b, '03465A')
-    c.grad(b * c.ramp(f(.42, .5), f(.0, .5)), '1E1A1E', '1E1A1E', f(0, 0), f(1, 0), 1.0)
-    c.grad(b * c.ramp(f(.5, .55), f(.5, 1.0)), '0A1420', '0A1420', f(0, 0), f(1, 0), .75)
-    x0, y0, x1, y1 = E.ATLAS['lash_low']
+    # まつげ: まぶたのふちは黒に近く、上へ行くほど立ち絵の青緑。毛の流れの細い筋と、真ん中の淡いつや
+    box, u, v = _region(c, 'lash')
+    u, v = (u + 1) / 2, (v + 1) / 2
+    a = _ramp(v, [(0, '0E6A7C'), (.30, '0A5468'), (.62, '073A4C'), (.86, '071E2E'), (1, '06141F')])
+    rnd = np.random.default_rng(3)
+    s_ = u + .030 * (1 - v)                                                                         # 筋は、上へ行くほど目尻へ流れる
+    n_ = sum(rnd.uniform(.5, 1) * np.cos(6.283 * k * s_ + rnd.uniform(0, 6.28)) for k in (23, 31, 43, 57)) / 2.2
+    q = (_st(.25, .95, n_) * _st(.95, .35, v) * .34)[..., None]
+    a = a * (1 - q) + rgb('2B97A4') * q
+    q = (_st(.3, 1.0, -n_) * .30)[..., None]
+    a = a * (1 - q) + rgb('04202E') * q
+    q = (np.exp(-((v - .34) / .16) ** 2) * _st(.18, .42, u) * _st(.80, .58, u) * .34)[..., None]
+    a = a * (1 - q) + rgb('3FB2B8') * q
+    q = (np.maximum(_st(.22, .0, u), _st(.80, 1.0, u) * .7))[..., None]                              # 目頭と、はねの先は濃く
+    c.a[box] = a * (1 - q) + rgb('081722') * q
+    # 下まぶたの線（目尻は濃い茶、目の真ん中へ向けて明るく）
     f = reg('lash_low')
-    c.grad(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '3A1D1B', '84453C', f(0, .5), f(1, .5))
+    x0, y0, x1, y1 = E.ATLAS['lash_low']
+    c.grad(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '3A1D1B', '9A574B', f(0, .5), f(1, .5))
+    x0, y0, x1, y1 = E.ATLAS['lid']
+    c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'D98F80')
     x0, y0, x1, y1 = E.ATLAS['brow']
     c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '2C2320')
     # 歯: 真っ白に、上のふちの影と、口の端の短い線だけ
@@ -181,6 +228,12 @@ def eyes():
     f = reg('tongue')
     c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'E98480')
     c.put(c.line([f(.5, .05), f(.5, .7)], 10, False, (.3, .1)), 'D86F70', .6)
+    # 区画のふちの色を外へ広げる（縮小したときに、まわりの下地の色が細い部品のふちに灰色でにじまないように）
+    k = int(.0045 * c.w)
+    for x0, y0, x1, y1 in E.ATLAS.values():
+        i0, i1, j0, j1 = (int(round(q * c.w)) for q in (y0, y1, x0, x1))
+        a = c.a[i0 + 2:i1 - 2, j0 + 2:j1 - 2]
+        c.a[i0 - k:i1 + k, j0 - k:j1 + k] = np.pad(a, ((k + 2, k + 2), (k + 2, k + 2), (0, 0)), mode='edge')
     return c
 
 
@@ -194,7 +247,7 @@ def cornea():
     in_ = s(1.0, .955, r)
     top = s(.94, .84, r) * s(.66, .82, np.hypot(x * .96, y - .10)) * s(-.05, -.55, y) * .20
     low = s(.93, .80, r) * s(.62, .84, np.hypot(x, y + .10)) * s(.25, .70, y) * .13
-    film = .035 + .05 * s(.70, 1.0, r)
+    film = .012 + .035 * s(.70, 1.0, r)
     a = np.clip(np.maximum(np.maximum(top, low), film) * in_, 0, 1)
     c = np.dstack([np.full((n, n), 232), np.full((n, n), 246), np.full((n, n), 255), a * 255]).round().astype(np.uint8)
     Image.fromarray(c, 'RGBA').save(OUT + '/VRM_SR_Cornea.png')

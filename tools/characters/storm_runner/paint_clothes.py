@@ -113,7 +113,7 @@ def despeckle(a, small):
     return a
 
 
-T = {k: despeckle(v, 26 if k.startswith('front') else 14) for k, v in np.load(os.path.join(HERE, 'tones.npz')).items()}
+T = {k: despeckle(v, 70 if k.startswith('front') else 34) for k, v in np.load(os.path.join(HERE, 'tones.npz')).items()}
 
 
 # ---------------------------------------------------------------- 上着
@@ -141,17 +141,17 @@ def jacket(out, size):
     # すその線より下は読まない（すその線は左が高い）
     hx = q[..., 0] - OFF
     hy = np.minimum(q[..., 1], np.where((p[..., 2] < .90) & ~sleeve, 876 + np.clip(hx - 460, 0, 170) * .150, 1e4))
-    ft = tone_lookup(T['front_jacket'], hx, hy, (1, 2, 3, 4))
+    ft = tone_lookup(T['front_jacket'], hx, hy, (1, 2, 3, 4), s=1.9)
     # 後ろ: 動画のこまの位置へ（すその高さの違いを合わせる）
     vz = pchip([.80, .843, .9045, .95, 1.10, 1.40], [.880, .882, .909, .955, 1.10, 1.40], p[..., 2])
     k = CAM_DIST / (CAM_DIST - p[..., 1])
     bpx = np.where(sleeve, -np.abs(p[..., 0]), p[..., 0])      # 左袖の後ろは髪に隠れているので、右袖を写す
     bx, by = 405.5 - bpx * 747.6 * k * .985, 487 - (vz - 1) * 747.6 * k
-    bt = tone_lookup(T['back_jacket'], bx, by, (1, 2, 3, 4), s=1.2)
+    bt = tone_lookup(T['back_jacket'], bx, by, (1, 2, 3, 4), s=2.0)
     t = np.where(front[..., None], ft, bt)
     # 袖の外側: 横から見たコマの陰影
     sx = 410 + (p[..., 1] + .034) * 747.6
-    st_ = tone_lookup(T['side_sleeve'], np.clip(sx, 402, 500), (1.6519 - p[..., 2]) * 747.6, (1, 2, 3, 4), s=1.2)
+    st_ = tone_lookup(T['side_sleeve'], np.clip(sx, 402, 500), (1.6519 - p[..., 2]) * 747.6, (1, 2, 3, 4), s=2.0)
     sd = sleeve & ((ang < .085) | (ang > .885)) & (p[..., 2] < 1.17) & (p[..., 2] > .885)
     t = np.where(sd[..., None], st_, t)
     # わきの下: 立ち絵にも動画にも写っていない（腕に隠れる）ので、手で描く
@@ -300,12 +300,13 @@ def shirt(out, size):
     s.put(r(A.polys([[(600, 672), (612, 700), (632, 726), (642, 740), (618, 726), (604, 706)]])), 'C3CAE7', 'A9B1D6')
     # ラグランの縫い目
     rg = [[(585, 433), (574, 444), (562, 456), (548, 472)], [(589, 436), (577, 448), (564, 460.5), (550, 476)]]
-    s.put(r(A.lines(rg + mirror(rg), .9)), '8E9AC6', '707CAB', alpha=.9)
+    s.put(r(A.lines(rg + mirror(rg), .75)), '9AA5CC', '7C88B4', alpha=.75)
     # 紺のリブ
     ed = .832
     s.put(np.clip(.5 + (v - ed) * size, 0, 1), '213358', '141F3C')
     s.put(np.clip(.5 + (v - ed) * size, 0, 1) * smoothstep(.0, .5, -n[..., 2]) * .8, '172548', '0F1830')
     s.put(band(np.abs(v - ed), -1, .0035, size), '0E1730', '0A1022', alpha=.9)
+    s.put(np.clip(.5 + (v - .930) * size, 0, 1), '0A1022', '070B18')                          # 襟ぐりの内側のふち（輪郭線の代わり）
     s.save(out, 'Shirt')
 
 
@@ -320,9 +321,9 @@ def shorts(out, size):
     front = n[..., 1] < 0
     q = to_px(p)
     fx = 622 + (q[..., 0] - 634) * .965
-    ft = tone_lookup(T['front_shorts'], fx, q[..., 1], (1, 2))
+    ft = tone_lookup(T['front_shorts'], fx, q[..., 1], (1, 2), s=2.0)
     k = CAM_DIST / (CAM_DIST - p[..., 1])
-    bt = tone_lookup(T['back_shorts'], 407 - p[..., 0] * 747.6 * k * .87, 487 - (p[..., 2] + .017 - 1) * 747.6 * k, (1, 2), s=1.2)
+    bt = tone_lookup(T['back_shorts'], 407 - p[..., 0] * 747.6 * k * .87, 487 - (p[..., 2] + .017 - 1) * 747.6 * k, (1, 2), s=2.0)
     t = np.where(front[..., None], ft, bt)
     dens = size / 1.05
     ring = {k_: V[list(r) + [r[0]]] for k_, r in m._rings.items()}
@@ -347,26 +348,44 @@ def shorts(out, size):
 
 
 def compression(out, size):
+    """薄い伸びる布。太ももの前の真ん中に縦のやわらかいつや、すその折り返しは 2 本針の縫い目、わきに平らな縫い目。"""
     import bottoms as B
     m = B.compression()
-    b = Bake(m, size, up=2)
-    p, n = b.p, b.n
-    q = to_px(p)
-    X = 634 + np.abs(q[..., 0] - 634)                          # 左右で同じ絵
-    Y = q[..., 1]
-    s = Sheet(size, '1B1D22', '101116')
-    A = Art(600, 940, 860, 1110, 6)
-    sh = [[(664, 1078), (666, 1062), (676, 1044), (700, 1030), (742, 1018), (778, 1015), (794, 1024), (800, 1060), (800, 1075), (760, 1081), (712, 1082)]]
-    fr = n[..., 1] < 0
-    s.put(A.read(A.polys(sh, smooth=False), X, Y) * fr, '33363D', '1C1E24')
-    s.put(A.read(A.polys([[(735, 1030), (741, 1031), (739, 1052), (736, 1074), (733, 1052)]]), X, Y) * fr, '6A6E77', '3A3D46')
-    # 後ろの照り
-    s.put(A.read(A.polys([[(690, 1050), (720, 1040), (770, 1040), (790, 1052), (788, 1072), (700, 1074)]]), X, Y) * (~fr), '2B2D34', '181A20')
-    s.put(A.read(A.polys([[(735, 1044), (740, 1044), (738, 1070)]]), X, Y) * (~fr), '53565F', '33363E')
-    dens = size / 1.0
-    V = np.asarray(m.v)
-    d = np.minimum(*[poly_dist(p, V[list(r) + [r[0]]]) for r in m._rings.values()])
-    s.put(band(np.abs(d - .0080), -1, .0006, dens), '50535C', '33363E', alpha=.9)
+    left = [np.asarray(m.v)[f][:, 0].mean() > 0 for f in m.f]
+    b = Bake(m, size, faces=lambda i: left[i], up=2)                       # 左右で同じ絵なので、左脚の側だけを写す
+    p = b.p
+    z = p[..., 2]
+    y, x = np.mgrid[0:size, 0:size].astype(np.float32)
+    ph = np.degrees(np.arctan2(-(p[..., 1] + .012) / .092, (np.abs(p[..., 0]) - .0790) / .074))          # 0 = 外、90 = 前、180 = 内、-90 = 後ろ
+    dh = z - B.CP_HEM
+    g = lambda c, w: np.exp(-(((ph - c + 180) % 360 - 180) / w) ** 2)
+    s = Sheet(size, '1C1F27', '12141B')
+    # つや: 広くやわらかい面と、その中の細い光。すその近くと、上のショーツの影の中では弱い
+    hem_up = B.shorts_hem_z(np.radians(ph))
+    cast = smoothstep(-.016, .002, z - hem_up)                             # 上のショーツが落とす影
+    fall = (1 - .85 * cast) * (.55 + .45 * smoothstep(.0, .030, dh))
+    s.put((g(84, 36) + .8 * g(-88, 34)) * fall, '363B48', '1E212B', alpha=.80)
+    s.put((g(80, 13) + .7 * g(-84, 13)) * fall, '555D6E', '2C303D', alpha=.60)
+    s.put((g(77, 3.4) + .6 * g(-81, 3.4)) * fall * smoothstep(.004, .020, dh), '7C8698', '3B4150', alpha=.45)
+    s.put((g(-2, 26) + g(180, 40)) * 1.0, '12141A', '0B0D12', alpha=.60)     # 脚の外と内は暗く落ちる
+    s.put(cast, '0C0E13', '08090D', alpha=.80)
+    # わきの平らな縫い目（2 本の糸と、その間のわずかに明るい帯）
+    dens = size / .47
+    r = .078
+    sx = np.radians((ph - 14 - 60 * np.clip(z - .70, 0, .1) + 180) % 360 - 180) * r
+    dash = lambda t, step, on: smoothstep(-.12, .12, np.cos(2 * np.pi * t / step) + (2 * on - 1))
+    s.put(band(np.abs(sx), -1, .0019, dens), '272B35', '181B23', alpha=.9)
+    for e in (-.0017, .0017):
+        s.put(band(np.abs(sx - e), -1, .00035, dens) * dash(z, .0026, .62), '5D6576', '333947', alpha=.85 * (1 - .6 * cast))
+    # すその折り返し: ごくわずかに暗い帯、上の縁の段、2 本針の縫い目、布の端の細い光
+    s.put(band(dh, -1, .0165, dens) * 1.0, '14161D', '0D0F14', alpha=.42)
+    s.put(band(np.abs(dh - .0165), -1, .0004, dens), '090A0E', '06070A', alpha=.85)
+    s.put(band(np.abs(dh - .0171), -1, .00035, dens) * (.35 + .65 * g(84, 50)), '4A5160', '282C37', alpha=.6)
+    along = np.radians(ph) * r
+    for e in (.0122, .0142):
+        s.put(band(np.abs(dh - e), -1, .00036, dens) * dash(along, .0029, .64), '626A7B', '363C4A', alpha=.80)
+    s.put(band(dh, -1, .0011, dens) * (.45 + .55 * np.maximum(g(84, 46), .7 * g(-88, 46))), '4E5564', '2B303C', alpha=.85)
+    s.a[1] = s.a[0] * np.array([.80, .80, .86], np.float32)              # 黒い布は、光の境目より布のつやで丸みを見せる
     s.save(out, 'Compression')
 
 
@@ -545,7 +564,7 @@ def skin(out, size):
     bk = np.exp(-((ph + np.pi / 2) / .55) ** 2) * bump(z, .505, .010) * b.ok
     s.put(np.clip(bk * 3 - 1.2, 0, 1), 'F2B09A', 'DB8F7D', alpha=.8)
     # 太ももの上（すその影）
-    s.put(b.ok * np.clip((z - .672) * 260, 0, 1), 'EDA791', 'D88A78', alpha=.9)
+    s.put(b.ok * smoothstep(.6805, .6858, z), 'F0AE97', 'DA8D7A', alpha=.85)         # 薄い布なので、すその影は細くやわらかく
     s.put(b.ok * np.clip((.226 - z) * 300, 0, 1), 'F3B59E', 'DB8F7D', alpha=.7)
 
     # 手: 広げた座標（横 a・指先への長さ l、ミリ）で描く
@@ -579,7 +598,7 @@ def skin(out, size):
     s.save(out, 'Skin')
 
 
-ALL = dict(jacket=(jacket, 2048), shirt=(shirt, 1024), shorts=(shorts, 1024), compression=(compression, 1024), socks=(socks, 512), shoes=(shoes, 2048), skin=(skin, 2048))
+ALL = dict(jacket=(jacket, 2048), shirt=(shirt, 1024), shorts=(shorts, 2048), compression=(compression, 1024), socks=(socks, 512), shoes=(shoes, 2048), skin=(skin, 2048))
 
 if __name__ == '__main__':
     out = sys.argv[1]

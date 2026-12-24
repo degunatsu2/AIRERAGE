@@ -68,6 +68,13 @@ def leg():
     if np.dot(m.normals()[5 * LEG_N], P[5, 0] - c) < 0:
         m.f = [f[::-1] for f in m.f]
         m.uv = [u[::-1] for u in m.uv]
+    # 陰影の法線は面の式から（網の粗さや、ショーツの中へすぼめた所で、影の境目が折れないように）
+    e = 1e-3
+    zz, pp = np.meshgrid(LEG_ROWS, ph, indexing='ij')
+    zc = np.minimum(zz, .672)
+    n = np.cross(leg_point(zc, pp + .02) - leg_point(zc, pp - .02), leg_point(zc + 4 * e, pp) - leg_point(zc - 4 * e, pp))
+    n = unit(n).reshape(-1, 3)
+    m.n = n * np.sign((n * m.normals()).sum(1).mean())
     m.attrs['part'] = np.full(len(m.v), 1.0)
     m.attrs['outline'] = np.ones(len(m.v))
     return m

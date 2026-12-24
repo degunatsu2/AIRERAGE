@@ -38,21 +38,15 @@ def head_parts():
 
     def lash(top, bot, drop):
         m = Mesh('lash')
-        b, t = E.lash_upper(top, drop)
-        m.join(E.strip_pts(t, b, 'lash', .0030, .0009))
-        for q in E.spikes(None, top, drop):
+        k = 1 - .9 * min(drop * 2.5, 1)                               # 閉じた目では、目尻の茶色を細く
+        for q in [E.lash_band(top, drop)] + E.spikes(top, drop) + [E.lash_lower(bot, k)] + E.spikes_low(bot, k):
             m.join(q)
-        m.join(E.lash_lower(bot, 1 - .9 * min(drop * 2.5, 1)))                    # 閉じた目では、目尻の茶色を細く
         return m
     base = lash(H.EYE_TOP, H.EYE_BOT, 0)
     shapes.update(lids)
     lk = {k: np.asarray(lash(*v).v) for k, v in shapes.items()}
     br = E.brow()
     bk = {k: np.asarray(E.brow(*v).v) for k, v in BR.items()}
-    for d in E.lash_dots():
-        base.join(d)
-    for k in lk:
-        lk[k] = np.vstack([lk[k]] + [np.asarray(d.v) for d in E.lash_dots(k == 'EyeJoy')])
     for side in (1, -1):
         tag = '_L' if side > 0 else '_R'
         for src, ks in ((base, lk), (br, bk)):
@@ -79,13 +73,18 @@ def head_parts():
     te = Mesh('SR_Teeth')
     up, lo, tg = E.teeth(), E.teeth(True), E.tongue()
     for key, show, tip, wide in (('A', .22, .44, .0112), ('E', .30, .50, .0112), ('O', .13, .40, .0074), ('U', .0, .34, .0046),
-                                 ('Joy', .25, .46, .0118), ('Sad', .0, .30, .0070), ('Surprise', .15, .36, .0084)):
+                                 ('Joy', .25, .46, .0118), ('Sad', .0, .44, .0078), ('Surprise', .15, .36, .0084)):
         top, bot = H.MOUTHS[key][:2]
         zt, zb = H.face_px(0.0, top[0][1])[2], H.face_px(0.0, bot[0][1])[2]
         k = 'Mouth_' + key
         up.keys[k] = np.asarray(up.v) + (0, 0, zt - show * (zt - zb) - E.TEETH_UP)
         lo.keys[k] = np.asarray(lo.v) + (0, .0110, zb - .0050 - E.TEETH_LOW)
         tg.keys[k] = E.tongue_shape(zb + tip * (zt - zb), wide, tip * (zt - zb) + .0040)
+    # かみ合わせる形は、できた歯の位置をそのまま形にして、閉じた口では上下に離して唇の裏へ隠す（口の端のすき間から白がのぞかないように）
+    for key in H.MOUTHS:
+        if key != 'Closed' and 'Mouth_' + key not in up.keys:
+            up.keys['Mouth_' + key], lo.keys['Mouth_' + key] = np.asarray(up.v), np.asarray(lo.v)
+    up.v, lo.v = [tuple(p) for p in np.asarray(up.v) + (0, 0, .0045)], [tuple(p) for p in np.asarray(lo.v) - (0, 0, .0045)]
     for m in (up, lo, tg):
         te.join(m)
     return dict(SR_Body=body, SR_Eyes=ey, SR_Teeth=te)
@@ -183,6 +182,14 @@ def main():
         bpy_save(a.save)
 
 
+def around(S, az, el, target, px_per_m, res):
+    """target のまわりを横へ az 度、上へ el 度まわった所から見る（el が負なら下から）。"""
+    a, e = np.radians(az), np.radians(el)
+    t = np.array(target, float)
+    p = t + CAM_DIST * np.array([np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)])
+    return S.camera(f'around_{az}_{el}', tuple(p), tuple(t), res, px_per_m, CAM_DIST), res
+
+
 SHOTS = {
     'face': lambda S: (S.camera('c_face', (0, -CAM_DIST, 1.42), (0, 0, 1.42), (900, 900), 3300, CAM_DIST), (900, 900)),
     'face34': lambda S: (S.turn_camera(38, 1.43, 3300, (900, 900)), (900, 900)),
@@ -218,6 +225,31 @@ SHOTS = {
     'lid': lambda S: (S.camera('c_ld', (.044, -CAM_DIST, 1.406), (.044, 0, 1.406), (560, 460), 26000, CAM_DIST), (560, 460)),
     'lid2': lambda S: (S.camera('c_ld2', (.044 + 2.4, -CAM_DIST + .8, .706), (.044, -.09, 1.406), (560, 460), 26000, CAM_DIST), (560, 460)),
     'low': lambda S: (S.camera('c_lw', (.062, -CAM_DIST, 1.412), (.062, 0, 1.412), (560, 460), 20000, CAM_DIST), (560, 460)),
+    'eye60': lambda S: around(S, 60, 0, (.050, -.080, 1.424), 7000, (560, 460)),
+    'eye85': lambda S: around(S, 85, 0, (.050, -.080, 1.424), 7000, (560, 460)),
+    'eyelow': lambda S: around(S, 0, -38, (.050, -.080, 1.424), 7000, (560, 460)),
+    'eyelow40': lambda S: around(S, 42, -32, (.050, -.080, 1.424), 7000, (560, 460)),
+    'eyehigh': lambda S: around(S, 30, 35, (.050, -.080, 1.424), 7000, (560, 460)),
+    'chinlow': lambda S: around(S, 0, -28, (0, -.040, 1.385), 2900, (700, 640)),
+    'chinlow40': lambda S: around(S, 40, -28, (0, -.040, 1.385), 2900, (700, 640)),
+    'chin20': lambda S: around(S, 20, 0, (0, -.040, 1.385), 2900, (700, 640)),
+    'neckline': lambda S: around(S, 0, 8, (0, -.05, 1.27), 6000, (900, 700)),
+    'neckline40': lambda S: around(S, 40, 8, (0, -.05, 1.27), 6000, (900, 700)),
+    'collar30': lambda S: around(S, 30, 0, (.045, -.05, 1.25), 7000, (900, 900)),
+    'collar-30': lambda S: around(S, -30, 0, (-.045, -.05, 1.25), 7000, (900, 900)),
+    'mouth': lambda S: around(S, 0, 0, (0, -.09, 1.367), 24000, (900, 700)),
+    'hem': lambda S: around(S, 20, 4, (.028, -.09, .738), 11000, (900, 700)),
+    'thigh': lambda S: around(S, 20, 4, (.080, -.03, .700), 4600, (900, 620)),
+    'thighside': lambda S: around(S, 80, 0, (.080, -.02, .715), 4600, (900, 620)),
+    'thighback': lambda S: around(S, 200, 4, (.080, 0, .700), 4600, (900, 620)),
+    'dorsal': lambda S: around(S, 90, 58, (.377, -.006, .806), 4300, (760, 760)),
+    'dorsal2': lambda S: around(S, 50, 40, (.377, -.006, .806), 4300, (760, 760)),
+    'dorsal3': lambda S: around(S, 130, 45, (.377, -.006, .806), 4300, (760, 760)),
+    'dorsal4': lambda S: around(S, 90, 12, (.377, -.006, .806), 4300, (760, 760)),
+    'volar': lambda S: around(S, -115, -20, (.377, -.006, .806), 4300, (760, 760)),
+    'volar2': lambda S: around(S, -40, -20, (.377, -.006, .806), 4300, (760, 760)),
+    'handfront': lambda S: around(S, 0, 0, (.377, -.006, .806), 4300, (760, 760)),
+    'handrear': lambda S: around(S, 180, 0, (.377, -.006, .806), 4300, (760, 760)),
     'lip': lambda S: (S.camera('c_li', (0, -CAM_DIST, 1.359), (0, 0, 1.359), (560, 460), 32000, CAM_DIST), (560, 460)),
     'corner': lambda S: (S.camera('c_mc', (.021, -CAM_DIST, 1.3625), (.021, 0, 1.3625), (560, 460), 32000, CAM_DIST), (560, 460)),
     'mouth': lambda S: (S.camera('c_mo', (0, -CAM_DIST, 1.358), (0, 0, 1.358), (560, 460), 8000, CAM_DIST), (560, 460)),

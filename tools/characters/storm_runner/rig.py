@@ -27,7 +27,7 @@ _SEG = ('Proximal', 'Intermediate', 'Distal')
 PONY_N = 5
 _PC = np.asarray(HR.pony_center(121))
 _PS = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_PC, axis=0), axis=1))]
-EYE = H.face_px(*E.IRIS_C) + (0, .0550, 0)          # 目の骨: 虹彩の面の 5 cm ほど奥
+EYE = E.iris_plane(*E.IRIS_C) + E.NORMAL * .0550     # 目の骨: 虹彩の面から、面に垂直に 5.5 cm 奥（視線を振っても、虹彩がまぶたの面から離れない）
 SIDE_Z = (1.4350, 1.3600, 1.2900, 1.2300)        # 横髪の揺れ骨の節
 
 

@@ -7,7 +7,7 @@ Shader "Airerage/CharacterCornea"
     Properties
     {
         _Tint ("Reflection color", Color) = (0.94, 0.98, 1, 1)
-        _Rim ("Grazing reflection", Range(0, 1)) = 0.3
+        _Rim ("Grazing reflection", Range(0, 1)) = 0.12
         _Gloss ("Light glint", Range(0, 1)) = 0.35
         _Sharpness ("Glint sharpness", Range(8, 1024)) = 420
         _Limit ("Strongest reflection", Range(0, 1)) = 0.6

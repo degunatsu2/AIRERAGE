@@ -27,7 +27,7 @@ Material:
     m_Floats:
     - _Gloss: 0.35
     - _Limit: 0.6
-    - _Rim: 0.3
+    - _Rim: 0.12
     - _Sharpness: 420
     m_Colors:
     - _Tint: {r: 0.94, g: 0.97999996, b: 1, a: 1}

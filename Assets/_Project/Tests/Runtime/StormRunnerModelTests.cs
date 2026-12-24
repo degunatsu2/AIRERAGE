@@ -144,6 +144,20 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void Avatar_KeepsEveryBoneWhereTheModelHasIt()
+        {
+            // 取り込みの設定に前の版の骨の位置が残ると、姿勢を付けたときに、その骨だけが前の位置へ戻る（目が外へずれていた。2026-12-24）。
+            var animator = _model.GetComponent<Animator>();
+            Dictionary<string, Vector3> model = _model.GetComponentsInChildren<Transform>().ToDictionary(t => t.name, t => t.localPosition);
+            foreach (SkeletonBone bone in animator.avatar.humanDescription.skeleton.Skip(1))
+            {
+                Assert.That(model.TryGetValue(bone.name, out Vector3 at), Is.True, bone.name);
+                Assert.That(Vector3.Distance(at, bone.position), Is.LessThan(1e-4f), bone.name);
+            }
+            Assert.That(animator.GetBoneTransform(HumanBodyBones.Jaw), Is.Null, "横髪の骨があごに割り当てられていない");
+        }
+
+        [Test]
         public void JacketHem_LiftsWithTheThigh()
         {
             Transform thigh = Bone("UpperLeg.L");

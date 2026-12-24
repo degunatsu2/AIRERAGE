@@ -20,7 +20,6 @@
 | `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
 | `read_ref.py` → `tones.npz` | 立ち絵と動画から、影の段の領域だけを読む（1 回だけ使った） |
 | `ear_cc0.npz` | 耳の元の網（Blender Studio「Human Base Meshes」、CC0） |
-| `hand_cc0.npz` | 前の版の手の元の網（同じ配布元）。今は使っていない |
 
 ## 作り直す手順
 
@@ -39,6 +38,7 @@ Unity では、メニューの「Airerage > STORM RUNNER のモデルのプレ�
 ```bash
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --follow --shots t0 t45 t90 t135 t180 t225 t270 t315 h45 h135 h180
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --shots ref face face34 faceside up34 up150 hips hipsback hand palm shoe shoein shoeside shoeback refshoe
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --shots eye eye60 chinlow eyelow dorsal2 volar       # 前の版との見比べ用
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --poses 1_A 2_arms_horizontal arms_up --shots p0       # 3〜7・9 は p45、8 と run は p90
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --faces all --shots expr
 python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unityの撮影のフォルダ 前の版を撮ったフォルダ      # 後ろの 3 つは省ける
@@ -52,8 +52,13 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
 - **表情**: 口の形は `head.py` の `MOUTHS`（上の線・下の線・あごの下がり・前への突き出し・ほおの持ち上がり・線の太さ）、まぶたは `CLOSE_TOP`・`JOY`・`ANGRY_TOP` など、眉と歯と舌は
   `build.py`。組み合わせは `rig.py` の `FACES`、VRM の名前への割り当ては `vrm.py` の `EXPRESSIONS`。
 - **揺れ・当たり**: `vrm.py` の `PONY`・`SIDE`・`COLLIDERS`。
-- **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。くぼみの深さは `DISH`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
+- **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。くぼみの深さは `DISH`。まぶたのふちを目の平らな面へ寄せる幅と深さは `head.py` の `socket`・`LID`。
+  まつげの束の形は `LASH_EDGE`・`WING`、とげは `spikes`・`spikes_low`。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
 - **靴**: 帯と当て布の線は、立ち絵の画素（`shoes.py` の表）と、横の絵の座標（`paint_clothes.py` の `SV`）で決めている。靴下は `keep_inside` で革の内側に収める。
+- **前髪と横の房の絵**: 1 本ずつ縦の帯に描く（`hair.py` の `strips`・`BANG_UV`・`SIDE_UV`）。房を足したら帯の割り付けは自動で変わるので、`paint_hair.py` を描き直す。
+  光の輪の高さは `paint_hair.py` の `RING`（立ち絵の画素）。
+- **手**: 骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
+- **スパッツ**: 肌からの浮きは `bottoms.py` の `CP_GROW`、すその高さは `CP_HEM`。左右の脚で同じ絵を使う（`share`）。つやと縫い目は `paint_clothes.py` の `compression`。
 - **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
 - **影の出る境目**: `scene.py` の `EDGE`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。
 - **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。部品の中での強弱は、頂点の色の R（`attrs['outline']`）。
