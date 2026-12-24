@@ -83,7 +83,7 @@ def check_poses(arm, P):
         f = 1 + i * STEP
         S.pose(arm, P, n)
         for pb in arm.pose.bones:
-            if not pb.name.startswith('JacketHem'):
+            if not pb.name.startswith(rig.HELPERS):
                 pb.keyframe_insert('rotation_quaternion', frame=f)
         arm.pose.bones['Hips'].keyframe_insert('location', frame=f)
         s.timeline_markers.new(n, frame=f)

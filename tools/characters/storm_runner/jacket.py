@@ -5,7 +5,6 @@
 """
 import numpy as np
 from srkit import *
-import limbs as L
 
 NF, NB, NS, K = 14, 14, 4, 14            # 前・後ろ（片側）・わきの下の辺の数、わきから肩までの行の数
 MID = 630.5                              # 立ち絵での上着の中心線
@@ -49,6 +48,23 @@ def body_rows():
         a = np.r_[np.linspace(p0, pf, NF + 1), np.linspace(pf, -np.radians(20), NS + 1)[1:], np.linspace(-np.radians(20), -np.pi / 2, NB + 1)[1:]]
         P.append(section(z, a))
     return np.array(P)
+
+
+# すそのゴムの上の寄せじわの谷。前の開き 0 → 背中の中心 1 の割合（0 = 本人の左、1 = 右）
+GATHER = {0: (.075, .190, .312, .430, .545, .665, .780, .905), 1: (.052, .165, .290, .412, .530, .640, .765, .890)}
+
+
+def gather(P, mir):
+    """すその切り替えのすぐ上で、布が寄ってふくらむ（動かす量）。"""
+    f = np.linspace(0, 1, P.shape[1])
+    e = np.r_[-GATHER[mir][0], GATHER[mir], 2 - GATHER[mir][-1]]
+    i = np.clip(np.searchsorted(e, f) - 1, 0, len(e) - 2)
+    x = (f - e[i]) / (e[i + 1] - e[i])
+    h = np.sin(np.pi * x) ** .75 - .60
+    z = P[..., 2]
+    env = smoothstep(.9040, .9150, z) * (1 - smoothstep(.930, .992, z))
+    n = unit(P * [1, 1, 0] - [0, .006, 0])
+    return n * (.0042 * env * h[None])[..., None]
 
 
 def coons(b, t, l, r):
@@ -103,7 +119,10 @@ SLEEVE_R = dict(
 SY = np.array([.0170, .0180, .0190, .0200, .0205, .0205, .0195, .0180, .0165, .0145, .0125, .0105, .0085, .0060, .0050, .0040])       # 奥行きの中心
 SD = np.array([.0580, .0625, .0650, .0665, .0680, .0695, .0690, .0670, .0640, .0600, .0590, .0520, .0500, .0365, .0330, .0315])       # 奥行きの半分
 CUFF = 13                               # 袖口の切り替えの位置（輪郭の点の番号）
-SQ = np.concatenate([np.linspace(0, 4, 9)[:-1], np.linspace(4, 14, 31)[:-1], np.linspace(14, 15, 3)])     # しわのある所を細かく
+# 袖のしわの谷: 側 → [(外側の位置, 内側の位置)]。立ち絵の輪郭のくびれから読んだ。谷と谷の間は、丸くふくらんだ布になる
+VALLEY = {1: [(6.9, 8.0), (9.9, 11.0)], -1: [(8.0, 6.3), (11.1, 9.9)]}
+PUFF = (.0040, .0090, .0078)            # 谷から山までの奥行き（上腕・ひじの下・袖口の上）
+PARTS_S = (13, 11, 10, 6)               # 行の数: 袖ぐり → 谷 1 → 谷 2 → 袖口の切り替え → 袖口
 
 
 def _cr(a, q):
@@ -115,6 +134,26 @@ def _cr(a, q):
     return .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
 
 
+def puff(x):
+    """谷から谷までの布のふくらみ（0〜1）。谷では鋭く折れ、山は下寄り（布は重さで下へたまる）。"""
+    return np.sin(np.pi * np.clip(x, 0, 1) ** 1.25) ** .62
+
+
+def sleeve_rows(side, th):
+    """袖の節の位置 q（行, 列）。谷の線がちょうど節に乗るように、外側と内側で少しずつずらす。"""
+    k = (1 - np.cos(th)) / 2                                          # 0 = 外側、1 = 内側
+    line = [np.zeros_like(k)] + [a * (1 - k) + b * k for a, b in VALLEY[side]] + [np.full_like(k, CUFF), np.full_like(k, 15.0)]
+    rows = [line[0]]
+    for i, n in enumerate(PARTS_S):
+        t = np.linspace(0, 1, n + 1)[1:]
+        c = (.0, .45, .45, .0)[i]
+        t = t - c * np.sin(2 * np.pi * t) / (2 * np.pi)               # 谷の近くを細かく
+        if i == 0:                                                     # 袖ぐりから: 下の端だけ細かく
+            t = 1 - (1 - t) ** 1.18
+        rows += [line[i] * (1 - x) + line[i + 1] * x for x in t]
+    return np.array(rows), np.array(line)
+
+
 def sleeve(side, ring):
     """side: +1 本人の左（絵の右）、-1 右。ring は袖ぐりの輪（頂点 → 前 → わきの下 → 後ろ）。"""
     d = SLEEVE_R if side > 0 else SLEEVE_L
@@ -122,10 +161,9 @@ def sleeve(side, ring):
     to = lambda p, y: np.column_stack([from_px(p[:, 0] + (634 - MID), p[:, 1], y)])
     # 輪郭線の太さの分だけ内へ
     dr = unit(I - O)
-    o, i = to(O + dr * 2.5, SY), to(I - dr * 2.5, SY)
     n = len(O)
-    q = SQ
-    o, i, yd = _cr(o, q), _cr(i, q), pchip(np.arange(n), SD, q)
+    q = np.linspace(0, n - 1, 601)
+    o, i, yd = _cr(to(O + dr * 2.5, SY), q), _cr(to(I - dr * 2.5, SY), q), pchip(np.arange(n), SD, q)
     o[:, 0], i[:, 0] = np.abs(o[:, 0]), np.abs(i[:, 0])
     # 始まりを袖ぐりの輪に合わせ、ずれは肩からひじの手前までで消す
     fade = (1 - smoothstep(0, 5.5, q))[:, None]
@@ -137,25 +175,26 @@ def sleeve(side, ring):
     # 輪の角度: 0 = 外、前まわりで 180 度 = 内
     k = np.arange(N)
     th = np.where(k <= K, np.pi * .84 * k / K, np.where(k <= K + NS, np.pi * (.84 + .32 * (k - K) / NS), np.pi * (1.16 + .84 * (k - K - NS) / K)))
+    Q, line = sleeve_rows(side, th)
     rows = []
-    for j in range(1, len(q)):
-        t = q[j] / (n - 1)
-        c, u = (o[j] + i[j]) / 2, (o[j] - i[j]) / 2
-        cs, sn = np.cos(th), np.sin(th)
-        m = 2.25
-        r = (np.abs(cs) ** m + np.abs(sn) ** m) ** (-1 / m)
-        # たるみ: 斜めに巻く畝。ひじから先で大きく、袖口では消える
-        env = smoothstep(.22, .55, t) * (1 - smoothstep(.80, .87, t))
-        ph = q[j] * 1.95 + .9 * np.cos(th - .5) * side
-        w = env * .0052 * (np.sin(ph * np.pi) + .35 * np.sin(ph * 2.1 * np.pi + th))
-        w = w * (.35 + .65 * np.abs(sn))
-        p = c + u[None] * (cs * r)[:, None] + np.array([0, -1.0, 0]) * ((yd[j] + w) * sn * r)[:, None]
-        g = (1 - smoothstep(0, 3.2, q[j])) ** 1.2                      # 袖ぐりの輪からなめらかに移る
-        if q[j] < 3.2:
-            s0 = ring + (c - c0) * [1, 1, 1]
-            p = p * (1 - g) + s0 * g
-        rows.append(p)
-    return np.array(rows), th
+    cs, sn = np.cos(th), np.sin(th)
+    m = 2.25
+    r = (np.abs(cs) ** m + np.abs(sn) ** m) ** (-1 / m)
+    for qr in Q[1:]:
+        oo, ii = (np.stack([np.interp(qr, q, e[:, a]) for a in range(3)], -1) for e in (o, i))
+        c, u = (oo + ii) / 2, (oo - ii) / 2
+        # ふくらみ: 谷と谷の間で前後へ丸く張り出す。輪郭（外と内）は立ち絵の線のまま
+        w = np.zeros(N)
+        for e, (a, b) in enumerate(zip(line[:-2], line[1:-1])):
+            x = (qr - a) / (b - a)
+            f = puff(x) if e else np.where(x > .5, puff(x), 1.0)
+            w += np.where((x >= 0) & (x <= 1) if e == 0 else (x > 0) & (x <= 1), PUFF[e] * (f - .62) * (smoothstep(.45, .85, x) if e == 0 else 1), 0)
+        u = u * (1 + .36 * w / np.linalg.norm(u, axis=1))[:, None]              # 輪郭のくびれも、谷の線で少し折る
+        w = w * (.25 + .75 * np.abs(sn))
+        p = c + u * (cs * r)[:, None] + np.array([0, -1.0, 0]) * ((np.interp(qr, q, yd) + w) * sn * r)[:, None]
+        g = ((1 - smoothstep(0, 3.2, qr)) ** 1.2 * (qr < 3.2))[:, None]        # 袖ぐりの輪からなめらかに移る
+        rows.append(p * (1 - g) + (ring + (c - c0)) * g)
+    return np.array(rows), th, Q
 
 
 def jacket():
@@ -166,7 +205,6 @@ def jacket():
     R = len(ROWS)
     side_len = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[-1], axis=0), axis=1))]
     side_len /= side_len[-1]
-    us = .3225 + .3175 * side_len                                  # 背中の中心が端、前の開きが端… 左半分は右側
     # u: 右前 0.005 → 背中 0.3225 → 左前 0.64
     uL = lambda c: .640 - .3175 * side_len[c]
     uR = lambda c: .005 + .3175 * side_len[c]
@@ -175,7 +213,7 @@ def jacket():
     v_low = .30 + .695 * h / top
     v_up = np.linspace(v_low[-1], .995, K + 1)
     ids = {}
-    info = dict(outer={}, ring={}, cuff={}, edge={}, sleeve={})
+    info = dict(outer={}, ring={}, cuff={}, edge={}, sleeve={}, sq={}, sv={})
 
     def vert(key, p):
         if key not in ids:
@@ -194,10 +232,11 @@ def jacket():
         s = (lambda p: p * X) if mir else (lambda p: p)
         u = uR if mir else uL
         nm = lambda r, c: ('b', r, c, mir if c < hc - 1 else 2)
+        G = gather(P, mir)
         # 下の格子
         for r in range(R):
             for c in range(hc):
-                vert(nm(r, c), s(P[r, c]))
+                vert(nm(r, c), s(P[r, c] + G[r, c]))
         for r in range(R - 1):
             for c in range(hc - 1):
                 quad([ids[nm(r, c)], ids[nm(r, c + 1)], ids[nm(r + 1, c + 1)], ids[nm(r + 1, c)]],
@@ -233,7 +272,8 @@ def jacket():
         ring = [fn(r, NF) for r in range(K, -1, -1)] + [nm(R - 1, NF + j) for j in range(1, NS + 1)] + [bn(r, 0) for r in range(1, K)]
         ri = [ids[k] for k in ring]
         rp = np.asarray(m.v)[ri] * (X if mir else 1)
-        S, th = sleeve(-1 if mir else 1, rp)
+        S, th, Q = sleeve(-1 if mir else 1, rp)
+        cuff_row = sum(PARTS_S[:3])                                   # 袖口の切り替えの行
         N = len(ri)
         L0 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.concatenate([rp[None], S])[:, 0], axis=0), axis=1) + np.linalg.norm(np.diff(np.concatenate([rp[None], S])[:, N // 2], axis=0), axis=1))]
         L0 /= L0[-1]
@@ -245,7 +285,7 @@ def jacket():
         first = len(m.v)
         for r in range(len(S)):
             idx = [len(m.v) + i for i in range(N)]
-            if SQ[r + 1] <= CUFF + 1e-6:
+            if r + 1 <= cuff_row:
                 ol.append(idx[0])
                 info['cuff'][mir] = idx + idx[:1]
             m.v.extend(s(S[r]).tolist())
@@ -266,6 +306,8 @@ def jacket():
                 quad([prev[i], prev[j], idx[j], idx[i]], [(su[i], v0 - .004)] * 2 + [(su[i], v0 - .006)] * 2, mir)
             prev = idx
         info['sleeve'][mir] = (first, len(m.v), N)                    # 袖の頂点の範囲と、1 周の数
+        info['sq'][mir] = Q                                           # 節の位置（行, 列）
+        info['sv'][mir] = [sv[sum(PARTS_S[:i])] for i in range(1, 4)]  # 谷 1・谷 2・袖口の切り替えの、絵の縦の位置
         # すその折り返し
         hr = [ids[nm(0, c)] for c in range(hc)]
         prev = hr
@@ -325,7 +367,8 @@ def jacket():
     itop = topc - inn * .0042 + [0, 0, .0002]
     for t in (.80, .55, .28, .02):
         rows.append(ibase * (1 - t) + itop * t); V.append(.160 + .115 * (1 - t))
-    rows.append(ibase + [0, .0040, -.0180]); V.append(.290)
+    w = smoothstep(.90, 1.0, np.abs(np.linspace(-1, 1, M)))               # 前の角は内側の奥へ。ファスナーの横から胸の前へ突き抜けない
+    rows.append(ibase + np.stack([-np.sign(ibase[:, 0]) * .0090 * w, .0040 + .0120 * w, np.full(M, -.0180)], 1)); V.append(.290)
     cl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(topc, axis=0), axis=1))]
     cu = .005 + .635 * cl / cl[-1]
     prev = ni
@@ -352,11 +395,12 @@ def jacket():
         prev = e
         thin = info.setdefault('thin', [])
         thin += e               # ファスナーの帯に隠れる所。輪郭線の殻が帯の横からのぞくので、線をなくす
+        nb = R + K                                                    # 襟には自分の内側の面があるので、見返しは襟の下まで
         for a, b in ((-.0006, .0024), (.0040, .0044), (.0200, .0050)):
-            idx = [len(m.v) + i for i in range(len(e))]
+            idx = [len(m.v) + i for i in range(nb)]
             thin += idx
-            m.v.extend((p + d * a - n * b).tolist())
-            for i in range(len(e) - 1):
+            m.v.extend((p + d * a - n * b)[:nb].tolist())
+            for i in range(nb - 1):
                 quad([prev[i], prev[i + 1], idx[i + 1], idx[i]], [(.6490, .40)] * 4, mir)
             prev = idx
         # ファスナーより内側に見える帯（前立て）。開いている所だけ
@@ -382,11 +426,28 @@ def jacket():
     if np.dot(n[k], np.asarray(m.v)[k] * [1, 1, 0]) < 0:
         m.f = [f[::-1] for f in m.f]
         m.uv = [u[::-1] for u in m.uv]
+    # 襟の内側の前の折り返しは、曲がりが急で光の境目が折れ線になる。光の向きだけ、正面へなだらかにそろえる
+    nn, cn = np.zeros((len(m.v), 3)), m.normals()
+    c = np.abs(np.linspace(-1, 1, M))
+    w = (.88 * smoothstep(.42, .74, c))[:, None]
+    for idx in coll[7:]:
+        q = cn[idx] * (1 if cn[idx][M // 2, 1] < 0 else -1)               # 首の後ろの内側は、前を向く
+        nn[idx] = unit(q * (1 - w) + unit(np.array([0, -1, .30]) + np.linspace(.22, -.22, M)[:, None] * [1, 0, 0]) * w)
+    m.n = nn
     m._ids, m._coll = ids, coll
     info['neck'] = ni
-    info['total'], info['sq'] = len(m.v), SQ
+    info['total'] = len(m.v)
     m._info = info
     return m
+
+
+ZIP_U, ZIP_V = (.6432, .6628), (.104, .270)             # ファスナーの絵の場所
+PULL_V, PULL_BOX = (.020, .096), (.0100, .0380, .0295)   # 引き手の絵の場所と、写す範囲（幅・高さ・引き手の中心から下のはしまで）
+ZIP_ROWS, ZIP_TEETH = 12, 22                            # 絵 1 枚で描く行の数（行ったり来たりで使い回す）と、むしの数
+
+
+def tri(x):
+    return 1 - np.abs((x % 2) - 1)
 
 
 def zipper(j):
@@ -403,20 +464,34 @@ def zipper(j):
         # 閉じた所は中央に 1 本ずつ寄せ、開いた所はふちに沿わせる
         p = p + np.array([s * -.0004, -.0012, 0])
         nr = np.tile([s * -.12, -1.0, .10], (len(p), 1))
-        q = S.strap(p, nr, .0068, .0016, (.6525, .02), len(p) * 2)
+        q = S.strap(p, nr, .0068, .0016, (.6525, .008), len(p) * 2)
         q.mats = ['M_SR_Jacket']
+        k = 6                                                         # 断面の点の数（shoes.strap）
+        sx = np.array([-1, -.62, 0, .62, 1, 0])
+        rows = len(p) * 2
+        uv = lambda i: (ZIP_U[0] + (ZIP_U[1] - ZIP_U[0]) * (.5 + .5 * sx[i % k]), ZIP_V[0] + (ZIP_V[1] - ZIP_V[0]) * tri(i // k / ZIP_ROWS)) if i < rows * k else (.6525, .008)
+        q.uv = [[uv(i) for i in f] for f in q.f]
         o.join(q)
-    # 引き手
+    # 引き手: すべり金具と、下がる札。角を丸めた板で、表の縁を面取りする
     z = .955
     y = float(section(z, np.pi / 2)[1])
-    def box(c, s, uv):
+    (u0, u1), (v0, v1) = ZIP_U, PULL_V
+
+    def plate(cy, zc, w, h, t, r):
+        a = np.concatenate([np.linspace(0, np.pi / 2, 4) + k * np.pi / 2 for k in range(4)])
+        sx, sz = np.sign(np.cos(a + 1e-3)), np.sign(np.sin(a + 1e-3))
+        q = np.stack([sx * (w / 2 - r) + r * np.cos(a), np.zeros(16), sz * (h / 2 - r) + r * np.sin(a)], 1)
         b = Mesh('b', 'M_SR_Jacket')
-        x = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]) * np.array(s) / 2 + c
-        b.add(x, [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], np.tile(uv, (8, 1)))
+        rings = [q + [0, t / 2, 0], q + [0, -t / 2 + .0006, 0], q * [.86, 1, 1 - .14 * w / h] + [0, -t / 2, 0]]
+        c = np.array([0, cy, zc])
+        P = np.concatenate(rings + [[[0, -t / 2, 0]]]) + c
+        f = [[i + k * 16, (i + 1) % 16 + k * 16, (i + 1) % 16 + (k + 1) * 16, i + (k + 1) * 16] for k in (0, 1) for i in range(16)] + [[32 + i, 32 + (i + 1) % 16, 48] for i in range(16)]
+        uv = np.stack([u0 + (u1 - u0) * (.5 + P[:, 0] / PULL_BOX[0]), v0 + (v1 - v0) * (P[:, 2] - (z - PULL_BOX[2])) / PULL_BOX[1]], 1)
+        b.add(P, f, uv)
         return S.orient(b)
-    o.join(box([0, y - .0036, z], [.0098, .0060, .0150], (.6525, .06)))
-    o.join(box([0, y - .0062, z - .0180], [.0082, .0024, .0205], (.6525, .06)))
-    o.attrs['outline'] = np.full(len(o.v), .6)
+    o.join(plate(y - .0036, z, .0098, .0150, .0060, .0024))
+    o.join(plate(y - .0062, z - .0180, .0082, .0205, .0024, .0030))
+    o.attrs['outline'] = np.zeros(len(o.v))                             # 線の殻は布に埋まって途切れるので使わず、絵のふちに描く
     return o
 
 
@@ -433,7 +508,7 @@ def shirt():
         z = (1.3010 - .0395 * sp ** 1.4) * (1 - k) + (1.2980 - .0505 * sp ** 1.35) * k - .012 * sn
         rx, yf, yb = .0500 + .0125 * k, .0490 + .0110 * k, 0.0480 + .0080 * k
         return np.stack([rx * np.cos(ph), .0020 - np.where(np.sin(ph) > 0, yf, yb) * np.sin(ph), z], -1)
-    rows, V = [], []
+    rows = []
     for z, w, f, b in ((.930, .118, -.098, .070), (.975, .116, -.099, .070), (1.020, .115, -.101, .070), (1.060, .115, -.1035, .070), (1.095, .115, -.1045, .070), (1.125, .114, -.1025, .070)):
         c, s = np.cos(ph), np.sin(ph)
         r = (np.abs(c) ** 2.35 + np.abs(s) ** 2.35) ** (-1 / 2.35)

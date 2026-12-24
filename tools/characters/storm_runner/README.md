@@ -11,8 +11,10 @@
 | `head.py`・`eyes.py`・`hair.py` | 顔・首・表情 ／ 目・まつげ・眉・口の中 ／ 髪 |
 | `jacket.py`・`bottoms.py`・`limbs.py`・`handmesh.py`・`shoes.py` | 上着と T シャツ ／ ショーツと靴下 ／ 脚と手の置き方 ／ 手の網 ／ 靴 |
 | `rig.py` | 骨・重み・確認の姿勢・表情の組み合わせ |
+| `balance.py` | 頭と靴の大きさ、頭のてっぺんの高さを、近年の 3D モデルの比率へ合わせる（形と絵を作った後に、まとめて縮める） |
 | `canvas.py`・`bake.py` | 絵を描く道具・網の UV から画素ごとの位置を求める道具 |
-| `paint_face.py`・`paint_hair.py`・`paint_clothes.py` | 絵を描く（`textures/` へ。Git には入れない） |
+| `cloth.py` | 服の絵の道具（しわ `Folds`、2 枚組の絵 `Sheet`、画素の密度に合わせたふち `texel`・`band`） |
+| `paint_face.py`・`paint_hair.py`・`paint_clothes.py`・`paint_jacket.py` | 絵を描く（`textures/` へ。Git には入れない）。上着は `paint_clothes.py` から `paint_jacket.py` を呼ぶ |
 | `scene.py` | Blender の材質・輪郭線・光・カメラ |
 | `build.py` | 組み立てて撮る（試すときに使う） |
 | `export.py` | FBX・`.blend`・VRM を書き出す |
@@ -51,19 +53,24 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
 
 - **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。
 - **顔の部品の高さ**: `head.py` の `EYE_DY`・`BROW_DY`・`NOSE_DY`・`MOUTH_DY`（立ち絵の画素。＋が下）。形も絵も一緒に動く。
+- **目の間隔と幅**: `head.py` の `EYE_IN_H`（目頭の位置）・`EYE_WX`（幅の倍率）。目の線・まつげ・虹彩が一緒に動く。
+- **頭と靴の大きさ**: `balance.py` の `HEAD`・`CROWN`・`SHOE`。
 - **表情**: 口の形は `head.py` の `MOUTHS`（上の線・下の線・あごの下がり・前への突き出し・ほおの持ち上がり・線の太さ）、まぶたは `CLOSE_TOP`・`JOY`・`ANGRY_TOP` など、眉と歯と舌は
   `build.py`。組み合わせは `rig.py` の `FACES`、VRM の名前への割り当ては `vrm.py` の `EXPRESSIONS`。
 - **揺れ・当たり**: `vrm.py` の `PONY`・`SIDE`・`COLLIDERS`。
 - **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。くぼみの深さは `DISH`。まぶたのふちを目の平らな面へ寄せる幅と深さは `head.py` の `socket`・`LID`。
-  まつげの帯の形は `LASH_EDGE`・`WING`、毛の束は `TUFTS`、目頭の細い毛は `INNER`、目尻の茶色の側面は `SIDE`。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
+  上まつげは 2 つの層: 層の境目の線は `MID`、上のふちは `TOP`、手前への張り出しは `_SEC`。手前へ伸びる束は `TUFTS`、目尻の先は `WING`、側面は `SIDE`。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
 - **靴**: 帯と当て布の線は、立ち絵の画素（`shoes.py` の表）と、横の絵の座標（`paint_clothes.py` の `SV`）で決めている。靴下は `keep_inside` で革の内側に収める。
 - **前髪と横の房の絵**: 1 本ずつ縦の帯に描く（`hair.py` の `strips`・`BANG_UV`・`SIDE_UV`）。房を足したら帯の割り付けは自動で変わるので、`paint_hair.py` を描き直す。
   光の輪の高さは `paint_hair.py` の `RING`（立ち絵の画素）。帯・割れ目の線・光の量は `plate`。
-- **髪の板の形**: 断面は `hair.py` の `SEC`・`SEC_THICK`、厚みは `FLAT`、輪郭線の細さは `THIN`。もみあげは `_A`〜`_F`（左だけを書き、右は鏡にして長さを変える）。
+- **髪の板の形**: 断面は `hair.py` の `SEC`・`SEC_THICK`、厚みは `FLAT`、輪郭線の細さは `THIN`。
+  もみあげと後ろの横髪は `side_locks` の薄い板 `panel`（左だけを書き、右は鏡にして長さを変える）。付け根は分け目の線 `RIDGE` でそろえる。
 - **手**: 基本の形は、指を伸ばした `handmesh.py` の `_chain`。曲げた形は骨で作る（`rig.py` の `fingers`・`relax`・`fist`・`v_sign`）。骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
 - **スパッツ**: 肌からの浮きは `bottoms.py` の `CP_GROW`、すその高さは `CP_HEM`。左右の脚で同じ絵を使う（`share`）。つやと縫い目は `paint_clothes.py` の `compression`。
 - **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
+- **上着のしわ**: 袖の谷の位置は `paint_jacket.py` と `jacket.py` で同じ線を使う（網の節が谷に乗る）。しわ 1 本ずつの向き・幅・くっきりする側は `paint_jacket.py`。
 - **影の出る境目**: `scene.py` の `EDGE`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。
+- **輪郭線の色**: `scene.py` の `LINES`。Unity の表 `MaterialList` の色と同じ値にする。影を落とさない部品は `NO_SHADOW`（Unity は `NoShadow`）。
 - **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。部品の中での強弱は、頂点の色の R（`attrs['outline']`）。
 - **両面で描く材質**: `scene.py` の `BOTH_SIDES`。Unity の `_Cull` も合わせる。
 - **すその動き**: `rig.py` の `HEM` と `StormRunnerModelBuilder` の `HemFrom`・`HemTo` を同じ値にする。

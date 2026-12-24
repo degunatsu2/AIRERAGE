@@ -79,7 +79,7 @@ def main():
         go('unity_face', 'Unity での顔', note, both((('Face', '正面'), ('FaceQuarter', '斜め'), ('FaceSide', '横'), ('Look', '目を横へ'), ('Joy', '喜び'), ('Angry', '怒り'), ('Sad', '悲しみ'), ('Talk', 'あ'))), 8, 440)
     if len(sys.argv) > 6:
         old = lambda n: Image.open(os.path.join(sys.argv[6], n + '.png')).convert('RGB')
-        go('before_after', '直す前と後（2026-12-24 の 4 回目）', '上が前の版、下が今の版。同じカメラで撮った', [(old(a), t + '・前') for t, a, _ in BEFORE] + [(im(b), t + '・後') for t, _, b in BEFORE], len(BEFORE), 460)
+        go('before_after', '直す前と後（2026-12-24 の 5 回目）', '上が前の版、下が今の版。同じカメラで撮った', [(old(a), t + '・前') for t, a, _ in BEFORE] + [(im(b), t + '・後') for t, _, b in BEFORE], len(BEFORE), 460)
 
 
 if __name__ == '__main__':

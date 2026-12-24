@@ -28,11 +28,12 @@ EXPRESSIONS = {
     'surprised': ('surprised', 'blend', 'blend'), 'blink': ('blink', 'none', 'none'),
 }
 CUSTOM = {'smile': ('smile', 'none', 'blend'), 'wink': ('wink', 'block', 'blend')}
+NO_LINE = ('M_SR_Eyes', 'M_SR_Cornea')         # 輪郭線を描かない材質
 GAZE = dict(horizontal_inner=8.0, horizontal_outer=8.0, vertical_down=7.0, vertical_up=6.0)          # 90 度の横を見るときに目の骨を回す角度
 # 揺れ: かたさ, 重力, 抵抗, 当たりの半径, 揺れの基準の骨（空なら世界。横髪は胸を基準にして、体ごと回ったときに上着の襟へ食い込まないようにする）
 PONY = (1.00, .10, .50, .022, '')
 SIDE = (1.30, .05, .50, .010, 'UpperChest')
-HEM_WEIGHT = 1.0
+HEM_WEIGHT = .6                                 # すそがももに付いて回る割合。VRM の連動は片側だけで止められないので、1 にすると、ももを後ろへ引いたときにゴムが腰へ沈む
 # 当たり（骨, 骨の付け根からの位置（世界の向き・m）, 反対の端, 半径）
 _ARM = tuple((np.asarray(rig.BONES['LowerArm.L'][1]) - np.asarray(rig.BONES['UpperArm.L'][1])) * .5)
 COLLIDERS = [('Head', (0, .010, .115), None, .098), ('Neck', (0, .004, .010), (0, 0, .060), .046), ('UpperChest', (0, -.006, .200), None, .110),
@@ -113,21 +114,47 @@ def mask(objs, name, size=512):
     return im
 
 
+def split_no_line(objs, width):
+    """輪郭線の太さが 0 の面を、線のない材質（名前に _NoLine）へ分ける。
+
+    MToon は、太さが 0 の所にも線の殻を同じ位置に重ねて描く。分けないと、皮膚が折れる所や口の角に、線の色の点々が出る。
+    """
+    out = set()
+    for o in objs:
+        me = o.data
+        co = np.empty(len(me.loops) * 4, np.float32)
+        me.color_attributes['SR_Mask'].data.foreach_get('color', co)
+        first, slot = np.empty(len(me.polygons), np.int32), np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('loop_start', first)
+        me.polygons.foreach_get('material_index', slot)
+        none = np.maximum.reduceat(co.reshape(-1, 4)[:, 0], first) < .05
+        for i, m in enumerate(list(me.materials)):
+            if m.name in width and m.name not in NO_LINE and (none & (slot == i)).any():
+                c = m.name + '_NoLine'
+                me.materials.append(bpy.data.materials.get(c) or bpy.data.materials.new(c))
+                slot[none & (slot == i)] = len(me.materials) - 1
+                out.add(m.name)
+        me.polygons.foreach_set('material_index', slot)
+        me.update()
+    return out
+
+
 def materials(objs, tex):
     """塗り分けの材質を MToon にする（色の絵 2 枚・境目・輪郭線の太さは、scene.py の値から）。"""
     width = {}
     for o in objs:
         for m in o.data.materials:
-            if m and m.name != 'M_SR_Outline':
+            if m and not m.name.startswith('M_SR_Line_'):
                 width[m.name] = max(width.get(m.name, 0), LINE.get(o.name, .0011))
         for md in [m for m in o.modifiers if m.type != 'ARMATURE']:   # 裏返した殻の輪郭線は、MToon の輪郭線に替える
             o.modifiers.remove(md)
-        for i in reversed([i for i, m in enumerate(o.data.materials) if m and m.name == 'M_SR_Outline']):
+        for i in reversed([i for i, m in enumerate(o.data.materials) if m and m.name.startswith('M_SR_Line_')]):
             o.data.materials.pop(index=i)
-    masks = {n: mask(objs, n) for n in width if n not in ('M_SR_Eyes', 'M_SR_Cornea')}
+    masks = {n: mask(objs, n) for n in width if n not in NO_LINE}
+    split = split_no_line(objs, width)
     load = lambda f, cs='sRGB': _image(os.path.join(tex, f), cs)
-    for n, w in sorted(width.items()):
-        m = bpy.data.materials[n]
+    for n, w, line in sorted([(n, w, True) for n, w in width.items()] + [(n, 0.0, False) for n in split]):
+        m = bpy.data.materials[n if line else n + '_NoLine']
         t = _mtoon(m)
         t.enabled = True
         x = t.extensions.vrmc_materials_mtoon
@@ -139,7 +166,7 @@ def materials(objs, tex):
         x.gi_equalization_factor = .9
         x.parametric_rim_color_factor = (0, 0, 0)
         key = n.replace('M_SR_', 'T_SR_')
-        flat = n in ('M_SR_Eyes', 'M_SR_Cornea')                       # 目と口は塗り分けない
+        flat = n in NO_LINE                                            # 目と口は塗り分けない
         base = load('VRM_SR_Cornea.png' if n == 'M_SR_Cornea' else key + '_BaseColor.png')
         t.pbr_metallic_roughness.base_color_texture.index.source = base
         x.shade_multiply_texture.index.source = base if flat else load(key + '_ShadeColor.png')
@@ -149,16 +176,17 @@ def materials(objs, tex):
             t.alpha_mode = 'BLEND'
             x.transparent_with_z_write = False
             x.render_queue_offset_number = 1
-        if flat:
-            x.outline_width_mode = 'none'
-            continue
         im = masks.get(n)
         if im:
             x.shading_shift_texture.index.source = im
             x.shading_shift_texture.scale = 1.0
+        if flat or not line:
+            x.outline_width_mode = 'none'
+            continue
+        if im:
             x.outline_width_multiply_texture.index.source = im
         x.outline_width_factor = w
-        x.outline_color_factor = S.lin(S.FLAT['M_SR_Outline'])[:3]
+        x.outline_color_factor = S.lin(S.LINES[n])[:3]
         x.outline_lighting_mix_factor = 0.0
         x.outline_width_mode = 'worldCoordinates'
 
@@ -201,12 +229,30 @@ for _s, _t in (('left', '.L'), ('right', '.R')):
             HUMAN[f'{_s}_{_f.lower()}_{_k}'] = _f + _g + _t
 
 
-def humanoid(v):
+def t_action(arm):
+    """書き出しに使う T ポーズを、動き（0 フレーム目だけ）として .blend に持たせる。指の開きを残すため、アドオンの自動の T ポーズは使わない（rig.t_pose）。"""
+    old = arm.animation_data.action if arm.animation_data else None
+    act = bpy.data.actions.new('VRM_TPose')
+    act.use_fake_user = True
+    arm.animation_data_create().action = act
+    keep = [pb.matrix_basis.copy() for pb in arm.pose.bones]
+    S.pose(arm, {}, 'T')
+    for pb in arm.pose.bones:
+        pb.rotation_mode = 'QUATERNION'
+        pb.keyframe_insert('rotation_quaternion', frame=0)
+        pb.keyframe_insert('location', frame=0)
+    arm.animation_data.action = old
+    for pb, m in zip(arm.pose.bones, keep):
+        pb.matrix_basis = m
+    return act
+
+
+def humanoid(v, arm):
     h = v.humanoid
     h.human_bones.initial_automatic_bone_assignment = False
     for k, b in HUMAN.items():
         getattr(h.human_bones, k).node.bone_name = b
-    h.pose = 'autoPose'                                               # 書き出すときに、腕を水平にした姿勢へ直してくれる
+    h.pose, h.pose_library, h.pose_marker_name = 'customPose', t_action(arm), ''
     head = Vector(rig.BONES['Head'][1])
     eye = Vector(rig.EYE)
     a = v.look_at
@@ -319,7 +365,7 @@ def setup(arm, objs, tex, thumbnail=None):
     e.spec_version = '1.0'
     ends(arm)
     materials(objs, tex)
-    humanoid(e.vrm1)
+    humanoid(e.vrm1, arm)
     expressions(e.vrm1, objs)
     springs(arm, None)
     hem(arm)
@@ -344,7 +390,7 @@ def verify(path):
     v, sp = x['VRMC_vrm'], x['VRMC_springBone']
     mats = {m['name']: m for m in g['materials']}
     ok(magic == b'glTF', 'glTF ではない')
-    ok('M_SR_Outline' not in mats, '輪郭線の殻が残っている')
+    ok(not any(m.startswith('M_SR_Line_') for m in mats), '輪郭線の殻が残っている')
     ok(all('VRMC_materials_mtoon' in m['extensions'] for m in mats.values()), 'MToon でない材質がある')
     ok(mats['M_SR_Cornea'].get('alphaMode') == 'BLEND' and 'baseColorTexture' in mats['M_SR_Cornea']['pbrMetallicRoughness'], '角膜が透明でない（目が白くなる）')
     ex = {**v['expressions']['preset'], **v['expressions']['custom']}
@@ -352,7 +398,7 @@ def verify(path):
         ok(ex[e].get('morphTargetBinds'), '表情に形が割り当てられていない: ' + e)
     ok(v['lookAt']['type'] == 'bone' and {'leftEye', 'rightEye'} <= set(v['humanoid']['humanBones']), '視線')
     ok(len(sp['springs']) == 3 and all(len(s['joints']) >= 4 for s in sp['springs']), '揺れ')
-    roll = [n for n in g['nodes'] if 'VRMC_node_constraint' in n.get('extensions', {})]
-    ok(len(roll) == 2, 'すその連動')
+    kind = sorted(k for n in g['nodes'] for k in n.get('extensions', {}).get('VRMC_node_constraint', {}).get('constraint', {}))
+    ok(kind == ['aim', 'aim', 'roll', 'roll'], f'補助の骨の連動（二の腕の振りとすそ）: {kind}')
     tri = sum(g['accessors'][p['indices']]['count'] // 3 for m in g['meshes'] for p in m['primitives'])
     print('VRM: 三角', tri, '材質', len(mats), '骨（人型）', len(v['humanoid']['humanBones']), '表情', len(ex), '揺れ', len(sp['springs']), '検査 OK')

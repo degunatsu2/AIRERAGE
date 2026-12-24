@@ -28,11 +28,17 @@ class Bake:
         near = d < 10
         self.p[near], self.n[near] = self.p[ly[idx[near]], lx[idx[near]]], self.n[ly[idx[near]], lx[idx[near]]]
         self.ok = near
+        self.size, self.p0 = size, self.p
         if up > 1:
             self.p = cv2.resize(self.p, (size, size), interpolation=cv2.INTER_LINEAR)
             self.n = cv2.resize(self.n, (size, size), interpolation=cv2.INTER_LINEAR)
             self.ok = cv2.resize(self.ok.astype(np.uint8), (size, size), interpolation=cv2.INTER_NEAREST) > 0
         self.n /= np.maximum(np.linalg.norm(self.n, axis=-1, keepdims=True), 1e-6)
+
+    def dist(self, line):
+        """折れ線までの近さの絵。なめらかなので、下ごしらえの大きさで求めてから広げる。"""
+        d = poly_dist(self.p0, line)
+        return d if len(d) == self.size else cv2.resize(d, (self.size, self.size), interpolation=cv2.INTER_LINEAR)
 
     def _tri(self, q, p, nr, n):
         x0, y0 = np.floor(q.min(0)).astype(int)
@@ -55,17 +61,6 @@ class Bake:
         w = np.stack([w0[k], w1[k], w2[k]], 1)
         yy, xx = y[k], x[k]
         self.p[yy, xx], self.n[yy, xx], self.ok[yy, xx] = w @ p, w @ nr, True
-
-
-def tone_lookup(lab, x, y, classes, soft=.55, s=1.0):
-    """段の絵 lab を画素位置 (x, y) で読む。境目は soft 画素の幅でなめらかに。返すのは (…, 段の数) の割合。"""
-    q = []
-    for k in classes:
-        a = cv2.GaussianBlur((lab == k).astype(np.float32), (0, 0), s)
-        q.append(cv2.remap(a, x.astype(np.float32), y.astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE))
-    q = np.stack(q, -1)
-    e = np.exp((q - q.max(-1, keepdims=True)) * (6.0 / soft))
-    return e / e.sum(-1, keepdims=True)
 
 
 def poly_dist(p, line):

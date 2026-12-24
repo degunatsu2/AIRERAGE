@@ -122,7 +122,9 @@ namespace Airerage.Runtime.Tests
             var animator = _model.GetComponent<Animator>();
             foreach (HumanBodyBones bone in new[] { HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm })
             {
-                Vector3 joint = animator.GetBoneTransform(bone).position;
+                Transform upper = animator.GetBoneTransform(bone);
+                Assert.That(upper.name, Does.StartWith("UpperArm."), "振りだけの補助の骨が、人の二の腕に割り当てられていない");
+                Vector3 joint = upper.position;
                 Assert.That(joint.y, Is.InRange(1.20f, 1.25f), bone.ToString());
                 Assert.That(Mathf.Abs(joint.x), Is.InRange(0.11f, 0.14f), bone.ToString());
             }
@@ -169,6 +171,31 @@ namespace Airerage.Runtime.Tests
             thigh.localRotation *= Quaternion.Euler(65f, 0f, 0f);
             follow.Apply();
             Assert.That(Quaternion.Angle(rest, hem.localRotation), Is.EqualTo(70f).Within(1f), "ももを 65 度上げると、すそは 70 度上がる");
+        }
+
+        [Test]
+        public void ArmSwing_FollowsTheElbowButNotTheTwist()
+        {
+            // 手を腰に当てると、二の腕は 80 度あまりねじれる。肩の布までねじれると、わきの前が裏返って染みになる（docs/26 5.2）。
+            Transform upper = Bone("UpperArm.L");
+            Transform swing = Bone("ArmSwing.L");
+            Vector3 toElbow = Bone("LowerArm.L").localPosition.normalized;
+            var follow = _model.GetComponent<HelperBoneFollow>();
+            Quaternion rest = swing.localRotation;
+            Vector3 restAxis = upper.localRotation * toElbow;
+            follow.Apply();
+            Assert.That(Quaternion.Angle(rest, swing.localRotation), Is.LessThan(0.1f), "元の姿勢では動かない");
+
+            upper.localRotation *= Quaternion.AngleAxis(80f, toElbow);
+            follow.Apply();
+            Assert.That(Quaternion.Angle(rest, swing.localRotation), Is.LessThan(0.1f), "ねじれは写さない");
+
+            upper.localRotation = Quaternion.AngleAxis(50f, Vector3.Cross(restAxis, Vector3.up)) * upper.localRotation;
+            follow.Apply();
+            Vector3 axis = upper.localRotation * toElbow;
+            Vector3 shown = swing.localRotation * Quaternion.Inverse(rest) * restAxis;
+            Assert.That(Vector3.Angle(restAxis, axis), Is.EqualTo(50f).Within(0.5f));
+            Assert.That(Vector3.Angle(axis, shown), Is.LessThan(0.1f), "二の腕と同じ方を向く");
         }
 
         [Test]

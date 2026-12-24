@@ -12,7 +12,7 @@ namespace Airerage.Editor.Characters
 {
     /// <summary>
     /// STORM RUNNER の 3D モデルのプレハブを作る（docs/26）: FBX の材質（M_SR_*）を、同じ名前の材質（Airerage/CharacterToon。目の角膜だけ
-    /// Airerage/CharacterCornea）につなぎ、上着のすその補助の骨を付ける。正面は +Z、足もとが原点、背の高さは約 1.6 m。まだ試合には出していない（動きを付けるのは次の段階）。
+    /// Airerage/CharacterCornea）につなぎ、補助の骨（上着のすそ・二の腕の振り）を付ける。正面は +Z、足もとが原点、背の高さは約 1.6 m。まだ試合には出していない（動きを付けるのは次の段階）。
     /// </summary>
     internal static class StormRunnerModelBuilder
     {
@@ -20,18 +20,20 @@ namespace Airerage.Editor.Characters
         public const string PrefabPath = Folder + "StormRunner.prefab";
         private const string ModelPath = Folder + "StormRunner.fbx";
 
-        // 材質の名前、影の境目、輪郭線の太さ（m）。値は tools/characters/storm_runner の scene.py の EDGE と build.py の LINE と同じ。
-        private static readonly (string Name, float Edge, float Line)[] MaterialList =
+        // 材質の名前、影の境目、輪郭線の太さ（m）、輪郭線の色。値は tools/characters/storm_runner の scene.py の EDGE・LINES と build.py の LINE と同じ。
+        // 線の色は、地の色を暗くした色（黒 1 色にしない）。
+        private static readonly (string Name, float Edge, float Line, string Color)[] MaterialList =
         {
-            ("Face", 0.04f, 0.0013f), ("Skin", 0.24f, 0.0013f), ("Eyes", -1f, 0f), ("Hair", 0.30f, 0.0011f), ("Jacket", 0.34f, 0.0019f), ("Shirt", 0.30f, 0.0012f),
-            ("Shorts", 0.32f, 0.0017f), ("Compression", 0.46f, 0.0015f), ("Socks", 0.30f, 0.0015f), ("Shoes", 0.32f, 0.0017f),
+            ("Face", 0.04f, 0.0013f, "#9C5448"), ("Skin", 0.24f, 0.0013f, "#9C5448"), ("Eyes", -1f, 0f, null), ("Hair", 0.30f, 0.0011f, "#1F171C"),
+            ("Jacket", 0.34f, 0.0019f, "#07525E"), ("Shirt", 0.30f, 0.0012f, "#6A7192"), ("Shorts", 0.32f, 0.0017f, "#0D1430"),
+            ("Compression", 0.46f, 0.0015f, "#08090D"), ("Socks", 0.30f, 0.0015f, "#6A7192"), ("Shoes", 0.32f, 0.0017f, "#33550C"),
         };
 
         // 目の角膜（透明な光沢の面。絵は使わない）。
         private const string CorneaMaterial = "M_SR_Cornea";
 
-        // 顔へ落ちる影は絵に描いてあるので、影を落とさない部品。
-        private static readonly string[] NoShadow = { "SR_Hair_Bangs", "SR_Hair_Strands", "SR_Eyes", "SR_Teeth" };
+        // 影を落とさない部品（scene.py の NO_SHADOW と同じ）。顔へ落ちる髪の影と、スパッツへ落ちるショーツの影は絵に描いてある。
+        private static readonly string[] NoShadow = { "SR_Hair_Bangs", "SR_Hair_Strands", "SR_Eyes", "SR_Teeth", "SR_Shorts" };
 
         // 上着のすそ: ももが 10 → 120 度上がる間に、0 → 140 度まで押し上げる（rig.py の HEM と同じ）。
         private static readonly Vector2 HemFrom = new Vector2(10f, 120f);
@@ -39,6 +41,7 @@ namespace Airerage.Editor.Characters
 
         // 目の骨と、動かせる範囲（度。虹彩がまぶたの奥へ隠れきらない所まで）。HumanLimit の y は左右、z は上下。
         private static readonly (string Human, string Bone)[] EyeBones = { ("LeftEye", "Eye.L"), ("RightEye", "Eye.R") };
+        private static readonly (string Human, string Bone)[] ArmBones = { ("LeftUpperArm", "UpperArm.L"), ("RightUpperArm", "UpperArm.R") };
         private static readonly Vector3 EyeMin = new Vector3(0f, -7f, -6f);
         private static readonly Vector3 EyeMax = new Vector3(0f, 7f, 5f);
 
@@ -95,7 +98,8 @@ namespace Airerage.Editor.Characters
                     renderer.shadowCastingMode = NoShadow.Contains(renderer.name) ? ShadowCastingMode.Off : ShadowCastingMode.On;
                 }
                 Dictionary<string, Transform> bones = root.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
-                root.AddComponent<HelperBoneFollow>().Configure(new[] { ".L", ".R" }.Select(side =>
+                var sides = new[] { ".L", ".R" };
+                HelperBoneFollow.Pair[] hems = sides.Select(side =>
                 {
                     Transform thigh = bones["UpperLeg" + side];
                     Transform hem = bones["JacketHem" + side];
@@ -103,7 +107,18 @@ namespace Airerage.Editor.Characters
                     {
                         Source = thigh, Target = hem, SourceRest = thigh.localRotation, TargetRest = hem.localRotation, From = HemFrom, To = HemTo,
                     };
-                }).ToArray());
+                }).ToArray();
+                HelperBoneFollow.Swing[] arms = sides.Select(side =>
+                {
+                    Transform upper = bones["UpperArm" + side];
+                    Transform swing = bones["ArmSwing" + side];
+                    return new HelperBoneFollow.Swing
+                    {
+                        Source = upper, Target = swing, SourceRest = upper.localRotation, TargetRest = swing.localRotation,
+                        Axis = upper.localRotation * bones["LowerArm" + side].localPosition.normalized,
+                    };
+                }).ToArray();
+                root.AddComponent<HelperBoneFollow>().Configure(hems, arms);
                 return PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
             finally
@@ -119,7 +134,7 @@ namespace Airerage.Editor.Characters
         /// </summary>
         private static void ConfigureAvatar(ModelImporter importer)
         {
-            bool Assigned() => EyeBones.All(eye => importer.humanDescription.human.Any(h => h.humanName == eye.Human && h.boneName == eye.Bone));
+            bool Assigned() => EyeBones.Concat(ArmBones).All(eye => importer.humanDescription.human.Any(h => h.humanName == eye.Human && h.boneName == eye.Bone));
             if (!Assigned() || MovedBones(importer.humanDescription).Any())
             {
                 HumanDescription empty = importer.humanDescription;
@@ -130,7 +145,7 @@ namespace Airerage.Editor.Characters
                 importer.SaveAndReimport();
                 if (!Assigned())
                 {
-                    throw new InvalidOperationException("STORM RUNNER の目の骨が、人の目に割り当てられない");
+                    throw new InvalidOperationException("STORM RUNNER の目か二の腕の骨が、人の骨に割り当てられない");
                 }
                 string moved = string.Join(", ", MovedBones(importer.humanDescription));
                 if (moved.Length > 0)
@@ -159,12 +174,15 @@ namespace Airerage.Editor.Characters
             }
         }
 
-        // 取り込みの設定にある元の位置と、FBX の位置が違う骨。
+        // 取り込みの設定にある元の位置と、FBX の位置が違う骨と、設定にまだない骨。
         private static IEnumerable<string> MovedBones(HumanDescription description)
         {
             Dictionary<string, Vector3> model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath).GetComponentsInChildren<Transform>()
                 .ToDictionary(t => t.name, t => t.localPosition);
-            return description.skeleton.Skip(1).Where(b => !model.TryGetValue(b.name, out Vector3 at) || Vector3.Distance(at, b.position) > SamePosition).Select(b => b.name);
+            SkeletonBone[] known = description.skeleton.Skip(1).ToArray();
+            string root = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath).name;
+            return known.Where(b => !model.TryGetValue(b.name, out Vector3 at) || Vector3.Distance(at, b.position) > SamePosition).Select(b => b.name)
+                .Concat(known.Length == 0 ? Enumerable.Empty<string>() : model.Keys.Where(name => name != root && known.All(b => b.name != name)));
         }
 
         private static Dictionary<string, Material> Materials()
@@ -175,7 +193,7 @@ namespace Airerage.Editor.Characters
                 AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), "Materials");
             }
             var made = new Dictionary<string, Material> { [CorneaMaterial] = LoadOrCreate(folder, CorneaMaterial, "Airerage/CharacterCornea") };
-            foreach ((string name, float edge, float line) in MaterialList)
+            foreach ((string name, float edge, float line, string color) in MaterialList)
             {
                 Material material = LoadOrCreate(folder, "M_SR_" + name, "Airerage/CharacterToon");
                 Texture2D lit = Texture(name, "BaseColor");
@@ -183,7 +201,11 @@ namespace Airerage.Editor.Characters
                 material.SetTexture("_ShadeMap", name == "Eyes" ? lit : Texture(name, "ShadeColor"));
                 material.SetFloat("_Edge", edge);
                 material.SetFloat("_OutlineWidth", line);
-                material.SetFloat("_Cull", name == "Jacket" || name == "Shorts" || name == "Face" ? 0f : 2f); // 両面を描く材質（scene.py の BOTH_SIDES と同じ）
+                if (color != null && ColorUtility.TryParseHtmlString(color, out Color outline))
+                {
+                    material.SetColor("_OutlineColor", outline);
+                }
+                material.SetFloat("_Cull", name == "Jacket" || name == "Shorts" || name == "Face" || name == "Skin" ? 0f : 2f); // 両面を描く材質（scene.py の BOTH_SIDES と同じ）
                 EditorUtility.SetDirty(material);
                 made[material.name] = material;
             }

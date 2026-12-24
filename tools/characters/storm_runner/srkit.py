@@ -3,7 +3,6 @@
 座標: x = 本人の左（正面の絵の右）、y = 後ろ（正面は -y）、z = 上。単位はメートル。
 立ち絵（1280x1920）の画素と座標は、同じ位置に置いた透視カメラで結び付ける。
 """
-import math
 import numpy as np
 
 # 立ち絵に合わせたカメラ。足元が少し上から見えているので、平行投影ではなく透視にする。
@@ -287,30 +286,3 @@ def swap_side(name):
     if name.endswith('_R'):
         return name[:-2] + '_L'
     return name
-
-
-# ---------- 管・帯 ----------
-
-def frames(c, up=(0, 0, 1), closed=False):
-    """曲線に沿う、ねじれの少ない枠 (接線, 法線, 従法線)。"""
-    c = np.asarray(c, float)
-    t = np.gradient(c, axis=0)
-    if closed:
-        t = np.roll(c, -1, 0) - np.roll(c, 1, 0)
-    t = unit(t)
-    n = np.empty_like(c)
-    u = np.asarray(up, float)
-    u = u - t[0] * (u @ t[0])
-    n[0] = unit(u) if np.linalg.norm(u) > 1e-6 else unit(np.cross(t[0], [1, 0, 0]))
-    for i in range(1, len(c)):
-        v1 = c[i] - c[i - 1]
-        c1 = v1 @ v1
-        if c1 < 1e-18:
-            n[i] = n[i - 1]
-            continue
-        rl = n[i - 1] - 2 / c1 * (v1 @ n[i - 1]) * v1
-        tl = t[i - 1] - 2 / c1 * (v1 @ t[i - 1]) * v1
-        v2 = t[i] - tl
-        c2 = v2 @ v2
-        n[i] = unit(rl - (2 / c2 * (v2 @ rl) * v2 if c2 > 1e-18 else 0))
-    return t, n, np.cross(t, n)

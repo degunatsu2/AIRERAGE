@@ -39,7 +39,7 @@ def head_parts():
     def lash(top, bot, drop):
         m = Mesh('lash')
         k = 1 - .9 * min(drop * 2.5, 1)                               # 閉じた目では、目尻の茶色を細く
-        for q in [E.lash_band(top, drop)] + E.spikes(top, drop) + [E.lash_side(bot, k), E.lash_lower(bot, k)] + E.spikes_low(bot, k):
+        for q in [E.lash_band(top, drop)] + E.tufts(top, drop) + [E.lash_side(bot, k), E.lash_lower(bot, k)] + E.spikes_low(bot, k):
             m.join(q)
         return m
     base = lash(H.EYE_TOP, H.EYE_BOT, 0)
@@ -114,7 +114,7 @@ def all_parts(only=None):
                 m.name = k
                 P[k] = m
         print(f'{name}: {time.time() - t:.1f}s')
-    if 'SR_Jacket' in P and 'part' in P['SR_Body'].attrs and (not only or 'limbs' in only):
+    if 'SR_Jacket' in P and 'SR_Body' in P and 'part' in P['SR_Body'].attrs and (not only or 'limbs' in only):
         import limbs
         limbs.fit_cuff(P['SR_Body'], P['SR_Jacket'])
     return P
@@ -144,6 +144,9 @@ def main():
     if a.rig or a.poses is not None:
         import rig
         rig.apply(P)
+    else:
+        import balance
+        balance.settle(P)
     for cn, names in COLLECTIONS:
         cols[cn] = S.collection(cn)
         for n in names:
@@ -192,6 +195,26 @@ def around(S, az, el, target, px_per_m, res):
     return S.camera(f'around_{az}_{el}', tuple(p), tuple(t), res, px_per_m, CAM_DIST), res
 
 
+def hand_camera(S, v, size=760, ppm=4300):
+    """左手の局所の向き v（指先 T・親指の側 R・甲 N）から、指先を上にして見る。明かりは見る側の左上から当てる。"""
+    import handmesh as HM
+    from mathutils import Matrix, Vector
+    B = np.stack([HM.T, HM.R, HM.N])
+    z = np.array(v, float) @ B
+    z /= np.linalg.norm(z)
+    y = HM.T - z * (HM.T @ z)
+    y /= np.linalg.norm(y)
+    x = np.cross(y, z)
+    c = HM.WRIST + np.array([.052, .008, 0]) @ B
+    o = S.camera('hand_' + '_'.join(map(str, v)), tuple(c + z * CAM_DIST), tuple(c), (size, size), ppm, CAM_DIST)
+    m = Matrix(np.stack([x, y, z], 1).tolist()).to_4x4()
+    m.translation = Vector((c + z * CAM_DIST).tolist())
+    o.matrix_world = m
+    o.data.clip_start, o.data.clip_end = CAM_DIST - .11, CAM_DIST + .11             # 手前の脚を写さない
+    return o, (size, size)
+
+
+HAND_VIEWS = dict(hpalm=(0, 0, -1), hpalmr=(0, .62, -1), hpalml=(0, -.62, -1), hback=(0, 0, 1), hbackr=(0, .8, 1), hrad=(0, 1, -.05), hulna=(0, -1, 0))
 SHOTS = {
     'face': lambda S: (S.camera('c_face', (0, -CAM_DIST, 1.42), (0, 0, 1.42), (900, 900), 3300, CAM_DIST), (900, 900)),
     'face34': lambda S: (S.turn_camera(38, 1.43, 3300, (900, 900)), (900, 900)),
@@ -230,10 +253,15 @@ SHOTS = {
     'eye60': lambda S: around(S, 60, 0, (.050, -.080, 1.424), 7000, (560, 460)),
     'eye85': lambda S: around(S, 85, 0, (.050, -.080, 1.424), 7000, (560, 460)),
     'eyelow': lambda S: around(S, 0, -38, (.050, -.080, 1.424), 7000, (560, 460)),
+    'ear': lambda S: around(S, 82, 0, (.0885, .0085, 1.409), 9000, (560, 640)),
+    'ear40': lambda S: around(S, 40, 0, (.0885, .0085, 1.409), 9000, (560, 640)),
+    'lips': lambda S: around(S, 88, 0, (0, -.086, 1.362), 14000, (560, 640)),
+    'lips60': lambda S: around(S, 60, 0, (0, -.086, 1.362), 14000, (560, 640)),
     'eyelow40': lambda S: around(S, 42, -32, (.050, -.080, 1.424), 7000, (560, 460)),
     'eyehigh': lambda S: around(S, 30, 35, (.050, -.080, 1.424), 7000, (560, 460)),
     'chinlow': lambda S: around(S, 0, -28, (0, -.040, 1.385), 2900, (700, 640)),
     'chinlow40': lambda S: around(S, 40, -28, (0, -.040, 1.385), 2900, (700, 640)),
+    'high40': lambda S: around(S, 40, 28, (0, -.040, 1.385), 2900, (700, 640)),
     'chin20': lambda S: around(S, 20, 0, (0, -.040, 1.385), 2900, (700, 640)),
     'neckline': lambda S: around(S, 0, 8, (0, -.05, 1.27), 6000, (900, 700)),
     'neckline40': lambda S: around(S, 40, 8, (0, -.05, 1.27), 6000, (900, 700)),
@@ -258,12 +286,23 @@ SHOTS = {
     'arm90': lambda S: (S.turn_camera(88, 1.05, 1900, (900, 900), cz=1.05), (900, 900)),
     'arm180': lambda S: (S.turn_camera(180, 1.12, 1100, (1100, 800), cz=1.1), (1100, 800)),
     'arm0': lambda S: (S.turn_camera(0, 1.12, 1100, (1100, 800), cz=1.1), (1100, 800)),
+    'chest': lambda S: around(S, 0, 0, (0, -.06, 1.180), 3000, (1100, 1000)),
+    'chest40': lambda S: around(S, 40, 0, (.03, -.06, 1.180), 3000, (1100, 1000)),
+    'chestback': lambda S: around(S, 180, 0, (0, .06, 1.150), 3000, (1100, 1000)),
+    'armhole': lambda S: around(S, 0, 0, (.125, -.06, 1.120), 5000, (900, 900)),
+    'tips': lambda S: around(S, 0, 0, (.190, .15, 1.330), 3000, (900, 900)),                   # ポニーテールの毛先
+    'tips90': lambda S: around(S, 90, 0, (.190, .22, 1.330), 3000, (900, 900)),
+    'tips180': lambda S: around(S, 180, 0, (.190, .15, 1.330), 3000, (900, 900)),
     'ref': lambda S: (S.ref_camera(), (IMG_W, IMG_H)),
 }
 for _a in (0, 45, 90, 135, 180, 225, 270, 315):
     SHOTS[f'h{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, 1.455, 1450, (900, 760)), (900, 760))
     SHOTS[f'p{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .84, 600, (1000, 1150), cz=1.0), (1000, 1150))
     SHOTS[f't{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .80, 700, (840, 1248), cz=1.0), (840, 1248))
+
+
+for _n, _v in HAND_VIEWS.items():
+    SHOTS[_n] = lambda S, _v=_v: hand_camera(S, _v)
 
 
 def shots(S, a, prefix=''):

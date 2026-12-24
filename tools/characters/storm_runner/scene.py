@@ -5,15 +5,19 @@ import bpy
 import numpy as np
 from srkit import *
 
-COL = {}
-FLAT = dict(M_SR_Face='FFD6BA', M_SR_Skin='FFD6BA', M_SR_Eyes='F4F6FA', M_SR_Cornea='FFFFFF', M_SR_Hair='4A3A36', M_SR_Jacket='14D8C6', M_SR_Shirt='F6F7FB', M_SR_Shorts='22305A',
-            M_SR_Compression='23262E', M_SR_Socks='F7F8FC', M_SR_Shoes='BDEB12', M_SR_Outline='1A1518')
-SHADE = dict(M_SR_Face='E9A08C', M_SR_Skin='E9A08C', M_SR_Eyes='C9CDE4', M_SR_Hair='241C26', M_SR_Jacket='0591A0', M_SR_Shirt='C5C9E6', M_SR_Shorts='121A38',
+FLAT = dict(M_SR_Face='FFDCC5', M_SR_Skin='FFDCC5', M_SR_Eyes='F4F6FA', M_SR_Cornea='FFFFFF', M_SR_Hair='4A3A36', M_SR_Jacket='14D8C6', M_SR_Shirt='F6F7FB', M_SR_Shorts='22305A',
+            M_SR_Compression='23262E', M_SR_Socks='F7F8FC', M_SR_Shoes='BDEB12')
+SHADE = dict(M_SR_Face='F0B09C', M_SR_Skin='F0B09C', M_SR_Eyes='C9CDE4', M_SR_Hair='241C26', M_SR_Jacket='0591A0', M_SR_Shirt='C5C9E6', M_SR_Shorts='121A38',
              M_SR_Compression='101218', M_SR_Socks='C6CAE6', M_SR_Shoes='66B40C')
+# 輪郭線の色。黒 1 色にせず、その部分の色を深くした色にする（docs/26 の 2.6）
+LINES = dict(M_SR_Face='9C5448', M_SR_Skin='9C5448', M_SR_Hair='1F171C', M_SR_Jacket='07525E', M_SR_Shirt='6A7192', M_SR_Shorts='0D1430',
+             M_SR_Compression='08090D', M_SR_Socks='6A7192', M_SR_Shoes='33550C')
 
 
-# 両面を描く材質。面が縮んで裏返る所（腕を前で組んだときのわきの前、口を閉じたときの口の角）は、片面だと裏の輪郭線が黒く見える
-BOTH_SIDES = ('M_SR_Jacket', 'M_SR_Shorts', 'M_SR_Face')
+# 両面を描く材質。面が縮んで裏返る所（腕を前で組んだときのわきの前、口を閉じたときの口の角、折り込んだ親指の付け根）は、片面だと裏の輪郭線が見える
+BOTH_SIDES = ('M_SR_Jacket', 'M_SR_Shorts', 'M_SR_Face', 'M_SR_Skin')
+# 影を落とさない部品。顔に落ちる髪の影と、スパッツに落ちるショーツの影は絵に描いてある（ショーツは、片方のすそがもう片方へ落とす影が染みに見える）
+NO_SHADOW = ('SR_Hair_Bangs', 'SR_Hair_Strands', 'SR_Eyes', 'SR_Shorts')
 # 明るい面と影の面の境目（光の当たり方 0〜1）。目と口は塗り分けない
 EDGE = dict(M_SR_Face=.04, M_SR_Skin=.24, M_SR_Eyes=-1.0, M_SR_Hair=.30, M_SR_Jacket=.34, M_SR_Shirt=.30, M_SR_Shorts=.32, M_SR_Socks=.30, M_SR_Shoes=.32)
 
@@ -102,9 +106,10 @@ def material(name, tex_dir=None):
     N, L = m.node_tree.nodes, m.node_tree.links
     N.clear()
     out = N.new('ShaderNodeOutputMaterial')
-    if name == 'M_SR_Outline':
+    if name.startswith('M_SR_Line_'):
         e = N.new('ShaderNodeEmission')
-        e.inputs['Color'].default_value = lin(FLAT[name])
+        e.inputs['Color'].default_value = lin(LINES[name.replace('M_SR_Line_', 'M_SR_')])
+        m.diffuse_color = lin(LINES[name.replace('M_SR_Line_', 'M_SR_')])
         L.new(e.outputs[0], out.inputs[0])
         m.use_backface_culling = True
         m.use_backface_culling_shadow = True
@@ -223,16 +228,16 @@ def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M
         w = np.asarray(w)
         for q in np.unique(np.round(w[w > 1e-3], 3)):
             g.add(np.nonzero(np.abs(np.round(w, 3) - q) < 1e-6)[0].tolist(), float(q), 'REPLACE')
-    if m.name in ('SR_Hair_Bangs', 'SR_Hair_Strands', 'SR_Eyes'):       # 顔に落ちる影は絵に描いてある
+    if m.name in NO_SHADOW:
         o.visible_shadow = False
     if m.name == 'SR_Body':                                             # 丸めた法線と面の向きの差で、影の境目がざらつくのを防ぐ
         o.shadow_terminator_normal_offset, o.shadow_terminator_geometry_offset = .012, .5
     if outline:
-        add_outline(o, outline)
+        add_outline(o, outline, tex_dir)
     return o
 
 
-def outline_group():
+def outline_group(tex_dir=None):
     """輪郭線の殻を足す節点の組: 面を写し、向きを裏返し、頂点の色の赤 × 太さだけ外へ押し出す。"""
     g = bpy.data.node_groups.get('SR_Outline')
     if g:
@@ -271,29 +276,36 @@ def outline_group():
     sp = N.new('GeometryNodeSetPosition')
     L.new(de.outputs['Geometry'], sp.inputs['Geometry'])
     L.new(sv.outputs[0], sp.inputs['Offset'])
-    fl, sm, jo = N.new('GeometryNodeFlipFaces'), N.new('GeometryNodeSetMaterial'), N.new('GeometryNodeJoinGeometry')
-    sm.inputs['Material'].default_value = material('M_SR_Outline')
+    fl, jo = N.new('GeometryNodeFlipFaces'), N.new('GeometryNodeJoinGeometry')
     L.new(sp.outputs['Geometry'], fl.inputs[0])
-    L.new(fl.outputs[0], sm.inputs['Geometry'])
-    L.new(sm.outputs[0], jo.inputs[0])
+    last = fl.outputs[0]
+    for n in LINES:                                       # 殻の材質を、もとの材質ごとの線の色に替える
+        ms, sm = N.new('GeometryNodeMaterialSelection'), N.new('GeometryNodeSetMaterial')
+        ms.inputs['Material'].default_value = material(n, tex_dir)      # 初めて作る材質にも、絵をつないでおく
+        sm.inputs['Material'].default_value = material(n.replace('M_SR_', 'M_SR_Line_'))
+        L.new(last, sm.inputs['Geometry'])
+        L.new(ms.outputs[0], sm.inputs['Selection'])
+        last = sm.outputs[0]
+    L.new(last, jo.inputs[0])
     L.new(i.outputs['Geometry'], jo.inputs[0])
     L.new(jo.outputs[0], o.inputs[0])
     return g
 
 
-def add_outline(o, width):
+def add_outline(o, width, tex_dir=None):
     """裏返した殻で輪郭線を出す（ゲームの中では同じ事をシェーダーで行う）。"""
     s = o.modifiers.new('Outline', 'NODES')
-    s.node_group = outline_group()
+    s.node_group = outline_group(tex_dir)
     s[[k.identifier for k in s.node_group.interface.items_tree if k.name == 'Width'][0]] = width
 
 
 def lights(col):
     d = bpy.data.lights.new('SR_KeyLight', 'SUN')
-    d.energy, d.angle = math.pi, math.radians(.4)
+    d.energy, d.angle = math.pi, math.radians(.15)
     o = bpy.data.objects.new('SR_KeyLight', d)
     o.rotation_euler = (math.radians(48), 0, math.radians(-24))
     d.use_shadow = not os.environ.get('SR_NOSHADOW')
+    d.shadow_maximum_resolution, d.shadow_filter_radius = .0003, 1.4      # 影のふちの階段をならす
     col.objects.link(o)
     w = bpy.data.worlds.new('SR_World')
     w.use_nodes = True
@@ -404,6 +416,9 @@ def armature(col, parts):
         c.map_from = c.map_to = 'ROTATION'
         c.from_min_x_rot, c.from_max_x_rot = math.radians(rig.HEM[0]), math.radians(rig.HEM[1])
         c.map_to_x_from, c.to_min_x_rot, c.to_max_x_rot = 'X', 0, math.radians(rig.HEM[2])
+        c = o.pose.bones['ArmSwing' + sd].constraints.new('DAMPED_TRACK')      # 二の腕の振りだけの骨は、ひじの方を向く（VRM の aim になる）
+        c.name = 'ひじの方を向く'
+        c.target, c.subtarget, c.track_axis = o, 'LowerArm' + sd, 'TRACK_Y'
     for m in parts:
         m.parent = o
         md = m.modifiers.new('Armature', 'ARMATURE')
@@ -421,9 +436,11 @@ def pose(arm, P, name):
     if name in rig.GROUND:
         drop = min(rig.deform(P[k], M)[:, 2].min() for k in ('SR_Shoe_L', 'SR_Shoe_R') if k in P)
     for pb in arm.pose.bones:
+        if pb.name not in rig.BONES:                                  # VRM の書き出しで足す、揺れ骨の先だけの骨
+            continue
         q = rig.rest(pb.name)
         b = np.eye(4)
-        if not pb.name.startswith('JacketHem'):                       # すそは制約が動かす
+        if not pb.name.startswith(rig.HELPERS):                       # 補助の骨は制約が動かす
             b[:3, :3] = q.T @ R.get(pb.name, np.eye(3)) @ q
         if pb.name == 'Hips':
             b[:3, 3] = q.T @ np.array([0, 0, -drop])

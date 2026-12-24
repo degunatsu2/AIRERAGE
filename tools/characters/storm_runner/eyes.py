@@ -70,11 +70,14 @@ def cornea_plane(h, py):
     return p
 
 
+SCLERA_H = (20.0, 80.0)                         # 白目の横の範囲（画素）。絵（paint_face）と共通
+
+
 def sclera():
     m = Mesh('sclera', 'M_SR_Eyes')
-    h, py = np.linspace(26, 82, 27), np.r_[218, 223, np.linspace(227, 277, 23), 281, 286] + H.EYE_DY
+    h, py = np.linspace(SCLERA_H[0], SCLERA_H[1], 27), np.r_[218, 223, np.linspace(227, 277, 23), 281, 286] + H.EYE_DY
     hh, pp = np.meshgrid(h, py)
-    uv = at_uv('sclera', (hh - 26) / 56, np.clip((pp - 227 - H.EYE_DY) / 50, 0, 1))
+    uv = at_uv('sclera', (hh - SCLERA_H[0]) / (SCLERA_H[1] - SCLERA_H[0]), np.clip((pp - 227 - H.EYE_DY) / 50, 0, 1))
     m.grid(eye_plane(hh, pp), uv, flip=False)
     # 虹彩の後ろのくぼみも一緒に動かす（動かさないと、視線を振ったときに虹彩が白目に埋まる）。ふちは動かさない
     m.attrs['gaze'] = (1 - smoothstep(1.05, 1.60, _el(hh, pp, IRIS_C, IRIS_R))).ravel()
@@ -164,7 +167,7 @@ def strip(top, bot, n, region, front=.0020, back=.0006, u0=0.0, u1=1.0, surf=Non
     return strip_pts(a, b, region, front, back, u0, u1, surf)
 
 
-def strip_pts(a, b, region, front, back, u0=0.0, u1=1.0, surf=None, kmin=.15):
+def strip_pts(a, b, region, front, back, u0=0.0, u1=1.0, surf=None, kmin=.15, v=(0.0, 1.0)):
     n = len(a)
     surf = surf or H.face_px
     pa, pb = surf(a[:, 0], a[:, 1]), surf(b[:, 0], b[:, 1])
@@ -175,7 +178,7 @@ def strip_pts(a, b, region, front, back, u0=0.0, u1=1.0, surf=None, kmin=.15):
     F = np.array([0, -1.0, 0])
     rows = np.stack([pb - F * back, pb + F * front * .55 * k, mid + F * front * k, pa + F * front * .5 * k, pa - F * back], 1)
     m = Mesh('strip', 'M_SR_Eyes')
-    vv = np.array([1, .92, .5, .08, 0])
+    vv = v[0] + (v[1] - v[0]) * np.array([1, .92, .5, .08, 0])
     uv = np.stack([at_uv(region, np.full(5, u0 + (u1 - u0) * q), vv) for q in t], 0)
     # 行 = 長さ、列 = 断面の輪
     r = np.concatenate([rows, rows[:, :1]], 1)
@@ -190,57 +193,81 @@ def strip_pts(a, b, region, front, back, u0=0.0, u1=1.0, surf=None, kmin=.15):
     return m
 
 
-LASH_N, LASH_T = 35, 6                          # 上まつげの点の数と、そのうち目尻から先の数
+# ---------- 上まつげ ----------
+# 近年の 3D モデルの目を、いろいろな角度から拡大して見て決めた作り（2026-12-24 の 5 回目の指摘。docs/26 の 2.6）:
+#   下の層 = まぶたのふちに沿う、細くて黒い帯。ひさしの先のように、いちばん手前へ張り出す
+#   上の層 = その張り出しから、上のまぶたへ戻っていく広い面。縦の陰影は付けず（付けると丸い棒に見える）、色は横にだけゆるく変わる
+#   毛の束 = 2 つの層の境目から、手前・外・上へ伸びる、平たくとがった葉
+#   目尻   = 帯の終わりから下まぶたへ回り込む、くさびの形
+LASH_N, LASH_T = 37, 6                          # 上まつげの点の数と、そのうち目尻から先の数
 _LD = lambda *q: H.down(q, H.EYE_DY)
+TIP = np.array([-3.6, -4.0])                    # 目頭の先。目の開きの角から、内へ・上へ（画素）
 # 目尻から先（まつげの帯の終わり）の下のふち: 開いた目、閉じた目、笑った目
-WING = _LD((81.2, 247.5), (86.3, 245.3))
-WING_CLOSED = _LD((82.2, 254.6), (86.6, 255.0))
-WING_JOY = _LD((81.0, 259.4), (84.4, 261.0))
-# 帯の上のふち。上まぶたの線（EYE_TOP と WING）の点ごとに、その上に来る点。目頭で細く、目の真ん中から目尻へ太くなり、終わりは丸く閉じる
-LASH_EDGE = _LD((31.3, 252.2), (32.9, 242.2), (38.4, 234.0), (47.6, 229.0), (59.3, 227.7), (69.8, 229.4), (76.4, 232.8), (80.9, 236.8), (84.6, 240.6), (87.2, 244.7))
-# 毛の束（とげ）: 根元（帯の点の番号）, 先（画素）, 根元の太さ, 先の浮き（m）。目尻へ行くほど長く、外へ寝る。最後の 1 本は帯の下のふちから
-TUFTS = [(15, (63.2, 223.4), 1.4, .0010), (20, (74.2, 222.6), 2.1, .0018), (24, (82.8, 226.8), 2.4, .0024), (28, (90.2, 233.0), 2.4, .0028), (32, (91.4, 240.6), 1.5, .0022)]
-# 目頭の細い毛。帯から、内側の下へ流れる
-INNER = [(7, (27.4, 243.6), .72), (3, (27.4, 250.6), .66)]
+WING = _LD((78.4, 248.4), (82.6, 245.2))
+WING_CLOSED = _LD((80.2, 254.8), (84.4, 255.4))
+WING_JOY = _LD((79.0, 259.4), (82.4, 261.2))
+# 開いた目の、層の境目と上のふちの線。点は、まぶたの線の点（目頭の先・EYE_TOP の 2 点目から・WING）と 1 つずつ組になる。
+# 上の層は目頭の側で厚く、目尻へ向けて薄くなる。下の層は目尻の角で厚くなり、くさびへつながる。境目は、角へ落ちずに外へ抜ける
+MID = _LD((23.0, 249.0), (27.6, 244.4), (34.0, 237.3), (44.2, 233.2), (55.6, 232.8), (65.6, 235.6), (72.0, 239.0), (76.4, 242.2), (80.0, 244.2), (83.6, 245.0))
+TOP = _LD((23.0, 249.0), (26.2, 239.4), (33.0, 230.8), (44.0, 226.6), (56.6, 226.7), (67.4, 230.6), (74.2, 235.4), (78.6, 239.6), (81.6, 242.6), (84.0, 244.7))
 
 
-def lash_upper(lid_top, drop=0.0):
-    """上まつげの帯の、下のふち（まぶたの線）と上のふち。drop は閉じる割合。"""
-    lid_top = np.asarray(lid_top, float)
+def _lid_run(lid_top, drop):
+    """まつげの下のふち: 目頭の先 → まぶたの線 → 目尻の先。"""
+    q = np.asarray(lid_top, float)
+    shut = drop >= .4
+    wing = WING_CLOSED if drop >= .99 else WING_JOY if shut else np.array(WING) + q[-1] - np.array(H.EYE_TOP[-1])
+    if shut:                                                        # 閉じた目と笑った目は、線がそのまま先になる
+        head = np.vstack([q[:1] + (q[0] - q[1]) * .35, q])
+    else:
+        head = np.vstack([q[:1] + TIP * (1 - .5 * min(drop / .12, 1)), q[1:]])
     n, nt = LASH_N, LASH_T
-    wing = WING_CLOSED if drop >= .99 else WING_JOY if drop >= .4 else np.array(WING) + lid_top[-1] - np.array(H.EYE_TOP[-1])
-    run = lambda top, w: np.vstack([spline(top, n - nt), spline(np.vstack([top[-1:], w]), nt + 1)[1:]])
-    b = run(lid_top, wing)
-    if drop >= .4:                                                  # 閉じた目と笑った目は、細い弧
-        t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b, axis=0), axis=1))]
-        th = np.interp(t / t[-1], [0, .10, .32, .58, .78, .92, 1], [.3, 2.0, 4.2, 5.6, 5.6, 3.6, .4])
-        up = np.array([.10, -1.0]) if drop >= .99 else unit(b - np.array([56.0, 268.0 + H.EYE_DY]))
-        return b, b + up * th[:, None]
-    # 開いた目の厚みの向きと太さを、ほかの形のまぶたの線に移す
-    knots = np.array(H.EYE_TOP + WING, float)
-    b0 = run(np.array(H.EYE_TOP, float), WING)
-    at_ = [int(np.argmin(np.linalg.norm(b0 - k, axis=1))) for k in knots]
-    d = pchip(at_, np.array(LASH_EDGE) - b0[at_], np.arange(n))
-    return b, b + d * (1 - .8 * drop)
+    return np.vstack([spline(head, n - nt), spline(np.vstack([q[-1:], wing]), nt + 1)[1:]])
 
 
-# 帯の断面: (下のふちから上のふちへの割合, 面からの浮き（m）, 絵の縦)。上のふちほど手前へ起き、裏側は面へ戻る（横や上から見て、毛の束の厚みが見える）
-_SEC = [(.0, None, 1.0), (.0, .0013, .92), (.20, .0024, .76), (.50, .0031, .48), (.80, .0033, .20), (1.0, .0026, .02), (.93, -.0004, .86)]
+_B0 = _lid_run(H.EYE_TOP, 0)
+_AT = [int(np.argmin(np.linalg.norm(_B0 - k, axis=1))) for k in np.vstack([_B0[:1], H.EYE_TOP[1:], WING])]
+_DM, _DT = (pchip(_AT, np.array(q, float) - _B0[_AT], np.arange(LASH_N)) for q in (MID, TOP))
+
+
+def lash_lines(lid_top, drop=0.0):
+    """上まつげの 3 本の線: 下のふち（まぶたの線）、層の境目、上のふち。drop は閉じる割合。"""
+    b = _lid_run(lid_top, drop)
+    if drop < .4:
+        k = 1 - .8 * drop
+        return b, b + _DM * k, b + _DT * k
+    t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b, axis=0), axis=1))]                          # 閉じた目と笑った目は、弧に沿う帯
+    th = np.interp(t / t[-1], [0, .10, .32, .58, .78, .92, 1], [.2, 2.0, 4.6, 6.0, 5.8, 3.4, .3])
+    up = np.array([.10, -1.0]) if drop >= .99 else unit(b - np.array([H.EYE_M[0], 268.0 + H.EYE_DY]))
+    return b, b + up * (th * .42)[:, None], b + up * th[:, None]
+
+
+# 帯の断面: (下のふち 0 → 境目 1 → 上のふち 2 の位置, 張り出しに対する浮きの割合, 絵の縦)。None は、まぶたの裏の目の面まで
+_SEC = [(.0, None, 1.0), (.0, .66, .97), (.5, .90, .86), (1.0, 1.0, .72), (1.0, .86, .60), (1.45, .60, .33), (2.0, .16, .03), (1.96, -.30, .0)]
+
+
+def _visor(n, shut=0.0):
+    """張り出し（m）。目頭で小さく、目の真ん中から目尻の手前で大きく、先でまた小さい。"""
+    t = np.linspace(0, 1, n)
+    return pchip([0, .10, .35, .72, .90, 1], np.array([.0004, .0012, .0028, .0034, .0028, .0016]) * (1 - .35 * shut), t)
 
 
 def lash_band(lid_top, drop=0.0):
-    """上まつげの帯の立体。下は、まぶたのふちから目の面まで届く棚（下から見ても肌の色の段が見えない）。"""
-    b, a = lash_upper(lid_top, drop)
+    """上まつげの 2 つの層。下は、まぶたのふちから目の面まで届く棚（下から見ても、肌の色の段が見えない）。"""
+    b, m_, a = lash_lines(lid_top, drop)
     n = len(b)
     t = np.linspace(0, 1, n)
-    th = np.linalg.norm(a - b, axis=1)
-    k = (np.clip(th / 8.0, .12, 1) * (.55 + .45 * smoothstep(.15, .75, t)))[:, None]
     shut = min(max(drop, 0) * 2.2, 1)
-    deep = ((1 - shut * .6) * smoothstep(-.06, .20, t))[:, None]                                 # 目頭では、棚を浅く
-    q = b + unit(b - a) * .90 * np.minimum(th / 2.5, 1)[:, None]                                  # まぶたのふちより、わずかに内側から
+    V = _visor(n, shut)[:, None]
+    deep = ((1 - shut * .6) * smoothstep(-.02, .16, t))[:, None]                                 # 目頭では、棚を浅く
+    q = b + unit(b - a - 1e-9) * .80 * smoothstep(0, .10, t)[:, None]                             # まぶたのふちより、わずかに目の側から
     F = np.array([0, 1.0, 0])
     out = -F * (.0020 * smoothstep(.45, .85, t) if drop >= .4 else 0 * t)[:, None]                # 閉じた目・笑った目では、目尻の先が頬に埋まらないように浮かせる
-    rows = np.stack([H.face_px(*(q * (1 - w) + a * w).T) + out + (F * (H.LID + .0008) * deep if up is None else -F * up * (k if up > 0 else 1)) for w, up, _ in _SEC], 1)
+    rows = []
+    for w, up, _ in _SEC:
+        c = q * (1 - w) + m_ * w if w <= 1 else m_ * (2 - w) + a * (w - 1)
+        rows.append(H.face_px(*c.T) + out + (F * (H.LID + .0008) * deep if up is None else -F * up * V))
+    rows = np.stack(rows, 1)
     ns = len(_SEC)
     uv = np.stack([at_uv('lash', np.full(ns, u), np.array([v for *_, v in _SEC])) for u in t], 0)
     m = Mesh('band', 'M_SR_Eyes')
@@ -256,58 +283,80 @@ def lash_band(lid_top, drop=0.0):
     return m
 
 
-def spike(c, w, front=.0010, lift=.0, flare=.0, u=(0.0, 1.0), region='spike', n=9, leaf=False):
-    """毛の束の 1 本。c は (根元, 曲がりの点, 先)。根元が広く、内側へ反りながら細くとがる（leaf は根元もすぼめて、帯の中から生えて見えるようにする）。lift は面からの浮き、flare は先の浮きの足し分。"""
+# 毛の束: (根元の内の端, 外の端（帯の長さの割合）, 開いた目での根元の真ん中から先まで（外へ, 上へ。画素）, 先の張り出しの足し分（m）)
+TUFTS = [(.53, .71, (10.0, 6.4), .0042), (.775, .885, (9.2, 4.4), .0026)]
+TUFT_N, TUFT_C = 8, 5
+
+
+def tufts(lid_top, drop):
+    """層の境目から手前へ伸びる毛の束。根元が帯に沿って広く、両ふちが内へ反ってとがる。"""
+    b, m_, a = lash_lines(lid_top, drop)
+    n = len(b)
+    t = np.linspace(0, 1, n)
+    V = _visor(n, min(max(drop, 0) * 2.2, 1))
+    pt = lambda c, u: np.array([np.interp(u, t, c[:, 0]), np.interp(u, t, c[:, 1])])
+    out = []
+    for u0, u1, (dx, dy), fwd in TUFTS:
+        base = lambda c: (pt(c, u0), pt(c, u1), unit(pt(c, u1) - pt(c, u0)))
+        _, _, T = base(_B0 + _DM)
+        along, rise = dx * T[0] - dy * T[1], dx * T[1] + dy * T[0]    # 開いた目の帯の向きから見た、先の位置
+        if drop >= .99:                                             # 閉じた目では、外の下へ寝る
+            along, rise, fwd = along * 1.05, -rise * .30, fwd * .9
+        elif drop >= .4:
+            along, rise, fwd = along * 1.1, rise * .55, fwd * .8
+        A, B, T = base(m_)
+        N = np.array([T[1], -T[0]])
+        tip = (A + B) / 2 + T * along + N * rise
+        s = np.linspace(0, 1, TUFT_N)[:, None]
+        sg = 1 if rise > 0 else -1
+        bez = lambda p, k: p * (1 - s) ** 2 + 2 * k * s * (1 - s) + tip * s ** 2
+        ea = bez(A, (A + tip) / 2 - N * sg * .13 * np.linalg.norm(tip - A))       # 内のふち
+        eb = bez(B, (B + tip) / 2 - T * .16 * np.linalg.norm(tip - B))            # 外のふち
+        w = np.linspace(0, 1, TUFT_C)
+        L = ea[:, None] * (1 - w[:, None]) + eb[:, None] * w[:, None]
+        lift = np.interp(np.linspace(u0, u1, TUFT_C), t, V)[None] * (1 - s * .25) + fwd * s ** 1.2
+        ridge = np.sin(np.pi * w)[None] * .0009 * (1 - s) ** .7
+        P = H.face_px(L[..., 0], L[..., 1])
+        front, back = P.copy(), P.copy()
+        front[..., 1] -= lift + ridge
+        back[..., 1] -= lift - ridge * .9 - .0016 * (1 - s)         # 裏は、上の層の面へ付く
+        ring = np.concatenate([front, back[:, 1:-1][:, ::-1]], 1)     # 断面の輪（両ふちは表と裏で共有）
+        k = ring.shape[1]
+        ring = np.concatenate([ring, ring[:, :1]], 1)
+        uu = np.r_[w, w[1:-1][::-1], 0]
+        uv = np.stack([at_uv('spike', np.full(k + 1, float(q)), uu) for q in s[:, 0]], 0)
+        m = Mesh('tuft', 'M_SR_Eyes')
+        m.grid(np.transpose(ring, (1, 0, 2)), np.transpose(uv, (1, 0, 2)), flip=sg < 0)
+        m.weld(1e-6)
+        out.append(m)
+    # 目頭: 上のふちから 1 本だけ離れる、細い毛
+    i = int(.13 * n)
+    r0 = a[i] * .85 + b[i] * .15
+    d = np.array([-7.6, 1.6]) if drop < .4 else np.array([-3.0, 1.0 if drop >= .99 else 2.0])
+    out.append(spike([r0, r0 + d * (.5, .1), r0 + d], .62 if drop < .4 else .35, .0006, .0005, region='lash', u=(.12, .0), v=(.10, .30)))
+    return out
+
+
+def spike(c, w, front=.0010, lift=.0, flare=.0, u=(0.0, 1.0), region='spike', n=9, v=(0.0, 1.0)):
+    """細い毛の 1 本。c は (根元, 曲がりの点, 先)。根元が広く、内側へ反りながら細くとがる。lift は面からの浮き、flare は先の浮きの足し分。"""
     c = np.asarray(c, float)
     t = np.linspace(0, 1, n)[:, None]
     l = c[0] * (1 - t) ** 2 + 2 * c[1] * t * (1 - t) + c[2] * t ** 2
     nrm = unit(np.gradient(l, axis=0))[:, ::-1] * [1, -1]
-    ww = w * np.maximum((1 - t) ** 1.2 * (.12 + .88 * smoothstep(0, .30, t)) * 1.35 if leaf else (1 - t) ** 1.25, .012)
+    ww = w * np.maximum((1 - t) ** 1.25, .012)
     a_, b_ = l + nrm * ww, l - nrm * ww
     if (a_[2] - a_[0])[0] * (b_ - a_)[0, 1] - (a_[2] - a_[0])[1] * (b_ - a_)[0, 0] < 0:
         a_, b_ = b_, a_
-    m = strip_pts(a_, b_, region, front, .0003, *u, kmin=.5)
+    m = strip_pts(a_, b_, region, front, .0003, *u, kmin=.5, v=v)
     if lift or flare:                                               # 先ほど、面から手前と外へ離れる
         v = np.asarray(m.v)
         k = np.linalg.norm(H.to_px(v)[:, :2] - H.to_px(H.face_px(*c[0])[None])[:, :2], axis=1) / max(np.linalg.norm(c[2] - c[0]), 1e-6)
         k = np.clip(k, 0, 1)
-        m.v = (v + np.array([0, -1, 0]) * (lift * (smoothstep(.12, .50, k) if leaf else 1 + 0 * k))[:, None] + np.array([.45, -1, 0]) * (flare * k ** 1.5)[:, None]).tolist()
+        m.v = (v + np.array([0, -1, 0]) * lift + np.array([.45, -1, 0]) * (flare * k ** 1.5)[:, None]).tolist()
     return m
 
 
-def spikes(lid_top, drop):
-    """上まつげの毛の束。根元は帯の中で、帯の流れに沿って出て、外へ反る。"""
-    b, top = lash_upper(lid_top, drop)
-    b0, top0 = lash_upper(H.EYE_TOP, 0)
-    tg, tg0 = unit(np.gradient(top, axis=0)), unit(np.gradient(top0, axis=0))
-    tb = unit(np.gradient(b, axis=0))
-    out = []
-    for j, (i, tip, w, flare) in enumerate(TUFTS):
-        d = np.array(_LD(tip)[0]) - top0[i]
-        L = np.linalg.norm(d)
-        if drop >= .4:                                              # 閉じたときは下のふちから外の下へ、笑ったときは上のふちから外へ
-            dn = 1 if drop >= .99 else 0
-            nb_ = unit(b[i] - top[i])
-            e = b[i] + tb[i] * L * (.55 if dn else .75) + nb_ * L * (.42 if dn else -.30)
-            r0 = (b[i] * .55 + top[i] * .45) - tb[i] * 2.0
-            c = [r0, r0 + tb[i] * L * .55 + nb_ * (.6 if dn else -.2) * (1 if dn else 1), e]
-            w = w * .62
-        else:
-            r0 = top[i] - tg[i] * (4.6 + .6 * w) + unit(b[i] - top[i]) * (w * 1.25)      # 帯の中から
-            c = [r0, r0 + tg[i] * L * .62 + unit(top[i] - b[i]) * .5, top[i] + d]
-        lift = .0020 * min(np.linalg.norm(top[i] - b[i]) / 8.0, 1) + (.0016 if drop >= .4 else 0)
-        out.append(spike(c, w, .0009, lift + .0022 * min(drop / .12, 1) * (drop < .4), flare * (.5 if drop >= .4 else 1), leaf=True))
-    for i, tip, w in INNER:
-        d = np.array(_LD(tip)[0]) - top0[i]
-        r0 = top[i] * .55 + b[i] * .45
-        if drop >= .4:
-            d = d * (.35, .10)
-        e = top[i] + d
-        out.append(spike([r0, r0 * .5 + e * .5 + np.array([-.9, -.9]) * (drop < .4), e], w * (.5 if drop >= .4 else 1), .0007, .0004))
-    return out
-
-
-SIDE = _LD((85.4, 244.9), (83.2, 248.8), (79.8, 253.4), (75.8, 257.8), (71.6, 261.6))        # 目尻の側面の、外のふち
+SIDE = _LD((82.3, 245.0), (80.6, 249.0), (77.6, 253.4), (73.8, 257.8), (69.6, 261.6))        # 目尻のくさびの、外のふち
 
 
 def lash_side(lid_bot, k=1.0):
@@ -350,7 +399,7 @@ def spikes_low(lid_bot, k=1.0):
     bot, b0 = spline(lid_bot, 60), spline(H.EYE_BOT, 60)
     o = []
     for i, tip, w in ((49, (74.6, 262.6), .75), (43, (68.4, 269.4), .75), (36, (61.2, 273.0), .62)):
-        d = (np.array(tip) + (0, H.EYE_DY) - b0[i]) * k
+        d = (np.array(H.eye(tip)[0]) - b0[i]) * k
         n = unit(b0[i] - np.array([H.EYE_M[0], H.EYE_M[1] - 1]))
         r = bot[i] - n * .2
         e = bot[i] + d
@@ -362,16 +411,16 @@ def nose_mark():
     """鼻の下の短い線（立ち絵の鼻の印）。面に描くと鼻の下側の面で伸びるので、小さな帯にする。"""
     py = np.array([290.2, 291.2, 292.4, 293.6, 294.6]) + H.NOSE_DY
     w = np.array([.25, .55, .6, .5, .2])
-    return strip_pts(np.stack([w, py], 1), np.stack([-w, py], 1), 'lash_low', .0004, .0004, 0, .1)
+    return strip_pts(np.stack([w, py], 1), np.stack([-w, py], 1), 'lash_low', .0004, .0004, .78, .9)
 
 
-BROW_C = [(23.0, 207.0), (30.0, 203.8), (39.0, 201.2), (49.0, 200.0), (59.0, 200.3), (69.0, 202.2), (79.0, 205.4), (88.0, 209.6)]
+BROW_C = [(18.6, 207.2), (26.0, 203.8), (35.0, 201.2), (45.0, 200.0), (55.0, 200.3), (65.0, 202.2), (75.0, 205.4), (84.0, 209.6)]
 BROW_W = [.6, 1.7, 1.75, 1.6, 1.4, 1.15, .85, .2]
 
 
 def brow(dy=0.0, tilt=0.0, arch=0.0):
     c = np.array(BROW_C)
-    c[:, 1] += H.BROW_DY + dy + tilt * (c[:, 0] - 55) / 33 - arch * (1 - ((c[:, 0] - 55) / 33) ** 2)
+    c[:, 1] += H.BROW_DY + dy + tilt * (c[:, 0] - 51) / 33 - arch * (1 - ((c[:, 0] - 51) / 33) ** 2)
     l = spline(c, 13)
     w = np.interp(np.linspace(0, 1, 13), np.linspace(0, 1, 8), BROW_W)[:, None]
     n = unit(np.gradient(l, axis=0))[:, ::-1] * [1, -1]
@@ -396,7 +445,7 @@ def mouth_line(name):
     k = np.abs(np.linspace(-1, 1, len(c)))[:, None]                          # 1 = 真ん中、0 = 口角
     w = w1 + (np.where(np.arange(len(c))[:, None] < n, w0, w2) - w1) * smoothstep(0, .55, k)
     rows = []
-    for o, lift in ((1.0, .0007), (.4, .0011), (-.35, .0006)):
+    for o, lift in ((1.0, .0013), (.4, .0017), (-.35, .0011)):       # 唇の面は平らな板のつなぎなので、その分だけ浮かせる
         q = c + nrm * w * o
         q[:, 0] = np.maximum(q[:, 0], 0)
         p = H.face_px(q[:, 0], q[:, 1])

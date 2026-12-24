@@ -64,6 +64,10 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7377441882801455196, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8345817164907459079, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
       propertyPath: m_CastShadows
       value: 0
@@ -81,9 +85,19 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3916050481382751937, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
   m_PrefabInstance: {fileID: 3659993549986276682}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &2033623227559377077 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5840595651988038145, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
+  m_PrefabInstance: {fileID: 3659993549986276682}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &3351701228584931872 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2038241929533896554, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
+  m_PrefabInstance: {fileID: 3659993549986276682}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3736793034839146750 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 76888614115141044, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
   m_PrefabInstance: {fileID: 3659993549986276682}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &4470809372714997787 stripped
@@ -116,6 +130,22 @@ MonoBehaviour:
     TargetRest: {x: 0.000000074641214, y: -0.01817284, z: 0.9998349, w: 0.00000004507528}
     From: {x: 10, y: 120}
     To: 140
+  _swings:
+  - Source: {fileID: 8305582504138581510}
+    Target: {fileID: 3736793034839146750}
+    SourceRest: {x: 0.011103209, y: -0.023658328, z: 0.43974578, w: 0.89774203}
+    TargetRest: {x: 0.011103209, y: -0.023658328, z: 0.43974578, w: 0.89774203}
+    Axis: {x: -0.7900819, y: 0.61300075, z: -0.00087166013}
+  - Source: {fileID: 2033623227559377077}
+    Target: {fileID: 4797511838202584992}
+    SourceRest: {x: 0.011103213, y: 0.023658317, z: -0.43974587, w: 0.8977419}
+    TargetRest: {x: 0.011103213, y: 0.023658317, z: -0.43974587, w: 0.8977419}
+    Axis: {x: 0.790082, y: 0.6130006, z: -0.0008716594}
+--- !u!4 &4797511838202584992 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -1126243885489784086, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
+  m_PrefabInstance: {fileID: 3659993549986276682}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &5062879070063625708 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8396993453828874406, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
@@ -124,5 +154,10 @@ Transform:
 --- !u!4 &6480929814341590455 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7726501210982103293, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
+  m_PrefabInstance: {fileID: 3659993549986276682}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8305582504138581510 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4500868481947401396, guid: 765323e1bfaa2d1c49e7a1fb2faf9458, type: 3}
   m_PrefabInstance: {fileID: 3659993549986276682}
   m_PrefabAsset: {fileID: 0}
