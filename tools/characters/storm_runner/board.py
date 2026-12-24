@@ -20,8 +20,8 @@ FACES = [('smile', '笑顔（立ち絵） smile'), ('neutral', '基本 neutral')
          ('surprised', '驚き surprised'), ('A', 'あ aa'), ('I', 'い ih'), ('U', 'う ou'), ('E', 'え ee'), ('O', 'お oh')]
 GAZE = [('look_side', 'expr', '目を横へ'), ('look_side', 'expr40', '目を横へ（斜め）'), ('look_up', 'expr', '目を上へ'), ('look_up', 'expr40', '目を上へ（斜め）')]
 # 作り直す前と後: 名前 → (前の版の画像, 今の版の画像)
-BEFORE = [('あご（正面）', 'face_neutral_expr', 'face_neutral_expr'), ('あご（下から）', 'chinlow', 'chinlow'), ('目（正面）', 'eye', 'eye'), ('目（ほぼ横）', 'eye60', 'eye60'),
-          ('目（下から）', 'eyelow', 'eyelow'), ('手の甲', 'dorsal2', 'dorsal2'), ('手のひら', 'volar', 'volar'), ('スパッツ', 'hips', 'hips')]
+BEFORE = [('顔（正面）', 'face', 'face'), ('顔（斜め）', 'face34', 'face34'), ('顔（横）', 'faceside', 'faceside'), ('目（正面）', 'eye', 'eye'),
+          ('目（ほぼ横）', 'eye60', 'eye60'), ('髪（後ろ）', 'h135', 'h135'), ('手の甲', 'dorsal2', 'dorsal2'), ('手のひら', 'volar', 'volar')]
 DETAILS = [('face34', '顔（斜め）'), ('faceside', '顔（左）'), ('h45', '髪（左斜め前）'), ('h180', '髪（後ろ）'), ('up34', '上着（斜め前）'), ('up150', '上着（斜め後ろ）'),
            ('hips', 'ショーツ・インナー'), ('hipsback', 'ショーツ（斜め後ろ）'), ('shoe', '靴（斜め前）'), ('shoeside', '靴（外側）'), ('shoein', '靴（内側）'), ('shoeback', '靴（斜め後ろ）'), ('hand', '手の甲'), ('palm', '手のひら'), ('eye', '目'), ('refshoe', '靴（立ち絵と同じカメラ）')]
 
@@ -79,7 +79,7 @@ def main():
         go('unity_face', 'Unity での顔', note, both((('Face', '正面'), ('FaceQuarter', '斜め'), ('FaceSide', '横'), ('Look', '目を横へ'), ('Joy', '喜び'), ('Angry', '怒り'), ('Sad', '悲しみ'), ('Talk', 'あ'))), 8, 440)
     if len(sys.argv) > 6:
         old = lambda n: Image.open(os.path.join(sys.argv[6], n + '.png')).convert('RGB')
-        go('before_after', '直す前と後（2026-12-24 の 3 回目）', '上が前の版、下が今の版。同じカメラで撮った', [(old(a), t + '・前') for t, a, _ in BEFORE] + [(im(b), t + '・後') for t, _, b in BEFORE], len(BEFORE), 460)
+        go('before_after', '直す前と後（2026-12-24 の 4 回目）', '上が前の版、下が今の版。同じカメラで撮った', [(old(a), t + '・前') for t, a, _ in BEFORE] + [(im(b), t + '・後') for t, _, b in BEFORE], len(BEFORE), 460)
 
 
 if __name__ == '__main__':

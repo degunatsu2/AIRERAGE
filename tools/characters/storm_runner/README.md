@@ -36,28 +36,31 @@ Unity では、メニューの「Airerage > STORM RUNNER のモデルのプレ�
 確認画像（画面のない Linux では `xvfb-run -a` を付ける）:
 
 ```bash
-blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --follow --shots t0 t45 t90 t135 t180 t225 t270 t315 h45 h135 h180
-blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --shots ref face face34 faceside up34 up150 hips hipsback hand palm shoe shoein shoeside shoeback refshoe
-blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --shots eye eye60 chinlow eyelow dorsal2 volar       # 前の版との見比べ用
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --pose 1_A --follow --shots t0 t45 t90 t135 t180 t225 t270 t315 h45 h135 h180
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --pose 1_A --shots ref face face34 faceside up34 up150 hips hipsback hand palm shoe shoein shoeside shoeback refshoe
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --pose 1_A --shots eye eye60 chinlow eyelow dorsal2 volar       # 前の版との見比べ用
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --only limbs --poses hand_rest hand_relax hand_v hand_fist --shots dorsal dorsal2 volar volar2       # 手だけ
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --poses 1_A 2_arms_horizontal arms_up --shots p0       # 3〜7・9 は p45、8 と run は p90
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --faces all --shots expr
 python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unityの撮影のフォルダ 前の版を撮ったフォルダ      # 後ろの 3 つは省ける
 ```
 
-`--follow` は、光をカメラと一緒に回す（ターンテーブル動画と同じ条件）。`SR_FAST=1` を付けて絵を描くと、粗いが速い。
+`--pose 1_A` は、指をゆるく曲げた立ち絵の手で撮る（付けないと、指を伸ばした基本の姿勢）。`--follow` は、光をカメラと一緒に回す（ターンテーブル動画と同じ条件）。`SR_FAST=1` を付けて絵を描くと、粗いが速い。
 
 ## 直すときの手がかり
 
 - **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。
+- **顔の部品の高さ**: `head.py` の `EYE_DY`・`BROW_DY`・`NOSE_DY`・`MOUTH_DY`（立ち絵の画素。＋が下）。形も絵も一緒に動く。
 - **表情**: 口の形は `head.py` の `MOUTHS`（上の線・下の線・あごの下がり・前への突き出し・ほおの持ち上がり・線の太さ）、まぶたは `CLOSE_TOP`・`JOY`・`ANGRY_TOP` など、眉と歯と舌は
   `build.py`。組み合わせは `rig.py` の `FACES`、VRM の名前への割り当ては `vrm.py` の `EXPRESSIONS`。
 - **揺れ・当たり**: `vrm.py` の `PONY`・`SIDE`・`COLLIDERS`。
 - **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。くぼみの深さは `DISH`。まぶたのふちを目の平らな面へ寄せる幅と深さは `head.py` の `socket`・`LID`。
-  まつげの束の形は `LASH_EDGE`・`WING`、とげは `spikes`・`spikes_low`。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
+  まつげの帯の形は `LASH_EDGE`・`WING`、毛の束は `TUFTS`、目頭の細い毛は `INNER`、目尻の茶色の側面は `SIDE`。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
 - **靴**: 帯と当て布の線は、立ち絵の画素（`shoes.py` の表）と、横の絵の座標（`paint_clothes.py` の `SV`）で決めている。靴下は `keep_inside` で革の内側に収める。
 - **前髪と横の房の絵**: 1 本ずつ縦の帯に描く（`hair.py` の `strips`・`BANG_UV`・`SIDE_UV`）。房を足したら帯の割り付けは自動で変わるので、`paint_hair.py` を描き直す。
-  光の輪の高さは `paint_hair.py` の `RING`（立ち絵の画素）。
-- **手**: 骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
+  光の輪の高さは `paint_hair.py` の `RING`（立ち絵の画素）。帯・割れ目の線・光の量は `plate`。
+- **髪の板の形**: 断面は `hair.py` の `SEC`・`SEC_THICK`、厚みは `FLAT`、輪郭線の細さは `THIN`。もみあげは `_A`〜`_F`（左だけを書き、右は鏡にして長さを変える）。
+- **手**: 基本の形は、指を伸ばした `handmesh.py` の `_chain`。曲げた形は骨で作る（`rig.py` の `fingers`・`relax`・`fist`・`v_sign`）。骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
 - **スパッツ**: 肌からの浮きは `bottoms.py` の `CP_GROW`、すその高さは `CP_HEM`。左右の脚で同じ絵を使う（`share`）。つやと縫い目は `paint_clothes.py` の `compression`。
 - **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
 - **影の出る境目**: `scene.py` の `EDGE`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。

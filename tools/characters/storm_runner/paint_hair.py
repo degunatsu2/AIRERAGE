@@ -1,5 +1,7 @@
-"""髪の絵。どの房も、毛の流れに沿う細い筋と光の筋で描く。
+"""髪の絵。どの房も、平らな下地に、毛の流れに沿う「片側だけくっきり・反対側はぼける」長い帯を重ねて描く。
 
+近年のアニメ調の 3D モデルの髪は、1 本ずつの丸みを描かず、大きく平らな面に帯と細い割れ目を少しだけ描いている（docs/26 の 2.5）。
+両ふちを暗くして背を明るくすると、房が筒に見える（2026-12-24 の指摘）。
 前髪と横の房は 1 本ずつ縦の帯（hair.strips）に描く。立ち絵で読んだ線（画素の位置）は、通っている房の帯の上へ写す。
 """
 import sys
@@ -9,7 +11,7 @@ from canvas import Canvas, rgb
 import hair as HR
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'textures'
-HI, HI2, LINE, DEEP = 'B28C7E', 'F0D3C0', '1D181C', '262127'
+HI, HI2, LINE = 'B28C7E', 'DFC0AD', '1D181C'
 
 
 class Lock:
@@ -79,60 +81,95 @@ LINES = [  # 立ち絵の、房の中の線（太さは立ち絵の画素）
     ([(552, 158), (546, 178), (543, 200)], [.5, 1.2, .5]),
     ([(520, 158), (500, 164), (484, 162)], [.6, 1.4, .8]), ([(738, 168), (756, 184), (776, 193)], [.6, 1.4, .8]),
 ]
-SIDE_LINES = [
-    ([(533, 190), (531, 230), (531, 270), (533, 310), (540, 345), (556, 372), (580, 390)], [1, 1.8, 2, 2, 1.8, 1.6, .8]),
-    ([(543, 190), (541, 230), (542, 270), (546, 310), (554, 344), (570, 370), (590, 384)], [1, 1.4, 1.6, 1.4, 1.4, 1.2, .8]),
-    ([(526, 210), (524, 250), (522, 290), (522, 325), (530, 355), (544, 378)], [.8, 1.6, 1.8, 1.8, 1.4, .8]),
-    ([(549, 260), (552, 300), (558, 330), (570, 356)], [.6, 1.4, 1.4, .6]),
-    ([(505, 185), (492, 212), (482, 236), (477, 256)], [.8, 1.6, 1.6, .8]), ([(524, 190), (510, 218), (503, 250), (501, 285)], [.8, 1.8, 1.8, .8]),
-    ([(724, 215), (727, 250), (735, 285), (742, 315), (742, 340)], [.8, 1.6, 1.8, 1.6, .8]), ([(733, 205), (736, 245), (744, 285), (748, 318)], [.8, 1.4, 1.4, .6]),
-    ([(745, 220), (751, 260), (757, 300), (759, 340), (760, 370)], [.8, 1.8, 1.8, 1.6, .8]), ([(755, 250), (763, 290), (771, 325), (775, 360), (772, 390)], [.8, 1.8, 1.8, 1.6, .8]),
-    ([(766, 280), (777, 316), (787, 346)], [.6, 1.6, .8]), ([(765, 195), (774, 230), (775, 262)], [.6, 1.4, .6]),
-]
 
 
-def lock_paint(c, k, rng, ring=True):
-    """房 1 本: ふちを沈ませて丸みを出し、毛の流れに沿う細い筋と、光の筋を重ねる。"""
-    A = k.k
-    W = k.w.max()
-    u0, v0, u1, v1 = k.uv
-    e = .0016
-    c.grad(c.poly([(u0 - e, v0 - .004), (u1 + e, v0 - .004), (u1 + e, v1 + .003), (u0 - e, v1 + .003)]), '3D3335', '5A463C', (u0, v1 - .25 * (v1 - v0)), (u0, v0))
-    t = np.linspace(-.01, 1.01, 12)
-    for s, al in ((.0, .75), (1.0, .85)):                                   # 房のふち: 奥へ回り込む影
-        c.stroke(k.at(t, s), max(W * .22, 2.0) * A, DEEP, al, taper=(1, 1), blur=W * .055 * A)
-    c.stroke(k.at(t, .44), W * .30 * A, '6E554B', .34, taper=(1, .3), blur=W * .08 * A)          # 房の背: ほのかに明るい
-    n = max(3, int(W / 3.0))
-    for i in range(n):                                                     # 細い筋（暗い毛と、少しの明るい毛）
-        s = (i + .5) / n * .84 + .08 + rng.uniform(-.03, .03)
-        a = rng.uniform(.02, .55)
-        u = np.linspace(a, min(1, a + rng.uniform(.25, .60)), 9)
-        dark = i % 3 != 1
-        c.stroke(k.at(u, s + .02 * np.sin(u * 5 + i)), np.array([.1, .8, 1, .7, .1]) * (rng.uniform(.6, 1.3) if dark else .8) * A, '2B2225' if dark else '7A5F55', rng.uniform(.22, .46) if dark else rng.uniform(.16, .32), taper=(.1, .1), blur=.3)
-    if not ring:
-        return
-    d = k.mid[:, 1] - np.interp(k.mid[:, 0], RING[:, 0], RING[:, 1])         # 光の輪と交わる所
-    j = np.nonzero(np.diff(np.sign(d)))[0]
-    if len(j):
-        light(c, k.at, k.t[j[0]], 14.5 / k.len, k.w[j[0]], W, A, rng)
+def _st(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def light(c, at_, t0, h, w, W, A, rng, lo=.07, hi=.93, alpha=.90):
-    """光の筋: やわらかいにじみの上に、上はぼけて下は毛先のようにとがる筋を並べる。筋の長さは 2〜4 本ごとに長短をつける。"""
-    c.stroke(at_(np.linspace(t0 - h, t0 + h, 9), .5), np.array([.1, .7, 1, .7, .1]) * W * .86 * A, HI, .30, taper=(.1, .1), blur=2.6 * A)
-    m = max(3, int(W / 2.9))
-    g = rng.uniform(0, 6)
-    for i in range(m):
-        s = lo + (hi - lo) * (i + .5) / m
-        e = (1 - .50 * abs(2 * s - 1) ** 1.5) * (.80 + .34 * np.sin(i * 2.1 + g))
-        up, dn = h * e * rng.uniform(.55, .85), h * e * rng.uniform(1.0, 1.45)
-        u = np.linspace(max(0, t0 - up), t0 + dn, 11)
-        c.stroke(at_(u, s + .010 * np.sin(u * 30 + i)), np.array([.05, .75, 1.2, 1.15, .75, .35, .04]) * W * (hi - lo) / m * 1.02 * A, HI if i % 3 else 'C9A595', alpha * rng.uniform(.72, 1), taper=(.05, .05), blur=.45)
+def _saw(x, n, rng, lo=.35, hi=1.0, skip=.0):
+    """とがった歯の列（0〜1）。x は 0〜1、n は歯の数。歯ごとに高さと傾きが違う。"""
+    e = np.sort(np.r_[0, (np.arange(1, n) + rng.uniform(-.28, .28, n - 1)) / n, 1])
+    i = np.clip(np.searchsorted(e, x, side='right') - 1, 0, n - 1)
+    f = (x - e[i]) / (e[i + 1] - e[i])
+    p = rng.uniform(.30, .70, n)[i]
+    h = np.where(rng.uniform(size=n) < skip, .12, rng.uniform(lo, hi, n))[i]
+    return h * np.clip(np.where(f < p, f / p, (1 - f) / (1 - p)), 0, 1)
 
 
-def sheen(c, X, Y, t, h, n, rng, wpx, color, alpha=.85, lo=.10, hi=.90):
-    """縦の列（土台・ポニーテール）の光の筋。X(0〜1 の横) と Y(根元からの割合) は UV への式。"""
-    light(c, lambda u, s: np.stack(np.broadcast_arrays(X(np.asarray(s)), Y(np.asarray(u))), -1), t, h, wpx, n * 2.9, wpx / (n * 2.9), rng, lo, hi, alpha)
+BASE = [(0, '3D3235'), (.45, '4B3C39'), (1, '57453E')]                       # 根元から毛先へ
+DARK, SOFT, SPLIT, GLOW = '2F272C', '6B564C', '1F191D', '9C7B6C'
+
+
+def plate(c, rect, W, L, rng, base=BASE, dark=DARK, soft=SOFT, split=SPLIT, shade=1, glow=None, glow2=HI2, h=13.0, side=1, al=1.0, lines=True, pad=.0016, width=None):
+    """平らな板の房 1 本。rect は (左の u, 根元の v, 右の u, 毛先の v)、W・L は立ち絵の画素での幅と長さ。glow は光の帯の真ん中（幅の割合 → 長さの割合の関数）、width は長さの割合 → その所の幅（立ち絵の画素）。"""
+    u0, vr, u1, vt = rect
+    up = 1 if vt > vr else -1
+    j0, j1 = int((u0 - pad) * c.w), int(np.ceil((u1 + pad) * c.w))
+    r0, r1 = sorted(((1 - vr + up * .003) * c.w, (1 - vt - up * .003) * c.w))
+    i0, i1, j0 = max(int(r0), 0), min(int(np.ceil(r1)), c.w), max(j0, 0)
+    y, x = np.mgrid[i0:i1, j0:j1].astype(np.float32) + .5
+    s = np.clip((x / c.w - u0) / (u1 - u0), 0, 1)
+    t = np.clip((1 - y / c.w - vr) / (vt - vr), 0, 1)
+    px = W / max((u1 - u0) * c.w, 1)                                          # 絵の 1 点の、立ち絵の画素での大きさ
+    stops = np.array([rgb(q[1]) for q in base])
+    a = np.stack([np.interp(t, [q[0] for q in base], stops[:, k]) for k in range(3)], -1).astype(np.float32)
+
+    def mix(m, col):
+        nonlocal a
+        m = np.clip(m, 0, 1)[..., None]
+        a = a * (1 - m) + rgb(col) * m
+    # 光と反対の側だけ、広くやわらかく沈める
+    q = s if side > 0 else 1 - s
+    mix(_st(.55, 1.05, q + .05 * np.sin(5 * t + rng.uniform(0, 6))) * .42 * shade, dark)
+    thin = _st(.30, .80, np.interp(t, *width) / W) if width is not None else 1.0       # 毛先の細い所では、帯と線を消す（縮んで、木目のような細かい線になる）
+    # 長い帯（暗い・明るいを交互に）。片側はくっきり、反対側はぼける
+    n = int(np.clip(round(W / 9.0), 1, 3))
+    for i in range(n * 2):
+        c0 = (i / 2 + rng.uniform(.25, .75)) / n
+        ce = .5 + (c0 - .5) * (1 - .30 * t) + .018 * np.sin(2.2 * t + rng.uniform(0, 6.28))
+        ta, tb = rng.uniform(-.35, .40), rng.uniform(.70, 1.35)
+        w = rng.uniform(.30, .62) / n * (_st(ta, ta + .30, t) * (1 - _st(tb - .45, tb, t)) + 1e-4)
+        d = (s - ce) / w * (1 if rng.uniform() < .5 else -1)
+        e = np.maximum(.55 * px / W / w, .02)
+        mix(_st(-1 - e, -1 + e, d) * (1 - _st(-.35, 1.0, d)) * (.50 if i % 2 else .40) * al * thin, dark if i % 2 else soft)
+    # 割れ目の細い線（毛先から切れ込むものと、途中だけのもの）
+    if lines:
+        for i in range(max(1, int(round(W / 17.0)))):
+            c0 = rng.uniform(.18, .82)
+            tip = rng.uniform() < .55
+            ta, tb = (rng.uniform(.45, .70), 1.25) if tip else (rng.uniform(.05, .35), rng.uniform(.55, .85))
+            ce = .5 + (c0 - .5) * (1 - .30 * t)
+            w = rng.uniform(.38, .62) / W * _st(ta, (ta + tb) / 2, t) * (1 - _st((ta + tb) / 2, tb, t)) * 1.5 + 1e-5
+            mix((1 - _st(1 - np.minimum(.8 * px / W / w, .9), 1 + .8 * px / W / w, np.abs(s - ce) / w)) * (w * W > .10) * .80 * _st(.15, .6, thin), split)
+    # 光の帯: ふちのくっきりした、歯のある 1 枚の形。下の歯は長く、上の歯は短い
+    if glow is not None:
+        # 立ち絵の光の形: 房ごとに大きな毛先が 2〜3 本下がり、上のふちはなめらかな弧。外側に、上がぼけた薄い帯
+        t0 = glow(s) + rng.uniform(-.10, .10) * h / L
+        sx = np.clip(s + .02 * np.sin(9 * t), 0, 1)
+        dn = _saw(sx, max(2, int(round(W / 11.0))), rng, .45, 1.0, .10)
+        env = np.sqrt(np.clip(1 - np.abs(2 * s - 1) ** 3.0, 0, 1))
+        m, r = rng.uniform(.44, .56), rng.uniform(.40, .47)
+        lens = np.sqrt(np.clip(1 - np.abs((s - m) / r) ** 2.6, 0, 1))
+        H_, e = h / L, 1.0 * px / L
+        for col, v, up_, lo_, alpha, soft_ in ((GLOW, env, .72, .20 + 1.45 * dn ** 1.3, .52, 4.5), (glow2, lens, .44 - .10 * dn, .14 + 1.10 * dn ** 1.6, .70, 0)):
+            hi_, lo_ = t0 - H_ * up_ * v, t0 + H_ * lo_ * v
+            mix(_st(hi_ - e - soft_ / L, hi_ + e, t) * (1 - _st(lo_ - e, lo_ + e, t)) * alpha * al * _st(.02, .30, v), col)
+    c.a[i0:i1, j0:j1] = a
+
+
+def ring_of(k):
+    """光の輪が房を横切る所（幅の割合 → 長さの割合）。横切らないなら None。"""
+    o = []
+    for e in (k.a, k.b):
+        d = e[:, 1] - np.interp(e[:, 0], RING[:, 0], RING[:, 1])
+        j = np.nonzero(np.diff(np.sign(d)))[0]
+        o.append(k.t[j[0]] if len(j) else None)
+    if o[0] is None and o[1] is None:
+        return None
+    a, b = (q if q is not None else o[1 - i] for i, q in enumerate(o))
+    return lambda s: a + (b - a) * s
 
 
 def main():
@@ -149,73 +186,51 @@ def main():
         for k in locks[r:r + 1]:
             for f, uv in k.runs(q):
                 c.stroke(uv, np.interp(f, np.linspace(0, 1, len(w)), w) * k.k * scale, color, alpha, blur=blur * k.k, taper=(.4, .3))
+    rect = lambda k: (k.uv[0], k.uv[3], k.uv[2], k.uv[1])
     for k in bangs:
-        lock_paint(c, k, rng)
+        plate(c, rect(k), k.w.max(), k.len, rng, glow=ring_of(k), side=1 if k.mid[:, 0].mean() > 600 else -1, lines=k.w.max() > 9, width=(k.t, k.w))
     for q, w in ARCS:                                              # 立ち絵の、生え際をなぞる明るい線
-        trace(bangs, q, w, HI, .50, 1.6, 1.2)
-        trace(bangs, q, w, HI2, .85, .8, .25)
+        trace(bangs, q, w, HI, .55, 1.1, .4)
     for q, w in LINES:
-        trace(bangs, q, w, LINE, .62, .62, .12)
+        trace(bangs, q, w, LINE, .42, .46, .10)
     for k in sides:
-        lock_paint(c, k, rng, ring=False)
-        s0, t0 = rng.uniform(.25, .45), rng.uniform(.34, .46)              # 垂れる房の、ほのかな縦のつや
-        c.stroke(k.at(np.linspace(t0 - .16, t0 + .20, 7), s0), np.array([.1, 1, .8, .1]) * k.w.max() * .20 * k.k, HI, .42, taper=(.1, .1), blur=.8 * k.k)
-        c.stroke(k.at(np.linspace(t0 - .10, t0 + .15, 7), s0), np.array([.1, 1, .7, .1]) * 1.3 * k.k, 'C9A595', .60, taper=(.1, .1), blur=.4)
-    for q, w in SIDE_LINES:
-        trace(sides, q, w, LINE, .60, .60, .12)
+        t0, sl = rng.uniform(.38, .46), rng.uniform(-.05, .05)
+        plate(c, rect(k), k.w.max(), k.len, rng, side=1 if k.mid[:, 0].mean() > HR.H.FACE_PX else -1, lines=k.w.max() > 9, width=(k.t, k.w),
+              glow=(lambda s, t0=t0, sl=sl: t0 + sl * s) if k.w.max() > 16 else None, h=20, glow2='94786A')
     # ---- 土台: 生え際（下）から結び目（上）へ ----
     rng = np.random.default_rng(11)
     U = lambda a: .005 + (a + 1) / 2 * .49
     V = lambda t: .005 + .33 * (1 - t)
-    c.grad(c.poly([(0, 0), (.4985, 0), (.4985, .3385), (0, .3385)]), '3A3033', '493C3B', (.2, V(0)), (.2, V(.7)))
+    cuts = [-1, -.90, -.79, -.685, -.60, -.515, -.43, -.35, -.27, -.185, -.09, .015, .10, .19, .275, .36, .445, .53, .615, .70, .80, .905, 1]
+    for k, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
+        m = (a + b) / 2
+        t0 = .50 + .030 * np.sin(k * 1.7)
+        plate(c, (U(a), V(0), U(b), V(1)), 30, 190, rng, base=[(0, '392F33'), (.7, '493B3A'), (1, '45393A')], shade=.55, side=1 if m > 0 else -1,
+              glow=(lambda s, t0=t0: t0) if .10 < abs(m) < .80 else None, h=15, pad=0)
     # 襟足と耳の後ろは暗く
     for sg in (-1, 1):
-        c.fill([(U(sg * 1), V(.0)), (U(sg * .5), V(.0)), (U(sg * .52), V(.22)), (U(sg * .7), V(.42)), (U(sg * 1), V(.48))], '2A2430', .85, False, 10)
-    cuts = [-1, -.90, -.79, -.685, -.60, -.515, -.43, -.35, -.27, -.185, -.09, .015, .10, .19, .275, .36, .445, .53, .615, .70, .80, .905, 1]
-    for k, a in enumerate(cuts):
-        c.stroke([(U(a), V(.03)), (U(a) + .0006, V(.35)), (U(a), V(.7)), (U(a), V(1))], [3, 5.5, 4.5, 3], LINE, .9, taper=(.2, .5))
-        if k + 1 < len(cuts):
-            b = cuts[k + 1]
-            for j in range(3):
-                q = a + (b - a) * (.2 + .3 * j + rng.uniform(-.06, .06))
-                t0 = rng.uniform(.02, .45)
-                t1 = min(1, t0 + rng.uniform(.3, .6))
-                c.stroke([(U(q), V(t0)), (U(q + rng.uniform(-.006, .006)), V((t0 + t1) / 2)), (U(q), V(t1))], [1, rng.uniform(1.6, 3), 1], LINE, rng.uniform(.55, .9), taper=(.05, .05))
-            # 光の筋
-            w = b - a
-            t = .50 + .035 * np.sin(k * 1.7)
-            if .10 < abs((a + b) / 2) < .80:
-                sheen(c, lambda f: U(a + w * f), V, t, .085, max(5, int(w * 60)), rng, w / 2 * .49 * 2048, HI, .80)
+        c.fill([(U(sg * 1), V(.0)), (U(sg * .5), V(.0)), (U(sg * .52), V(.22)), (U(sg * .7), V(.42)), (U(sg * 1), V(.48))], '2A2430', .62, False, 10)
+    for a in cuts:
+        c.stroke([(U(a), V(.03)), (U(a) + .0006, V(.35)), (U(a), V(.7)), (U(a), V(1))], [2, 3.4, 2.8, 2], SPLIT, .75, taper=(.1, .5))
     # ---- 結び目の輪（青緑のゴム。動画だけの形なので仮設定） ----
     c.put(c.poly([(.60, 0), (1, 0), (1, .075), (.60, .075)]), '15CDBE')
     c.put(c.poly([(.60, 0), (1, 0), (1, .030), (.60, .030)]), '0797A0')
     # 襟足の毛先
     c.grad(c.poly([(.515, 0), (.565, 0), (.565, .34), (.515, .34)]), '2A2430', '2F272C', (.54, 0), (.54, .33))
     # ---- ポニーテール: 房ごとの縦の列 ----
+    rng = np.random.default_rng(5)
     for i in range(12):
         x0, x1 = .52 + .04 * i, .52 + .04 * i + .037
-        dark = i in (5, 6, 7)
         X = lambda f: x0 + (x1 - x0) * f
         Y = lambda t: .995 - .645 * t                          # hair.sweep の v（根元 = 上）
-        box = c.poly([(x0 - .0014, 1), (x1 + .0014, 1), (x1 + .0014, .347), (x0 - .0014, .347)])
-        if dark:
-            c.grad(box, '231F29', '2E3B54', (x0, Y(.12)), (x0, Y(.55)))
-        else:
-            c.grad(box, '41373A', '4E3E3B', (x0, Y(.2)), (x0, Y(.9)))
-            c.fill([(X(.0), Y(.62)), (X(.16), Y(.72)), (X(.24), Y(.9)), (X(.3), Y(1)), (X(0), Y(1))], '2F3447', .8, False, 3)
-        for j in range(4):
-            f = .14 + .25 * j + rng.uniform(-.05, .05)
-            t0, t1 = rng.uniform(.02, .3), rng.uniform(.62, 1)
-            c.stroke([(X(f), Y(t0)), (X(f + rng.uniform(-.04, .04)), Y((t0 + t1) / 2)), (X(.5 + (f - .5) * .7), Y(t1))], [1.4, rng.uniform(2.0, 3.6), 1.4], '14141E' if dark else LINE, .85, taper=(.1, .05))
-        if dark:
-            c.fill([(X(.55), Y(.2)), (X(.75), Y(.42)), (X(.7), Y(.66)), (X(.6), Y(.45))], '1D1B28', .8, True, 3)
+        q = dict(rect=(x0, Y(0), x1, Y(1)), W=30, L=560, rng=rng, pad=.0014)
+        if i in (5, 6, 7):                                     # 正面から見える、青みの暗い裏側
+            plate(c, base=[(0, '211D27'), (.3, '262B3B'), (1, '303D57')], dark='1B1A26', soft='3C4C6A', split='12121C', **q)
             continue
-        # 外側（u の小さい側）のふちの光と、上の光の筋
-        c.stroke([(X(.05), Y(.04)), (X(.07), Y(.22)), (X(.04), Y(.44))], [2, 13, 2], HI2 if i in (0, 1, 4, 9, 10, 11) else HI, .85, taper=(.05, .05), blur=1.6)
-        t = .26 + .05 * (i % 3)
-        sheen(c, X, Y, t, .075, 9, rng, (x1 - x0) * 2048, HI, .85, .18, .90)
-        c.stroke([(X(.12), Y(.60)), (X(.20), Y(.74)), (X(.34), Y(.92))], [1, 5, 1], HI, .55, taper=(0, 0), blur=1.2)
-        c.stroke([(X(.55), Y(.55)), (X(.58), Y(.70)), (X(.55), Y(.86))], [1, 4, 1], HI, .35, taper=(0, 0), blur=1.4)
+        t0 = .26 + .05 * (i % 3)
+        plate(c, base=[(0, '41373A'), (.5, '4B3D3B'), (1, '56453E')], glow=lambda s, t0=t0: t0 + .02 * s, h=40, side=-1, **q)
+        c.fill([(X(.0), Y(.60)), (X(.14), Y(.72)), (X(.22), Y(.88)), (X(.28), Y(1)), (X(0), Y(1))], '2F3447', .72, True, 2)      # 毛先の内側の、青い照り返し
+        c.stroke([(X(.06), Y(.04)), (X(.08), Y(.22)), (X(.05), Y(.44))], [1, 7, 1], HI2 if i in (0, 1, 4, 9, 10, 11) else HI, .70, taper=(.05, .05), blur=.8)     # 外のふちの光
     c.save(OUT + '/T_SR_Hair_BaseColor.png')
     im = c.image()
     # 影の色: 光の帯は消し、全体を青みのある暗い色へ

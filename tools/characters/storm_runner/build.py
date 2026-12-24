@@ -39,7 +39,7 @@ def head_parts():
     def lash(top, bot, drop):
         m = Mesh('lash')
         k = 1 - .9 * min(drop * 2.5, 1)                               # 閉じた目では、目尻の茶色を細く
-        for q in [E.lash_band(top, drop)] + E.spikes(top, drop) + [E.lash_lower(bot, k)] + E.spikes_low(bot, k):
+        for q in [E.lash_band(top, drop)] + E.spikes(top, drop) + [E.lash_side(bot, k), E.lash_lower(bot, k)] + E.spikes_low(bot, k):
             m.join(q)
         return m
     base = lash(H.EYE_TOP, H.EYE_BOT, 0)
@@ -131,6 +131,7 @@ def main():
     a.add_argument('--key', nargs='*', default=[])
     a.add_argument('--samples', type=int, default=6)
     a.add_argument('--poses', nargs='*', default=None, help='rig.POSES の名前（all で全部）。--shots の向きで、名前_向き.png に描く')
+    a.add_argument('--pose', default='', help='この姿勢のまま、ふつうの名前で撮る（1_A で、立ち絵と同じゆるく曲げた手）')
     a.add_argument('--faces', nargs='*', default=[], help='rig.FACES の名前（all で全部）')
     a.add_argument('--rig', action='store_true')
     a.add_argument('--follow', action='store_true', help='まわりから撮る向き（t・h）では、光もカメラと一緒に回す（ターンテーブル動画と同じ）')
@@ -139,6 +140,7 @@ def main():
     S.reset()
     P = all_parts([x for x in a.only.split(',') if x])
     cols, objs = {}, []
+    a.rig = a.rig or bool(a.pose)
     if a.rig or a.poses is not None:
         import rig
         rig.apply(P)
@@ -172,7 +174,7 @@ def main():
         for p in (list(rig.POSES) if a.poses == ['all'] else a.poses or []):
             S.pose(arm, P, p)
             shots(S, a, p + '_')
-        S.pose(arm, P, '1_A')
+        S.pose(arm, P, a.pose or '1_A')
     if a.poses is None and not a.faces:
         shots(S, a)
     for n in (list(rig.FACES) if a.faces == ['all'] else a.faces):

@@ -28,7 +28,7 @@ PONY_N = 5
 _PC = np.asarray(HR.pony_center(121))
 _PS = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_PC, axis=0), axis=1))]
 EYE = E.iris_plane(*E.IRIS_C) + E.NORMAL * .0550     # 目の骨: 虹彩の面から、面に垂直に 5.5 cm 奥（視線を振っても、虹彩がまぶたの面から離れない）
-SIDE_Z = (1.4350, 1.3600, 1.2900, 1.2300)        # 横髪の揺れ骨の節
+SIDE_Z = (1.4350, 1.3830, 1.3320, 1.2840)        # 横髪の揺れ骨の節
 
 
 def bones():
@@ -64,7 +64,7 @@ def bones():
         # 目: 凹んだ虹彩が白目の面に沿って動くように、回す中心を奥に置く
         b['Eye' + sd] = ('Head', m(EYE), m(EYE + np.array([0, -.030, 0])), (0, 0, 1))
         # 横髪
-        pts = [np.array([[.0900, .0960, .1020, .1100][i], [-.040, -.050, -.052, -.058][i], z]) for i, z in enumerate(SIDE_Z)]
+        pts = [np.array([[.0880, .0860, .0850, .0840][i], [-.036, -.040, -.043, -.046][i], z]) for i, z in enumerate(SIDE_Z)]
         pr = 'Head'
         for i in range(3):
             n = f'HairSide{i + 1}{sd}'
@@ -417,24 +417,32 @@ def raise_arms(deg_l, deg_r=None, share=.33):
     return o
 
 
-def fist(sd, a=70):
-    """指を曲げる。a は付け根・第二・第一関節の曲げの目安（まっすぐな手から測るので、始めの曲がりの分を引く）。"""
+def fingers(sd, bends, thumb=(0, 0, 0), spread=0.0):
+    """指の曲げ。bends は指ごとの (付け根, 第二, 第一関節) の角度、thumb は親指の 3 つの節を手のひらの側へたたむ角度、spread は開く角度。"""
     x = 1 if sd == '.L' else -1
+    m = np.array((x, 1, 1))
     o = []
-    palm = -HM.N * (x, 1, 1)
-    base = HM.T * (x, 1, 1)
-    for k in HM.NAMES:
-        j = _FINGERS[k] * (x, 1, 1)
-        d = [base] + list(unit(np.diff(j, axis=0)))
-        ax = unit(np.cross(base, palm))
-        for i, s in enumerate(_SEG):
-            now = np.degrees(np.arccos(np.clip(d[i] @ d[i + 1], -1, 1)))
-            o.append((f'{k}{s}{sd}', ax, max(a * (.95, 1.20, .80)[i] - now, 0)))
-    j = _FINGERS['Thumb'] * (x, 1, 1)
-    ax = unit(np.cross(unit(j[3] - j[0]), -unit(HM.THUMB_D * (x, 1, 1))))
-    for i, s in enumerate(_SEG):
-        o.append((f'Thumb{s}{sd}', ax, a * (.30, .45, .60)[i]))
+    for k, b in zip(HM.NAMES, bends):
+        d = unit(_FINGERS[k][1] - _FINGERS[k][0])
+        ax = unit(np.cross(d, -HM.N)) * m * (x, x, x)                            # 左右を写すと、回る向きも逆になる
+        sp = spread * dict(Index=1.0, Middle=.25, Ring=-.45, Little=-1.1)[k]
+        if sp:
+            o.append((f'{k}Proximal{sd}', -HM.N * m, sp * x))
+        o += [(f'{k}{s}{sd}', ax, a) for s, a in zip(_SEG, b)]
+    j = _FINGERS['Thumb']
+    ax = unit(np.cross(unit(j[3] - j[0]), -HM.THUMB_D)) * m * (x, x, x)
+    o += [(f'Thumb{s}{sd}', ax, a) for s, a in zip(_SEG, thumb)]
     return o
+
+
+def fist(sd, a=70):
+    """こぶし。a は曲げの目安。"""
+    return fingers(sd, [(a * .95, a * 1.20, a * .80)] * 4, (a * .30, a * .45, a * .60))
+
+
+def relax(sd):
+    """立ち絵の手: 人さし指は軽く伸ばし、小指へ向けて少しずつ深く曲げる。"""
+    return fingers(sd, [(9, 11, 9), (20, 24, 16), (28, 30, 18), (33, 30, 18)], (4, 6, 10), -2)
 
 
 def crouch(hip, knee, ankle, sides=('.L', '.R')):
@@ -445,7 +453,8 @@ def crouch(hip, knee, ankle, sides=('.L', '.R')):
 
 
 POSES = {
-    '1_A': [],
+    '1_A': relax('.L') + relax('.R'),                                       # 立ち絵の姿勢（指をゆるく曲げる）
+    'rest': [],                                                             # 骨の始めの姿勢（指は伸ばしてある）
     '2_arms_horizontal': raise_arms(90) + [(n + sd, Y, s * d) for sd, s in (('.L', 1), ('.R', -1)) for n, d in (('LowerArm', 12.5), ('Hand', 4))],
     '3_elbow_bend': raise_arms(60) + [('LowerArm.L', tuple(_elbow('.L')), 105), ('LowerArm.R', tuple(_elbow('.R')), 60)],
     '4_wrist_bend': [('LowerArm.L', tuple(_elbow('.L')), 45), ('LowerArm.R', tuple(_elbow('.R')), 45), ('Hand.L', tuple(_elbow('.L')), 45), ('Hand.R', tuple(_elbow('.R')), -45)] + fist('.R', 60),
@@ -465,6 +474,20 @@ POSES = {
 }
 POSES['arms_front'] = [('Shoulder.L', Z, -8), ('UpperArm.L', X, 62), ('UpperArm.R', X, -34)]
 POSES['arms_up'] = raise_arms(150) + [('LowerArm.L', Y, 8), ('LowerArm.R', Y, -8)]
+for _n, _p in POSES.items():                                          # 手の形を決めていないポーズは、立ち絵のゆるく曲げた手にする
+    if _n not in ('rest', '1_A') and not _n.startswith('look'):
+        for _sd in ('.L', '.R'):
+            if not any(b[0] == 'IndexProximal' + _sd for b in _p):
+                _p += relax(_sd)
+
+
+def v_sign(sd):
+    """V サイン（手の形の確認）。"""
+    return fingers(sd, [(2, 0, 0), (2, 0, 0), (78, 96, 60), (80, 96, 60)], (26, 34, 42), 9)
+
+
+for _n, _h in (('hand_rest', lambda sd: []), ('hand_relax', relax), ('hand_v', v_sign), ('hand_fist', fist), ('hand_wave', lambda sd: fingers(sd, [(-6, 0, 0)] * 4, (-6, -4, 0), 8))):
+    POSES[_n] = _h('.L') + _h('.R')
 GROUND = ('5_hip_bend', '6_deep_knee', '8_toe_point', 'run')          # 足が地面に着く高さまで下げるポーズ
 
 

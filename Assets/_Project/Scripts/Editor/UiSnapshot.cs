@@ -1014,6 +1014,13 @@ namespace Airerage.Editor
                         var handler = new HumanPoseHandler(model.GetComponent<Animator>().avatar, model.transform);
                         var pose = new HumanPose();
                         handler.GetHumanPose(ref pose);
+                        for (int i = 0; i < HumanTrait.MuscleCount; i++)
+                        {
+                            if (HumanTrait.MuscleName[i].EndsWith("Stretched", StringComparison.Ordinal))
+                            {
+                                pose.muscles[i] = 0.3f; // 指（基準の姿勢ではまっすぐ伸びている）をゆるく曲げる
+                            }
+                        }
                         foreach ((string muscle, float value) in values)
                         {
                             int index = Array.IndexOf(HumanTrait.MuscleName, muscle);
