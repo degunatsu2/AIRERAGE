@@ -11,7 +11,7 @@
 import numpy as np
 from srkit import *
 
-WRIST = np.array([.3300, .0040, .8370])        # 手首の位置
+WRIST = np.array([.3332, .0040, .8332])        # 手首の位置（立ち絵より 5 mm 先。親指の付け根のふくらみが、そで口の外に出るように）
 HAND_ANG = np.radians(52.0)                    # 手の向き（真下からの角度。腕は約 41 度。立ち絵は 58 度だが、手首で 18 度も反ると手の甲がへこんで見えるので弱めた）
 FORE_ANG = np.radians(40.0)
 T = np.array([np.sin(HAND_ANG), 0, -np.cos(HAND_ANG)])
@@ -123,8 +123,8 @@ def _bodies():
     chain = lambda q: [(L(*a[:3]), L(*b[:3]), a[3], b[3]) for a, b in zip(q[:-1], q[1:])]
     o = []
     # 中手骨: 手首から指の付け根まで、真ん中が甲の側へゆるく反る（まっすぐだと、反らした手首との間で甲がへこんで見える）
-    for k, w_, h_, rw, rh in (('Index', (6, 7, 3.0), (54, 19.6, 9.0), 10.6, 8.1), ('Middle', (6, 2.5, 4.0), (57, 6.4, 9.8), 10.6, 8.3), ('Ring', (6, -3.5, 4.0), (53, -6.9, 7.8), 10.6, 8.0),
-                              ('Little', (6, -8, 2.5), (47, -19.4, 4.1), 10.6, 7.5)):
+    for k, w_, h_, rw, rh in (('Index', (6, 7.6, -.4), (54, 19.6, 9.0), 8.6, 8.1), ('Middle', (6, 2.7, .4), (57, 6.4, 9.8), 8.6, 8.3), ('Ring', (6, -3.7, .4), (53, -6.9, 7.8), 8.6, 8.0),
+                              ('Little', (6, -8.8, -.6), (47, -19.4, 4.1), 8.6, 7.5)):
         w_, h_ = np.array(w_, float), np.array(h_, float)
         q0, q1 = np.array(_J[k][0], float), np.array(_J[k][1], float)
         P = [w_, w_ * .74 + h_ * .26 + (0, 0, 1.8), w_ * .48 + h_ * .52 + (0, 0, 2.4), w_ * .24 + h_ * .76 + (0, 0, 1.6), h_, q0 + (q1 - q0) * .6]
@@ -135,7 +135,7 @@ def _bodies():
     o.append(chain([(-16, 6.0, -1.8, 11.6), (-4, 8.0, -3.4, 12.0), (6, 13.0, -5.0, 12.4), (14, 22.2, -6.4, 11.9), (22, 32.0, -7.2, 10.4), (29, 41.4, -7.7, 8.2), (36, 47.7, -8.2, 7.3)]))
     o.append(chain([(27.0, 30.0, -6.0, 5.0), (35.0, 25.6, -2.0, 5.2), (46, 21.5, 4.0, 6.2)]))              # 親指と人さし指の間の水かき（弓なりに張る）
     b0, b1 = loc((0, 0, 0)) - FORE * 40, loc((2, 0, 0))
-    o += [[(b0 + R * s - N * 1.5, b1 + R * s - N * 1.0, 14.2, 13.2)] for s in (-6.8, 6.8)]                 # 手首
+    o += [[(b0 + R * s - N * .6, b1 + R * s - N * 1.6, 12.2, 11.8)] for s in (-8.2, 8.2)]                 # 手首（厚みは掌の長さの .42〜.49。厚いと、そで口に当たって押しつぶされる）
     return o
 
 
@@ -361,8 +361,8 @@ def hand():
     s_ = (L_ - a0) @ d0
     of = L_ - a0 - np.clip(s_, 0, 60)[:, None] * d0
     inner = (of @ unit(np.array([.62, -.60, -.50]))) / np.maximum(np.linalg.norm(of, axis=1), 1e-6)
-    near = (1 - smoothstep(24, 34, np.linalg.norm(of, axis=1))) * smoothstep(4, 14, s_) * (1 - smoothstep(44, 56, s_)) * ((dig == 0) | (dig == 5))
-    line = .62 * (1 - near * smoothstep(-.15, .35, inner) * np.where(lab == 1, 1, .72))
+    near = (1 - smoothstep(24, 34, np.linalg.norm(of, axis=1))) * smoothstep(-14, -2, s_) * (1 - smoothstep(44, 56, s_))
+    line = .62 * (1 - (dig == 0) * near * smoothstep(-.15, .20, inner) * np.where(lab == 1, 1, .85))                   # 親指そのものの線は残す
     line *= 1 - (lab == 1) * smoothstep(-26, -14, L_[:, 0]) * (1 - smoothstep(14, 26, L_[:, 0])) * (1 - smoothstep(10, 17, np.abs(L_[:, 1])))      # 手首の内側のしわ
     for k, g in (('Index', 1), ('Middle', 2), ('Ring', 3), ('Little', 4), ('Thumb', 5)):
         P, u = nail(k)

@@ -42,7 +42,7 @@ blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --pose 1_A --fo
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --pose 1_A --shots ref face face34 faceside up34 up150 hips hipsback hand palm shoe shoein shoeside shoeback refshoe
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --pose 1_A --shots eye eye60 chinlow eyelow dorsal2 volar       # 前の版との見比べ用
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --only limbs --poses hand_rest hand_relax hand_v hand_fist --shots dorsal dorsal2 volar volar2       # 手だけ
-blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --poses 1_A 2_arms_horizontal arms_up --shots p0       # 3〜7・9 は p45、8 と run は p90
+blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --poses 1_A 2_arms_horizontal --shots p0       # 3〜7・9 と arms_front は p45、8 と run は p90、arms_up は q0 と q45
 blender -b -noaudio --python-exit-code 1 -P build.py -- --out $W --faces all --shots expr
 python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unityの撮影のフォルダ 前の版を撮ったフォルダ      # 後ろの 3 つは省ける
 ```
@@ -59,13 +59,15 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
   `build.py`。組み合わせは `rig.py` の `FACES`、VRM の名前への割り当ては `vrm.py` の `EXPRESSIONS`。
 - **揺れ・当たり**: `vrm.py` の `PONY`・`SIDE`・`COLLIDERS`。
 - **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。くぼみの深さは `DISH`。まぶたのふちを目の平らな面へ寄せる幅と深さは `head.py` の `socket`・`LID`。
-  上まつげは 2 つの層: 層の境目の線は `MID`、上のふちは `TOP`、手前への張り出しは `_SEC`。手前へ伸びる束は `TUFTS`、目尻の先は `WING`、側面は `SIDE`。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
+  上まつげは 2 つの層: 層の境目の線は `MID`、上のふちは `TOP`、手前への張り出しは `_SEC_LOW`・`_SEC_UP`。手前へ伸びる束は `TUFTS`、目尻の先は `WING`、側面は `SIDE`。色は横にだけ変える（縦に変えると、丸い棒に見える）。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
 - **靴**: 帯と当て布の線は、立ち絵の画素（`shoes.py` の表）と、横の絵の座標（`paint_clothes.py` の `SV`）で決めている。靴下は `keep_inside` で革の内側に収める。
 - **前髪と横の房の絵**: 1 本ずつ縦の帯に描く（`hair.py` の `strips`・`BANG_UV`・`SIDE_UV`）。房を足したら帯の割り付けは自動で変わるので、`paint_hair.py` を描き直す。
-  光の輪の高さは `paint_hair.py` の `RING`（立ち絵の画素）。帯・割れ目の線・光の量は `plate`。
+  光の輪の高さは `paint_hair.py` の `RING`（立ち絵の画素）、光の形は `shine`（上のふちの弧・下のふちのとがり・明るい芯）と `drips`（とがりの数と長さ）、色は `GLOW`・`CORE`。帯と割れ目の線は `plate`。
 - **髪の板の形**: 断面は `hair.py` の `SEC`・`SEC_THICK`、厚みは `FLAT`、輪郭線の細さは `THIN`。
   もみあげと後ろの横髪は `side_locks` の薄い板 `panel`（左だけを書き、右は鏡にして長さを変える）。付け根は分け目の線 `RIDGE` でそろえる。
-- **手**: 基本の形は、指を伸ばした `handmesh.py` の `_chain`。曲げた形は骨で作る（`rig.py` の `fingers`・`relax`・`fist`・`v_sign`）。骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
+- **手**: 基本の形は、指を伸ばした `handmesh.py` の `_chain`。曲げた形は骨で作る（`rig.py` の `fingers`・`relax`・`fist`・`v_sign`）。骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。
+  **手首と袖口**: `limbs.py` の `fit_cuff` が、袖口の中の手首を布の内側へ寄せる。効く範囲（袖口から 8 mm 先まで）を広げない。親指の付け根がつぶれる。手首や袖口（`jacket.py` の `SY`・`SD`）を変えて「押しつぶしている」と止まったら、
+  手首を細くするか袖口を広げる。親指に付いて動く量は `rig.py` の `hand`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
 - **スパッツ**: 肌からの浮きは `bottoms.py` の `CP_GROW`、すその高さは `CP_HEM`。左右の脚で同じ絵を使う（`share`）。つやと縫い目は `paint_clothes.py` の `compression`。
 - **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
 - **上着のしわ**: 袖の谷の位置は `paint_jacket.py` と `jacket.py` で同じ線を使う（網の節が谷に乗る）。しわ 1 本ずつの向き・幅・くっきりする側は `paint_jacket.py`。
@@ -73,5 +75,7 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
 - **輪郭線の色**: `scene.py` の `LINES`。Unity の表 `MaterialList` の色と同じ値にする。影を落とさない部品は `NO_SHADOW`（Unity は `NoShadow`）。
 - **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。部品の中での強弱は、頂点の色の R（`attrs['outline']`）。
 - **両面で描く材質**: `scene.py` の `BOTH_SIDES`。Unity の `_Cull` も合わせる。
-- **すその動き**: `rig.py` の `HEM` と `StormRunnerModelBuilder` の `HemFrom`・`HemTo` を同じ値にする。
+- **すその動き**: `rig.py` の `HEM` と `StormRunnerModelBuilder` の `HemFrom`・`HemTo` を同じ値にする。VRM だけの割合は `vrm.py` の `HEM_WEIGHT`。
+- **肩まわりの補助の骨**: `ArmSwing.L`・`.R`（上腕の向きだけを追う）。Blender と VRM は `rig.py`・`vrm.py` の拘束、Unity は `HelperBoneFollow` の `Swing`。
+- **気になる所を拡大する**: `SR_SPOT="横の角度,上の角度,x,y,z,1 m あたりの画素"` を付けて `--shots spot`。
 - 面の裏表を間違えると、黒い板（輪郭線の内側）に見える。

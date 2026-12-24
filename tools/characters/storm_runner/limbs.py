@@ -81,7 +81,9 @@ def leg():
 
 
 def fit_cuff(body, jacket):
-    """手首をそで口の中へ収める: そで口のふちの輪（折り返しの 4 周の手前）より外へ出る所を、内側へなめらかに寄せる。"""
+    """手首をそで口の中へ収める: そで口のふちの輪（折り返しの 4 周の手前）より外へ出る所を、内側へなめらかに寄せる。
+
+    寄せるのは、そで口のふちから 8 mm 先まで。もっと先まで寄せると、親指の付け根のふくらみをつぶして、V サインで大きくえぐれる（2026-12-24 の指摘）。"""
     V, J = np.asarray(body.v, float), np.asarray(jacket.v, float)
     body.keys = {k: np.array(p, float) for k, p in body.keys.items()}
     part = np.asarray(body.attrs['part'])
@@ -102,7 +104,9 @@ def fit_cuff(body, jacket):
         r = q - np.outer(t, ax)
         l = np.linalg.norm(r, axis=1)
         lim = np.interp(ang(q), a[k], rc[k], period=2 * np.pi) - .0058     # そで口の裏の厚みの分だけ内側
-        over = np.maximum(l - lim, 0) * smoothstep(.034, .005, t)
+        over = np.maximum(l - lim, 0) * smoothstep(.008, .0, t)
+        if over[t > 0].max() > .002:
+            raise ValueError(f'そで口の外の手を {over[t > 0].max() * 1000:.1f} mm 押しつぶしている。手首の太さか、そで口の位置（jacket.sleeve の SD・SY）を直す')
         move = r / np.maximum(l, 1e-6)[:, None] * over[:, None]
         for a_ in [V] + list(body.keys.values()):
             a_[i] -= move

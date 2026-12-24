@@ -37,10 +37,9 @@ def shirt(out, size):
     # えり元のたるみと、ファスナーの下の端へ寄るしわ（立ち絵の画素の位置）
     F, K = Folds(fx.shape), 1 / 1115.0
     for kind, pts, w, side, k, kw in (
-            ('leaf', [(584, 441), (598, 460), (617, 477)], 9, -1, .55, {}),
-            ('leaf', [(690, 440), (668, 470), (637, 499)], 10, 1, .60, {}),
-            ('leaf', [(608, 461), (634, 468), (662, 456)], 7, 1, .40, dict(soft=.9)),
-            ('leaf', [(604, 478), (620, 490), (637, 499)], 6, -1, .40, dict(soft=.9)),
+            ('leaf', [(583, 442), (600, 464), (628, 484)], 11, -1, .46, dict(soft=1.0)),
+            ('leaf', [(692, 441), (676, 470), (655, 492)], 11, 1, .44, dict(soft=1.0)),
+            ('leaf', [(618, 463), (640, 468), (660, 459)], 6, 1, .24, dict(soft=1.0)),
             ('leaf', [(578, 604), (598, 664), (626, 728)], 15, -1, .60, dict(soft=.85)),
             ('leaf', [(694, 596), (668, 660), (643, 730)], 15, 1, .60, dict(soft=.85)),
             ('leaf', [(640, 634), (645, 690), (638, 752)], 9, -1, .45, dict(soft=.9)),
@@ -335,9 +334,11 @@ def skin(out, size):
     low = cv2.GaussianBlur(A.polys([[(676, 1330), (688, 1340), (702, 1336), (708, 1326), (708, 1344), (696, 1356), (684, 1350)]]).astype(np.float32), (0, 0), 16)
     put(A.read(low, X, Y) * fr, 'F2AE98', alpha=.62)                       # 皿の下のくぼみ
     put(A.read(A.lines([[(681, 1335), (688, 1341), (697, 1341)]], .8), X, Y) * fr, 'D98E7C', alpha=.7)
-    # ひざの裏
-    bk = np.exp(-((ph + np.pi / 2) / .55) ** 2) * bump(z, .505, .010) * b.ok
-    put(np.clip(bk * 3 - 1.2, 0, 1), 'F2B09A', alpha=.8)
+    # ひざの裏: 上下にぼけた赤みと、曲げ目の細い線（ふちのくっきりした面にすると、あざに見える）
+    hol = np.exp(-((ph + np.pi / 2) / .62) ** 2) * b.ok
+    put(hol * np.exp(-((z - .503) / .021) ** 2), 'F5B7A1', alpha=.55)
+    fold = .5035 + .0030 * ((ph + np.pi / 2) / .5) ** 2
+    put(hol ** 2 * np.exp(-((z - fold) / .0011) ** 2), 'E39C88', alpha=.55)
     # 太ももの上（すその影）
     put(b.ok * smoothstep(.6805, .6858, z), 'F0AE97', alpha=.85)         # 薄い布なので、すその影は細くやわらかく
     put(b.ok * np.clip((.226 - z) * 300, 0, 1), 'F3B59E', alpha=.7)
@@ -353,7 +354,14 @@ def skin(out, size):
     (a0, a1), (l0, l1) = HM.ISLE_W, HM.ISLE_H
     a = a0 + (u - np.where(u > .752, .755, .505)) / .235 * (a1 - a0)
     l = l0 + (v - .02) / .46 * (l1 - l0)
-    put(palm * 1.0, 'FFD0B6', alpha=.6)                          # 手のひらのしわは描かない（指を開いたときに不自然に見える）
+    # 手のひらの赤みは、展開図の島のふちで 0、内側へ 6 mm で満ちる（ふちまで塗ると、親指の付け根に四角い継ぎ目が出る）。しわは描かない（指を開いたときに不自然に見える）
+    h, on = L.hand(), np.zeros((size, size), np.uint8)
+    for i in range(len(h.f)):
+        q = np.asarray(h.uv[i], float)
+        if q[:, 0].min() > .752 and q[:, 1].max() < .50:
+            cv2.fillPoly(on, [np.round(np.stack([q[:, 0] * size - .5, (1 - q[:, 1]) * size - .5], 1)).astype(np.int32)], 1)
+    mm = (a1 - a0) / (.235 * size)
+    put(smoothstep(.6, 6.5, cv2.distanceTransform(on, cv2.DIST_L2, 5) * mm), 'FFD0B6', alpha=.6)
     for k, j in HM._J.items():
         c = (46.0, 8.0) if k == 'Thumb' else (j[0][1] * 1.24, j[0][0])
         q = np.array(j, float)
@@ -361,7 +369,7 @@ def skin(out, size):
         near = isl * (np.abs(a - c[0]) < 8.3)
         put(near * smoothstep(at_[3] - 20, at_[3] - 2, l), 'FBBBA2', alpha=.55)          # 指先の赤み
         for i in (1, 2):
-            put(back * np.exp(-((l - at_[i]) / 4.5) ** 2 - ((a - c[0]) / 5.5) ** 2), 'FCC4AC', alpha=.55)     # 関節の赤み
+            put(back * np.exp(-((l - at_[i]) / 4.5) ** 2 - ((a - c[0]) / 5.5) ** 2) * smoothstep(7.2, 4.0, np.abs(a - c[0])), 'FCC4AC', alpha=.55)     # 関節の赤み
     # つめ（甲の島の空いた角に 1 枚。5 本の指で使い回す）
     x0, x1, y0, y1 = HM.NAIL_BOX
     na, nl = (a - (x0 + x1) / 2) / ((x1 - x0) / 2), (l - y0) / (y1 - y0)

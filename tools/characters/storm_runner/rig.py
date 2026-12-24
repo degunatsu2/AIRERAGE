@@ -227,6 +227,14 @@ def hand(p, sd, x, digit):
     D, F = np.array(D) + 1e-12, np.array(F)
     th = names.index('Thumb')
     D[th] = 0
+    # 親指に付いて動く量を、まわり（半径 7 mm ほど）でならす。量が急に変わる所があると、親指と人さし指の間の皮膚に面の段が出る
+    pal, near = np.nonzero(digit == 0)[0], np.nonzero(np.linalg.norm(q - (J['Thumb'][0] + J['Thumb'][1]) / 2, axis=1) < .060)[0]
+    full = np.where(digit == 5, 1.0, F[th])
+    for _ in range(2):
+        g = np.exp(-((q[pal][:, None] - q[near][None]) ** 2).sum(-1) / (2 * .0042 ** 2))
+        s_ = g.sum(1)
+        full[pal] = np.where(s_ > 1e-9, (g @ full[near]) / np.maximum(s_, 1e-9), full[pal])
+    F[th][pal] = full[pal]
     D = D / D.sum(0)
     F = D * F * (1 - F[th]) + np.eye(len(names))[th][:, None] * F[th]
     for i, k in enumerate(names):                    # 指の面は、その指の骨だけで動く

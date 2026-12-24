@@ -116,8 +116,8 @@ SLEEVE_L = dict(          # 絵の左 = 本人の右
 SLEEVE_R = dict(
     O=[(836, 510), (860, 562), (882, 612), (905, 653), (928, 678), (944, 702), (950, 730), (956, 759), (984, 769), (990, 798), (994, 820), (1008, 830), (1004, 850), (1003, 868), (1013, 886), (1024, 903)],
     I=[(772, 592), (766, 630), (764, 668), (776, 704), (789, 735), (800, 768), (816, 792), (834, 810), (856, 821), (862, 848), (878, 862), (905, 870), (914, 889), (938, 901), (958, 922), (981, 941)])
-SY = np.array([.0170, .0180, .0190, .0200, .0205, .0205, .0195, .0180, .0165, .0145, .0125, .0105, .0085, .0060, .0050, .0040])       # 奥行きの中心
-SD = np.array([.0580, .0625, .0650, .0665, .0680, .0695, .0690, .0670, .0640, .0600, .0590, .0520, .0500, .0365, .0330, .0315])       # 奥行きの半分
+SY = np.array([.0170, .0180, .0190, .0200, .0205, .0205, .0195, .0180, .0165, .0145, .0125, .0105, .0085, .0052, .0022, -.0002])       # 奥行きの中心（そで口は、親指の付け根のふくらみに合わせて前へ寄せる）
+SD = np.array([.0580, .0625, .0650, .0665, .0680, .0695, .0690, .0670, .0640, .0600, .0590, .0520, .0500, .0370, .0342, .0336])       # 奥行きの半分
 CUFF = 13                               # 袖口の切り替えの位置（輪郭の点の番号）
 # 袖のしわの谷: 側 → [(外側の位置, 内側の位置)]。立ち絵の輪郭のくびれから読んだ。谷と谷の間は、丸くふくらんだ布になる
 VALLEY = {1: [(6.9, 8.0), (9.9, 11.0)], -1: [(8.0, 6.3), (11.1, 9.9)]}
@@ -336,6 +336,7 @@ def jacket():
             for rw in rs:
                 idx = [len(m.v) + i for i in range(len(rw))]
                 m.v.extend((Vp[rw] - Vn[rw] * .0045).tolist())
+                info.setdefault('thin', []).extend(idx)                # 裏地の線の殻は、前立てより手前に出てとげに見える
                 if prev:
                     for i in range(len(rw) - 1):
                         quad([prev[i + 1], prev[i], idx[i], idx[i + 1]], [(.6490, .40)] * 4, mir)
@@ -403,23 +404,34 @@ def jacket():
             for i in range(nb - 1):
                 quad([prev[i], prev[i + 1], idx[i + 1], idx[i]], [(.6490, .40)] * 4, mir)
             prev = idx
-        # ファスナーより内側に見える帯（前立て）。開いている所だけ
+        # ファスナーより内側に見える帯（前立て）。開いている所だけ。立ち絵では襟の内側の布と 1 枚に続くので、上の端は
+        # 襟の布と同じ曲がりにして、布の裏まで伸ばす（同じ高さで切ると、境目に段と暗いすき間が見える）
         o0 = R - 7
-        ee, pp = e[o0:R + K], p[o0:R + K]
-        tt = np.linspace(0, 1, len(ee))
-        w = pchip([.93, .960, 1.05, 1.17, 1.206, 1.250], [.0010, .0015, .0040, .0088, .0118, .0146], pp[:, 2])          # 上の端は、襟の内側の布のふちに続く幅
+        pp, nf = p[o0:R + K], n[o0:R + K]
+        w = pchip([.93, .960, 1.05, 1.107, 1.164, 1.190, 1.216, 1.247], [.0010, .0015, .0032, .0046, .0078, .0112, .0154, .0204], pp[:, 2])
         ins = np.array([1.0 if mir else -1.0, 0, 0])
-        row0 = [len(m.v) + i for i in range(len(ee))]
-        m.v.extend((pp - n[o0:R + K] * .0016 - ins * -.0008).tolist())
-        rowm = [len(m.v) + i for i in range(len(ee))]
-        m.v.extend((pp - n[o0:R + K] * .0022 + ins * (w * .55)[:, None]).tolist())
-        thin += row0 + rowm
-        row1 = [len(m.v) + i for i in range(len(ee))]
-        m.v.extend((pp - n[o0:R + K] * .0010 + ins * w[:, None] + np.array([0, .0050, 0])).tolist())
-        row2 = [len(m.v) + i for i in range(len(ee))]
-        m.v.extend((pp - n[o0:R + K] * .0010 + ins * (w * .8)[:, None] + np.array([0, .0110, 0])).tolist())
-        for ra, rb, ua, ub in ((row0, rowm, .6545, .6580), (rowm, row1, .6580, .6620), (row1, row2, .6620, .6625)):
-            for i in range(len(ee) - 1):
+        cv = np.array([[V3[coll[r][i if mir else -1 - i]] for i in range(4)] for r in range(8, 13)])   # 襟の内側の布の前の端（8〜12 段目）
+        cn = unit(np.cross(np.gradient(cv, axis=1), np.gradient(cv, axis=0)))
+        cn *= np.where((cn * [1.0 if mir else -1.0, -1.0, 0]).sum(-1) > 0, 1, -1)[..., None]     # 表は、首と正面を向く
+        cloth = lambda r, i, o: cv[r - 8, i] - cn[r - 8, i] * o                                         # 布の表から o だけ裏
+        k = smoothstep(1.180, 1.247, pp[:, 2])[:, None]
+        cols = [pp - nf * .0016 + ins * .0008]
+        for i, o, back, ww in ((1, .0012, 0, .55), (2, .0012, .0050, 1.0), (2, .0030, .0110, .8)):     # 布の表・内のふち・裏へ折った先
+            flat = -nf * (.0022 if i == 1 else .0010) + ins * (w * ww)[:, None] + [0, back, 0]
+            top = cloth(11, i, o) + [0, .0060 if o > .002 else 0, 0] - pp[-1]
+            cols.append(pp + flat * (1 - k) + top * k)
+        up = lambda i, o: np.array([cloth(10, i, o), cloth(9, i, o)])                                 # 襟の布と外の布の間
+        cols = [np.vstack([q, up(i, o)]) for q, (i, o) in zip(cols, ((0, .0020), (1, .0028), (2, .0028), (2, .0040)))]
+        N = len(cols[0])
+        tt = np.r_[np.linspace(0, 1, N - 2), 1.02, 1.04]
+        rw = []
+        for q in cols:
+            rw.append([len(m.v) + i for i in range(N)])
+            m.v.extend(q.tolist())
+        thin += rw[0] + rw[1] + [q[i] for q in rw for i in (-3, -2, -1)]
+        info.setdefault('flap', {})[mir] = rw
+        for ra, rb, ua, ub in zip(rw, rw[1:], (.6545, .6580, .6620), (.6580, .6620, .6625)):
+            for i in range(N - 1):
                 quad([ra[i + 1], rb[i + 1], rb[i], ra[i]], [(ua, .30 + tt[i + 1] * .65), (ub, .30 + tt[i + 1] * .65), (ub, .30 + tt[i] * .65), (ua, .30 + tt[i] * .65)], mir)
     n = m.normals()
     k = ids[('b', 12, 5, 0)]
@@ -433,6 +445,9 @@ def jacket():
     for idx in coll[7:]:
         q = cn[idx] * (1 if cn[idx][M // 2, 1] < 0 else -1)               # 首の後ろの内側は、前を向く
         nn[idx] = unit(q * (1 - w) + unit(np.array([0, -1, .30]) + np.linspace(.22, -.22, M)[:, None] * [1, 0, 0]) * w)
+    for mir, rw in info['flap'].items():                                 # 前立ても、襟の布と同じ向きにそろえる
+        for q in rw[:3]:
+            nn[q] = unit(np.array([.22 if mir else -.22, -1, .30]))
     m.n = nn
     m._ids, m._coll = ids, coll
     info['neck'] = ni

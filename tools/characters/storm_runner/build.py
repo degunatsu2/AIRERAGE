@@ -187,6 +187,10 @@ def main():
         bpy_save(a.save)
 
 
+# 気になる所を拡大して見る（'spot'）: 横の角度, 上の角度, 見る点 x, y, z, 1 m あたりの画素
+SPOT = [float(q) for q in os.environ.get('SR_SPOT', '30,0,.062,-.100,1.205,20000').split(',')]
+
+
 def around(S, az, el, target, px_per_m, res):
     """target のまわりを横へ az 度、上へ el 度まわった所から見る（el が負なら下から）。"""
     a, e = np.radians(az), np.radians(el)
@@ -246,19 +250,19 @@ SHOTS = {
     'arm120': lambda S: (S.turn_camera(140, 1.12, 1300, (1000, 1000), cz=1.1), (1000, 1000)),
     'expr': lambda S: (S.camera('c_ex', (0, -CAM_DIST, 1.43), (0, 0, 1.43), (640, 640), 2700, CAM_DIST), (640, 640)),
     'expr40': lambda S: (S.turn_camera(40, 1.43, 2700, (640, 640)), (640, 640)),
-    'eye': lambda S: (S.camera('c_ey', (.036, -CAM_DIST, 1.428), (.036, 0, 1.428), (560, 460), 6500, CAM_DIST), (560, 460)),
+    'eye': lambda S: (S.camera('c_ey', (.036, -CAM_DIST, 1.407), (.036, 0, 1.407), (560, 460), 6500, CAM_DIST), (560, 460)),
     'lid': lambda S: (S.camera('c_ld', (.044, -CAM_DIST, 1.406), (.044, 0, 1.406), (560, 460), 26000, CAM_DIST), (560, 460)),
     'lid2': lambda S: (S.camera('c_ld2', (.044 + 2.4, -CAM_DIST + .8, .706), (.044, -.09, 1.406), (560, 460), 26000, CAM_DIST), (560, 460)),
     'low': lambda S: (S.camera('c_lw', (.062, -CAM_DIST, 1.412), (.062, 0, 1.412), (560, 460), 20000, CAM_DIST), (560, 460)),
-    'eye60': lambda S: around(S, 60, 0, (.050, -.080, 1.424), 7000, (560, 460)),
-    'eye85': lambda S: around(S, 85, 0, (.050, -.080, 1.424), 7000, (560, 460)),
-    'eyelow': lambda S: around(S, 0, -38, (.050, -.080, 1.424), 7000, (560, 460)),
+    'eye60': lambda S: around(S, 60, 0, (.046, -.080, 1.405), 7000, (560, 460)),
+    'eye85': lambda S: around(S, 85, 0, (.046, -.080, 1.405), 7000, (560, 460)),
+    'eyelow': lambda S: around(S, 0, -38, (.046, -.080, 1.405), 7000, (560, 460)),
     'ear': lambda S: around(S, 82, 0, (.0885, .0085, 1.409), 9000, (560, 640)),
     'ear40': lambda S: around(S, 40, 0, (.0885, .0085, 1.409), 9000, (560, 640)),
     'lips': lambda S: around(S, 88, 0, (0, -.086, 1.362), 14000, (560, 640)),
     'lips60': lambda S: around(S, 60, 0, (0, -.086, 1.362), 14000, (560, 640)),
-    'eyelow40': lambda S: around(S, 42, -32, (.050, -.080, 1.424), 7000, (560, 460)),
-    'eyehigh': lambda S: around(S, 30, 35, (.050, -.080, 1.424), 7000, (560, 460)),
+    'eyelow40': lambda S: around(S, 42, -32, (.046, -.080, 1.405), 7000, (560, 460)),
+    'eyehigh': lambda S: around(S, 30, 35, (.046, -.080, 1.405), 7000, (560, 460)),
     'chinlow': lambda S: around(S, 0, -28, (0, -.040, 1.385), 2900, (700, 640)),
     'chinlow40': lambda S: around(S, 40, -28, (0, -.040, 1.385), 2900, (700, 640)),
     'high40': lambda S: around(S, 40, 28, (0, -.040, 1.385), 2900, (700, 640)),
@@ -266,6 +270,7 @@ SHOTS = {
     'neckline': lambda S: around(S, 0, 8, (0, -.05, 1.27), 6000, (900, 700)),
     'neckline40': lambda S: around(S, 40, 8, (0, -.05, 1.27), 6000, (900, 700)),
     'collar30': lambda S: around(S, 30, 0, (.045, -.05, 1.25), 7000, (900, 900)),
+    'spot': lambda S: around(S, *SPOT[:2], SPOT[2:5], SPOT[5], (900, 900)),
     'collar-30': lambda S: around(S, -30, 0, (-.045, -.05, 1.25), 7000, (900, 900)),
     'mouth': lambda S: around(S, 0, 0, (0, -.09, 1.367), 24000, (900, 700)),
     'hem': lambda S: around(S, 20, 4, (.028, -.09, .738), 11000, (900, 700)),
@@ -298,6 +303,7 @@ SHOTS = {
 for _a in (0, 45, 90, 135, 180, 225, 270, 315):
     SHOTS[f'h{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, 1.455, 1450, (900, 760)), (900, 760))
     SHOTS[f'p{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .84, 600, (1000, 1150), cz=1.0), (1000, 1150))
+    SHOTS[f'q{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .89, 560, (1000, 1150), cz=1.0), (1000, 1150))       # 腕を上げた姿勢用。少し引いて、手の先まで入れる
     SHOTS[f't{_a}'] = lambda S, _a=_a: (S.turn_camera(_a, .80, 700, (840, 1248), cz=1.0), (840, 1248))
 
 

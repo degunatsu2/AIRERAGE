@@ -22,17 +22,37 @@ def st(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def teeth(x, pitch, seed, lo=.3, hi=1.0):
-    """長さ x（mm）に沿った、なめらかな毛先の形の並び（0〜1）。間隔 pitch・高さ・傾きは不ぞろい。どの房でも x が続いていれば形も続く。"""
-    i = np.floor(x / pitch).astype(int)
-    r = lambda k, m: np.modf(np.abs(np.sin((k * 127.1 + m * 311.7 + seed * 74.7)) * 43758.5453))[0]
-    a, b = (i + .5 * (r(i, 1) - .5)) * pitch, (i + 1 + .5 * (r(i + 1, 1) - .5)) * pitch
-    j = np.where(x < a, i - 1, np.where(x >= b, i + 1, i))
-    a, b = (j + .5 * (r(j, 1) - .5)) * pitch, (j + 1 + .5 * (r(j + 1, 1) - .5)) * pitch
-    f = np.clip((x - a) / (b - a), 0, 1)
-    p = .28 + .44 * r(j, 2)
-    k = np.where(f < p, f / p, (1 - f) / (1 - p))
-    return (lo + (hi - lo) * r(j, 3)) * (k ** 1.25)
+def drips(s, r, n, power=1.8, lo=.22):
+    """光の形のふち: 幅の割合 s（0〜1）に沿って n 本、長さも間隔も不ぞろいな先細りの垂れを並べる（0〜1）。間はなめらかな弧でつながる。"""
+    b = np.r_[0, (np.arange(1, n) + r.uniform(-.26, .26, max(n - 1, 0))) / n, 1]
+    h = r.uniform(lo, .80, n)
+    h[r.integers(n)] = 1.0                                                     # どの房にも、長い垂れを 1 本
+    for i in range(1, n):                                                      # となりと同じ長さにしない
+        if abs(h[i] - h[i - 1]) < .22:
+            h[i] = h[i - 1] * .5 if h[i - 1] > .5 else h[i - 1] + .35
+    o = np.zeros(s.shape, np.float32)
+    for i in range(n):
+        c = b[i] + (b[i + 1] - b[i]) * r.uniform(.34, .66)
+        k = np.where(s < c, (s - b[i]) / (c - b[i]), (b[i + 1] - s) / (b[i + 1] - c))
+        o = np.maximum(o, h[i] * np.clip(k, 0, 1) ** power)
+    return o
+
+
+def shine(s, W, d, r, down, up, pitch=15):
+    """つや 1 房ぶん。上の縁はなめらかな弧、下の縁は先細りの垂れ。返り値は（全体の形、中の明るい芯の形）。
+    s = 房の幅の割合、W = 房の幅（mm）、d = 帯の真ん中からの高さ（上が +。down・up と同じ単位）。"""
+    n = max(1, int(round(W / pitch)))
+    c0 = r.uniform(.38, .62)                                                   # いちばん太い所
+    q = np.where(s < c0, s / c0, (1 - s) / (1 - c0))
+    arc = np.clip(1 - (1 - np.clip(q, 0, 1)) ** 2.6, 0, 1) if W > 6 else 1.0     # 房の両はしへ細くなる
+    lo = drips(s, r, n, 1.45, .10) if W > 6 else np.clip(1 - np.abs(2 * s - 1), 0, 1) ** 1.2
+    dn, tp = (.30 * down + .70 * down * lo) * arc, up * arc ** 1.4 * (1 + .10 * np.sin(9 * s + r.uniform(0, 6)))
+    e = .30
+    full = st(-dn - e, -dn + e, d) * (1 - st(tp - e, tp + e, d)) * st(.03, .10, arc)
+    m = np.clip((arc - .45) / .55, 0, 1) ** 1.2 if W > 6 else .5
+    dc, tc = (.14 * down + .52 * down * lo) * m, .52 * up * m
+    core = st(-dc - e, -dc + e, d) * (1 - st(tc - e, tc + e, d)) * st(.03, .12, m)
+    return full, core
 
 
 def elevation(p):
@@ -114,29 +134,15 @@ class Sheet:
             self.mix(m, SPLIT, .78)
         return self
 
-    def fibres(self, r, pitch, power=1.6):
-        """房の幅に沿った、毛筋の長さの並び（0〜1）。太さと長さは不ぞろいで、1 本ずつ先がとがる。"""
-        x, o = self.s * self.w, np.zeros(self.s.shape, np.float32)
-        for i in range(-1, int(self.W / pitch) + 2):
-            c, w, h = (i + r.uniform(.1, .9)) * pitch, r.uniform(.5, 1.5) * pitch, r.uniform(.12, 1) ** power
-            o = np.maximum(o, h * np.clip(1 - np.abs(x - c) / w, 0, 1) ** .75)
-        return o
-
-    def ring(self, d, x, al=1.0, core=1.0, down=7.5, up=4.2, glow=GLOW, core_c=CORE, seed=0):
-        """光の帯。d は帯の真ん中からの高さ（度など。上が +）、x は帯に沿った長さ（mm）。
-        上下のふちが毛筋の長さにほどける、やわらかい帯。その中の、房のふくらんだ所だけを、もう一段明るくする。"""
+    def ring(self, d, al=1.0, core=1.0, down=8.0, up=3.4, glow=GLOW, core_c=CORE, seed=0):
+        """つや。d は帯の真ん中からの高さ（度など。上が +）。1 房に 1 つの、ふちのくっきりした形で描く
+        （毛筋の細かいギザギザで描くと、破れた紙に見える。docs/26 の 2.6）。"""
         r = np.random.default_rng(int(1000 + seed * 31 + self.W * 7 + self.L))
-        wide = .55 + .45 * np.sin(x / 13.0 + seed) * np.sin(x / 31.0 + 2.0)                # 帯の太さの、ゆるやかなうねり
-        env = np.sqrt(np.clip(1 - np.abs(2 * self.s - 1) ** 5, 0, 1)) if self.W > 6 else 1.0
-        dn = (1.2 + 1.6 * wide + down * self.fibres(r, 4.2)) * env
-        u = (.8 + 1.2 * wide + up * self.fibres(r, 3.4, 1.2)) * env
-        band = st(-dn - .8, -dn + 1.4, d) * (1 - st(u - 1.8, u + 1.6, d))
-        self.mix(band, glow, .46 * al)
+        full, inner = shine(self.s, self.W, d + r.uniform(-1.4, 1.4), r, down * r.uniform(.8, 1.15), up)
+        self.mix(st(-down * 1.5, 0, d) * (1 - st(0, up * 2.2, d)), glow, .16 * al)             # まわりの、ごく淡いにじみ
+        self.mix(full, glow, .58 * al)
         if core:
-            c0 = np.clip(.5 + r.uniform(-.14, .14), 0, 1)
-            k = 1 - st(.10, .34, np.abs(self.s - c0))                                       # 房の真ん中寄り
-            dn, u = (.3 + down * .62 * self.fibres(r, 2.8, 1.2)) * k, (.2 + up * .55 * self.fibres(r, 2.6, 1.2)) * k
-            self.mix(st(-dn - .5, -dn + .5, d) * (1 - st(u - .5, u + .5, d)) * st(.12, .5, k), core_c, .46 * al * core)
+            self.mix(inner, core_c, .40 * al * core)
         return self
 
     def put(self):
@@ -155,14 +161,14 @@ def main():
         q = Sheet(c, m.sheet, rng).base(BASE)
         q.strands(side=1 if m.sheet['P'][..., 0].mean() > 0 else -1, lines=1.0 if q.W > 8 else 0)
         el, th = elevation(q.p)
-        q.ring(el - ring_at(th), np.radians(th) * 125, al=1.0 if q.W > 6 else .5).put()
+        q.ring(el - ring_at(th), al=1.0 if q.W > 6 else .5).put()
     for i, m in enumerate(HR.sheets(HR.SIDES, *HR.SIDE_V)):
         q = Sheet(c, m.sheet, rng).base(BASE)
         q.strands(side=1 if m.sheet['P'][..., 0].mean() > 0 else -1, lines=1.0 if q.W > 9 else 0)
         el, th = elevation(q.p)
-        q.ring(el - ring_at(th), np.radians(th) * 125, al=.9)
+        q.ring(el - ring_at(th), al=.9)
         if q.W > 30:                                                           # もみあげの、頬の横のやわらかい光
-            q.ring((q.p[..., 2] - 1.408) / .0023, q.p[..., 1] * 1000, al=.40, core=.0, down=9, up=5, seed=7)
+            q.ring((q.p[..., 2] - 1.408) / .0023, al=.40, core=.0, down=9, up=5, seed=7)
         q.put()
     # ---- 土台: 生え際から結び目へ ----
     rng = np.random.default_rng(11)
@@ -179,9 +185,11 @@ def main():
         s0, ta = (x0 + (x1 - x0) * rng.uniform(.3, .7) + 1) / 2 % 1, rng.uniform(.10, .45)
         q.mix(q.thread(s0, rng.uniform(.6, .9), ta, ta + .12, ta + rng.uniform(.30, .45)), SPLIT, .62)
     patch = np.interp(np.abs(th), [55, 72, 100, 126, 150, 180], [1, 1, .85, .25, .75, .75])          # 後ろへ引いた髪は、とぎれとぎれの控えめな光
-    d, x = el - ring_at(th) - 3.0, np.radians(th) * 120
-    lo, hi, fine = teeth(x, 14, 31, .1, 1.0), teeth(x, 19, 32, .2, 1.0), teeth(x, 2.8, 33, 0, 1)
-    q.mix(st(-(2 + 6 * lo) - 1.2, -(2 + 6 * lo) + 1.2, d) * (1 - st(-.4 + 3.4 * hi, 3.2 + 3.4 * hi, d)) * patch * (.8 + .2 * fine), GLOW, .40)
+    d = el - ring_at(th) - 3.0
+    for i, (x0, x1) in enumerate(zip(cuts, np.r_[cuts[1:], cuts[0] + 2])):
+        k = (a - x0) % 2 / (x1 - x0)
+        f, _ = shine(np.clip(k, 0, 1), (x1 - x0) * 150, d + rng.uniform(-1.2, 1.2), np.random.default_rng(300 + i), 6.5 * rng.uniform(.6, 1.1), 2.6, 18)
+        q.mix(f * (k <= 1) * patch, GLOW, .36)
     ln = HR.ridge(th) - q.p[..., 2]                                            # 前の髪の境のすぐ後ろは、重なりの陰
     q.mix((1 - st(.0, .010, np.abs(ln + .004))) * (np.abs(th) < 95), SPLIT, .55)
     q.mix(st(1.450, 1.395, q.p[..., 2]) * st(.0, .035, q.p[..., 1]), '282437', .72)         # 襟足は青みの暗い色へ
@@ -206,9 +214,8 @@ def main():
             continue
         q.strands(side=-1, gap=15, shade=.9)
         z, back = q.p[..., 2], q.p[..., 1]
-        x = (q.p[..., 0] + back) * 900
-        q.ring(np.where(q.t < .5, (z - 1.560 - .10 * (back - .15)) / .0030, -99), x, al=.9, core=.9, down=8, up=4.5, seed=3)
-        q.ring(np.where(q.t > .3, (z - 1.425 - .06 * (back - .20)) / .0032, -99), x, al=.50, core=.25, down=8, up=5, seed=5)
+        q.ring(np.where(q.t < .5, (z - 1.560 - .10 * (back - .15)) / .0030, -99), al=.9, core=.9, down=9, up=4.0, seed=3)
+        q.ring(np.where(q.t > .3, (z - 1.425 - .06 * (back - .20)) / .0032, -99), al=.50, core=.25, down=9, up=4.0, seed=5)
         q.mix(st(.72, 1.0, q.t) * st(.55, .05, q.s), '3A3B4E', .55).put()                    # 毛先の内側の、青い照り返し
     c.save(OUT + '/T_SR_Hair_BaseColor.png')
     im = c.image()
