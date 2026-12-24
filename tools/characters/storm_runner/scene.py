@@ -12,6 +12,8 @@ SHADE = dict(M_SR_Face='E9A08C', M_SR_Skin='E9A08C', M_SR_Eyes='C9CDE4', M_SR_Ha
              M_SR_Compression='101218', M_SR_Socks='C6CAE6', M_SR_Shoes='66B40C')
 
 
+# 両面を描く材質。面が縮んで裏返る所（腕を前で組んだときのわきの前、口を閉じたときの口の角）は、片面だと裏の輪郭線が黒く見える
+BOTH_SIDES = ('M_SR_Jacket', 'M_SR_Shorts', 'M_SR_Face')
 # 明るい面と影の面の境目（光の当たり方 0〜1）。目と口は塗り分けない
 EDGE = dict(M_SR_Face=.04, M_SR_Skin=.24, M_SR_Eyes=-1.0, M_SR_Hair=.30, M_SR_Jacket=.34, M_SR_Shirt=.30, M_SR_Shorts=.32, M_SR_Socks=.30, M_SR_Shoes=.32)
 
@@ -143,7 +145,7 @@ def material(name, tex_dir=None):
         L.new(at.outputs['Color'], sc.inputs[0])
         L.new(sc.outputs['Green'], su.inputs[1])
         L.new(su.outputs[0], g.inputs['Edge'])
-    m.use_backface_culling = True                                     # ゲームと同じく、裏は描かない（裏返った面があれば、ここで見つかる）
+    m.use_backface_culling = name not in BOTH_SIDES                   # ゲームと同じく、BOTH_SIDES のほかは裏を描かない（裏返った面があれば、ここで見つかる）
     return m
 
 

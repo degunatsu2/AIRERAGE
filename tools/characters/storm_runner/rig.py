@@ -27,7 +27,7 @@ _SEG = ('Proximal', 'Intermediate', 'Distal')
 PONY_N = 5
 _PC = np.asarray(HR.pony_center(121))
 _PS = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_PC, axis=0), axis=1))]
-EYE = H.face_px(*E.EYE_C) + (0, .0550, 0)          # 目の骨: 虹彩の面の 5 cm ほど奥
+EYE = H.face_px(*E.IRIS_C) + (0, .0550, 0)          # 目の骨: 虹彩の面の 5 cm ほど奥
 SIDE_Z = (1.4350, 1.3600, 1.2900, 1.2300)        # 横髪の揺れ骨の節
 
 
@@ -469,16 +469,18 @@ GROUND = ('5_hip_bend', '6_deep_knee', '8_toe_point', 'run')          # 足が�
 
 
 # 表情の確認（シェイプキーの組み合わせ）
+# 表情。値は形（シェイプキー）の強さ。VRM の表情（vrm.py）も、この組み合わせをそのまま使う
 FACES = {
     'neutral': {},
-    'smile_closed': dict(MouthClose=1),
-    'joy': dict(EyeJoy_L=1, EyeJoy_R=1),
-    'blink': dict(Blink_L=1, Blink_R=1, MouthClose=1),
-    'wink': dict(EyeJoy_L=1, BrowUp=.4),
-    'surprise': dict(EyeWide_L=1, EyeWide_R=1, BrowUp=1, Mouth_O=1),
-    'angry': dict(BrowAngry=1, Mouth_I=1),
-    'sad': dict(BrowSad=1, MouthClose=1),
+    'smile': dict(Mouth_Smile=1),                                                  # 立ち絵の表情
     'A': dict(Mouth_A=1), 'I': dict(Mouth_I=1), 'U': dict(Mouth_U=1), 'E': dict(Mouth_E=1), 'O': dict(Mouth_O=1),
+    'happy': dict(EyeJoy_L=1, EyeJoy_R=1, Mouth_Joy=1, BrowUp=.5),
+    'angry': dict(EyeAngry=1, BrowAngry=1, Mouth_Angry=1),
+    'sad': dict(EyeSad=1, BrowSad=1, Mouth_Sad=1),
+    'relaxed': dict(EyeRelax=1, Mouth_Relax=1, BrowUp=.25),
+    'surprised': dict(EyeWide_L=1, EyeWide_R=1, IrisSmall=1, BrowUp=1, Mouth_Surprise=1),
+    'blink': dict(Blink_L=1, Blink_R=1),
+    'wink': dict(EyeJoy_L=1, BrowUp=.3, Mouth_Smile=1),
 }
 
 

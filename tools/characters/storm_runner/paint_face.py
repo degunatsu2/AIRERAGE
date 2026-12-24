@@ -74,14 +74,9 @@ def skin():
     # 眉の下の影
     for uv in both([(36.5, 212.5), (32.5, 214.6), (29.0, 217.4), (31.0, 219.0), (36.0, 217.6), (38.5, 214.6)]):
         c.put(c.blur(c.poly(uv, True), 2), 'F8AD9A', .7)
-    # 口のまわりの細い線と、下唇の光・影
-    top = [(-23.4, 315.2), (-20.5, 312.6), (-15.5, 313.0), (-8, 313.9), (0, 314.1), (8, 313.9), (15.5, 313.0), (20.5, 312.6), (23.4, 315.2)]
-    bot = [(-23.4, 315.2), (-19.5, 320.3), (-14, 324.6), (-7.5, 327.2), (0, 328.0), (7.5, 327.2), (14, 324.6), (19.5, 320.3), (23.4, 315.2)]
-    f = lambda q: fuv([(H.FACE_PX + a, b) for a, b in q])
-    c.put(c.line(f(top), [24, 15, 9, 8, 8, 8, 9, 15, 24], True, (.7, .7)), '4E1F1B')
-    c.put(c.line(f(bot), [22, 13, 7, 5.6, 5.6, 5.6, 7, 13, 22], True, (.7, .7)), '86382F')
+    # 下唇の光と影（口の線は、口の形と一緒に動く網 eyes.mouth_line）
     c.put(c.blur(c.ellipse(fuv([(635.5, 334)])[0], (.010, .0042)), 4), 'F4A894', .55)
-    c.put(c.blur(c.ellipse(fuv([(635.5, 331)])[0], (.0042, .0022)), 1.5), 'FFF1E4', .9)
+    c.put(c.blur(c.ellipse(fuv([(635.5, 331)])[0], (.0046, .0020)), 1.8), 'FFF1E4', .55)
     # 耳の中の影
     ear = lambda q: [(.905 + .030 * 1.9 * a, .10 + (1.409 - 1.38 + .056 * b) * 1.9) for a, b in q]
     rim = [(-.22, -.02), (-.21, .15), (-.10, .31), (.08, .36), (.25, .25), (.28, .05), (.19, -.12), (.07, -.26), (-.08, -.31), (-.15, -.17)]
@@ -180,13 +175,29 @@ def eyes():
     x0, y0, x1, y1 = E.ATLAS['mouth']
     f = reg('mouth')
     b = c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)])
-    c.put(b, '3B100E')
-    c.put(np.minimum(b, c.blur(c.ellipse(f(.5, .5), (.13, .08)), 20)), '7C2A2C')
+    c.put(b, '571B1D')
+    c.put(np.minimum(b, c.blur(c.ellipse(f(.5, .5), (.13, .08)), 20)), '6E2428')
     x0, y0, x1, y1 = E.ATLAS['tongue']
     f = reg('tongue')
-    c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'EE8A84')
-    c.put(c.line([f(.5, .05), f(.5, .7)], 10, False, (.3, .1)), 'D86F70', .7)
+    c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'E98480')
+    c.put(c.line([f(.5, .05), f(.5, .7)], 10, False, (.3, .1)), 'D86F70', .6)
     return c
+
+
+def cornea():
+    """角膜の絵（VRM の材質用）。色は白、見えるのは不透明度だけ: 上の細い三日月の光沢、下の淡い照り返し、ふちのうすい膜。"""
+    from PIL import Image
+    n = 256
+    y, x = (np.mgrid[0:n, 0:n] + .5) / n * 2 - 1
+    r = np.hypot(x, y)
+    s = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))
+    in_ = s(1.0, .955, r)
+    top = s(.94, .84, r) * s(.66, .82, np.hypot(x * .96, y - .10)) * s(-.05, -.55, y) * .20
+    low = s(.93, .80, r) * s(.62, .84, np.hypot(x, y + .10)) * s(.25, .70, y) * .13
+    film = .035 + .05 * s(.70, 1.0, r)
+    a = np.clip(np.maximum(np.maximum(top, low), film) * in_, 0, 1)
+    c = np.dstack([np.full((n, n), 232), np.full((n, n), 246), np.full((n, n), 255), a * 255]).round().astype(np.uint8)
+    Image.fromarray(c, 'RGBA').save(OUT + '/VRM_SR_Cornea.png')
 
 
 if __name__ == '__main__':
@@ -196,3 +207,4 @@ if __name__ == '__main__':
     s.save(OUT + '/T_SR_Face_BaseColor.png')
     shade_of(s, (.92, .70, .72), (-.02, .0, .005)).save(OUT + '/T_SR_Face_ShadeColor.png')
     eyes().save(OUT + '/T_SR_Eyes_BaseColor.png')
+    cornea()

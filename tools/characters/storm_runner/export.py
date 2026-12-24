@@ -1,15 +1,17 @@
 """STORM RUNNER の納品物を書き出す（docs/26）。
 
-blender -b -noaudio --python-exit-code 1 -P export.py -- 絵のフォルダ .blend の保存先 FBX の保存先 [参考の絵のフォルダ]
+blender -b -noaudio --python-exit-code 1 -P export.py -- 絵のフォルダ .blend の保存先 FBX の保存先 参考の絵のフォルダ VRM の保存先
 
-- StormRunner.blend: 部品・骨・表情・輪郭線・確認用のポーズ（SR_CheckPoses。10 フレームごとに 1 つ、マーカーの名前がポーズ）・カメラ。絵は中に入れる。
+- StormRunner.blend: 部品・骨・表情・VRM の設定（vrm.py。MToon の材質・表情の割り当て・揺れ・視線）・確認用のポーズ（SR_CheckPoses。10 フレームごとに 1 つ、マーカーの名前がポーズ）・カメラ。絵は中に入れる。
   00_REFERENCE（隠してある）に立ち絵と顔の絵、06_ATTACH_POINTS に左足首のストックホルダーの位置（空の目印）。
 - StormRunner.fbx: 網と骨と表情だけ（輪郭線・目印・光・カメラは入れない。輪郭線は Unity のシェーダー Airerage/CharacterToon が描く）。
+- StormRunner.vrm: VRM 1.0（VRM ビューワーでの確認用）。.blend から VRM Add-on for Blender で書き出しても同じ物になる。
   Unity での向きは正面が +Z、上が +Y で、どの物も回転 0・大きさ 1 になるように、置き方を中の値へ移してから書き出す。
 """
 import math
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -19,6 +21,7 @@ from mathutils import Matrix, Vector        # noqa: E402
 import build                                # noqa: E402
 import rig                                  # noqa: E402
 import scene as S                           # noqa: E402
+import vrm                                  # noqa: E402
 from srkit import CAM_DIST, CAM_Z, IMG_CX, IMG_CY, IMG_H, IMG_W, PX_PER_M   # noqa: E402
 
 STEP = 10                                   # ポーズの間のフレーム数
@@ -121,10 +124,27 @@ def fbx(path, arm, objs):
                              bake_anim=False, use_armature_deform_only=False, colors_type='LINEAR', use_tspace=False)
 
 
+def thumbnail(folder):
+    """VRM の見出しの絵（立ち絵と同じ笑顔）。"""
+    ks = [o.data.shape_keys for o in bpy.data.objects if o.type == 'MESH' and o.data.shape_keys]
+    for k in ks:
+        if 'Mouth_Smile' in k.key_blocks:
+            k.key_blocks['Mouth_Smile'].value = 1
+    p = os.path.join(folder, 'T_SR_Thumbnail.png')
+    cam = S.camera('CAM_Thumb', (0, -CAM_DIST, 1.41), (0, 0, 1.41), (512, 512), 1750, CAM_DIST)
+    S.render(p, cam, (512, 512), 16)
+    bpy.data.objects.remove(cam)
+    for k in ks:
+        if 'Mouth_Smile' in k.key_blocks:
+            k.key_blocks['Mouth_Smile'].value = 0
+    return p
+
+
 def main():
     a = sys.argv[sys.argv.index('--') + 1:]
-    tex, blend, out = (os.path.abspath(p) for p in a[:3])
+    tex, blend, out, ref, vrm_out = (os.path.abspath(p) for p in a[:5])
     S.reset()
+    vrm.enable()
     P = build.all_parts()
     rig.apply(P)
     cols, objs = {}, []
@@ -136,30 +156,40 @@ def main():
     S.setup((1200, 1800), 16)
     arm = S.armature(cols['05_RIG'], objs)
     cameras(cols['07_LIGHTS_CAMERAS'])
-    if len(a) > 3:
-        reference(cols['00_REFERENCE'], os.path.abspath(a[3]))
+    reference(cols['00_REFERENCE'], ref)
     socket(cols['06_ATTACH_POINTS'], arm, P['SR_Socks'])
     check_poses(arm, P)
-    for im in bpy.data.images:
-        if im.filepath and not im.packed_file:
-            im.pack()
     s = bpy.context.scene
     s.name = 'STORM_RUNNER'
-    bpy.context.view_layer.objects.active = arm
-    os.makedirs(os.path.dirname(blend), exist_ok=True)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
+    names = [o.name for o in objs]
+    for p in (blend, out, vrm_out):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0                 # 前の版（.blend1）を残さない
-    bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
-    # ここから先は FBX のためだけの変更（.blend には残さない）
-    arm.animation_data_clear()
-    S.pose(arm, P, '1_A')
-    for pb in arm.pose.bones:
-        for c in list(pb.constraints):
-            pb.constraints.remove(c)
-        pb.matrix_basis.identity()
-    upright(arm, objs)
-    fbx(out, arm, objs)
-    for f in (blend, out):
+    with tempfile.TemporaryDirectory() as tmp:
+        thumb = thumbnail(tmp)
+        bpy.context.scene.camera = bpy.data.objects['CAM_Quarter']
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(tmp, 'work.blend'))
+        # FBX のためだけの変更（.blend には残さない）
+        arm.animation_data_clear()
+        S.pose(arm, P, '1_A')
+        for pb in arm.pose.bones:
+            for c in list(pb.constraints):
+                pb.constraints.remove(c)
+            pb.matrix_basis.identity()
+        upright(arm, objs)
+        fbx(out, arm, objs)
+        # VRM の設定を入れて .blend を保存し、VRM を書き出す
+        bpy.ops.wm.open_mainfile(filepath=os.path.join(tmp, 'work.blend'))
+        arm, objs = bpy.data.objects['SR_Armature'], [bpy.data.objects[n] for n in names]
+        vrm.setup(arm, objs, tex, thumb)
+        for im in bpy.data.images:
+            if im.filepath and not im.packed_file:
+                im.pack()
+        bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=False, do_recursive=True)
+        bpy.context.view_layer.objects.active = arm
+        bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
+        vrm.export(vrm_out, arm)
+    for f in (blend, out, vrm_out):
         print('EXPORT', os.path.basename(f), os.path.getsize(f) // 1024, 'KB')
 
 

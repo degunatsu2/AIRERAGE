@@ -33,6 +33,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Cull: 0
     - _Edge: 0.32
     - _LightInfluence: 0.35
     - _OutlinePixels: 0.7

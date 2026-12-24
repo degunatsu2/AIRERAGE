@@ -28,10 +28,13 @@ def head_parts():
             q.join(d if side > 0 else d.mirrored())
             for k in ('Blink', 'EyeJoy'):                              # 閉じたまぶたから透けないように、少し奥へ
                 q.keys[k + tag] = np.asarray(q.v) + (0, .014, 0)
+            if d is not s:                                             # 驚いたときの小さなひとみ
+                q.keys['IrisSmall'] = E.shrink(np.asarray(d.v), .74) * (1 if side > 0 else np.array([-1, 1, 1]))
             ey.join(q)
     # まつげと眉は表情で動く
     shapes = {'Blink': (H.CLOSE_TOP, H.CLOSE_TOP, 1.0), 'EyeJoy': (H.JOY, H.JOY, .45), 'EyeWide': (H.WIDE_TOP, H.EYE_BOT, 0.0)}
-    BR = {'BrowUp': (-5.0, 0, 1.0), 'BrowSad': (0.5, 4.0, 0), 'BrowAngry': (2.0, -4.0, 0)}
+    lids = {'EyeAngry': (H.ANGRY_TOP, H.ANGRY_BOT, .12), 'EyeSad': (H.SAD_TOP, H.SAD_BOT, .12), 'EyeRelax': (H.RELAX_TOP, H.RELAX_BOT, .15)}
+    BR = {'BrowUp': (-5.0, 0, 1.0), 'BrowSad': (.5, 9.0, -.8), 'BrowAngry': (4.0, -8.5, -2.4)}
 
     def lash(top, bot, drop):
         m = Mesh('lash')
@@ -42,6 +45,7 @@ def head_parts():
         m.join(E.lash_lower(bot, 1 - .9 * min(drop * 2.5, 1)))                    # 閉じた目では、目尻の茶色を細く
         return m
     base = lash(H.EYE_TOP, H.EYE_BOT, 0)
+    shapes.update(lids)
     lk = {k: np.asarray(lash(*v).v) for k, v in shapes.items()}
     br = E.brow()
     bk = {k: np.asarray(E.brow(*v).v) for k, v in BR.items()}
@@ -55,20 +59,33 @@ def head_parts():
             m = Mesh('x')
             m.join(src)
             for k, p in ks.items():
-                m.keys[k + (tag if src is base else '')] = p
+                m.keys[k + (tag if src is base and k not in lids else '')] = p
             if side < 0:
                 q = m.mirrored()
                 q.keys = {k: np.asarray(p) * [-1, 1, 1] for k, p in m.keys.items()}
                 m = q
             ey.join(m)
     ey.join(E.nose_mark())
-    # 歯と舌: 口を縦に開けたときは、上の歯が少しだけ見え、下は舌になる
+    # 口のふちの線（基準は閉じた口）
+    ln = E.mouth_line('Closed')
+    for k in H.MOUTHS:
+        if k != 'Closed':
+            ln.keys['Mouth_' + k] = np.asarray(E.mouth_line(k).v)
+    q = ln.mirrored()
+    q.keys = {k: np.asarray(p) * [-1, 1, 1] for k, p in ln.keys.items()}
+    ey.join(ln)
+    ey.join(q)
+    # 歯と舌。形ごとに (口の開きのうち上の歯の見える割合, 舌の山の頂の割合, 舌の幅の半分)。ない形（い・笑顔など）は、上下の歯をかみ合わせたまま
     te = Mesh('SR_Teeth')
     up, lo, tg = E.teeth(), E.teeth(True), E.tongue()
-    for key, (top, bot), show in (('Mouth_A', H.MOUTH_A, .30), ('Mouth_O', H.MOUTH_O, .16), ('Mouth_U', H.MOUTH_U, .10), ('Mouth_E', H.MOUTH_E, .62)):
+    for key, show, tip, wide in (('A', .22, .44, .0112), ('E', .30, .50, .0112), ('O', .13, .40, .0074), ('U', .0, .34, .0046),
+                                 ('Joy', .25, .46, .0118), ('Sad', .0, .30, .0070), ('Surprise', .15, .36, .0084)):
+        top, bot = H.MOUTHS[key][:2]
         zt, zb = H.face_px(0.0, top[0][1])[2], H.face_px(0.0, bot[0][1])[2]
-        for m, dz in ((up, zt - show * (zt - zb) - 1.3580), (lo, zb - .0010 - 1.3594), (tg, zb + .30 * (zt - zb) - 1.3532)):
-            m.keys[key] = np.asarray(m.v) + (0, .0110 if m is lo else 0, dz)
+        k = 'Mouth_' + key
+        up.keys[k] = np.asarray(up.v) + (0, 0, zt - show * (zt - zb) - E.TEETH_UP)
+        lo.keys[k] = np.asarray(lo.v) + (0, .0110, zb - .0050 - E.TEETH_LOW)
+        tg.keys[k] = E.tongue_shape(zb + tip * (zt - zb), wide, tip * (zt - zb) + .0040)
     for m in (up, lo, tg):
         te.join(m)
     return dict(SR_Body=body, SR_Eyes=ey, SR_Teeth=te)
@@ -142,6 +159,14 @@ def main():
     a.light = L
     S.key_dir(L, 16, 38)
     S.setup((640, 640), a.samples)
+    import rig
+    def face(n):
+        for o in objs:
+            for k in (o.data.shape_keys.key_blocks if o.data.shape_keys else []):
+                if k.name != 'Basis':
+                    k.value = rig.FACES[n].get(k.name, 0)
+    if not a.key:
+        face('smile')                                                 # 立ち絵と比べられるように、ふだんは立ち絵の笑顔で撮る
     if a.rig or a.poses is not None:
         arm = S.armature(cols['05_RIG'], objs)
         arm.hide_render = True
@@ -151,13 +176,9 @@ def main():
         S.pose(arm, P, '1_A')
     if a.poses is None and not a.faces:
         shots(S, a)
-    if a.faces:
-        import rig
-        for n in (list(rig.FACES) if a.faces == ['all'] else a.faces):
-            for o in objs:
-                for k in (o.data.shape_keys.key_blocks if o.data.shape_keys else []):
-                    k.value = rig.FACES[n].get(k.name, 0) if k.name != 'Basis' else 0
-            shots(S, a, 'face_' + n + '_')
+    for n in (list(rig.FACES) if a.faces == ['all'] else a.faces):
+        face(n)
+        shots(S, a, 'face_' + n + '_')
     if a.save:
         bpy_save(a.save)
 

@@ -1,6 +1,8 @@
 # STORM RUNNER の 3D モデル（tools/characters/storm_runner）
 
 形・絵・骨・表情を、スクリプトだけで作る道具。設計と仮に決めたことは `docs/26`。Blender は **4.5 LTS**、Python は numpy・OpenCV・Pillow。
+書き出し（`export.py`）には、Blender の追加の道具 **VRM Add-on for Blender**（saturday06、4.10.7 で確認。<https://github.com/saturday06/VRM-Addon-for-Blender>）も要る。
+画面のない所では、アドオンのフォルダ `io_scene_vrm` を `<フォルダ>/addons/` に置き、`BLENDER_USER_SCRIPTS=<フォルダ>` を付けて動かす。
 座標は x = 本人の左、y = 後ろ、z = 上（メートル）。立ち絵（1280 × 1920）の画素と座標は、`srkit.py` の透視カメラで結び付けている。
 
 | ファイル | 役割 |
@@ -13,7 +15,8 @@
 | `paint_face.py`・`paint_hair.py`・`paint_clothes.py` | 絵を描く（`textures/` へ。Git には入れない） |
 | `scene.py` | Blender の材質・輪郭線・光・カメラ |
 | `build.py` | 組み立てて撮る（試すときに使う） |
-| `export.py` | `.blend` と FBX を書き出す |
+| `export.py` | FBX・`.blend`・VRM を書き出す |
+| `vrm.py` | VRM の設定（MToon の材質・表情の割り当て・視線・揺れ・すその連動・使い方の決まり）と、書き出した VRM の検査 |
 | `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
 | `read_ref.py` → `tones.npz` | 立ち絵と動画から、影の段の領域だけを読む（1 回だけ使った） |
 | `ear_cc0.npz` | 耳の元の網（Blender Studio「Human Base Meshes」、CC0） |
@@ -24,7 +27,7 @@
 ```bash
 cd tools/characters/storm_runner; A=../../../Art/StormRunner; U=../../../Assets/_Project/Models/Characters/StormRunner
 python3 paint_clothes.py textures; python3 paint_face.py textures; python3 paint_hair.py textures       # 合わせて数分
-blender -b -noaudio --python-exit-code 1 -P export.py -- textures $A/StormRunner.blend $U/StormRunner.fbx $A/reference
+blender -b -noaudio --python-exit-code 1 -P export.py -- textures $A/StormRunner.blend $U/StormRunner.fbx $A/reference $A/StormRunner.vrm
 cp textures/T_SR_*.png $U/Textures/
 ```
 
@@ -45,11 +48,15 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
 
 ## 直すときの手がかり
 
-- **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。表情は `CLOSE_TOP`・`JOY` など。
-- **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
+- **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。
+- **表情**: 口の形は `head.py` の `MOUTHS`（上の線・下の線・あごの下がり・前への突き出し・ほおの持ち上がり・線の太さ）、まぶたは `CLOSE_TOP`・`JOY`・`ANGRY_TOP` など、眉と歯と舌は
+  `build.py`。組み合わせは `rig.py` の `FACES`、VRM の名前への割り当ては `vrm.py` の `EXPRESSIONS`。
+- **揺れ・当たり**: `vrm.py` の `PONY`・`SIDE`・`COLLIDERS`。
+- **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。くぼみの深さは `DISH`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
 - **靴**: 帯と当て布の線は、立ち絵の画素（`shoes.py` の表）と、横の絵の座標（`paint_clothes.py` の `SV`）で決めている。靴下は `keep_inside` で革の内側に収める。
 - **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
 - **影の出る境目**: `scene.py` の `EDGE`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。
-- **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。
+- **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。部品の中での強弱は、頂点の色の R（`attrs['outline']`）。
+- **両面で描く材質**: `scene.py` の `BOTH_SIDES`。Unity の `_Cull` も合わせる。
 - **すその動き**: `rig.py` の `HEM` と `StormRunnerModelBuilder` の `HemFrom`・`HemTo` を同じ値にする。
 - 面の裏表を間違えると、黒い板（輪郭線の内側）に見える。

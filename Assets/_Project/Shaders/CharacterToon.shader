@@ -3,6 +3,7 @@
 // - _Edge: 明るい面と影の面の境目（光の当たり方 0〜1）。材質ごとに違う。−1 なら影を付けない（目と口）。
 // - 頂点の色: R = 輪郭線の太さ（0 で線なし）、G = 影を出しにくくする度合い（まぶた・鼻の下の細かな凹凸で、顔に影の染みが出ないように）。
 // 輪郭線は、面を法線の向きへ押し出して裏だけを描く。太さは実寸（_OutlineWidth m）で、遠くでは画面の _OutlinePixels より細くしない。
+// - _Cull: 0 なら両面を描く（縮んで裏返る面のある上着・ショーツ・顔）。裏の面は、向きを反対にして塗る。
 // 光は主の光だけ。色は絵のままを基本に、ステージの光の色と明るさを _LightInfluence の割合だけ混ぜる。
 Shader "Airerage/CharacterToon"
 {
@@ -17,6 +18,7 @@ Shader "Airerage/CharacterToon"
         _OutlineColor ("Outline color", Color) = (0.102, 0.082, 0.094, 1)
         _OutlineWidth ("Outline width (m)", Float) = 0.0013
         _OutlinePixels ("Outline minimum (pixels)", Float) = 0.7
+        [Enum(Both, 0, Front, 2)] _Cull ("Sides", Float) = 2
     }
 
     SubShader
@@ -34,6 +36,7 @@ Shader "Airerage/CharacterToon"
             half _Soft;
             half _ReceiveShadow;
             half _LightInfluence;
+            half _Cull;
         CBUFFER_END
         ENDHLSL
 
@@ -41,6 +44,7 @@ Shader "Airerage/CharacterToon"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma target 3.5
@@ -86,11 +90,11 @@ Shader "Airerage/CharacterToon"
                 return output;
             }
 
-            half4 Frag(Varyings input) : SV_Target
+            half4 Frag(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 half3 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
                 half3 shade = SAMPLE_TEXTURE2D(_ShadeMap, sampler_BaseMap, input.uv).rgb;
-                float3 n = normalize(input.normalWS);
+                float3 n = normalize(input.normalWS) * IS_FRONT_VFACE(face, 1.0, -1.0);
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS), input.positionWS, half4(1, 1, 1, 1));
 
                 half facing = saturate(dot(n, light.direction));

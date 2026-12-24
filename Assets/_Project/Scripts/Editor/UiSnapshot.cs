@@ -956,7 +956,19 @@ namespace Airerage.Editor
                 {
                     var made = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                     made.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, 180f, 0f));
+                    Express(made, "Mouth_Smile"); // 立ち絵の表情
                     return made;
+                }
+                // 一度描いた皮は同じフレームの中では作り直されないので、表情を変えるときはモデルを新しく置く。
+                static void Express(GameObject target, params string[] shapes)
+                {
+                    foreach (SkinnedMeshRenderer part in target.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    {
+                        for (int i = 0; i < part.sharedMesh.blendShapeCount; i++)
+                        {
+                            part.SetBlendShapeWeight(i, System.Array.IndexOf(shapes, part.sharedMesh.GetBlendShapeName(i)) >= 0 ? 100f : 0f);
+                        }
+                    }
                 }
                 WithCamera(camera =>
                 {
@@ -979,20 +991,17 @@ namespace Airerage.Editor
                     Shot("Face", Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
                     Shot("FaceQuarter", quarter, 1.42f, 1.1f, new Vector2Int(900, 900));
                     Shot("FaceSide", Vector3.right, 1.42f, 1.1f, new Vector2Int(900, 900));
-                    // 一度描いた皮は同じフレームの中では作り直されないので、表情は新しく置いて付ける。
-                    Object.DestroyImmediate(model);
-                    model = Place();
-                    foreach (SkinnedMeshRenderer part in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    foreach ((string name, string[] shapes) in new[]
                     {
-                        for (int i = 0; i < part.sharedMesh.blendShapeCount; i++)
-                        {
-                            if (part.sharedMesh.GetBlendShapeName(i).EndsWith("EyeJoy_L") || part.sharedMesh.GetBlendShapeName(i).EndsWith("EyeJoy_R"))
-                            {
-                                part.SetBlendShapeWeight(i, 100f);
-                            }
-                        }
+                        ("Joy", new[] { "EyeJoy_L", "EyeJoy_R", "Mouth_Joy" }), ("Angry", new[] { "EyeAngry", "BrowAngry", "Mouth_Angry" }),
+                        ("Sad", new[] { "EyeSad", "BrowSad", "Mouth_Sad" }), ("Talk", new[] { "Mouth_A" }),
+                    })
+                    {
+                        Object.DestroyImmediate(model);
+                        model = Place();
+                        Express(model, shapes);
+                        Shot(name, Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
                     }
-                    Shot("Joy", Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
                     camera.fieldOfView = 50f;
                     Shot("Match", Vector3.back, 0.84f, 22f, new Vector2Int(1600, 900));
                     camera.fieldOfView = 26f;

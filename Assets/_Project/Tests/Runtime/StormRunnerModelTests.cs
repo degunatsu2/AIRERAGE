@@ -93,9 +93,26 @@ namespace Airerage.Runtime.Tests
             }
             Assert.That(shapes, Is.SupersetOf(new[]
             {
-                "Blink_L", "Blink_R", "EyeJoy_L", "EyeJoy_R", "EyeWide_L", "EyeWide_R", "BrowUp", "BrowAngry", "BrowSad", "MouthClose", "Mouth_A", "Mouth_I",
-                "Mouth_U", "Mouth_E", "Mouth_O",
+                "Blink_L", "Blink_R", "EyeJoy_L", "EyeJoy_R", "EyeWide_L", "EyeWide_R", "EyeAngry", "EyeSad", "EyeRelax", "BrowUp", "BrowAngry", "BrowSad",
+                "IrisSmall", "Mouth_Smile", "Mouth_A", "Mouth_I", "Mouth_U", "Mouth_E", "Mouth_O", "Mouth_Joy", "Mouth_Angry", "Mouth_Sad", "Mouth_Relax",
+                "Mouth_Surprise",
             }));
+        }
+
+        [Test]
+        public void Mouth_OpensWithTeethAndTongueOnlyWhenItSpeaks()
+        {
+            // 歯と舌は、口を開く形と一緒に出てくる。閉じているときに出ていると、唇から歯が突き抜ける。
+            SkinnedMeshRenderer teeth = _model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "SR_Teeth");
+            SkinnedMeshRenderer body = _model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "SR_Body");
+            foreach (string vowel in new[] { "Mouth_A", "Mouth_E", "Mouth_O", "Mouth_U" })
+            {
+                Assert.That(teeth.sharedMesh.GetBlendShapeIndex(vowel), Is.GreaterThanOrEqualTo(0), "歯と舌: " + vowel);
+                int shape = body.sharedMesh.GetBlendShapeIndex(vowel);
+                var moved = new Vector3[body.sharedMesh.vertexCount];
+                body.sharedMesh.GetBlendShapeFrameVertices(shape, 0, moved, null, null);
+                Assert.That(moved.Max(v => v.magnitude), Is.GreaterThan(0.004f), "唇が動く: " + vowel);
+            }
         }
 
         [Test]

@@ -165,6 +165,7 @@ namespace Airerage.Editor.Characters
                 material.SetTexture("_ShadeMap", name == "Eyes" ? lit : Texture(name, "ShadeColor"));
                 material.SetFloat("_Edge", edge);
                 material.SetFloat("_OutlineWidth", line);
+                material.SetFloat("_Cull", name == "Jacket" || name == "Shorts" || name == "Face" ? 0f : 2f); // 両面を描く材質（scene.py の BOTH_SIDES と同じ）
                 EditorUtility.SetDirty(material);
                 made[material.name] = material;
             }

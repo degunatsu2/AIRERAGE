@@ -441,6 +441,11 @@ def shirt():
         q[:, 2] = e[:, 2] + (nb[:, 2] - e[:, 2]) * (t ** .92)
         q += unit(q * [1, 1, 0]) * (.0060 * np.sin(np.pi * t))
         rows.append(q)
+    # 上着に隠れる脇の側は奥へ下げる（腕を前へ回したときに、上着の胸から白く突き抜けないように）
+    for i, q in enumerate(rows):
+        s = smoothstep(.056, .105, np.abs(q[:, 0])) * (1 - smoothstep(1.215, 1.265, q[:, 2]))
+        q[:, 0] *= 1 - .16 * s
+        q[:, 1] += np.where(q[:, 1] < .01, .030, -.006) * s
     k = len(rows)
     # 襟（紺のリブ）
     c0 = np.array([0, .002, 1.24])
@@ -465,4 +470,10 @@ def jacket_parts():
     j = jacket()
     z = zipper(j)
     j.join(z)
+    # わきの前は、腕を前で組むと縮んで重なる。裏返った面でも法線は手前を向くので、
+    # 線の殻が布より手前に出て黒い染みになる。ここだけ線をなくす（太さ 0 の殻は布の後ろに回る）
+    v = np.asarray(j.v)
+    x = np.abs(v[:, 0])
+    c = smoothstep(.090, .106, x) * (1 - smoothstep(.160, .178, x)) * smoothstep(1.066, 1.090, v[:, 2]) * (1 - smoothstep(1.214, 1.236, v[:, 2])) * smoothstep(.016, .030, -v[:, 1])
+    j.attrs['outline'] = j.attrs.get('outline', np.ones(len(v))) * (1 - c)
     return dict(SR_Jacket=j, SR_Shirt=shirt())

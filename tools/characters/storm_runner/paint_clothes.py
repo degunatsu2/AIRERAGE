@@ -559,8 +559,7 @@ def skin(out, size):
     (a0, a1), (l0, l1) = HM.ISLE_W, HM.ISLE_H
     a = a0 + (u - np.where(u > .752, .755, .505)) / .235 * (a1 - a0)
     l = l0 + (v - .02) / .46 * (l1 - l0)
-    s.put(palm * 1.0, 'FFD0B6', 'E9A08E', alpha=.6)
-    ln = lambda pts, w: np.clip(1.4 - np.min([seg(a, l, p, q) for p, q in zip(pts[:-1], pts[1:])], 0) / w, 0, 1)
+    s.put(palm * 1.0, 'FFD0B6', 'E9A08E', alpha=.6)                          # 手のひらのしわは描かない（指を開いたときに不自然に見える）
     for k, j in HM._J.items():
         c = (46.0, 8.0) if k == 'Thumb' else (j[0][1] * 1.24, j[0][0])
         q = np.array(j, float)
@@ -569,10 +568,6 @@ def skin(out, size):
         s.put(near * smoothstep(at_[3] - 20, at_[3] - 2, l), 'FBBBA2', 'E5968A', alpha=.55)          # 指先の赤み
         for i in (1, 2):
             s.put(back * np.exp(-((l - at_[i]) / 4.5) ** 2 - ((a - c[0]) / 5.5) ** 2), 'FCC4AC', 'E99A86', alpha=.55)     # 関節の赤み
-            s.put(palm * ln([(c[0] - 4.2, at_[i]), (c[0] + 4.2, at_[i])], .32), 'E3A08C', 'BF7468', alpha=.5)              # 関節のしわ
-    # 手のひらのしわ
-    for pts in ([(23, 45), (15, 40), (7, 30), (2.5, 18), (1, 6)], [(-23, 38), (-12, 41), (0, 43), (9, 48), (13, 55)], [(22, 45), (10, 38), (-4, 32), (-15, 25)]):
-        s.put(palm * ln(spline(np.array(pts, float), 24), .38), 'D9917F', 'B96F64', alpha=.6)
     # つめ（甲の島の空いた角に 1 枚。5 本の指で使い回す）
     x0, x1, y0, y1 = HM.NAIL_BOX
     na, nl = (a - (x0 + x1) / 2) / ((x1 - x0) / 2), (l - y0) / (y1 - y0)
