@@ -46,8 +46,8 @@ def _flat(h, py):
 def eye_plane(h, py):
     """白目の面。まぶたのふちのすぐ後ろから始まり、虹彩の後ろだけ浅くくぼむ。輪郭の外では、顔の奥へ離れていく。"""
     p = H.face_px(h, py)
-    y0 = H.front_y(p[..., 0], p[..., 2]) + H._detail0(p[..., 0], p[..., 2])
-    _, off, d, r = H.socket(p[..., 0], p[..., 2], y0)
+    y0 = H.skin_y(p[..., 0], p[..., 2])
+    _, off, d, r, _ = H.socket(p[..., 0], p[..., 2], y0)
     y = np.where(d > 0, np.maximum(y0 + off, p[..., 1]), y0 + off) + .0002 + .0005 * np.maximum(d, 0)
     p[..., 1] = y + (1 - smoothstep(1.0, 1.22, r)) * (BEHIND + (DISH + .0003) * np.maximum(1 - r ** 2, 0))
     return p
@@ -446,7 +446,7 @@ def spikes_low(lid_bot, k=1.0):
 def nose_mark():
     """鼻の下の短い線（立ち絵の鼻の印）。面に描くと鼻の下側の面で伸びるので、小さな帯にする。"""
     py = np.array([290.2, 291.2, 292.4, 293.6, 294.6]) + H.NOSE_DY
-    w = np.array([.25, .55, .6, .5, .2])
+    w = np.array([.22, .48, .52, .44, .18])
     return strip_pts(np.stack([w, py], 1), np.stack([-w, py], 1), 'lash_low', .0004, .0004, .78, .9)
 
 
@@ -465,13 +465,13 @@ def brow(dy=0.0, tilt=0.0, arch=0.0):
 
 # ---------- 口 ----------
 
-MOUTH_Y = -.0912                                # 前歯の表の奥行き（唇のすぐ奥）
+MOUTH_Y = -.0965                                # 前歯の表の奥行き（唇のすぐ奥）
 TEETH_UP, TEETH_LOW = 1.3580 + H.MOUTH_DZ, 1.3594 + H.MOUTH_DZ            # かみ合わせたときの、上の歯の下のふちと、下の歯の上のふちの高さ
 
 
 def mouth_line(name):
     """口のふちの線。唇の面に載せた細い帯で、口の形と一緒に動く（顔の絵に描くと、口を小さくしたときに線の切れ端が残る）。"""
-    top, bot, _, pout, _, (w0, w1, w2) = H.MOUTHS[name]
+    top, bot, drop, pout, _, (w0, w1, w2) = H.MOUTHS[name]
     n = 15
     c = np.vstack([spline(top, n), spline(bot, n)[::-1][1:]])               # 上の真ん中 → 口角 → 下の真ん中
     t = np.gradient(c, axis=0)
@@ -481,11 +481,12 @@ def mouth_line(name):
     k = np.abs(np.linspace(-1, 1, len(c)))[:, None]                          # 1 = 真ん中、0 = 口角
     w = w1 + (np.where(np.arange(len(c))[:, None] < n, w0, w2) - w1) * smoothstep(0, .55, k)
     rows = []
-    for o, lift in ((1.0, .0013), (.4, .0017), (-.35, .0011)):       # 唇の面は平らな板のつなぎなので、その分だけ浮かせる
+    side = np.where(np.arange(len(c)) < n, 1.0, -1.0) * np.minimum(k[:, 0] * 4, 1)       # 上唇の側が正、下唇の側が負
+    for o, lift in ((1.0, .0005), (.4, .0005), (-.35, .0002)):      # 唇の面は平らな板のつなぎなので、その分だけ浮かせる（浮かせすぎると、真横から見た口の線がくさび形に太る）
         q = c + nrm * w * o
         q[:, 0] = np.maximum(q[:, 0], 0)
         p = H.face_px(q[:, 0], q[:, 1])
-        p[:, 1] -= lift + pout
+        p[:, 1] = H.jaw_skin(p[:, 0], p[:, 2], drop) + H.lips(p[:, 0], side * np.maximum(o, 0) * w[:, 0] * .00088) - lift - pout
         p[[0, -1], 0] = 0
         rows.append(p)
     m = Mesh('line', 'M_SR_Eyes')
@@ -500,35 +501,44 @@ def teeth(lower=False, open_=0.0):
     n = 17
     h = np.linspace(-26, 26, n)
     q = H.face_px(np.abs(h), np.full(n, 319.0 + H.MOUTH_DY))
-    x, y = q[:, 0] * np.sign(h), q[:, 1] + .0032 + .0040 * smoothstep(18, 27, np.abs(h)) + (.0005 if lower else 0)
+    x, y = q[:, 0] * np.sign(h), q[:, 1] + .0032 + .0018 * smoothstep(18, 27, np.abs(h)) + (.0005 if lower else 0)
     t = h / 26 * np.pi / 2
     zt, zb = (1.3745 + H.MOUTH_DZ, TEETH_UP) if not lower else (TEETH_LOW, 1.3496 + H.MOUTH_DZ)
     zb = zb + .0016 * np.abs(np.sin(t)) ** 2
     zt = np.full(n, zt)
     rows, vs = [], []
     for w, dy, v in ((0, .0035, 0), (.04, 0, .06), (.35, -.0004, .35), (.7, -.0003, .7), (.96, .0004, .95), (1, .0030, 1)):
-        rows.append(np.stack([x * (1 - dy * 4), y + dy + (.0030 * w if lower else 0), zt + (zb - zt) * w], 1))
+        z = zt + (zb - zt) * w
+        # あごの面は口から下で奥へ引くので、下の歯は、その高さの肌より必ず奥に置く
+        rows.append(np.stack([x * (1 - dy * 4), np.maximum(y + (.0030 * w if lower else 0), H.skin_y(np.abs(x), z) + .0032) + dy, z], 1))
         vs.append(v)
     uv = np.stack([at_uv('teeth', np.linspace(0, 1, n), np.full(n, (.0 if not lower else .52) + .46 * v)) for v in vs])
     m.grid(np.array(rows), uv)
     return m
 
 
-def tongue_shape(z, wide=.0118, low=.010, arch=0.0):
-    """舌の形。正面から見ると、口の下の側に盛り上がった山に見える。z = 山の頂の高さ、low = 頂から舌の先までの下がり。"""
+def behind(p, drop, gap):
+    """口の中の物を、あごを drop だけ下げたときの肌より gap 以上奥へ押し込む（あごの面は口から下で奥へ引くので、そのままだと肌を突き抜ける）。"""
+    p = np.array(p, float)
+    p[..., 1] = np.maximum(p[..., 1], H.jaw_skin(np.abs(p[..., 0]), p[..., 2], drop) + gap)
+    return p
+
+
+def tongue_shape(z, wide=.0118, low=.010, arch=0.0, drop=0.0):
+    """舌の形。正面から見ると、口の下の側に盛り上がった山に見える。z = 山の頂の高さ、low = 頂から舌の先までの下がり、drop = あごの下がり。"""
     r, c = 9, 17
     u, w = np.meshgrid(np.linspace(-1, 1, c), np.linspace(0, 1, r))
     x = u * wide * (1 - .30 * w ** 3)
     y = MOUTH_Y + .024 - .0205 * w
     zz = z + arch * np.sin(np.pi * w) - low * (w ** 2.4 + .75 * np.abs(u) ** 2.6 * (1 - .5 * w))
-    return np.stack([x, y, zz], -1)[::-1].reshape(-1, 3)
+    return behind(np.stack([x, y, zz], -1)[::-1].reshape(-1, 3), drop, .0050)
 
 
 def tongue():
     m = Mesh('tongue', 'M_SR_Eyes')
     r, c = 9, 17
     u, w = np.meshgrid(np.linspace(-1, 1, c), np.linspace(0, 1, r))
-    m.grid(tongue_shape(1.3500 + H.MOUTH_DZ).reshape(r, c, 3), at_uv('tongue', (u + 1) / 2, w)[::-1], flip=True)
+    m.grid((tongue_shape(1.3500 + H.MOUTH_DZ) + (0, .012, 0)).reshape(r, c, 3), at_uv('tongue', (u + 1) / 2, w)[::-1], flip=True)
     return m
 
 

@@ -114,7 +114,7 @@ def clear_face(G, gap=.0075):
     """顔の面より奥に入る所を、面から gap だけ手前へ出す（流れに沿ってならし、折れ目を作らない）。"""
     x, y, z = G[..., 0], G[..., 1], G[..., 2]
     near = (1 - smoothstep(.070, .080, np.abs(x))) * smoothstep(1.330, 1.345, z) * (y < -.030)
-    push = np.maximum(y - (H.front_y(np.clip(x, -.078, .078), z) - gap), 0) * near
+    push = np.maximum(y - (H.skin_y(np.clip(x, -.078, .078), z) - gap), 0) * near
     for _ in range(6):
         push = np.maximum(push, np.vstack([push[:1], (push[:-2] + 2 * push[1:-1] + push[2:]) / 4, push[-1:]]))
     G = G.copy()

@@ -39,23 +39,25 @@ def _chain(base, spread, lengths, bends):
     return [tuple(p) for p in q]
 
 
-# 関節の位置 (t, r, n): 付け根・第二関節・第一関節・指先。指はほとんどまっすぐで、扇の形に少し開く。親指は手のひらの面に沿って斜め前へ。
-# 親指の付け根（中手骨の根元）は手首のすぐ先・親指の側のふちに置き、46 度に開く。開いてよい VRM の見本 7 体がどれも同じ作りで、動きもその前提で作られている。
-# 前は 8 mm 先の内側にあり、V サインで親指をたたむと、付け根のふくらみごと手のひらの内側へ動いて、えぐれて見えた（2026-12-24 の指摘）
+# 関節の位置 (t, r, n): 付け根・第二関節・第一関節・指先。指はほとんどまっすぐで、扇の形に少し開く。
+# 寸法は近年の 3D モデル 3 体（ビューワーで甲の真上と正面から見た比率）の真ん中あたり。手首から中指の先までを 100 とすると、
+# 親指の関節（中手骨の先）は 30、水かきの底は 35、親指の先は 55、指の股は 51。親指は手のひらの面から手のひらの側へ 8（関節）〜 15（先）下がる。手のひらの幅は 33。
+# 前は親指が手首のすぐ先から 46 度に開き（水かき 30・先 48）、手のひらと同じ面の上にあったので、付け根が低く見え、曲げると母指球の皮膚が大きく引きずられてゆがんだ（2026-12-24 の指摘）
 _J = dict(
-    Thumb=[(3.0, 14.5, -5.5), (29.0, 41.4, -7.7), (46.8, 57.4, -9.0), (62.9, 70.9, -10.1)],
-    Index=_chain((54, 19.6, 9.4), 8.0, (31.0, 22.0, 20.5), (2, 4, 7)),
-    Middle=_chain((57, 6.4, 10.6), 2.5, (34.0, 23.5, 21.0), (2, 5, 8)),
-    Ring=_chain((53, -6.9, 8.8), -2.5, (31.0, 22.0, 19.5), (2, 5, 8)),
-    Little=_chain((47, -19.2, 5.0), -8.0, (24.0, 16.8, 16.5), (2, 5, 8)))
+    Thumb=[(9.5, 12.0, -5.0), (39.0, 32.5, -10.5), (57.6, 42.6, -15.0), (73.6, 50.6, -18.8)],
+    Index=_chain((54, 17.7, 8.8), 5.0, (31.0, 22.0, 20.5), (2, 4, 7)),
+    Middle=_chain((57, 5.9, 10.2), 1.5, (34.0, 23.5, 21.0), (2, 5, 8)),
+    Ring=_chain((54, -6.1, 8.6), -2.0, (32.0, 22.8, 20.4), (2, 5, 8)),
+    Little=_chain((48.5, -17.2, 5.2), -5.5, (27.0, 18.8, 18.0), (2, 5, 8)))
 NAMES = ('Index', 'Middle', 'Ring', 'Little')
 JOINTS = {k: to_model(loc(v)) for k, v in _J.items()}
 # 太さ（半径）: 節の番号と割合 u ごと。0 = 付け根、1 = 第二関節、2 = 第一関節、3 = 指先
-_RAD = np.array([(0, 7.8), (.45, 6.9), (.78, 6.35), (1.0, 6.45), (1.3, 5.95), (1.7, 5.55), (2.0, 5.55), (2.35, 5.05), (2.6, 4.45), (2.80, 3.55), (2.93, 2.35), (3.0, 1.4)])
-_RAD_T = np.array([(0, 10.6), (.6, 8.9), (1.0, 7.5), (1.4, 6.7), (1.8, 6.4), (2.0, 6.5), (2.35, 6.2), (2.6, 5.6), (2.80, 4.6), (2.93, 3.2), (3.0, 2.0)])
+_RAD = np.array([(0, 7.3), (.45, 6.6), (.78, 6.25), (1.0, 6.3), (1.3, 5.8), (1.7, 5.4), (2.0, 5.4), (2.35, 4.9), (2.6, 4.3), (2.80, 3.4), (2.93, 2.2), (3.0, 1.3)])
+_RAD_T = np.array([(0, 11.0), (.6, 9.4), (1.0, 7.9), (1.4, 6.8), (1.8, 6.3), (2.0, 6.4), (2.35, 6.1), (2.6, 5.4), (2.80, 4.3), (2.93, 2.9), (3.0, 1.8)])
 _K = dict(Index=.94, Middle=.96, Ring=.91, Little=.83, Thumb=1.0)
 _PHI = np.radians([45, 15, -15, -45, -75, -105, -135, -165, 165, 135, 105, 75])       # 甲から親指の側への角度
 THUMB_D = unit(loc((-.10, .80, .60)))          # 親指の爪の向き
+WEB_PHI = np.radians(-99)                      # 親指から見た、人さし指との間の水かきの向き
 
 
 def _dirs(name):
@@ -86,6 +88,23 @@ def finger_frame(name, u):
         D = np.cross(L, t)
     tb = _RAD_T if name == 'Thumb' else _RAD
     return c, t, L, D, float(pchip(tb[:, 0], tb[:, 1], u)) * _K[name]
+
+
+def ring_u(name, k):
+    """輪の節の割合。関節の手前と先の輪は斜めに置く: 甲の側は半径の .5 倍、腹の側は 1.0 倍だけ関節から離す。
+
+    腹の側の輪が関節に近すぎると、90 度に曲げたときに、手前と先の輪が互いを追い越して、面が折り重なる（2026-12-24 の指摘のゆがみ）。"""
+    if isinstance(k, tuple):
+        j, sg = k
+        ln = np.linalg.norm(np.diff(np.array(_J[name], float), axis=0), axis=1)[j - 1 if sg < 0 else j]
+        r = float(pchip(*((_RAD_T if name == 'Thumb' else _RAD).T), j)) * _K[name]
+        u = j + sg * r / ln * (.52 + .48 * smoothstep(.35, -.75, np.cos(_PHI)))
+    else:
+        u = np.full(12, float(k))
+    if name == 'Thumb':                              # 人さし指の側は、水かきの底（付け根の関節の少し先）から筒を始める。そろえて始めると、輪が水かきの中に埋まって、皮膚が折れる
+        w = smoothstep(.05, .95, np.cos(_PHI - WEB_PHI))
+        u = u + w * np.maximum(1.62 - .34 * smoothstep(1.62, .82, u) - u, 0)
+    return u
 
 
 def finger_point(name, u, phi, grow=0.0):
@@ -123,19 +142,19 @@ def _bodies():
     chain = lambda q: [(L(*a[:3]), L(*b[:3]), a[3], b[3]) for a, b in zip(q[:-1], q[1:])]
     o = []
     # 中手骨: 手首から指の付け根まで、真ん中が甲の側へゆるく反る（まっすぐだと、反らした手首との間で甲がへこんで見える）
-    for k, w_, h_, rw, rh in (('Index', (6, 7.6, -.4), (54, 19.6, 9.0), 8.6, 8.1), ('Middle', (6, 2.7, .4), (57, 6.4, 9.8), 8.6, 8.3), ('Ring', (6, -3.7, .4), (53, -6.9, 7.8), 8.6, 8.0),
-                              ('Little', (6, -8.8, -.6), (47, -19.4, 4.1), 8.6, 7.5)):
+    for k, w_, h_, rw, rh in (('Index', (6, 7.2, -.4), (54, 17.7, 8.4), 8.4, 7.8), ('Middle', (6, 2.5, .4), (57, 5.9, 9.4), 8.4, 8.0), ('Ring', (6, -3.5, .4), (54, -6.1, 7.6), 8.4, 7.8),
+                              ('Little', (6, -8.4, -.6), (48.5, -17.4, 4.3), 8.4, 7.2)):
         w_, h_ = np.array(w_, float), np.array(h_, float)
         q0, q1 = np.array(_J[k][0], float), np.array(_J[k][1], float)
         P = [w_, w_ * .74 + h_ * .26 + (0, 0, 1.8), w_ * .48 + h_ * .52 + (0, 0, 2.4), w_ * .24 + h_ * .76 + (0, 0, 1.6), h_, q0 + (q1 - q0) * .6]
         o.append(chain([(*p, r) for p, r in zip(P, (rw, rw * .72 + rh * .28 + .3, (rw + rh) / 2 + .4, rw * .25 + rh * .75 + .2, rh, 7.0 * _K[k] + .3))]))
-    o.append(chain([(45, 16, 2.4, 7.4), (40, -16, -1.5, 7.1)]))                 # 指の付け根のふくらみ
-    o.append(chain([(10, -8.5, -3.0, 10.0), (22, -14, -3.0, 9.6), (35, -17.6, -1.0, 8.0)]))                 # 小指球
+    o.append(chain([(47, 14.5, 2.4, 7.2), (42, -14.4, -1.3, 7.0)]))                 # 指の付け根のふくらみ
+    o.append(chain([(10, -7.8, -2.8, 9.6), (22, -12.2, -2.8, 9.0), (36, -14.8, -1.0, 7.5)]))                 # 小指球
     # 手首から母指球、親指の付け根まで（ゆるくふくらみ、段を作らない）
-    o.append(chain([(-16, 6.0, -1.8, 11.6), (-4, 8.0, -3.4, 12.0), (6, 13.0, -5.0, 12.4), (14, 22.2, -6.4, 11.9), (22, 32.0, -7.2, 10.4), (29, 41.4, -7.7, 8.2), (36, 47.7, -8.2, 7.3)]))
-    o.append(chain([(27.0, 30.0, -6.0, 5.0), (35.0, 25.6, -2.0, 5.2), (46, 21.5, 4.0, 6.2)]))              # 親指と人さし指の間の水かき（弓なりに張る）
+    o.append(chain([(-16, 5.2, -1.6, 11.2), (-4, 6.4, -2.8, 11.5), (6, 10.0, -4.4, 11.8), (15, 16.0, -6.6, 11.6), (25, 23.0, -8.6, 10.4), (33, 28.6, -9.8, 9.0), (39, 32.5, -10.5, 8.0), (45, 35.8, -12.0, 7.4)]))
+    o.append(chain([(35.5, 27.4, -7.0, 6.2), (41.0, 24.0, -2.0, 5.8), (49, 19.2, 3.8, 6.4)]))              # 親指と人さし指の間の水かき（弓なりに張る）
     b0, b1 = loc((0, 0, 0)) - FORE * 40, loc((2, 0, 0))
-    o += [[(b0 + R * s - N * .6, b1 + R * s - N * 1.6, 12.2, 11.8)] for s in (-8.2, 8.2)]                 # 手首（厚みは掌の長さの .42〜.49。厚いと、そで口に当たって押しつぶされる）
+    o += [[(b0 + R * s - N * .6, b1 + R * s - N * 1.4, 11.9, 11.5)] for s in (-7.6, 7.6)]                 # 手首（幅は手の長さの 28 %。太いと、そで口に当たって押しつぶされる）
     return o
 
 
@@ -163,8 +182,8 @@ ND = 13                                         # 甲の側の列（指 4 本 ×
 RING = 2 * ND + 4
 _ROWS = [-32.0, -22.0, -14.0, -6.5, 0.5]                     # 手首から腕の側へ（腕の向きに）
 _FR = [.12, .25, .39, .53, .65, .76, .86, .955, 1.05]      # 手首から指の付け根までの割合
-_US = [.60, .75, .88, 1.0, 1.12, 1.34, 1.66, 1.87, 2.0, 2.13, 2.36, 2.56, 2.74, 2.88, 2.96]
-_UT = [.90, 1.0, 1.11, 1.36, 1.68, 1.87, 2.0, 2.13, 2.36, 2.56, 2.74, 2.88, 2.96]
+_US = [.56, .72, (1, -1), 1.0, (1, 1), 1.50, (2, -1), 2.0, (2, 1), 2.40, 2.57, 2.74, 2.88, 2.96]            # (j, ±1) は関節 j の手前と先の輪
+_UT = [(1, -1), 1.0, (1, 1), 1.50, (2, -1), 2.0, (2, 1), 2.40, 2.57, 2.74, 2.88, 2.96]
 
 
 def _build():
@@ -237,11 +256,13 @@ def _build():
         prev = ring0
         q = loc(_J[name])
         ln = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
-        for u in us:
-            pts = finger_point(name, u, _PHI)
+        for k in us:
+            w = ring_u(name, k)
+            pts = [finger_point(name, float(a), _PHI[j:j + 1])[0] for j, a in enumerate(w)]
+            u = float(w.mean())
             rad = finger_frame(name, u)[4]
             c = r0_ + (lat - r0_) * smoothstep(.4, 1.0, u)
-            cur = [put(pts[j], int(4 < j < 11), g, (c + rad * 1.06 * (np.sin(_PHI[j]) if j not in (4, 5, 10, 11) else np.sign(np.sin(_PHI[j]))), l0 + float(np.interp(u, range(4), ln))), True) for j in range(12)]
+            cur = [put(pts[j], int(4 < j < 11), g, (c + rad * 1.06 * (np.sin(_PHI[j]) if j not in (4, 5, 10, 11) else np.sign(np.sin(_PHI[j]))), l0 + float(np.interp(w[j], range(4), ln))), True) for j in range(12)]
             for j in range(12):
                 F.append([prev[j], cur[j], cur[(j + 1) % 12], prev[(j + 1) % 12]])
             prev = cur
@@ -272,19 +293,21 @@ def _build():
     a, b, c, d = (rows[r0 + i] for i in range(4))
     j0, j1, j2, j3 = cols[0], cols[1], cols[2], cols[2] + 1
     loop = [a[j0], a[j1], a[j2], a[j3], b[j3], c[j3], d[j3], d[j2], d[j1], d[j0], c[j0], b[j0]]
-    tgt = finger_point('Thumb', _UT[0], _PHI)
+    u0 = ring_u('Thumb', _UT[0])
+    tgt = np.array([finger_point('Thumb', float(a), _PHI[j:j + 1])[0] for j, a in enumerate(u0)])
+    fit = finger_point('Thumb', .84, _PHI)         # 合わせる相手は、水かきの側をずらす前のまっすぐな輪
     best = None
     for rev in (0, 1):
         q = loop[::-1] if rev else loop
         for s in range(12):
             z = q[s:] + q[:s]
-            e = sum(((V[i] - tgt[j]) ** 2).sum() for j, i in enumerate(z))
+            e = sum(((V[i] - fit[j]) ** 2).sum() for j, i in enumerate(z))
             # 向きの合うほうだけ（進む向きのまわりに同じ回り方）
             if best is None or e < best[0]:
                 best = (e, z)
     # 穴のふちと最初の輪の間に、もう 1 周置く（付け根のふくらみが角ばらないように。位置はあとでならす）
     z = best[1]
-    mid = [put((V[i] + tgt[j]) / 2, int(4 < j < 11), 0, tuple((np.array(ul[i]) + (41 + 8 * np.sin(_PHI[j]), 8 + _UT[0] * 30)) / 2), False) for j, i in enumerate(z)]
+    mid = [put((V[i] + tgt[j]) / 2, int(4 < j < 11), 0, tuple((np.array(ul[i]) + (41 + 8 * np.sin(_PHI[j]), 8 + u0.mean() * 30)) / 2), False) for j, i in enumerate(z)]
     for j in range(12):
         F.append([z[j], mid[j], mid[(j + 1) % 12], z[(j + 1) % 12]])
     tube('Thumb', mid, _UT, 5, 41, 8, 46)
@@ -329,6 +352,37 @@ def nail(name):
     return P, uv_of(A, B, False)
 
 
+def thumb_share(V, F, dig):
+    """手のひらの皮膚が、親指の中手骨に付いて動く量。網の上でなめらかに広げる（ラプラスの式を解く）。
+
+    1 に決める所: 親指そのものと、中手骨の外側の半分。0 に決める所: 指、手首、手相の生命線より小指の側、甲は人さし指の中手骨より小指の側。
+    そのほか（母指球の内側と、親指と人さし指の間の水かき）は、まわりの平均。距離で決めると、水かきに段が付いて、親指をたたんだときに面が折れる（2026-12-24 の指摘）。"""
+    q = np.asarray(V, float) @ _B.T                  # (t, r, n)
+    a, b = np.array(_J['Thumb'][0], float), np.array(_J['Thumb'][1], float)
+    L = np.linalg.norm(b - a)
+    d = (b - a) / L
+    s = (q - a) @ d
+    of = q - a - s[:, None] * d
+    outer = of @ unit(np.array([-.55, .80, -.10]))
+    life = np.interp(q[:, 0], [-6, 6, 22, 36, 48, 58], [6, 3, 4, 10, 21, 30])
+    dors = np.interp(q[:, 0], [-6, 6, 54], [9, 9, 19])
+    zero = ((dig > 0) & (dig < 5)) | (s < -7) | (q[:, 0] > 57) | (q[:, 1] < np.where(q[:, 2] > 0, dors, life))
+    one = (dig == 5) | ((dig == 0) & (s > .42 * L) & (outer > 2.0))
+    w = np.where(one, 1.0, 0.0)
+    free = ~(zero | one)
+    E_ = np.array([(q_[i], q_[(i + 1) % len(q_)]) for q_ in F for i in range(len(q_))])
+    I, J = np.r_[E_[:, 0], E_[:, 1]], np.r_[E_[:, 1], E_[:, 0]]
+    ln = 1 / np.maximum(np.linalg.norm(q[I] - q[J], axis=1), .4)
+    den = np.maximum(np.bincount(I, ln, len(q)), 1e-9)          # 親指の穴の中の点は、どの面にも使われていない
+    w[free] = np.clip(s[free] / L, 0, 1) * .5
+    for _ in range(600):
+        w[free] = (np.bincount(I, ln * w[J], len(q)) / den)[free]
+    for _ in range(3):                               # 決めた所との境目もならす（指そのものは 1 と 0 のまま）
+        m = np.bincount(I, ln * w[J], len(q)) / den
+        w = np.where(dig == 0, w * .5 + m * .5, w)
+    return w
+
+
 def hand():
     V, F, lab, dig, ul = _build()
     m = Mesh('hand', 'M_SR_Skin')
@@ -364,6 +418,10 @@ def hand():
     near = (1 - smoothstep(24, 34, np.linalg.norm(of, axis=1))) * smoothstep(-14, -2, s_) * (1 - smoothstep(44, 56, s_))
     line = .62 * (1 - (dig == 0) * near * smoothstep(-.15, .20, inner) * np.where(lab == 1, 1, .85))                   # 親指そのものの線は残す
     line *= 1 - (lab == 1) * smoothstep(-26, -14, L_[:, 0]) * (1 - smoothstep(14, 26, L_[:, 0])) * (1 - smoothstep(10, 17, np.abs(L_[:, 1])))      # 手首の内側のしわ
+    # 親指の付け根の、甲の側の股（手を開いたときの輪郭には出ない）と、手のひらを向いた側。V サインや握りこぶしで折れると、放射状の線や、折れ曲がった線の端になる
+    q = (L_ - (42, 32, 1)) / (17, 9.5, 9.5)
+    line *= smoothstep(.72, 1.12, np.linalg.norm(q, axis=1))
+    line *= 1 - (dig == 5) * (1 - smoothstep(43, 53, L_[:, 0])) * smoothstep(33, 29, L_[:, 1]) * smoothstep(-5, -9, L_[:, 2])
     for k, g in (('Index', 1), ('Middle', 2), ('Ring', 3), ('Little', 4), ('Thumb', 5)):
         P, u = nail(k)
         b = len(m.v)
@@ -378,6 +436,7 @@ def hand():
         m.n = np.vstack([m.n, np.zeros((36, 3))])
         line = np.r_[line, np.zeros(36)]
     m.attrs['part'] = np.full(len(m.v), 2.0)
+    m.attrs['thumb'] = np.r_[thumb_share(V, F, dig), np.zeros(len(m.v) - len(V))] + 1.0 * (digit == 5) * (np.arange(len(m.v)) >= len(V))
     m.attrs['outline'] = line
     m.attrs['digit'] = digit
     return m

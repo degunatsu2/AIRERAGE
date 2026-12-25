@@ -88,6 +88,13 @@ def skin():
     return c
 
 
+def neck_shade(c):
+    """あごの下は、光の向きにかかわらず影の色にする（首をかしげたとき、あごのすぐ下に細い光の筋が出ないように）。"""
+    a, b = H.neck_band(1.2965, 1.312)
+    wide = lambda q: np.vstack([(1 - q[::-1, 0:1]) * (1, 0) + q[::-1] * (0, 1), q])     # 左右をつないだ 1 本の線
+    return c.blur(c.poly([tuple(k) for k in np.vstack([wide(a), wide(b)[::-1]])]), 3.2)
+
+
 def shade_of(c, mul, add):
     """影の色の絵。明るい色に掛けて、少し青みか赤みを足す。"""
     s = Canvas.__new__(Canvas)
@@ -238,7 +245,8 @@ def eyes():
     x0, y0, x1, y1 = E.ATLAS['lash_low']
     c.grad(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '3A1D1B', '9A574B', f(0, .5), f(1, .5))
     x0, y0, x1, y1 = E.ATLAS['lid']
-    c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'D98F80')
+    f = reg('lid')                                                  # まぶたのふち: 左が影になった肌の色、右が目頭の肌の色
+    c.grad(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'D98F80', 'FBD2BC', f(.2, .5), f(.8, .5))
     x0, y0, x1, y1 = E.ATLAS['brow']
     c.put(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '2C2320')
     # 歯: 真っ白に、上のふちの影と、口の端の短い線だけ
@@ -286,7 +294,9 @@ if __name__ == '__main__':
     import os
     os.makedirs(OUT, exist_ok=True)
     s = skin()
+    d = shade_of(s, (.945, .775, .77), (-.004, .015, .017))
+    s.a += (d.a - s.a) * neck_shade(s)[..., None]
     s.save(OUT + '/T_SR_Face_BaseColor.png')
-    shade_of(s, (.945, .775, .77), (-.004, .015, .017)).save(OUT + '/T_SR_Face_ShadeColor.png')
+    d.save(OUT + '/T_SR_Face_ShadeColor.png')
     eyes().save(OUT + '/T_SR_Eyes_BaseColor.png')
     cornea()

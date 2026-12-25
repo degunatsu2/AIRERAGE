@@ -39,7 +39,7 @@ Material:
     - _OutlinePixels: 0.7
     - _OutlineWidth: 0.0012
     - _ReceiveShadow: 1
-    - _Soft: 0.022
+    - _Soft: 0.06
     m_Colors:
     - _OutlineColor: {r: 0.41568628, g: 0.44313726, b: 0.57254905, a: 1}
   m_BuildTextureStacks: []

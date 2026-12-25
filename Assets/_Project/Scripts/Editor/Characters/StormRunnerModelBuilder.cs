@@ -20,13 +20,13 @@ namespace Airerage.Editor.Characters
         public const string PrefabPath = Folder + "StormRunner.prefab";
         private const string ModelPath = Folder + "StormRunner.fbx";
 
-        // 材質の名前、影の境目、輪郭線の太さ（m）、輪郭線の色。値は tools/characters/storm_runner の scene.py の EDGE・LINES と build.py の LINE と同じ。
+        // 材質の名前、影の境目、境目のぼかし、輪郭線の太さ（m）、輪郭線の色。値は tools/characters/storm_runner の scene.py の EDGE・SOFT・LINES と build.py の LINE と同じ。
         // 線の色は、地の色を暗くした色（黒 1 色にしない）。
-        private static readonly (string Name, float Edge, float Line, string Color)[] MaterialList =
+        private static readonly (string Name, float Edge, float Soft, float Line, string Color)[] MaterialList =
         {
-            ("Face", 0.04f, 0.0013f, "#9C5448"), ("Skin", 0.24f, 0.0013f, "#9C5448"), ("Eyes", -1f, 0f, null), ("Hair", 0.30f, 0.0011f, "#1F171C"),
-            ("Jacket", 0.34f, 0.0019f, "#07525E"), ("Shirt", 0.30f, 0.0012f, "#6A7192"), ("Shorts", 0.32f, 0.0017f, "#0D1430"),
-            ("Compression", 0.46f, 0.0015f, "#08090D"), ("Socks", 0.30f, 0.0015f, "#6A7192"), ("Shoes", 0.32f, 0.0017f, "#33550C"),
+            ("Face", 0.04f, 0.022f, 0.0013f, "#9C5448"), ("Skin", 0.24f, 0.022f, 0.0013f, "#9C5448"), ("Eyes", -1f, 0.022f, 0f, null), ("Hair", 0.30f, 0.022f, 0.0011f, "#1F171C"),
+            ("Jacket", 0.34f, 0.07f, 0.0019f, "#07525E"), ("Shirt", 0.30f, 0.06f, 0.0012f, "#6A7192"), ("Shorts", 0.32f, 0.05f, 0.0017f, "#0D1430"),
+            ("Compression", 0.46f, 0.022f, 0.0015f, "#08090D"), ("Socks", 0.30f, 0.04f, 0.0015f, "#6A7192"), ("Shoes", 0.32f, 0.022f, 0.0017f, "#33550C"),
         };
 
         // 目の角膜（透明な光沢の面。絵は使わない）。
@@ -193,13 +193,14 @@ namespace Airerage.Editor.Characters
                 AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), "Materials");
             }
             var made = new Dictionary<string, Material> { [CorneaMaterial] = LoadOrCreate(folder, CorneaMaterial, "Airerage/CharacterCornea") };
-            foreach ((string name, float edge, float line, string color) in MaterialList)
+            foreach ((string name, float edge, float soft, float line, string color) in MaterialList)
             {
                 Material material = LoadOrCreate(folder, "M_SR_" + name, "Airerage/CharacterToon");
                 Texture2D lit = Texture(name, "BaseColor");
                 material.SetTexture("_BaseMap", lit);
                 material.SetTexture("_ShadeMap", name == "Eyes" ? lit : Texture(name, "ShadeColor"));
                 material.SetFloat("_Edge", edge);
+                material.SetFloat("_Soft", soft);
                 material.SetFloat("_OutlineWidth", line);
                 if (color != null && ColorUtility.TryParseHtmlString(color, out Color outline))
                 {

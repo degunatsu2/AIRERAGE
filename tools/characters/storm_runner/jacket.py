@@ -335,12 +335,27 @@ def jacket():
             prev = None
             for rw in rs:
                 idx = [len(m.v) + i for i in range(len(rw))]
-                m.v.extend((Vp[rw] - Vn[rw] * .0045).tolist())
+                q = Vp[rw]
+                near = smoothstep(1.150, 1.215, q[:, 2]) * (1 - smoothstep(.004, .022, np.linalg.norm(q - q[0], axis=1))) if rs is rows_ else np.zeros(len(rw))
+                m.v.extend((q - Vn[rw] * (.0045 - .0040 * near)[:, None]).tolist())
                 info.setdefault('thin', []).extend(idx)                # 裏地の線の殻は、前立てより手前に出てとげに見える
                 if prev:
                     for i in range(len(rw) - 1):
                         quad([prev[i + 1], prev[i], idx[i], idx[i + 1]], [(.6490, .40)] * 4, mir)
                 prev = idx
+        # 袖ぐりの穴をふさぐ裏地（ないと、開いた前から、袖の中に表の絵が見える）
+        q = Vp[info['ring'][mir][:-1]]
+        N, inn = len(q), np.array([1.0 if mir else -1.0, 0, 0])
+        ra, rb = ([len(m.v) + i + j * N for i in range(N)] for j in (0, 1))
+        m.v.extend((q + inn * .0030).tolist() + (q * .5 + q.mean(0) * .5 + inn * .0080).tolist())
+        info['thin'] += ra + rb
+        for i in range(N):
+            j = (i + 1) % N
+            quad([ra[i], ra[j], rb[j], rb[i]], [(.6490, .40)] * 4, mir)
+        for i in range(1, N // 2 - 1):
+            quad([rb[i], rb[i + 1], rb[N - i - 1], rb[N - i]], [(.6490, .40)] * 4, mir)
+        for i in (0, N // 2 - 1):                                         # 両はしは三角
+            quad([rb[i], rb[i + 1], rb[(N - i) % N] if i else rb[N - 1]], [(.6490, .40)] * 3, mir)
     # ---- 襟: 首の線（右前 → 背中 → 左前）から立ち上がり、内側へ折り返す ----
     h2 = NF // 2
     nk = [('f', K, c, 1) for c in range(h2 + 1)] + [('k', K, c, 1 if c < NB else 2) for c in range(h2 + 1, NB + 1)]
@@ -369,7 +384,7 @@ def jacket():
     for t in (.80, .55, .28, .02):
         rows.append(ibase * (1 - t) + itop * t); V.append(.160 + .115 * (1 - t))
     w = smoothstep(.90, 1.0, np.abs(np.linspace(-1, 1, M)))               # 前の角は内側の奥へ。ファスナーの横から胸の前へ突き抜けない
-    rows.append(ibase + np.stack([-np.sign(ibase[:, 0]) * .0090 * w, .0040 + .0120 * w, np.full(M, -.0180)], 1)); V.append(.290)
+    rows.append(ibase + np.stack([-np.sign(ibase[:, 0]) * .0165 * w, .0040 + .0120 * w, np.full(M, -.0180)], 1)); V.append(.290)
     cl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(topc, axis=0), axis=1))]
     cu = .005 + .635 * cl / cl[-1]
     prev = ni
@@ -400,37 +415,40 @@ def jacket():
         for a, b in ((-.0006, .0024), (.0040, .0044), (.0200, .0050)):
             idx = [len(m.v) + i for i in range(nb)]
             thin += idx
-            m.v.extend((p + d * a - n * b)[:nb].tolist())
+            m.v.extend((p + d * a - n * b * (1 - .8 * smoothstep(1.150, 1.215, p[:, 2:])))[:nb].tolist())
             for i in range(nb - 1):
                 quad([prev[i], prev[i + 1], idx[i + 1], idx[i]], [(.6490, .40)] * 4, mir)
             prev = idx
         # ファスナーより内側に見える帯（前立て）。開いている所だけ。立ち絵では襟の内側の布と 1 枚に続くので、上の端は
-        # 襟の布と同じ曲がりにして、布の裏まで伸ばす（同じ高さで切ると、境目に段と暗いすき間が見える）
+        # 襟の布の下の端とぴったり重ねる（ずれると、境目に段・切れはし・暗いすき間が見える）
         o0 = R - 7
         pp, nf = p[o0:R + K], n[o0:R + K]
         w = pchip([.93, .960, 1.05, 1.107, 1.164, 1.190, 1.216, 1.247], [.0010, .0015, .0032, .0046, .0078, .0112, .0154, .0204], pp[:, 2])
         ins = np.array([1.0 if mir else -1.0, 0, 0])
-        cv = np.array([[V3[coll[r][i if mir else -1 - i]] for i in range(4)] for r in range(8, 13)])   # 襟の内側の布の前の端（8〜12 段目）
+        cv = np.array([[V3[coll[r][i if mir else -1 - i]] for i in range(5)] for r in range(8, 13)])   # 襟の内側の布の前の端（8〜12 段目）
         cn = unit(np.cross(np.gradient(cv, axis=1), np.gradient(cv, axis=0)))
         cn *= np.where((cn * [1.0 if mir else -1.0, -1.0, 0]).sum(-1) > 0, 1, -1)[..., None]     # 表は、首と正面を向く
         cloth = lambda r, i, o: cv[r - 8, i] - cn[r - 8, i] * o                                         # 布の表から o だけ裏
         k = smoothstep(1.180, 1.247, pp[:, 2])[:, None]
         cols = [pp - nf * .0016 + ins * .0008]
-        for i, o, back, ww in ((1, .0012, 0, .55), (2, .0012, .0050, 1.0), (2, .0030, .0110, .8)):     # 布の表・内のふち・裏へ折った先
-            flat = -nf * (.0022 if i == 1 else .0010) + ins * (w * ww)[:, None] + [0, back, 0]
-            top = cloth(11, i, o) + [0, .0060 if o > .002 else 0, 0] - pp[-1]
+        # 布の表（2 列）・内のふち・裏へ折った先。内のふちは、襟の布が首のほうへ回り込む所（3 列目）へなめらかに続ける
+        # 折った先は 3 mm 外へ戻す（まっすぐ奥へ折ると、正面から見て輪郭線と布の間が開く）
+        for i, back, ww, out in ((1, 0, .50, 0), (2, .0022, .82, 0), (3, .0050, 1.0, 0), (3, .0110, 1.0, .0030)):
+            flat = -nf * (.0022 if i == 1 else .0010) + ins * (w * ww - out)[:, None] + [0, back, 0]
+            top = cloth(11, i, .0012 if back > .010 else 0) - pp[-1]                                   # 上の端は、襟の布の下の端と同じ点
             cols.append(pp + flat * (1 - k) + top * k)
-        up = lambda i, o: np.array([cloth(10, i, o), cloth(9, i, o)])                                 # 襟の布と外の布の間
-        cols = [np.vstack([q, up(i, o)]) for q, (i, o) in zip(cols, ((0, .0020), (1, .0028), (2, .0028), (2, .0040)))]
+        cols[0] += (cloth(11, 0, 0) - cols[0][-1]) * k
         N = len(cols[0])
-        tt = np.r_[np.linspace(0, 1, N - 2), 1.02, 1.04]
+        tt = np.linspace(0, 1, N)
+        # 表の 4 列と、裏へ折った 2 列（内のふちは、表と折り返しで別の点。輪郭線の殻が横へ出て、布と線の間にすき間ができない）
         rw = []
-        for q in cols:
+        for q in (*cols[:4], cols[3], cols[4]):
             rw.append([len(m.v) + i for i in range(N)])
             m.v.extend(q.tolist())
-        thin += rw[0] + rw[1] + [q[i] for q in rw for i in (-3, -2, -1)]
+        thin += [i for q in rw[:4] for i in q] + [q[-1] for q in rw[4:]]
+        info.setdefault('fade', []).extend((q[-1 - i], w_) for q in rw[4:] for i, w_ in ((1, .25), (2, .6), (3, .85)))   # 縫い目へ向けて細くする
         info.setdefault('flap', {})[mir] = rw
-        for ra, rb, ua, ub in zip(rw, rw[1:], (.6545, .6580, .6620), (.6580, .6620, .6625)):
+        for ra, rb, ua, ub in ((rw[0], rw[1], .6545, .6572), (rw[1], rw[2], .6572, .6600), (rw[2], rw[3], .6600, .6628), (rw[4], rw[5], .6435, .6470)):
             for i in range(N - 1):
                 quad([ra[i + 1], rb[i + 1], rb[i], ra[i]], [(ua, .30 + tt[i + 1] * .65), (ub, .30 + tt[i + 1] * .65), (ub, .30 + tt[i] * .65), (ua, .30 + tt[i] * .65)], mir)
     n = m.normals()
@@ -446,8 +464,15 @@ def jacket():
         q = cn[idx] * (1 if cn[idx][M // 2, 1] < 0 else -1)               # 首の後ろの内側は、前を向く
         nn[idx] = unit(q * (1 - w) + unit(np.array([0, -1, .30]) + np.linspace(.22, -.22, M)[:, None] * [1, 0, 0]) * w)
     for mir, rw in info['flap'].items():                                 # 前立ても、襟の布と同じ向きにそろえる
-        for q in rw[:3]:
+        for i, q in enumerate(rw[:4]):
             nn[q] = unit(np.array([.22 if mir else -.22, -1, .30]))
+            nn[q[-1]] = nn[coll[11][i if mir else -1 - i]]
+        nn[rw[4]], nn[rw[5]] = unit(np.array([1 if mir else -1, -.15, 0])), unit(np.array([.5 if mir else -.5, .85, 0]))
+    nn[coll[12]] = unit(np.array([0, .7, -1]))                            # 布の下の端は、奥へ折れた所なので影にする
+    e = [idx[i] for idx in coll[11:13] for q in range(4) for i in (q, -1 - q)]
+    info['thin'] += e                                                     # 前立てとの境目は縫い目の絵だけ（線の殻を重ねない）
+    z = np.linalg.norm(nn, axis=1) < .5                                   # ほかは、布の細かいふくらみをならした向き
+    nn[z] = m.soft_normals(16, .8)[z]
     m.n = nn
     m._ids, m._coll = ids, coll
     info['neck'] = ni
@@ -565,6 +590,13 @@ def jacket_parts():
     j = jacket()
     j.attrs['outline'] = np.ones(len(j.v))
     j.attrs['outline'][j._info['thin']] = 0
+    for i, w in j._info['fade']:
+        j.attrs['outline'][i] = w
+    # 前のふちから胸へ折れ曲がる所は、斜めから見ると布の途中に輪郭線が出て、切り込みに見える。ふちに近い列は線をなくす
+    # （ここの輪郭は、ファスナーと襟が描く）
+    for (t, r, c, _), i in j._ids.items():
+        if t == 'f':
+            j.attrs['outline'][i] *= max(np.interp(r, [0, 3], [1, 0]), np.interp(c, [6, 9], [0, 1]))
     z = zipper(j)
     j.join(z)
     # わきの前は、腕を前で組むと縮んで重なる。裏返った面でも法線は手前を向くので、
@@ -573,4 +605,9 @@ def jacket_parts():
     x = np.abs(v[:, 0])
     c = smoothstep(.090, .106, x) * (1 - smoothstep(.160, .178, x)) * smoothstep(1.066, 1.090, v[:, 2]) * (1 - smoothstep(1.214, 1.236, v[:, 2])) * smoothstep(.016, .030, -v[:, 1])
     j.attrs['outline'] = j.attrs.get('outline', np.ones(len(v))) * (1 - c)
+    # ひじの内側（列 6〜8、前を向いた側）は、曲げると布が折り重なり、殻が切り傷のような短い線になってのぞく。ここも線をなくす
+    for mir in (0, 1):
+        a, b, N = j._info['sleeve'][mir]
+        r, k = np.divmod(np.arange(b - a), N)
+        j.attrs['outline'][a:b] *= 1 - np.interp(r, [4.5, 6, 8.5, 10], [0, 1, 1, 0]) * np.interp(k / N, [.14, .24, .44, .54], [0, 1, 1, 0])
     return dict(SR_Jacket=j, SR_Shirt=shirt())

@@ -22,9 +22,9 @@ SIDE = np.radians(8)          # わきの切れ込みの角度
 
 def pelvis(z, phi, grow=0.0, n=2.35):
     """腰まわりの断面。phi は 0 = 本人の左、90 度 = 前。"""
-    w = pchip([.700, .735, .770, .800, .840, .880, .920], [.1405, .1430, .1435, .1405, .1330, .1270, .1230], z) + grow
-    yf = pchip([.700, .735, .770, .800, .840, .880, .920], [-.0850, -.0880, -.0900, -.0910, -.0900, -.0890, -.0880], z) - grow
-    yb = pchip([.700, .735, .770, .800, .828, .845, .880, .920], [.0600, .0720, .0815, .0830, .0780, .0690, .0610, .0580], z) + grow
+    w = pchip([.700, .735, .770, .800, .840, .880, .920], [.1490, .1505, .1500, .1445, .1340, .1270, .1230], z) + grow
+    yf = pchip([.700, .735, .770, .800, .840, .880, .920], [-.0920, -.0940, -.0945, -.0935, -.0905, -.0890, -.0880], z) - grow
+    yb = pchip([.700, .735, .770, .800, .828, .845, .880, .920], [.0640, .0750, .0820, .0830, .0780, .0690, .0610, .0580], z) + grow
     c, s = np.cos(phi), np.sin(phi)
     r = (np.abs(c) ** n + np.abs(s) ** n) ** (-1 / n)
     ym = (yf + yb) / 2 * .5
@@ -156,8 +156,8 @@ def compression():
     """薄い伸びる布のショーツ。肌にぴったり沿わせ、すそは 1 mm に満たない厚みで肌に着ける。"""
     def lf(t, a, zt, _):
         z = zt + (CP_HEM - zt) * t
-        hide = smoothstep(.738, .756, z) * smoothstep(.35, -.25, np.cos(a))              # ショーツの股の布から出ないように、見えない所は細く
-        return L.leg_point(z, a, CP_GROW - .0065 * hide, False)
+        hide = smoothstep(.718, .748, z) * smoothstep(.62, -.10, np.cos(a))              # ショーツの股の布から出ないように、見えない所は細く
+        return L.leg_point(z, a, CP_GROW - .0100 * hide, False)
     m = trousers('SR_CompressionShorts', 'M_SR_Compression', np.linspace(.870, .802, 5), .786, 11, lf, -.0070, (.01, .01, .99, .99), 2.6, share=True)
     line = np.ones(len(m.v))
     for r in m._rings.values():
@@ -202,13 +202,13 @@ def shorts():
         c, s = np.cos(a), np.sin(a)
         n = 2.3
         r = (np.abs(c) ** n + np.abs(s) ** n) ** (-1 / n)
-        w_out = .0745 + .0035 * t
-        w_in = .0770 - .0010 * t
+        w_out = .0815 + .0025 * t
+        w_in = .0800 - .0005 * t
         # 後ろの身頃は、切れ込みの所で外へ開く
         d = (np.asarray(a) + np.pi) % (2 * np.pi) - np.pi
         flare = .0085 * t * np.exp(-((d + np.radians(13)) / .24) ** 2) - .0030 * t * np.exp(-((d - np.radians(22)) / .34) ** 2)
         x = .0830 + (np.where(c > 0, w_out, w_in) + flare) * c * r
-        y = -.0060 - np.where(s > 0, .0905 + .0070 * t, .0880 + .0030 * t) * s * r
+        y = -.0060 - np.where(s > 0, .0975 + .0045 * t, .0885 + .0030 * t) * s * r
         # すその波（前は股から外へ流れる引きつれ）
         y = y - np.where(s > 0, 1, -1) * .0022 * t * np.cos(3.2 * a + .6) * np.abs(s)
         return np.stack([x, y, np.broadcast_to(z, x.shape)], -1)

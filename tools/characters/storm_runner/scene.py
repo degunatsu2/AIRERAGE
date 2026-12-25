@@ -18,8 +18,14 @@ LINES = dict(M_SR_Face='9C5448', M_SR_Skin='9C5448', M_SR_Hair='1F171C', M_SR_Ja
 BOTH_SIDES = ('M_SR_Jacket', 'M_SR_Shorts', 'M_SR_Face', 'M_SR_Skin')
 # 影を落とさない部品。顔に落ちる髪の影と、スパッツに落ちるショーツの影は絵に描いてある（ショーツは、片方のすそがもう片方へ落とす影が染みに見える）
 NO_SHADOW = ('SR_Hair_Bangs', 'SR_Hair_Strands', 'SR_Eyes', 'SR_Shorts')
+# 自分の影のざらつきを防ぐために、影を調べる点を面から離す距離（m）
+SHADOW_OFFSET = dict(SR_Body=.012, SR_Jacket=.03)
 # 明るい面と影の面の境目（光の当たり方 0〜1）。目と口は塗り分けない
 EDGE = dict(M_SR_Face=.04, M_SR_Skin=.24, M_SR_Eyes=-1.0, M_SR_Hair=.30, M_SR_Jacket=.34, M_SR_Shirt=.30, M_SR_Shorts=.32, M_SR_Socks=.30, M_SR_Shoes=.32)
+
+# 境目のぼかしの幅。肌と髪ははっきり、布はやわらかく（手本の袖も、しわの片側だけがはっきりして、ほかはなだらかに消える）
+SOFT = dict(M_SR_Jacket=.07, M_SR_Shirt=.06, M_SR_Shorts=.05, M_SR_Socks=.04)
+SOFT_ELSE = .022
 
 
 def lin(h):
@@ -141,6 +147,7 @@ def material(name, tex_dir=None):
                 else:
                     L.new(t.outputs['Color'], g.inputs[socket])
     g.inputs['Edge'].default_value = EDGE.get(name, .46)
+    g.inputs['Soft'].default_value = SOFT.get(name, SOFT_ELSE)
     if name == 'M_SR_Face':
         at = N.new('ShaderNodeVertexColor')
         at.layer_name = 'SR_Mask'
@@ -230,8 +237,8 @@ def to_object(m, col, tex_dir=None, outline=.0011, smooth=True, outline_skip=('M
             g.add(np.nonzero(np.abs(np.round(w, 3) - q) < 1e-6)[0].tolist(), float(q), 'REPLACE')
     if m.name in NO_SHADOW:
         o.visible_shadow = False
-    if m.name == 'SR_Body':                                             # 丸めた法線と面の向きの差で、影の境目がざらつくのを防ぐ
-        o.shadow_terminator_normal_offset, o.shadow_terminator_geometry_offset = .012, .5
+    if m.name in SHADOW_OFFSET:                                         # 丸めた法線と面の向きの差で、影の境目がざらつくのを防ぐ
+        o.shadow_terminator_normal_offset, o.shadow_terminator_geometry_offset = SHADOW_OFFSET[m.name], .5
     if outline:
         add_outline(o, outline, tex_dir)
     return o

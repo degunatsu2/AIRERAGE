@@ -266,6 +266,20 @@ class Mesh:
             acc[q] += n
         return unit(acc)
 
+    def soft_normals(self, times, mix):
+        """光の向きだけを、まわりとならした法線。布の細かいふくらみの向きをそのまま使うと、光と影の境目が面の形に角ばる。
+        裏へ折り返した布とは混ぜない（向きが違う隣は、混ぜる割合が下がる）。"""
+        n = self.normals()
+        e = np.unique([(min(a, b), max(a, b)) for q in self.f for a, b in zip(q, list(q[1:]) + [q[0]])], axis=0)
+        s = n.copy()
+        for _ in range(times):
+            w = np.clip((s[e[:, 0]] * s[e[:, 1]]).sum(1), 0, 1)[:, None] ** 2
+            t = s * 1.5
+            np.add.at(t, e[:, 0], s[e[:, 1]] * w)
+            np.add.at(t, e[:, 1], s[e[:, 0]] * w)
+            s = unit(t)
+        return unit(n * (1 - mix) + s * mix)
+
     def edges_open(self):
         from collections import Counter
         c = Counter()

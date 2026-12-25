@@ -2,7 +2,7 @@
 
 Art = ある平面（立ち絵の画素・足の横顔など）に描いた線と形を、表面の点の位置で読む。
 Sheet = BaseColor と ShadeColor の 2 枚を、同じ手順で塗る。
-Folds = 服のしわ。1 本を「道すじ・幅・影の側」で表す。道すじの側はくっきり、反対の側はぼかす（HoYoverse のモデルの服の塗り方。docs/26 の 2.6）。
+Folds = 服のしわ。1 本を「道すじ・幅・影の側」で表す。道すじの側にほどほどの境目があり、反対の側へ広く溶ける、うすい影（docs/26 の 2.7）。
 """
 import os
 import cv2
@@ -111,16 +111,17 @@ def mirror(ls, c=630.5):
     return [[(2 * c - x, y) for x, y in l] for l in ls]
 
 
+# しわの濃さと幅の、道すじに沿った変わり方: 名前 → (濃さ, 幅)。先を細くとがらせず、濃さを薄くして布へ溶かす（とがらせると切り傷に見える）
 KINDS = {
-    'leaf': lambda t: np.maximum(np.sin(np.pi * t), 0) ** .85,                                     # 両端が細い
-    'spike': lambda t: np.maximum(1 - t, 0) ** .85,                                               # 付け根が広く、先がとがる
-    'drop': lambda t: np.where(t < .16, np.sqrt(np.clip(t / .16, 0, 1)), 1 - .92 * smoothstep(.16, 1, t)),   # しずく: 頭が丸く、尾が細い
+    'leaf': lambda t: (np.maximum(np.sin(np.pi * t), 0) ** 1.1, .60 + .40 * np.sin(np.pi * t)),                                 # 両端が溶ける
+    'spike': lambda t: (smoothstep(0, .10, t) * (1 - smoothstep(.30, 1, t)), 1 - .45 * t),                                      # 縫い目から出て、先が溶ける
+    'drop': lambda t: (smoothstep(0, .22, t) * (1 - smoothstep(.45, 1, t)), .70 + .30 * np.sin(np.pi * np.clip(t * 1.4, 0, 1))),   # しずく: 上寄りがいちばん濃い
 }
 
 
 class Folds:
     def __init__(self, shape):
-        self.soft, self.dark, self.deep, self.lite, self.line = (np.zeros(shape, np.float32) for _ in range(5))
+        self.soft, self.dark, self.lite = (np.zeros(shape, np.float32) for _ in range(3))
 
     def _near(self, X, Y, ok, pts, pad):
         """道すじの近くの画素と、そこでの進み t・向き付きの距離 d（道すじの左が正）。"""
@@ -143,30 +144,27 @@ class Folds:
             d[k] = np.sqrt(g[k]) * np.sign(e[0] * r[k, 1] - e[1] * r[k, 0])
         return ys, xs, t, d
 
-    def fold(self, X, Y, ok, pts, w, kind='leaf', side=1, k=1.0, soft=.72, line=.55, lite=.5, aa=.0005, lw=.00075):
-        """しわ 1 本。w = いちばん広い所の影の幅、side = 影が付く側（道すじの進む向きに対して 1 = 左、-1 = 右）。"""
-        ys, xs, t, d = self._near(X, Y, ok, pts, w * 1.7 + .003)
+    def fold(self, X, Y, ok, pts, w, kind='leaf', side=1, k=1.0, lite=.6, edge=.0016):
+        """しわ 1 本。w = 影が消えるまでの幅、side = 影が付く側（道すじの進む向きに対して 1 = 左、-1 = 右）、edge = 道すじの側の境目のぼけ。"""
+        ys, xs, t, d = self._near(X, Y, ok, pts, w * 1.3 + .004)
         if not len(ys):
             return
         e = d * side
-        W = np.maximum(w * KINDS[kind](t), 1e-5)
-        body = smoothstep(-aa, aa, e) * (1 - smoothstep(W * (1 - soft), W, e))
-        core = smoothstep(-aa, aa, e) * (1 - smoothstep(0, W * .42, e)) * smoothstep(.0012, .0050, W)
-        lw_ = lw * np.clip(W / (w * .5), 0, 1)
-        vale = line * (1 - smoothstep(lw_ * .5, lw_ + .0004, np.abs(e))) * (lw_ > lw * .12)
-        ridge = smoothstep(0, -.35 * W, e) * (1 - smoothstep(.35 * W, 1.25 * W, -e))
-        for a, x in ((self.dark, k * body), (self.deep, k * .8 * core), (self.line, vale), (self.lite, lite * ridge)):
-            a[ys, xs] = np.maximum(a[ys, xs], x)
+        f, g = KINDS[kind](t)
+        W = w * g
+        aa = edge + .10 * W * (1 - f)                                  # 端へ行くほど境目もぼける
+        dark = smoothstep(-aa, aa, e) * np.clip(1 - e / W, 0, 1) ** 1.35 * f
+        ridge = smoothstep(aa, -aa, e) * np.clip(1 + e / (1.1 * W), 0, 1) ** 1.6 * f
+        for a, x in ((self.dark, k * dark), (self.lite, k * lite * ridge)):
+            a[ys, xs] = 1 - (1 - a[ys, xs]) * (1 - np.clip(x, 0, 1))
 
     def shade(self, m):
         """広くやわらかい影（0〜1）を重ねる。"""
         self.soft = 1 - (1 - self.soft) * (1 - np.clip(m, 0, 1).astype(np.float32))
 
-    def paint(self, s, mid, dark, deep, lite, line=None):
-        """地の色の上に重ねる。色はどれも (光, 影)。"""
-        s.put(self.soft, *mid, alpha=.92)
+    def paint(self, s, mid, dark, deep, lite):
+        """地の色の上に重ねる。色はどれも (光, 影)。deep は、影の濃い所だけにうすく乗る。"""
+        s.put(self.soft, *mid, alpha=.90)
         s.put(self.lite * (1 - self.dark), *lite, alpha=.50)
-        s.put(self.dark, *dark, alpha=.92)
-        s.put(self.deep, *deep, alpha=.80)
-        if line:
-            s.put(self.line, *line, alpha=.85)
+        s.put(self.dark, *dark, alpha=.95)
+        s.put(smoothstep(.55, 1.0, self.dark), *deep, alpha=.55)

@@ -18,7 +18,7 @@ SHO = np.array([.1240, .0150, 1.2250])           # 肩（上腕の骨の頭。�
 ELB = np.array([.2240, .0240, 1.0320])           # ひじ（肩と手首を結ぶ線より少し後ろ）
 WRI = L.WRIST
 HIP = np.array([.0800, .0000, .8000])            # 股関節
-KNE = np.array([.0768, -.0120, .4870])           # ひざ（少し前）
+KNE = np.array([.0782, -.0120, .4870])           # ひざ（少し前）
 ANK = np.array([SH.AX, SH.AY, .0880])            # 足首
 BALL, TOE = SH.place(np.array([0, -.1180, .0220])), SH.place(np.array([0, -.2000, .0180]))
 
@@ -106,15 +106,15 @@ def ramp(x, a, b):
     return smoothstep(a, b, x)
 
 
-def spine(p, w=1.0, head=True):
-    """胴と首: 高さで Hips → … → Head を渡す。"""
+def spine(p, w=1.0, head=True, skull=0.0):
+    """胴と首: 高さで Hips → … → Head を渡す。skull = 頭に付いていく割合の下限（顔とあごと、首の上のほう）。"""
     z, y = p[:, 2], p[:, 1]
     o = W(len(p))
     s1, s2, s3 = ramp(z, .868, .940), ramp(z, .955, 1.045), ramp(z, 1.050, 1.140)
     nk = ramp(z, 1.246, 1.302) if head else 0 * z
     hd = ramp(z, 1.300, 1.356) if head else 0 * z
     if head:                                                          # あごの下は頭と動く
-        hd = np.maximum(hd, ramp(y, -.030, -.058) * ramp(z, 1.300, 1.324))
+        hd = np.maximum(np.maximum(hd, ramp(y, -.030, -.058) * ramp(z, 1.300, 1.324)), skull)
         nk = np.maximum(nk, hd)
     o.add('Hips', (1 - s1) * w)
     o.add('Spine', s1 * (1 - s2) * w)
@@ -198,8 +198,8 @@ def seg_dist(p, line):
     return best
 
 
-def hand(p, sd, x, digit):
-    """digit は指の番号（0 = 手のひら、1〜4 = 人さし指〜小指、5 = 親指）。指の面は、その指の骨だけで動く。"""
+def hand(p, sd, x, digit, thumb):
+    """digit は指の番号（0 = 手のひら、1〜4 = 人さし指〜小指、5 = 親指）。指の面は、その指の骨だけで動く。thumb は親指の中手骨に付いて動く量（handmesh.thumb_share）。"""
     q = p * (x, 1, 1)
     o = W(len(p))
     ax = unit(WRI - ELB)
@@ -214,27 +214,14 @@ def hand(p, sd, x, digit):
         a = unit(j[1] - j[0])
         s = (q - j[0]) @ a
         if k == 'Thumb':
-            # 親指の付け根は、骨に沿ってだんだん動く量が増え、手のひらの真ん中へ向けて消える（母指球が、面ごと折れずにたわむ）。
-            # 腹の側は広く（皮膚が縮む側。狭いと折り目になる）、甲の側は狭く。指の付け根の近くは動かさない
-            t_ = seg_dist(q, j[:2])
-            l_ = (q - HM.WRIST) @ np.stack([HM.T, HM.R, HM.N]).T * 1000
-            r1 = .0400 - .0130 * ramp(l_[:, 2], -7.0, 3.0)
             D.append(np.zeros(len(q)))
-            F.append(ramp(s, -.003, .031) * (1 - np.clip((t_ - .0115) / (r1 - .0115), 0, 1)) * (1 - ramp(l_[:, 0], 36.0, 52.0)))
+            F.append(np.asarray(thumb, float))
         else:
             D.append(np.exp(-(d / .0048) ** 2))
             F.append(ramp(s, -.0054, .0126))
     D, F = np.array(D) + 1e-12, np.array(F)
     th = names.index('Thumb')
     D[th] = 0
-    # 親指に付いて動く量を、まわり（半径 7 mm ほど）でならす。量が急に変わる所があると、親指と人さし指の間の皮膚に面の段が出る
-    pal, near = np.nonzero(digit == 0)[0], np.nonzero(np.linalg.norm(q - (J['Thumb'][0] + J['Thumb'][1]) / 2, axis=1) < .060)[0]
-    full = np.where(digit == 5, 1.0, F[th])
-    for _ in range(2):
-        g = np.exp(-((q[pal][:, None] - q[near][None]) ** 2).sum(-1) / (2 * .0042 ** 2))
-        s_ = g.sum(1)
-        full[pal] = np.where(s_ > 1e-9, (g @ full[near]) / np.maximum(s_, 1e-9), full[pal])
-    F[th][pal] = full[pal]
     D = D / D.sum(0)
     F = D * F * (1 - F[th]) + np.eye(len(names))[th][:, None] * F[th]
     for i, k in enumerate(names):                    # 指の面は、その指の骨だけで動く
@@ -242,7 +229,7 @@ def hand(p, sd, x, digit):
         a = unit(J[k][1] - J[k][0])
         s = (q - J[k][0]) @ a
         F[:, g] = 0
-        F[i, g] = (ramp(s, .001, .030) if k == 'Thumb' else ramp(s, -.0054, .0126))[g]
+        F[i, g] = 1.0 if k == 'Thumb' else ramp(s, -.0054, .0126)[g]
     o.add('Hand' + sd, h * (1 - F.sum(0)))
     for k, f in zip(names, F):
         j = J[k]
@@ -324,7 +311,7 @@ def weights(m):
         part = np.asarray(m.attrs['part'])
         out = []
         i = np.nonzero(part == 0)[0]
-        w = spine(p[i])
+        w = spine(p[i], skull=np.asarray(m.attrs['skull'])[i])
         out.append((i, w))
         i = np.nonzero(part == 1)[0]
         w = W(len(i))
@@ -332,7 +319,7 @@ def weights(m):
         out.append((i, legs(p[i], w)))
         for sd, x in (('.L', 1), ('.R', -1)):
             i = np.nonzero((part == 2) & (p[:, 0] * x > 0))[0]
-            out.append((i, hand(p[i], sd, x, np.asarray(m.attrs['digit'])[i])))
+            out.append((i, hand(p[i], sd, x, np.asarray(m.attrs['digit'])[i], np.asarray(m.attrs['thumb'])[i])))
         return merge(n, out)
     if name in ('SR_Shorts', 'SR_CompressionShorts', 'SR_Socks'):
         return legs(p, spine(p, head=False))
@@ -397,8 +384,11 @@ def jacket(m, p):
     co = np.zeros(n, bool)
     for row in m._coll:
         co[np.array(row)] = True
-    co[info['total']:] = z[info['total']:] > ring[:, 2].min()          # ファスナーの襟の部分
-    t = np.where(co, .45 * np.clip(seg_dist(p, ring) / .052, 0, 1), 0)
+    co[info['total']:] = True                                         # ファスナー
+    for rw in info['flap'].values():                                  # 前立て（上の端は、襟の布のすぐ裏に重なっている）
+        co[np.concatenate(rw)] = True
+    # 襟・前立て・ファスナーは同じ式で決める（ずれると、首をかしげたとき前立てが襟の布を突き抜ける）
+    t = co * .45 * np.clip(seg_dist(p, ring) / .052, 0, 1) * ramp(z, 1.222, 1.252)
     o.scale(1 - t)
     o.add('Neck', t)
     return o
@@ -482,6 +472,28 @@ def hand_rv(sd, rows):
     return o
 
 
+def hand_motion(sd, rows):
+    """VRM の動き（T ポーズから測った回転。書き方は hand_rv と同じ）を、作った形の手へ当てる。
+
+    VRM の骨の回転は、T ポーズの向きで、親の骨の後に掛かる。ここの solve は作った形の向きで回すので、親の T ポーズの回転で挟み直す。"""
+    T_ = {n: rot(ax, a) for n, ax, a in t_pose() if n.endswith('.L')}
+    B_ = np.stack([HM.T, HM.R, HM.N])
+    o = []
+    for k, row in rows.items():
+        G = np.eye(3)
+        for s, v in zip(_SEG, row):
+            r = T_.get(f'{k}{s}.L', np.eye(3))
+            v = np.array(v, float) @ B_
+            a = float(np.linalg.norm(v))
+            q = G.T @ (rot(v / a, a) if a > .01 else np.eye(3)) @ G @ r
+            G = G @ r
+            c = np.array([q[2, 1] - q[1, 2], q[0, 2] - q[2, 0], q[1, 0] - q[0, 1]]) / 2
+            a = float(np.degrees(np.arctan2(np.linalg.norm(c), (np.trace(q) - 1) / 2)))
+            if a > .01:
+                o.append((f'{k}{s}{sd}', tuple(unit(c) * ((1, 1, 1) if sd == '.L' else (1, -1, -1))), a))
+    return o
+
+
 def fist(sd, a=70):
     """こぶし。a は曲げの目安。"""
     return fingers(sd, [(a * .95, a * 1.20, a * .80)] * 4, (a * .30, a * .45, a * .60))
@@ -489,7 +501,7 @@ def fist(sd, a=70):
 
 def relax(sd):
     """立ち絵の手: 人さし指は軽く伸ばし、小指へ向けて少しずつ深く曲げる。"""
-    return fingers(sd, [(9, 11, 9), (20, 24, 16), (28, 30, 18), (33, 30, 18)], (0, 0, 0), -2) + hand_rv(sd, dict(Thumb=[(6, -5, 20), (5, 1, 8), (5, 1, 7)]))
+    return fingers(sd, [(9, 11, 9), (20, 24, 16), (28, 30, 18), (33, 30, 18)], (0, 0, 0), -2) + hand_rv(sd, dict(Thumb=[(2, 0, 4), (3, 1, 5), (3, 1, 5)]))
 
 
 def crouch(hip, knee, ankle, sides=('.L', '.R')):
@@ -536,10 +548,6 @@ MOTION_IDLE = dict(Thumb=[(5.5, 15.5, 14.9), (-3.1, -2.2, -5.4), (0, 0, 0)], Ind
                    Middle=[(-.9, -6.6, -2.0), (-.2, -15.0, -1.2), (-.1, -18.0, -1.3)], Ring=[(-4.0, -6.6, -6.0), (-1.3, -14.9, -.5), (-1.4, -17.9, -.4)],
                    Little=[(-7.4, -6.7, -10.4), (-2.5, -14.8, .3), (-2.9, -17.8, .6)])
 
-
-for _n, _h in (('hand_rest', lambda sd: []), ('hand_relax', relax), ('hand_fist', fist), ('hand_wave', lambda sd: fingers(sd, [(-6, 0, 0)] * 4, (-6, -4, 0), 8)),
-               ('hand_v', lambda sd: hand_rv(sd, MOTION_V)), ('hand_mi', lambda sd: hand_rv(sd, MOTION_IDLE))):
-    POSES[_n] = _h('.L') + _h('.R')
 
 GROUND = ('5_hip_bend', '6_deep_knee', '8_toe_point', 'run')          # 足が地面に着く高さまで下げるポーズ
 
@@ -620,7 +628,7 @@ def t_pose():
     """VRM の書き出しで使う T ポーズ: 腕は水平、脚は真下、手のひらは下。
 
     アドオンの自動の T ポーズは、指を 4 本とも平行にそろえてしまう。動きの多くは、指が扇に開いた手（人さし指 9 度・親指 46 度）を前提に作られているので、
-    指は曲げだけを伸ばして、開きは残す（親指は作った形のまま）。"""
+    指は曲げだけを伸ばして、開きは残す。親指は、手のひらの面の上で 46 度に開く（作った形は 35 度で、手のひらの側へ下がっている）。"""
     o = []
     for sd, x in (('.L', 1.0), ('.R', -1.0)):
         m = np.array((x, 1, 1))
@@ -647,6 +655,12 @@ def t_pose():
             for q, e in zip(_SEG, s_):
                 aim(k + q, pr, e, full @ d)
                 pr = k + q
+        j = [np.asarray(q, float) * m for q in _FINGERS['Thumb']]
+        pr = 'Hand'
+        for q, a, b, (deg, dn) in zip(_SEG, j[:-1], j[1:], ((46, .06), (42, .05), (40, .05))):
+            d = HM.T * np.cos(np.radians(deg)) + HM.R * np.sin(np.radians(deg)) - HM.N * dn
+            aim('Thumb' + q, pr, b - a, full @ (d * m))
+            pr = 'Thumb' + q
         aim('UpperLeg', None, h('LowerLeg') - h('UpperLeg'), (0, 0, -1))
         aim('LowerLeg', 'UpperLeg', h('Foot') - h('LowerLeg'), (0, 0, -1))
         turn['Foot'] = G['LowerLeg'].T
@@ -659,6 +673,10 @@ def t_pose():
 
 
 POSES['T'] = t_pose()
+for _n, _h in (('hand_rest', lambda sd: []), ('hand_relax', relax), ('hand_fist', fist), ('hand_wave', lambda sd: fingers(sd, [(-6, 0, 0)] * 4, (-6, -4, 0), 8)),
+               ('hand_v', lambda sd: hand_motion(sd, MOTION_V)), ('hand_mi', lambda sd: hand_motion(sd, MOTION_IDLE)),
+               ('hand_t', lambda sd: [b for b in t_pose() if b[0].endswith(sd) and b[0].startswith(tuple(_FINGERS))])):
+    POSES[_n] = _h('.L') + _h('.R')
 
 
 def deform(m, M):

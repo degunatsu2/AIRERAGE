@@ -74,17 +74,17 @@ def head_parts():
     up, lo, tg = E.teeth(), E.teeth(True), E.tongue()
     for key, show, tip, wide in (('A', .22, .44, .0112), ('E', .30, .50, .0112), ('O', .13, .40, .0074), ('U', .0, .34, .0046),
                                  ('Joy', .25, .46, .0118), ('Sad', .0, .44, .0078), ('Surprise', .15, .36, .0084)):
-        top, bot = H.MOUTHS[key][:2]
+        top, bot, drop = H.MOUTHS[key][:3]
         zt, zb = H.face_px(0.0, top[0][1])[2], H.face_px(0.0, bot[0][1])[2]
         k = 'Mouth_' + key
         up.keys[k] = np.asarray(up.v) + (0, 0, zt - show * (zt - zb) - E.TEETH_UP)
-        lo.keys[k] = np.asarray(lo.v) + (0, .0110, zb - .0050 - E.TEETH_LOW)
-        tg.keys[k] = E.tongue_shape(zb + tip * (zt - zb), wide, tip * (zt - zb) + .0040)
+        lo.keys[k] = E.behind(np.asarray(lo.v) + (0, .0110, zb - .0050 - E.TEETH_LOW), drop, .0060)
+        tg.keys[k] = E.tongue_shape(zb + tip * (zt - zb), wide, tip * (zt - zb) + .0040, drop=drop)
     # かみ合わせる形は、できた歯の位置をそのまま形にして、閉じた口では上下に離して唇の裏へ隠す（口の端のすき間から白がのぞかないように）
     for key in H.MOUTHS:
         if key != 'Closed' and 'Mouth_' + key not in up.keys:
             up.keys['Mouth_' + key], lo.keys['Mouth_' + key] = np.asarray(up.v), np.asarray(lo.v)
-    up.v, lo.v = [tuple(p) for p in np.asarray(up.v) + (0, 0, .0045)], [tuple(p) for p in np.asarray(lo.v) - (0, 0, .0045)]
+    up.v, lo.v = [tuple(p) for p in np.asarray(up.v) + (0, 0, .0045)], [tuple(p) for p in np.asarray(lo.v) + (0, .0050, -.0045)]
     for m in (up, lo, tg):
         te.join(m)
     return dict(SR_Body=body, SR_Eyes=ey, SR_Teeth=te)
@@ -187,8 +187,8 @@ def main():
         bpy_save(a.save)
 
 
-# 気になる所を拡大して見る（'spot'）: 横の角度, 上の角度, 見る点 x, y, z, 1 m あたりの画素
-SPOT = [float(q) for q in os.environ.get('SR_SPOT', '30,0,.062,-.100,1.205,20000').split(',')]
+# 気になる所を拡大して見る（'spot'・'spot1'・…）: 横の角度, 上の角度, 見る点 x, y, z, 1 m あたりの画素。「;」で区切って並べる
+SPOTS = [[float(q) for q in s.split(',')] for s in os.environ.get('SR_SPOT', '30,0,.062,-.100,1.205,20000').split(';')]
 
 
 def around(S, az, el, target, px_per_m, res):
@@ -270,7 +270,7 @@ SHOTS = {
     'neckline': lambda S: around(S, 0, 8, (0, -.05, 1.27), 6000, (900, 700)),
     'neckline40': lambda S: around(S, 40, 8, (0, -.05, 1.27), 6000, (900, 700)),
     'collar30': lambda S: around(S, 30, 0, (.045, -.05, 1.25), 7000, (900, 900)),
-    'spot': lambda S: around(S, *SPOT[:2], SPOT[2:5], SPOT[5], (900, 900)),
+    **{f'spot{i or ""}': lambda S, q=q: around(S, *q[:2], q[2:5], q[5], (900, 900)) for i, q in enumerate(SPOTS)},
     'collar-30': lambda S: around(S, -30, 0, (-.045, -.05, 1.25), 7000, (900, 900)),
     'mouth': lambda S: around(S, 0, 0, (0, -.09, 1.367), 24000, (900, 700)),
     'hem': lambda S: around(S, 20, 4, (.028, -.09, .738), 11000, (900, 700)),

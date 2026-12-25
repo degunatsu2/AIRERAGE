@@ -162,7 +162,7 @@ def materials(objs, tex):
         t.pbr_metallic_roughness.base_color_factor = (1, 1, 1, 1)
         t.emissive_factor = (0, 0, 0)
         x.shade_color_factor = (1, 1, 1)
-        x.shading_toony_factor = .97
+        x.shading_toony_factor = 1 - S.SOFT.get(n, .03)
         x.gi_equalization_factor = .9
         x.parametric_rim_color_factor = (0, 0, 0)
         key = n.replace('M_SR_', 'T_SR_')

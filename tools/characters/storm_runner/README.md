@@ -20,7 +20,6 @@
 | `export.py` | FBX・`.blend`・VRM を書き出す |
 | `vrm.py` | VRM の設定（MToon の材質・表情の割り当て・視線・揺れ・すその連動・使い方の決まり）と、書き出した VRM の検査 |
 | `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
-| `read_ref.py` → `tones.npz` | 立ち絵と動画から、影の段の領域だけを読む（1 回だけ使った） |
 | `ear_cc0.npz` | 耳の元の網（Blender Studio「Human Base Meshes」、CC0） |
 
 ## 作り直す手順
@@ -49,9 +48,25 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
 
 `--pose 1_A` は、指をゆるく曲げた立ち絵の手で撮る（付けないと、指を伸ばした基本の姿勢）。`--follow` は、光をカメラと一緒に回す（ターンテーブル動画と同じ条件）。`SR_FAST=1` を付けて絵を描くと、粗いが速い。
 
+## 形の判断と理由
+
+指示書の「重大な形状判断を行った場合は、理由を README に記録する」に当たるもの。くわしくは `docs/26` の 1 章・3 章。
+
+| 判断 | 理由 |
+|---|---|
+| 顔の部品の位置・目の間隔・鼻の高さ・頭と靴の大きさは、立ち絵より近年の 3D モデルの比率に合わせた | 絵では自然な間隔も、立体にすると離れて見える（ユーザーの指示） |
+| **脚は立ち絵より太くした** | 立ち絵の細さは資料の指定もれ。陸上の経験者らしい脚にする（ユーザーの指示） |
+| 親指の付け根を手首から離し、手のひらの側へ下げた | 手首のすぐ先・手のひらと同じ面にあると、付け根が低く見え、曲げると皮膚がゆがむ |
+| 指を伸ばした形を基本にした | 動きを付けやすく、VRM の動きとも合う。立ち絵の手は姿勢 `1_A` |
+| もみあげは風のない形にした | 立ち絵は風に流れた形。揺れは骨で付ける（ユーザーの指示） |
+| 服の下の身体は作らない | 見えない。作るのは顔・首・手・脚の見える所だけ |
+
 ## 直すときの手がかり
 
-- **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。
+- **顔**: 高さごとの断面と、目・口の画素の表（`head.py`・`eyes.py`）。横から見た鼻の下と唇は `_LIPS`、口のまわりの網の輪は `mouth_rings`（`RING_*`。口の角で面が裏返ると、VRM で桃色の点になる）。
+  顔の面の奥行きは、どこからでも `skin_y`（あごを下げたときは `jaw_skin`）で求める。目・口の中・前髪も、この面に合わせて置く。
+- **脚の太さ**: `limbs.py` の `_LEG`（高さごとの外・内・前・後ろのふち）と、筋肉のふくらみ `_FORM`。変えたら `bottoms.py` のショーツとスパッツも合わせる。
+- **服のしわ**: 濃さと端の溶け方は `cloth.py` の `KINDS`・`fold`・`paint`。細くとがらせたり、線や濃い芯を足したりすると、切り傷に見える。布の光の向きは `srkit.py` の `soft_normals`。
 - **顔の部品の高さ**: `head.py` の `EYE_DY`・`BROW_DY`・`NOSE_DY`・`MOUTH_DY`（立ち絵の画素。＋が下）。形も絵も一緒に動く。
 - **目の間隔と幅**: `head.py` の `EYE_IN_H`（目頭の位置）・`EYE_WX`（幅の倍率）。目の線・まつげ・虹彩が一緒に動く。
 - **頭と靴の大きさ**: `balance.py` の `HEAD`・`CROWN`・`SHOE`。
@@ -67,11 +82,11 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
   もみあげと後ろの横髪は `side_locks` の薄い板 `panel`（左だけを書き、右は鏡にして長さを変える）。付け根は分け目の線 `RIDGE` でそろえる。
 - **手**: 基本の形は、指を伸ばした `handmesh.py` の `_chain`。曲げた形は骨で作る（`rig.py` の `fingers`・`relax`・`fist`・`v_sign`）。骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。
   **手首と袖口**: `limbs.py` の `fit_cuff` が、袖口の中の手首を布の内側へ寄せる。効く範囲（袖口から 8 mm 先まで）を広げない。親指の付け根がつぶれる。手首や袖口（`jacket.py` の `SY`・`SD`）を変えて「押しつぶしている」と止まったら、
-  手首を細くするか袖口を広げる。親指に付いて動く量は `rig.py` の `hand`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
+  手首を細くするか袖口を広げる。親指に付いて動く量は `handmesh.py` の `thumb_share`、関節の輪の置き方は `ring_u`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
 - **スパッツ**: 肌からの浮きは `bottoms.py` の `CP_GROW`、すその高さは `CP_HEM`。左右の脚で同じ絵を使う（`share`）。つやと縫い目は `paint_clothes.py` の `compression`。
 - **ポニーテール**: `hair.py` の `PONY`。`I`・`O` が正面のふち、`side` が横から見た奥行き。
 - **上着のしわ**: 袖の谷の位置は `paint_jacket.py` と `jacket.py` で同じ線を使う（網の節が谷に乗る）。しわ 1 本ずつの向き・幅・くっきりする側は `paint_jacket.py`。
-- **影の出る境目**: `scene.py` の `EDGE`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。
+- **影の出る境目とぼかし**: `scene.py` の `EDGE`・`SOFT`。Unity の `StormRunnerModelBuilder` の表と同じ値にする。
 - **輪郭線の色**: `scene.py` の `LINES`。Unity の表 `MaterialList` の色と同じ値にする。影を落とさない部品は `NO_SHADOW`（Unity は `NoShadow`）。
 - **輪郭線の太さ**: `build.py` の `LINE`。これも Unity の表と同じ値にする。部品の中での強弱は、頂点の色の R（`attrs['outline']`）。
 - **両面で描く材質**: `scene.py` の `BOTH_SIDES`。Unity の `_Cull` も合わせる。
