@@ -1,19 +1,19 @@
-// 光の翼（docs/28 3.3。STORM RUNNER の R）。1 枚ずつの羽根・前の縁の骨・手首の結晶・付け根の輪を、1 つのメッシュで描く。
-// - POSITION は開いた形、TEXCOORD1 はたたんだ形。_Open で、付け根の羽根から順に開く。
-// - color.r = 種類（0 羽根、0.5 光の線、1 結晶）、g = 開く順（0 先に開く → 1 後）、b = 層の濃さ、a = 端のぼかし。
-// - 羽根は、付け根ほど白く濃く、先へ行くほど色だけになって透ける。真ん中の軸と縁だけが細く光る。
+// 光の翼（docs/28 3.4。STORM RUNNER の R）。平らな面と線だけで組んだ、幾何学の翼と羽根を描く。
+// - POSITION は開いた形、TEXCOORD1 はたたんだ形（羽根では、かけらが散った形）。_Open で、付け根の形から順に動く。
+// - color.r = 種類（0 面、1 線）、g = 開く順（0 先 → 1 後）、b = 濃さ。
+// - uv.x = 面の明るさ（0 濃い色 → 0.5 主な色 → 1 白）、線は 1 が白・0 が主な色。uv.y = 線を横切る向き。
+// 面ごとに明るさを 1 つに決めて（なめらかにぼかさない）、折り紙や結晶のように、面の切り替わりで形を見せる。
 Shader "Airerage/WingOfLight"
 {
     Properties
     {
-        [NoScaleOffset] _Noise ("Noise (R brush, G flow, B lines, A torn)", 2D) = "gray" {}
         _Light ("Light", Color) = (0.95, 1, 0.98, 1)
         _Mid ("Mid", Color) = (0.1, 0.85, 0.78, 1)
         _Deep ("Deep", Color) = (0.05, 0.35, 0.75, 1)
         _Open ("Open", Range(0, 1)) = 1
-        _Bend ("Bend: amount (rad), tip lag (rad)", Vector) = (0, 0, 0, 0)
-        _Fade ("Fade: dissolve 0-1, opacity, spark 0-1", Vector) = (0, 1, 0, 0)
-        _Glow ("Glow", Float) = 1.7
+        _Bend ("Bend: amount (rad), tip lag (rad), spread", Vector) = (0, 0, 0, 0)
+        _Fade ("Fade: dissolve 0-1, opacity, flash 0-1, shine position", Vector) = (0, 1, 0, -10)
+        _Glow ("Glow", Float) = 1.5
     }
 
     SubShader
@@ -32,9 +32,6 @@ Shader "Airerage/WingOfLight"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            TEXTURE2D(_Noise);
-            SAMPLER(sampler_Noise);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Light;
@@ -58,16 +55,20 @@ Shader "Airerage/WingOfLight"
             {
                 float4 positionCS : SV_POSITION;
                 half4 color : COLOR;
-                float3 uv : TEXCOORD0;
+                float4 uv : TEXCOORD0; // xy = uv、z = 開き具合、w = 光の筋が通る向きの位置
             };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                float turn = saturate(_Open * 1.7 - input.color.g * 0.7);
-                turn = turn * turn * (3.0 - 2.0 * turn);
-                float3 p = lerp(input.folded, input.positionOS.xyz, turn);
-                // 羽ばたきのしなり: 付け根から離れるほど大きく、遅れて曲がる。
+                float order = input.color.g;
+                float turn = saturate(_Open * 1.8 - order * 0.8);
+                float eased = 1.0 - (1.0 - turn) * (1.0 - turn) * (1.0 - turn);
+                // 決まった所で、少し行きすぎてから止まる（機械がかみ合う動き）。
+                eased += 0.10 * sin(eased * 3.14159) * turn;
+                float3 p = lerp(input.folded, input.positionOS.xyz, eased);
+                // 羽ばたきに合わせて、外の形ほど遠くへ離れる（1 つずつ浮いている）。
+                p.xy *= 1.0 + _Bend.z * order;
                 float reach = length(p.xy);
                 float angle = _Bend.x * reach + _Bend.y * reach * reach;
                 float s, c;
@@ -75,62 +76,37 @@ Shader "Airerage/WingOfLight"
                 p.xy = float2(c * p.x - s * p.y, s * p.x + c * p.y);
                 output.positionCS = TransformObjectToHClip(p);
                 output.color = input.color;
-                output.uv = float3(input.uv, turn);
+                output.uv = float4(input.uv, turn, input.positionOS.x + input.positionOS.y * 0.6);
                 return output;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
-                float u = input.uv.x;
-                float v = input.uv.y;
-                float kind = input.color.r;
                 float order = input.color.g;
-                float torn = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, float2(u * 0.5 + order * 1.7, v * 0.3 + order)).a;
-                float keep = smoothstep(_Fade.x * 1.5 - 0.5, _Fade.x * 1.5, torn * 0.75 + 0.25 * (1.0 - u));
-
-                if (kind > 0.25)
+                // 先の形から順に消える。
+                float keep = saturate((1.0 - _Fade.x * 1.35 + 0.35 * (1.0 - order)) * 3.0 - _Fade.x * 1.6);
+                keep = _Fade.x <= 0.0 ? 1.0 : keep;
+                float tone = input.uv.x;
+                float shine = smoothstep(0.10, 0.02, abs(input.uv.w - _Fade.w));
+                float white = saturate(_Fade.z + shine * 0.8 + 0.7 * step(input.uv.z, 0.98) * input.uv.z);
+                half3 lit = _Light.rgb * _Glow;
+                half3 colour;
+                float alpha;
+                if (input.color.r > 0.5)
                 {
-                    // 光の線と結晶: 芯は白く、外は主な色。結晶の面の明るさは uv.x に入っている。
-                    float off = abs(v - 0.5) * 2.0;
-                    float core = kind > 0.75 ? 0.35 + 0.65 * u : smoothstep(0.75, 0.15, off);
-                    float body = kind > 0.75 ? 0.92 : smoothstep(1.0, 0.35, off);
-                    float shown = body * input.color.a * input.color.b * keep * _Fade.y * smoothstep(0.0, 0.25, input.uv.z);
-                    half3 bright = lerp(_Mid.rgb * 1.1, _Light.rgb * _Glow, core);
-                    return half4(bright * shown, shown * 0.85);
+                    float off = abs(input.uv.y - 0.5) * 2.0;
+                    alpha = smoothstep(1.0, 0.45, off);
+                    colour = lerp(_Mid.rgb * 1.15, lit, tone);
                 }
-
-                float off = abs(v - 0.5) * 2.0;
-                float pixel = max(fwidth(off), 1e-3);
-                // 羽枝: 軸から縁へ、先の方へ斜めに流れる細かい筋と、先へ抜けていく風。
-                half flow = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, float2(u * 0.8 - _Time.y * 0.55 + order * 2.1, v * 0.35 + order * 1.3)).r;
-                float comb = (u * 2.6 - off * 0.55) * 26.0;
-                float combPixel = fwidth(comb);
-                float barbs = lerp(0.5 + 0.5 * sin(comb * 6.2832), 0.5, saturate(combPixel * 2.2 - 0.3));
-                // 縁の細い光と、真ん中の軸（遠くでも消えないように、画面の 1 ピクセルより細くしない）。
-                float rim = smoothstep(1.0 - max(0.12, pixel * 2.0), 1.0 - pixel * 0.8, off) * smoothstep(1.0, 1.0 - pixel, off) * step(0.5, v);
-                float quill = smoothstep(max(0.09, pixel * 1.2), 0.0, off) * smoothstep(1.0, 0.55, u);
-                float edge = smoothstep(1.0, 1.0 - max(0.08, pixel * 1.5), off);
-
-                float root = smoothstep(0.62, 0.0, u);
-                float face = lerp(0.26, 0.44, root) * (0.72 + 0.28 * barbs) + 0.24 * flow * smoothstep(1.0, 0.35, u);
-                float light = saturate(root * 0.42 + 0.6 * quill + 0.3 * flow * flow);
-                half3 colour = lerp(lerp(_Mid.rgb * 1.12, _Deep.rgb, smoothstep(0.3, 1.0, u) * 0.8), _Light.rgb * _Glow, light);
-                float thick = saturate(face * edge + 0.55 * quill);
-                // 前の縁の側だけに光の線（両側に引くと、針金の輪郭に見える）。先へ行くほど細く残る。
-                float line01 = rim * lerp(0.8, 0.45, u);
-                colour = lerp(colour, _Light.rgb * _Glow * 0.92, saturate(line01));
-                thick = saturate(max(thick, line01));
-                // 後ろの縁の側は、濃い色の細いふち。雪や白い壁の前でも、羽根の 1 枚ずつが分かる。
-                float shade = smoothstep(1.0 - max(0.34, pixel * 2.5), 1.0 - pixel, off) * smoothstep(1.0, 1.0 - pixel, off) * step(v, 0.5) * lerp(0.62, 0.4, u);
-                colour = lerp(colour, _Deep.rgb * 0.82, shade);
-                thick = saturate(max(thick, shade));
-                // 開くとき、光が付け根から先へ走る。
-                float run = input.uv.z * 1.5;
-                float wipe = 1.0 - smoothstep(run - 0.12, run, u);
-                float front = smoothstep(run - 0.32, run - 0.06, u) * wipe * step(input.uv.z, 0.995);
-                colour = lerp(colour, _Light.rgb * _Glow * 1.2, front);
-                float alpha = saturate(thick + 0.5 * front * edge) * wipe * input.color.a * input.color.b * keep * _Fade.y;
-                return half4(colour * alpha, alpha * 0.9);
+                else
+                {
+                    // 暗い面は濃い色、真ん中は主な色、明るい面は白に寄せた色。明るい面ほど濃く、暗い面は後ろが透ける。
+                    colour = tone < 0.5 ? lerp(_Deep.rgb * 0.95, _Mid.rgb, tone * 2.0) : lerp(_Mid.rgb, lerp(_Mid.rgb, _Light.rgb, 0.85) * 1.10, tone * 2.0 - 1.0);
+                    alpha = lerp(0.60, 0.90, tone);
+                }
+                colour = lerp(colour, lit, white * 0.75);
+                alpha = saturate(alpha + white * 0.25) * input.color.b * keep * _Fade.y * smoothstep(0.0, 0.18, input.uv.z);
+                return half4(colour * alpha, alpha * 0.92);
             }
             ENDHLSL
         }

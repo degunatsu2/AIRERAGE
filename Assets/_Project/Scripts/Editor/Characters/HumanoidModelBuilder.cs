@@ -59,6 +59,9 @@ namespace Airerage.Editor.Characters
             public Vector3 Grip;
         }
 
+        // 足首の骨から、かかとの後ろ（足に付ける光の翼の付け根）まで（Unity でのモデルの軸、m）。
+        private static readonly Vector3 Heel = new Vector3(0f, 0.035f, -0.10f);
+
         // 見えない所に出たと判断されて消えないように、体の真ん中からこれだけは描く範囲とみなす（m。伸ばした手足と、なびく髪まで）。
         private const float DrawnRadius = 1.6f;
 
@@ -120,7 +123,10 @@ namespace Airerage.Editor.Characters
                 view.Configure(motionAsset, spec.Moves, pose, model, motion.Bones.Select(name => Joint(model, Find(name))).ToArray(), hips, helpers,
                     model.GetComponentInChildren<StockHolderView>(true),
                     new[] { Find("Hand.L"), Find("Hand.R") },
-                    new[] { Local(model, Find("Hand.L"), new Vector3(-spec.Grip.x, spec.Grip.y, spec.Grip.z)), Local(model, Find("Hand.R"), spec.Grip) });
+                    new[] { Local(model, Find("Hand.L"), new Vector3(-spec.Grip.x, spec.Grip.y, spec.Grip.z)), Local(model, Find("Hand.R"), spec.Grip) },
+                    new[] { Find("Foot.L"), Find("Foot.R") },
+                    new[] { Local(model, Find("Foot.L"), Heel), Local(model, Find("Foot.R"), Heel) },
+                    new[] { Heelward(model, Find("Foot.L")), Heelward(model, Find("Foot.R")) });
                 HairSway.Strand[] strands = spec.Hairs.Select(hair => Strand(model, hair, bones)).ToArray();
                 view.Hair.Configure(strands, spec.Bodies.Select(body => Collider(model, body, Find(body.Bone), strands)).ToArray(),
                     new[] { Wall(model, Find("Head"), Find("Head")), Wall(model, Find("UpperChest"), Find("Neck")) });
@@ -166,6 +172,9 @@ namespace Airerage.Editor.Characters
         {
             return bone.InverseTransformPoint(bone.position + model.TransformVector(offset));
         }
+
+        // かかとの向き（モデルの後ろ）を、足の骨の軸で表す。
+        private static Vector3 Heelward(Transform model, Transform bone) => bone.InverseTransformDirection(model.TransformDirection(Vector3.back));
 
         private static HairSway.Strand Strand(Transform model, Hair hair, Dictionary<string, Transform> bones)
         {

@@ -14,7 +14,7 @@ namespace Airerage.Runtime.Presentation
     /// STORM RUNNER の風の表示（docs/28 3 章。描き方は StormWind）。状態を読んで、今どの風を出すかだけを決める。
     /// - 通常の攻撃 5 つ（STORM RUNNER だけ）: 蹴りの軌道の三日月・風の刃・竜巻・急降下の錐・走る殻と帯。
     /// - ウインドクローク（CombatState.SpeedBoostTicksLeft）: 体に巻き付く風の帯。THIEF が写したときも出す。
-    /// - キャッスルインジエアー（SkyBoostTicksLeft）: 背中の風の翼と、足もとの気流。
+    /// - キャッスルインジエアー（SkyBoostTicksLeft）: 足の後ろの幾何学の翼と、足もとの気流。散った羽根はその場に残って消える。
     /// - 突風の溜め（ActionState.Recast）: 照準の側へ集まる風。
     /// 色は、その人の共鳴の色（ストックホルダーのコア。CharacterView.Resonance）から作る。残りの時間の円形のゲージは CharacterView。
     /// </summary>
@@ -28,6 +28,7 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private MonoBehaviour _source;
 
         private readonly List<Winds> _winds = new List<Winds>();
+        private readonly FootPose[] _feet = new FootPose[2];
         private ISimulationFeed _feed;
 
         // 1 人分。
@@ -51,6 +52,9 @@ namespace Airerage.Runtime.Presentation
         public bool ShowsTornado(int index) => index >= 0 && index < _winds.Count && _winds[index].ShowingTornado;
 
         public bool ShowsGustWindup(int index) => index >= 0 && index < _winds.Count && _winds[index].ShowingGather;
+
+        /// <summary>キャラクター index が R で散らした羽根（まだ風を出していなければ null。テスト用）。</summary>
+        public FeatherTrail TrailOf(int index) => index >= 0 && index < _winds.Count ? _winds[index].Wind?.Trail : null;
 
         /// <summary>キャラクター index の風の部品を、今いくつ描いているか（テスト用）。</summary>
         public int PartsOf(int index) => index >= 0 && index < _winds.Count && _winds[index].Wind != null ? _winds[index].Wind.Shown : 0;
@@ -127,17 +131,21 @@ namespace Airerage.Runtime.Presentation
                 }
                 winds.Wind = new StormWind($"StormWind{index}", gameObject.layer);
             }
-            if (!alive)
-            {
-                winds.Wind.Hide();
-                return;
-            }
-
             CharacterView view = _feed.ViewOf(index);
             Vector3 center = view != null ? view.transform.position : new Vector3(state.Position.X, state.Position.Y, 0f);
             WindTone tone = WindTone.From(view != null ? view.Resonance : character != null ? character.ThemeColor : CloakColor);
             float clock = attacking ? view != null ? view.AttackClock(state) : state.Action.Ticks : 0f;
             StormWind wind = winds.Wind;
+            float now = view != null ? view.ShownSeconds : _feed.CurrentTick * SimTime.DeltaTime;
+            if (!alive)
+            {
+                // 風はすぐに消す。散った羽根だけは、消えるまでその場に残す。
+                wind.DropWind();
+                wind.Begin();
+                wind.Feathers(tone.Toward(CastleColor, 0.15f), now);
+                wind.End();
+                return;
+            }
             wind.Begin();
             if (attacking && storm && !CombatTuning.IsSpecial(state.Action.Attack))
             {
@@ -154,10 +162,17 @@ namespace Airerage.Runtime.Presentation
             }
             if (winds.ShowingCastle)
             {
-                float speed = new Vector2(state.Velocity.X, state.Velocity.Y).magnitude;
-                wind.Castle(tone.Toward(CastleColor, 0.35f), center, state.Facing, Seconds(config.Skills.SkyBoost.DurationTicks - state.Combat.SkyBoostTicksLeft),
-                    Seconds(state.Combat.SkyBoostTicksLeft), Mathf.Clamp01(speed / 22f));
+                if (view == null || !view.TryGetFeet(_feet))
+                {
+                    // 足のない仮の見た目は、体の箱の下の後ろに付ける。
+                    var heel = new Vector3(center.x - state.Facing * 0.16f, center.y - 0.66f, center.z);
+                    _feet[0] = new FootPose { Heel = heel + new Vector3(0f, 0f, 0.12f), Back = Vector3.left * state.Facing };
+                    _feet[1] = new FootPose { Heel = heel - new Vector3(0f, 0f, 0.12f), Back = Vector3.left * state.Facing };
+                }
+                wind.Castle(tone.Toward(CastleColor, 0.15f), center, _feet, state.Facing, Seconds(config.Skills.SkyBoost.DurationTicks - state.Combat.SkyBoostTicksLeft),
+                    Seconds(state.Combat.SkyBoostTicksLeft), new Vector2(state.Velocity.X, state.Velocity.Y), now);
             }
+            wind.Feathers(tone.Toward(CastleColor, 0.15f), now);
             if (winds.ShowingGather)
             {
                 Vector2 aim = Direction(state);

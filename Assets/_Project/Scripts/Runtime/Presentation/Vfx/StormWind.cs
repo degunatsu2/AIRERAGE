@@ -91,6 +91,12 @@ namespace Airerage.Runtime.Presentation.Vfx
             _pool.Hide();
         }
 
+        /// <summary>出ていた技の風を、続きを描かずに捨てる（撃破されたとき。散った羽根は残る）。</summary>
+        public void DropWind()
+        {
+            _casts.Clear();
+        }
+
         public void Dispose()
         {
             _casts.Clear();
@@ -542,12 +548,16 @@ namespace Airerage.Runtime.Presentation.Vfx
             }
         }
 
-        /// <summary>キャッスルインジエアー: 背中の 1 対の光の翼（WingPainter）と、足もとから立ちのぼる透ける気流。age・left は秒、speed01 は動く速さ（0〜1）。</summary>
-        public void Castle(in WindTone tone, Vector3 center, int facing, float age, float left, float speed01)
+        /// <summary>
+        /// キャッスルインジエアー: 足の後ろの 1 対の光の翼（WingPainter）と、足もとから立ちのぼる透ける気流。age・left は秒、velocity は動く速さ（m/s）、
+        /// now は試合の時刻（秒。散る羽根を放した時刻に使う）。
+        /// </summary>
+        public void Castle(in WindTone tone, Vector3 center, FootPose[] feet, int facing, float age, float left, Vector2 velocity, float now)
         {
             float open = EaseOut(Mathf.Clamp01(age / 0.5f));
             float fade = Mathf.Clamp01(left * 2.5f);
-            WingPainter.Draw(_pool, _kit, tone, center + new Vector3(-facing * 0.13f, 0.30f, 0f), facing, age, left, speed01);
+            _wings.Draw(_pool, _kit, tone, feet, facing, age, left, velocity);
+            Scatter(center, facing, age, left, now);
             // 足もとの気流: 平たい渦と、立ちのぼる筋。
             for (int i = 0; i < 2; i++)
             {
@@ -586,6 +596,74 @@ namespace Airerage.Runtime.Presentation.Vfx
                 WindPainter.Shards(_pool, _kit, tone, center, Quaternion.Euler(0f, 0f, 90f), t, 2.6f, 0.17f, 0.6f, 0.45f, Vector3.up);
             }
         }
+
+        /// <summary>散った羽根を描く（R が終わった後も、撃破された後も、消えるまでその場に残る）。</summary>
+        public void Feathers(in WindTone tone, float now) => _feathers.Draw(_pool, _kit, tone, now);
+
+        /// <summary>残っている羽根の数と、1 枚の今の場所（テスト用）。</summary>
+        public FeatherTrail Trail => _feathers;
+
+        // 羽根を放す: 開くときに一度に、動いている間は進んだ道のりに沿って、消えるときに翼の形のまま。
+        private void Scatter(Vector3 center, int facing, float age, float left, float now)
+        {
+            float passed = now - _scatteredAt;
+            float moved = Vector3.Distance(center, _scatteredFrom);
+            float before = _scatteredAge, remaining = _scatteredLeft;
+            _scatteredAt = now;
+            _scatteredFrom = center;
+            _scatteredAge = age;
+            _scatteredLeft = left;
+            // 止まっている（一時停止）か、時刻が飛んだ（始まり・巻き戻し・リプレイの移動）か、場所が飛んだ（ワープ）ときは放さない。
+            if (passed <= 0f || passed > 0.25f || moved > 4f)
+            {
+                _due = 0f;
+                return;
+            }
+            if (before < BurstAt && age >= BurstAt)
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    float angle = (20f + 14f * i) * Mathf.Deg2Rad;
+                    var away = new Vector3(-Mathf.Cos(angle) * facing, Mathf.Sin(angle), 0f);
+                    _feathers.Release(now, _wings.PointOn(i % 2, 0.3f) + away * 0.15f, away * Mathf.Lerp(2.2f, 4.2f, Mathf.Repeat(i * 0.618f, 1f)), 0.36f);
+                }
+            }
+            if (remaining > WingPainter.CloseSeconds && left <= WingPainter.CloseSeconds)
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    float t = 0.15f + 0.85f * Mathf.Repeat(i * 0.618f, 1f);
+                    float angle = (10f + 13f * i) * Mathf.Deg2Rad;
+                    _feathers.Release(now, _wings.PointOn(i % 2, t), new Vector3(-Mathf.Cos(angle) * facing, Mathf.Sin(angle), 0f) * Mathf.Lerp(1.5f, 5.5f, Mathf.Repeat(i * 0.382f, 1f)));
+                }
+                return;
+            }
+            if (age < WingPainter.OpenSeconds || left < WingPainter.CloseSeconds)
+            {
+                return;
+            }
+            // 0.8 m 進むごと、止まっていても 0.4 秒ごとに 1 枚。
+            _due += moved / 0.8f + passed / 0.4f;
+            while (_due >= 1f)
+            {
+                _due -= 1f;
+                int step = ++_steps;
+                float t = Mathf.Lerp(0.45f, 1f, Mathf.Repeat(step * 0.618f, 1f));
+                Vector3 from = _wings.PointOn(step % 2, t);
+                _feathers.Release(now, from, new Vector3(-0.35f * facing, 0.45f, 0f) * Mathf.Repeat(step * 0.382f, 1f));
+            }
+        }
+
+        private const float BurstAt = 0.1f;
+
+        private readonly WingPainter _wings = new WingPainter();
+        private readonly FeatherTrail _feathers = new FeatherTrail();
+        private Vector3 _scatteredFrom;
+        private float _scatteredAt = float.NegativeInfinity;
+        private float _scatteredAge;
+        private float _scatteredLeft;
+        private float _due;
+        private int _steps;
 
         /// <summary>
         /// キャラクター選択で決めたとき（decide の動き）: しゃがむ間に風を集め、跳ぶと同時に巻き上がり、かかえ込みの 1 回転に風の輪が付いて回り、

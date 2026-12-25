@@ -1,6 +1,7 @@
 using Airerage.Core.Combat;
 using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
+using Airerage.Runtime.Presentation.Vfx;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -60,6 +61,9 @@ namespace Airerage.Runtime.Presentation
             point = default;
             return false;
         }
+
+        /// <summary>足の後ろ（[0] = 左、[1] = 右。足に付ける光の翼の付け根）。足のないモデルは false。</summary>
+        public virtual bool TryGetFeet(FootPose[] feet) => false;
 
         /// <summary>
         /// 今の状態の姿勢にする。sweepDegrees は水平に回る技の回転（度。前が 0）。flash は体を光らせる色（A = 強さ。0 なら光らせない）。

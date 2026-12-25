@@ -981,6 +981,8 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
+            // 重なりの順は Layout のイベントのときの値で決まるので、描かずに返る前に入れる。
+            GUI.depth = Depth;
             if (!Shown || Event.current.type != EventType.Repaint || !HudFade.Revealed)
             {
                 return;
@@ -990,7 +992,6 @@ namespace Airerage.Runtime.Presentation
             {
                 _bankIcon = GuideIcons.Bank(64, BankColor);
             }
-            GUI.depth = Depth;
             Color previous = GUI.color;
             Matrix4x4 matrix = HudScale.Begin(Vector2.zero);
             Rect map = MapRect;

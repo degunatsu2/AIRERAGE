@@ -297,16 +297,25 @@ namespace Airerage.Editor
             root.anchoredPosition = left;
             root.sizeDelta = size;
             RectTransform ground = Box(root, "Ground");
-            Stretch(ground);
+            // 顔より広く敷き、名前の下で札の色に溶かす（右の端に境目を出さない。2026-12-25 のユーザーの要望）。
+            ground.anchorMin = Vector2.zero;
+            ground.anchorMax = new Vector2(0f, 1f);
+            ground.pivot = new Vector2(0f, 0.5f);
+            ground.offsetMin = Vector2.zero;
+            ground.offsetMax = new Vector2(size.x * FaceGroundWidth, 0f);
             var fill = ground.gameObject.AddComponent<SlantedFill>();
             fill.Configure(0.35f, false);
+            fill.SetMelt(true);
             Color theme = character.ThemeColor;
             Color deep = TitleStroke.Deep(theme);
-            fill.Set(0f, 1f, new Color(deep.r * 0.45f, deep.g * 0.45f, deep.b * 0.45f, 1f), new Color(theme.r, theme.g, theme.b, 1f));
+            fill.Set(0f, 1f, new Color(deep.r * 0.8f, deep.g * 0.8f, deep.b * 0.8f, 1f), new Color(theme.r, theme.g, theme.b, 1f));
             RectTransform picture = Box(root, "Picture");
             Stretch(picture);
-            picture.gameObject.AddComponent<SlantedPicture>().Configure(character.Face, 0.35f);
+            picture.gameObject.AddComponent<SlantedPicture>().Configure(character.Face, 0.35f, 0.16f);
         }
+
+        // 顔の後ろの色が溶けきるまでの幅（顔の幅の何倍か）。
+        private const float FaceGroundWidth = 2.1f;
 
         private static void Stretch(RectTransform rect)
         {

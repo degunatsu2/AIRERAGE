@@ -348,11 +348,12 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
+            // 重なりの順は Layout のイベントのときの値で決まるので、描かずに返る前に入れる。
+            GUI.depth = Depth;
             if (Event.current.type != EventType.Repaint || _edgeH == null)
             {
                 return;
             }
-            GUI.depth = Depth;
             Color previous = GUI.color;
             Matrix4x4 matrix = GUI.matrix;
             DrawEdges();

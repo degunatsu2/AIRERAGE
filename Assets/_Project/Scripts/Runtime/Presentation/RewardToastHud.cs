@@ -29,6 +29,9 @@ namespace Airerage.Runtime.Presentation
         /// <summary>一度に並べる知らせの数（これより多い分は 1 つにまとめる）。</summary>
         public const int MaxQueued = 4;
 
+        /// <summary>重なりの順（GUI.depth。いちばん手前）。</summary>
+        public const int Depth = -1000;
+
         // 基準の大きさ（1080 の高さのとき）。
         private const float Width = 640f;
         private const float Height = 104f;
@@ -145,11 +148,13 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
+            // 重なりの順は、描く前の Layout のイベントのときの値で決まる（小さなアプリで描く順を記録して確かめた。docs/15 6.79）。
+            // 描くときだけ入れると効かず、結果の画面（MatchHud）の後ろに隠れた（ユーザーの指摘、2026-12-25）。どのイベントでも先に入れる。
+            GUI.depth = Depth;
             if (_current == null || Event.current.type != EventType.Repaint)
             {
                 return;
             }
-            GUI.depth = -1000;
             EnsureStyles();
             float scale = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
             Matrix4x4 baseMatrix = GUI.matrix;

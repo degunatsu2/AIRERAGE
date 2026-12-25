@@ -115,8 +115,39 @@ namespace Airerage.PlayMode.Tests
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Super), default });
             yield return WaitSeconds(0.3f);
             Assert.That(boost.ShowsCastle(0), Is.True, "キャッスルインジエアーの風を出さない");
-            int wings = Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None).Count(part => part.sharedMesh == VfxKit.Load().Wing && part.GetComponent<MeshRenderer>().enabled);
-            Assert.That(wings, Is.EqualTo(2), "光の翼が 1 対 2 枚でない");
+            // 翼は 1 対 2 枚で、左右の足の後ろに 1 枚ずつ付く（ユーザーの要望、2026-12-25）。
+            Transform[] wings = Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
+                .Where(part => part.sharedMesh == VfxKit.Load().Wing && part.GetComponent<MeshRenderer>().enabled).Select(part => part.transform).ToArray();
+            Assert.That(wings.Length, Is.EqualTo(2), "光の翼が 1 対 2 枚でない");
+            CharacterView view = feed2.ViewOf(0);
+            var feet = new FootPose[2];
+            Assert.That(view.TryGetFeet(feet), Is.True, "足の位置が取れない");
+            foreach (FootPose foot in feet)
+            {
+                Assert.That(wings.Min(wing => Vector3.Distance(wing.position, foot.Heel)), Is.LessThan(0.05f), "翼が足の後ろに付いていない");
+                Assert.That(foot.Heel.y, Is.LessThan(view.transform.position.y - 0.3f), "足の位置が、体の下にない");
+            }
+            // R の間は、ストックホルダーのコアが光る。
+            HumanoidModelView model = view.GetComponentInChildren<HumanoidModelView>();
+            Assert.That(model.TryGetCore(out _, out float charge) && charge > 0.9f, Is.True, "R の間にコアが光らない");
+            // 散った羽根は、人が動いても付いていかず、その場に残って消える。
+            yield return WaitSeconds(0.9f);
+            FeatherTrail trail = boost.TrailOf(0);
+            Assert.That(trail.Count, Is.GreaterThan(0), "羽根が散らない");
+            Vector3 left = trail.PositionOf(trail.Count - 1, view.ShownSeconds);
+            Vector3 from = view.transform.position;
+            state = runner.PlayerState;
+            state.Position.X += 3f;
+            runner.SetPlayerState(state);
+            yield return WaitSeconds(0.1f);
+            Assert.That(view.transform.position.x, Is.GreaterThan(from.x + 2f), "前提: 人が動いた");
+            Assert.That(Enumerable.Range(0, trail.Count).Min(i => Vector3.Distance(trail.PositionOf(i, view.ShownSeconds), left)), Is.LessThan(0.25f), "羽根が人に付いていった");
+            state = runner.PlayerState;
+            state.Combat.SkyBoostTicksLeft = 0;
+            runner.SetPlayerState(state);
+            yield return WaitSeconds(FeatherTrail.Life + 0.3f);
+            Assert.That(trail.Count, Is.Zero, "羽根が消えない");
+            Assert.That(model.TryGetCore(out _, out charge) && charge > 0.05f, Is.False, "R が終わってもコアが光っている");
             runner.CycleCharacter();
         }
 

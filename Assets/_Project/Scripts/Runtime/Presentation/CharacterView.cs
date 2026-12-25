@@ -276,6 +276,12 @@ namespace Airerage.Runtime.Presentation
         /// <summary>ワイヤーを手で持つモデルなら、その手の位置（RenderAction の後に呼ぶ。線の始まりに使う）。なければ null（体の真ん中から引く）。</summary>
         public Vector3? WireHand => _costume != null && _costume.Model != null && _costume.Model.TryGetWireHand(out Vector3 point) ? point : (Vector3?)null;
 
+        /// <summary>足の後ろの位置（RenderAction の後に呼ぶ）。足のないモデル・仮の見た目は false。</summary>
+        public bool TryGetFeet(FootPose[] feet) => _costume != null && _costume.Model != null && _costume.Model.TryGetFeet(feet);
+
+        /// <summary>見せている時刻（試合の秒。ティックの間もなめらか。一時停止・スロー・巻き戻しに合う）。</summary>
+        public float ShownSeconds => _moment.Tick >= 0 ? (_moment.Tick - 1 + _moment.Alpha) * SimTime.DeltaTime : Time.time;
+
         /// <summary>
         /// 共鳴の色（魔法陣・ワイヤー・ガードの膜の色）: ストックホルダーを付けた 3D モデルならコアの色、まだ付けていないキャラクターは
         /// テーマの色【仮】（コアの色は未決定。D-110）。

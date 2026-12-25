@@ -6,6 +6,7 @@ using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Core.Wire;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.Presentation.Vfx;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -70,6 +71,10 @@ namespace Airerage.Runtime.Presentation
         [Tooltip("ワイヤーを握る所（手の骨と、手のひらまでのずれ。[0] = 左手、[1] = 右手）")]
         [SerializeField] private Transform[] _hands = Array.Empty<Transform>();
         [SerializeField] private Vector3[] _palms = Array.Empty<Vector3>();
+        [Tooltip("足の骨と、かかとの後ろまでのずれ、かかとの向き（骨の軸。[0] = 左足、[1] = 右足）")]
+        [SerializeField] private Transform[] _feet = Array.Empty<Transform>();
+        [SerializeField] private Vector3[] _heels = Array.Empty<Vector3>();
+        [SerializeField] private Vector3[] _heelwards = Array.Empty<Vector3>();
 
         private HumanoidAnimator _animator;
         private Renderer[] _renderers;
@@ -131,7 +136,7 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>部品をつなぐ（エディタのビルダーが呼ぶ）。</summary>
         public void Configure(HumanoidMotionAsset motion, HumanoidMove[] moves, Transform pose, Transform model, Bone[] bones, Transform hips, HelperBoneFollow helpers,
-            StockHolderView holder, Transform[] hands, Vector3[] palms)
+            StockHolderView holder, Transform[] hands, Vector3[] palms, Transform[] feet, Vector3[] heels, Vector3[] heelwards)
         {
             _motion = motion;
             _moves = moves;
@@ -142,6 +147,9 @@ namespace Airerage.Runtime.Presentation
             _holder = holder;
             _hands = hands;
             _palms = palms;
+            _feet = feet;
+            _heels = heels;
+            _heelwards = heelwards;
             _hipsRest = hips.localPosition;
             _hipsTurn = Quaternion.Inverse(hips.parent.rotation) * model.rotation;
             _hipsScale = model.lossyScale.x / hips.parent.lossyScale.x;
@@ -202,6 +210,20 @@ namespace Airerage.Runtime.Presentation
             return true;
         }
 
+        public override bool TryGetFeet(FootPose[] feet)
+        {
+            if (_feet.Length < 2)
+            {
+                return false;
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                feet[i].Heel = _feet[i].TransformPoint(_heels[i]);
+                feet[i].Back = _feet[i].TransformDirection(_heelwards[i]).normalized;
+            }
+            return true;
+        }
+
         public override void Render(in CharacterState state, CombatTuning combat, SkillTuning skills, float sweepDegrees, Color flash)
         {
             Prepare();
@@ -219,9 +241,9 @@ namespace Airerage.Runtime.Presentation
 
             if (_holder != null)
             {
-                // ワイヤーかガードを出している間は、コアが光る（ユーザーの要望、2026-12-25）。すぐに光り、離すと 0.3 秒で戻る。
+                // ワイヤーかガードを出している間と、R（キャッスルインジエアー）の間は、コアが光る（ユーザーの要望、2026-12-25）。すぐに光り、離すと 0.3 秒で戻る。
                 bool resonating = state.Wire.Phase == WirePhase.Firing || state.Wire.Phase == WirePhase.Attached || state.Wire.Phase == WirePhase.Retracting
-                    || state.Action.Kind == ActionKind.Guard;
+                    || state.Action.Kind == ActionKind.Guard || state.Combat.SkyBoostTicksLeft > 0;
                 _holder.Charge = Mathf.MoveTowards(_holder.Charge, resonating ? 1f : 0f, _animator.Step / 60f * (resonating ? 12f : 3.3f));
             }
             Show(SpinBetweenTicks(previous, state, alpha, combat), Vector3.Lerp(previous.Velocity.ToUnity(), state.Velocity.ToUnity(), alpha), flash);

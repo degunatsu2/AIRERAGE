@@ -129,7 +129,8 @@ namespace Airerage.PlayMode.Tests
             new Take
             {
                 Name = "castle", Start = new NVector3(0f, 0.9f, 0f),
-                Beats = new[] { new Beat(15, before: runner => Change(runner, (ref CharacterState s) => s.Combat.Gauge = CombatTuning.MaxGauge)), new Beat(4, 0f, InputButtons.Super), new Beat(60) },
+                Beats = new[] { new Beat(15, before: runner => Change(runner, (ref CharacterState s) => s.Combat.Gauge = CombatTuning.MaxGauge)), new Beat(4, 0f, InputButtons.Super), new Beat(55), new Beat(45, 1f), new Beat(6, 1f, InputButtons.Jump), new Beat(34, 1f), new Beat(6, -1f, InputButtons.Jump),
+                    new Beat(44, -1f), new Beat(20), new Beat(70, before: runner => Change(runner, (ref CharacterState s) => s.Combat.SkyBoostTicksLeft = 26)) },
             },
             new Take
             {

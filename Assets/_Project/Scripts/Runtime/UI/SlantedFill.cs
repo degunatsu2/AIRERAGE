@@ -6,7 +6,8 @@ namespace Airerage.Runtime.UI
     /// <summary>
     /// 斜めの札（SlantedPlate）と同じ形の中の一部を塗る板（キャラクター選択の演出。D-89）。札の左の辺に平行な 2 本の線（札の幅の From〜To。
     /// 0 が左の辺、1 が右の辺）の間を、左の色 Left から右の色 Right へのグラデーションで塗る。Soft なら真ん中がいちばん濃く、両端が透明な
-    /// 光の帯にする（光の掃き）。色の流れ込み（C2）、衝撃波で一瞬光る（C14）、光の掃き（C19）に使う。
+    /// 光の帯にする（光の掃き）。Melt なら右へ行くほど透けて、下の札に溶け込む（右の端に境目が出ない。キャラクター選択の顔の後ろ）。
+    /// 色の流れ込み（C2）、衝撃波で一瞬光る（C14）、光の掃き（C19）に使う。
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class SlantedFill : MaskableGraphic
@@ -18,6 +19,11 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Color _left = Color.white;
         [SerializeField] private Color _right = Color.white;
         [SerializeField] private bool _soft;
+        [Tooltip("右へ行くほど透ける（溶け込む）")]
+        [SerializeField] private bool _melt;
+
+        // 溶け込む塗りを分ける数（頂点の間は直線で変わるので、細かく分けて、折れ目が見えないなめらかな曲線にする）。
+        private const int MeltSteps = 16;
 
         /// <summary>塗る範囲の左（札の幅の割合。範囲の外は切る）。</summary>
         public float From => _from;
@@ -31,6 +37,13 @@ namespace Airerage.Runtime.UI
             _slant = slant;
             _soft = soft;
             raycastTarget = false;
+            SetVerticesDirty();
+        }
+
+        /// <summary>左の色から右の色へ変わりながら、右へ行くほど透けて溶け込む塗りにする。</summary>
+        public void SetMelt(bool melt)
+        {
+            _melt = melt;
             SetVerticesDirty();
         }
 
@@ -67,6 +80,16 @@ namespace Airerage.Runtime.UI
             Rect r = GetPixelAdjustedRect();
             float shift = r.height * _slant;
             float width = r.width - shift;
+            if (_melt)
+            {
+                for (int i = 0; i < MeltSteps; i++)
+                {
+                    float u0 = Mathf.Lerp(from, to, i / (float)MeltSteps);
+                    float u1 = Mathf.Lerp(from, to, (i + 1) / (float)MeltSteps);
+                    Quad(vh, r, shift, width, u0, u1, MeltAt(u0), MeltAt(u1));
+                }
+                return;
+            }
             if (!_soft)
             {
                 Quad(vh, r, shift, width, from, to, ColorAt(from), ColorAt(to));
@@ -86,6 +109,15 @@ namespace Airerage.Runtime.UI
             {
                 Quad(vh, r, shift, width, m, to, FadeRight(peak, clearLeft, m), FadeRight(peak, clearLeft, to));
             }
+        }
+
+        // 溶け込む塗りの、u の所の色: 始めと終わりがなだらかな曲線で、濃さが 1 → 0 になる。
+        private Color MeltAt(float u)
+        {
+            float t = Mathf.InverseLerp(_from, _to, u);
+            Color color = Color.Lerp(_left, _right, t * 1.7f);
+            color.a *= 1f - t * t * t * (t * (6f * t - 15f) + 10f);
+            return color;
         }
 
         private Color ColorAt(float u) => Color.Lerp(_left, _right, Mathf.InverseLerp(_from, _to, u));
