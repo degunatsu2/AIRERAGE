@@ -179,6 +179,15 @@ namespace Airerage.Runtime.Simulation
             }
             return _playerPalette;
         }
+        CharacterView ISimulationFeed.ViewOf(int index) => ViewOf(index);
+
+        // 操作している人か、ダミーの表示。
+        private CharacterView ViewOf(int index)
+        {
+            int dummy = index - _player - 1;
+            return index == _player ? _characterView : dummy >= 0 && dummy < _dummyViews.Length ? _dummyViews[dummy] : null;
+        }
+
         string ISimulationFeed.LabelOf(int index) => index == _player ? "PLAYER" : $"DUMMY {index - _player}";
         MatchRules ISimulationFeed.Rules => _world?.Rules;
         MatchState ISimulationFeed.Match => _world != null ? _world.Match : MatchState.None;
@@ -519,8 +528,7 @@ namespace Airerage.Runtime.Simulation
             }
             foreach (int picker in _jackpotWatch.Observe(this))
             {
-                CharacterView picked = picker == _player ? _characterView
-                    : picker - _player - 1 >= 0 && picker - _player - 1 < _dummyViews.Length ? _dummyViews[picker - _player - 1] : null;
+                CharacterView picked = ViewOf(picker);
                 if (picked != null)
                 {
                     picked.PlayJackpotPickup();
@@ -528,7 +536,7 @@ namespace Airerage.Runtime.Simulation
             }
             if (_wireView != null)
             {
-                _wireView.Render(_previous, current, alpha, PlayerConfig.Wire, StageZones.IsWireCharged(current, _world.ActiveZones), _characterView != null ? _characterView.WireHand : null);
+                _wireView.Render(_previous, current, alpha, PlayerConfig.Wire, StageZones.IsWireCharged(current, _world.ActiveZones), _characterView != null ? _characterView.WireOrigin : WireOrigin.Body);
             }
             if (_aimIndicator != null)
             {

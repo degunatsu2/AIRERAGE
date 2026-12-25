@@ -115,7 +115,8 @@ namespace Airerage.Runtime.Presentation
                 _burstAt = Time.time;
             }
             _showing = false;
-            if (!BurstActive())
+            // シーンを閉じるときは、ゲージの方が先に消えていることがある（OnDisable から呼ばれる）。
+            if (!BurstActive() && _renderer != null)
             {
                 _renderer.enabled = false;
             }
@@ -125,7 +126,7 @@ namespace Airerage.Runtime.Presentation
         public void Cancel()
         {
             _burstAt = -10f;
-            if (!_showing)
+            if (!_showing && _renderer != null)
             {
                 _renderer.enabled = false;
             }

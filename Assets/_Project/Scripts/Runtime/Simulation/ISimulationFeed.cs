@@ -5,6 +5,7 @@ using Airerage.Core.Match;
 using Airerage.Core.Objects;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Data;
+using Airerage.Runtime.Presentation;
 using UnityEngine;
 
 namespace Airerage.Runtime.Simulation
@@ -79,6 +80,9 @@ namespace Airerage.Runtime.Simulation
 
         /// <summary>拠点の候補の地点（番号の順。始まっていなければ空）。今の拠点は BankRules.SpotAt(Rules, BankSpots.Count, CurrentTick)。</summary>
         IReadOnlyList<BankSpot> BankSpots { get; }
+
+        /// <summary>キャラクター index の表示（補間した位置・手・共鳴の色を読む）。なければ null（表示を持たないもの。テストなど）。</summary>
+        CharacterView ViewOf(int index) => null;
 
         /// <summary>
         /// シミュレーションが進んだときに通知する。1回の通知で進んだティックの数は決まっていない（オンラインでは、

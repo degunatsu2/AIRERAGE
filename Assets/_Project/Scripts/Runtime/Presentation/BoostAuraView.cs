@@ -1,51 +1,39 @@
 using System.Collections.Generic;
 using Airerage.Core.Combat;
+using Airerage.Core.Common;
 using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
+using Airerage.Runtime.Data;
+using Airerage.Runtime.Presentation.Vfx;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// STORM RUNNER の風の表示（docs/14 1.2）。風の線には濃い緑の影を付ける（WindShadow。ユーザーの要望、2026-10-16）。
-    /// - ウインドクローク（CombatState.SpeedBoostTicksLeft）: 体の周りを回る黄緑の風。
-    /// - キャッスルインジエアー（SkyBoostTicksLeft）: 体の周りを大きく回る空色の風。
-    ///   どちらも残りの時間の円形のゲージは CharacterView（ほかのゲージと重ならないように並べる。RingGaugeStack）。
-    /// - 走り続ける地上技（AttackData.Run）: 黄緑のオーラと、後ろへ流れる黄緑の風の線（速いほど長い）。
-    /// - 風のキャラクター（STORM RUNNER）の回る技（AttackData.SpinPerHit。つむじ風）: 体を包む竜巻（キャラクターの回転は CharacterView）。
-    /// - 突風の溜め（ActionState.Recast）: 体に集まってくる風の輪。
-    /// 見た目の動きは表示の時間で決める。状態を読むだけで、書き換えない。
+    /// STORM RUNNER の風の表示（docs/28 3 章。描き方は StormWind）。状態を読んで、今どの風を出すかだけを決める。
+    /// - 通常の攻撃 5 つ（STORM RUNNER だけ）: 蹴りの軌道の三日月・風の刃・竜巻・急降下の錐・走る殻と帯。
+    /// - ウインドクローク（CombatState.SpeedBoostTicksLeft）: 体に巻き付く風の帯。THIEF が写したときも出す。
+    /// - キャッスルインジエアー（SkyBoostTicksLeft）: 背中の風の翼と、足もとの気流。
+    /// - 突風の溜め（ActionState.Recast）: 照準の側へ集まる風。
+    /// 色は、その人の共鳴の色（ストックホルダーのコア。CharacterView.Resonance）から作る。残りの時間の円形のゲージは CharacterView。
     /// </summary>
     public sealed class BoostAuraView : MonoBehaviour
     {
-        private const int Points = 36;
-        private const int StreakCount = 3;
-        private const int TornadoLines = 3;
-        private const int TornadoPoints = 40;
-        private const float Z = -0.65f;
-
-        /// <summary>ウインドクローク・走りの色（黄緑）とキャッスルインジエアーの色（空色）。</summary>
-        public static readonly Color CloakColor = new Color(0.6f, 1f, 0.3f);
+        /// <summary>残りのゲージの色: ウインドクローク（若い緑）とキャッスルインジエアー（空色）。</summary>
+        public static readonly Color CloakColor = new Color(0.35f, 1f, 0.62f);
         public static readonly Color CastleColor = new Color(0.5f, 0.85f, 1f);
 
         [Tooltip("状態を読む相手（SimulationRunner か OnlineRunner。ISimulationFeed）")]
         [SerializeField] private MonoBehaviour _source;
-        [Tooltip("線の見本（隠しておく。キャラクターごとに複製する）")]
-        [SerializeField] private LineRenderer _lineTemplate;
 
-        private readonly List<Lines> _lines = new List<Lines>();
+        private readonly List<Winds> _winds = new List<Winds>();
         private ISimulationFeed _feed;
 
-        private sealed class Lines
+        // 1 人分。
+        private sealed class Winds
         {
-            public readonly List<WindShadow> Winds = new List<WindShadow>();
-            public LineRenderer[] Cloak;
-            public LineRenderer[] Castle;
-            public LineRenderer RunAura;
-            public LineRenderer[] Streaks;
-            public LineRenderer[] Tornado;
-            public LineRenderer[] Gather;
+            public StormWind Wind;
             public bool ShowingCloak;
             public bool ShowingCastle;
             public bool ShowingRun;
@@ -54,105 +42,138 @@ namespace Airerage.Runtime.Presentation
         }
 
         /// <summary>キャラクター index に、それぞれの表示を出しているか（テスト用）。</summary>
-        public bool ShowsCloak(int index) => index >= 0 && index < _lines.Count && _lines[index].ShowingCloak;
+        public bool ShowsCloak(int index) => index >= 0 && index < _winds.Count && _winds[index].ShowingCloak;
 
-        public bool ShowsCastle(int index) => index >= 0 && index < _lines.Count && _lines[index].ShowingCastle;
+        public bool ShowsCastle(int index) => index >= 0 && index < _winds.Count && _winds[index].ShowingCastle;
 
-        public bool ShowsRun(int index) => index >= 0 && index < _lines.Count && _lines[index].ShowingRun;
+        public bool ShowsRun(int index) => index >= 0 && index < _winds.Count && _winds[index].ShowingRun;
 
-        public bool ShowsTornado(int index) => index >= 0 && index < _lines.Count && _lines[index].ShowingTornado;
+        public bool ShowsTornado(int index) => index >= 0 && index < _winds.Count && _winds[index].ShowingTornado;
 
-        public bool ShowsGustWindup(int index) => index >= 0 && index < _lines.Count && _lines[index].ShowingGather;
+        public bool ShowsGustWindup(int index) => index >= 0 && index < _winds.Count && _winds[index].ShowingGather;
 
-        /// <summary>キャラクター index の風の線に影を付けているか（出している線がすべて影を持つ。テスト用）。</summary>
-        public bool WindsHaveShadows(int index)
-        {
-            if (index < 0 || index >= _lines.Count)
-            {
-                return false;
-            }
-            foreach (WindShadow wind in _lines[index].Winds)
-            {
-                if (wind.Main.enabled && !wind.Shadow.enabled)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
+        /// <summary>キャラクター index の風の部品を、今いくつ描いているか（テスト用）。</summary>
+        public int PartsOf(int index) => index >= 0 && index < _winds.Count && _winds[index].Wind != null ? _winds[index].Wind.Shown : 0;
 
         private void Awake()
         {
             _feed = _source as ISimulationFeed;
-            if (_feed == null || _lineTemplate == null)
+            if (_feed == null)
             {
-                Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）か、線の見本が設定されていません", this);
+                Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）が設定されていません", this);
                 enabled = false;
-                return;
             }
-            _lineTemplate.gameObject.SetActive(false);
+        }
+
+        private void OnDisable()
+        {
+            foreach (Winds winds in _winds)
+            {
+                winds.Wind?.Hide();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Winds winds in _winds)
+            {
+                winds.Wind?.Dispose();
+            }
         }
 
         private void LateUpdate()
         {
             int count = _feed.CharacterCount;
-            while (_lines.Count < count)
+            while (_winds.Count < count)
             {
-                _lines.Add(Create(_lines.Count));
+                _winds.Add(new Winds());
             }
-            float time = Time.time;
-            for (int i = 0; i < _lines.Count; i++)
+            for (int i = 0; i < _winds.Count; i++)
             {
-                Lines lines = _lines[i];
-                if (i >= count)
+                if (i < count)
                 {
-                    Show(lines, false, false, false, false, false);
-                    SyncShadows(lines);
-                    continue;
+                    Render(i, _winds[i]);
                 }
-                CharacterState state = _feed.GetState(i);
-                CharacterConfig config = _feed.GetConfig(i);
-                // 透明の間（THIEF の E）も出さない。
-                bool alive = !state.Combat.IsWaitingToRespawn && state.Combat.InvisibleTicksLeft <= 0;
-                bool attacking = alive && state.Action.Kind == ActionKind.Attack;
-                AttackData attack = attacking ? config.Combat.Get(state.Action.Attack) : null;
-                bool cloak = alive && state.Combat.SpeedBoostTicksLeft > 0;
-                bool castle = alive && state.Combat.SkyBoostTicksLeft > 0;
-                bool run = attacking && attack.Run;
-                // 竜巻は風のキャラクター（Q が行動の速さの強化＝ウインドクローク。STORM RUNNER）の回る技だけ（PASTRY CHEF のゴムベラ回転には
-                // 出さない。ユーザーの指摘、2026-10-22）。
-                bool windy = config.Combat.Special1.Effect == SkillEffect.SpeedBoost;
-                bool tornado = attacking && windy && attack.SpinPerHit && attack.Hits.Length > 0 && state.Action.Ticks < SpinEndTick(attack) + 4;
-                SpeedBoostTuning boost = config.Skills.SpeedBoost;
-                bool gather = attacking && state.Action.Recast && state.Action.Ticks < boost.GustWindupTicks;
-                Show(lines, cloak, castle, run, tornado, gather);
-                var center = new Vector3(state.Position.X, state.Position.Y, 0f);
-                if (cloak)
+                else
                 {
-                    DrawSwirl(lines.Cloak, center, 1.1f, 1.5f, time * 7f, CloakColor);
+                    _winds[i].Wind?.Hide();
                 }
-                if (castle)
-                {
-                    DrawSwirl(lines.Castle, center, 1.6f, 2f, -time * 4f, CastleColor);
-                }
-                if (run)
-                {
-                    float speed = state.Action.RunSpeed * SpeedBoosts.ScaleOf(state, config);
-                    float speed01 = speed / config.Skills.Run.MaxSpeed;
-                    DrawFlame(lines.RunAura, center, 0.95f, 1.35f, 0.12f + 0.1f * speed01, time, CloakColor);
-                    DrawStreaks(lines.Streaks, center, state.Facing, speed01, time);
-                }
-                if (tornado)
-                {
-                    DrawTornado(lines.Tornado, center, time);
-                }
-                if (gather)
-                {
-                    DrawGather(lines.Gather, center, state.Action.Ticks / (float)Mathf.Max(1, boost.GustWindupTicks));
-                }
-                SyncShadows(lines);
             }
         }
+
+        private void Render(int index, Winds winds)
+        {
+            CharacterState state = _feed.GetState(index);
+            CharacterConfig config = _feed.GetConfig(index);
+            CharacterConfigAsset character = _feed.CharacterOf(index);
+            // 透明の間（THIEF の E）は出さない。
+            bool alive = !state.Combat.IsWaitingToRespawn && !state.Combat.IsAway && state.Combat.InvisibleTicksLeft <= 0;
+            bool attacking = alive && state.Action.Kind == ActionKind.Attack;
+            AttackData attack = attacking ? config.Combat.Get(state.Action.Attack) : null;
+            bool storm = character != null && character.DisplayName == CharacterPresets.StormRunnerName;
+            SpeedBoostTuning boost = config.Skills.SpeedBoost;
+
+            winds.ShowingCloak = alive && state.Combat.SpeedBoostTicksLeft > 0;
+            winds.ShowingCastle = alive && state.Combat.SkyBoostTicksLeft > 0;
+            winds.ShowingRun = attacking && storm && attack.Run;
+            winds.ShowingTornado = attacking && storm && attack.SpinPerHit && attack.Hits.Length > 0 && state.Action.Ticks < SpinEndTick(attack) + 4;
+            winds.ShowingGather = attacking && state.Action.Recast && state.Action.Ticks < boost.GustWindupTicks;
+            bool needed = storm || winds.ShowingCloak || winds.ShowingCastle || winds.ShowingGather;
+            if (winds.Wind == null)
+            {
+                if (!needed)
+                {
+                    return;
+                }
+                winds.Wind = new StormWind($"StormWind{index}", gameObject.layer);
+            }
+            if (!alive)
+            {
+                winds.Wind.Hide();
+                return;
+            }
+
+            CharacterView view = _feed.ViewOf(index);
+            Vector3 center = view != null ? view.transform.position : new Vector3(state.Position.X, state.Position.Y, 0f);
+            WindTone tone = WindTone.From(view != null ? view.Resonance : character != null ? character.ThemeColor : CloakColor);
+            float clock = attacking ? view != null ? view.AttackClock(state) : state.Action.Ticks : 0f;
+            StormWind wind = winds.Wind;
+            wind.Begin();
+            if (attacking && storm && !CombatTuning.IsSpecial(state.Action.Attack))
+            {
+                float speed01 = attack.Run ? state.Action.RunSpeed * SpeedBoosts.ScaleOf(state, config) / config.Skills.Run.MaxSpeed : 0f;
+                wind.Attack(state.Action.Attack, state.Combat.AttackSerial, clock, center, state.Facing, speed01, tone);
+            }
+            if (storm && state.Grounded && state.Action.Attack == AttackSlot.AirDown)
+            {
+                wind.Land(state.Combat.AttackSerial, center);
+            }
+            if (winds.ShowingCloak)
+            {
+                wind.Cloak(tone, center, state.Facing, Seconds(boost.DurationTicks - state.Combat.SpeedBoostTicksLeft), Seconds(state.Combat.SpeedBoostTicksLeft));
+            }
+            if (winds.ShowingCastle)
+            {
+                float speed = new Vector2(state.Velocity.X, state.Velocity.Y).magnitude;
+                wind.Castle(tone.Toward(CastleColor, 0.35f), center, state.Facing, Seconds(config.Skills.SkyBoost.DurationTicks - state.Combat.SkyBoostTicksLeft),
+                    Seconds(state.Combat.SkyBoostTicksLeft), Mathf.Clamp01(speed / 22f));
+            }
+            if (winds.ShowingGather)
+            {
+                Vector2 aim = Direction(state);
+                wind.Gather(tone, center + new Vector3(aim.x, aim.y, 0f) * 0.7f, clock / Mathf.Max(1, boost.GustWindupTicks), 2f, state.Facing);
+            }
+            wind.End();
+        }
+
+        // 突風を撃つ向き（照準。なければ向いている方向）。
+        private static Vector2 Direction(in CharacterState state)
+        {
+            var aim = new Vector2(state.Combat.SkillAim.X, state.Combat.SkillAim.Y);
+            return aim.sqrMagnitude > 0.01f ? aim.normalized : new Vector2(state.Facing, 0f);
+        }
+
+        private static float Seconds(int ticks) => Mathf.Max(0, ticks) / (float)SimTime.TicksPerSecond;
 
         /// <summary>回る技の、最後の判定が終わるティック（ここで元の向きに戻る）。</summary>
         public static int SpinEndTick(AttackData attack)
@@ -182,191 +203,6 @@ namespace Airerage.Runtime.Presentation
                 }
             }
             return 360f * hits.Length;
-        }
-
-        private static void SyncShadows(Lines lines)
-        {
-            foreach (WindShadow wind in lines.Winds)
-            {
-                wind.Sync();
-            }
-        }
-
-        // 体の周りを回る風（傾いた楕円を 2 本、逆の位相で）。
-        private static void DrawSwirl(LineRenderer[] swirl, Vector3 center, float rx, float ry, float phase, Color color)
-        {
-            for (int s = 0; s < swirl.Length; s++)
-            {
-                LineRenderer line = swirl[s];
-                line.positionCount = Points;
-                float tilt = 0.5f * (s == 0 ? 1f : -1f);
-                float spin = phase + s * Mathf.PI;
-                for (int k = 0; k < Points; k++)
-                {
-                    float a = Mathf.PI * 2f * k / (Points - 1) + spin;
-                    float x = Mathf.Cos(a) * rx;
-                    float y = Mathf.Sin(a) * ry * 0.45f;
-                    line.SetPosition(k, center + new Vector3(x * Mathf.Cos(tilt) - y * Mathf.Sin(tilt), x * Mathf.Sin(tilt) + y * Mathf.Cos(tilt), Z));
-                }
-                // 回る向きに合わせて濃さを変える（流れて見えるように）。
-                line.startColor = new Color(color.r, color.g, color.b, 0.1f);
-                line.endColor = new Color(color.r, color.g, color.b, 0.8f);
-            }
-        }
-
-        // 揺らめくオーラ（炎のように、上の側ほど大きく揺れて伸びる）。
-        private static void DrawFlame(LineRenderer line, Vector3 center, float rx, float ry, float amp, float time, Color color)
-        {
-            line.positionCount = Points;
-            for (int k = 0; k < Points; k++)
-            {
-                float angle = Mathf.PI * 2f * k / Points;
-                float up = 0.5f + 0.5f * Mathf.Cos(angle);
-                float noise = Mathf.PerlinNoise(angle * 1.7f + time * 4f, time * 2.6f);
-                float r = 1f + amp * (noise - 0.3f) * (0.6f + up);
-                float lift = amp * up * up * (0.6f + 0.4f * Mathf.Sin(time * 13f + angle * 5f));
-                line.SetPosition(k, center + new Vector3(Mathf.Sin(angle) * rx * r, Mathf.Cos(angle) * ry * r + lift, Z));
-            }
-            var c = new Color(color.r, color.g, color.b, 0.6f);
-            line.startColor = c;
-            line.endColor = c;
-        }
-
-        // 走っている後ろへ流れる黄緑の線（速いほど長く、濃い）。
-        private static void DrawStreaks(LineRenderer[] streaks, Vector3 center, int facing, float speed01, float time)
-        {
-            speed01 = Mathf.Clamp01(speed01);
-            for (int s = 0; s < streaks.Length; s++)
-            {
-                LineRenderer line = streaks[s];
-                line.positionCount = 2;
-                float y = (s - 1) * 0.55f + 0.08f * Mathf.Sin(time * 20f + s * 2f);
-                float length = 0.8f + 2.6f * speed01;
-                float start = 0.5f + 0.3f * Mathf.Repeat(time * 6f + s * 0.37f, 1f);
-                line.SetPosition(0, center + new Vector3(-facing * start, y, Z));
-                line.SetPosition(1, center + new Vector3(-facing * (start + length), y, Z));
-                line.startColor = new Color(CloakColor.r, CloakColor.g, CloakColor.b, 0.35f + 0.55f * speed01);
-                line.endColor = new Color(CloakColor.r, CloakColor.g, CloakColor.b, 0f);
-            }
-        }
-
-        // 体を包む竜巻（下が細く上が太いらせん。速く回る）。
-        private static void DrawTornado(LineRenderer[] tornado, Vector3 center, float time)
-        {
-            for (int s = 0; s < tornado.Length; s++)
-            {
-                LineRenderer line = tornado[s];
-                line.positionCount = TornadoPoints;
-                float phase = time * 14f + s * Mathf.PI * 2f / tornado.Length;
-                for (int k = 0; k < TornadoPoints; k++)
-                {
-                    float u = k / (float)(TornadoPoints - 1);
-                    float height = Mathf.Lerp(-1.3f, 2f, u);
-                    float radius = Mathf.Lerp(0.5f, 1.8f, u * u);
-                    float a = phase + u * Mathf.PI * 5f;
-                    line.SetPosition(k, center + new Vector3(Mathf.Cos(a) * radius, height, Z + Mathf.Sin(a) * radius * 0.3f));
-                }
-                line.startColor = new Color(CloakColor.r, CloakColor.g, CloakColor.b, 0.35f);
-                line.endColor = new Color(0.85f, 1f, 0.7f, 0.85f);
-            }
-        }
-
-        // 突風の溜め: 外から体へ集まってくる風の輪（progress は溜めの進み具合 0〜1）。
-        private static void DrawGather(LineRenderer[] rings, Vector3 center, float progress)
-        {
-            for (int r = 0; r < rings.Length; r++)
-            {
-                LineRenderer line = rings[r];
-                float p = Mathf.Repeat(progress * 1.5f + r * 0.5f, 1f);
-                float radius = Mathf.Lerp(2.4f, 0.5f, p);
-                line.positionCount = Points;
-                for (int k = 0; k < Points; k++)
-                {
-                    float a = Mathf.PI * 2f * k / Points;
-                    line.SetPosition(k, center + new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, Z));
-                }
-                var c = new Color(CloakColor.r, CloakColor.g, CloakColor.b, 0.25f + 0.65f * p);
-                line.startColor = c;
-                line.endColor = c;
-            }
-        }
-
-        private static void Show(Lines lines, bool cloak, bool castle, bool run, bool tornado, bool gather)
-        {
-            if (lines.ShowingCloak != cloak)
-            {
-                SetEnabled(lines.Cloak, cloak);
-                lines.ShowingCloak = cloak;
-            }
-            if (lines.ShowingCastle != castle)
-            {
-                SetEnabled(lines.Castle, castle);
-                lines.ShowingCastle = castle;
-            }
-            if (lines.ShowingRun != run)
-            {
-                SetEnabled(lines.Streaks, run);
-                lines.RunAura.enabled = run;
-                lines.ShowingRun = run;
-            }
-            if (lines.ShowingTornado != tornado)
-            {
-                SetEnabled(lines.Tornado, tornado);
-                lines.ShowingTornado = tornado;
-            }
-            if (lines.ShowingGather != gather)
-            {
-                SetEnabled(lines.Gather, gather);
-                lines.ShowingGather = gather;
-            }
-        }
-
-        private static void SetEnabled(LineRenderer[] lines, bool enabled)
-        {
-            foreach (LineRenderer line in lines)
-            {
-                line.enabled = enabled;
-            }
-        }
-
-        private Lines Create(int index)
-        {
-            var lines = new Lines();
-            lines.Cloak = new[] { NewWind(lines, index, "Cloak0", 0.07f, true), NewWind(lines, index, "Cloak1", 0.07f, true) };
-            lines.Castle = new[] { NewWind(lines, index, "Castle0", 0.1f, true), NewWind(lines, index, "Castle1", 0.1f, true) };
-            lines.RunAura = NewWind(lines, index, "RunAura", 0.09f, true);
-            lines.Streaks = new LineRenderer[StreakCount];
-            for (int s = 0; s < StreakCount; s++)
-            {
-                lines.Streaks[s] = NewWind(lines, index, "Streak" + s, 0.08f, false);
-            }
-            lines.Tornado = new LineRenderer[TornadoLines];
-            for (int s = 0; s < TornadoLines; s++)
-            {
-                lines.Tornado[s] = NewWind(lines, index, "Tornado" + s, 0.08f, false);
-            }
-            lines.Gather = new[] { NewWind(lines, index, "Gather0", 0.08f, true), NewWind(lines, index, "Gather1", 0.08f, true) };
-            return lines;
-        }
-
-        private LineRenderer NewWind(Lines lines, int index, string name, float width, bool loop)
-        {
-            LineRenderer line = NewLine(index, name, width, loop);
-            lines.Winds.Add(new WindShadow(line));
-            return line;
-        }
-
-
-        private LineRenderer NewLine(int index, string name, float width, bool loop)
-        {
-            LineRenderer line = Instantiate(_lineTemplate, transform);
-            line.name = $"Boost{index}{name}";
-            line.gameObject.SetActive(true);
-            line.useWorldSpace = true;
-            line.loop = loop;
-            line.widthMultiplier = width;
-            line.enabled = false;
-            return line;
         }
     }
 }

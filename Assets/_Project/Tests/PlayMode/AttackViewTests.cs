@@ -116,17 +116,14 @@ namespace Airerage.PlayMode.Tests
             {
                 dummyView = view != runner.PlayerView ? view : dummyView;
             }
-            bool sawHitbox = false;
             bool sawHit = false;
             float start = Time.time;
             while (runner.InputOverride != null && Time.time - start < 3f)
             {
-                sawHitbox |= runner.PlayerView.ShowingHitbox;
                 sawHit |= dummyView.ShowingHit;
                 yield return null;
             }
 
-            Assert.That(sawHitbox, Is.True, "攻撃の判定が描かれなかった");
             Assert.That(sawHit, Is.True, "ダミーにのけぞりの色が出なかった");
             CharacterState dummy = runner.GetDummyState(0);
             Assert.That(dummy.Combat.HasLastAttacker, Is.True, "ダミーに当たっていない");

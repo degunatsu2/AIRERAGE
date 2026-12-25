@@ -91,8 +91,10 @@ namespace Airerage.PlayMode.Tests
                 // 決定の動きを見せ終わるまで待ってから進む。
                 float seconds = stage.DecideSeconds(select.CharacterAt(runner));
                 Assert.That(seconds, Is.GreaterThan(1f), "決定の動きがない");
+                Assert.That(stage.WindParts, Is.Zero, "準備運動の間に風が出ている");
                 yield return Tap(keyboard, Key.Enter);
                 float start = Time.unscaledTime;
+                yield return WaitFor(() => stage.WindParts > 3, seconds, "決定の動きで風を纏わない");
                 yield return WaitFor(() => menu.ShowingStageSelect, seconds + 3f, "決定の動きの後にステージ選択へ進まない");
                 Assert.That(Time.unscaledTime - start, Is.GreaterThan(seconds - 0.2f), "決定の動きを見せ終わる前に進んだ");
                 Assert.That(stage.Shown, Is.False, "ステージ選択でもモデルを出したまま");

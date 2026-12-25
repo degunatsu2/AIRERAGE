@@ -357,7 +357,7 @@ namespace Airerage.Runtime.Simulation
                 }
                 view.Render(_previous[p], current, alpha, config.Movement.HalfExtents.ToUnity(), world.Tick);
                 view.RenderAction(current, config.Combat, world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, world.ActiveZones), view.WireHand);
+                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, world.ActiveZones), view.WireOrigin);
                 bool cloned = SimWorldFeed.TryGetClone(world, p, out CharacterState clone);
                 view.RenderClone(cloned, clone, config.Movement.HalfExtents.ToUnity(), world.Tick, _wireViews[p]);
             }
@@ -433,6 +433,8 @@ namespace Airerage.Runtime.Simulation
         public CharacterState GetState(int index) => _demo.World.GetState(index);
         public CharacterConfig GetConfig(int index) => _demo.World.GetConfig(index);
         public CharacterConfigAsset CharacterOf(int index) => index == SkillDemo.Performer ? _character : _target;
+        public CharacterView ViewOf(int index) => index >= 0 && index < _characterViews.Length ? _characterViews[index] : null;
+
         public string LabelOf(int index) => index == SkillDemo.Performer && _character != null ? _character.DisplayName : "DUMMY";
         public Color ColorOf(int index) => index >= 0 && index < _colors.Length ? _colors[index] : Color.white;
         public int CurrentTick => _demo != null ? _demo.World.Tick : 0;

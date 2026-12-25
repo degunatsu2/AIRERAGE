@@ -232,8 +232,6 @@ namespace Airerage.Editor
             var character = SandboxWireSceneBuilder.LoadOrCreateCharacterConfig();
             InputActionAsset inputActions = LoadInputActions();
             Material characterMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Character", new Color(0.95f, 0.55f, 0.2f));
-            Material wireMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
-            Material attachedAnchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
             Material dummyMaterial = SandboxWireSceneBuilder.LoadDummyMaterial();
 
             // 位置は実行がステージの出現位置に合わせる。
@@ -243,7 +241,7 @@ namespace Airerage.Editor
             {
                 dummyViews[i] = SandboxWireSceneBuilder.CreateCharacterView($"Dummy{i + 1}", dummyMaterial, Vector3.zero);
             }
-            WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null, wireMaterial, attachedAnchorMaterial);
+            WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null);
             CinemachineCamera follow = SandboxWireSceneBuilder.CreateFollowCamera(characterView.transform, inputActions);
             AimIndicatorView aimIndicator = SandboxWireSceneBuilder.CreateAimIndicator();
             Camera camera = Object.FindFirstObjectByType<Camera>();
@@ -290,13 +288,11 @@ namespace Airerage.Editor
             var character = SandboxWireSceneBuilder.LoadOrCreateCharacterConfig();
             InputActionAsset inputActions = LoadInputActions();
             Material characterMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Character", new Color(0.95f, 0.55f, 0.2f));
-            Material wireMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
-            Material attachedAnchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
             Material dummyMaterial = SandboxWireSceneBuilder.LoadDummyMaterial();
 
             CharacterView characterView = SandboxWireSceneBuilder.CreateCharacterView("Character", characterMaterial, Vector3.zero);
             var dummyViews = new Object[] { SandboxWireSceneBuilder.CreateCharacterView("Dummy1", dummyMaterial, Vector3.zero) };
-            WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null, wireMaterial, attachedAnchorMaterial);
+            WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null);
             SandboxWireSceneBuilder.CreateFollowCamera(characterView.transform, inputActions);
             AimIndicatorView aimIndicator = SandboxWireSceneBuilder.CreateAimIndicator();
             Camera camera = Object.FindFirstObjectByType<Camera>();
@@ -495,8 +491,6 @@ namespace Airerage.Editor
         private static void CreatePlayerViews(int count, bool withAim, out Object[] characterViews, out Object[] wireViews,
             out Object[] aimIndicators, out Color[] colors)
         {
-            Material wireMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
-            Material attachedAnchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
             characterViews = new Object[count];
             wireViews = new Object[count];
             aimIndicators = new Object[withAim ? count : 0];
@@ -511,11 +505,10 @@ namespace Airerage.Editor
                 characterGo.transform.SetParent(playersRoot, false);
                 var view = characterGo.AddComponent<CharacterView>();
                 SandboxWireSceneBuilder.AddFacingMarker(view);
-                SandboxWireSceneBuilder.SetReference(view, "_hitboxLine", SandboxWireSceneBuilder.CreateHitboxLine($"Player{p + 1}Hitbox"));
                 SandboxWireSceneBuilder.SetReference(view, "_chargeEffect", SandboxWireSceneBuilder.CreateChargeEffect($"Player{p + 1}Charge"));
                 SandboxWireSceneBuilder.AddCombatIndicators(view, $"Player{p + 1}", playersRoot, color);
                 characterViews[p] = view;
-                wireViews[p] = SandboxWireSceneBuilder.CreateWireView($"Player{p + 1}Wire", playersRoot, wireMaterial, attachedAnchorMaterial);
+                wireViews[p] = SandboxWireSceneBuilder.CreateWireView($"Player{p + 1}Wire", playersRoot);
                 if (withAim)
                 {
                     // ローカル対戦の照準は、射程の弧と導線の根元をプレイヤーの色にする（4 人の照準を見分ける）。

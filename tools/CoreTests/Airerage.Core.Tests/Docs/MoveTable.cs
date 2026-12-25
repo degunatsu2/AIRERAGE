@@ -87,7 +87,7 @@ namespace Airerage.Core.Tests.Docs
         private static void RenderComparison(StringBuilder text, List<(string Name, CharacterConfig Config)> configs)
         {
             text.Append("## 比べる（キャラクター × 技）\n\n");
-            text.Append("各マスは「威力の合計 ／ 発生 F ／ 全体 F」（長押しで変わる技は短押し。投射物は 1 つ分。★ は撃破技）。\n\n");
+            text.Append("各マスは「威力の合計 ／ 発生 F ／ 全体 F」（長押しで変わる技は短押し。投射物は 1 つ分。1 人に判定 1 つだけ当たる技は、いちばん強い判定。★ は撃破技）。\n\n");
             text.Append("| 枠 |");
             foreach ((string name, _) in configs)
             {
@@ -106,7 +106,7 @@ namespace Airerage.Core.Tests.Docs
                 {
                     AttackData attack = config.Combat.Get(slot);
                     List<Entry> entries = EntriesOf(attack, config, 0);
-                    string damage = entries.Count > 0 ? entries.Sum(e => e.Hit.Damage).ToString(Invariant) : "—";
+                    string damage = entries.Count == 0 ? "—" : (attack.ExclusiveHits ? entries.Max(e => e.Hit.Damage) : entries.Sum(e => e.Hit.Damage)).ToString(Invariant);
                     string startup = entries.Count > 0 ? entries.Min(e => e.Startup).ToString(Invariant) : "—";
                     string star = slot == config.Combat.KoAttack ? "★" : string.Empty;
                     text.Append(' ').Append(star).Append(damage).Append(" ／ ").Append(startup).Append(" ／ ").Append(TotalText(attack, 0)).Append(" |");

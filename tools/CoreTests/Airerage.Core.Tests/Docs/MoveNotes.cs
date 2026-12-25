@@ -30,7 +30,8 @@ namespace Airerage.Core.Tests.Docs
 
             [Key(CharacterPresets.StormRunnerName, AttackSlot.Ground)] = "向いている方向へ走り続け、別の行動をするまで終わらない。足場が途切れたら・壁で浅く跳ぶ。逆向きの入力で反転",
             [Key(CharacterPresets.StormRunnerName, AttackSlot.AirNeutral)] = "竜巻をまとって回る 3 段",
-            [Key(CharacterPresets.StormRunnerName, AttackSlot.AirSide)] = "速さを落とさずに横へ切り抜ける",
+            [Key(CharacterPresets.StormRunnerName, AttackSlot.AirSide)] = "速さを落とさずに横へ切り抜ける。回し蹴りの輪 → 前へ飛ぶ風の刃",
+            [Key(CharacterPresets.StormRunnerName, AttackSlot.AirUp)] = "宙返りの蹴りの弧 → 上へ飛ぶ風の刃。真上へ打ち上げる",
             [Key(CharacterPresets.StormRunnerName, AttackSlot.AirDown)] = "斜め下へ急降下して蹴る",
             [Key(CharacterPresets.StormRunnerName, AttackSlot.Special1)] = "ウインドクローク。クールタイムは効果が終わってから数える",
             [Key(CharacterPresets.StormRunnerName, AttackSlot.Special2)] = "スカイロケット。全員と投射物に効く",

@@ -115,8 +115,8 @@ namespace Airerage.Core.Tests.Replay
                 for (int p = 0; p < recording.PlayerCount; p++)
                 {
                     PlayerInput input = recording.InputAt(t, p);
-                    // ティック 200〜229 にプレイヤー 1 が逆へ歩いたことにする（記録と違う入力）。
-                    bool changed = t >= 200 && t < 230 && p == 1;
+                    // ティック 200〜229 に全員が逆へ歩いたことにする（記録と違う入力。1 人だけだと、のけぞっている間に当たって何も変わらないことがある）。
+                    bool changed = t >= 200 && t < 230;
                     inputs.Add(changed ? new PlayerInput((sbyte)(input.MoveX == 0 ? 127 : -input.MoveX), input.MoveY, input.Buttons, input.AimX, input.AimY, input.AimReach) : input);
                 }
             }

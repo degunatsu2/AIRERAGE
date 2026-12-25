@@ -4,6 +4,7 @@ using Airerage.Core.Combat;
 using Airerage.Core.Common;
 using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
+using Airerage.Core.Wire;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
 
@@ -179,6 +180,13 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        public override bool TryGetCore(out Vector3 point, out float charge)
+        {
+            point = _holder != null ? _holder.transform.position : default;
+            charge = _holder != null ? _holder.Charge : 0f;
+            return _holder != null;
+        }
+
         public override bool TryGetWireHand(out Vector3 point)
         {
             if (_animator == null || !_animator.HoldsWire || _hands.Length < 2)
@@ -209,6 +217,13 @@ namespace Airerage.Runtime.Presentation
             CharacterState previous = ticking ? _moment.Previous : state;
             _animator.Update(previous, state, alpha, _clock, _ticks, combat, skills, new HumanoidSurroundings { InCoil = _moment.InCoil, Drift = _moment.Drift });
 
+            if (_holder != null)
+            {
+                // ワイヤーかガードを出している間は、コアが光る（ユーザーの要望、2026-12-25）。すぐに光り、離すと 0.3 秒で戻る。
+                bool resonating = state.Wire.Phase == WirePhase.Firing || state.Wire.Phase == WirePhase.Attached || state.Wire.Phase == WirePhase.Retracting
+                    || state.Action.Kind == ActionKind.Guard;
+                _holder.Charge = Mathf.MoveTowards(_holder.Charge, resonating ? 1f : 0f, _animator.Step / 60f * (resonating ? 12f : 3.3f));
+            }
             Show(SpinBetweenTicks(previous, state, alpha, combat), Vector3.Lerp(previous.Velocity.ToUnity(), state.Velocity.ToUnity(), alpha), flash);
         }
 

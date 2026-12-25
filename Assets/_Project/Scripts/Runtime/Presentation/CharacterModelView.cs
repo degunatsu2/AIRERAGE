@@ -41,6 +41,14 @@ namespace Airerage.Runtime.Presentation
         /// <summary>身に付けた装置のコアの色。A が 0 なら装置を持たない（光は、キャラクターのテーマの色にする）。</summary>
         public virtual Color CoreColor => Color.clear;
 
+        /// <summary>装置のコアの位置と光の強さ（0〜1。ワイヤーかガードを出している間は 1）。装置がなければ false。</summary>
+        public virtual bool TryGetCore(out Vector3 point, out float charge)
+        {
+            point = default;
+            charge = 0f;
+            return false;
+        }
+
         /// <summary>Render の前に、状態のほかの様子を渡す（使わないモデルは何もしない）。</summary>
         public virtual void SetMoment(in CharacterMoment moment)
         {

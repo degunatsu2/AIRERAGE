@@ -194,8 +194,6 @@ namespace Airerage.Editor
             Material characterMaterial = LoadOrCreateMaterial("Character", new Color(0.95f, 0.55f, 0.2f));
             Material anchorMaterial = LoadOrCreateMaterial("Anchor", new Color(0.95f, 0.85f, 0.2f));
             // ワイヤーの色は仮（背景の明るい空と区別できるように、線は紫、接続点の印は橙）。
-            Material wireMaterial = LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
-            Material attachedAnchorMaterial = LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
             Material startZoneMaterial = LoadOrCreateMaterial("ZoneStart", new Color(0.2f, 0.8f, 0.3f), unlit: true);
             Material goalZoneMaterial = LoadOrCreateMaterial("ZoneGoal", new Color(0.9f, 0.25f, 0.25f), unlit: true);
 
@@ -217,7 +215,7 @@ namespace Airerage.Editor
             dummySpawn.position = DummySpawnPosition;
             CharacterView dummyView = CreateCharacterView("Dummy", LoadDummyMaterial(), DummySpawnPosition);
 
-            WireView wireView = CreateWireView("Wire", null, wireMaterial, attachedAnchorMaterial);
+            WireView wireView = CreateWireView("Wire", null);
 
             CreateFollowCamera(characterView.transform, inputActions);
             AimIndicatorView aimIndicator = CreateAimIndicator();
@@ -400,7 +398,6 @@ namespace Airerage.Editor
             go.transform.position = position;
             var view = go.AddComponent<CharacterView>();
             AddFacingMarker(view);
-            SetReference(view, "_hitboxLine", CreateHitboxLine(name + "Hitbox"));
             SetReference(view, "_chargeEffect", CreateChargeEffect(name + "Charge"));
             AddCombatIndicators(view, name, null, material.GetColor("_BaseColor"));
             return view;
@@ -432,13 +429,13 @@ namespace Airerage.Editor
 
         /// <summary>
         /// キャラクターの表示に、戦闘の表示を付ける: ワイヤーキャンセルとガードのクールタイムのゲージ、ガードとジャストガードの表示
-        /// （playerColor でガードの光を出す）。オンライン用のシーンでも使う。
+        /// （playerColor は技の光と復帰のゲージの色）。オンライン用のシーンでも使う。
         /// </summary>
         internal static void AddCombatIndicators(CharacterView view, string name, Transform parent, Color playerColor)
         {
             SetReference(view, "_wireCancelGauge", CreateRingGauge(name + "WireCancelGauge", parent, "WIRE CANCEL", 1.3f));
             SetReference(view, "_guardGauge", CreateRingGauge(name + "GuardGauge", parent, "GUARD", 1.6f, GuardGaugeColor));
-            SetReference(view, "_guardEffect", CreateGuardEffect(name + "GuardEffect", parent, playerColor));
+            SetReference(view, "_guardEffect", CreateGuardEffect(name + "GuardEffect", parent));
 
             // 命中の火花（白っぽい黄色。短い）。
             BurstEffectView spark = CreateBurst(name + "HitSpark", parent);
@@ -685,10 +682,7 @@ namespace Airerage.Editor
             SetReference(aimArrow, "_lineTemplate", aimLine);
             SetReference(aimArrow, "_camera", Object.FindFirstObjectByType<Camera>());
             var boost = new GameObject("BoostAura").AddComponent<BoostAuraView>();
-            LineRenderer boostLine = CreateIndicatorLine(boost.transform, "BoostLineTemplate", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"), 0.08f);
-            boostLine.gameObject.SetActive(false);
             SetReference(boost, "_source", source);
-            SetReference(boost, "_lineTemplate", boostLine);
             var roulette = new GameObject("RouletteView").AddComponent<RouletteView>();
             SetReference(roulette, "_source", source);
             SetReference(roulette, "_camera", Object.FindFirstObjectByType<Camera>());
@@ -906,23 +900,11 @@ namespace Airerage.Editor
                 LoadOrCreateMaterial("CoinGoldUnlit", new Color(1f, 0.8f, 0.18f), unlit: true), new Vector3(0.55f, 0.06f, 0.55f));
             coin.transform.SetParent(view.transform, false);
 
-            // 突風（弧の形の風の線 3 本）と風の帯（枠と流れる線 6 本）。線だけで作る。
+            // 突風と風の帯は、置いた所の目印だけ（見た目は WorldObjectsView が StormWind で描く）。
             var gust = new GameObject("GustTemplate");
             gust.transform.SetParent(view.transform, false);
-            for (int i = 0; i < 3; i++)
-            {
-                CreateIndicatorLine(gust.transform, "Streak" + i, lineMaterial, 0.12f - 0.02f * i);
-            }
             var windZone = new GameObject("WindZoneTemplate");
             windZone.transform.SetParent(view.transform, false);
-            LineRenderer outline = CreateIndicatorLine(windZone.transform, "Outline", lineMaterial, 0.06f);
-            outline.startColor = outline.endColor = new Color(0.6f, 1f, 0.45f, 0.35f);
-            for (int i = 0; i < 6; i++)
-            {
-                LineRenderer streak = CreateIndicatorLine(windZone.transform, "Streak" + i, lineMaterial, 0.08f);
-                streak.startColor = new Color(0.85f, 1f, 0.75f, 0f);
-                streak.endColor = new Color(0.7f, 1f, 0.5f, 0.75f);
-            }
 
             // ワープポータル（輪、らせん、つながりの線）、ミサイル（弾と軌跡）、ビーム（光と芯）。
             var portal = new GameObject("PortalTemplate");
@@ -1287,17 +1269,12 @@ namespace Airerage.Editor
             return root;
         }
 
-        /// <summary>ガードとジャストガードの表示（光る輪、広がる輪、光の筋。文字はシーンのカメラで画面に写す）。</summary>
-        internal static GuardEffectView CreateGuardEffect(string name, Transform parent, Color playerColor)
+        /// <summary>ガードとジャストガードの表示（光の膜・魔法陣。部品は VfxKit から取る。文字はシーンのカメラで画面に写す）。</summary>
+        internal static GuardEffectView CreateGuardEffect(string name, Transform parent)
         {
-            var material = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
             var view = root.AddComponent<GuardEffectView>();
-            view.Configure(playerColor);
-            SetReference(view, "_glow", CreateIndicatorLine(root.transform, "Glow", material, 0.14f));
-            SetReference(view, "_burst", CreateIndicatorLine(root.transform, "Burst", material, 0.3f));
-            SetReference(view, "_rays", CreateIndicatorLine(root.transform, "Rays", material, 0.1f));
             SetReference(view, "_camera", Object.FindFirstObjectByType<Camera>());
             return view;
         }
@@ -1345,21 +1322,15 @@ namespace Airerage.Editor
             return LoadOrCreateMaterial("Dummy", new Color(0.55f, 0.5f, 0.6f));
         }
 
-        /// <summary>ワイヤーの線と、接続点の印、接続を保てる残り時間のゲージ（接続点の周り）。</summary>
-        internal static WireView CreateWireView(string name, Transform parent, Material wireMaterial, Material attachedAnchorMaterial)
+        /// <summary>ワイヤー（光の線と魔法陣。材質は VfxKit から WireLight が付ける）と、接続を保てる残り時間のゲージ（接続点の周り）。</summary>
+        internal static WireView CreateWireView(string name, Transform parent)
         {
             var wireGo = new GameObject(name);
             wireGo.transform.SetParent(parent, false);
             var line = wireGo.AddComponent<LineRenderer>();
-            line.sharedMaterial = wireMaterial;
-            line.widthMultiplier = 0.06f;
-            line.numCapVertices = 2;
             line.shadowCastingMode = ShadowCastingMode.Off;
             line.receiveShadows = false;
-            GameObject anchorMarker = CreateVisual(PrimitiveType.Sphere, "AttachedAnchor", attachedAnchorMaterial, Vector3.one * 0.3f);
-            anchorMarker.transform.SetParent(wireGo.transform, false);
             var wireView = wireGo.AddComponent<WireView>();
-            SetReference(wireView, "_anchorMarker", anchorMarker.transform);
             SetReference(wireView, "_attachGauge", CreateRingGauge(name + "AttachGauge", wireGo.transform, string.Empty, 0.55f));
             return wireView;
         }
@@ -1512,17 +1483,6 @@ namespace Airerage.Editor
             var view = cross.gameObject.AddComponent<MissIndicatorView>();
             SetReference(view, "_source", source);
             SetReference(view, "_camera", camera);
-        }
-
-        /// <summary>攻撃の判定を描く線（キャラクターの子にしない。大きさの影響を受けないように）。</summary>
-        internal static LineRenderer CreateHitboxLine(string name)
-        {
-            var material = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
-            LineRenderer line = CreateIndicatorLine(null, name, material, 0.05f);
-            line.startColor = line.endColor = new Color(1f, 0.2f, 0.2f, 0.9f);
-            line.loop = true;
-            line.enabled = false;
-            return line;
         }
 
         internal static LineRenderer CreateIndicatorLine(Transform parent, string name, Material material, float width)

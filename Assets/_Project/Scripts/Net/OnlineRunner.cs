@@ -276,6 +276,8 @@ namespace Airerage.Net
             }
             return index >= 0 && index < _palettes.Length ? _palettes[index] : 0;
         }
+        CharacterView ISimulationFeed.ViewOf(int index) => index >= 0 && index < _characterViews.Length ? _characterViews[index] : null;
+
         string ISimulationFeed.LabelOf(int index) => LabelOf(index);
         int ISimulationFeed.CurrentTick => Running ? Shown.Tick : 0;
         MatchRules ISimulationFeed.Rules => Running ? Shown.Rules : null;
@@ -1075,7 +1077,7 @@ namespace Airerage.Net
                 _characterViews[p].SetCostume(((ISimulationFeed)this).CharacterOf(p), PaletteOf(p), ((ISimulationFeed)this).ColorOf(p));
                 _characterViews[p].Render(previous, current, alpha, halfExtents, world.Tick);
                 _characterViews[p].RenderAction(current, config.Combat, world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _wireViews[p].Render(previous, current, alpha, wire, StageZones.IsWireCharged(current, world.ActiveZones), _characterViews[p].WireHand);
+                _wireViews[p].Render(previous, current, alpha, wire, StageZones.IsWireCharged(current, world.ActiveZones), _characterViews[p].WireOrigin);
                 bool cloned = SimWorldFeed.TryGetClone(world, p, out CharacterState clone);
                 _characterViews[p].RenderClone(cloned, clone, halfExtents, world.Tick, _wireViews[p]);
             }

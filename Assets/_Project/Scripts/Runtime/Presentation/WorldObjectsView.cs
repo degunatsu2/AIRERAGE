@@ -4,6 +4,7 @@ using Airerage.Core.Objects;
 using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Runtime.Audio;
+using Airerage.Runtime.Presentation.Vfx;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
 
@@ -17,8 +18,8 @@ namespace Airerage.Runtime.Presentation
     ///   瞬間に光って音が鳴る。150 枚に着いたら少し派手な音で強く光り、300 枚に着いたらとても派手な音で光り続ける（チャージは止まり、
     ///   ゲージは消える。ユーザーの要望、2026-10-16）。
     /// - 投射物（コイントス）: 回る小さなコイン。
-    /// - 突風（ウインドクロークを解いたとき）: 進む向きに並んだ、弧の形の風の線。
-    /// - 風の帯（スカイロケット）: 長方形の枠と、向きへ流れる風の線。消える前の 1 秒は点滅する。
+    /// - 突風（ウインドクロークを解いたとき）: 進む向きに立った風の刃と、それを追う渦（StormWind.Gust。docs/28 3 章）。
+    /// - 風の帯（スカイロケット）: 両側の細い線と、向きへ流れる風（StormWind.Stream）。消える前の 1 秒は点滅する。
     /// - ワープポータル: 持ち主の色を混ぜた紫の輪と回るらせん。つながっている 2 つの間に薄い線。消える前の 3 秒は点滅する。
     /// - ミサイル: 飛ぶ向きを向いた弾と軌跡。消えたら爆発の光と音。
     /// - コズミックレイ: ポータルの間の太い紫の光と白い芯（当たる瞬間に明るくなる）。撃ち終わって手持ちが確定されたら、
@@ -87,6 +88,8 @@ namespace Airerage.Runtime.Presentation
         private readonly HashSet<int> _present = new HashSet<int>();
         private ISimulationFeed _feed;
         private MaterialPropertyBlock _block;
+        // 突風と風の帯（毎フレーム描き直す。StormWind）。
+        private VfxPool _wind;
         private GUIStyle _label;
         private bool _primed;
 
@@ -112,9 +115,7 @@ namespace Airerage.Runtime.Presentation
             public SafeEvent LastEvent;
             public float Health = 1f;
             public float RingProgress = -1f;
-            public LineRenderer Outline;
-            public LineRenderer[] Streaks = new LineRenderer[0];
-            public readonly List<WindShadow> Winds = new List<WindShadow>();
+            public bool Wind;
             public int Owner;
             public LineRenderer PortalRing;
             public LineRenderer Swirl;
@@ -242,6 +243,7 @@ namespace Airerage.Runtime.Presentation
             {
                 shown.ChargeGauge?.Destroy();
             }
+            _wind?.Dispose();
         }
 
         private void Awake()
@@ -263,12 +265,14 @@ namespace Airerage.Runtime.Presentation
                 _explosionTemplate.gameObject.SetActive(false);
             }
             _block = new MaterialPropertyBlock();
+            _wind = new VfxPool("WorldWind", gameObject.layer);
         }
 
         private void LateUpdate()
         {
             WorldObjects objects = _feed.Objects;
             _present.Clear();
+            _wind.Begin();
             if (objects != null)
             {
                 foreach (WorldObject item in objects.Items)
@@ -320,6 +324,7 @@ namespace Airerage.Runtime.Presentation
                 DestroyShown(shown);
                 _shown.Remove(id);
             }
+            _wind.End();
             UpdateCoinFlights();
             // 最初のフレーム（シーンを開いたとき、巻き戻しで物が戻ったとき）には、出た音を鳴らさない。
             _primed = true;
@@ -359,26 +364,6 @@ namespace Airerage.Runtime.Presentation
             {
                 shown.BeamStart = new Vector3(item.Position.X, item.Position.Y, 0f);
                 shown.BankedAtSpawn = item.Owner < _feed.CharacterCount ? _feed.GetState(item.Owner).Coins.Banked : 0;
-            }
-            Transform outline = visual.transform.Find("Outline");
-            shown.Outline = outline != null ? outline.GetComponent<LineRenderer>() : null;
-            var streaks = new List<LineRenderer>();
-            for (int i = 0; visual.transform.Find("Streak" + i) is Transform streak; i++)
-            {
-                streaks.Add(streak.GetComponent<LineRenderer>());
-            }
-            shown.Streaks = streaks.ToArray();
-            if (item.Kind == WorldObjectKind.Gust || item.Kind == WorldObjectKind.WindZone)
-            {
-                // 風の線には濃い緑の影を付ける（背景と見分けられるように。ユーザーの要望、2026-10-16）。
-                if (shown.Outline != null)
-                {
-                    shown.Winds.Add(new WindShadow(shown.Outline));
-                }
-                foreach (LineRenderer streak in shown.Streaks)
-                {
-                    shown.Winds.Add(new WindShadow(streak));
-                }
             }
             if (item.Kind == WorldObjectKind.Safe)
             {
@@ -639,28 +624,10 @@ namespace Airerage.Runtime.Presentation
                     UpdateBall(shown, item);
                     break;
             }
-            foreach (WindShadow wind in shown.Winds)
-            {
-                wind.Sync();
-            }
         }
 
-        /// <summary>番号 id の物の風の線が、すべて影を持っているか（表示していなければ false。テスト用）。</summary>
-        public bool WindsHaveShadows(int id)
-        {
-            if (!_shown.TryGetValue(id, out Shown shown) || shown.Winds.Count == 0)
-            {
-                return false;
-            }
-            foreach (WindShadow wind in shown.Winds)
-            {
-                if (wind.Main.enabled && !wind.Shadow.enabled)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
+        /// <summary>番号 id の物（突風・風の帯）の風を描いているか（テスト用）。</summary>
+        public bool ShowsWind(int id) => _shown.TryGetValue(id, out Shown shown) && shown.Wind;
 
         /// <summary>番号 id の金庫のチャージのゲージに縁を描いているか（テスト用）。</summary>
         public bool SafeRingHasFrame(int id)
@@ -668,67 +635,35 @@ namespace Airerage.Runtime.Presentation
             return _shown.TryGetValue(id, out Shown shown) && shown.ChargeGauge != null && shown.ChargeGauge.ShowsFrame;
         }
 
-        // 突風: 進む向きに並んだ弧（「)」の形）。生まれてからの時間で薄くなる。
-        private static void UpdateGust(Shown shown, in WorldObject gust)
+        // 突風（STORM RUNNER）: 進む向きに立った風の刃と、それを追う渦（StormWind.Gust）。
+        private void UpdateGust(Shown shown, in WorldObject gust)
         {
             var velocity = new Vector2(gust.Velocity.X, gust.Velocity.Y);
-            Vector2 dir = velocity.sqrMagnitude > 1e-6f ? velocity.normalized : Vector2.right;
-            var side = new Vector2(-dir.y, dir.x);
-            float fade = Mathf.Clamp01(1f - (Time.time - shown.BornAt) / 0.6f);
-            for (int s = 0; s < shown.Streaks.Length; s++)
-            {
-                LineRenderer line = shown.Streaks[s];
-                const int points = 9;
-                line.positionCount = points;
-                float back = s * 0.7f;
-                float bend = 0.5f + 0.15f * s;
-                for (int k = 0; k < points; k++)
-                {
-                    float u = k / (float)(points - 1) * 2f - 1f;
-                    Vector2 p = -dir * (back + bend * (1f - u * u)) + side * (u * (1.1f - 0.15f * s));
-                    line.SetPosition(k, shown.Anchor + new Vector3(p.x, p.y, -0.6f));
-                }
-                var color = new Color(0.75f, 1f, 0.55f, 0.8f * fade * (1f - 0.2f * s));
-                line.startColor = color;
-                line.endColor = color;
-            }
+            Vector2 direction = velocity.sqrMagnitude > 1e-6f ? velocity.normalized : Vector2.right;
+            SpeedBoostTuning tuning = _feed.GetConfig(gust.Owner).Skills.SpeedBoost;
+            float life = (_feed.CurrentTick - gust.SpawnTick) / (float)Mathf.Max(1, gust.ExpireTick - gust.SpawnTick);
+            StormWind.Gust(_wind, VfxKit.Load(), ToneOf(gust.Owner), shown.Anchor, direction, Time.time - shown.BornAt, life, tuning.GustHalfWidth);
+            shown.Wind = true;
         }
 
-        // 風の帯: 置いた点から向きへ伸びる長方形の枠と、向きへ流れる線。
+        // 風の帯（STORM RUNNER のスカイロケット）: 置いた点から向きへ流れる風（StormWind.Stream。両側の線が判定の端）。消える前は点滅する。
         private void UpdateWindZone(Shown shown, in WorldObject zone)
         {
-            Airerage.Core.Skills.WindZoneTuning tuning = _feed.GetConfig(zone.Owner).Skills.WindZone;
-            shown.Visual.transform.localScale = Vector3.one;
-            var dir = new Vector2(zone.Velocity.X, zone.Velocity.Y);
-            var side = new Vector2(-dir.y, dir.x);
-            Vector3 origin = shown.Anchor;
+            WindZoneTuning tuning = _feed.GetConfig(zone.Owner).Skills.WindZone;
             float secondsLeft = (zone.ExpireTick - _feed.CurrentTick) / (float)SimTime.TicksPerSecond;
-            bool visible = secondsLeft > BlinkSeconds || Mathf.Repeat(Time.time * 8f, 1f) < 0.6f;
-            if (shown.Outline != null)
+            if (secondsLeft > BlinkSeconds || Mathf.Repeat(Time.time * 8f, 1f) < 0.6f)
             {
-                shown.Outline.enabled = visible;
-                shown.Outline.loop = true;
-                shown.Outline.positionCount = 4;
-                Vector2 w = side * tuning.HalfWidth;
-                Vector2 l = dir * tuning.Length;
-                shown.Outline.SetPosition(0, origin + ToWorld(-w));
-                shown.Outline.SetPosition(1, origin + ToWorld(-w + l));
-                shown.Outline.SetPosition(2, origin + ToWorld(w + l));
-                shown.Outline.SetPosition(3, origin + ToWorld(w));
+                StormWind.Stream(_wind, VfxKit.Load(), ToneOf(zone.Owner), shown.Anchor, new Vector2(zone.Velocity.X, zone.Velocity.Y), tuning.Length, tuning.HalfWidth,
+                    Time.time - shown.BornAt, secondsLeft, zone.Id * 0.37f);
             }
-            for (int s = 0; s < shown.Streaks.Length; s++)
-            {
-                LineRenderer line = shown.Streaks[s];
-                line.enabled = visible;
-                float lane = (s + 0.5f) / shown.Streaks.Length * 2f - 1f;
-                float head = Mathf.Repeat(Time.time * 12f + s * 3.7f, tuning.Length + 2f) - 1f;
-                float tail = Mathf.Max(0f, head - 2.2f);
-                head = Mathf.Clamp(head, 0f, tuning.Length);
-                line.positionCount = 2;
-                Vector2 offset = side * (lane * tuning.HalfWidth * 0.85f);
-                line.SetPosition(0, origin + ToWorld(offset + dir * tail));
-                line.SetPosition(1, origin + ToWorld(offset + dir * head));
-            }
+            shown.Wind = true;
+        }
+
+        // 置いた人の共鳴の色の風。
+        private WindTone ToneOf(int owner)
+        {
+            CharacterView view = owner < _feed.CharacterCount ? _feed.ViewOf(owner) : null;
+            return WindTone.From(view != null ? view.Resonance : BoostAuraView.CloakColor);
         }
 
         private static Vector3 ToWorld(Vector2 v)

@@ -20,7 +20,8 @@
 
 ### 1.2 STORM RUNNER（キャラ B）
 
-見た目と設定の資料は [`briefs/2026-12-23_storm_runner_blender_v1.0.md`](briefs/2026-12-23_storm_runner_blender_v1.0.md)、3D モデルと試合での動きは [26](26_storm_runner_model.md)（動きは 8 章。2026-12-25 に試合に出した）。
+見た目と設定の資料は [`briefs/2026-12-23_storm_runner_blender_v1.0.md`](briefs/2026-12-23_storm_runner_blender_v1.0.md)、3D モデルと試合での動きは [26](26_storm_runner_model.md)（動きは 8 章。2026-12-25 に試合に出した）、技の風は [28](28_vfx.md)。
+空中上は 2026-12-25 に自分の技 UPDRAFT【仮の名前】に分けた（威力・フレームは STANDARD と同じ）。
 
 | 枠 | 名前 | 内容 |
 |---|---|---|

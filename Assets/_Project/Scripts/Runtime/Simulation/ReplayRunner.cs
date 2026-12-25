@@ -209,6 +209,8 @@ namespace Airerage.Runtime.Simulation
         IReadOnlyList<BankSpot> ISimulationFeed.BankSpots => _world != null ? _world.BankSpots : (IReadOnlyList<BankSpot>)Array.Empty<BankSpot>();
 
         /// <summary>表示用の名前（ネットワーク対戦はプレイヤーネーム、ほかは P1・CPU2 など）。</summary>
+        CharacterView ISimulationFeed.ViewOf(int index) => index >= 0 && index < _characterViews.Length ? _characterViews[index] : null;
+
         public string LabelOf(int index)
         {
             if (_setup == null || index < 0 || index >= _setup.PlayerCount)
@@ -899,7 +901,7 @@ namespace Airerage.Runtime.Simulation
                 _characterViews[p].SetCostume(CharacterOf(p), p < _palettes.Length ? _palettes[p] : 0, ColorOf(p));
                 _characterViews[p].Render(_previous[p], current, alpha, config.Movement.HalfExtents.ToUnity(), _world.Tick);
                 _characterViews[p].RenderAction(current, config.Combat, _world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, _world.ActiveZones), _characterViews[p].WireHand);
+                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, _world.ActiveZones), _characterViews[p].WireOrigin);
                 bool cloned = SimWorldFeed.TryGetClone(_world, p, out CharacterState clone);
                 _characterViews[p].RenderClone(cloned, clone, config.Movement.HalfExtents.ToUnity(), _world.Tick, _wireViews[p]);
             }

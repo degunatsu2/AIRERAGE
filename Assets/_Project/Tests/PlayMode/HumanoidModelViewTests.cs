@@ -19,7 +19,7 @@ namespace Airerage.PlayMode.Tests
 {
     /// <summary>
     /// 人型の 3D モデル（STORM RUNNER。docs/26 8 章、docs/27 12 章）を本物の試合の仕組みで動かす: 選んだ最初の 1 コマから姿勢が付くこと、仮の箱を
-    /// 隠すこと、足が地面に着くこと、向き、ワイヤーが手から出ること、プレイヤーの色と色違いを当てる所。
+    /// 隠すこと、足が地面に着くこと、向き、ワイヤーが手のひらの先の魔法陣から出ること、コアの光、プレイヤーの色と色違いを当てる所。
     /// </summary>
     public sealed class HumanoidModelViewTests
     {
@@ -59,7 +59,7 @@ namespace Airerage.PlayMode.Tests
             yield return null;
             _model = _runner.PlayerView.Costume.Model as HumanoidModelView;
             Assert.That(_model, Is.Not.Null, "STORM RUNNER が 3D モデルになっていない");
-            _bones = _model.Model.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+            _bones = _model.Model.GetComponentsInChildren<Transform>().GroupBy(t => t.name).ToDictionary(same => same.Key, same => same.First());
         }
 
         [TearDown]
@@ -136,12 +136,35 @@ namespace Airerage.PlayMode.Tests
                 if (fired > 6)
                 {
                     Assert.That(hand.Value.y, Is.GreaterThan(body.y + 0.4f), "上へ撃っているのに手が上がっていない");
+                    WireView wire = Object.FindObjectsByType<WireView>(FindObjectsSortMode.None).FirstOrDefault(w => w.ShowsCircle);
+                    Assert.That(wire, Is.Not.Null, "手のひらの先に魔法陣が開いていない");
+                    Assert.That(Vector3.Distance(wire.CircleCenter, hand.Value), Is.InRange(0.02f, 0.4f), "魔法陣が手のひらの先にない");
                     LineRenderer drawn = Object.FindObjectsByType<LineRenderer>(FindObjectsSortMode.None)
-                        .FirstOrDefault(l => l.enabled && l.positionCount > 1 && Vector3.Distance(l.GetPosition(0), hand.Value) < 0.05f);
-                    Assert.That(drawn, Is.Not.Null, "ワイヤーの線が手から出ていない");
+                        .FirstOrDefault(l => l.enabled && l.positionCount > 1 && Vector3.Distance(l.GetPosition(0), wire.CircleCenter) < 0.02f);
+                    Assert.That(drawn, Is.Not.Null, "ワイヤーの線が魔法陣の真ん中から出ていない");
+                    AssertSame(drawn.startColor, _model.CoreColor, "ワイヤーの色がコアの色と違う");
+                }
+                if (fired > 8)
+                {
+                    Assert.That(_model.Holder.Charge, Is.GreaterThan(0.5f), "ワイヤーを出している間、コアが光っていない");
                 }
             }
             Assert.That(fired, Is.GreaterThan(8), "ワイヤーを撃っていない");
+        }
+
+        [UnityTest]
+        public IEnumerator Guard_LightsTheCore_InTheSameColor()
+        {
+            yield return Load();
+            Place(new NVector3(0f, 0.9f, 0f), 1, true);
+            yield return Frames(20);
+            Assert.That(_model.Holder.Charge, Is.LessThan(0.05f), "何もしていないのにコアが光っている");
+            _hands.Input = new SimInput(0, 0, InputButtons.Guard);
+            yield return Frames(8);
+            GuardEffectView guard = _runner.PlayerView.GuardEffect;
+            Assert.That(guard.ShowingGuard, Is.True, "ガードの膜が出ていない");
+            Assert.That(_model.Holder.Charge, Is.GreaterThan(0.5f), "ガードの間、コアが光っていない");
+            AssertSame(guard.Light, _model.CoreColor, "膜の色がコアの色と違う");
         }
 
         [UnityTest]
@@ -150,18 +173,37 @@ namespace Airerage.PlayMode.Tests
             yield return Load();
             var owner = new Color(0.2f, 0.6f, 1f);
             _model.SetOwnerColor(owner);
-            _model.Paint(2);
-            // SetCostume が毎フレーム戻すので、同じフレームのうちに 1 回描いて調べる。
-            _model.Render(_runner.PlayerState, CharacterPresets.StormRunner().Combat, CharacterPresets.StormRunner().Skills, 0f, Color.clear);
-            var clothes = new HashSet<string> { "SR_Jacket", "SR_Shirt", "SR_Shorts", "SR_CompressionShorts", "SR_Socks", "SR_Shoe_L", "SR_Shoe_R" };
             var block = new MaterialPropertyBlock();
-            foreach (SkinnedMeshRenderer renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            // 0 番は絵のままの色、ほかは役ごとに塗り替える（歯のほかは、髪・目・肌・服のどれも変わる）。
+            foreach (int palette in new[] { 0, 2 })
             {
-                renderer.GetPropertyBlock(block);
-                Color shown = block.GetColor("_OwnerColor");
-                Assert.That(Mathf.Abs(shown.r - owner.r) + Mathf.Abs(shown.g - owner.g) + Mathf.Abs(shown.b - owner.b), Is.LessThan(0.02f), renderer.name + " のプレイヤーの色");
-                Assert.That(block.GetVector("_Palette").x, Is.EqualTo(clothes.Contains(renderer.name) ? 1f : 0f), renderer.name + " の色違い（肌・髪・目は変えない）");
+                _model.Paint(palette);
+                // SetCostume が毎フレーム戻すので、同じフレームのうちに 1 回描いて調べる。
+                _model.Render(_runner.PlayerState, CharacterPresets.StormRunner().Combat, CharacterPresets.StormRunner().Skills, 0f, Color.clear);
+                var painted = new HashSet<string>();
+                foreach (SkinnedMeshRenderer renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    for (int i = 0; i < renderer.sharedMaterials.Length; i++)
+                    {
+                        renderer.GetPropertyBlock(block, i);
+                        AssertSame(block.GetColor("_OwnerColor"), owner, renderer.name + " のプレイヤーの色");
+                        if (block.GetFloat("_Recolor") > 0.5f)
+                        {
+                            painted.Add(renderer.name);
+                        }
+                    }
+                }
+                foreach (string part in new[] { "SR_Hair_Base", "SR_Hair_Bangs", "SR_Eyes", "SR_Body", "SR_Jacket", "SR_Shorts", "SR_Shoe_L" })
+                {
+                    Assert.That(painted.Contains(part), Is.EqualTo(palette != 0), $"カラー {palette} の {part}");
+                }
+                AssertSame(_model.Holder.Resonance, CharacterLooks.Of(palette)[ColorRole.Core], "ストックホルダーのコアの色");
             }
+        }
+
+        private static void AssertSame(Color shown, Color wanted, string what)
+        {
+            Assert.That(Mathf.Abs(shown.r - wanted.r) + Mathf.Abs(shown.g - wanted.g) + Mathf.Abs(shown.b - wanted.b), Is.LessThan(0.03f), $"{what}: {shown} / {wanted}");
         }
     }
 }

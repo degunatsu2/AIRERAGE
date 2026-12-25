@@ -2,6 +2,7 @@ using System;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Presentation.Vfx;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
@@ -79,6 +80,12 @@ namespace Airerage.Runtime.UI
         private bool _starts;
         private float _ease;
         private float _zoom = 1f;
+        // 決めたときの風（STORM RUNNER だけ。docs/28 3 章）と、decide を始めてからのコマ（負なら出さない）。
+        private StormWind _wind;
+        private float _windFrame = -1f;
+
+        /// <summary>今出している、決定の風の部品の数（テスト用）。</summary>
+        public int WindParts => _wind != null ? _wind.Shown : 0;
         private float _entered;
         private Vector2 _home;
         private bool _homeKnown;
@@ -163,6 +170,8 @@ namespace Airerage.Runtime.UI
             _index = -1;
             Decided = false;
             _clip = string.Empty;
+            _windFrame = -1f;
+            _wind?.Hide();
             if (_picture != null)
             {
                 _picture.enabled = false;
@@ -248,6 +257,7 @@ namespace Airerage.Runtime.UI
         private void Play(string clip, float ease)
         {
             _clip = clip;
+            _windFrame = clip == DecideClip ? 0f : clip == DecidedClip ? _windFrame : -1f;
             _frame = 0f;
             _ease = ease;
             _starts = true;
@@ -268,6 +278,8 @@ namespace Airerage.Runtime.UI
 
         private void OnDestroy()
         {
+            _wind?.Dispose();
+            _wind = null;
             if (_texture != null)
             {
                 _texture.Release();
@@ -303,6 +315,7 @@ namespace Airerage.Runtime.UI
                 CharacterConfig config = _character.Config;
                 Current.Render(state, config.Combat, config.Skills, 0f, Color.clear);
             }
+            StepWind(frames);
             StepCamera(seconds);
             _entered += Mathf.Min(seconds, 0.05f);
             StepPicture();
@@ -341,6 +354,22 @@ namespace Airerage.Runtime.UI
             }
             float turn = Decided ? human.TurnOf(_clip) : _models[_index].Turn;
             human.Present(_clip, _frame, turn, frames, starts, _ease, Color.clear);
+        }
+
+        // 決めたときの風。動きと同じ時計で進める。
+        private void StepWind(float frames)
+        {
+            if (_windFrame < 0f || _character == null || _character.DisplayName != CharacterPresets.StormRunnerName)
+            {
+                _wind?.Hide();
+                return;
+            }
+            _windFrame = _clip == DecideClip ? _frame : _windFrame + frames;
+            _wind ??= new StormWind("SelectWind");
+            _wind.Begin();
+            Vector3 center = _rig.transform.position + Vector3.up * (_character.Config.Movement.HalfHeight * _models[_index].Scale);
+            _wind.Decide(WindTone.From(Current.CoreColor), center, _windFrame);
+            _wind.End();
         }
 
         // カメラ: 足もとの線を動かさずに寄り引きする。

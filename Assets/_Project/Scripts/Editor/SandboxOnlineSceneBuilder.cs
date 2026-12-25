@@ -185,8 +185,6 @@ namespace Airerage.Editor
             Material terrainMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Terrain", new Color(0.55f, 0.55f, 0.58f));
             Material attachableMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("TerrainAttachable", new Color(0.25f, 0.6f, 0.75f));
             Material anchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Anchor", new Color(0.95f, 0.85f, 0.2f));
-            Material wireMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
-            Material attachedAnchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
 
             SandboxWireSceneBuilder.CreateTerrain(Terrain, AnchorPoints, terrainMaterial, attachableMaterial, anchorMaterial);
             CreateZones();
@@ -215,10 +213,9 @@ namespace Airerage.Editor
                 characterGo.transform.position = SpawnPositions[p];
                 characterViews[p] = characterGo.AddComponent<CharacterView>();
                 SandboxWireSceneBuilder.AddFacingMarker(characterViews[p]);
-                SandboxWireSceneBuilder.SetReference(characterViews[p], "_hitboxLine", SandboxWireSceneBuilder.CreateHitboxLine($"Player{p + 1}Hitbox"));
                 SandboxWireSceneBuilder.SetReference(characterViews[p], "_chargeEffect", SandboxWireSceneBuilder.CreateChargeEffect($"Player{p + 1}Charge"));
                 SandboxWireSceneBuilder.AddCombatIndicators(characterViews[p], $"Player{p + 1}", playersRoot, PlayerColors[p].Color);
-                wireViews[p] = SandboxWireSceneBuilder.CreateWireView($"Player{p + 1}Wire", playersRoot, wireMaterial, attachedAnchorMaterial);
+                wireViews[p] = SandboxWireSceneBuilder.CreateWireView($"Player{p + 1}Wire", playersRoot);
             }
 
             var followCamera = SandboxWireSceneBuilder.CreateFollowCamera(spawn, inputActions);

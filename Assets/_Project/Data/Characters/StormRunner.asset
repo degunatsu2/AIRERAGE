@@ -122,10 +122,10 @@ MonoBehaviour:
         - StartTick: 4
           ActiveTicks: 1
           UntilEnd: 1
-          OffsetX: 0.4
+          OffsetX: 0.5
           OffsetY: 0
-          HalfWidth: 1.1
-          HalfHeight: 1.2
+          HalfWidth: 1.3
+          HalfHeight: 1.1
           Damage: 2
           Gauge: 75
           HitstopTicks: 6
@@ -179,10 +179,10 @@ MonoBehaviour:
         - StartTick: 4
           ActiveTicks: 3
           UntilEnd: 0
-          OffsetX: 0
-          OffsetY: 0
-          HalfWidth: 2.4
-          HalfHeight: 2.4
+          OffsetX: 0.9
+          OffsetY: 0.4
+          HalfWidth: 1.9
+          HalfHeight: 1.6
           Damage: 1
           Gauge: 50
           HitstopTicks: 6
@@ -203,10 +203,10 @@ MonoBehaviour:
         - StartTick: 10
           ActiveTicks: 3
           UntilEnd: 0
-          OffsetX: 0
-          OffsetY: 0
-          HalfWidth: 2.4
-          HalfHeight: 2.4
+          OffsetX: 0.9
+          OffsetY: 0.4
+          HalfWidth: 2
+          HalfHeight: 1.6
           Damage: 1
           Gauge: 50
           HitstopTicks: 6
@@ -227,10 +227,10 @@ MonoBehaviour:
         - StartTick: 16
           ActiveTicks: 4
           UntilEnd: 0
-          OffsetX: 0
-          OffsetY: 0
-          HalfWidth: 2.6
-          HalfHeight: 2.6
+          OffsetX: 0.9
+          OffsetY: 0.4
+          HalfWidth: 2.35
+          HalfHeight: 1.65
           Damage: 1
           Gauge: 65
           HitstopTicks: 10
@@ -274,7 +274,7 @@ MonoBehaviour:
         AimHold: 0
         ChainMax: 0
         ChainWindowTicks: 0
-        ExclusiveHits: 0
+        ExclusiveHits: 1
         SpeedScaled: 0
         EndsOnHit: 0
         BlocksProjectilesAbove: 0
@@ -284,10 +284,34 @@ MonoBehaviour:
         - StartTick: 5
           ActiveTicks: 6
           UntilEnd: 0
-          OffsetX: 1.8
+          OffsetX: 0.85
           OffsetY: 0
-          HalfWidth: 2.2
-          HalfHeight: 1.2
+          HalfWidth: 1.25
+          HalfHeight: 0.95
+          Damage: 2
+          Gauge: 80
+          HitstopTicks: 12
+          HitstunTicks: 22
+          KnockbackX: 13
+          KnockbackY: 5
+          AngleDeg: 0
+          Critical: 0
+          CriticalScale: 1
+          Charge: 0
+          LoneFatal: 0
+          LoneFatalDamage: 0
+          LoneFatalKnockbackScale: 1
+          StunTicks: 0
+          SweepTicks: 0
+          FatalScale: 0
+          FatalTicks: 0
+        - StartTick: 8
+          ActiveTicks: 4
+          UntilEnd: 0
+          OffsetX: 2.2
+          OffsetY: 0
+          HalfWidth: 1.35
+          HalfHeight: 1.25
           Damage: 2
           Gauge: 80
           HitstopTicks: 12
@@ -307,7 +331,7 @@ MonoBehaviour:
           FatalTicks: 0
         Motions: []
       AirUp:
-        Name: 
+        Name: UPDRAFT
         Effect: 0
         EffectTick: 0
         HoldMaxTicks: 0
@@ -331,7 +355,7 @@ MonoBehaviour:
         AimHold: 0
         ChainMax: 0
         ChainWindowTicks: 0
-        ExclusiveHits: 0
+        ExclusiveHits: 1
         SpeedScaled: 0
         EndsOnHit: 0
         BlocksProjectilesAbove: 0
@@ -339,12 +363,36 @@ MonoBehaviour:
         WireCancelFromTick: 6
         Hits:
         - StartTick: 6
+          ActiveTicks: 5
+          UntilEnd: 0
+          OffsetX: 0.9
+          OffsetY: 0.75
+          HalfWidth: 1.65
+          HalfHeight: 0.95
+          Damage: 2
+          Gauge: 75
+          HitstopTicks: 12
+          HitstunTicks: 22
+          KnockbackX: 2
+          KnockbackY: 14
+          AngleDeg: 0
+          Critical: 0
+          CriticalScale: 1
+          Charge: 0
+          LoneFatal: 0
+          LoneFatalDamage: 0
+          LoneFatalKnockbackScale: 1
+          StunTicks: 0
+          SweepTicks: 0
+          FatalScale: 0
+          FatalTicks: 0
+        - StartTick: 8
           ActiveTicks: 4
           UntilEnd: 0
-          OffsetX: 0.2
-          OffsetY: 1.75
-          HalfWidth: 1.75
-          HalfHeight: 1.75
+          OffsetX: 0.05
+          OffsetY: 2.2
+          HalfWidth: 1.55
+          HalfHeight: 1.1
           Damage: 2
           Gauge: 75
           HitstopTicks: 12
@@ -388,7 +436,7 @@ MonoBehaviour:
         AimHold: 0
         ChainMax: 0
         ChainWindowTicks: 0
-        ExclusiveHits: 0
+        ExclusiveHits: 1
         SpeedScaled: 0
         EndsOnHit: 0
         BlocksProjectilesAbove: 0
@@ -398,17 +446,41 @@ MonoBehaviour:
         - StartTick: 12
           ActiveTicks: 10
           UntilEnd: 0
-          OffsetX: 1.2
-          OffsetY: -1.5
-          HalfWidth: 1.8
-          HalfHeight: 1.8
+          OffsetX: 0.33
+          OffsetY: -0.38
+          HalfWidth: 1.15
+          HalfHeight: 1.1
           Damage: 2
           Gauge: 85
           HitstopTicks: 20
           HitstunTicks: 28
           KnockbackX: 8
           KnockbackY: -12
-          AngleDeg: 0
+          AngleDeg: -48.8
+          Critical: 0
+          CriticalScale: 1
+          Charge: 0
+          LoneFatal: 0
+          LoneFatalDamage: 0
+          LoneFatalKnockbackScale: 1
+          StunTicks: 0
+          SweepTicks: 0
+          FatalScale: 0
+          FatalTicks: 0
+        - StartTick: 12
+          ActiveTicks: 10
+          UntilEnd: 0
+          OffsetX: 1.38
+          OffsetY: -1.58
+          HalfWidth: 0.65
+          HalfHeight: 0.6
+          Damage: 2
+          Gauge: 85
+          HitstopTicks: 20
+          HitstunTicks: 28
+          KnockbackX: 8
+          KnockbackY: -12
+          AngleDeg: -48.8
           Critical: 0
           CriticalScale: 1
           Charge: 0

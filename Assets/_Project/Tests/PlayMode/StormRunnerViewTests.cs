@@ -45,7 +45,7 @@ namespace Airerage.PlayMode.Tests
             yield return WaitSeconds(0.3f);
             Assert.That(runner.PlayerState.Action.Kind, Is.EqualTo(ActionKind.Attack), "前提: 走っている");
             Assert.That(boost.ShowsRun(0), Is.True, "走る線とオーラを出さない");
-            Assert.That(boost.WindsHaveShadows(0), Is.True, "走る線に影がない");
+            Assert.That(boost.PartsOf(0), Is.GreaterThan(3), "走る風の部品を描いていない");
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Guard), default });
             yield return WaitSeconds(0.8f);
 
@@ -69,7 +69,6 @@ namespace Airerage.PlayMode.Tests
             Assert.That(sawTornado, Is.True, "つむじ風で竜巻を出さない");
             Assert.That(maxSpin, Is.GreaterThan(90f), "つむじ風で回らない");
             Assert.That(runner.PlayerView.SpinDegrees, Is.EqualTo(0f), "回り終わっても元の向きに戻らない");
-            Assert.That(boost.WindsHaveShadows(0), Is.True, "風の線に影がない");
             yield return WaitSeconds(0.6f);
 
             // Q: ウインドクローク。札は GUST（もう一度押すと突風）。残りのゲージには縁。
@@ -82,7 +81,7 @@ namespace Airerage.PlayMode.Tests
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Special1, 0, 127), default });
             bool sawGust = false;
             bool sawWindup = false;
-            bool gustShadow = false;
+            bool gustWind = false;
             float start = Time.time;
             while (Time.time - start < 0.6f)
             {
@@ -91,13 +90,13 @@ namespace Airerage.PlayMode.Tests
                 foreach (WorldObject gust in feed.Objects.Items.Where(o => o.Kind == WorldObjectKind.Gust))
                 {
                     sawGust |= objectsView.ShownCount > 0;
-                    gustShadow |= objectsView.WindsHaveShadows(gust.Id);
+                    gustWind |= objectsView.ShowsWind(gust.Id);
                 }
                 yield return null;
             }
             Assert.That(sawWindup, Is.True, "突風の溜めを表示しない");
             Assert.That(sawGust, Is.True, "突風を表示しない");
-            Assert.That(gustShadow, Is.True, "突風の線に影がない");
+            Assert.That(gustWind, Is.True, "突風の風を描いていない");
             Assert.That(audio.History.Contains(SoundId.Gust), Is.True, "突風の音が鳴らない");
             Assert.That(boost.ShowsCloak(0), Is.False, "解いたのにウインドクロークの風が残る");
 

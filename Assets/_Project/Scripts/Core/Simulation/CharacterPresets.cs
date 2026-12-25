@@ -140,9 +140,12 @@ namespace Airerage.Core.Simulation
         ///   別の行動をするまで終わらない。
         ///   足場が途切れたら・壁にぶつかったら浅い角度（20°）で跳ぶ。逆向きに入力すると、反転の後に初速で逆向きに走る。体の判定の
         ///   ダメージは速さに比例（初速で 2）。同じ相手には 0.5 秒に 1 回。
-        /// - 空中・横 GALE SLASH: 速さを落とさずに横へ切り抜ける（動きを決めない）。
-        /// - 空中・下（撃破技）DOWNBURST: 斜め下へ急降下して蹴る（打つ直前の速さで強くなる）。
+        /// - 空中・横 GALE SLASH: 速さを落とさずに横へ切り抜ける（動きを決めない）。回し蹴りの輪 → 前へ飛ぶ風の刃。
+        /// - 空中・上 UPDRAFT【仮の名前】: 宙返りの蹴りの弧 → 上へ飛ぶ風の刃（威力・フレームは STANDARD と同じ）。
+        /// - 空中・下（撃破技）DOWNBURST: 斜め下へ急降下して蹴る。
         /// - 空中・ニュートラル WHIRLWIND（つむじ風）: 竜巻をまとって回る 3 段（1 段で 1 回転。表示）。
+        /// 判定の箱は、風の見た目（表示の StormWind。docs/28 3 章）を試合の画面で撮って測った形に合わせてある（ユーザーの要望、2026-12-25）。
+        /// どちらかを変えたら、もう片方も合わせる。
         /// - Q CLOAK（ウインドクローク）: 5 秒間、行動の速さ +20%（移動・ワイヤー・攻撃のフレーム。ヒットストップはそのまま）。効果中に
         ///   もう一度押すと、強化を解き、短く溜めてから照準の方向へ突風を撃つ（反動で少し下がる。押すだけで攻撃の判定はない。
         ///   ユーザーの要望、2026-10-16）。クールタイム 10 秒（効果が終わってから）。
@@ -164,7 +167,8 @@ namespace Airerage.Core.Simulation
                 {
                     new AttackHit
                     {
-                        StartTick = 4, ActiveTicks = 1, UntilEnd = true, OffsetX = 0.4f, HalfWidth = 1.1f, HalfHeight = 1.2f,
+                        // 前で風を切る弧の先から、体の後ろまで。
+                        StartTick = 4, ActiveTicks = 1, UntilEnd = true, OffsetX = 0.5f, HalfWidth = 1.3f, HalfHeight = 1.1f,
                         Damage = 2, Gauge = 75, HitstopTicks = 6, HitstunTicks = 16, KnockbackX = 11f, KnockbackY = 9f,
                     },
                 },
@@ -175,12 +179,44 @@ namespace Airerage.Core.Simulation
                 Name = "GALE SLASH",
                 TotalTicks = 22,
                 WireCancelFromTick = 6,
+                // 1 人には、2 つのうち先に触れた 1 つだけが当たる。
+                ExclusiveHits = true,
                 Hits = new[]
                 {
+                    // 蹴りの軌道の輪。
                     new AttackHit
                     {
-                        StartTick = 5, ActiveTicks = 6, OffsetX = 1.8f, HalfWidth = 2.2f, HalfHeight = 1.2f,
+                        StartTick = 5, ActiveTicks = 6, OffsetX = 0.85f, HalfWidth = 1.25f, HalfHeight = 0.95f,
                         Damage = 2, Gauge = 80, HitstopTicks = 12, HitstunTicks = 22, KnockbackX = 13f, KnockbackY = 5f,
+                    },
+                    // 前へ飛ぶ風の刃。
+                    new AttackHit
+                    {
+                        StartTick = 8, ActiveTicks = 4, OffsetX = 2.2f, HalfWidth = 1.35f, HalfHeight = 1.25f,
+                        Damage = 2, Gauge = 80, HitstopTicks = 12, HitstunTicks = 22, KnockbackX = 13f, KnockbackY = 5f,
+                    },
+                },
+            };
+
+            combat.AirUp = new AttackData
+            {
+                Name = "UPDRAFT",
+                TotalTicks = 24,
+                WireCancelFromTick = 6,
+                ExclusiveHits = true,
+                Hits = new[]
+                {
+                    // 宙返りの蹴りの弧（前から頭の上を通って後ろまで）。
+                    new AttackHit
+                    {
+                        StartTick = 6, ActiveTicks = 5, OffsetY = 0.75f, HalfWidth = 1.65f, HalfHeight = 0.95f,
+                        Damage = 2, Gauge = 75, HitstopTicks = 12, HitstunTicks = 22, KnockbackX = 2f, KnockbackY = 14f,
+                    },
+                    // 上へ飛ぶ風の刃。
+                    new AttackHit
+                    {
+                        StartTick = 8, ActiveTicks = 4, OffsetX = 0.05f, OffsetY = 2.2f, HalfWidth = 1.55f, HalfHeight = 1.1f,
+                        Damage = 2, Gauge = 75, HitstopTicks = 12, HitstunTicks = 22, KnockbackX = 2f, KnockbackY = 14f,
                     },
                 },
             };
@@ -190,11 +226,19 @@ namespace Airerage.Core.Simulation
                 Name = "DOWNBURST",
                 TotalTicks = 36,
                 WireCancelFromTick = 12,
+                ExclusiveHits = true,
                 Hits = new[]
                 {
                     new AttackHit
                     {
-                        StartTick = 12, ActiveTicks = 10, OffsetX = 1.2f, OffsetY = -1.5f, HalfWidth = 1.8f, HalfHeight = 1.8f,
+                        // 飛び込む向きに伸びた風の錐: 体を包む太い所。
+                        StartTick = 12, ActiveTicks = 10, OffsetX = 0.33f, OffsetY = -0.38f, HalfWidth = 1.15f, HalfHeight = 1.1f, AngleDeg = -48.8f,
+                        Damage = 2, Gauge = 85, HitstopTicks = 20, HitstunTicks = 28, KnockbackX = 8f, KnockbackY = -12f,
+                    },
+                    // 錐の先。
+                    new AttackHit
+                    {
+                        StartTick = 12, ActiveTicks = 10, OffsetX = 1.38f, OffsetY = -1.58f, HalfWidth = 0.65f, HalfHeight = 0.6f, AngleDeg = -48.8f,
                         Damage = 2, Gauge = 85, HitstopTicks = 20, HitstunTicks = 28, KnockbackX = 8f, KnockbackY = -12f,
                     },
                 },
@@ -215,17 +259,18 @@ namespace Airerage.Core.Simulation
                 {
                     new AttackHit
                     {
-                        StartTick = 4, ActiveTicks = 3, OffsetX = 0f, HalfWidth = 2.4f, HalfHeight = 2.4f,
+                        // 竜巻の高さと、1 回転ごとの横薙ぎの輪の幅。
+                        StartTick = 4, ActiveTicks = 3, OffsetY = 0.4f, HalfWidth = 1.9f, HalfHeight = 1.6f,
                         Damage = 1, Gauge = 50, HitstopTicks = 6, HitstunTicks = 16, KnockbackX = 2f, KnockbackY = 4f,
                     },
                     new AttackHit
                     {
-                        StartTick = 10, ActiveTicks = 3, OffsetX = 0f, HalfWidth = 2.4f, HalfHeight = 2.4f,
+                        StartTick = 10, ActiveTicks = 3, OffsetY = 0.4f, HalfWidth = 2f, HalfHeight = 1.6f,
                         Damage = 1, Gauge = 50, HitstopTicks = 6, HitstunTicks = 16, KnockbackX = 2f, KnockbackY = 4f,
                     },
                     new AttackHit
                     {
-                        StartTick = 16, ActiveTicks = 4, OffsetX = 0f, HalfWidth = 2.6f, HalfHeight = 2.6f,
+                        StartTick = 16, ActiveTicks = 4, OffsetY = 0.4f, HalfWidth = 2.35f, HalfHeight = 1.65f,
                         Damage = 1, Gauge = 65, HitstopTicks = 10, HitstunTicks = 22, KnockbackX = 7f, KnockbackY = 8f,
                     },
                 },

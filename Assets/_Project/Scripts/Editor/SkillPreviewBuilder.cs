@@ -42,8 +42,6 @@ namespace Airerage.Editor
             var views = new Object[2];
             var wires = new Object[2];
             var colors = new Color[2];
-            Material wireMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
-            Material anchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
             var players = new GameObject("Players").transform;
             players.SetParent(rig.transform, false);
             for (int p = 0; p < 2; p++)
@@ -59,11 +57,10 @@ namespace Airerage.Editor
                 body.transform.SetParent(players, false);
                 var view = body.AddComponent<CharacterView>();
                 SandboxWireSceneBuilder.AddFacingMarker(view);
-                SandboxWireSceneBuilder.SetReference(view, "_hitboxLine", SandboxWireSceneBuilder.CreateHitboxLine(name + "Hitbox"));
                 SandboxWireSceneBuilder.SetReference(view, "_chargeEffect", SandboxWireSceneBuilder.CreateChargeEffect(name + "Charge"));
                 SandboxWireSceneBuilder.AddCombatIndicators(view, name, players, color);
                 views[p] = view;
-                wires[p] = SandboxWireSceneBuilder.CreateWireView(name + "Wire", players, wireMaterial, anchorMaterial);
+                wires[p] = SandboxWireSceneBuilder.CreateWireView(name + "Wire", players);
             }
 
             // 技の効果の表示（置かれた物・ためる光・各キャラクターの技・照準の矢印・ルーレット）。効果音はない（audio は null）。

@@ -1,12 +1,37 @@
+using System.Collections.Generic;
 using Airerage.Core.Simulation;
 using Airerage.Core.Wire;
+using Airerage.Runtime.Presentation.Vfx;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
 {
+    /// <summary>ワイヤーの出どころ（CharacterView が決める）。</summary>
+    public readonly struct WireOrigin
+    {
+        /// <summary>ワイヤーを持つ手のひらの位置。null なら体の真ん中から引く。</summary>
+        public readonly Vector3? Hand;
+
+        /// <summary>手（なければ体の真ん中）から魔法陣までの距離（m）。</summary>
+        public readonly float Reach;
+
+        /// <summary>魔法陣とワイヤーの色（ストックホルダーのコアと同じ色）。</summary>
+        public readonly Color Color;
+
+        public WireOrigin(Vector3? hand, float reach, Color color)
+        {
+            Hand = hand;
+            Reach = reach;
+            Color = color;
+        }
+
+        /// <summary>キャラクターの表示がないとき。</summary>
+        public static WireOrigin Body => new WireOrigin(null, 0.7f, StockHolderView.DefaultResonance);
+    }
+
     /// <summary>
-    /// ワイヤーを線で表示する（プロトタイプ用）。フックが飛んでいる間はフックまで、接続中は接続点まで線を引き、接続点に印を置く。
+    /// ワイヤーの表示（docs/28 4 章）。手のひらの先の魔法陣から、光の線をフック（接続中は接続点）まで引く。描き方は WireLight。
     /// ロープが地形の角に巻き付いているときは、角（支点）で折れ曲がった線にする（D-33）。
     /// 外れたフックを回収している間は、外れた位置からキャラクターへ戻ってくるフックまで線を引く。
     /// 接続中は、接続点の周りに、接続を保てる残り時間（MaxAttachTicks まで）を円形のゲージで示す（_attachGauge があれば。
@@ -16,14 +41,10 @@ namespace Airerage.Runtime.Presentation
     [RequireComponent(typeof(LineRenderer))]
     public sealed class WireView : MonoBehaviour
     {
-        [SerializeField] private Transform _anchorMarker;
         [Tooltip("接続を保てる残り時間のゲージ（なくてもよい）")]
         [SerializeField] private RingGaugeView _attachGauge;
 
-        private LineRenderer _line;
-        private Color _startColor;
-        private Color _endColor;
-        private float _width = 1f;
+        private WireLight _light;
 
         // 雷を帯びたワイヤー（SOLDERER のインバータ）の、ジグザグの点の数と揺れ幅（m）。
         private const int ElectricPoints = 14;
@@ -35,7 +56,7 @@ namespace Airerage.Runtime.Presentation
         private static readonly Color ChargedColor = new Color(1f, 0.6f, 1f);
         private static readonly Color ChargedEndColor = new Color(0.6f, 0.5f, 1f);
         private const int ChargedPointsPerSegment = 10;
-        private readonly System.Collections.Generic.List<Vector3> _rope = new System.Collections.Generic.List<Vector3>();
+        private readonly List<Vector3> _rope = new List<Vector3>();
 
         /// <summary>雷を帯びた見た目で描いているか（テスト用）。</summary>
         public bool ShowsElectric { get; private set; }
@@ -50,29 +71,43 @@ namespace Airerage.Runtime.Presentation
         /// <summary>接続を保てる残り時間のゲージ（なければ null）。</summary>
         public RingGaugeView AttachGauge => _attachGauge;
 
+        /// <summary>手のひらの先に魔法陣を出しているか（テスト用）。</summary>
+        public bool ShowsCircle => _light != null && _light.ShowsCircle;
+
+        /// <summary>魔法陣の真ん中（テスト用）。</summary>
+        public Vector3 CircleCenter => _light != null ? _light.CircleCenter : transform.position;
+
         private void Awake()
         {
-            _line = GetComponent<LineRenderer>();
-            _line.useWorldSpace = true;
-            _line.positionCount = 2;
-            _startColor = _line.startColor;
-            _endColor = _line.endColor;
-            _width = _line.widthMultiplier;
+            _light = new WireLight(GetComponent<LineRenderer>(), name + "Light");
             Hide();
         }
 
+        private void OnDisable()
+        {
+            Hide();
+        }
+
+        private void OnDestroy()
+        {
+            _light?.Dispose();
+        }
+
         /// <param name="charged">ワイヤーが電気を帯びているか（研究所のプラズマ球につないでいる。Core の StageZones.IsWireCharged）。</param>
-        /// <param name="hand">ワイヤーを持つ手の位置（CharacterView.WireHand）。null なら体の真ん中から引く。</param>
-        public void Render(in CharacterState previous, in CharacterState current, float alpha, WireTuning tuning, bool charged = false, Vector3? hand = null)
+        /// <param name="origin">ワイヤーの出どころと色（CharacterView.WireOrigin）。</param>
+        public void Render(in CharacterState previous, in CharacterState current, float alpha, WireTuning tuning, bool charged, in WireOrigin origin)
         {
             WireState wire = current.Wire;
             if (wire.Phase != WirePhase.Firing && wire.Phase != WirePhase.Attached && wire.Phase != WirePhase.Retracting)
             {
-                Hide();
+                ShowsElectric = false;
+                ShowsCharged = false;
+                _light.Release();
+                HideGauge();
                 return;
             }
 
-            Vector3 from = hand ?? Vector3.Lerp(previous.Position.ToUnity(), current.Position.ToUnity(), alpha);
+            Vector3 from = origin.Hand ?? Vector3.Lerp(previous.Position.ToUnity(), current.Position.ToUnity(), alpha);
             Vector3 to;
             if (wire.Phase == WirePhase.Attached)
             {
@@ -98,83 +133,41 @@ namespace Airerage.Runtime.Presentation
                     : wire.HookPosition.ToUnity();
             }
 
-            _line.enabled = true;
-            charged &= wire.Phase == WirePhase.Attached;
+            bool attached = wire.Phase == WirePhase.Attached;
+            charged &= attached;
+            ShowsElectric = current.Combat.InverterOn;
+            ShowsCharged = charged;
+
+            // キャラクター → 最後の支点 → … → 最初の支点 → 接続点。
+            _rope.Clear();
+            _rope.Add(from);
+            for (int i = attached ? wire.Pivots.Count - 1 : -1; i >= 0; i--)
+            {
+                _rope.Add(wire.Pivots[i].ToUnity());
+            }
+            _rope.Add(to);
+
+            List<Vector3> points = _light.Points;
+            points.Clear();
             if (charged)
             {
-                // 電気を帯びたワイヤー: キャラクター → 支点 → 接続点の折れ線の、区間ごとに両端を固定して間を細かく揺らす（球の中の光の筋の
-                // ように、細かくちらつく）。
-                _rope.Clear();
-                _rope.Add(from);
-                for (int i = wire.Pivots.Count - 1; i >= 0; i--)
-                {
-                    _rope.Add(wire.Pivots[i].ToUnity());
-                }
-                _rope.Add(to);
+                // 電気を帯びたワイヤー: 区間ごとに両端を固定して、間を細かく揺らす（球の中の光の筋のように、細かくちらつく）。
                 ChargedAnchor = to;
                 ChargedToward = _rope[_rope.Count - 2];
-                int segments = _rope.Count - 1;
-                _line.positionCount = segments * ChargedPointsPerSegment + 1;
-                int frame = Mathf.FloorToInt(Time.time * 40f);
-                int k = 0;
-                for (int seg = 0; seg < segments; seg++)
-                {
-                    Vector3 a = _rope[seg];
-                    Vector3 along = _rope[seg + 1] - a;
-                    Vector3 side = new Vector3(-along.y, along.x, 0f).normalized;
-                    for (int i = 0; i < ChargedPointsPerSegment; i++, k++)
-                    {
-                        float t = i / (float)ChargedPointsPerSegment;
-                        float jitter = i == 0 ? 0f : (Mathf.PerlinNoise(k * 0.81f, frame * 0.43f) - 0.5f) * 2f * ElectricJitter * 1.3f;
-                        _line.SetPosition(k, a + along * t + side * jitter);
-                    }
-                }
-                _line.SetPosition(k, to);
+                AddJagged(points, ChargedPointsPerSegment, 0.81f, 0.43f, 40f, ElectricJitter * 1.3f);
             }
-            else if (wire.Phase == WirePhase.Attached && wire.Pivots.Count > 0)
+            else if (ShowsElectric && _rope.Count == 2)
             {
-                // キャラクター → 最後の支点 → … → 最初の支点 → 接続点。
-                int count = wire.Pivots.Count;
-                _line.positionCount = count + 2;
-                _line.SetPosition(0, from);
-                for (int i = 0; i < count; i++)
-                {
-                    _line.SetPosition(i + 1, wire.Pivots[count - 1 - i].ToUnity());
-                }
-                _line.SetPosition(count + 1, to);
-            }
-            else if (current.Combat.InverterOn)
-            {
-                // 雷を帯びたワイヤー: 両端を固定して、間をジグザグに揺らす。
-                _line.positionCount = ElectricPoints;
-                Vector3 along = to - from;
-                Vector3 side = new Vector3(-along.y, along.x, 0f).normalized;
-                int frame = Mathf.FloorToInt(Time.time * 30f);
-                for (int i = 0; i < ElectricPoints; i++)
-                {
-                    float t = i / (float)(ElectricPoints - 1);
-                    float jitter = i == 0 || i == ElectricPoints - 1 ? 0f
-                        : (Mathf.PerlinNoise(i * 0.73f, frame * 0.37f) - 0.5f) * 2f * ElectricJitter * (wire.Whip ? 1.6f : 1f);
-                    _line.SetPosition(i, from + along * t + side * jitter);
-                }
+                // 雷を帯びたワイヤー（SOLDERER のインバータ）。
+                AddJagged(points, ElectricPoints - 1, 0.73f, 0.37f, 30f, ElectricJitter * (wire.Whip ? 1.6f : 1f));
             }
             else
             {
-                _line.positionCount = 2;
-                _line.SetPosition(0, from);
-                _line.SetPosition(1, to);
+                points.AddRange(_rope);
             }
-            ShowsElectric = current.Combat.InverterOn;
-            ShowsCharged = charged;
-            _line.startColor = charged ? ChargedColor : ShowsElectric ? ElectricColor : _startColor;
-            _line.endColor = charged ? ChargedEndColor : ShowsElectric ? ElectricEndColor : _endColor;
             // 電気を帯びたロープは太く（遠くからも分かるように）。
-            _line.widthMultiplier = charged ? _width * 1.8f : _width;
-            if (_anchorMarker != null)
-            {
-                _anchorMarker.gameObject.SetActive(wire.Phase == WirePhase.Attached);
-                _anchorMarker.position = to;
-            }
+            _light.Show(attached, origin.Reach, origin.Color, charged ? ChargedColor : ShowsElectric ? ElectricColor : origin.Color,
+                charged ? ChargedEndColor : ShowsElectric ? ElectricEndColor : origin.Color, charged ? 1.6f : 1f);
             if (_attachGauge != null)
             {
                 if (wire.Phase == WirePhase.Attached && tuning.MaxAttachTicks > 0)
@@ -194,14 +187,35 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        // _rope の 1 区間を count 個に分け、間の点を横へ揺らして points に足す。
+        private void AddJagged(List<Vector3> points, int count, float grain, float speed, float rate, float amount)
+        {
+            int frame = Mathf.FloorToInt(Time.time * rate);
+            int k = 0;
+            for (int seg = 0; seg < _rope.Count - 1; seg++)
+            {
+                Vector3 start = _rope[seg];
+                Vector3 along = _rope[seg + 1] - start;
+                Vector3 side = new Vector3(-along.y, along.x, 0f).normalized;
+                for (int i = 0; i < count; i++, k++)
+                {
+                    float jitter = i == 0 ? 0f : (Mathf.PerlinNoise(k * grain, frame * speed) - 0.5f) * 2f * amount;
+                    points.Add(start + along * (i / (float)count) + side * jitter);
+                }
+            }
+            points.Add(_rope[_rope.Count - 1]);
+        }
+
         private void Hide()
         {
-            _line.enabled = false;
+            _light?.Hide();
+            ShowsElectric = false;
             ShowsCharged = false;
-            if (_anchorMarker != null)
-            {
-                _anchorMarker.gameObject.SetActive(false);
-            }
+            HideGauge();
+        }
+
+        private void HideGauge()
+        {
             if (_attachGauge != null && _attachGauge.IsShowing)
             {
                 _attachGauge.Hide();

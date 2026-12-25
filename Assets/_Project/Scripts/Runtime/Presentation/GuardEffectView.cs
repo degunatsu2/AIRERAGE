@@ -1,162 +1,152 @@
+using Airerage.Runtime.Presentation.Vfx;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// ガードとジャストガードの表示（D-21、ユーザーの指示 2026-10-13。docs/11_combat_plan.md T3-5）。
-    /// - ガード中: プレイヤーの色の光る輪がキャラクターを包み、上に「GUARD!」。攻撃をガードした瞬間は輪が強く光る。
-    /// - ジャストガードに成功した瞬間: 金色の強い光（広がる輪と光の筋）と「PARRY!」を少しの間出す。
+    /// ガードとジャストガードの表示（D-21。docs/11 T3-5、見た目は docs/28 4 章）。色はどれも、ストックホルダーのコアと同じ色。
+    /// - ガード中: 体を包む半透明の光の膜。前から升目が並んで閉じ、上に「GUARD!」。攻撃を受けると、受けた側から光の輪が膜に広がる。
+    /// - ジャストガードに成功した瞬間: 膜が白く光って弾け、魔法陣が広がり、かけらが散る。上に「PARRY!」。
     /// CharacterView が毎フレーム Render を呼び、ガードした数・ジャストガードした数の増加を伝える。状態は読むだけ。
-    /// 見た目の動き（脈打つ、広がる）は表示の時間で決める（シミュレーションには影響しない）。
     /// </summary>
     public sealed class GuardEffectView : MonoBehaviour
     {
         public const string GuardLabel = "GUARD!";
         public const string ParryLabel = "PARRY!";
 
-        private const int CirclePoints = 48;
-        private const int RayCount = 12;
-        private const float Z = -0.75f;
+        // 膜が閉じる・消える・受けた輪が広がる時間（秒）。
+        private const float OpenSeconds = 0.13f;
+        private const float CloseSeconds = 0.16f;
+        private const float HitSeconds = 0.42f;
 
-        [Tooltip("ガード中の光る輪")]
-        [SerializeField] private LineRenderer _glow;
-        [Tooltip("ジャストガードの広がる輪")]
-        [SerializeField] private LineRenderer _burst;
-        [Tooltip("ジャストガードの光の筋")]
-        [SerializeField] private LineRenderer _rays;
         [Tooltip("文字の位置を画面に写すカメラ")]
         [SerializeField] private Camera _camera;
-        [Tooltip("プレイヤーの色（ガードの光）")]
-        [SerializeField] private Color _playerColor = new Color(0.95f, 0.55f, 0.2f);
+        [Tooltip("「PARRY!」の文字の色")]
         [SerializeField] private Color _parryColor = new Color(1f, 0.8f, 0.1f);
-        [SerializeField] private float _radius = 1.15f;
         [Tooltip("ジャストガードの光を出す時間（秒）")]
         [SerializeField] private float _parryDuration = 0.6f;
-        [Tooltip("ガードした瞬間に強く光る時間（秒）")]
-        [SerializeField] private float _blockFlashDuration = 0.15f;
         [SerializeField] private int _fontSize = 30;
 
         private GUIStyle _style;
+        private VfxPool _pool;
         private Vector3 _center;
+        private Vector3 _parryCenter;
+        private Color _color = Color.white;
         private float _parryAt = -10f;
         private float _guardShownAt = -10f;
-        private float _blockAt = -10f;
+        private float _guardEndedAt = -10f;
+        private float _hitAt = -10f;
 
-        /// <summary>ガードの輪と「GUARD!」を出しているか。</summary>
+        /// <summary>ガードの膜と「GUARD!」を出しているか。</summary>
         public bool ShowingGuard { get; private set; }
 
         /// <summary>ジャストガードの光と「PARRY!」を出しているか。</summary>
         public bool ShowingParry => Time.time - _parryAt < _parryDuration;
 
-        private void Awake()
-        {
-            SetEnabled(_glow, false);
-            SetEnabled(_burst, false);
-            SetEnabled(_rays, false);
-        }
-
-        /// <summary>プレイヤーの色を設定する（シーンのビルダー用）。</summary>
-        public void Configure(Color playerColor)
-        {
-            _playerColor = playerColor;
-        }
+        /// <summary>膜と光の色（テスト用）。</summary>
+        public Color Light => _color;
 
         /// <summary>ジャストガードに成功した（光と「PARRY!」を出し始める）。</summary>
         public void OnJustGuard()
         {
             _parryAt = Time.time;
+            _parryCenter = _center;
         }
 
-        /// <summary>ふつうのガードで攻撃を受けた（輪を強く光らせる）。</summary>
+        /// <summary>ふつうのガードで攻撃を受けた（膜に光の輪を広げる）。</summary>
         public void OnGuarded()
         {
-            _blockAt = Time.time;
+            _hitAt = Time.time;
         }
 
-        /// <summary>毎フレーム呼ぶ。guarding はガード中か。center はキャラクターの中心。</summary>
-        public void Render(Vector3 center, bool guarding)
+        /// <summary>毎フレーム呼ぶ。guarding はガード中か。center は体の真ん中、half は体の大きさの半分、facing は向き（±1）、color はコアの色。</summary>
+        public void Render(Vector3 center, Vector3 half, int facing, bool guarding, Color color)
         {
+            float time = Time.time;
             _center = center;
+            _color = color;
             if (guarding && !ShowingGuard)
             {
-                _guardShownAt = Time.time;
+                _guardShownAt = time;
+            }
+            else if (!guarding && ShowingGuard)
+            {
+                _guardEndedAt = time;
             }
             ShowingGuard = guarding;
-            float time = Time.time;
-
-            if (guarding && _glow != null)
-            {
-                float flash = Mathf.Clamp01(1f - (time - _blockAt) / _blockFlashDuration);
-                float pulse = 0.5f + 0.5f * Mathf.Sin(time * 25f);
-                Color color = Color.Lerp(_playerColor, Color.white, 0.25f * pulse + 0.6f * flash);
-                color.a = 0.75f + 0.25f * flash;
-                DrawCircle(_glow, center, _radius * (1f + 0.05f * pulse + 0.15f * flash), 0.14f + 0.06f * pulse + 0.12f * flash, color);
-            }
-            else
-            {
-                SetEnabled(_glow, false);
-            }
 
             float parry = (time - _parryAt) / _parryDuration;
-            if (parry >= 0f && parry < 1f)
+            bool bursting = parry >= 0f && parry < 1f;
+            float closing = (time - _guardEndedAt) / CloseSeconds;
+            if (!guarding && closing >= 1f && !bursting)
             {
-                Color gold = _parryColor;
-                gold.a = 1f - parry;
-                if (_burst != null)
+                _pool?.Hide();
+                return;
+            }
+            _pool ??= new VfxPool(name + "Light");
+            VfxKit kit = VfxKit.Load();
+            _pool.Begin();
+            var radii = new Vector3(Mathf.Max(half.x * 2.05f, 1.02f), Mathf.Max(half.y * 1.26f, 1.02f), Mathf.Max(half.x * 1.9f, 0.95f));
+            var front = new Vector3(facing, 0.15f, -0.25f);
+            if (guarding || (closing < 1f && !bursting))
+            {
+                // 1 で閉じきり、1.6 までに新しい升目の光が収まる。
+                float open = guarding ? Mathf.Clamp((time - _guardShownAt) / OpenSeconds, 0f, 1.6f) : 1f - closing;
+                float hit = Mathf.Clamp01((time - _hitAt) / HitSeconds);
+                float breath = 1f + 0.012f * Mathf.Sin(time * 7f);
+                float pushed = 1f + 0.05f * Mathf.Sin(Mathf.Min(hit * 3f, 1f) * Mathf.PI);
+                ResonancePainter.Film(_pool, kit, center, radii * (breath * pushed), open, front, new Vector3(facing, 0.1f, -0.55f), hit, 0f, color);
+            }
+            if (bursting)
+            {
+                DrawParry(kit, radii, front, parry, color, time);
+            }
+            _pool.End();
+        }
+
+        // ジャストガード: 膜が白く光って弾け（0〜0.25）、大きな魔法陣と 2 つの輪が広がり、かけらが散る。
+        private void DrawParry(VfxKit kit, Vector3 radii, Vector3 front, float t, Color color, float time)
+        {
+            Vector3 at = _parryCenter + Vector3.back * 0.6f;
+            float burst = Mathf.Clamp01(t / 0.3f);
+            if (burst < 1f)
+            {
+                ResonancePainter.Film(_pool, kit, _parryCenter, radii * (1f + 0.55f * ResonancePainter.EaseOut(burst)), 1f - burst * 0.75f, front, front, 1f, 1f - burst, color);
+            }
+            float wide = ResonancePainter.EaseOut(t);
+            Quaternion toCamera = Quaternion.Euler(0f, 0f, time * 60f);
+            ResonancePainter.Circle(_pool, kit, at, toCamera, Mathf.Lerp(0.9f, 2.3f, wide), Mathf.Clamp01(t / 0.18f), Mathf.Clamp01(1.5f - 1.5f * t), time * 1.6f, color, 3, 3);
+            ResonancePainter.Glow(_pool, kit, at, Quaternion.identity, Mathf.Lerp(2.6f, 1.6f, t), 1.9f * (1f - t) * (1f - t), 1f, color, 0.3f, 4);
+            WindTone tone = WindTone.From(color);
+            for (int i = 0; i < 2; i++)
+            {
+                float own = Mathf.Clamp01((t - 0.10f * i) / (0.72f + 0.18f * i));
+                if (own > 0f && own < 1f)
                 {
-                    DrawCircle(_burst, center, Mathf.Lerp(0.6f, 3.2f, Mathf.Sqrt(parry)), Mathf.Lerp(0.35f, 0.05f, parry), gold);
+                    WindSheet ring = WindSheet.Default;
+                    ring.Flow = new Vector4(2f, 0.5f, 0.6f, 0.37f * i);
+                    ring.TailSoft = 0.01f;
+                    ring.Inner = 0.85f;
+                    ring.Rough = 0.25f + 0.5f * own;
+                    ring.Cut = own * own;
+                    ring.Order = 3;
+                    float size = Mathf.Lerp(0.7f, 3.1f - 0.7f * i, ResonancePainter.EaseOut(own));
+                    WindPainter.Draw(_pool, kit, kit.Ring, ring, tone, at, Quaternion.Euler(0f, 0f, 70f * i), Vector3.one * size);
                 }
-                if (_rays != null)
-                {
-                    DrawRays(center, parry, gold, time);
-                }
             }
-            else
-            {
-                SetEnabled(_burst, false);
-                SetEnabled(_rays, false);
-            }
+            WindPainter.Shards(_pool, kit, tone, at, Quaternion.identity, t, 3.0f, 0.26f, 0.7f, 0f, Vector3.zero);
         }
 
-        private void DrawRays(Vector3 center, float parry, Color color, float time)
+        private void OnDisable()
         {
-            // 内側と外側の点を交互に結ぶ星形。外へ伸びながら消える。
-            float inner = Mathf.Lerp(0.5f, 1.4f, parry);
-            float outer = Mathf.Lerp(1.6f, 4f, Mathf.Sqrt(parry));
-            float rotation = time * 2f;
-            _rays.positionCount = RayCount * 2;
-            _rays.loop = true;
-            for (int i = 0; i < RayCount * 2; i++)
-            {
-                float angle = rotation + Mathf.PI * i / RayCount;
-                float radius = i % 2 == 0 ? outer : inner;
-                _rays.SetPosition(i, center + new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, Z));
-            }
-            _rays.widthMultiplier = Mathf.Lerp(0.14f, 0.03f, parry);
-            _rays.startColor = _rays.endColor = color;
-            _rays.enabled = true;
+            ShowingGuard = false;
+            _parryAt = -10f;
+            _pool?.Hide();
         }
 
-        private static void DrawCircle(LineRenderer line, Vector3 center, float radius, float width, Color color)
+        private void OnDestroy()
         {
-            line.positionCount = CirclePoints;
-            line.loop = true;
-            for (int i = 0; i < CirclePoints; i++)
-            {
-                float angle = Mathf.PI * 2f * i / CirclePoints;
-                line.SetPosition(i, center + new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, Z));
-            }
-            line.widthMultiplier = width;
-            line.startColor = line.endColor = color;
-            line.enabled = true;
-        }
-
-        private static void SetEnabled(LineRenderer line, bool enabled)
-        {
-            if (line != null)
-            {
-                line.enabled = enabled;
-            }
+            _pool?.Dispose();
         }
 
         private void OnGUI()
@@ -178,7 +168,7 @@ namespace Airerage.Runtime.Presentation
             string label = parry ? ParryLabel : GuardLabel;
             float scale = parry ? 1.4f - 0.3f * Mathf.Clamp01((Time.time - _parryAt) / _parryDuration) : 1f;
             _style.fontSize = Mathf.RoundToInt(_fontSize * scale);
-            Color color = parry ? _parryColor : Color.Lerp(_playerColor, Color.white, 0.3f);
+            Color color = parry ? _parryColor : Color.Lerp(_color, Color.white, 0.3f);
             var rect = new Rect(screen.x - 150f, Screen.height - screen.y - 30f, 300f, 60f);
 
             // 出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。

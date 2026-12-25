@@ -239,6 +239,8 @@ namespace Airerage.Runtime.Simulation
 
         /// <summary>人 index の衣装の色違い（CharacterPalettes の番号。V-14。テスト用にも公開）。</summary>
         public int PaletteOf(int index) => index >= 0 && index < _palettes.Length ? _palettes[index] : 0;
+        CharacterView ISimulationFeed.ViewOf(int index) => index >= 0 && index < _characterViews.Length ? _characterViews[index] : null;
+
         public string LabelOf(int index) => IsCpu(index) ? $"CPU{index + 1}" : $"P{index + 1}";
 
         /// <summary>キャラクター index を CPU が操作しているか（ICpuRoster）。</summary>
@@ -858,7 +860,7 @@ namespace Airerage.Runtime.Simulation
                 _characterViews[p].SetCostume(CharacterOf(p), PaletteOf(p), ColorOf(p));
                 _characterViews[p].Render(previous, current, alpha, config.Movement.HalfExtents.ToUnity(), world.Tick);
                 _characterViews[p].RenderAction(current, config.Combat, world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _wireViews[p].Render(previous, current, alpha, config.Wire, StageZones.IsWireCharged(current, world.ActiveZones), _characterViews[p].WireHand);
+                _wireViews[p].Render(previous, current, alpha, config.Wire, StageZones.IsWireCharged(current, world.ActiveZones), _characterViews[p].WireOrigin);
                 bool cloned = SimWorldFeed.TryGetClone(world, p, out CharacterState clone);
                 _characterViews[p].RenderClone(cloned, clone, config.Movement.HalfExtents.ToUnity(), world.Tick, _wireViews[p]);
 

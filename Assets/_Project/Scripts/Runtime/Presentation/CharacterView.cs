@@ -5,6 +5,7 @@ using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Core.Wire;
 using Airerage.Runtime.Data;
+using Airerage.Runtime.Presentation.Vfx;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
 
@@ -13,7 +14,7 @@ namespace Airerage.Runtime.Presentation
     /// <summary>
     /// キャラクターの状態を箱で表示する（プロトタイプ用）。直前と現在のティックの状態を補間する。
     /// 戦闘の状態を色で示す（判定と見た目ができるまでの仮の表示。docs/11_combat_plan.md）: 攻撃の段階（発生・持続・硬直。
-    /// 撃破技の発生は金色のチャージ）、ヒットストップ、のけぞり。攻撃の判定が出ている間は、その箱を線で描く（_hitboxLine があれば）。
+    /// 撃破技の発生は金色のチャージ）、ヒットストップ、のけぞり。攻撃の判定の箱は描かない（D-111。トレーニングの「当たり判定」で見る）。
     /// 撃破技のチャージの間は、チャージのエフェクトと「CHARGE!」を出す（_chargeEffect があれば。ルーレットの技は出さない）。
     /// ワイヤーキャンセルのクールタイムの間は、周りに円形のゲージと「WIRE CANCEL」を出す（_wireCancelGauge があれば。P-1）。
     /// ガード中・ジャストガードの成功は _guardEffect、ガードのクールタイムは _guardGauge で示す（T3-5。あれば）。
@@ -61,8 +62,6 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Color _hitstunColor = new Color(1f, 0.55f, 0.85f);
         [Tooltip("吹雪で凍っている間の色")]
         [SerializeField] private Color _frozenColor = new Color(0.6f, 0.9f, 1f);
-        [Tooltip("攻撃の判定を描く線（4辺。なくてもよい）")]
-        [SerializeField] private LineRenderer _hitboxLine;
         [Tooltip("撃破技のチャージのエフェクト（なくてもよい）")]
         [SerializeField] private ChargeEffectView _chargeEffect;
         [Tooltip("ワイヤーキャンセルのクールタイムのゲージ（なくてもよい）")]
@@ -159,9 +158,6 @@ namespace Airerage.Runtime.Presentation
         /// <summary>のけぞり（ヒットストップを含む）を表示しているか。</summary>
         public bool ShowingHit => _shown == Tint.Hitstop || _shown == Tint.Hitstun;
 
-        /// <summary>攻撃の判定を描いているか。</summary>
-        public bool ShowingHitbox => _hitboxLine != null && _hitboxLine.enabled;
-
         /// <summary>撃破技のチャージのエフェクト（なければ null）。</summary>
         public ChargeEffectView ChargeEffect => _chargeEffect;
 
@@ -225,6 +221,7 @@ namespace Airerage.Runtime.Presentation
         /// </summary>
         public void SetCostume(CharacterConfigAsset character, int palette = 0, Color? owner = null)
         {
+            _themeColor = character != null ? character.ThemeColor : StockHolderView.DefaultResonance;
             if (_costume != null)
             {
                 _costume.Show(character, palette);
@@ -279,6 +276,41 @@ namespace Airerage.Runtime.Presentation
         /// <summary>ワイヤーを手で持つモデルなら、その手の位置（RenderAction の後に呼ぶ。線の始まりに使う）。なければ null（体の真ん中から引く）。</summary>
         public Vector3? WireHand => _costume != null && _costume.Model != null && _costume.Model.TryGetWireHand(out Vector3 point) ? point : (Vector3?)null;
 
+        /// <summary>
+        /// 共鳴の色（魔法陣・ワイヤー・ガードの膜の色）: ストックホルダーを付けた 3D モデルならコアの色、まだ付けていないキャラクターは
+        /// テーマの色【仮】（コアの色は未決定。D-110）。
+        /// </summary>
+        public Color Resonance
+        {
+            get
+            {
+                Color core = _costume != null && _costume.Model != null ? _costume.Model.CoreColor : Color.clear;
+                return core.a > 0f ? core : _themeColor;
+            }
+        }
+
+        /// <summary>ワイヤーの出どころ（RenderAction の後に呼ぶ）。手で持つモデルは手のひらのすぐ先、ほかは体の外に魔法陣を開く。</summary>
+        public WireOrigin WireOrigin
+        {
+            get
+            {
+                Vector3? hand = WireHand;
+                return new WireOrigin(hand, hand.HasValue ? HandReach : Mathf.Max(_halfExtents.x, _halfExtents.y) * 0.8f + 0.15f, Resonance);
+            }
+        }
+
+        /// <summary>攻撃を始めてからのティック（Render で渡した 2 つの状態の間を補間する。ヒットストップの間は止まる）。</summary>
+        public float AttackClock(in CharacterState current)
+        {
+            bool same = _moment.Previous.Action.Kind == ActionKind.Attack && _moment.Previous.Combat.AttackSerial == current.Combat.AttackSerial
+                && _moment.Previous.Action.Ticks <= current.Action.Ticks;
+            return same ? Mathf.Lerp(_moment.Previous.Action.Ticks, current.Action.Ticks, _moment.Alpha) : current.Action.Ticks;
+        }
+
+        // 手のひらから魔法陣までの距離（m）。
+        private const float HandReach = 0.26f;
+
+        private Color _themeColor = StockHolderView.DefaultResonance;
         private CharacterMoment _moment = new CharacterMoment { Tick = -1 };
         private Vector3 _halfExtents;
 
@@ -294,7 +326,6 @@ namespace Airerage.Runtime.Presentation
             RenderWallCling(current, movement);
             RenderWater(current);
             RenderLadderHold(current);
-            RenderHitbox(current, combat);
             RenderSpin(current, combat);
             RenderSustain(current, combat);
             RenderFacing(current);
@@ -564,7 +595,26 @@ namespace Airerage.Runtime.Presentation
                 : 0f;
             model.SetMoment(_moment);
             model.Render(state, combat, skills, SpinDegrees, flash);
+            RenderCore(model);
         }
+
+        // ワイヤーかガードを出している間の、ストックホルダーのコアの光（装置の材質が光るのに加えて、周りへ漏れる光の玉ときらめき）。
+        private void RenderCore(CharacterModelView model)
+        {
+            bool shown = model.TryGetCore(out Vector3 point, out float charge) && charge > 0.02f && _renderer != null && _renderer.enabled;
+            if (!shown)
+            {
+                _coreGlow?.Hide();
+                return;
+            }
+            _coreGlow ??= new VfxPool(name + "CoreGlow");
+            _coreGlow.Begin();
+            float pulse = 1f + 0.12f * Mathf.Sin(Time.time * 18f);
+            ResonancePainter.Glow(_coreGlow, VfxKit.Load(), point + Vector3.back * 0.12f, Quaternion.identity, 0.34f * pulse, 0.95f * charge, 0.7f * charge, Resonance, 0.45f, 3);
+            _coreGlow.End();
+        }
+
+        private VfxPool _coreGlow;
 
         // 向きの印: 右向きで作ってあり、左を向いたら左右を反転する（回る技の間は、体と一緒に回る）。
         private void RenderFacing(in CharacterState state)
@@ -798,7 +848,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     _guardEffect.OnGuarded();
                 }
-                _guardEffect.Render(transform.position, state.Action.Kind == ActionKind.Guard);
+                _guardEffect.Render(transform.position, _halfExtents, state.Facing < 0 ? -1 : 1, state.Action.Kind == ActionKind.Guard, Resonance);
             }
             _shownJustGuards = state.Combat.JustGuardCount;
             _shownGuarded = state.Combat.GuardedCount;
@@ -837,7 +887,7 @@ namespace Airerage.Runtime.Presentation
             return new[] { _wallClingGauge, _wireCancelGauge, _guardGauge, _waterGauge, _cloakGauge, _feverGauge, _sustainGauge, _waveGauge, _skyGauge };
         }
 
-        // 透明の間: 体の周りのゲージと、ため・判定の表示を隠す。
+        // 透明の間: 体の周りのゲージと、ための表示を隠す。
         private void HideIndicators()
         {
             foreach (RingGaugeView gauge in AroundGauges())
@@ -855,16 +905,12 @@ namespace Airerage.Runtime.Presentation
             {
                 _ladderGauge.Hide();
             }
-            if (_hitboxLine != null)
-            {
-                _hitboxLine.enabled = false;
-            }
         }
 
-        // 分身（THIEF の E）の、体の見た目の写しと、分身のワイヤーの線。
+        // 分身（THIEF の E）の、体の見た目の写しと、分身のワイヤー。
         private GameObject _clone;
         private Transform _cloneFacing;
-        private LineRenderer _cloneWire;
+        private WireLight _cloneWire;
         private CharacterCostume _cloneCostume;
         private int _clonePalette;
         private Vector3 _cloneFrom;
@@ -885,10 +931,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     _clone.SetActive(false);
                 }
-                if (_cloneWire != null)
-                {
-                    _cloneWire.enabled = false;
-                }
+                _cloneWire?.Hide();
                 _cloneTick = int.MinValue;
                 return;
             }
@@ -979,42 +1022,36 @@ namespace Airerage.Runtime.Presentation
             _cloneFacing = _facingMarker != null ? copy.transform.Find(_facingMarker.name) : null;
         }
 
-        // 分身のワイヤー（フックが飛んでいる間と接続中。線は、この人のワイヤーの線と同じ見た目）。
+        // 分身のワイヤー（フックが飛んでいる間と接続中。描き方はこの人のワイヤーと同じ WireLight なので、見分けがつかない）。
         private void RenderCloneWire(in CharacterState clone, Vector3 from, WireView wire)
         {
             WireState w = clone.Wire;
             bool shown = wire != null && (w.Phase == WirePhase.Firing || w.Phase == WirePhase.Attached);
             if (!shown)
             {
-                if (_cloneWire != null)
-                {
-                    _cloneWire.enabled = false;
-                }
+                _cloneWire?.Release();
                 return;
             }
             if (_cloneWire == null)
             {
                 var source = wire.GetComponent<LineRenderer>();
-                _cloneWire = new GameObject(name + "CloneWire").AddComponent<LineRenderer>();
-                _cloneWire.useWorldSpace = true;
-                _cloneWire.sharedMaterial = source.sharedMaterial;
-                _cloneWire.widthCurve = source.widthCurve;
-                _cloneWire.widthMultiplier = source.widthMultiplier;
-                _cloneWire.startColor = source.startColor;
-                _cloneWire.endColor = source.endColor;
-                _cloneWire.numCapVertices = source.numCapVertices;
-                _cloneWire.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var line = new GameObject(name + "CloneWire").AddComponent<LineRenderer>();
+                line.widthCurve = source.widthCurve;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.receiveShadows = false;
+                _cloneWire = new WireLight(line, name + "CloneWireLight");
             }
             Vector3 to = w.Phase == WirePhase.Attached ? w.Anchor.ToUnity() : w.HookPosition.ToUnity();
             int pivots = w.Phase == WirePhase.Attached ? w.Pivots.Count : 0;
-            _cloneWire.positionCount = pivots + 2;
-            _cloneWire.SetPosition(0, from);
+            _cloneWire.Points.Clear();
+            _cloneWire.Points.Add(from);
             for (int i = 0; i < pivots; i++)
             {
-                _cloneWire.SetPosition(i + 1, w.Pivots[pivots - 1 - i].ToUnity());
+                _cloneWire.Points.Add(w.Pivots[pivots - 1 - i].ToUnity());
             }
-            _cloneWire.SetPosition(pivots + 1, to);
-            _cloneWire.enabled = true;
+            _cloneWire.Points.Add(to);
+            WireOrigin origin = WireOrigin;
+            _cloneWire.Show(w.Phase == WirePhase.Attached, origin.Reach, origin.Color, origin.Color, origin.Color);
         }
 
         // 体を隠したら（試合が終わった・抜けた）、分身も隠す。
@@ -1024,10 +1061,8 @@ namespace Airerage.Runtime.Presentation
             {
                 _clone.SetActive(false);
             }
-            if (_cloneWire != null)
-            {
-                _cloneWire.enabled = false;
-            }
+            _cloneWire?.Hide();
+            _coreGlow?.Hide();
             _cloneTick = int.MinValue;
         }
 
@@ -1037,10 +1072,9 @@ namespace Airerage.Runtime.Presentation
             {
                 Destroy(_clone);
             }
-            if (_cloneWire != null)
-            {
-                Destroy(_cloneWire.gameObject);
-            }
+            _cloneWire?.Dispose();
+            _cloneWire = null;
+            _coreGlow?.Dispose();
         }
 
         private void ShowOrHide(RingGaugeView gauge, float fraction)
@@ -1117,40 +1151,6 @@ namespace Airerage.Runtime.Presentation
                 case Tint.Hitstop: return _hitstopColor;
                 case Tint.Frozen: return _frozenColor;
                 default: return _hitstunColor;
-            }
-        }
-
-        private void RenderHitbox(in CharacterState state, CombatTuning combat)
-        {
-            if (_hitboxLine == null)
-            {
-                return;
-            }
-            AttackHit hit = null;
-            if (state.Action.Kind == ActionKind.Attack)
-            {
-                AttackData attack = combat.Get(state.Action.Attack);
-                foreach (AttackHit candidate in attack.Hits)
-                {
-                    bool active = candidate.IsActiveAt(state.Action.Ticks) && attack.Uses(candidate.Charge, state.Action.Charge);
-                    hit = hit ?? (active ? candidate : null);
-                }
-            }
-            _hitboxLine.enabled = hit != null;
-            if (hit == null)
-            {
-                return;
-            }
-            HitResolver.Hitbox(state, hit, out System.Numerics.Vector2 center, out System.Numerics.Vector2 half);
-            const float z = -0.6f; // キャラクターの手前に描く
-            _hitboxLine.loop = true;
-            _hitboxLine.positionCount = 4;
-            // 傾いた判定（AttackHit.AngleDeg）は、傾けて描く。
-            float angle = HitResolver.HitAngle(state, hit);
-            for (int i = 0; i < 4; i++)
-            {
-                System.Numerics.Vector2 corner = HitShapes.Corner(center, half, angle, i);
-                _hitboxLine.SetPosition(i, new Vector3(corner.X, corner.Y, z));
             }
         }
     }

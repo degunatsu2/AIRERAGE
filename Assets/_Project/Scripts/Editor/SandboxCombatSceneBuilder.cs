@@ -124,8 +124,6 @@ namespace Airerage.Editor
             Material attachableMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("TerrainAttachable", new Color(0.25f, 0.6f, 0.75f));
             Material characterMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Character", new Color(0.95f, 0.55f, 0.2f));
             Material anchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Anchor", new Color(0.95f, 0.85f, 0.2f));
-            Material wireMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("Wire", new Color(0.6f, 0.2f, 0.85f), unlit: true);
-            Material attachedAnchorMaterial = SandboxWireSceneBuilder.LoadOrCreateMaterial("WireAnchor", new Color(1f, 0.5f, 0f), unlit: true);
 
             SandboxWireSceneBuilder.CreateTerrain(Terrain, AnchorPoints, terrainMaterial, attachableMaterial, anchorMaterial);
             CreateBounds(BoundsMin, BoundsMax);
@@ -145,7 +143,7 @@ namespace Airerage.Editor
                 dummyViews[i] = SandboxWireSceneBuilder.CreateCharacterView($"Dummy{i + 1}", dummyMaterial, DummySpawnPositions[i]);
             }
 
-            WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null, wireMaterial, attachedAnchorMaterial);
+            WireView wireView = SandboxWireSceneBuilder.CreateWireView("Wire", null);
             SandboxWireSceneBuilder.CreateFollowCamera(characterView.transform, inputActions);
             AimIndicatorView aimIndicator = SandboxWireSceneBuilder.CreateAimIndicator();
             Camera camera = Object.FindFirstObjectByType<Camera>();
