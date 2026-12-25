@@ -16,6 +16,9 @@ bash tools/characters/kit/model.sh キャラクターのフォルダ 命令 [引
   poke [姿勢…]               服の中の物が布の外へ出ていないかを、姿勢ごとに測る（poke.py）
   export                     .blend・FBX・VRM を書き出し、絵を Unity のフォルダへ写す（約 2 分）
   viewer 出力                VRM ビューワーで、V サイン・手を振る・あいさつの動きをさせて撮る
+  motion strip 出力 [動き…]  動き（motions.py）を、試合と同じ横から見たコマに並べる。 --turn 角度  --every コマ  --wide
+  motion check [動き…]       動きを数で調べる（届かない足・曲げすぎ・飛び・めり込み）
+  motion export              Unity が読む動きのファイルを書く
   check 出力                 仕上げの確認（measure・poke と、上の絵の一式）。約 5 分半
 
 出力はフォルダの名前。Logs/Models/<キャラクター>/ の下に絵ができ、並べた 1 枚は <出力>.png。キャラクターごとの設定は、そのフォルダの kit.json。
@@ -261,6 +264,11 @@ def export(k, a):
             shutil.copy2(os.path.join(k.dir, 'textures', f), os.path.join(uni, 'Textures', f))
 
 
+def motion(k, a):
+    import motion as m
+    sys.exit(m.main(k, a))
+
+
 def viewer(k, a):
     vrm = ([q for q in a[1:] if q.endswith('.vrm')] or [k.vrm])[0]
     d = k.out(a[0])
@@ -290,7 +298,7 @@ def check(k, a):
     print(f'{time.time() - t:.0f} 秒。docs/27 の「仕上げの確認」の表を、この絵で上から見ていく')
 
 
-COMMANDS = dict(paint=paint, face=face, mouth=mouth, faces=faces, turn=turn, poses=poses, hands=hands, parts=parts, measure=measure, poke=poke, export=export, viewer=viewer, check=check,
+COMMANDS = dict(paint=paint, face=face, mouth=mouth, faces=faces, turn=turn, poses=poses, hands=hands, parts=parts, measure=measure, poke=poke, export=export, viewer=viewer, motion=motion, check=check,
                 shot=lambda k, a: k.build(a[0], a[1:]))
 
 if __name__ == '__main__':

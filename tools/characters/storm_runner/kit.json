@@ -19,7 +19,10 @@
     ["arms_up", "p0", "p45"], ["arms_front", "p0", "p45"]
   ],
   "parts": ["eye", "eye60", "eyelow", "chinlow", "hand", "palm", "hips", "hipsback", "shoe", "shoeside", "shoein", "shoeback"],
-  "cover": [{ "outer": "SR_Jacket", "inner": ["SR_Shorts", "SR_Shirt"], "z": [0.846, 0.97], "x": 0.175 }],
+  "cover": [
+    { "outer": "SR_Jacket", "inner": ["SR_Shorts", "SR_Shirt"], "z": [0.846, 0.97], "x": 0.175 },
+    { "outer": "SR_Jacket", "inner": ["SR_Shirt"], "z": [0.97, 1.26], "x": 0.14, "y": [-0.01, 0.2] }
+  ],
   "viewer": [
     ["v_face", "★Vサイン", "1.50,0.62", "正面", "1.5,2.5"],
     ["v_hand", "★Vサイン", "1.53,1.15", "正面", "2,3"],
