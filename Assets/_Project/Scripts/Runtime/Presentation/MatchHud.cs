@@ -6,6 +6,7 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using Airerage.Runtime.Settings;
 
@@ -22,8 +23,9 @@ namespace Airerage.Runtime.Presentation
     /// 文字の下に、始まりまでのゲージ（緑 → 黄 → 赤）。2026-11-18 の要望。時間割は MatchIntroTimeline（カウントダウンの長さに合わせて縮む）。
     /// 残り時間は、上の辺に付いた台形の札と、その下の試合の流れのバー（TimerPlate。ユーザーの選択、2026-10-14）。残り 10 秒は
     /// 赤く脈打ち、1 秒ごとに短い音。アディショナルタイムは橙色。お知らせ（拠点の移動、100 枚のコイン、ホットエリア）は NoticeHud。
-    /// アディショナルタイムの始まり（OVERTIME）と試合の終わり（FINISH! / 名前 WINS!）は、お知らせと同じ画面を横切る帯（BannerStrip。
-    /// ユーザーの要望、2026-10-14）。
+    /// 2026-12-25 に、飛び込み（IntroAct）・ラウンドコール（RoundCallAct）・アディショナルタイムの始まり（OVERTIME）と試合の終わり（FINISH! /
+    /// 名前 WINS!。DecisionAct）を、図形の演出（ActLayer）に作り直した。ラウンドコールはステージの曲の拍に合わせ、曲の小節の頭が ROLL! に来るように
+    /// 鳴らし始める（GameAudio.StartMusicFor）。音は絵の決まる瞬間に合わせて予約する（docs/15 6.80、docs/18 4.22）。
     /// 試合の段階と残りは、ティック数と MatchRules から求める（ISimulationFeed）。状態を読むだけで、書き換えない。
     /// </summary>
     public sealed class MatchHud : MonoBehaviour
@@ -32,6 +34,14 @@ namespace Airerage.Runtime.Presentation
         private const int SoundDive = 1;
         private const int SoundSet = 2;
         private const int SoundReady = 4;
+        private const int SoundRise = 8;
+        private const int SoundGo = 16;
+
+        // 音を予約する早さ（鳴る何秒前に予約するか）と、始まりへ向けて吸い込まれる音の長さ（秒。docs/18 4.22 の CallRise）。
+        private const float ScheduleAhead = 0.25f;
+        private const float RiseSeconds = 0.86f;
+        // 始まりまでがこれより短いとき（タイムアタックのやり直し）は、曲を鳴らし直さない（秒）。
+        private const float ShortestAlignedStart = 4f;
 
         [Tooltip("状態を読む相手（SimulationRunner か OnlineRunner。ISimulationFeed）")]
         [SerializeField] private MonoBehaviour _source;
@@ -59,27 +69,45 @@ namespace Airerage.Runtime.Presentation
         private string _stageName = string.Empty;
         private string _stageNameJa = string.Empty;
         private Color _stageColor = new Color(0.35f, 0.85f, 1f);
-        private GUIStyle _call;
+        private GUIStyle _winner;
+        private GUIStyle _winnerSub;
         private GUIStyle _stageTitle;
         private GUIStyle _stageSub;
         private GUIStyle _plateName;
         private GUIStyle _plateSub;
         private GUIStyle _plateTitle;
         private GUIStyle _loading;
-        private Texture2D _gaugeGradient;
         private float _overtimeAt = -1f;
         private int _lastWarningSecond = -1;
         private readonly List<float> _bankMoves = new List<float>();
         private TimerPlate _timerPlate;
         private readonly HudOcclusion.Link _occlusion = new HudOcclusion.Link();
-        private readonly BannerStrip _strip = new BannerStrip();
+        private readonly RoundCallAct _callAct = new RoundCallAct();
+        private readonly DecisionAct _decision = new DecisionAct();
+        private ActLayer _acts;
+        private System.Action<ShapeBrush, float> _paint;
+        private MusicClock _music;
+        private ScreenCurtain _curtain;
+        private bool _musicAligned;
+        // 始まりまで（始まった後は負）と、2 つの呼び出しの、始まりの何秒前か（演出の基準の秒）。
+        private float _before;
+        private float _marks = MatchIntroTimeline.DefaultMarks;
+        private float _ready = MatchIntroTimeline.DefaultReady;
         private string _centerSub = string.Empty;
         private Color _centerColor = Color.white;
-        private float _centerProgress;
+        // 大きな文字（OVERTIME・決着）を出してからの秒と、出す長さ。
+        private float _centerAge;
+        private float _centerSeconds;
         private GUIStyle _timer;
         private GUIStyle _plate;
         private GUIStyle _small;
         private ResultsView _results;
+
+        /// <summary>図形の演出の層（テスト用）。</summary>
+        public ActLayer Acts => _acts;
+
+        /// <summary>2 つの呼び出しを、始まりの何秒前に出すか（曲の拍で決まる。テスト用）。</summary>
+        public Vector2 CallTimes => new Vector2(_marks, _ready);
 
         /// <summary>画面の中央に出している文字（なければ空。テスト用）。</summary>
         public string CenterText { get; private set; } = string.Empty;
@@ -144,10 +172,6 @@ namespace Airerage.Runtime.Presentation
         {
             _results?.Dispose();
             _timerPlate?.Dispose();
-            if (_gaugeGradient != null)
-            {
-                Destroy(_gaugeGradient);
-            }
         }
 
         private void OnDisable()
@@ -169,6 +193,13 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: 結果の画面のボタンの相手が IMatchControls ではありません（{_controls.GetType().Name}）", this);
             }
+            _acts = ActLayer.Create(this, "MatchActs");
+            _paint = PaintActs;
+            if (_audio != null)
+            {
+                // 曲は、始まりの合図に拍を合わせて鳴らし始める（AlignMusic）。
+                _audio.HoldMusic();
+            }
         }
 
         private void Update()
@@ -182,6 +213,7 @@ namespace Airerage.Runtime.Presentation
                 _platesStarted = 0;
                 _goAt = -1f;
                 _introSounds = 0;
+                _musicAligned = false;
                 FindStage();
                 _finishAt = -1f;
                 _overtimeAt = -1f;
@@ -200,10 +232,11 @@ namespace Airerage.Runtime.Presentation
             RoundCall = string.Empty;
             StartGauge = 0f;
             _introTime = -1f;
-            // 試合中の表示の出し具合（始まりの演出の間だけ 0 から上げる。ほかは 1）。
+            // 試合中の表示の出し具合（始まりの演出の間だけ 0 から上げる。決着の札の間は消す。ほかは 1）。
             float reveal = 1f;
             if (rules == null)
             {
+                ReleaseMusic();
                 HudFade.SetReveal(reveal);
                 return;
             }
@@ -224,18 +257,21 @@ namespace Airerage.Runtime.Presentation
                 // ネットワーク対戦の予測で終わったように見えて、巻き戻しで戻ったときも、札を初めから出し直す。
                 _finishAt = -1f;
             }
+            if (phase != MatchPhase.Countdown)
+            {
+                ReleaseMusic();
+            }
             switch (phase)
             {
                 case MatchPhase.Countdown:
                     _introTime = MatchIntroTimeline.DesignTime(rules, tick, _clock.Between(tick));
                     // 札が滑り込み始めた数（音は鳴らさない。札の音と、白い光の切り裂く高い音は消した。2026-11-18 の要望）。
-                    // 集中線の突進の風を切る音と、ON YOUR MARKS・GET READY の短い音は鳴らす。
+                    // 集中線の突進の風を切る音と、ラウンドコールの音（曲の拍に合わせて予約する）は鳴らす。
                     _platesStarted = Mathf.Min(_feed.CharacterCount, PlatesStartedAt(_introTime));
                     PlayOnce(SoundDive, MatchIntroTimeline.AerialEnd, SoundId.UiWhoosh);
-                    PlayOnce(SoundReady, MatchIntroTimeline.ReadyStart, SoundId.CountdownTick);
-                    PlayOnce(SoundSet, MatchIntroTimeline.SetStart, SoundId.CountdownTick);
-                    RoundCall = MatchIntroTimeline.CallAt(_introTime);
-                    StartGauge = MatchIntroTimeline.StartGauge(_introTime);
+                    UpdateCall(rules);
+                    RoundCall = MatchIntroTimeline.CallAt(_before, _marks, _ready);
+                    StartGauge = MatchIntroTimeline.StartGauge(_before, _marks);
                     reveal = MatchIntroTimeline.HudReveal(_introTime);
                     if (rules.IsMissions)
                     {
@@ -262,7 +298,11 @@ namespace Airerage.Runtime.Presentation
                     if (_lastPhase == MatchPhase.Countdown)
                     {
                         _goAt = Time.time;
-                        Play(SoundId.SuperStart);
+                        if ((_introSounds & SoundGo) == 0)
+                        {
+                            _introSounds |= SoundGo;
+                            Play(SoundId.CallGo);
+                        }
                     }
                     if (_goAt >= 0f && Time.time - _goAt < MatchIntroTimeline.GoSeconds)
                     {
@@ -306,7 +346,8 @@ namespace Airerage.Runtime.Presentation
                         CenterText = "OVERTIME";
                         _centerSub = Loc.T("REACH THE BANK TO WIN", "先に拠点へ着いたプレイヤーの勝利");
                         _centerColor = new Color(1f, 0.6f, 0.15f);
-                        _centerProgress = (Time.time - _overtimeAt) / _bannerSeconds;
+                        _centerAge = Time.time - _overtimeAt;
+                        _centerSeconds = _bannerSeconds;
                     }
                     ChallengersText = Challengers();
                     break;
@@ -322,7 +363,8 @@ namespace Airerage.Runtime.Presentation
                     if (_finishAt < 0f)
                     {
                         _finishAt = Time.time;
-                        Play(SoundId.Finish);
+                        // 2 枚の刃がぶつかる瞬間に鳴らす。
+                        _audio?.PlayIn(SoundId.Finish, DecisionAct.Impact);
                     }
                     if (rules.IsTimeAttack)
                     {
@@ -334,7 +376,8 @@ namespace Airerage.Runtime.Presentation
                         CenterText = "CLEAR!";
                         _centerSub = Airerage.Runtime.Profile.TimeAttackRecord.Format(TimeAttackRules.ElapsedTicks(rules, match, tick));
                         _centerColor = new Color(1f, 0.85f, 0.3f);
-                        _centerProgress = (Time.time - _finishAt) / _finishSeconds;
+                        _centerAge = Time.time - _finishAt;
+                        _centerSeconds = _finishSeconds;
                     }
                     else if (Time.time - _finishAt < _finishSeconds)
                     {
@@ -346,7 +389,8 @@ namespace Airerage.Runtime.Presentation
                             ? (match.Winner >= 0 ? Loc.T($"FIRST TO {rules.MissionTargetPoints} POINTS", $"{rules.MissionTargetPoints}ポイント先取") : "TIME UP")
                             : match.Winner >= 0 ? Loc.T("REACHED THE BANK IN OVERTIME", "アディショナルタイムに拠点へ到達") : "TIME UP";
                         _centerColor = match.Winner >= 0 ? _feed.ColorOf(match.Winner) : new Color(1f, 0.85f, 0.3f);
-                        _centerProgress = (Time.time - _finishAt) / _finishSeconds;
+                        _centerAge = Time.time - _finishAt;
+                        _centerSeconds = _finishSeconds;
                     }
                     else if (instant == null || !instant.HoldsResults)
                     {
@@ -361,10 +405,120 @@ namespace Airerage.Runtime.Presentation
                         // 称号（U-3）: 成績と撃破の数だけから決まる（全員の画面で同じ）。
                         Awards = MatchAwards.Decide(StatsArray(), finalStates);
                     }
+                    if (CenterText.Length > 0)
+                    {
+                        // 決着の札の間は、試合中の表示を消す（刃が画面を覆うときに、上に残らないように）。
+                        reveal = 1f - Mathf.Clamp01(_centerAge / DecisionAct.Impact);
+                    }
                     break;
             }
             _lastPhase = phase;
             HudFade.SetReveal(reveal);
+            if (_introTime >= MatchIntroTimeline.AerialEnd || RoundCall.Length > 0 || CenterText.Length > 0)
+            {
+                _acts.Draw(_paint);
+            }
+        }
+
+        // ラウンドコールの時刻（曲の拍で決める）と、音の予約。曲がまだ鳴っていなければ、始まりに小節の頭が来るように鳴らし始める。
+        private void UpdateCall(MatchRules rules)
+        {
+            _before = MatchIntroTimeline.DesignSeconds - _introTime;
+            // 演出の基準の 1 秒が、実際の何秒か（短いカウントダウンでは縮む。タイムアタックのやり直しは等速）。
+            float real = rules.IsTimeAttack ? 1f : Mathf.Min(1f, rules.CountdownTicks / (MatchIntroTimeline.DesignSeconds * SimTime.TicksPerSecond));
+            float left = _before * real;
+            AlignMusic(left);
+            _music = _music != null ? _music : MusicClock.Find();
+            if (_introTime < MatchIntroTimeline.AerialEnd)
+            {
+                // 呼び出しが始まった後は変えない。
+                _marks = MatchIntroTimeline.DefaultMarks;
+                _ready = MatchIntroTimeline.DefaultReady;
+                if (_music.Playing && real >= 1f)
+                {
+                    MatchIntroTimeline.CallTimes(_music.BeatSeconds, out _marks, out _ready);
+                }
+            }
+            Schedule(SoundReady, left - _marks * real, SoundId.CallMarks);
+            Schedule(SoundSet, left - _ready * real, SoundId.CallReady);
+            Schedule(SoundRise, left - RiseSeconds, SoundId.CallRise);
+            Schedule(SoundGo, left, SoundId.CallGo);
+        }
+
+        // 音を、seconds 秒後に聞こえるように予約する（1 試合に 1 回。過ぎていたら鳴らさない）。
+        private void Schedule(int flag, float seconds, SoundId id)
+        {
+            if (seconds > ScheduleAhead || (_introSounds & flag) != 0)
+            {
+                return;
+            }
+            _introSounds |= flag;
+            if (_audio != null && seconds > -0.1f)
+            {
+                _audio.PlayIn(id, Mathf.Max(0f, seconds));
+            }
+        }
+
+        // 始まりまで left 秒。ゲートが開き始めたら（なければすぐに）、始まりに合わせて曲を鳴らし始める。
+        private void AlignMusic(float left)
+        {
+            if (_audio == null || _musicAligned)
+            {
+                return;
+            }
+            if (!_audio.MusicHeld && left < ShortestAlignedStart)
+            {
+                // すぐに始まるやり直しでは、鳴っている曲をそのまま続ける。
+                _musicAligned = true;
+                return;
+            }
+            _curtain = _curtain != null ? _curtain : FindFirstObjectByType<ScreenCurtain>();
+            if (_curtain != null && _curtain.Showing && _curtain.OpenProgressSeconds <= 0f)
+            {
+                return;
+            }
+            _musicAligned = true;
+            _audio.StartMusicFor(left);
+        }
+
+        private void ReleaseMusic()
+        {
+            if (_audio != null && _audio.MusicHeld)
+            {
+                _audio.ReleaseMusic();
+            }
+        }
+
+        // 図形の演出（飛び込み・ラウンドコール・OVERTIME・決着）を描く。
+        private void PaintActs(ShapeBrush b, float width)
+        {
+            float flash = AccessibilitySettings.Current.Flash01;
+            if (ShowingIntro)
+            {
+                IntroAct.Paint(b, width, _introTime - MatchIntroTimeline.AerialEnd, MatchIntroTimeline.Flash - MatchIntroTimeline.AerialEnd, _stageName,
+                    Glowing(_stageColor), flash);
+            }
+            if (RoundCall.Length > 0 || (ShowingIntro && _before <= _marks + RoundCallAct.Lead))
+            {
+                _callAct.Accent = Glowing(_stageColor);
+                _callAct.Flash = flash;
+                _callAct.Shake = AccessibilitySettings.Current.Shake01;
+                _callAct.Paint(b, width, ShowingIntro ? Mathf.Max(0.0001f, _before) : -(Time.time - _goAt), _marks, _ready);
+            }
+            if (CenterText.Length == 0)
+            {
+                return;
+            }
+            _decision.Flash = flash;
+            if (_overtimeAt >= 0f && _finishAt < 0f)
+            {
+                double beat = _music != null && _music.Playing ? _music.Beat : _centerAge * 2.0;
+                _decision.PaintOvertime(b, width, _centerAge, _centerSeconds, _centerColor, beat);
+            }
+            else
+            {
+                _decision.PaintFinish(b, width, _centerAge, _centerSeconds, CenterText, _centerColor, _rules != null && _rules.IsTimeAttack);
+            }
         }
 
         // アディショナルタイムに、拠点に着けば勝てる人（確定＋所持が、ほかの人の確定の最大以上）の名前。
@@ -512,10 +666,6 @@ namespace Airerage.Runtime.Presentation
             {
                 DrawIntro(_introTime);
             }
-            if (RoundCall.Length > 0)
-            {
-                DrawRoundCall();
-            }
             GUI.matrix = matrix;
             if (TimerText.Length > 0 && !ShowingResults)
             {
@@ -523,7 +673,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (CenterText.Length > 0)
             {
-                _strip.Draw(CenterText, _centerSub, _centerColor, false, _centerProgress, Screen.height * 0.42f);
+                DrawDecisionText(matrix);
             }
             if (ShowingResults && (_rules == null || !_rules.IsTimeAttack))
             {
@@ -595,16 +745,11 @@ namespace Airerage.Runtime.Presentation
             float width = Screen.width;
             float height = Screen.height;
             float bar = height * 0.13f;
-            float off = Ease((t - MatchIntroTimeline.Flash) / 0.28f);
+            // 帯は、突進の終わりの白い光（IntroAct）の中で一度に外れる。光を弱める設定では、上下へ滑って外れる。
+            float off = AccessibilitySettings.Current.Flash01 > 0.5f ? (t >= MatchIntroTimeline.Flash ? 1f : 0f) : Ease((t - MatchIntroTimeline.Flash) / 0.28f);
             float labelsOut = Ease((t - MatchIntroTimeline.LabelsOut) / 0.3f);
 
-            // 集中線（突進の間。画面の外側から真ん中へ向かう光の線。だんだん濃く）。
-            float dive = Mathf.Clamp01((t - MatchIntroTimeline.AerialEnd) / (MatchIntroTimeline.Flash - MatchIntroTimeline.AerialEnd));
-            if (t >= MatchIntroTimeline.AerialEnd && t < MatchIntroTimeline.Flash + 0.15f)
-            {
-                DrawSpeedLines(dive, t, baseMatrix);
-            }
-
+            // 突進の集中線・通り過ぎる名前・弾ける輪は、図形の演出（IntroAct。PaintActs）。
             // 上下の黒い帯。
             float barShift = off * bar * 1.4f;
             GUI.color = Color.black;
@@ -667,13 +812,6 @@ namespace Airerage.Runtime.Presentation
                 }
             }
 
-            // 突進の終わりの白い光（帯が外れるのを隠す）。
-            if (t >= MatchIntroTimeline.Flash)
-            {
-                // 光の点滅の強さ（A-6。docs/23 T10-4）。
-                GUI.color = new Color(1f, 1f, 1f, 0.85f * AccessibilitySettings.Current.Flash01 * (1f - Ease((t - MatchIntroTimeline.Flash) / 0.4f)));
-                GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
-            }
             GUI.matrix = baseMatrix;
         }
 
@@ -729,70 +867,6 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
-        // 集中線: 画面の外側から真ん中へ向かう細い光の線（タイトル → メインメニューのスカイダイブの速さの線と同じ考え方）。
-        private void DrawSpeedLines(float strength, float t, Matrix4x4 baseMatrix)
-        {
-            var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            float reach = new Vector2(Screen.width, Screen.height).magnitude * 0.55f;
-            const int lines = 56;
-            for (int i = 0; i < lines; i++)
-            {
-                // 線ごとの決まった乱れ（毎フレーム同じ並びで、外へ流れる）。
-                float seed = Mathf.Repeat(Mathf.Sin(i * 12.9898f) * 43758.5453f, 1f);
-                float angle = i * 360f / lines + seed * 5f;
-                float flow = Mathf.Repeat(t * 3.2f + seed, 1f);
-                float inner = reach * Mathf.Lerp(0.45f, 0.2f, strength) + flow * reach * 0.25f;
-                float length = reach * (0.35f + seed * 0.4f) * (0.5f + strength * 0.5f);
-                float thickness = 1.5f + seed * 3f * strength;
-                GUIUtility.RotateAroundPivot(angle, center);
-                GUI.color = new Color(1f, 1f, 1f, (0.25f + seed * 0.5f) * strength * (1f - flow * 0.5f));
-                GUI.DrawTexture(new Rect(center.x + inner, center.y - thickness * 0.5f, length, thickness), Texture2D.whiteTexture);
-                GUI.matrix = baseMatrix;
-            }
-        }
-
-        // ラウンドコール（ON YOUR MARKS → GET READY…… → ROLL!。2026-11-18 の要望）。画面の真ん中に大きく。
-        // 2026-11-26 の要望（全体に色が暗い・縁をぼかして発光させる・ほかのゲームの戦闘開始の演出を参考に文字の出方を）: 前は白い文字を
-        // ステージの色の太く濃い縁で 16 重に囲んでいて、暗い色のステージでは全体が沈んでいた。文字の芯は純白のまま、縁はステージの色を
-        // 明るくした柔らかい発光（ぼかした 3 重の輪。ROLL! は橙）に。格闘ゲームの開始の文字のように、1 文字ずつ大きく右から打ち付けて入り
-        // （着いた瞬間に白く光る）、入るときに横一文字の光の筋が走る。ROLL! は大きく出て縮みながら消える。長い文字は画面の幅に収める。
-        // 文字の下に、始まりまでのゲージ。
-        // 2026-11-26 の 2 回目の指摘（文字の中が灰色・縁をもっとぼかして鮮やかに・1 文字ずつ入る文字の上半分が出ない）: 演出の文字の
-        // 色を白に（既定のラベルの色が灰色だった）、縁を 6 重のぼかした光に、拡大しても切れない枠（はみ出しても切らない）に。
-        private void DrawRoundCall()
-        {
-            EnsureIntroStyles();
-            Matrix4x4 baseMatrix = GUI.matrix;
-            bool go = RoundCall == MatchIntroTimeline.CallGo;
-            float realPerDesign = _rules != null && _rules.CountdownTicks > 0
-                ? _rules.CountdownTicks / (MatchIntroTimeline.DesignSeconds * Airerage.Core.Common.SimTime.TicksPerSecond) : 1f;
-            float callStart = RoundCall == MatchIntroTimeline.CallSet ? MatchIntroTimeline.SetStart : MatchIntroTimeline.ReadyStart;
-            float since = go ? Time.time - _goAt : (_introTime - callStart) * realPerDesign;
-            float alpha = go ? 1f - Mathf.Clamp01((since - MatchIntroTimeline.GoSeconds * 0.6f) / (MatchIntroTimeline.GoSeconds * 0.4f)) : 1f;
-            if (alpha <= 0f)
-            {
-                return;
-            }
-            float width = GameFonts.CalcSize(_call, new GUIContent(RoundCall)).x;
-            float fit = Mathf.Min(1f, Screen.width * 0.86f / Mathf.Max(1f, width));
-            var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.44f);
-            float pop = go ? Mathf.Lerp(1.5f, 1f, Ease(since / 0.18f)) : 1f;
-            float scale = pop * fit;
-            Color glow = go ? new Color(1f, 0.62f, 0.2f) : Glowing(_stageColor);
-            DrawCallStreak(center, since, alpha, glow, fit);
-            if (scale > 0.01f)
-            {
-                GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), center);
-                DrawCallLetters(center, since, alpha, glow, go);
-                GUI.matrix = baseMatrix;
-            }
-            DrawStartGauge(center.y + _call.fontSize * 0.55f * fit + Screen.height * 0.025f, alpha, go, glow);
-        }
-
-        /// <summary>1 文字が打ち付けて入るまでの時間（秒）と、次の文字までの間（秒）。</summary>
-        public const float CallLetterSeconds = 0.16f;
-        public const float CallLetterStagger = 0.028f;
-
         /// <summary>縁を光らせる色: ステージの色を明るく鮮やかに（暗い色のステージでも沈まないように。テスト用に公開）。
         /// 2026-11-26 の要望（縁をもっと鮮やかに）で、白へ寄せるのをやめ、彩度を上げた。</summary>
         public static Color Glowing(Color stage)
@@ -801,196 +875,45 @@ namespace Airerage.Runtime.Presentation
             return Color.HSVToRGB(h, Mathf.Clamp(s * 1.15f + 0.12f, 0.55f, 1f), 1f);
         }
 
-        // ぼかした発光の縁の輪（文字の太さの基準に対する半径・不透明度）。内側ほど濃く、外ほど薄く広い（重ねるとぼかした光になる）。
-        // 2026-11-26 の要望（もう少しぼかして発光させる）で、3 重から 6 重に広げた。下見は Python で同じ式から描いた。
-        private static readonly (float Radius, float Alpha, int Count)[] GlowRings =
+        // 決着と OVERTIME の文字のうち、図形で描けない分（字の形のない名前と、下の説明の札）。
+        private void DrawDecisionText(Matrix4x4 baseMatrix)
         {
-            (0.45f, 0.6f, 16), (1.1f, 0.3f, 16), (2f, 0.16f, 16), (3.2f, 0.09f, 12), (4.8f, 0.05f, 12), (7f, 0.03f, 12),
-        };
-
-        // 文字の縁の発光（GlowRings の写し）を描く。芯は描かない。
-        private static void DrawGlow(Rect rect, string text, GUIStyle style, Color glow, float alpha, float thick)
-        {
-            for (int ring = 0; ring < GlowRings.Length; ring++)
+            EnsureIntroStyles();
+            float unit = Screen.height / ShapeGraphic.Height;
+            float middle = Screen.height * 0.5f - DecisionAct.Middle * unit;
+            bool overtime = _overtimeAt >= 0f && _finishAt < 0f;
+            if (!overtime && !DecisionAct.CanDraw(CenterText))
             {
-                var spec = GlowRings[ring];
-                float radius = thick * spec.Radius;
-                GUI.color = new Color(glow.r, glow.g, glow.b, spec.Alpha * alpha);
-                for (int k = 0; k < spec.Count; k++)
+                float land = UiEase.Expo(UiEase.Span(_centerAge, DecisionAct.Impact, 0.22f));
+                float alpha = DecisionAct.Hold(_centerAge, _centerSeconds);
+                if (alpha > 0f)
                 {
-                    float angle = (k + (ring % 2) * 0.5f) * Mathf.PI * 2f / spec.Count;
-                    GameFonts.Label(new Rect(rect.x + Mathf.Cos(angle) * radius, rect.y + Mathf.Sin(angle) * radius, rect.width, rect.height), text, style);
+                    var rect = new Rect(0f, middle - 110f * unit, Screen.width, 220f * unit);
+                    float width = GameFonts.CalcSize(_winner, new GUIContent(CenterText)).x;
+                    float scale = Mathf.Lerp(1.8f, 1f, land) * Mathf.Min(1f, Screen.width * 0.8f / Mathf.Max(1f, width));
+                    GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), new Vector2(Screen.width * 0.5f, middle));
+                    float shift = 9f * unit;
+                    GUI.color = new Color(0.02f, 0.03f, 0.05f, alpha);
+                    GameFonts.Label(new Rect(rect.x + shift, rect.y + shift, rect.width, rect.height), CenterText, _winner);
+                    GUI.color = new Color(1f, 1f, 1f, alpha);
+                    GameFonts.Label(rect, CenterText, _winner);
+                    GUI.matrix = baseMatrix;
                 }
             }
-        }
-
-        // 文字を 1 文字ずつ: 大きく右から打ち付けて入り、着いた瞬間に白く光る。縁はぼかした光（3 重の輪）。ROLL! は 1 度に出す。
-        private void DrawCallLetters(Vector2 center, float since, float alpha, Color glow, bool go)
-        {
-            string text = RoundCall;
-            float total = GameFonts.CalcSize(_call, new GUIContent(text)).x;
-            float x = center.x - total * 0.5f;
-            // 1 文字ずつ 2.1 倍から縮んで入るので、拡大しても収まる高さの枠にする（前は 0.2 で、拡大した文字の上が切れていた。2026-11-26）。
-            float height = Screen.height * 0.5f;
-            float thick = Mathf.Max(3f, Screen.height * 0.0055f);
-            // 全部の文字が着いて光も引いたら、1 回で描く（写しの数を文字の数で割る）。
-            float settled = (text.Length - 1) * CallLetterStagger + CallLetterSeconds + 0.12f;
-            if (go || since >= settled)
-            {
-                var whole = new Rect(center.x - total * 0.5f, center.y - height * 0.5f, total, height);
-                float flashWhole = go ? Mathf.Clamp01(1f - since / 0.2f) : 0f;
-                DrawGlow(whole, text, _call, glow, alpha, thick);
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                GameFonts.Label(whole, text, _call);
-                if (flashWhole > 0f)
-                {
-                    DrawGlow(whole, text, _call, Color.white, flashWhole * 0.6f * alpha, thick * 0.6f);
-                }
-                return;
-            }
-            for (int i = 0; i < text.Length; i++)
-            {
-                string letter = text[i].ToString();
-                float w = GameFonts.CalcSize(_call, new GUIContent(letter)).x;
-                float local = go ? since : since - i * CallLetterStagger;
-                float u = Mathf.Clamp01(local / CallLetterSeconds);
-                if (text[i] == ' ' || u <= 0f)
-                {
-                    x += w;
-                    continue;
-                }
-                float eased = Ease(u);
-                float letterScale = go ? 1f : Mathf.Lerp(2.1f, 1f, eased);
-                float slide = go ? 0f : (1f - eased) * Screen.height * 0.09f;
-                float a = alpha * Mathf.Clamp01(u * 2.2f);
-                // 着いた瞬間の白い光（0.12 秒で引く）。
-                float flash = go ? Mathf.Clamp01(1f - since / 0.2f) : u >= 1f ? Mathf.Clamp01(1f - (local - CallLetterSeconds) / 0.12f) : 0f;
-                var rect = new Rect(x + slide, center.y - height * 0.5f, w, height);
-                Matrix4x4 saved = GUI.matrix;
-                // 拡大の中心は、外側の拡大（長い文字を画面に収める fit）をかけた後の画面の位置で渡す。
-                Vector3 pivot = saved.MultiplyPoint3x4(new Vector3(rect.center.x, rect.center.y, 0f));
-                GUIUtility.ScaleAroundPivot(new Vector2(letterScale, letterScale), pivot);
-                // ぼかした発光の縁（6 重の輪）。
-                DrawGlow(rect, letter, _call, glow, a, thick);
-                // 芯: 本来の白。
-                GUI.color = new Color(1f, 1f, 1f, a);
-                GameFonts.Label(rect, letter, _call);
-                if (flash > 0f)
-                {
-                    // 着いた瞬間の白い光（縁の内側を白く光らせる）。
-                    DrawGlow(rect, letter, _call, Color.white, flash * 0.6f * a, thick * 0.6f);
-                }
-                GUI.matrix = saved;
-                x += w;
-            }
-        }
-
-        // 文字が入るときに走る、横一文字の光の筋（細い白い芯と、縁の色の柔らかい広がり）。
-        private void DrawCallStreak(Vector2 center, float since, float alpha, Color glow, float fit)
-        {
-            const float Life = 0.45f;
-            if (since < 0f || since > Life)
+            if (string.IsNullOrEmpty(_centerSub))
             {
                 return;
             }
-            float u = since / Life;
-            float fade = (1f - u) * alpha;
-            float reach = Screen.width * Mathf.Lerp(0.25f, 0.62f, Ease(Mathf.Clamp01(u * 2.5f)));
-            float y = center.y + _call.fontSize * 0.08f * fit;
-            for (int layer = 3; layer >= 0; layer--)
+            // 説明の札（帯の下の辺から、少し遅れて滑り出る）。
+            float from = overtime ? DecisionAct.SecondHit : DecisionAct.Impact;
+            float show = UiEase.Expo(UiEase.Span(_centerAge, from + 0.12f, 0.3f)) * (1f - UiEase.InQuint(UiEase.Span(_centerAge, _centerSeconds - 0.34f, 0.18f)));
+            if (show <= 0f)
             {
-                float h = Mathf.Max(1.5f, Screen.height * (0.002f + layer * 0.006f));
-                float a = fade * (layer == 0 ? 0.9f : 0.32f / layer);
-                GUI.color = layer == 0 ? new Color(1f, 1f, 1f, a) : new Color(glow.r, glow.g, glow.b, a);
-                GUI.DrawTexture(new Rect(center.x - reach, y - h * 0.5f, reach * 2f, h), Texture2D.whiteTexture);
+                return;
             }
-        }
-
-        // 始まりまでのゲージ（左が緑、真ん中が黄、右が赤のグラデーション。ON YOUR MARKS で空、試合の始まりで満ちる。2026-11-18 の要望）。
-        // 2026-11-26 の要望（暗い・縁をぼかして発光させる）: 溝は 6 割の黒から、縁の色を少し含んだ半透明の暗い色に。縁は硬い白い線をやめ、
-        // 外ほど薄い光の重ね（ぼかした発光）に。満ちている所の上下に同じ色のにじみと上の照り、先に白い光、GET READY に替わる所に小さな
-        // 区切り。ROLL! で白く光る。
-        private static readonly (float Grow, float Alpha)[] GaugeGlow =
-        {
-            (0.5f, 0.55f), (1.2f, 0.3f), (2.2f, 0.17f), (3.6f, 0.1f), (5.4f, 0.06f), (8f, 0.035f),
-        };
-
-        private void DrawStartGauge(float y, float alpha, bool go, Color glow)
-        {
-            float width = Mathf.Min(Screen.width * 0.5f, Screen.height * 0.85f);
-            float height = Mathf.Max(10f, Screen.height * 0.014f);
-            var track = new Rect(Screen.width * 0.5f - width * 0.5f, y, width, height);
-            float border = Mathf.Max(2f, height * 0.18f);
-            // ぼかした発光の縁（外ほど薄く広い 6 重。2026-11-26 の要望でもっとぼかした）。
-            for (int ring = GaugeGlow.Length - 1; ring >= 0; ring--)
-            {
-                float grow = border * GaugeGlow[ring].Grow;
-                GUI.color = new Color(glow.r, glow.g, glow.b, GaugeGlow[ring].Alpha * alpha);
-                GUI.DrawTexture(new Rect(track.x - grow, track.y - grow, track.width + grow * 2f, track.height + grow * 2f), Texture2D.whiteTexture);
-            }
-            // 溝（縁の色を含んだ半透明の暗い色。暗く沈まないように、前より縁の色を多く・薄く）。
-            Color groove = Color.Lerp(new Color(0.05f, 0.06f, 0.1f), glow, 0.3f);
-            GUI.color = new Color(groove.r, groove.g, groove.b, 0.55f * alpha);
-            GUI.DrawTexture(track, Texture2D.whiteTexture);
-            float fill = Mathf.Clamp01(StartGauge);
-            if (fill > 0f)
-            {
-                // 満ちている所のにじみ（上下に柔らかく）と、本体のグラデーションと、上の縁の照り。
-                var filled = new Rect(track.x, track.y, track.width * fill, track.height);
-                GUI.color = new Color(1f, 1f, 1f, 0.28f * alpha);
-                GUI.DrawTextureWithTexCoords(new Rect(filled.x, filled.y - height * 0.45f, filled.width, filled.height + height * 0.9f), GaugeGradient(),
-                    new Rect(0f, 0f, fill, 1f));
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                GUI.DrawTextureWithTexCoords(filled, GaugeGradient(), new Rect(0f, 0f, fill, 1f));
-                GUI.color = new Color(1f, 1f, 1f, 0.35f * alpha);
-                GUI.DrawTexture(new Rect(filled.x, filled.y, filled.width, Mathf.Max(1.5f, height * 0.22f)), Texture2D.whiteTexture);
-            }
-            float split = (MatchIntroTimeline.SetStart - MatchIntroTimeline.ReadyStart) / (MatchIntroTimeline.DesignSeconds - MatchIntroTimeline.ReadyStart);
-            GUI.color = new Color(1f, 1f, 1f, 0.6f * alpha);
-            GUI.DrawTexture(new Rect(track.x + track.width * split - 1f, track.y, 2f, track.height), Texture2D.whiteTexture);
-            if (fill > 0f && fill < 1f)
-            {
-                // 先の白い光（芯と、柔らかい光の輪）。
-                float tip = track.x + track.width * fill;
-                for (int ring = 2; ring >= 0; ring--)
-                {
-                    float grow = border * (0.5f + ring * 1.2f);
-                    GUI.color = new Color(1f, 1f, 1f, (ring == 0 ? 0.95f : 0.3f / ring) * alpha);
-                    GUI.DrawTexture(new Rect(tip - 2f - grow, track.y - border - grow, 4f + grow * 2f, track.height + (border + grow) * 2f),
-                        Texture2D.whiteTexture);
-                }
-            }
-            if (go)
-            {
-                float flash = 1f - Mathf.Clamp01((Time.time - _goAt) / 0.35f);
-                GUI.color = new Color(1f, 1f, 1f, flash * alpha);
-                GUI.DrawTexture(new Rect(track.x - border, track.y - border, track.width + border * 2f, track.height + border * 2f), Texture2D.whiteTexture);
-            }
-        }
-
-        // 始まりまでのゲージの色（緑 → 黄 → 赤）。
-        private Texture2D GaugeGradient()
-        {
-            if (_gaugeGradient != null)
-            {
-                return _gaugeGradient;
-            }
-            _gaugeGradient = new Texture2D(256, 1, TextureFormat.RGBA32, false)
-            {
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
-                hideFlags = HideFlags.DontSave,
-            };
-            var green = new Color(0.2f, 0.95f, 0.35f);
-            var yellow = new Color(1f, 0.88f, 0.15f);
-            var red = new Color(1f, 0.2f, 0.18f);
-            for (int x = 0; x < 256; x++)
-            {
-                float k = x / 255f;
-                _gaugeGradient.SetPixel(x, 0, k < 0.5f ? Color.Lerp(green, yellow, k * 2f) : Color.Lerp(yellow, red, (k - 0.5f) * 2f));
-            }
-            _gaugeGradient.Apply();
-            return _gaugeGradient;
+            float height = 52f * unit;
+            SlantLabel.Draw(new Vector2(Screen.width * 0.5f + 60f * unit * (1f - show), middle + 165f * unit + 14f * unit + height * 0.5f), 0.5f, height, _centerSub, _winnerSub,
+                _centerColor, show);
         }
 
         // 上の帯の右の Loading（2026-11-18 の要望）: 「Loading……  37%」とゲージを右寄せで。数は少し止まっては跳び、跳んだ直後とときどき
@@ -1087,13 +1010,14 @@ namespace Airerage.Runtime.Presentation
         private void EnsureIntroStyles()
         {
             int h = Screen.height;
-            if (_call != null && _call.fontSize == Mathf.RoundToInt(h * 0.12f))
+            if (_stageTitle != null && _stageTitle.fontSize == Mathf.RoundToInt(h * 0.058f))
             {
                 return;
             }
-            // 文字そのものの色は白にする（既定のラベルの色は灰色で、GUI.color と掛け合わさって文字の中が灰色に、縁の光もくすんでいた。
-            // 2026-11-26 の指摘）。ラウンドコールは 1 文字ずつ大きく拡大して入るので、枠からはみ出しても切らない（Overflow・折り返しなし）。
-            _call = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.12f), alignment = TextAnchor.MiddleCenter });
+            // 文字そのものの色は白にする（既定のラベルの色は灰色で、GUI.color と掛け合わさって文字の中が灰色になっていた。2026-11-26 の指摘）。
+            // 大きく拡大して入る文字もあるので、枠からはみ出しても切らない（Overflow・折り返しなし）。
+            _winner = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.12f), alignment = TextAnchor.MiddleCenter });
+            _winnerSub = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.For(FontStyle.Bold, Loc.Japanese), fontSize = Mathf.RoundToInt(h * 0.024f), alignment = TextAnchor.MiddleCenter });
             _stageTitle = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.058f), alignment = TextAnchor.MiddleLeft });
             _stageSub = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.JapaneseBold, fontSize = Mathf.RoundToInt(h * 0.024f), alignment = TextAnchor.UpperLeft });
             _plateName = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.03f), alignment = TextAnchor.MiddleCenter });

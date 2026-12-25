@@ -54,6 +54,16 @@ namespace UnityEngine
         public static Color white => new Color(1f, 1f, 1f);
         public static Color black => new Color(0f, 0f, 0f);
         public static Color clear => new Color(0f, 0f, 0f, 0f);
+        public static Color HSVToRGB(float h, float s, float v)
+        {
+            float f(float n)
+            {
+                float k = (n + h * 6f) % 6f;
+                return v - v * s * Mathf.Max(0f, Mathf.Min(Mathf.Min(k, 4f - k), 1f));
+            }
+            return new Color(f(5f), f(3f), f(1f));
+        }
+
         public static Color Lerp(Color a, Color b, float t) { t = Mathf.Clamp01(t); return new Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t); }
         public static implicit operator Color32(Color c) => new Color32((byte)MathF.Round(Mathf.Clamp01(c.r) * 255f), (byte)MathF.Round(Mathf.Clamp01(c.g) * 255f), (byte)MathF.Round(Mathf.Clamp01(c.b) * 255f), (byte)MathF.Round(Mathf.Clamp01(c.a) * 255f));
         public static Color operator *(Color c, float s) => new Color(c.r * s, c.g * s, c.b * s, c.a * s);

@@ -32,6 +32,7 @@ namespace Airerage.Runtime.Audio
         private double _free;
         private double _latency;
         private MusicCue _cue;
+        private LoopingMusic _music;
         private BeatGrid _grid;
         private float _speed = 1f;
 
@@ -92,11 +93,24 @@ namespace Airerage.Runtime.Audio
             return Playing ? (_grid.TimeOf(beat) - _seconds) / _speed : beat * FallbackBeatSeconds - _free;
         }
 
+        /// <summary>
+        /// beat 拍目が鳴る、音の処理の時計（AudioSettings.dspTime）の時刻。曲にぴったり重ねる効果音の予約（UiSounds.PlayAt）に使う。曲が鳴って
+        /// いない・仮の BGM のときは false。
+        /// </summary>
+        public bool TryGetDspTime(double beat, out double dspTime)
+        {
+            dspTime = 0.0;
+            return Playing && _music != null && _music.TryGetTimeOf(_grid.TimeOf(beat), out dspTime);
+        }
+
         /// <summary>今より後の、every 拍ごとの拍のうち最初のもの（lead 拍より近いものは飛ばす）。</summary>
         public double Next(int every = 1, double lead = 0.0) => Math.Floor((Beat + lead) / every + 1e-6) * every + every;
 
-        /// <summary>音程のある効果音の高さ（AudioSource.pitch）。今の曲の調に合わせる。</summary>
-        public float TunedPitch => _cue != null ? Mathf.Pow(2f, _cue.SeShift / 12f) : 1f;
+        /// <summary>
+        /// 音程のある効果音の高さ（AudioSource.pitch）。今の曲の調に合わせる。曲を速く鳴らしている（残り 1 分は 1.2 倍）と曲の高さも上がるので、
+        /// 効果音も同じだけ上げる。
+        /// </summary>
+        public float TunedPitch => _cue != null ? Mathf.Pow(2f, _cue.SeShift / 12f) * _speed : 1f;
 
         private void Awake()
         {
@@ -124,6 +138,7 @@ namespace Airerage.Runtime.Audio
         {
             _free += delta;
             LoopingMusic music = FindMusic();
+            _music = null;
             BeatGrid grid = null;
             double playhead = 0.0;
             float speed = 1f;
@@ -131,12 +146,14 @@ namespace Airerage.Runtime.Audio
             {
                 grid = music.Cue.Grid;
                 speed = music.Speed;
+                _music = music;
             }
             else if (_match != null)
             {
                 _match.TryGetTemporaryBgm(out playhead, out grid);
             }
             _cue = music != null ? music.Cue : null;
+            _speed = _cue != null ? speed : 1f;
             if (grid == null)
             {
                 _grid = null;
@@ -157,7 +174,6 @@ namespace Airerage.Runtime.Audio
                 _seconds += Math.Abs(error) > SnapSeconds ? error : error * Math.Min(1.0, CorrectPerSecond * delta);
             }
             _grid = grid;
-            _speed = speed;
             Playing = true;
             Beat = grid.BeatAt(_seconds);
             BeatSeconds = (float)(grid.BeatSeconds / speed);

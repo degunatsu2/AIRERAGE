@@ -34,8 +34,58 @@ namespace Airerage.Runtime.UI
         [SerializeField, HideInInspector] private float _shownAt = -1000f;
         [SerializeField, HideInInspector] private bool _connected;
 
+        // 最初の演出の音: 拍・音・大きさ・高さ（半音）・音の頭から山までの秒（山を拍に合わせる）。曲の強い音に、絵の材質の音を重ねる（docs/18 4.22）。
+        private readonly struct Sound
+        {
+            public readonly float Beat;
+            public readonly SoundId Id;
+            public readonly float Volume;
+            public readonly float Semitones;
+            public readonly float Peak;
+
+            public Sound(float beat, SoundId id, float volume, float semitones = 0f, float peak = 0f)
+            {
+                Beat = beat;
+                Id = id;
+                Volume = volume;
+                Semitones = semitones;
+                Peak = peak;
+            }
+        }
+
+        // 切り替わりの音（TitleCut）の山までの秒（tools/audio/sounds/match.py の title_cut）。
+        private const float CutPeak = 0.09f;
+        // 音を予約する早さ（秒）。
+        private const double SoundAhead = 0.4;
+
+        private static readonly Sound[] Sounds = BuildSounds();
+
+        // この部品が音を鳴らすか。画面の切り替えの写し（Instantiate）では鳴らさないように、写らない値にしておく。
+        [System.NonSerialized] private bool _sounding;
+        [System.NonSerialized] private int _nextSound;
+
         private TitleOpening _painter;
         private TitleIdle _idle;
+
+        private static Sound[] BuildSounds()
+        {
+            var sounds = new System.Collections.Generic.List<Sound>();
+            for (int i = 0; i < TitleOpening.Cuts.Length; i++)
+            {
+                // 後半（RAGE）へ向けて、少しずつ強く。
+                sounds.Add(new Sound(TitleOpening.Cuts[i], SoundId.TitleCut, 0.7f + 0.04f * i, 0f, CutPeak));
+            }
+            sounds.Add(new Sound(TitleOpening.WordAt, SoundId.TitleSlam, 1f));
+            sounds.Add(new Sound(TitleOpening.SwapAt, SoundId.TitleCut, 0.8f, -3f, CutPeak));
+            // ワイヤーが角に掛かるたびに、五音音階で上がる（最後のアンカーは、つながる音）。
+            float[] steps = { 0f, 2f, 4f, 7f, 9f };
+            for (int i = 0; i < steps.Length; i++)
+            {
+                sounds.Add(new Sound(TitleOpening.Arrivals[i], SoundId.TitlePin, 0.8f + 0.05f * i, steps[i]));
+            }
+            sounds.Add(new Sound(TitleOpening.ConnectAt, SoundId.TitleConnect, 1f));
+            return sounds.ToArray();
+        }
 
         /// <summary>最初の演出の途中か。</summary>
         public bool Opening => _opening;
@@ -59,6 +109,8 @@ namespace Airerage.Runtime.UI
             _silent = false;
             _connected = false;
             _startedAt = Time.unscaledTime;
+            _sounding = true;
+            _nextSound = 0;
             OpeningBeat = -TitleOpening.Lead;
             if (_logo != null)
             {
@@ -70,6 +122,7 @@ namespace Airerage.Runtime.UI
         /// <summary>短い演出（メインメニューから戻ったとき）。</summary>
         public void PlayShort()
         {
+            StopSounds();
             _opening = false;
             _shownAt = Time.unscaledTime;
             OpeningBeat = TitleOpening.EndAt;
@@ -89,10 +142,61 @@ namespace Airerage.Runtime.UI
             Step();
         }
 
+        protected override void OnDisable()
+        {
+            // 途中で押されてメインメニューへ進んだら、まだ鳴っていない音を取り消す。
+            StopSounds();
+            base.OnDisable();
+        }
+
         private void Update()
         {
             Step();
             SetVerticesDirty();
+        }
+
+        private void StopSounds()
+        {
+            if (!_sounding)
+            {
+                return;
+            }
+            _sounding = false;
+            var sounds = FindFirstObjectByType<UiSounds>();
+            if (sounds != null)
+            {
+                sounds.CancelScheduled();
+            }
+        }
+
+        // これから SoundAhead 秒の間に来る音を予約する。曲が鳴っていれば、曲のその拍が鳴る時刻ちょうどに。
+        private void ScheduleSounds()
+        {
+            if (!_sounding || (!_aligned && !_silent))
+            {
+                return;
+            }
+            MusicClock clock = MusicClock.Find();
+            while (_nextSound < Sounds.Length)
+            {
+                Sound sound = Sounds[_nextSound];
+                double until = _silent ? (sound.Beat - OpeningBeat) * SilentBeat : clock.SecondsUntil(sound.Beat + _shift);
+                if (until - sound.Peak > SoundAhead)
+                {
+                    return;
+                }
+                _nextSound++;
+                if (until < -0.1)
+                {
+                    // 途中から始まって、もう過ぎた所。
+                    continue;
+                }
+                if (_silent || !clock.TryGetDspTime(sound.Beat + _shift, out double at))
+                {
+                    at = AudioSettings.dspTime + until - clock.Latency;
+                }
+                UiSounds.Find().PlayAt(sound.Id, at - sound.Peak, sound.Volume, sound.Semitones);
+            }
         }
 
         private void Step()
@@ -102,6 +206,7 @@ namespace Airerage.Runtime.UI
                 return;
             }
             OpeningBeat = ReadBeat();
+            ScheduleSounds();
             if (!_connected && OpeningBeat >= TitleOpening.ConnectAt)
             {
                 _connected = true;

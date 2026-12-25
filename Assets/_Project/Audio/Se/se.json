@@ -1,0 +1,462 @@
+{
+ "sounds": [
+  {
+   "id": "UiMove",
+   "clips": [
+    "UiCursor",
+    "UiCursor2",
+    "UiCursor3"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiConfirm",
+   "clips": [
+    "UiConfirm"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiWhoosh",
+   "clips": [
+    "UiWhoosh"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "UiWhooshBack",
+   "clips": [
+    "UiWhooshBack"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "UiCascade",
+   "clips": [
+    "UiCascade"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiCascadeBack",
+   "clips": [
+    "UiCascadeBack"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiTitleStart",
+   "clips": [
+    "TitleStart"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiCharacterDecide",
+   "clips": [
+    "CharacterDecide"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiPause",
+   "clips": [
+    "UiPause"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiRefused",
+   "clips": [
+    "UiRefused"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "Swing",
+   "clips": [
+    "Swing1",
+    "Swing2",
+    "Swing3"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "Hit",
+   "clips": [
+    "Hit1",
+    "Hit2",
+    "Hit3"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "HeavyHit",
+   "clips": [
+    "HeavyHit1",
+    "HeavyHit2"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "Fatal",
+   "clips": [
+    "Fatal"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "Knockout",
+   "clips": [
+    "Knockout"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "GuardUp",
+   "clips": [
+    "GuardUp"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Guard",
+   "clips": [
+    "Guard1",
+    "Guard2"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "Parry",
+   "clips": [
+    "Parry"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Bounce",
+   "clips": [
+    "Bounce"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "Jump",
+   "clips": [
+    "Jump1",
+    "Jump2"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "WireFire",
+   "clips": [
+    "WireFire1",
+    "WireFire2",
+    "WireFire3"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "WireAttach",
+   "clips": [
+    "WireAttach1",
+    "WireAttach2"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "WireCancel",
+   "clips": [
+    "WireCancel"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "JumpPad",
+   "clips": [
+    "JumpPad"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Boost",
+   "clips": [
+    "Boost"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Charge",
+   "clips": [
+    "Charge"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "SpecialMove",
+   "clips": [
+    "SpecialMove"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "SuperStart",
+   "clips": [
+    "SuperStart"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "SkillReady",
+   "clips": [
+    "SkillReady"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "CoinPickup",
+   "clips": [
+    "CoinPickup1",
+    "CoinPickup2"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "ComboStep",
+   "clips": [
+    "ComboStep"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Respawn",
+   "clips": [
+    "Respawn"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Bank",
+   "clips": [
+    "Bank"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "BankNotice",
+   "clips": [
+    "BankNotice"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "JackpotAlarm",
+   "clips": [
+    "JackpotAlarm"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "JackpotGet",
+   "clips": [
+    "JackpotGet"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "HotFruit",
+   "clips": [
+    "HotFruit"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "HotAreaNotice",
+   "clips": [
+    "HotAreaNotice"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "WantedSiren",
+   "clips": [
+    "WantedSiren"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Overtime",
+   "clips": [
+    "Overtime"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Finish",
+   "clips": [
+    "Finish"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "LeadChange",
+   "clips": [
+    "LeadChange"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "CountdownTick",
+   "clips": [
+    "CountdownTick"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "CallMarks",
+   "clips": [
+    "CallMarks"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "CallReady",
+   "clips": [
+    "CallReady"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "CallRise",
+   "clips": [
+    "CallRise"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "CallGo",
+   "clips": [
+    "CallGo"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "ResultSlam",
+   "clips": [
+    "ResultSlam"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "ResultRow",
+   "clips": [
+    "ResultRow1",
+    "ResultRow2",
+    "ResultRow3"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "ItemPickup",
+   "clips": [
+    "ItemPickup"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "ItemUse",
+   "clips": [
+    "ItemUse"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "ItemDiscard",
+   "clips": [
+    "ItemDiscard"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "Denied",
+   "clips": [
+    "Denied"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "Ping",
+   "clips": [
+    "Ping"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "EmotePop",
+   "clips": [
+    "EmotePop"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "ChatBlip",
+   "clips": [
+    "ChatBlip"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "AchievementUnlock",
+   "clips": [
+    "AchievementUnlock"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "TitleCut",
+   "clips": [
+    "TitleCut1",
+    "TitleCut2",
+    "TitleCut3"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "TitleSlam",
+   "clips": [
+    "TitleSlam"
+   ],
+   "tuned": false
+  },
+  {
+   "id": "TitlePin",
+   "clips": [
+    "TitlePin"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "TitleConnect",
+   "clips": [
+    "TitleConnect"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiGateClose",
+   "clips": [
+    "UiGateClose"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "UiGateOpen",
+   "clips": [
+    "UiGateOpen"
+   ],
+   "tuned": true
+  }
+ ]
+}

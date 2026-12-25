@@ -10,6 +10,7 @@ namespace Airerage.Runtime.Presentation
     /// 2026-11-18 の要望: 上の帯の右に Loading のゲージ（グリッチ。100% で Complete を 2 回点滅させてからズーム）、ラウンドコールは
     /// ON YOUR MARKS → GET READY…… → ROLL! と、文字の下に始まりまでのゲージ（緑 → 黄 → 赤）、試合中の表示は演出の後にタイマーと一緒に
     /// フェードインで出す。呼び出しが 1 回増えた分、カウントダウンを 6 秒（MatchRules.CountdownTicks 360）に延ばした。
+    /// 2026-12-25: 2 つの呼び出しの時刻は、ステージの曲の拍で決める（CallTimes。曲がなければ ReadyStart と SetStart）。
     /// 演出はカウントダウン（全員が同じティックで進む）に合わせ、カウントダウンの全体を基準の秒（DesignSeconds）で書く。
     /// カウントダウンが短いとき（テスト）は同じ割合で縮める。表示だけで、シミュレーションには何も書かない。
     /// </summary>
@@ -65,16 +66,34 @@ namespace Airerage.Runtime.Presentation
         public const string CallSet = "GET READY……";
         public const string CallGo = "ROLL!";
 
-        /// <summary>基準の秒 t のラウンドコール（カウントダウンの間。始まった後の ROLL! は呼ぶ側が出す）。</summary>
-        public static string CallAt(float t)
+        /// <summary>曲がないときの、ON YOUR MARKS と GET READY を出す時刻（始まりの何秒前か）。</summary>
+        public const float DefaultMarks = DesignSeconds - ReadyStart;
+        public const float DefaultReady = DesignSeconds - SetStart;
+
+        // ON YOUR MARKS から始まりまでの長さの上限（秒。これより長くなる曲では、拍の数を減らす）。
+        private const float LongestCall = 2.25f;
+
+        /// <summary>
+        /// 2 つの呼び出しを、始まりの何秒前に出すか。1 拍が beatSeconds 秒の曲に合わせる: ON YOUR MARKS は 4 拍前（1 小節前）、GET READY は 2 拍前。
+        /// 遅い曲では 3 拍前と 1 拍半前。
+        /// </summary>
+        public static void CallTimes(float beatSeconds, out float marks, out float ready)
         {
-            return t >= SetStart ? CallSet : t >= ReadyStart ? CallMarks : string.Empty;
+            float bar = beatSeconds * 4f;
+            marks = bar <= LongestCall ? bar : beatSeconds * 3f;
+            ready = marks * 0.5f;
+        }
+
+        /// <summary>始まりの before 秒前のラウンドコール（始まった後の ROLL! は呼ぶ側が出す）。</summary>
+        public static string CallAt(float before, float marks = DefaultMarks, float ready = DefaultReady)
+        {
+            return before <= ready ? CallSet : before <= marks ? CallMarks : string.Empty;
         }
 
         /// <summary>始まりまでのゲージ（0〜1。ON YOUR MARKS で 0、試合の始まりで 1）。</summary>
-        public static float StartGauge(float t)
+        public static float StartGauge(float before, float marks = DefaultMarks)
         {
-            return Mathf.Clamp01((t - ReadyStart) / (DesignSeconds - ReadyStart));
+            return Mathf.Clamp01(1f - before / marks);
         }
 
         /// <summary>試合中の表示の出し具合（0〜1。演出の間は 0、HudRevealStart から HudFadeSeconds で 1）。</summary>

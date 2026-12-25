@@ -435,11 +435,33 @@ def loudness(a: np.ndarray, window: float = 0.1) -> float:
     return -0.691 + 10 * np.log10(level + 1e-12)
 
 
+def clip(a: np.ndarray, ceiling_db: float = -1.0, knee_db: float = 7.0) -> np.ndarray:
+    """山を丸く押さえる（knee_db だけ手前から曲げ、天井を越えない）。当たりの音を、割れたように聞こえない範囲で厚くする。"""
+    top, start = db(ceiling_db), db(ceiling_db - knee_db)
+    up = ss.resample_poly(a, 4, 1, axis=0)
+    size = np.abs(up)
+    bent = start + (top - start) * np.tanh((size - start) / (top - start))
+    up = np.where(size > start, np.sign(up) * bent, up)
+    return ss.resample_poly(up, 1, 4, axis=0)[: len(a)]
+
+
 def finish(a: np.ndarray, level: float = -20.0, ceiling_db: float = -1.0, tail: float = 0.06, floor_db: float = -66.0) -> np.ndarray:
-    """仕上げ: 聞こえの大きさを level にそろえ、山を ceiling_db で押さえ、最後の聞こえない所を切ってなめらかに消す。"""
+    """仕上げ: 聞こえの大きさを level にそろえ、山を ceiling_db までに丸く押さえ、最後の聞こえない所を切ってなめらかに消す。
+    山の鋭い音（当たりなど）は、押さえると小さくなるので、上げては押さえるのを繰り返して近づける（合わせて 8 dB まで）。"""
     a = a * db(level - loudness(a))
+    pushed = 0.0
+    for _ in range(6):
+        if np.abs(a).max() > db(ceiling_db - 0.5):
+            a = clip(a, ceiling_db)
+        short = level - loudness(a)
+        if short < 0.25 or pushed >= 8.0:
+            break
+        step = min(short * 1.2, 8.0 - pushed)
+        pushed += step
+        a = a * db(step)
     if np.abs(a).max() > db(ceiling_db):
-        a = limit(a, ceiling_db)
+        a = clip(a, ceiling_db)
+        a *= min(1.0, db(ceiling_db) / np.abs(a).max())
     above = np.nonzero(np.abs(a).max(axis=1) > np.abs(a).max() * db(floor_db))[0]
     end = min(len(a), above[-1] + int(0.01 * SR)) if len(above) else len(a)
     a = a[:end].copy()

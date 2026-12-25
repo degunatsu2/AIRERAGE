@@ -328,6 +328,60 @@ namespace Airerage.Runtime.Audio
         /// きらめく高い音の粒。試合の結果の画面の上で鳴るので、ほかの効果音より短く控えめに。
         /// </summary>
         AchievementUnlock,
+
+        /// <summary>
+        /// モードを決めて次の画面へ（CascadeCut。2026-12-25。docs/18 4.22）: 札がワイヤーのように走って伸び、上下に開いて画面を覆い（0.30 秒）、
+        /// 文字が打ち込まれ、柱に切れて順に抜ける。ここから下の音は録音と計算で作ったもの（SoundBank）。合成の音は、似た音で代わりをする。
+        /// </summary>
+        UiCascade,
+
+        /// <summary>モードの画面から戻る（CascadeCut の逆向き）。</summary>
+        UiCascadeBack,
+
+        /// <summary>できない・足りない（失敗演出。留め具が噛み合わない低い「ガッ・ガッ」）。</summary>
+        UiRefused,
+
+        /// <summary>試合へ入る扉が閉じる（ScreenCurtain。0.32 秒でぶつかり、合わせ目の札が噛む）。</summary>
+        UiGateClose,
+
+        /// <summary>扉が開く（錠が外れ、重い扉が左右へ滑って止まる）。</summary>
+        UiGateOpen,
+
+        /// <summary>タイトルの演出（TitleOpening）: 文字の場面が替わる。山は 0.09 秒。</summary>
+        TitleCut,
+
+        /// <summary>タイトルの演出: 8 文字がそろって叩きつけられる。</summary>
+        TitleSlam,
+
+        /// <summary>タイトルの演出: ワイヤーが角に掛かる（角ごとに高さを上げて鳴らす）。</summary>
+        TitlePin,
+
+        /// <summary>タイトルの演出: アンカーにつながり、窓が開く。</summary>
+        TitleConnect,
+
+        /// <summary>始まりの合図「ON YOUR MARKS」。</summary>
+        CallMarks,
+
+        /// <summary>始まりの合図「GET READY」。</summary>
+        CallReady,
+
+        /// <summary>始まりへ向けて吸い込まれる音（0.86 秒ちょうどで切れる。終わりを「ROLL!」に合わせて鳴らす）。</summary>
+        CallRise,
+
+        /// <summary>始まりの合図「ROLL!」。</summary>
+        CallGo,
+
+        /// <summary>結果: 1 位の札が叩きつけられる。</summary>
+        ResultSlam,
+
+        /// <summary>結果: 順位の札が滑り込んで止まる。</summary>
+        ResultRow,
+
+        /// <summary>コンボが 1 つ伸びた（曲の調の音階を 1 つずつ上げて鳴らす。ComboHud）。</summary>
+        ComboStep,
+
+        /// <summary>撃破された人が戻ってきた（光の柱が降りる）。</summary>
+        Respawn,
     }
 
     /// <summary>
@@ -1233,6 +1287,36 @@ namespace Airerage.Runtime.Audio
                 case SoundId.SpeedWind:
                     // 継ぎ目なく繰り返すので、終わりを消していく Finish を通さない。
                     return WindLoop(rng, r);
+                // SoundBank の録音がない（音声ファイルを取り込めていない）ときの代わり。
+                case SoundId.UiCascade:
+                    return Synthesize(SoundId.UiWhoosh);
+                case SoundId.UiCascadeBack:
+                    return Synthesize(SoundId.UiWhooshBack);
+                case SoundId.UiRefused:
+                    return Synthesize(SoundId.Denied);
+                case SoundId.UiGateClose:
+                case SoundId.TitleSlam:
+                case SoundId.ResultSlam:
+                    return Synthesize(SoundId.HeavyHit);
+                case SoundId.UiGateOpen:
+                    return Synthesize(SoundId.UiWhoosh);
+                case SoundId.TitleCut:
+                case SoundId.ResultRow:
+                    return Synthesize(SoundId.Swing);
+                case SoundId.TitlePin:
+                    return Synthesize(SoundId.WireAttach);
+                case SoundId.TitleConnect:
+                    return Synthesize(SoundId.Parry);
+                case SoundId.CallMarks:
+                case SoundId.CallReady:
+                    return Synthesize(SoundId.CountdownTick);
+                case SoundId.CallRise:
+                    return Synthesize(SoundId.UiWhoosh);
+                case SoundId.ComboStep:
+                case SoundId.Respawn:
+                    return Synthesize(SoundId.SkillReady);
+                case SoundId.CallGo:
+                    return Synthesize(SoundId.SuperStart);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(id), id, "合成の仕方がない効果音");
             }

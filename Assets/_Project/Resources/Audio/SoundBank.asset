@@ -1,0 +1,284 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40c9d06d581345fa853ca3f6b51d2129, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: Airerage.Runtime::Airerage.Runtime.Audio.SoundBank
+  _entries:
+  - Id: 48
+    Clips:
+    - {fileID: 8300000, guid: 9533d98f3d584dd481e004e119e99fc6, type: 3}
+    - {fileID: 8300000, guid: 90920ce9077fd71bbb9b604b7dd5c54f, type: 3}
+    - {fileID: 8300000, guid: 43aab4b6a5613d53abcbf94bb5dfb32a, type: 3}
+    Tuned: 1
+  - Id: 49
+    Clips:
+    - {fileID: 8300000, guid: 248cd7608cdf4e15b701305c7a1d7107, type: 3}
+    Tuned: 1
+  - Id: 80
+    Clips:
+    - {fileID: 8300000, guid: eeab62a33e93416a83e77afa0a743395, type: 3}
+    Tuned: 0
+  - Id: 81
+    Clips:
+    - {fileID: 8300000, guid: 9db9ea61bc8a4dddbeacf2695a540cda, type: 3}
+    Tuned: 0
+  - Id: 96
+    Clips:
+    - {fileID: 8300000, guid: e4608736519e64a35aca4739fe8c70ce, type: 3}
+    Tuned: 1
+  - Id: 97
+    Clips:
+    - {fileID: 8300000, guid: 759eeef4effade242863ec474c8cc56a, type: 3}
+    Tuned: 1
+  - Id: 64
+    Clips:
+    - {fileID: 8300000, guid: ed43d3dfed3b22152a1e45d333080b79, type: 3}
+    Tuned: 1
+  - Id: 65
+    Clips:
+    - {fileID: 8300000, guid: a2e02b2ac8b4fe6da9298882350bccfc, type: 3}
+    Tuned: 1
+  - Id: 50
+    Clips:
+    - {fileID: 8300000, guid: b673a156626ef64ffbfd561eb141d864, type: 3}
+    Tuned: 1
+  - Id: 98
+    Clips:
+    - {fileID: 8300000, guid: ec2d892fd644d497c94fa16b8c309189, type: 3}
+    Tuned: 0
+  - Id: 0
+    Clips:
+    - {fileID: 8300000, guid: c3119f2cb940568e0aa442ff9c84d33a, type: 3}
+    - {fileID: 8300000, guid: 36dd749ac0556c96e936a64ba9e085df, type: 3}
+    - {fileID: 8300000, guid: 798736a62ee2651358fc5c6d91724dbe, type: 3}
+    Tuned: 0
+  - Id: 1
+    Clips:
+    - {fileID: 8300000, guid: c70989e2a1a3d076da3fedb3cebc2c54, type: 3}
+    - {fileID: 8300000, guid: 858a33fae4a80e1a4864f6d6ead71ae3, type: 3}
+    - {fileID: 8300000, guid: a4362ec026a25f9aeb40fbeba0256cb8, type: 3}
+    Tuned: 0
+  - Id: 2
+    Clips:
+    - {fileID: 8300000, guid: b60b701f50877b8c7ad3a0ba9911e84e, type: 3}
+    - {fileID: 8300000, guid: b8166c826c342cb5c9aafd1a76569453, type: 3}
+    Tuned: 0
+  - Id: 12
+    Clips:
+    - {fileID: 8300000, guid: 9b7f3264d88a0f510aac8f53428a8b2e, type: 3}
+    Tuned: 0
+  - Id: 11
+    Clips:
+    - {fileID: 8300000, guid: 051f3173ee1de525d82445c0e7023c6c, type: 3}
+    Tuned: 1
+  - Id: 5
+    Clips:
+    - {fileID: 8300000, guid: bc635e36117d137b6b23f4a1daa9e1bb, type: 3}
+    Tuned: 1
+  - Id: 3
+    Clips:
+    - {fileID: 8300000, guid: 9cc084cb958355c41a6360cb5f7aa089, type: 3}
+    - {fileID: 8300000, guid: 97ed8d46b45baa181a8249c09831c61c, type: 3}
+    Tuned: 0
+  - Id: 4
+    Clips:
+    - {fileID: 8300000, guid: 73f98122c09c4c3a1a8765b937a5072f, type: 3}
+    Tuned: 1
+  - Id: 13
+    Clips:
+    - {fileID: 8300000, guid: 7bf611c9053520947af883cbb8344594, type: 3}
+    Tuned: 0
+  - Id: 7
+    Clips:
+    - {fileID: 8300000, guid: 19115d1d7be8f992abde0d297f874c62, type: 3}
+    - {fileID: 8300000, guid: 72cb4ef5a5b6bda868af37f9f5a257a9, type: 3}
+    Tuned: 0
+  - Id: 8
+    Clips:
+    - {fileID: 8300000, guid: aa3a57f53f09eae00abdd9d9c3c42a59, type: 3}
+    - {fileID: 8300000, guid: 1d5c8376dc8eb6d1b967e5e60841a19e, type: 3}
+    - {fileID: 8300000, guid: f325da84766f2ca0a81b7b79829003ea, type: 3}
+    Tuned: 0
+  - Id: 9
+    Clips:
+    - {fileID: 8300000, guid: 3e853af3e81aee77ea2db03bec399ad9, type: 3}
+    - {fileID: 8300000, guid: 8d4a8e8ba90880ab79dad7755d37b968, type: 3}
+    Tuned: 1
+  - Id: 10
+    Clips:
+    - {fileID: 8300000, guid: ab9c8ab750a9a558caa85ff3c535da26, type: 3}
+    Tuned: 1
+  - Id: 14
+    Clips:
+    - {fileID: 8300000, guid: 2b8ba00e25e9ad1b5a5ed71b78609628, type: 3}
+    Tuned: 1
+  - Id: 15
+    Clips:
+    - {fileID: 8300000, guid: 4f33d70dc898a818d827d5e196a0ac5a, type: 3}
+    Tuned: 1
+  - Id: 6
+    Clips:
+    - {fileID: 8300000, guid: 6fd5b7acc980fd06ba567ef62ec4d1b9, type: 3}
+    Tuned: 0
+  - Id: 27
+    Clips:
+    - {fileID: 8300000, guid: e079b552ce17a67fc88a5b9047c47f21, type: 3}
+    Tuned: 1
+  - Id: 28
+    Clips:
+    - {fileID: 8300000, guid: 3ca4debe343acaf42b59ffbe5d0f3c34, type: 3}
+    Tuned: 1
+  - Id: 29
+    Clips:
+    - {fileID: 8300000, guid: 7e42f96284149e89baeb4db52bc2c3af, type: 3}
+    Tuned: 1
+  - Id: 19
+    Clips:
+    - {fileID: 8300000, guid: b06c4e476aadb95b8961677fb757acd9, type: 3}
+    - {fileID: 8300000, guid: 75c2c4fc2f19964a1b19ce3ea91434d2, type: 3}
+    Tuned: 1
+  - Id: 111
+    Clips:
+    - {fileID: 8300000, guid: 46cd09dadfeeca80d8c03c031b83895b, type: 3}
+    Tuned: 1
+  - Id: 112
+    Clips:
+    - {fileID: 8300000, guid: a91a0ce99bf6471feb0b9f9d00640dda, type: 3}
+    Tuned: 1
+  - Id: 20
+    Clips:
+    - {fileID: 8300000, guid: 2fb12a9e244c674b68e20c2fea7e7060, type: 3}
+    Tuned: 1
+  - Id: 21
+    Clips:
+    - {fileID: 8300000, guid: 711138ff17e85ddf39b329e08b791973, type: 3}
+    Tuned: 1
+  - Id: 22
+    Clips:
+    - {fileID: 8300000, guid: ffe4dbce3d69de63a846b9cc666460ff, type: 3}
+    Tuned: 1
+  - Id: 26
+    Clips:
+    - {fileID: 8300000, guid: fc52ac9fb2f6bc3aca2f164b037a9997, type: 3}
+    Tuned: 1
+  - Id: 24
+    Clips:
+    - {fileID: 8300000, guid: 32e8b43f32f965f509b34d66603580c9, type: 3}
+    Tuned: 1
+  - Id: 74
+    Clips:
+    - {fileID: 8300000, guid: b08812497d607849d8c7d52de8232bb6, type: 3}
+    Tuned: 1
+  - Id: 75
+    Clips:
+    - {fileID: 8300000, guid: 7acb32ca26bee5fb184538eda1b04de8, type: 3}
+    Tuned: 1
+  - Id: 23
+    Clips:
+    - {fileID: 8300000, guid: 30d4ef34777b6e4ba9fd25ea60e4f339, type: 3}
+    Tuned: 1
+  - Id: 18
+    Clips:
+    - {fileID: 8300000, guid: 5f51f7bb7d67b5b26941508da7e7bdff, type: 3}
+    Tuned: 1
+  - Id: 90
+    Clips:
+    - {fileID: 8300000, guid: 780d2fe661da78ac1a8df646204c07bb, type: 3}
+    Tuned: 1
+  - Id: 25
+    Clips:
+    - {fileID: 8300000, guid: 1fef3c38a790dcb6ba87f2ce5abb75bd, type: 3}
+    Tuned: 1
+  - Id: 105
+    Clips:
+    - {fileID: 8300000, guid: 67156f7b68ea6f7d58b49c0074af5462, type: 3}
+    Tuned: 1
+  - Id: 106
+    Clips:
+    - {fileID: 8300000, guid: 8126d33276a7dd14ab6800b0f12de920, type: 3}
+    Tuned: 1
+  - Id: 107
+    Clips:
+    - {fileID: 8300000, guid: a0df9f6a8bfee7ae8b8c5e4b57aee28e, type: 3}
+    Tuned: 0
+  - Id: 108
+    Clips:
+    - {fileID: 8300000, guid: 1c1ff2e5781bce50aa745dd708b16769, type: 3}
+    Tuned: 1
+  - Id: 109
+    Clips:
+    - {fileID: 8300000, guid: 73ab7a8d5d106ce8ca2796883b84c03c, type: 3}
+    Tuned: 1
+  - Id: 110
+    Clips:
+    - {fileID: 8300000, guid: 451bed16cfe7ce50baebd16a533306ee, type: 3}
+    - {fileID: 8300000, guid: cbb60aa7a81eddc1c9eec775d568a68b, type: 3}
+    - {fileID: 8300000, guid: 767eee1c16f9cc23aab9072875db4ce6, type: 3}
+    Tuned: 1
+  - Id: 76
+    Clips:
+    - {fileID: 8300000, guid: 7b60c7d171124ab00b6884785c237c2a, type: 3}
+    Tuned: 1
+  - Id: 77
+    Clips:
+    - {fileID: 8300000, guid: 491d37f54ffe5f57cb89946baa5c38d2, type: 3}
+    Tuned: 1
+  - Id: 78
+    Clips:
+    - {fileID: 8300000, guid: 23ced9335e2c9d8d59e621f12de9c51c, type: 3}
+    Tuned: 1
+  - Id: 73
+    Clips:
+    - {fileID: 8300000, guid: 842eff74415ba7440937303d6c07fe5b, type: 3}
+    Tuned: 0
+  - Id: 92
+    Clips:
+    - {fileID: 8300000, guid: d2287741605ae7198b253c9b1b42019c, type: 3}
+    Tuned: 1
+  - Id: 93
+    Clips:
+    - {fileID: 8300000, guid: 1992abd072fe9fc9b909ea458c3b90a9, type: 3}
+    Tuned: 1
+  - Id: 94
+    Clips:
+    - {fileID: 8300000, guid: a96299b8d944a9318b5b00746ab9b063, type: 3}
+    Tuned: 1
+  - Id: 95
+    Clips:
+    - {fileID: 8300000, guid: 0e4453d0fc33714e68c3217d494471e4, type: 3}
+    Tuned: 1
+  - Id: 101
+    Clips:
+    - {fileID: 8300000, guid: 5f01720284b29002ba55d72d3e1282a5, type: 3}
+    - {fileID: 8300000, guid: be230924a920aab298ed6431b72ca780, type: 3}
+    - {fileID: 8300000, guid: 5feaebbcacbdb70ba9beee5964a895b4, type: 3}
+    Tuned: 0
+  - Id: 102
+    Clips:
+    - {fileID: 8300000, guid: 883367970b4024941a1d61f1eda8a5ba, type: 3}
+    Tuned: 0
+  - Id: 103
+    Clips:
+    - {fileID: 8300000, guid: edc4ea57a2c656b17a6e539fd3849be7, type: 3}
+    Tuned: 1
+  - Id: 104
+    Clips:
+    - {fileID: 8300000, guid: 43d520a98a153aa1e9c02e2e4331448a, type: 3}
+    Tuned: 1
+  - Id: 99
+    Clips:
+    - {fileID: 8300000, guid: 229f7149c3c4bd9319f5ae072f5a64d0, type: 3}
+    Tuned: 1
+  - Id: 100
+    Clips:
+    - {fileID: 8300000, guid: 19393b627d18ae5cca85ed7e0181f8fd, type: 3}
+    Tuned: 1

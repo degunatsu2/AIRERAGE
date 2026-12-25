@@ -57,7 +57,8 @@ namespace Airerage.Runtime
             }
         }
 
-        public static void Sound(string id, AudioClip clip, float volume, float pitch)
+        /// <summary>効果音 1 つ（at は鳴る時刻。予約した音は、記録した時刻も残す）。</summary>
+        public static void Sound(string id, AudioClip clip, float volume, float pitch, double at)
         {
             if (!On || clip == null)
             {
@@ -67,7 +68,16 @@ namespace Airerage.Runtime
             {
                 Export(Path.Combine(_folder, "sounds", id + ".f32"), clip);
             }
-            Add("sound", _now, id, volume, pitch);
+            Add("sound", at, id, volume, pitch, _now - _zero);
+        }
+
+        /// <summary>まだ鳴っていない予約を取り消した。</summary>
+        public static void SoundCancel(int voices)
+        {
+            if (On)
+            {
+                Add("cancel", _now, voices);
+            }
         }
 
         public static void Music(int host, int source, string clip, double at, double end, int from, float speed)

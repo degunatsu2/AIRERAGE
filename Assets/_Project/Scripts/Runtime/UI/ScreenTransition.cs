@@ -211,9 +211,13 @@ namespace Airerage.Runtime.UI
             LastKind = kind;
             _dir = direction >= 0 ? 1 : -1;
             _label = label;
-            // 風の音（2026-11-07。docs/18 4.19）: 進むときは空へ吸い込まれる風、戻るときは後ろへ遠ざかる風。スカイダイブはタイトルの
-            // 決定の音に風が入っているので鳴らさない。
-            if (kind != TransitionKind.SkyDive)
+            // 切り替えの音。どれも、絵が画面を覆う・真ん中を通る瞬間に音の山が来るように作ってある（ScreenCuts の時刻。docs/18 4.22）。スカイダイブは、
+            // タイトルの決定の音（UiTitleStart）がその役をするので鳴らさない。
+            if (kind == TransitionKind.SlantCascade)
+            {
+                UiSounds.Find().Play(_dir > 0 ? SoundId.UiCascade : SoundId.UiCascadeBack);
+            }
+            else if (kind != TransitionKind.SkyDive)
             {
                 UiSounds.Find().Play(_dir > 0 ? SoundId.UiWhoosh : SoundId.UiWhooshBack);
             }

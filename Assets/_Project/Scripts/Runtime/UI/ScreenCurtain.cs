@@ -95,8 +95,8 @@ namespace Airerage.Runtime.UI
             }
             CloseCount++;
             _root.SetActive(true);
-            // 帯が閉じるのに合わせて、進む風の音（2026-11-07。docs/18 4.19）。
-            UiSounds.Find().Play(SoundId.UiWhoosh);
+            // 扉が走ってきて、合わさる瞬間（0.32 秒）にぶつかり、札が噛む音（docs/18 4.22）。
+            UiSounds.Find().Play(SoundId.UiGateClose);
             _closeTime = 0f;
             _opening = false;
             Closed = false;
@@ -150,6 +150,10 @@ namespace Airerage.Runtime.UI
                 _settleWaited += delta;
                 _settledFrames = delta < SettledFrameSeconds ? _settledFrames + 1 : 0;
                 return;
+            }
+            if (_openTime <= 0f)
+            {
+                UiSounds.Find().Play(SoundId.UiGateOpen);
             }
             _openTime += step;
         }

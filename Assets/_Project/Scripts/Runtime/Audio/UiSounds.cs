@@ -5,20 +5,18 @@ using UnityEngine;
 namespace Airerage.Runtime.Audio
 {
     /// <summary>
-    /// メニューの効果音（ユーザーの要望、2026-10-16）: カーソルの移動（UiMove）、決定（UiConfirm）、一時停止を開く（UiPause）、
-    /// タイトルの決定（UiTitleStart）、キャラクターの決定（UiCharacterDecide）、画面を進む風（UiWhoosh）と戻る風（UiWhooshBack）。
-    /// 一時停止のほかは tools/audio で作った音声ファイル（カーソルはダイヤルを回したときのカチッという控えめな音、決定の 3 つはメニューの
-    /// 演出に合わせた音。2026-11-07。docs/18 4.18。風は画面の切り替え（ScreenTransition）と試合へ入る帯（ScreenCurtain）で鳴らす。4.19）。
-    /// いつも読み込んでおく App のシーンに 1 つ置く（決定した直後に画面のシーンを外しても、音が途切れないように）。検証用のシーンを
-    /// 直接再生したときは、Find が今のシーンに作る。音は ProceduralAudio が合成する（差し替えの音声ファイルがあればそれを使う）。
-    /// 音量はオプションの効果音の音量（GameSettings。docs/15 T6-9）を掛ける。
+    /// メニューの効果音（ユーザーの要望、2026-10-16。2026-12-25 に、新しい画面の動きに合わせて作り直した。docs/18 4.22）。音は、録音と計算で
+    /// 作った一覧（<see cref="SoundBank"/>）から選ぶ。一覧にない音は、差し替え → 合成（ProceduralAudio）の順。音の高さのある音は、鳴っている曲の
+    /// 調に合わせる。いつも読み込んでおく App のシーンに 1 つ置く（決定した直後に画面のシーンを外しても、音が途切れないように）。検証用の
+    /// シーンを直接再生したときは、Find が今のシーンに作る。音量はオプションの効果音の音量（GameSettings。docs/15 T6-9）を掛ける。
     /// </summary>
     public sealed class UiSounds : MonoBehaviour
     {
         private const int HistoryLimit = 32;
+        private const int Voices = 10;
 
         [Range(0f, 1f)] [SerializeField] private float _volume = 0.6f;
-        [Tooltip("差し替えの音（なければ合成した仮の音）")]
+        [Tooltip("差し替えの音（一覧 SoundBank にない音だけ。なければ合成した仮の音）")]
         [SerializeField] private AudioClip _moveOverride;
         [SerializeField] private AudioClip _confirmOverride;
         [SerializeField] private AudioClip _pauseOverride;
@@ -27,9 +25,9 @@ namespace Airerage.Runtime.Audio
         [SerializeField] private AudioClip _whooshOverride;
         [SerializeField] private AudioClip _whooshBackOverride;
 
-        private readonly Dictionary<SoundId, AudioClip> _clips = new Dictionary<SoundId, AudioClip>();
         private readonly List<SoundId> _history = new List<SoundId>();
-        private AudioSource _source;
+        private SoundPicker _picker;
+        private SoundVoices _voices;
         private float _scale = 1f;
 
         /// <summary>これまでに鳴らした音（古い順。最後の 32 個まで。テスト用）。</summary>
@@ -44,22 +42,15 @@ namespace Airerage.Runtime.Audio
 
         private void Awake()
         {
-            _source = gameObject.AddComponent<AudioSource>();
-            _source.playOnAwake = false;
-            _clips[SoundId.UiMove] = _moveOverride != null ? _moveOverride : ProceduralAudio.CreateClip(SoundId.UiMove);
-            _clips[SoundId.UiConfirm] = _confirmOverride != null ? _confirmOverride : ProceduralAudio.CreateClip(SoundId.UiConfirm);
-            _clips[SoundId.UiPause] = _pauseOverride != null ? _pauseOverride : ProceduralAudio.CreateClip(SoundId.UiPause);
-            _clips[SoundId.UiTitleStart] = _titleStartOverride != null ? _titleStartOverride : ProceduralAudio.CreateClip(SoundId.UiTitleStart);
-            _clips[SoundId.UiCharacterDecide] = _characterDecideOverride != null
-                ? _characterDecideOverride
-                : ProceduralAudio.CreateClip(SoundId.UiCharacterDecide);
-            _clips[SoundId.UiWhoosh] = _whooshOverride != null ? _whooshOverride : ProceduralAudio.CreateClip(SoundId.UiWhoosh);
-            _clips[SoundId.UiWhooshBack] = _whooshBackOverride != null ? _whooshBackOverride : ProceduralAudio.CreateClip(SoundId.UiWhooshBack);
-            // 待機所の定型文とエモート（docs/23 T10-21）。
-            _clips[SoundId.ChatBlip] = ProceduralAudio.CreateClip(SoundId.ChatBlip);
-            _clips[SoundId.EmotePop] = ProceduralAudio.CreateClip(SoundId.EmotePop);
-            // 実績・報酬の知らせ（docs/23 T10-27）。
-            _clips[SoundId.AchievementUnlock] = ProceduralAudio.CreateClip(SoundId.AchievementUnlock);
+            _picker = new SoundPicker(SoundBank.Load());
+            _picker.SetOther(SoundId.UiMove, _moveOverride);
+            _picker.SetOther(SoundId.UiConfirm, _confirmOverride);
+            _picker.SetOther(SoundId.UiPause, _pauseOverride);
+            _picker.SetOther(SoundId.UiTitleStart, _titleStartOverride);
+            _picker.SetOther(SoundId.UiCharacterDecide, _characterDecideOverride);
+            _picker.SetOther(SoundId.UiWhoosh, _whooshOverride);
+            _picker.SetOther(SoundId.UiWhooshBack, _whooshBackOverride);
+            _voices = new SoundVoices(gameObject, Voices);
             ApplySettings(GameSettings.Load());
         }
 
@@ -69,21 +60,36 @@ namespace Airerage.Runtime.Audio
             _scale = settings.Se01;
         }
 
-        /// <summary>鳴らす音（テスト用。メニューの効果音でなければ null）。</summary>
-        public AudioClip ClipOf(SoundId id) => _clips.TryGetValue(id, out AudioClip clip) ? clip : null;
+        /// <summary>鳴らす音（いくつかあれば 1 つ目。テスト用）。</summary>
+        public AudioClip ClipOf(SoundId id) => _picker.ClipOf(id);
+
+        /// <summary>効果音を鳴らす。</summary>
+        public void Play(SoundId id) => Play(id, 1f, 0f);
+
+        /// <summary>効果音を、大きさ volume（1 でそのまま）・高さ semitones（半音。五音音階の音の間を動かす）で鳴らす。</summary>
+        public void Play(SoundId id, float volume, float semitones = 0f)
+        {
+            AudioClip clip = _picker.Next(id, out float pitch);
+            _voices.Play(clip, _volume * _scale * volume, pitch * Mathf.Pow(2f, semitones / 12f));
+            Remember(id);
+        }
 
         /// <summary>
-        /// メニューの効果音を鳴らす（UiMove、UiConfirm、UiPause、UiTitleStart、UiCharacterDecide、UiWhoosh、UiWhooshBack、待機所の ChatBlip・
-        /// EmotePop のどれか）。
+        /// 効果音を、音の処理の時計（AudioSettings.dspTime）の時刻 dspTime ちょうどに鳴らす（曲の拍に重ねる音。タイトルの演出）。少し前もって
+        /// 呼ぶ。飛ばしたら <see cref="CancelScheduled"/>。
         /// </summary>
-        public void Play(SoundId id)
+        public void PlayAt(SoundId id, double dspTime, float volume = 1f, float semitones = 0f)
         {
-            if (!_clips.TryGetValue(id, out AudioClip clip))
-            {
-                Debug.LogError($"{name}: メニューの効果音ではない（{id}）", this);
-                return;
-            }
-            _source.PlayOneShot(clip, _volume * _scale);
+            AudioClip clip = _picker.Next(id, out float pitch);
+            _voices.PlayAt(clip, _volume * _scale * volume, pitch * Mathf.Pow(2f, semitones / 12f), dspTime);
+            Remember(id);
+        }
+
+        /// <summary>まだ鳴り始めていない予約（PlayAt）を取り消す。</summary>
+        public void CancelScheduled() => _voices.CancelScheduled();
+
+        private void Remember(SoundId id)
+        {
             _history.Add(id);
             if (_history.Count > HistoryLimit)
             {

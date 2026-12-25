@@ -28,13 +28,18 @@ UNITY = os.environ.get('UNITY_EDITOR', '/opt/unity/6000.3.27f2/Editor/Unity')
 CLOCK = 'global::Airerage.Runtime.FilmClock'
 SWAPS = ((re.compile(r'(?:UnityEngine\.)?\bTime\.unscaledTime\b'), CLOCK + '.Now'), (re.compile(r'(?:UnityEngine\.)?\bTime\.unscaledDeltaTime\b'), CLOCK + '.Delta'),
          (re.compile(r'(?:UnityEngine\.)?\bAudioSettings\.dspTime\b'), CLOCK + '.Dsp'))
-# (ファイル, 元の文, 差し替え)。元の文が見つからなければ止まる（本体の書き方が変わったら、ここを直す）。
+# (ファイル, 元の文, 差し替え)。差し替えの {0} は撮影用の時計、{1} は元の文。元の文が見つからなければ止まる（本体の書き方が変わったら、ここを直す）。
+# 動画では絵と音の遅れがないので、曲の時計の「耳に届くまでの遅れ」も 0 にする。
 HOOKS = (
-    ('Runtime/Audio/UiSounds.cs', '_source.PlayOneShot(clip, _volume * _scale);', '{0}.Sound("Ui_" + id, clip, _volume * _scale, 1f);'),
-    ('Runtime/Audio/GameAudio.cs', 'source.PlayOneShot(clip, _seVolume * _seScale * volume);', '{0}.Sound("Se_" + id, clip, _seVolume * _seScale * volume, pitch);'),
-    ('Runtime/Audio/LoopingMusic.cs', 'source.SetScheduledEndTime(part.End);', '{0}.Music(GetHashCode(), index, clip.name, part.Start, part.End, from, _speed);'),
-    ('Runtime/Audio/LoopingMusic.cs', 'float volume = _volume * (Cue != null ? Cue.Volume : 1f);', 'float volume = _volume * (Cue != null ? Cue.Volume : 1f); {0}.MusicVolume(GetHashCode(), volume);'),
-    ('Runtime/Audio/LoopingMusic.cs', '_queued = false;\n            Cue = null;', '_queued = false; {0}.MusicStop(GetHashCode());\n            Cue = null;'),
+    ('Runtime/Audio/SoundBank.cs', 'source.PlayOneShot(clip, volume);', '{1} {0}.Sound(clip.name, clip, volume, pitch, {0}.Now);'),
+    ('Runtime/Audio/SoundBank.cs', 'source.PlayScheduled(at);', '{1} {0}.Sound(clip.name, clip, volume, pitch, at);'),
+    ('Runtime/Audio/SoundBank.cs', 'double now = AudioSettings.dspTime;\n            for (int i = 0; i < _sources.Length; i++)\n            {\n                if (_sources[i].clip != null',
+     '{0}.SoundCancel(_sources.Length); {1}'),
+    ('Runtime/Audio/MusicClock.cs', 'double heard = playhead - _latency * speed;', 'double heard = playhead;'),
+    ('Runtime/Audio/MusicClock.cs', 'public double Latency => _latency;', 'public double Latency => _latency * 0.0;'),
+    ('Runtime/Audio/LoopingMusic.cs', 'source.SetScheduledEndTime(part.End);', '{1} {0}.Music(GetHashCode(), index, clip.name, part.Start, part.End, from, _speed);'),
+    ('Runtime/Audio/LoopingMusic.cs', 'float volume = _volume * (Cue != null ? Cue.Volume : 1f);', '{1} {0}.MusicVolume(GetHashCode(), volume);'),
+    ('Runtime/Audio/LoopingMusic.cs', '_queued = false;\n            Cue = null;', '{0}.MusicStop(GetHashCode()); {1}'),
 )
 
 
@@ -86,13 +91,13 @@ def prepare(clone):
                 path = os.path.join(root, name)
                 text = open(path, encoding='utf-8-sig').read()
                 new = text
-                for pattern, to in SWAPS:
-                    new = pattern.sub(to, new)
                 for where, old, put in HOOKS:
                     if path.replace(os.path.sep, '/').endswith(where):
                         if old not in new:
                             sys.exit(f'{where} の「{old}」が見つからない（film_ui.py の HOOKS を直す）')
-                        new = new.replace(old, old.split('\n')[0] + ' ' + put.format(CLOCK) if '\n' not in old and 'float volume' not in old else put.format(CLOCK))
+                        new = new.replace(old, put.replace('{0}', CLOCK).replace('{1}', old))
+                for pattern, to in SWAPS:
+                    new = pattern.sub(to, new)
                 if new != text:
                     changed[os.path.relpath(path, PROJECT)] = new
     count = copy_except(clone, changed)
@@ -165,7 +170,11 @@ def mix(clone, folder, take, out):
         if e > s:
             total[s:e] += samples[s - a:e - a] * (gain if np.isscalar(gain) else gain[s:e])
 
+    cancelled = [float(row[1]) for row in rows if row[0] == 'cancel']
     for row in rows:
+        # 予約した音のうち、鳴る前に取り消されたものは混ぜない。
+        if row[0] == 'sound' and any(float(row[5]) <= at < float(row[1]) for at in cancelled):
+            continue
         if row[0] == 'sound':
             raw = open(os.path.join(folder, 'sounds', row[2] + '.f32'), 'rb').read()
             clip, own = np.frombuffer(raw[4:], np.float32), int(np.frombuffer(raw[:4], np.int32)[0])

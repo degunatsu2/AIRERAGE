@@ -23,6 +23,28 @@ public static class Scenes
                 return Cascade();
             case "gust":
                 return Gust();
+            case "round":
+                return Round();
+            case "intro":
+                return (b, w, t) =>
+                {
+                    FakeStage(b, w);
+                    IntroAct.Paint(b, w, t, 0.4f, "SKYLINE NIGHT", new Color(1f, 0.35f, 0.75f), 1f);
+                };
+            case "super":
+                return Super();
+            case "combo":
+                return Combo();
+            case "ko":
+                return Knockout();
+            case "finish":
+                return Decision((act, b, w, t) => act.PaintFinish(b, w, t, 2f, "FINISH!", new Color(1f, 0.85f, 0.3f), false));
+            case "wins":
+                return Decision((act, b, w, t) => act.PaintFinish(b, w, t, 2f, "PLAYER 1 WINS!", new Color(1f, 0.45f, 0.3f), false));
+            case "clear":
+                return Decision((act, b, w, t) => act.PaintFinish(b, w, t, 2f, "CLEAR!", new Color(1f, 0.85f, 0.3f), true));
+            case "overtime":
+                return Decision((act, b, w, t) => act.PaintOvertime(b, w, t, 2f, new Color(1f, 0.6f, 0.15f), t * 2.1));
             default:
                 throw new ArgumentException($"場面がない: {name}");
         }
@@ -61,6 +83,93 @@ public static class Scenes
             Rect bounds = TitleLogoShape.Bounds;
             return new TitleOpening.Placement(new Vector2(0f, 108f), Mathf.Min(1180f / bounds.width, 200f / bounds.height));
         }
+    }
+
+    // ---- 試合の中（後ろは、足場だけの仮の絵） ----
+
+    private static void FakeStage(ShapeBrush b, float width)
+    {
+        b.Quad(new Vector2(-width, -540f), new Vector2(width, -540f), new Vector2(width, 540f), new Vector2(-width, 540f), new Color(0.62f, 0.74f, 0.86f), new Color(0.62f, 0.74f, 0.86f), new Color(0.33f, 0.52f, 0.78f), new Color(0.33f, 0.52f, 0.78f));
+        foreach (Rect box in new[] { new Rect(0f, -330f, 900f, 90f), new Rect(-620f, -120f, 330f, 40f), new Rect(600f, -60f, 330f, 40f), new Rect(0f, 120f, 260f, 34f), new Rect(-420f, 260f, 200f, 30f) })
+        {
+            b.Rect(box.x, box.y, box.width, box.height, new Color(0.24f, 0.3f, 0.4f));
+            b.Rect(box.x, box.y + box.height * 0.5f, box.width, 8f, new Color(0.95f, 0.98f, 1f));
+        }
+        b.Rect(-150f, -245f, 44f, 80f, new Color(1f, 0.45f, 0.3f));
+        b.Rect(180f, -245f, 44f, 80f, new Color(0.3f, 0.75f, 1f));
+    }
+
+    // 始まりの合図（時刻 0 が ROLL!。1 拍 0.4615 秒 = 130 BPM。4 拍前と 2 拍前）。
+    private static Action<ShapeBrush, float, float> Round()
+    {
+        var act = new RoundCallAct { Accent = new Color(0.2f, 0.78f, 1f) };
+        return (brush, width, t) =>
+        {
+            FakeStage(brush, width);
+            act.Paint(brush, width, -t, 1.846f, 0.923f);
+        };
+    }
+
+    // 左上の人が 0 秒、右下の人が 1 秒に出す。
+    private static Action<ShapeBrush, float, float> Super()
+    {
+        var act = new SuperAct();
+        return (brush, width, t) =>
+        {
+            FakeStage(brush, width);
+            act.Paint(brush, width, new Vector2(-420f, 160f), t, "TAILWIND", new Color(0.15f, 0.85f, 0.8f), 0.72f, 3);
+            act.Paint(brush, width, new Vector2(380f, -190f), t - 1f, "COSMIC RAY", new Color(0.62f, 0.5f, 1f), 0.72f, 5);
+        };
+    }
+
+    // 0.3 秒ごとに 1 つ増え、12 で終わる。
+    private static Action<ShapeBrush, float, float> Combo()
+    {
+        var act = new ComboAct();
+        return (brush, width, t) =>
+        {
+            FakeStage(brush, width);
+            const float Step = 0.3f;
+            int count = Mathf.Min(12, 2 + Mathf.FloorToInt(t / Step));
+            float at = (count - 2) * Step;
+            float ended = 10f * Step + 0.4f;
+            act.Paint(brush, new ComboAct.Look
+            {
+                Left = -width * 0.5f,
+                Y = 340f,
+                Count = count,
+                Coins = Mathf.Lerp((count - 1) * 7f, count * 7f, UiEase.Expo((t - at) / 0.2f)),
+                Hitstun = t < ended ? Mathf.Clamp01(1f - (t - at) / 0.45f) : 0f,
+                Age = t - at,
+                Born = t,
+                Ended = t - ended,
+                Linger = 1.2f,
+                Alpha = 1f,
+            });
+        };
+    }
+
+    // 右の端・左上の角・下の端で、1 秒ごとに。
+    private static Action<ShapeBrush, float, float> Knockout()
+    {
+        var act = new KnockoutAct();
+        return (brush, width, t) =>
+        {
+            FakeStage(brush, width);
+            act.Paint(brush, width, new Vector2(width * 0.5f, 120f), new Vector2(-1f, -0.1f), t, 3, new Color(1f, 0.45f, 0.3f), true);
+            act.Paint(brush, width, new Vector2(-width * 0.5f, 380f), new Vector2(1f, -0.5f), t - 1f, 8, new Color(0.3f, 0.75f, 1f), true);
+            act.Paint(brush, width, new Vector2(-250f, -540f), new Vector2(0.1f, 1f), t - 2f, 12, new Color(0.5f, 0.9f, 0.35f), false);
+        };
+    }
+
+    private static Action<ShapeBrush, float, float> Decision(Action<DecisionAct, ShapeBrush, float, float> paint)
+    {
+        var act = new DecisionAct();
+        return (brush, width, t) =>
+        {
+            FakeStage(brush, width);
+            paint(act, brush, width, t);
+        };
     }
 
     // ---- 画面の切り替え（前後の画面は、置き場所だけの仮の絵） ----

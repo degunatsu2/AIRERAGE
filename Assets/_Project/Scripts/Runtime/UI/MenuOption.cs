@@ -494,10 +494,10 @@ namespace Airerage.Runtime.UI
             _burst.Play();
         }
 
-        /// <summary>失敗演出: 戻る音を鳴らし、札を左右に短く振動させる（光らせない）。</summary>
+        /// <summary>失敗演出: 噛み合わない低い音を鳴らし、札を左右に短く振動させる（光らせない）。</summary>
         public void PlayRefused()
         {
-            Sounds.Play(SoundId.UiWhooshBack);
+            Sounds.Play(SoundId.UiRefused);
             _refuseAt = Time.unscaledTime;
         }
 

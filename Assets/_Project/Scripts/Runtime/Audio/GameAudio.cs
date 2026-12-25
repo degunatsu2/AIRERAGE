@@ -7,21 +7,31 @@ using UnityEngine;
 namespace Airerage.Runtime.Audio
 {
     /// <summary>
-    /// BGM と効果音を鳴らす（仮の音。ユーザーの要望、2026-10-13）。音は ProceduralAudio がその場で合成する。
-    /// 本番の音ができたら、_bgmOverride と _overrides に音声ファイルを設定すれば置き換わる（合成はしない）。
+    /// 試合の BGM と効果音を鳴らす。効果音は、録音と計算で作った一覧（SoundBank。2026-12-25。docs/18 4.22）から選び、一覧にない音は
+    /// _overrides の差し替え → ProceduralAudio の合成（仮の音。2026-10-13）の順。音の高さのある音は、鳴っている曲の調に合わせる。
     /// ステージに曲（StageDefinition.Music。docs/18 6 章）があれば、BGM はその曲（前奏を 1 回鳴らしてからループ。LoopingMusic）。
     /// 100 枚のコインの予告（残り 1 分）からは、その曲を 1.2 倍の速さで鳴らす（音の高さも上がる。ユーザーの決定、2026-10-28。docs/18 4.12）。
     /// ステージは GameFlow の行き先から知る（App のシーンから始めたときだけ。検証用のシーンでは仮の BGM）。ステージの曲のファイルを
     /// 読み込めていない（Git LFS のファイルを取り込んでいない）ときは、エラーを出して仮の BGM を鳴らす（黙って無音にしない）。
-    /// 効果音は少数の AudioSource を順番に使い、重なっても切れないようにする。
+    /// 試合の始まり（ROLL!）には曲の小節の頭を合わせる（StartMusicFor。2026-12-25）: MatchHud がゲートの開くまで曲を待たせ（HoldMusic）、始まりまでの
+    /// 秒を渡す。
+    /// 効果音は空いている音源から使い（SoundVoices）、重なっても切れないようにする。
     /// 音量はオプション（GameSettings の BGM と効果音。docs/15 T6-9）を掛ける。
     /// </summary>
     public sealed class GameAudio : MonoBehaviour
     {
-        private const int SePoolSize = 8;
+        private const int SePoolSize = 20;
         // ステージの曲を鳴らし始めるまでの余裕（秒）。試合のシーンを読み込んだ直後のフレームは長いことがあり、短いと前奏が遅れて
         // 始まって最初のつなぎ目が飛ぶ（クラウドの Unity で 1 度、約 7ms 遅れた。docs/18 4.12）。
         private const double StageMusicStartDelay = 0.5;
+
+        // 始まりの合図に合わせるのを待つ間、曲を予約しておく先と、待つ長さの上限（秒。過ぎたら、合わせずに頭から鳴らす）。
+        private const double HoldSeconds = 60.0;
+        private const float HoldLimitSeconds = 8f;
+
+        // 再戦で鳴らし直す前に小さくする長さと、曲の途中から鳴らすときに大きくする長さ（秒）。
+        private const float FadeOutSeconds = 0.18f;
+        private const float FadeInSeconds = 0.12f;
 
         [Serializable]
         public sealed class ClipOverride
@@ -34,7 +44,7 @@ namespace Airerage.Runtime.Audio
         [SerializeField] private AudioClip _bgmOverride;
         [Tooltip("緊張感のある BGM（100 枚のコインの予告から。なければ合成する）")]
         [SerializeField] private AudioClip _tenseBgmOverride;
-        [Tooltip("効果音の差し替え（設定がない効果音は合成する）")]
+        [Tooltip("効果音の差し替え（一覧 SoundBank にない音だけ。設定がない効果音は合成する）")]
         [SerializeField] private ClipOverride[] _overrides = new ClipOverride[0];
         [Range(0f, 1f)] [SerializeField] private float _bgmVolume = 0.3f;
         [Tooltip("ステージの曲の音量（メニューの曲と同じ。曲ごとの音量 MusicCue.Volume を掛ける）")]
@@ -44,18 +54,25 @@ namespace Airerage.Runtime.Audio
         [Range(0f, 1f)] [SerializeField] private float _seVolume = 0.7f;
         [SerializeField] private bool _playBgmOnStart = true;
 
-        private readonly Dictionary<SoundId, AudioClip> _clips = new Dictionary<SoundId, AudioClip>();
         private readonly List<SoundId> _history = new List<SoundId>();
         private AudioSource _bgm;
         private MusicCue _stageCue;
         private LoopingMusic _stageMusic;
         private AudioClip _normalClip;
         private AudioClip _tenseClip;
-        private AudioSource[] _se;
-        private int _nextSe;
+        private SoundPicker _picker;
+        private SoundVoices _se;
         private System.Random _pitchRandom = new System.Random(1);
         private float _bgmScale = 1f;
         private float _seScale = 1f;
+        private float _musicFade = 1f;
+        private double _bgmStartAt;
+        // 途中から鳴らす曲を、大きくし始める時刻（dspTime）。
+        private double _fadeInAt;
+        private bool _held;
+        private float _holdUntil;
+        // 小さくし終えたら鳴らし直す予定の、始まりの時刻（unscaledTime。なければ負）。
+        private double _restartGoAt = -1.0;
 
         /// <summary>BGM の音源（仮の BGM。テスト用）。</summary>
         public AudioSource BgmSource => _bgm;
@@ -84,7 +101,8 @@ namespace Airerage.Runtime.Audio
             {
                 return false;
             }
-            seconds = _bgm.time;
+            double wait = _bgmStartAt - AudioSettings.dspTime;
+            seconds = wait > 0.0 ? _bgm.time - wait : _bgm.time;
             grid = BgmTense ? TenseGrid : NormalGrid;
             return true;
         }
@@ -105,7 +123,7 @@ namespace Airerage.Runtime.Audio
                 {
                     if (value && !StageMusicPlaying)
                     {
-                        _stageMusic.Play(_stageCue, StageMusicStartDelay);
+                        _stageMusic.Play(_stageCue, _held ? HoldSeconds : StageMusicStartDelay);
                     }
                     else if (!value)
                     {
@@ -120,7 +138,7 @@ namespace Airerage.Runtime.Audio
                 }
                 if (value && !_bgm.isPlaying)
                 {
-                    _bgm.Play();
+                    PlayTemporaryBgm(0.0, _held ? HoldSeconds : 0.0);
                 }
                 else if (!value && _bgm.isPlaying)
                 {
@@ -155,25 +173,146 @@ namespace Airerage.Runtime.Audio
             _bgm.clip = tense ? _tenseClip : _normalClip;
             if (BgmEnabled)
             {
+                PlayTemporaryBgm(0.0, _held ? HoldSeconds : 0.0);
+            }
+        }
+
+        /// <summary>曲を鳴らすのを、始まりの合図に合わせるまで待っているか。</summary>
+        public bool MusicHeld => _held;
+
+        /// <summary>
+        /// 曲を鳴らすのを待つ（試合の始まりの合図に合わせるため）。StartMusicFor か ReleaseMusic まで鳴らさない（待つのは長くて HoldLimitSeconds 秒）。
+        /// Start より前（Awake）に呼ぶ。
+        /// </summary>
+        public void HoldMusic()
+        {
+            _held = true;
+            _holdUntil = Time.unscaledTime + HoldLimitSeconds;
+        }
+
+        /// <summary>待つのをやめて、すぐに頭から鳴らす（始まりの合図のない場面）。</summary>
+        public void ReleaseMusic()
+        {
+            if (!_held)
+            {
+                return;
+            }
+            _held = false;
+            if (BgmEnabled)
+            {
+                Begin(new MusicStart());
+            }
+        }
+
+        /// <summary>
+        /// seconds 秒後の試合の始まり（ROLL!）に小節の頭が来るように、曲を頭から鳴らす（MusicStart）。待っていたのでなければ（再戦）、鳴っている曲を
+        /// 短く小さくしてから鳴らし直す。曲の拍のデータがなければ、合わせずに頭から。
+        /// </summary>
+        public void StartMusicFor(float seconds)
+        {
+            bool held = _held;
+            _held = false;
+            if (!BgmEnabled)
+            {
+                return;
+            }
+            if (held)
+            {
+                Align(seconds);
+                return;
+            }
+            _restartGoAt = Time.unscaledTime + (double)seconds;
+        }
+
+        // 音が耳に届くまでの遅れの分だけ早く、曲の拍を始まりに合わせる。
+        private void Align(double seconds)
+        {
+            BeatGrid grid = _stageMusic != null ? _stageCue.Grid : _bgmOverride != null ? null : BgmTense ? TenseGrid : NormalGrid;
+            Begin(MusicStart.For(grid, seconds - MusicClock.Find().Latency));
+        }
+
+        private void Begin(MusicStart start)
+        {
+            _restartGoAt = -1.0;
+            _musicFade = start.From > 0.05 ? 0f : 1f;
+            ApplyMusicVolume();
+            double delay = start.Delay > 0.0 ? start.Delay : StageMusicStartDelay;
+            _fadeInAt = AudioSettings.dspTime + delay;
+            if (_stageMusic != null)
+            {
+                _stageMusic.PlayFrom(_stageCue, (int)Math.Round(start.From * _stageCue.Clip.frequency), delay);
+                return;
+            }
+            PlayTemporaryBgm(start.From, delay);
+        }
+
+        private void PlayTemporaryBgm(double from, double delay)
+        {
+            _bgm.Stop();
+            _bgm.time = (float)from;
+            _bgmStartAt = AudioSettings.dspTime + delay;
+            if (delay > 0.0)
+            {
+                _bgm.PlayScheduled(_bgmStartAt);
+            }
+            else
+            {
                 _bgm.Play();
+            }
+        }
+
+        // 曲の出し入れ（再戦の前に小さくする・途中から鳴らすときに大きくする）と、待ちすぎたときの鳴らし始め。
+        private void UpdateMusicStart()
+        {
+            if (_held && Time.unscaledTime > _holdUntil)
+            {
+                ReleaseMusic();
+            }
+            if (_restartGoAt >= 0.0)
+            {
+                _musicFade -= Time.unscaledDeltaTime / FadeOutSeconds;
+                if (_musicFade <= 0f)
+                {
+                    Align(_restartGoAt - Time.unscaledTime);
+                }
+                ApplyMusicVolume();
+                return;
+            }
+            // 途中から鳴らすときは、鳴り始めてから大きくする。
+            if (_musicFade < 1f && AudioSettings.dspTime >= _fadeInAt)
+            {
+                _musicFade = Mathf.Min(1f, _musicFade + Time.unscaledDeltaTime / FadeInSeconds);
+                ApplyMusicVolume();
+            }
+        }
+
+        private void ApplyMusicVolume()
+        {
+            float fade = Mathf.Clamp01(_musicFade);
+            if (_bgm != null)
+            {
+                _bgm.volume = _bgmVolume * _bgmScale * fade;
+            }
+            if (_stageMusic != null)
+            {
+                _stageMusic.Volume = _stageMusicVolume * _bgmScale * fade;
             }
         }
 
         private void Awake()
         {
+            _picker = new SoundPicker(SoundBank.Load());
             foreach (ClipOverride entry in _overrides)
             {
                 if (entry != null && entry.Clip != null)
                 {
-                    _clips[entry.Id] = entry.Clip;
+                    _picker.SetOther(entry.Id, entry.Clip);
                 }
             }
+            // 一覧にない音は、ここで合成しておく（試合の途中で合成すると、そのコマが重くなる）。
             foreach (SoundId id in (SoundId[])Enum.GetValues(typeof(SoundId)))
             {
-                if (!_clips.ContainsKey(id))
-                {
-                    _clips[id] = ProceduralAudio.CreateClip(id);
-                }
+                _picker.ClipOf(id);
             }
 
             _bgm = gameObject.AddComponent<AudioSource>();
@@ -195,12 +334,7 @@ namespace Airerage.Runtime.Audio
             }
             ApplySettings(GameSettings.Load());
 
-            _se = new AudioSource[SePoolSize];
-            for (int i = 0; i < _se.Length; i++)
-            {
-                _se[i] = gameObject.AddComponent<AudioSource>();
-                _se[i].playOnAwake = false;
-            }
+            _se = new SoundVoices(gameObject, SePoolSize);
         }
 
         private void Start()
@@ -211,6 +345,7 @@ namespace Airerage.Runtime.Audio
         private void Update()
         {
             _stageMusic?.Update();
+            UpdateMusicStart();
         }
 
         /// <summary>オプションの BGM と効果音の音量を当てる（docs/15 T6-9。全体の音量は AudioListener）。</summary>
@@ -218,14 +353,7 @@ namespace Airerage.Runtime.Audio
         {
             _bgmScale = settings.Bgm01;
             _seScale = settings.Se01;
-            if (_bgm != null)
-            {
-                _bgm.volume = _bgmVolume * _bgmScale;
-            }
-            if (_stageMusic != null)
-            {
-                _stageMusic.Volume = _stageMusicVolume * _bgmScale;
-            }
+            ApplyMusicVolume();
         }
 
         /// <summary>今の BGM の音量（オプションを掛けたもの。ステージの曲なら曲ごとの音量も掛けたもの。テスト用）。</summary>
@@ -237,11 +365,8 @@ namespace Airerage.Runtime.Audio
         /// <summary>効果音の音量（効果音の音源の音量 × オプション）。自分で音源を持って鳴らし続ける音（速さの風。V-9）が掛ける。</summary>
         public float EffectsVolume => _seVolume * _seScale;
 
-        /// <summary>効果音 id の音（差し替えがあればそれ。なければ合成した音。Awake の前なら null）。</summary>
-        public AudioClip ClipOf(SoundId id)
-        {
-            return _clips.TryGetValue(id, out AudioClip clip) ? clip : null;
-        }
+        /// <summary>効果音 id の音（録りがいくつかあれば 1 つ目。Awake の前なら null）。</summary>
+        public AudioClip ClipOf(SoundId id) => _picker?.ClipOf(id);
 
         /// <summary>効果音を鳴らす。pitchJitter は音の高さの揺らぎ（0.05 なら ±5%。同じ音の連続を単調にしない）。</summary>
         public void Play(SoundId id, float volume = 1f, float pitchJitter = 0f)
@@ -258,15 +383,32 @@ namespace Airerage.Runtime.Audio
         /// <summary>効果音を、音の高さ pitch（1 で元の高さ。2 で 1 オクターブ上）で鳴らす（コインの連鎖の音階など）。</summary>
         public void PlayPitched(SoundId id, float volume, float pitch)
         {
-            if (_se == null || EffectsMuted || !_clips.TryGetValue(id, out AudioClip clip))
+            if (_se == null || EffectsMuted)
             {
                 return;
             }
-            AudioSource source = _se[_nextSe];
-            _nextSe = (_nextSe + 1) % _se.Length;
-            source.pitch = pitch;
-            source.PlayOneShot(clip, _seVolume * _seScale * volume);
+            AudioClip clip = _picker.Next(id, out float tuned);
+            _se.Play(clip, _seVolume * _seScale * volume, pitch * tuned);
+            Remember(id);
+        }
 
+        /// <summary>
+        /// 効果音を、今から seconds 秒後に聞こえるように鳴らす（これから止まる絵に合わせる音。音が耳に届くまでの遅れの分だけ早く鳴らす。間に合わなければ
+        /// すぐに鳴らす）。
+        /// </summary>
+        public void PlayIn(SoundId id, float seconds, float volume = 1f)
+        {
+            if (_se == null || EffectsMuted)
+            {
+                return;
+            }
+            AudioClip clip = _picker.Next(id, out float tuned);
+            _se.PlayAt(clip, _seVolume * _seScale * volume, tuned, AudioSettings.dspTime + seconds - MusicClock.Find().Latency);
+            Remember(id);
+        }
+
+        private void Remember(SoundId id)
+        {
             _history.Add(id);
             if (_history.Count > 64)
             {

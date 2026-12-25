@@ -2,8 +2,11 @@ using System.Collections.Generic;
 using Airerage.Core.Combat;
 using Airerage.Core.Economy;
 using Airerage.Core.Simulation;
+using Airerage.Runtime.Audio;
+using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -14,6 +17,8 @@ namespace Airerage.Runtime.Presentation
     /// - 大きな数字でコンボの数と、コンボが終わったときにもらえるダメージ報酬（docs/12 T4-5。コンボのダメージの 30%）を出し、
     ///   その下に、相手ののけぞりが終わるまでの残りをゲージで示す（格闘ゲームでよくある表示）。
     /// - コンボが切れたら（相手ののけぞりが終わったら）、最後の数を少しの間残して消す。
+    /// 見た目は、画面の左から突き出す斜めの刃（ComboAct。2026-12-25 に作り直した。docs/15 6.80）。当てるたびに、曲の調の音階を 1 つずつ上がる
+    /// 小さな音を鳴らす（docs/18 4.22）。相手の名前だけは、日本語も出るので字体で描く。
     /// オフライン（SimulationRunner。相手はダミー）とオンライン（OnlineRunner。相手はほかのプレイヤー）のどちらでも使う
     /// （ISimulationFeed。T3-8）。状態を読むだけで、書き換えない。
     /// ローカル対戦（docs/15 T6-5）では、だれのコンボでも出す（_everyone。名前は「当てた人 > 相手」）。
@@ -26,16 +31,24 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private MonoBehaviour _source;
         [Tooltip("コンボが切れた後に表示を残す時間（秒）")]
         [SerializeField] private float _lingerSeconds = 1.2f;
-        [SerializeField] private Color _countColor = new Color(1f, 0.85f, 0.25f);
-        [SerializeField] private Color _coinColor = new Color(1f, 0.95f, 0.55f);
-        [SerializeField] private Color _gaugeColor = new Color(1f, 0.45f, 0.3f);
         [Tooltip("この PC で操作しているキャラクターだけでなく、だれのコンボでも出す（ローカル対戦）")]
         [SerializeField] private bool _everyone;
 
         private readonly List<Entry> _entries = new List<Entry>();
+        // いちばん上の刃の真ん中の高さと、縦の間（画面の左上から。高さ 1080 の座標。ミニマップの下から並べる）。
+        private const float Top = 296f;
+        private const float Spacing = 176f;
+        // コインの数え上げの長さ（秒）。
+        private const float CoinSeconds = 0.22f;
+        // 曲の調の、音階の高さ（半音。ド・レ・ミ・ソ・ラ）。
+        private static readonly int[] Scale = { 0, 2, 4, 7, 9 };
+
         private ISimulationFeed _feed;
-        private GUIStyle _big;
-        private GUIStyle _small;
+        private ActLayer _layer;
+        private System.Action<ShapeBrush, float> _paint;
+        private readonly ComboAct _act = new ComboAct();
+        private GameAudio _audio;
+        private GUIStyle _name;
 
         /// <summary>今表示しているコンボ（テスト用。新しい順）。</summary>
         public IReadOnlyList<Entry> Entries => _entries;
@@ -50,8 +63,15 @@ namespace Airerage.Runtime.Presentation
             public float HitstunLeft;
             public float EndedAt = -1f;
 
-            /// <summary>数が最後に増えた時刻（文字を白く光らせる。TextFlash）。</summary>
+            /// <summary>出た時刻と、数が最後に増えた時刻。</summary>
+            public float BornAt;
             public float CountAt = -10f;
+
+            /// <summary>数え上げの前のコインの枚数。</summary>
+            public float CoinsFrom;
+
+            /// <summary>キャラクターと重なったときの不透明さ（HudOcclusion）。</summary>
+            public float Fade = 1f;
 
             public bool Active => EndedAt < 0f;
         }
@@ -63,7 +83,17 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）が設定されていません", this);
                 enabled = false;
+                return;
             }
+            _layer = ActLayer.Create(this, "ComboActs", -1);
+            _paint = Paint;
+        }
+
+        /// <summary>コンボの count 回目の音の高さ（2 回目が元の高さ。5 音の音階を上がり、2 オクターブで止まる）。</summary>
+        public static float Pitch(int count)
+        {
+            int step = Mathf.Clamp(count - 2, 0, Scale.Length * 2);
+            return Mathf.Pow(2f, (Scale[step % Scale.Length] + 12 * (step / Scale.Length)) / 12f);
         }
 
         private void Update()
@@ -88,12 +118,14 @@ namespace Airerage.Runtime.Presentation
                     {
                         _entries.Remove(entry);
                         string label = _everyone ? $"{_feed.LabelOf(c.LastAttacker)} > {_feed.LabelOf(i)}" : _feed.LabelOf(i);
-                        entry = new Entry { Target = i, Label = label };
+                        entry = new Entry { Target = i, Label = label, BornAt = Time.time };
                         _entries.Insert(0, entry);
                     }
                     if (c.ComboCount != entry.Count)
                     {
+                        entry.CoinsFrom = ShownCoins(entry);
                         entry.CountAt = Time.time;
+                        PlayStep(c.ComboCount);
                     }
                     entry.Count = c.ComboCount;
                     entry.Coins = CombatRewardRules.DamageRewardAmount(_feed.Rules, c.ComboDamage);
@@ -119,6 +151,55 @@ namespace Airerage.Runtime.Presentation
             {
                 _entries.RemoveAt(_entries.Count - 1);
             }
+            if (_entries.Count > 0 && HudFade.Revealed)
+            {
+                _layer.Draw(_paint);
+            }
+        }
+
+        private static float ShownCoins(Entry entry) => Mathf.Lerp(entry.CoinsFrom, entry.Coins, UiEase.Expo((Time.time - entry.CountAt) / CoinSeconds));
+
+        private void PlayStep(int count)
+        {
+            if (_audio == null)
+            {
+                _audio = FindFirstObjectByType<GameAudio>();
+            }
+            if (_audio != null)
+            {
+                _audio.PlayPitched(SoundId.ComboStep, 1f, Pitch(count));
+            }
+        }
+
+        private ComboAct.Look LookOf(Entry entry, int index)
+        {
+            return new ComboAct.Look
+            {
+                Left = 0f,
+                Y = -(Top + index * Spacing),
+                Count = entry.Count,
+                Coins = ShownCoins(entry),
+                Hitstun = entry.HitstunLeft,
+                Age = Time.time - entry.CountAt,
+                Born = Time.time - entry.BornAt,
+                Ended = entry.Active ? -1f : Time.time - entry.EndedAt,
+                Linger = _lingerSeconds,
+                Alpha = entry.Fade * HudFade.Reveal,
+                Quiet = AccessibilitySettings.Current.Flash01 <= 0.5f,
+            };
+        }
+
+        // 刃を描く。オプションの HUD SIZE で、左上の角を軸に大きくする（HudScale。docs/23 6.4）。
+        private void Paint(ShapeBrush b, float width)
+        {
+            b.Save();
+            b.Move(-width * 0.5f, ShapeGraphic.Height * 0.5f);
+            b.Scale(HudScale.Factor);
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                _act.Paint(b, LookOf(_entries[i], i));
+            }
+            b.Restore();
         }
 
         private static void End(Entry entry)
@@ -139,68 +220,35 @@ namespace Airerage.Runtime.Presentation
             return null;
         }
 
+        // 相手の名前（刃の下に付く小さな札）と、キャラクターと重なったかの確かめ。
         private void OnGUI()
         {
             if (_entries.Count == 0)
             {
                 return;
             }
-            if (_big == null)
+            float unit = Screen.height / ShapeGraphic.Height * HudScale.Factor;
+            if (_name == null)
             {
-                _big = TextFlash.Style(56, FontStyle.Bold, TextAnchor.MiddleLeft);
-                _small = TextFlash.Style(22, FontStyle.Bold, TextAnchor.MiddleLeft);
+                _name = TextFlash.Style(20, FontStyle.Bold, TextAnchor.MiddleCenter);
             }
-            Color previous = GUI.color;
-            // オプションの HUD SIZE で、左上の角を軸に大きくする（HudScale。docs/23 6.4）。
-            Matrix4x4 matrix = HudScale.Begin(Vector2.zero);
-            float y = 140f;
-            int part = 0;
-            foreach (Entry entry in _entries)
+            _name.fontSize = Mathf.RoundToInt(20f * unit);
+            for (int i = 0; i < _entries.Count; i++)
             {
-                float alpha = entry.Active ? 1f : Mathf.Clamp01(1f - (Time.time - entry.EndedAt) / _lingerSeconds);
+                Entry entry = _entries[i];
+                ComboAct.Look look = LookOf(entry, i);
+                float middle = -look.Y * unit;
                 // キャラクターと重なったら透かす（HudOcclusion）。
-                HudFade.Begin(_occlusion.AlphaFor(this, part++, HudScale.ToScreen(new Rect(20f, y, 300f, 126f))));
-                DrawEntry(entry, 20f, y, alpha);
+                entry.Fade = _occlusion.AlphaFor(this, i, new Rect(0f, middle - ComboAct.Height * 0.5f * unit, (ComboAct.Length + 60f) * unit, (ComboAct.Height + 34f) * unit));
+                float show = UiEase.Expo(UiEase.Span(look.Born, 0.08f, 0.24f)) * (1f - ComboAct.Leaving(look));
+                HudFade.Begin(entry.Fade);
+                SlantLabel.Draw(new Vector2(22f * unit, middle + (ComboAct.Height * 0.5f + 22f) * unit), 0f, 30f * unit, _everyone ? entry.Label : "vs " + entry.Label, _name,
+                    ComboAct.Tier(entry.Count), show);
                 HudFade.End();
-                y += 140f;
             }
-            GUI.matrix = matrix;
-            GUI.color = previous;
-        }
-
-        private void DrawEntry(Entry entry, float x, float y, float alpha)
-        {
-            // 数が増えた瞬間は白く光り、すぐに本来の色へ（TextFlash）。
-            float age = Time.time - entry.CountAt;
-            Shadowed(new Rect(x, y, 130f, 64f), entry.Count.ToString(), _big, TextFlash.Apply(_countColor, age), alpha);
-            Shadowed(new Rect(x + 128f, y + 8f, 160f, 30f), "COMBO", _small, Color.white, alpha);
-            Shadowed(new Rect(x + 128f, y + 34f, 200f, 26f), $"vs {entry.Label}", _small, new Color(0.8f, 0.8f, 0.85f), alpha * 0.8f);
-            // コイン（今は威力の合計【仮】）。大きめの数字で。
-            Shadowed(new Rect(x, y + 58f, 300f, 50f), $"+{entry.Coins} COIN", _big, TextFlash.Apply(_coinColor, age), alpha, 0.7f);
-
-            // のけぞりの残り。
-            var back = new Rect(x, y + 112f, 240f, 12f);
-            GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.6f * alpha));
-            GUI.DrawTexture(back, Texture2D.whiteTexture);
-            Color fill = _gaugeColor;
-            fill.a = alpha;
-            GUI.color = HudFade.Apply(fill);
-            GUI.DrawTexture(new Rect(back.x + 2f, back.y + 2f, (back.width - 4f) * entry.HitstunLeft, back.height - 4f), Texture2D.whiteTexture);
         }
 
         // キャラクターと重なった表示を透かす（HudOcclusion）。
         private readonly HudOcclusion.Link _occlusion = new HudOcclusion.Link();
-
-        private static void Shadowed(Rect rect, string text, GUIStyle style, Color color, float alpha, float scale = 1f)
-        {
-            int size = style.fontSize;
-            style.fontSize = Mathf.RoundToInt(size * scale);
-            GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.8f * alpha));
-            GameFonts.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
-            color.a *= alpha;
-            GUI.color = HudFade.Apply(color);
-            GameFonts.Label(rect, text, style);
-            style.fontSize = size;
-        }
     }
 }

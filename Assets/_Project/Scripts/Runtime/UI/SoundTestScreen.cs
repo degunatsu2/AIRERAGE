@@ -75,6 +75,7 @@ namespace Airerage.Runtime.UI
         private readonly List<MenuOption> _rows = new List<MenuOption>();
         private readonly List<Track> _tracks = new List<Track>();
         private readonly Dictionary<SoundId, AudioClip> _clips = new Dictionary<SoundId, AudioClip>();
+        private SoundPicker _picker;
         private readonly List<AudioClip> _created = new List<AudioClip>();
         private readonly System.Random _shuffle = new System.Random(Environment.TickCount);
         private MusicPlayer _music;
@@ -476,35 +477,33 @@ namespace Airerage.Runtime.UI
         // 効果音を鳴らす（鳴っている効果音は止めてから。もう一度決定したら同じ音を頭から）。
         private void PlaySound(SoundId id)
         {
-            AudioClip clip = ClipOf(id);
+            AudioClip clip = NextClip(id, out float pitch);
             if (clip == null)
             {
                 return;
             }
             _se.Stop();
             _se.clip = clip;
+            _se.pitch = pitch;
             _se.volume = SoundVolume * _seScale;
             _se.Play();
             _lastSound = id;
         }
 
-        private AudioClip ClipOf(SoundId id)
+        // 鳴らす音。録りがいくつかある音は、決定するたびに別の録りを鳴らす。曲を聞いている間は、その曲の調に合わせる（試合と同じ聞こえ方）。
+        private AudioClip NextClip(SoundId id, out float pitch)
         {
-            if (_clips.TryGetValue(id, out AudioClip clip) && clip != null)
+            _picker ??= new SoundPicker(SoundBank.Load());
+            AudioClip clip = _picker.Next(id, out pitch);
+            if (clip != null && !_clips.ContainsKey(id))
             {
-                return clip;
-            }
-            // メニューの効果音は、メニューで鳴らしている音声ファイル（差し替えがあればそれ）。ほかは試合と同じ合成の音。
-            clip = UiSounds.Find()?.ClipOf(id);
-            if (clip == null)
-            {
-                clip = ProceduralAudio.CreateClip(id);
-                if (clip != null)
+                _clips[id] = clip;
+                // 一覧になくて、ここで合成した音は、画面を閉じるときに消す。
+                if (string.IsNullOrEmpty(clip.name) || clip.name.StartsWith("SE_", System.StringComparison.Ordinal))
                 {
                     _created.Add(clip);
                 }
             }
-            _clips[id] = clip;
             return clip;
         }
 
