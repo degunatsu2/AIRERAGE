@@ -60,6 +60,7 @@ namespace Airerage.Runtime.Presentation
             public float StoppedAt;
             public float LastSeenAt;
             public Vector3 Anchor;
+            public float Lift;
         }
 
         /// <summary>キャラクター index の頭上でルーレットが回っているか（テスト用）。</summary>
@@ -147,7 +148,8 @@ namespace Airerage.Runtime.Presentation
                         Stop(wheel);
                     }
                     wheel.LastSeenAt = now;
-                    wheel.Anchor = new Vector3(state.Position.X, state.Position.Y + config.Movement.HalfHeight + 1.6f, 0f);
+                    wheel.Anchor = new Vector3(state.Position.X, state.Position.Y, 0f);
+                    wheel.Lift = config.Movement.HalfHeight + 1.6f;
                 }
                 else if (wheel.Active && (!wheel.Stopped || now - wheel.LastSeenAt > LingerSeconds))
                 {
@@ -207,12 +209,10 @@ namespace Airerage.Runtime.Presentation
 
         private void DrawWheel(Wheel wheel)
         {
-            Vector3 p = _camera.WorldToScreenPoint(wheel.Anchor);
-            if (p.z <= 0f)
+            if (!HeadLabels.TryPlace(_camera, wheel.Anchor, wheel.Lift, WheelSize * 0.5f, out Vector2 center))
             {
                 return;
             }
-            var center = new Vector2(p.x, Screen.height - p.y);
             float size = WheelSize;
             float pop = wheel.Stopped ? 1f + 0.12f * Mathf.Clamp01(1f - (Time.time - wheel.StoppedAt - StopSeconds) / 0.25f) : 1f;
             size *= pop;

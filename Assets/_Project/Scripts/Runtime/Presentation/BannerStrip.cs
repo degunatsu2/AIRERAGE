@@ -13,6 +13,9 @@ namespace Airerage.Runtime.Presentation
     /// </summary>
     public sealed class BannerStrip
     {
+        // 右上の順位の札と王冠が使う幅（画素。HUD SIZE が 100% のとき）。題は、左右とも同じだけ空けた真ん中に収める。
+        private const float ScoreboardWidth = 374f;
+
         private readonly AlertAct _act = new AlertAct();
         private readonly Action<ShapeBrush, float> _paint;
         private ActLayer _layer;
@@ -42,6 +45,7 @@ namespace Airerage.Runtime.Presentation
             {
                 Title = title, Accent = color, Rainbow = rainbow, Y = (0.5f - height) * 1080f, HitEvery = hitEvery, Hits = hits,
                 Flash = AccessibilitySettings.Current.Flash01,
+                Free = (Screen.width - 2f * ScoreboardWidth * HudScale.Factor) * 1080f / Screen.height,
             };
             _age = age;
             _seconds = seconds;

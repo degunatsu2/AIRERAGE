@@ -76,13 +76,11 @@ namespace Airerage.Runtime.Presentation
                     _style.normal.textColor = Color.white;
                 }
                 CharacterState state = _feed.GetState(i);
-                float top = state.Position.Y + _feed.GetConfig(i).Movement.HalfHeight + 1.2f;
-                Vector3 p = _camera.WorldToScreenPoint(new Vector3(state.Position.X, top, 0f));
-                if (p.z <= 0f)
+                if (!HeadLabels.TryPlace(_camera, new Vector3(state.Position.X, state.Position.Y, 0f), _feed.GetConfig(i).Movement.HalfHeight + 1.2f, 14f, out Vector2 at))
                 {
                     continue;
                 }
-                var rect = new Rect(p.x - 60f, Screen.height - p.y - 16f, 120f, 32f);
+                var rect = new Rect(at.x - 60f, at.y - 16f, 120f, 32f);
                 GuidePlate.DrawText(rect, $"-{deposit}", _style, new Color(1f, 0.82f, 0.25f));
             }
         }

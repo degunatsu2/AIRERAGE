@@ -150,13 +150,13 @@ namespace Airerage.PlayMode.Tests
                         break;
                     case "click":
                     {
-                        // click [キー]: マウスの左ボタン（攻撃）を押す（キーを付けると、押したまま攻撃する。S なら下の攻撃）。
+                        // click [キー]: マウスの右ボタン（攻撃）を押す（キーを付けると、押したまま攻撃する。S なら下の攻撃）。
                         Mark(line);
                         if (a.Length > 1)
                         {
                             InputSystem.QueueStateEvent(_keyboard, new KeyboardState((Key)Enum.Parse(typeof(Key), a[1])));
                         }
-                        InputSystem.QueueStateEvent(_mouse, new MouseState { position = new Vector2(Screen.width * 0.7f, Screen.height * 0.5f) }.WithButton(MouseButton.Left));
+                        InputSystem.QueueStateEvent(_mouse, new MouseState { position = new Vector2(Screen.width * 0.7f, Screen.height * 0.5f) }.WithButton(MouseButton.Right));
                         for (int i = 0; i < 4; i++)
                         {
                             yield return Frame();
@@ -183,7 +183,7 @@ namespace Airerage.PlayMode.Tests
                         Mark(line);
                         LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
                         ISimulationFeed feed = runner;
-                        var spot = feed.BankSpots[Airerage.Core.Match.BankRules.SpotAt(runner.World.Rules, feed.BankSpots.Count, runner.CurrentTick)].Position;
+                        var spot = feed.BankSpots[Airerage.Core.Economy.BankRules.SpotAt(runner.World.Rules, feed.BankSpots.Count, runner.CurrentTick)].Position;
                         CharacterState state = runner.GetState(0);
                         state.Position = new System.Numerics.Vector3(spot.X - 3.2f, spot.Y - 0.4f, 0f);
                         state.Velocity = new System.Numerics.Vector3(12f, 1f, 0f);
@@ -194,6 +194,15 @@ namespace Airerage.PlayMode.Tests
                             state.CoinChainTick = runner.CurrentTick;
                         }
                         runner.World.SetState(0, state);
+                        break;
+                    }
+                    case "camera":
+                    {
+                        // camera x y 距離: 全体を映すカメラを止めて、寄りのカメラにする（1 人用の画面の大きさは 30）。
+                        Object.FindFirstObjectByType<Airerage.Runtime.Presentation.SharedCamera>().enabled = false;
+                        float[] v = a.Skip(1).Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+                        ((Behaviour)Camera.main.GetComponent("CinemachineBrain")).enabled = false;
+                        Camera.main.transform.position = new Vector3(v[0], v[1], -v[2]);
                         break;
                     }
                     case "rules":

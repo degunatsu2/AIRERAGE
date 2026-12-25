@@ -31,6 +31,16 @@ namespace Airerage.Runtime.Presentation
             return previous;
         }
 
+        /// <summary>
+        /// 今の座標の点 pivot を軸に scale 倍（と degrees 度の回転）にする行列。GUI.matrix の右に掛けて使う（GUIUtility.ScaleAroundPivot は、軸を
+        /// 画面の座標で数えるので、HUD SIZE で大きくした表示の中では軸がずれる）。
+        /// </summary>
+        public static Matrix4x4 Around(Vector2 pivot, float scale, float degrees = 0f)
+        {
+            var at = new Vector3(pivot.x, pivot.y, 0f);
+            return Matrix4x4.Translate(at) * Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0f, 0f, degrees), new Vector3(scale, scale, 1f)) * Matrix4x4.Translate(-at);
+        }
+
         /// <summary>今の GUI.matrix の下の四角を、画面の四角にする。</summary>
         public static Rect ToScreen(Rect rect)
         {

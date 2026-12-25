@@ -10,9 +10,9 @@ using UnityEngine;
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// コインの数の表示（docs/12_match_plan.md T4-4）: 全員の頭の上に所持コインの数（金色の丸と数字）。所持コインが増えた瞬間に、
-    /// その人の位置から「+n」が浮かび上がって消える。状態を読むだけで、書き換えない。
-    /// 増えたかどうかは、前のフレームの数と比べる（巻き戻しで減ったときは何も出さない）。
+    /// コインの数の表示（docs/12_match_plan.md T4-4）: 全員の頭の上に所持コインの数（金色の丸と数字）。拾うたびに数が跳ね、そのすぐ右に、
+    /// 続けて拾った枚数の合計「+n」を出す（最後に拾ってから少しして、上へ抜けて消える。1 行に並べるので、番号の札や連鎖に重ならない。
+    /// docs/15 6.80）。状態を読むだけで、書き換えない。増えたかどうかは、前のフレームの数と比べる（減ったら「+n」を片づける）。
     /// 100 枚のコイン（虹色。docs/12 3.5）: 予告（残り 1 分。ユーザーの要望、2026-10-14）の間は、出る地点の上に「100 IN n」
     /// （画面のお知らせの帯と札は NoticeHud）。予告の間も出た後も、場所が画面の外なら、画面の端の矢印と
     /// 誘導表示の札（左に虹色のコイン、右に「JACKPOT」。縁と斜めの線は虹色）で示す。予告の時刻と場所はティック数とルールから決まる。
@@ -20,8 +20,9 @@ namespace Airerage.Runtime.Presentation
     /// コインの山、右に「COIN n」。縁と斜めの線は金色）。近くの撃破ドロップのコインを1つのかたまりとして数える。
     /// 誘導表示の札は EdgeGuideLayer が描く。
     /// コインの連鎖（S-3。docs/23 6.6・6.30）: 続けて拾った 2 枚目から、連鎖が続いている間は、頭の上の所持コインの数の上に、次をつなげられる
-    /// 残りの時間の細い線と「CHAIN ×k」を出し続ける（連鎖が長いほど金 → 橙 → 赤みの色。拾った瞬間は少し大きく）。ボーナスは拾ったときでは
-    /// なく、この札が出ている間に拠点へ着いたときに受け取る（BankRules。受け取った数は BankView が出す）。
+    /// 残りの時間の細い線と「CHAIN ×k」を出し続ける（連鎖が長いほど金 → 橙 → 赤みの色。拾った瞬間は少し大きく。つなげられずに切れたら、
+    /// 灰色になって落ちる）。ボーナスは拾ったときではなく、この札が出ている間に拠点へ着いたときに受け取る（BankRules。受け取った数は
+    /// BankView が出す）。
     /// </summary>
     public sealed class CoinHud : MonoBehaviour
     {
@@ -29,8 +30,9 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private MonoBehaviour _source;
         [Tooltip("位置を画面に写すカメラ")]
         [SerializeField] private Camera _camera;
-        [SerializeField] private float _popupSeconds = 1f;
-        [SerializeField] private float _popupRise = 1.4f;
+        [Tooltip("続けて拾った合計「+n」を、最後に拾ってから出しておく秒数と、消える秒数")]
+        [SerializeField] private float _gainHold = 0.8f;
+        [SerializeField] private float _gainLeave = 0.22f;
         [SerializeField] private Color _color = new Color(1f, 0.85f, 0.25f);
         [Tooltip("画面の外のときの誘導表示（矢印と札）を描く層")]
         [SerializeField] private EdgeGuideLayer _guides;
@@ -39,24 +41,43 @@ namespace Airerage.Runtime.Presentation
         [Tooltip("撃破ドロップのコインを1つのかたまりとして数える距離（m）")]
         [SerializeField] private float _clusterRadius = 3f;
 
-        private readonly List<Popup> _popups = new List<Popup>();
-        private int[] _shownHeld = new int[0];
-        private int[] _shownChainTick = new int[0];
-        private float[] _chainedAt = new float[0];
+        private const float ChainFallSeconds = 0.36f;
+
+        private Shown[] _shown = new Shown[0];
         private ISimulationFeed _feed;
         private readonly List<Cluster> _clusters = new List<Cluster>();
+        private readonly GUIContent _content = new GUIContent();
         private Texture2D _dot;
         private Texture2D _jackpotIcon;
         private Texture2D _pileIcon;
         private GUIStyle _count;
         private GUIStyle _popup;
+        private GUIStyle _gain;
         private GUIStyle _chain;
         private Vector3 _jackpotPosition;
         private int _secondsUntilJackpot;
 
-        /// <summary>今浮かんでいる「+n」の数と、最後に出した枚数（テスト用）。</summary>
-        public int PopupCount => _popups.Count;
+        /// <summary>今「+n」を出している人の数と、最後に拾った枚数（テスト用）。</summary>
+        public int PopupCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < _shown.Length; i++)
+                {
+                    count += GainOf(i) > 0 ? 1 : 0;
+                }
+                return count;
+            }
+        }
+
         public int LastPopupAmount { get; private set; }
+
+        /// <summary>キャラクター index の頭の上に出している「+n」の n（続けて拾った合計。出していなければ 0。テスト用にも公開）。</summary>
+        public int GainOf(int index)
+        {
+            return index >= 0 && index < _shown.Length && Time.time - _shown[index].GainedAt < _gainHold + _gainLeave ? _shown[index].Gain : 0;
+        }
 
         /// <summary>キャラクター index の頭の上に出している「CHAIN ×k」の k（出していなければ 0）。</summary>
         public int ShownChainOf(int index)
@@ -89,11 +110,20 @@ namespace Airerage.Runtime.Presentation
             public Vector3 Center => new Vector3(Sum.x / Coins, Sum.y / Coins, 0f);
         }
 
-        private struct Popup
+        // 1 人分の、出している物。
+        private struct Shown
         {
-            public Vector3 Position;
-            public int Amount;
-            public float StartedAt;
+            public int Held;
+            public int Banked;
+            // 続けて拾った合計と、最後に拾った時刻。
+            public int Gain;
+            public float GainedAt;
+            public int ChainTick;
+            public float ChainedAt;
+            // 出している連鎖と、つなげられずに切れた連鎖・その時刻。
+            public int Chain;
+            public int LostChain;
+            public float LostAt;
         }
 
         /// <summary>連鎖の数 chain の色（2 で金、長くなるほど橙から赤みへ）。</summary>
@@ -139,43 +169,59 @@ namespace Airerage.Runtime.Presentation
         private void Update()
         {
             int count = _feed.CharacterCount;
-            if (_shownHeld.Length != count)
+            if (_shown.Length != count)
             {
-                _shownHeld = new int[count];
-                _shownChainTick = new int[count];
-                _chainedAt = new float[count];
+                _shown = new Shown[count];
                 for (int i = 0; i < count; i++)
                 {
-                    _shownHeld[i] = _feed.GetState(i).Coins.Held;
-                    _shownChainTick[i] = _feed.GetState(i).CoinChainTick;
-                    _chainedAt[i] = float.NegativeInfinity;
+                    CharacterState state = _feed.GetState(i);
+                    _shown[i] = new Shown
+                    {
+                        Held = state.Coins.Held,
+                        Banked = state.Coins.Banked,
+                        GainedAt = float.NegativeInfinity,
+                        ChainTick = state.CoinChainTick,
+                        ChainedAt = float.NegativeInfinity,
+                        LostAt = float.NegativeInfinity,
+                    };
                 }
             }
             for (int i = 0; i < count; i++)
             {
-                CharacterState state = _feed.GetState(i);
-                int held = state.Coins.Held;
-                // 連鎖でつないで拾った（連鎖の最後のティックが変わり、2 枚目以上）: 「CHAIN ×k」を一瞬大きくする。
-                if (state.CoinChainTick != _shownChainTick[i] && state.CoinChain >= FieldCoinRules.MinimumChain)
-                {
-                    _chainedAt[i] = Time.time;
-                }
-                if (held > _shownHeld[i])
-                {
-                    LastPopupAmount = held - _shownHeld[i];
-                    _popups.Add(new Popup
-                    {
-                        Position = new Vector3(state.Position.X, state.Position.Y + 1.2f, 0f),
-                        Amount = LastPopupAmount,
-                        StartedAt = Time.time,
-                    });
-                }
-                _shownHeld[i] = held;
-                _shownChainTick[i] = state.CoinChainTick;
+                Watch(ref _shown[i], _feed.GetState(i), ShownChainOf(i));
             }
-            _popups.RemoveAll(p => Time.time - p.StartedAt > _popupSeconds);
             UpdateJackpot();
             UpdateKoDrops();
+        }
+
+        private void Watch(ref Shown shown, in CharacterState state, int chain)
+        {
+            int held = state.Coins.Held;
+            // 連鎖でつないで拾った（連鎖の最後のティックが変わり、2 枚目以上）: 「CHAIN ×k」を一瞬大きくする。
+            if (state.CoinChainTick != shown.ChainTick && state.CoinChain >= FieldCoinRules.MinimumChain)
+            {
+                shown.ChainedAt = Time.time;
+            }
+            if (held > shown.Held)
+            {
+                LastPopupAmount = held - shown.Held;
+                shown.Gain = Time.time - shown.GainedAt < _gainHold ? shown.Gain + LastPopupAmount : LastPopupAmount;
+                shown.GainedAt = Time.time;
+            }
+            else if (held < shown.Held)
+            {
+                shown.GainedAt = float.NegativeInfinity;
+            }
+            // 時間切れで切れた連鎖だけを落とす（拠点で受け取ったときと、撃破されたときは、そのまま消える）。
+            if (chain == 0 && shown.Chain > 0 && state.Coins.Banked == shown.Banked && !state.Combat.IsWaitingToRespawn)
+            {
+                shown.LostChain = shown.Chain;
+                shown.LostAt = Time.time;
+            }
+            shown.Chain = chain;
+            shown.Held = held;
+            shown.Banked = state.Coins.Banked;
+            shown.ChainTick = state.CoinChainTick;
         }
 
         // 撃破ドロップのコインを、近いもの同士でかたまりにまとめ、画面の外のかたまりは誘導表示を出す。
@@ -270,11 +316,12 @@ namespace Airerage.Runtime.Presentation
             {
                 _count = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
                 _popup = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
+                _gain = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
                 _chain = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
                 _dot = CreateDot(32);
             }
             Color previous = GUI.color;
-            int count = _feed.CharacterCount;
+            int count = Mathf.Min(_feed.CharacterCount, _shown.Length);
             for (int i = 0; i < count; i++)
             {
                 CharacterState state = _feed.GetState(i);
@@ -297,24 +344,8 @@ namespace Airerage.Runtime.Presentation
                 Vector2 dot = tagged ? new Vector2(tag.xMax + 13f, tag.center.y) : new Vector2(screen.x - 18f, screen.y);
                 GUI.color = HudFade.Apply(_color);
                 GUI.DrawTexture(new Rect(dot.x - 8f, dot.y - 8f, 16f, 16f), _dot);
-                Shadowed(new Rect(dot.x + 12f, dot.y - 14f, 80f, 28f), state.Coins.Held.ToString(), _count, Color.white);
+                DrawHeld(i, state.Coins.Held, new Vector2(dot.x + 12f, dot.y));
                 DrawChain(i, new Vector2(screen.x, tagged ? tag.y - 2f : dot.y - 14f));
-            }
-            foreach (Popup popup in _popups)
-            {
-                float t = Mathf.Clamp01((Time.time - popup.StartedAt) / _popupSeconds);
-                if (!ToScreen(popup.Position + new Vector3(0f, _popupRise * t, 0f), out Vector2 screen))
-                {
-                    continue;
-                }
-                if (_tags != null && _tags.isActiveAndEnabled)
-                {
-                    // 頭上の番号の札と連鎖に重ねないように、その上に出す。
-                    screen.y -= 56f;
-                }
-                Color color = _color;
-                color.a = 1f - t * t;
-                Shadowed(new Rect(screen.x - 80f, screen.y - 20f, 160f, 40f), $"+{popup.Amount}", _popup, color);
             }
             DrawJackpot();
             foreach (Cluster cluster in _clusters)
@@ -327,13 +358,45 @@ namespace Airerage.Runtime.Presentation
             GUI.color = previous;
         }
 
+        // 左の端が at の、所持コインの数（拾った瞬間に跳ねる）と、続けて拾った合計「+n」。
+        private void DrawHeld(int index, int held, Vector2 at)
+        {
+            Shown shown = _shown[index];
+            float since = Time.time - shown.GainedAt;
+            float kick = Mathf.Exp(-14f * since);
+            string text = held.ToString();
+            Scaled(at, 1f + 0.4f * kick, new Rect(at.x, at.y - 14f, 100f, 28f), text, _count, Color.Lerp(Color.white, _color, kick));
+            int gain = GainOf(index);
+            if (gain <= 0)
+            {
+                return;
+            }
+            float leave = UiEase.InCubic(UiEase.Span(since, _gainHold, _gainLeave));
+            _content.text = text;
+            var left = new Vector2(at.x + GameFonts.CalcSize(_count, _content).x + 7f, at.y - 14f * leave);
+            Color color = Color.Lerp(_color, Color.white, Mathf.Exp(-18f * since));
+            color.a = 1f - leave;
+            Scaled(left, 1f + 0.6f * kick, new Rect(left.x, left.y - 17f, 140f, 34f), $"+{gain}", _gain, color);
+        }
+
         // 連鎖が続いている間（2 枚目から）、所持コインの数と札の上（bottom の真上）に、「CHAIN ×k」と、次をつなげられる残りの時間の線
         // （短くなっていく）。体には重ねない。
         private void DrawChain(int index, Vector2 bottom)
         {
+            Shown shown = _shown[index];
             int chain = ShownChainOf(index);
+            var word = new Rect(bottom.x - 90f, bottom.y - 33f, 180f, 28f);
             if (chain <= 0)
             {
+                // つなげられずに切れた: 灰色になって、傾きながら落ちる。
+                float fall = (Time.time - shown.LostAt) / ChainFallSeconds;
+                if (fall < 1f)
+                {
+                    Matrix4x4 saved = GUI.matrix;
+                    GUIUtility.RotateAroundPivot(14f * fall, word.center);
+                    Shadowed(new Rect(word.x, word.y - 10f * fall + 44f * fall * fall, word.width, word.height), $"CHAIN \u00d7{shown.LostChain}", _chain, new Color(0.7f, 0.7f, 0.74f, 1f - fall * fall));
+                    GUI.matrix = saved;
+                }
                 return;
             }
             Color color = ChainColor(chain);
@@ -343,10 +406,9 @@ namespace Airerage.Runtime.Presentation
             GUI.DrawTexture(new Rect(bottom.x - width * 0.5f, bottom.y - 5f, width, 4f), Texture2D.whiteTexture);
             GUI.color = HudFade.Apply(color);
             GUI.DrawTexture(new Rect(bottom.x - width * 0.5f, bottom.y - 5f, width * Mathf.Clamp01(left), 4f), Texture2D.whiteTexture);
-            // 拾った瞬間は 1.35 倍から元の大きさへ。
-            float pop = Mathf.Clamp01(1f - (Time.time - _chainedAt[index]) / 0.18f);
-            _chain.fontSize = Mathf.RoundToInt(17f * (1f + 0.35f * pop));
-            Shadowed(new Rect(bottom.x - 90f, bottom.y - 33f, 180f, 28f), $"CHAIN \u00d7{chain}", _chain, Color.Lerp(color, Color.white, pop));
+            // 拾った瞬間は 1.45 倍から元の大きさへ。
+            float pop = Mathf.Exp(-13f * (Time.time - shown.ChainedAt));
+            Scaled(word.center, 1f + 0.45f * pop, word, $"CHAIN \u00d7{chain}", _chain, Color.Lerp(color, Color.white, pop));
         }
 
         // 予告の間は、出る地点の上に「100 IN n」（画面の外の札は EdgeGuideLayer、画面のお知らせは NoticeHud が描く）。
@@ -368,6 +430,15 @@ namespace Airerage.Runtime.Presentation
             Vector3 p = _camera.WorldToScreenPoint(world);
             screen = new Vector2(p.x, Screen.height - p.y);
             return p.z > 0f;
+        }
+
+        // pivot を中心に scale 倍に拡大した、影つきの文字。
+        private static void Scaled(Vector2 pivot, float scale, Rect rect, string text, GUIStyle style, Color color)
+        {
+            Matrix4x4 saved = GUI.matrix;
+            GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), pivot);
+            Shadowed(rect, text, style, color);
+            GUI.matrix = saved;
         }
 
         private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)

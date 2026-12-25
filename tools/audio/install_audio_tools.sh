@@ -1,11 +1,16 @@
 #!/bin/bash
 # BGM と SE の制作に使う道具を導入する（Linux。クラウドのセッションで使う。tools/audio/README.md）。
 # すでに入っているものは飛ばすので、何度実行してもよい。音源（サンプル）は合わせて約 5GB。
+# 効果音だけを作り直すときは `--se` を付ける（曲の音源の約 5GB を取らない）。
 #
 # - シンセ: Surge XT（VST3、GPL）と Dexed（DX7 の再現、VST3、GPL）。リバーブ: Dragonfly Reverb（VST3、GPL）
 # - 音源: sfzinstruments の 4 つ（ドラム 2 つ・ベースは CC0、ローズは「音楽を作るのに使うのは自由」）。曲の書き出しにだけ使い、音源そのものは配布しない
+# - 効果音の素材: VCSL（打楽器・ハープなどの録音）・Sonic Pi の samples・Kenney の interface sounds。どれも CC0。重ねて加工してから使う
 # - Python: DawDreamer（プラグインを画面なしで鳴らす）、pedalboard（エフェクト）、pyloudnorm（ラウドネス）ほか
 set -euo pipefail
+
+ONLY_SE=0
+[ "${1:-}" = "--se" ] && ONLY_SE=1
 
 AUDIO_DIR="${AIRERAGE_AUDIO_DIR:-/opt/airerage-audio}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -79,8 +84,27 @@ clone() {
   else
     git -C "$SAMPLES/$name" fetch -q --depth 1 origin "$commit"
   fi
-  git -C "$SAMPLES/$name" checkout -q FETCH_HEAD
+  GIT_LFS_SKIP_SMUDGE=1 git -C "$SAMPLES/$name" checkout -q FETCH_HEAD
 }
+
+# 効果音の素材（使う楽器だけ。sounds/palette.py・menu.py・match.py が重ねて使う）。
+STRUCK="/Idiophones/Struck Idiophones"
+MEMBRANE="/Membranophones/Struck Membranophones"
+clone vcsl https://github.com/sgossner/VCSL c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e /LICENSE /README.md \
+  "$STRUCK/Anvil/" "$STRUCK/Bell Tree/" "$STRUCK/Brake Drum/" "$STRUCK/Claps/" "$STRUCK/Clash Cymbals 1/" "$STRUCK/Claves/" \
+  "$STRUCK/Finger Cymbals/" "$STRUCK/Flexatone/" "$STRUCK/Glockenspiel/" "$STRUCK/Gong 1/" "$STRUCK/Hand Chimes/" "$STRUCK/Mark Trees/" \
+  "$STRUCK/Ratchet/" "$STRUCK/Slapstick/" "$STRUCK/Suspended Cymbal 1/" "$STRUCK/Triangles/" "$STRUCK/Tubular Glockenspiel/" \
+  "$STRUCK/Vibraphone/" "$STRUCK/Woodblock/" "$STRUCK/Cajon/" "/Idiophones/Friction Idiophones/Wine Glasses/" \
+  "/Chordophones/Composite Chordophones/Concert Harp/" "/Chordophones/Composite Chordophones/Strumstick/" \
+  "$MEMBRANE/Bass Drum 1/" "$MEMBRANE/Timpani 1/" "$MEMBRANE/Tom 1/" "$MEMBRANE/Frame Drum/" "$MEMBRANE/Snare Drum, Modern 1/"
+clone sonic-pi https://github.com/sonic-pi-net/sonic-pi 68a38d07b8bd7e261e05649228f365635641b55c /LICENSE.md /etc/samples/
+clone kenney-interface-sounds https://github.com/Calinou/kenney-interface-sounds 4596a49eaf5a533948d49a47467f606bcdea70ff
+if [ "$ONLY_SE" = 1 ]; then
+  log "完了: $AUDIO_DIR（効果音だけ。書き出しは tools/audio/README.md）"
+  exit 0
+fi
+
+# 曲の音源。
 clone virtuosity_drums https://github.com/sfzinstruments/virtuosity_drums 9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
 clone black_and_blue_basses https://github.com/sfzinstruments/karoryfer.black-and-blue-basses 6e7d674cdb41be7a54dbccb15472401ad01099b9
 clone jRhodes3d https://github.com/sfzinstruments/jlearman.jRhodes3d aea5b8d3e11e2f7102593789a4e0a0e41b30271a

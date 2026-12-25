@@ -472,8 +472,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            Vector3 screen = _camera.WorldToScreenPoint(_center + new Vector3(0f, 2.2f, 0f));
-            if (screen.z <= 0f)
+            if (!HeadLabels.TryPlace(_camera, _center, 2.2f, _fontSize * 0.5f, out Vector2 screen))
             {
                 return;
             }
@@ -483,14 +482,14 @@ namespace Airerage.Runtime.Presentation
             }
             if (_labelLook == LabelLook.Prism)
             {
-                DrawPrismLabel(new Vector2(screen.x, Screen.height - screen.y), age);
+                DrawPrismLabel(screen, age);
                 return;
             }
             float labelProgress = age / LabelDuration;
             // 最初に大きく出て、少し縮みながら消える。
             float pop = labelProgress < 0.15f ? Mathf.Lerp(1.8f, 1.2f, labelProgress / 0.15f) : Mathf.Lerp(1.2f, 1f, (labelProgress - 0.15f) / 0.85f);
             _style.fontSize = Mathf.RoundToInt(_fontSize * pop);
-            var rect = new Rect(screen.x - 250f, Screen.height - screen.y - 50f, 500f, 100f);
+            var rect = new Rect(screen.x - 250f, screen.y - 50f, 500f, 100f);
             float alpha = labelProgress < 0.7f ? 1f : 1f - (labelProgress - 0.7f) / 0.3f;
 
             Color text = _rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time * 2f, 1f), 0.8f, 1f) : _color;

@@ -429,7 +429,8 @@ namespace Airerage.Runtime.Presentation
                 _small = GameFonts.Use(new GUIStyle(_label) { fontSize = 16 });
             }
             Color previous = GUI.color;
-            if (CurrentSpot >= 0)
+            // 確定の演出の間は、同じ所に出る枚数の札にゆずる。
+            if (!IsBankingAt(_bankCenter))
             {
                 string move = NextSpot >= 0 ? $"MOVE {_secondsUntilMove}" : null;
                 DrawMarker(_bankCenter, BankOffscreen, "BANK", move, 1f);
@@ -438,10 +439,10 @@ namespace Airerage.Runtime.Presentation
                     // U-6: 画面の中の拠点は、「BANK」の下に確定したら何位かだけ。
                     Shadowed(new Rect(under.x - 90f, under.y + 12f, 180f, 24f), _rankLine, _small, _rankColor);
                 }
-                if (NextSpot >= 0)
-                {
-                    DrawMarker(_nextCenter, _nextOffscreen, $"NEXT {_secondsUntilMove}", null, 0.7f);
-                }
+            }
+            if (NextSpot >= 0)
+            {
+                DrawMarker(_nextCenter, _nextOffscreen, $"NEXT {_secondsUntilMove}", null, 0.7f);
             }
             GUI.color = previous;
         }
@@ -459,12 +460,27 @@ namespace Airerage.Runtime.Presentation
                 }
                 Vector2 at = ActLayer.FromScreen(ring);
                 float metre = Mathf.Abs(ActLayer.FromScreen(_camera.WorldToScreenPoint(popup.Ring + _camera.transform.up)).y - at.y);
+                // 輪の中に立つ人の、番号の札か所持コインの数までの高さ（枚数の札をその上に出す）。
+                float clear = (HeadLabels.TopOf(_camera, popup.Ring) - ring.y) * ShapeGraphic.Height / Screen.height;
                 // 連鎖のボーナス（S-3。枚数に含まれている）: 連鎖の数 × MatchRules.CoinChainBankBonus。
                 int per = Mathf.Max(1, _feed.Rules != null ? _feed.Rules.CoinChainBankBonus : 1);
                 int chain = popup.ChainBonus / per;
                 _act.PaintBank(b, width, ActLayer.FromScreen(from), at, _radius * metre, metre, Time.time - popup.StartedAt, popup.Amount, popup.Seed, popup.Color,
-                    chain, popup.ChainBonus, CoinHud.ChainColor(chain));
+                    chain, popup.ChainBonus, CoinHud.ChainColor(chain), clear);
             }
+        }
+
+        // この拠点で、確定の演出を出しているか（枚数の札が「BANK」の所に出る）。
+        private bool IsBankingAt(Vector3 center)
+        {
+            foreach (Popup popup in _popups)
+            {
+                if (popup.Ring == center)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // 画面の中なら輪の上に文字（外のときは EdgeGuideLayer が札を描く）。

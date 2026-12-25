@@ -938,19 +938,13 @@ namespace Airerage.Runtime.Presentation
                     var area = new Rect(chip.Width - ChipSlant - 48f, 0f, 40f, ChipHeight);
                     Matrix4x4 matrix = GUI.matrix;
                     float scale = 1f + 0.4f * pop;
-                    GUI.matrix = matrix * Around(new Vector2(area.xMax - 12f, area.center.y), scale);
+                    GUI.matrix = matrix * HudScale.Around(new Vector2(area.xMax - 12f, area.center.y), scale);
                     GuidePlate.DrawText(area, chip.Seconds.ToString(), _seconds, Color.Lerp(Color.white, Color.Lerp(chip.Color, Color.white, 0.35f), pop));
                     GUI.matrix = matrix;
                 }
             }
             DrawCover(chip, shape[0], age);
             GUI.EndGroup();
-        }
-
-        // 今の座標の点 pivot を中心に scale 倍する行列。
-        private static Matrix4x4 Around(Vector2 pivot, float scale)
-        {
-            return Matrix4x4.TRS(new Vector3(pivot.x * (1f - scale), pivot.y * (1f - scale), 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
         }
 
         // せり出してくるときは、札の色で塗りつぶされていて、着いてから左から右へ剥がれて文字が見える。

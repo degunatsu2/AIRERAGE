@@ -91,6 +91,19 @@ namespace Airerage.Runtime.Presentation
             return true;
         }
 
+        private void LateUpdate()
+        {
+            // 頭の上のほかの言葉（PARRY! など）が、札に隠れない高さへ上がるように。
+            for (int i = 0; _feed != null && i < _feed.CharacterCount; i++)
+            {
+                if (TryGetTag(i, out _, out _, out _))
+                {
+                    HeadLabels.MarkTags();
+                    return;
+                }
+            }
+        }
+
         private void OnGUI()
         {
             // 試合の始まりの演出の間は出さない（演出の後に、ほかの試合中の表示と一緒にフェードインする。HudFade.Reveal。2026-11-18）。

@@ -156,8 +156,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            Vector3 screen = _camera.WorldToScreenPoint(_center + new Vector3(0f, 2.3f, 0f));
-            if (screen.z <= 0f)
+            if (!HeadLabels.TryPlace(_camera, _center, 2.3f, _fontSize * 0.5f, out Vector2 screen))
             {
                 return;
             }
@@ -169,7 +168,7 @@ namespace Airerage.Runtime.Presentation
             float scale = parry ? 1.4f - 0.3f * Mathf.Clamp01((Time.time - _parryAt) / _parryDuration) : 1f;
             _style.fontSize = Mathf.RoundToInt(_fontSize * scale);
             Color color = parry ? _parryColor : Color.Lerp(_color, Color.white, 0.3f);
-            var rect = new Rect(screen.x - 150f, Screen.height - screen.y - 30f, 300f, 60f);
+            var rect = new Rect(screen.x - 150f, screen.y - 30f, 300f, 60f);
 
             // 出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。
             float age = Time.time - (parry ? _parryAt : _guardShownAt);

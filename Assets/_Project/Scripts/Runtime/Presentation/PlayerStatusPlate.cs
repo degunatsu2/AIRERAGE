@@ -20,7 +20,7 @@ namespace Airerage.Runtime.Presentation
     ///   10,000 以上は 12.4K、1,000,000 以上は 1.2M と短く書く（abbreviate。結果の画面は正確な数）。
     /// - 1 位の札は、LeaderPulseBeats 拍ごとに、画面の外の誘導表示（拠点の移動・ホットエリア。EdgeGuideLayer）と同じ光り方をする: 札が白く光り、
     ///   札の周りに縁の色の枠（札と同じ斜めの形）が広がって消える（2026-11-06。前の斜めに走る光はカクついて見えた）。BANK が増えたら数が
-    ///   数え上がり、上に「+増えた数」が浮かぶ（Look.Gain）。
+    ///   数え上がり、上の段の右の端に「+増えた数」の緑の札が開いて閉じる（Look.Gain。ロゴと名前の頭には重ねない）。
     /// - 札の後ろに、縁の色の裏の札を少し角度をずらして重ねる（メニューの札と同じ見た目。2026-11-08 のユーザーの要望。札の中は裏の札が
     ///   透けないように不透明）。
     /// 王冠は札の左に出す。WANTED（所持コインが 100 枚以上。2026-11-02）の人は、キャラクターのロゴの所に手配書の印を押す
@@ -78,6 +78,11 @@ namespace Airerage.Runtime.Presentation
         private const float BackPlatePeek = 4f;
         private static readonly Color SeparatorColor = new Color(0.62f, 0.65f, 0.7f, 0.55f);
         private static readonly Color GainColor = new Color(0.49f, 1f, 0.6f);
+        private static readonly Color GainInk = new Color(0.02f, 0.07f, 0.05f);
+
+        // 「+増えた数」の札が開く時間と閉じる時間（出している時間に対する割合）。
+        private const float GainOpen = 0.11f;
+        private const float GainClose = 0.14f;
 
         /// <summary>順位の四角の色（中と縁）: 1 位 金・2 位 銀・3 位 銅・4 位以下 鉄。</summary>
         private static readonly Color[] MetalFill =
@@ -194,6 +199,7 @@ namespace Airerage.Runtime.Presentation
         private readonly float _scale;
         private readonly Texture2D _fill;
         private readonly Texture2D _frame;
+        private readonly Texture2D _gainTag;
         private readonly Texture2D _separatorsBag;
         private readonly Texture2D _separatorsPlain;
         private readonly List<Texture2D> _rainbow = new List<Texture2D>();
@@ -222,6 +228,7 @@ namespace Airerage.Runtime.Presentation
             Height = Mathf.RoundToInt(BaseHeight * _scale);
             _fill = Bake("StatusPlateFill", (x, y) => White(FillAlpha(x, y, _scale)));
             _frame = Bake("StatusPlateFrame", (x, y) => White(FrameAlpha(x, y, _scale)));
+            _gainTag = TimerPlate.Create("StatusPlateGain", GainTagWidth, GainTagHeight, GainTagAlpha);
             _separatorsBag = Bake("StatusPlateSeparatorsBag", (x, y) => White(SeparatorAlpha(BagLayout, x, y, _scale)));
             _separatorsPlain = Bake("StatusPlateSeparators", (x, y) => White(SeparatorAlpha(PlainLayout, x, y, _scale)));
             _crown = GuideIcons.Crown(64);
@@ -255,6 +262,18 @@ namespace Airerage.Runtime.Presentation
         public static float RightAt(float y)
         {
             return BaseWidth - Slant * y;
+        }
+
+        // 「+増えた数」の札の形（札と同じ傾きの平行四辺形。絵の大きさは点の 2 倍）。
+        private const int GainTagWidth = 132;
+        private const int GainTagHeight = 44;
+
+        private static float GainTagAlpha(int x, int y)
+        {
+            float shift = Slant * (GainTagHeight - y - 0.5f);
+            float left = x + 0.5f - shift;
+            float right = GainTagWidth - Slant * (y + 0.5f) - x - 0.5f;
+            return Mathf.Clamp01(Mathf.Min(left, right) + 0.5f);
         }
 
         // 札の内側までの距離（画面の点。外なら負）。
@@ -562,23 +581,33 @@ namespace Airerage.Runtime.Presentation
             }
             if (look.Gain > 0 && look.GainAge < 1f && bankText.width > 0f)
             {
-                // 「+増えた数」: BANK の数の上から浮かび上がって消える。
-                float age = Mathf.Clamp01(look.GainAge);
-                float rise = (1f - (1f - age) * (1f - age)) * 16f * sy;
-                float alpha = 1f - age * age;
-                string gain = "+" + FormatCount(look.Gain, abbreviate) + (look.Points ? " PT" : string.Empty);
-                _content.text = gain;
-                float popWidth = GameFonts.CalcSize(_gain, _content).x + 8f * sx;
-                var popRect = new Rect(bankText.x + bankText.width * 0.5f - popWidth * 0.5f, bankText.y - 12f * sy - rise, popWidth, 16f * sy);
-                // 上の段の名前やロゴに重なっても読めるように、暗い下地を敷く。
-                GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.55f * alpha));
-                GUI.DrawTexture(popRect, Texture2D.whiteTexture);
-                GUI.color = previous;
-                Color pop = GainColor;
-                pop.a = alpha;
-                GuidePlate.DrawText(popRect, gain, _gain, pop);
+                DrawGain(Map(rect, layout.Name), "+" + FormatCount(look.Gain, abbreviate) + (look.Points ? " PT" : string.Empty), Mathf.Clamp01(look.GainAge), sx);
             }
             GUI.color = previous;
+        }
+
+        // 「+増えた数」の札: 上の段の右の端で、左へ開き、少し置いて、右へ閉じる。
+        private void DrawGain(Rect row, string text, float age, float sx)
+        {
+            float open = UiEase.Expo(UiEase.Span(age, 0f, GainOpen));
+            float close = UiEase.InCubic(UiEase.Span(age, 1f - GainClose, GainClose));
+            _content.text = text;
+            float full = Mathf.Min(row.width, GameFonts.CalcSize(_gain, _content).x + 20f * sx);
+            float width = full * open * (1f - close);
+            if (width < 2f)
+            {
+                return;
+            }
+            var tag = new Rect(row.xMax - width, row.y, width, row.height);
+            Color flash = Color.Lerp(GainColor, Color.white, Mathf.Exp(-26f * age));
+            DrawTexture(tag, _gainTag, flash);
+            if (width > full * 0.9f)
+            {
+                Color before = GUI.color;
+                GUI.color = HudFade.Apply(GainInk);
+                GameFonts.Label(tag, text, _gain);
+                GUI.color = before;
+            }
         }
 
         // 倍率 1 の札の中の四角を、画面の四角へ。
@@ -979,6 +1008,7 @@ namespace Airerage.Runtime.Presentation
             _patterns.Clear();
             Object.Destroy(_fill);
             Object.Destroy(_frame);
+            Object.Destroy(_gainTag);
             Object.Destroy(_separatorsBag);
             Object.Destroy(_separatorsPlain);
             foreach (Texture2D texture in _rainbow)

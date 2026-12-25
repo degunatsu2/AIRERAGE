@@ -52,6 +52,9 @@ namespace Airerage.Runtime.UI.Shapes
 
             /// <summary>光の強さ（0〜1。「光の点滅を弱める」の設定）。</summary>
             public float Flash;
+
+            /// <summary>題を収める幅（描く座標。画面の右上の順位の札にかからない幅。0 なら画面の幅から決める）。</summary>
+            public float Free;
         }
 
         /// <summary>題と説明の濃さ（0〜1。字体で描く文字に使う）。</summary>
@@ -187,7 +190,9 @@ namespace Airerage.Runtime.UI.Shapes
         private void Title(ShapeBrush b, float width, float t, float seconds, float kick, in Look look)
         {
             string text = look.Title;
-            float size = Mathf.Min(58f, width * 0.6f / Mathf.Max(0.01f, ShapeBrush.Width(text, 1f, 0.05f)));
+            // 両側の宝石か矢じりまで入れて、右上の順位の札にかからない幅に収める。
+            float free = Mathf.Min(width * 0.6f, (look.Free > 0f ? look.Free : width) - (look.Rainbow ? 220f : 380f));
+            float size = Mathf.Min(58f, Mathf.Max(280f, free) / Mathf.Max(0.01f, ShapeBrush.Width(text, 1f, 0.05f)));
             ShapeBrush.Layout(text, size, 0.5f, 0.05f, _lefts);
             if (_title != text)
             {

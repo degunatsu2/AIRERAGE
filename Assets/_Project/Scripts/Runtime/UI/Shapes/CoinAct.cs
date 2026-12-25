@@ -106,10 +106,10 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>
         /// 確定の瞬間の 1 枚を描く。from は確定した人の場所、ring は拠点の輪の真ん中、radius は輪の半径、metre は 1m の大きさ（どれも描く座標）、
         /// amount は確定した枚数、color はその人の色。chain と bonus は、コインの連鎖の数とボーナスの枚数（amount に含まれている。なければ 0）、
-        /// chainColor はその色。
+        /// chainColor はその色。clear は、枚数の札を出してはいけない高さ（輪の真ん中から。中に立つ人の番号の札など）。
         /// </summary>
         public void PaintBank(ShapeBrush b, float width, Vector2 from, Vector2 ring, float radius, float metre, float t, int amount, int seed, Color color,
-            int chain = 0, int bonus = 0, Color chainColor = default)
+            int chain = 0, int bonus = 0, Color chainColor = default, float clear = 0f)
         {
             if (t < 0f || t >= BankSeconds)
             {
@@ -135,7 +135,7 @@ namespace Airerage.Runtime.UI.Shapes
                 Burst(b, ring, radius, m, t - Bank, seed, color, big);
             }
             Fly(b, from, ring, m, t, coins, seed);
-            Amount(b, width, ring, radius, m, t, amount, color, big, chain, bonus, chainColor);
+            Amount(b, width, ring, Mathf.Max(radius + m * 0.8f, clear), m, t, amount, color, big, chain, bonus, chainColor);
         }
 
         // 弧を描いて飛び込むコイン（回る菱形。尾を引く）。
@@ -289,7 +289,7 @@ namespace Airerage.Runtime.UI.Shapes
         }
 
         // 枚数。飛び込むあいだは小さく数え上がり、最後に叩きつけられる。後ろに、確定した人の色の斜めの札。
-        private void Amount(ShapeBrush b, float width, Vector2 ring, float radius, float m, float t, int amount, Color color, float big,
+        private void Amount(ShapeBrush b, float width, Vector2 ring, float above, float m, float t, int amount, Color color, float big,
             int chain, int bonus, Color chainColor)
         {
             int shown = CountAt(amount, t);
@@ -305,7 +305,9 @@ namespace Airerage.Runtime.UI.Shapes
             float w = ShapeBrush.Width(text, size, 0.04f);
             // 画面の外へはみ出さない。
             float x = Mathf.Clamp(ring.x, -width * 0.5f + w * 0.5f + 60f, width * 0.5f - w * 0.5f - 60f);
-            float y = Mathf.Min(ring.y + radius + size * 0.5f + m * 0.8f, 430f);
+            // 札の下の端（連鎖のボーナスの札を含む）が、輪と、中に立つ人の札にかからない高さ。
+            float below = size * 0.75f + (bonus > 0 ? Mathf.Max(26f, size * 0.36f) : 6f);
+            float y = Mathf.Min(ring.y + above + below, 430f);
             float rise = s > 0f ? m * 0.35f * UiEase.Expo(UiEase.Span(s, 0f, 0.8f)) : 0f;
             b.Save();
             b.Move(x, y + rise + leave * 60f);

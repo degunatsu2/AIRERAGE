@@ -12,7 +12,9 @@ namespace Airerage.Runtime.Presentation
     /// 試合の結果の画面でも、メニューでも出る）。手本: Xbox・Steam の実績の知らせ（画面の端から短く出て、名前と報酬だけを見せ、
     /// 遊びの邪魔をしない）、Overwatch 2 のレベルアップの知らせ。
     /// - 斜めの暗い札に、種類の色の縁と光の筋。左に印（実績は 4 本の光の星、熟練度は菱形の中のレベル）、右に種類・名前・もらった物。
-    /// - 下から滑り出て 3.4 秒見せ、薄くなって消える。いくつも来たら順に出す（一度に 4 つより多ければ、残りは「ほかに N 個」にまとめる）。
+    /// - 出方は、知らせの音の 3 つの音（0・0.07・0.15 秒）に合わせる: 種類の色の線が左から右へ走る → 縦に開く → 色が右へ剥がれて中身が
+    ///   見え、印が打ち込まれる。3.4 秒見せたら、同じ色が左から覆って右へ抜ける。いくつも来たら順に出す（一度に 4 つより多ければ、残りは
+    ///   「ほかに N 個」にまとめる）。
     /// - 見せるだけ（プロフィールを書くのは ProfileRewards）。時間は止まっている間も進む（Time.unscaledDeltaTime）。
     /// </summary>
     public sealed class RewardToastHud : MonoBehaviour
@@ -24,7 +26,11 @@ namespace Airerage.Runtime.Presentation
         public const float HoldSeconds = 3.4f;
 
         /// <summary>消えるまで（秒）。</summary>
-        public const float OutSeconds = 0.4f;
+        public const float OutSeconds = 0.34f;
+
+        // 知らせの音の 2 つ目と 3 つ目の音の時刻（秒。tools/audio の achievement）。
+        private const float Second = 0.075f;
+        private const float Third = 0.15f;
 
         /// <summary>一度に並べる知らせの数（これより多い分は 1 つにまとめる）。</summary>
         public const int MaxQueued = 4;
@@ -160,11 +166,13 @@ namespace Airerage.Runtime.Presentation
             Matrix4x4 baseMatrix = GUI.matrix;
             Color previous = GUI.color;
             float t = _age;
-            float appear = Mathf.Clamp01(t / InSeconds);
-            float leave = Mathf.Clamp01((t - InSeconds - HoldSeconds) / OutSeconds);
-            float ease = 1f - Mathf.Pow(1f - appear, 3f);
-            float alpha = (1f - leave) * Mathf.Clamp01(appear * 2f);
-            float lift = (1f - ease) * 60f + leave * 24f;
+            float left = t - InSeconds - HoldSeconds;
+            float run = UiEase.Expo(UiEase.Span(t, 0f, 0.1f));
+            float open = Mathf.Max(0.05f, UiEase.OutBack(UiEase.Span(t, Second, 0.12f), 1.6f));
+            float peel = UiEase.Glide(UiEase.Span(t, Third, 0.24f));
+            float cover = UiEase.Glide(UiEase.Span(left, 0f, OutSeconds * 0.5f));
+            float gone = UiEase.InCubic(UiEase.Span(left, OutSeconds * 0.45f, OutSeconds * 0.55f));
+            bool inside = t >= Third && cover < 1f;
             // 結果の画面では、下の項目（REMATCH など）に重ならないよう、左上の見出し（RESULT）の上に出す（上から下りてくる）。
             if (_matchHud == null)
             {
@@ -174,8 +182,8 @@ namespace Airerage.Runtime.Presentation
             var pivot = AtTop ? Vector2.zero : new Vector2(Screen.width * 0.5f, Screen.height);
             GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), pivot);
             Rect rect = AtTop
-                ? new Rect(36f, 8f - lift, Width, Height)
-                : new Rect(pivot.x - Width * 0.5f, Screen.height - 128f - Height + lift, Width, Height);
+                ? new Rect(36f, 8f, Width, Height)
+                : new Rect(pivot.x - Width * 0.5f, Screen.height - 128f - Height, Width, Height);
             Color accent = AccentOf(_current.Kind);
 
             // 斜めの札（裏の札 → 暗い地 → 縁 → 光の筋）。
@@ -184,39 +192,81 @@ namespace Airerage.Runtime.Presentation
             shear.m01 = -Shear;
             Vector3 center = rect.center;
             GUI.matrix = scaled * Matrix4x4.Translate(center) * shear * Matrix4x4.Translate(-center);
-            Fill(new Rect(rect.x + 8f, rect.y + 7f, rect.width, rect.height), new Color(accent.r, accent.g, accent.b, 0.55f * alpha));
-            Fill(rect, new Color(Back.r, Back.g, Back.b, Back.a * alpha));
-            Fill(new Rect(rect.x, rect.y, rect.width, 3f), new Color(accent.r, accent.g, accent.b, alpha));
-            Fill(new Rect(rect.x, rect.yMax - 3f, rect.width, 3f), new Color(accent.r, accent.g, accent.b, alpha));
-            Fill(new Rect(rect.x, rect.y, 6f, rect.height), new Color(accent.r, accent.g, accent.b, alpha));
-            // 出てくるときに左から右へ走る光の筋（点滅を弱める設定では弱く）。
-            float sweep = Mathf.Clamp01((t - 0.1f) / 0.7f);
-            if (sweep > 0f && sweep < 1f)
+            float flash = Mathf.Lerp(0.3f, 1f, AccessibilitySettings.Current.Flash01);
+            if (inside)
             {
-                float flash = Mathf.Lerp(0.15f, 1f, AccessibilitySettings.Current.Flash01);
-                float x = rect.x + rect.width * sweep;
-                Fill(new Rect(x - 40f, rect.y, 80f, rect.height), new Color(1f, 1f, 1f, 0.18f * flash * Mathf.Sin(sweep * Mathf.PI) * alpha));
+                Fill(new Rect(rect.x + 8f, rect.y + 7f, rect.width, rect.height), new Color(accent.r, accent.g, accent.b, 0.55f));
+                Fill(rect, Back);
+                Fill(new Rect(rect.x, rect.y, rect.width, 3f), accent);
+                Fill(new Rect(rect.x, rect.yMax - 3f, rect.width, 3f), accent);
+                Fill(new Rect(rect.x, rect.y, 6f, rect.height), accent);
+                // 見えた後に、左から右へもう 1 度だけ走る光の筋（点滅を弱める設定では弱く）。
+                float sweep = UiEase.Span(t, 0.62f, 0.5f);
+                if (sweep > 0f && sweep < 1f)
+                {
+                    float x = rect.x + rect.width * UiEase.InOutCubic(sweep);
+                    Fill(new Rect(x - 34f, rect.y, 68f, rect.height), new Color(1f, 1f, 1f, 0.22f * flash * Mathf.Sin(sweep * Mathf.PI)));
+                }
+                GUI.matrix = scaled;
+
+                // 左の印: 打ち込まれるように、大きい所から縮んで止まり、線が散る。
+                var icon = new Rect(rect.x + 22f, rect.y + 14f, 76f, 76f);
+                float since = t - Third;
+                Burst(icon.center, since, accent);
+                GUI.matrix = scaled * HudScale.Around(icon.center, 1f + 0.9f * Mathf.Exp(-17f * since));
+                DrawIcon(icon, _current, Color.Lerp(accent, Color.white, Mathf.Exp(-12f * since) * flash), 1f, since);
+                GUI.matrix = scaled;
+
+                // 右の文字: 種類・名前・もらった物。上から順に、左から滑り込む。
+                bool japanese = Loc.Japanese;
+                float textX = rect.x + 112f;
+                float textW = rect.width - 130f;
+                GuidePlate.DrawText(Line(0, t, textX, rect.y + 8f, textW, 22f, out float a0), HeadOf(_current, japanese), _head, new Color(accent.r, accent.g, accent.b, a0));
+                GuidePlate.DrawText(Line(1, t, textX, rect.y + 30f, textW, 40f, out float a1), NameOf(_current, japanese), _name, new Color(1f, 1f, 1f, a1));
+                string detail = DetailOf(_current, japanese);
+                if (detail.Length > 0)
+                {
+                    GuidePlate.DrawText(Line(2, t, textX, rect.y + 72f, textW, 24f, out float a2), detail, _detail, new Color(0.86f, 0.9f, 1f, 0.92f * a2));
+                }
+                GUI.matrix = scaled * Matrix4x4.Translate(center) * shear * Matrix4x4.Translate(-center);
             }
-            GUI.matrix = scaled;
-
-            // 左の印。
-            var icon = new Rect(rect.x + 22f, rect.y + 14f, 76f, 76f);
-            DrawIcon(icon, _current, accent, alpha, t);
-
-            // 右の文字: 種類・名前・もらった物。
-            bool japanese = Loc.Japanese;
-            float textX = rect.x + 112f;
-            float textW = rect.width - 130f;
-            GuidePlate.DrawText(new Rect(textX, rect.y + 8f, textW, 22f), HeadOf(_current, japanese), _head,
-                new Color(accent.r, accent.g, accent.b, alpha));
-            GuidePlate.DrawText(new Rect(textX, rect.y + 30f, textW, 40f), NameOf(_current, japanese), _name, new Color(1f, 1f, 1f, alpha));
-            string detail = DetailOf(_current, japanese);
-            if (detail.Length > 0)
+            // 覆う色（来るときは、線が走って縦に開き、右へ剥がれる。帰るときは、左から覆って右へ抜ける）。
+            float from = left > 0f ? gone : peel;
+            float to = left > 0f ? cover : run;
+            if (to - from > 0.002f)
             {
-                GuidePlate.DrawText(new Rect(textX, rect.y + 72f, textW, 24f), detail, _detail, new Color(0.86f, 0.9f, 1f, 0.92f * alpha));
+                Color tone = Color.Lerp(accent, Color.white, (t < Third ? Mathf.Exp(-30f * Mathf.Repeat(t, Second)) : 0f) * flash);
+                Fill(new Rect(rect.x + rect.width * from, rect.center.y - rect.height * 0.5f * open, rect.width * (to - from), rect.height * open), tone);
             }
             GUI.matrix = baseMatrix;
             GUI.color = previous;
+        }
+
+        // 文字の行 index の場所と濃さ（中身が見えてから、上の行ほど早く、左から滑り込む）。
+        private static Rect Line(int index, float t, float x, float y, float width, float height, out float alpha)
+        {
+            float p = UiEase.Expo(UiEase.Span(t, Third + 0.04f + 0.05f * index, 0.26f));
+            alpha = UiEase.Clamp01(p * 1.7f - 0.5f);
+            return new Rect(x - 30f * (1f - p), y, width, height);
+        }
+
+        // 印が打ち込まれた瞬間に散る線。
+        private static void Burst(Vector2 center, float since, Color color)
+        {
+            float p = UiEase.Span(since, 0f, 0.34f);
+            if (p <= 0f || p >= 1f)
+            {
+                return;
+            }
+            Matrix4x4 before = GUI.matrix;
+            float away = Mathf.Lerp(34f, 78f, UiEase.Expo(p));
+            float length = 30f * (1f - p);
+            for (int i = 0; i < 10; i++)
+            {
+                GUI.matrix = before * HudScale.Around(center, 1f, i * 36f + 12f);
+                Fill(new Rect(center.x - 2f, center.y - away - length, 4f, length), color);
+            }
+            GUI.matrix = before;
         }
 
         // 左の印: 実績は回りながら光る 4 本の光の星、熟練度は菱形の中のレベルの数。
@@ -236,7 +286,7 @@ namespace Airerage.Runtime.Presentation
                 float spin = Mathf.Lerp(-90f, 0f, 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.6f), 3f));
                 for (int i = 0; i < 4; i++)
                 {
-                    GUIUtility.RotateAroundPivot(spin + i * 45f, c);
+                    GUI.matrix = baseMatrix * HudScale.Around(c, 1f, spin + i * 45f);
                     float length = i % 2 == 0 ? icon.height * 0.92f : icon.height * 0.5f;
                     float width = i % 2 == 0 ? 9f : 6f;
                     Fill(new Rect(c.x - width * 0.5f, c.y - length * 0.5f, width, length), new Color(accent.r, accent.g, accent.b, alpha));
@@ -245,7 +295,7 @@ namespace Airerage.Runtime.Presentation
                 Fill(new Rect(c.x - 9f, c.y - 9f, 18f, 18f), new Color(1f, 1f, 1f, alpha));
                 return;
             }
-            GUIUtility.RotateAroundPivot(45f, c);
+            GUI.matrix = baseMatrix * HudScale.Around(c, 1f, 45f);
             float side = icon.width * 0.7f;
             Fill(new Rect(c.x - side * 0.5f - 3f, c.y - side * 0.5f - 3f, side + 6f, side + 6f), new Color(accent.r, accent.g, accent.b, alpha));
             Fill(new Rect(c.x - side * 0.5f, c.y - side * 0.5f, side, side), new Color(Back.r, Back.g, Back.b, alpha));
