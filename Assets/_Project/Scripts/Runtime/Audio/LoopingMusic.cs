@@ -132,6 +132,48 @@ namespace Airerage.Runtime.Audio
             }
         }
 
+        /// <summary>
+        /// 曲の中の、今鳴っている所（秒。小数のまま）。鳴らし始める前は、頭までの残りを負の数で返す（頭から鳴らすときに -0.1 秒など）。止めていれば
+        /// false。曲の拍に合わせて動く絵（MusicClock）が使う。
+        /// </summary>
+        public bool TryGetPlayhead(out double seconds)
+        {
+            seconds = 0.0;
+            if (Cue == null || Cue.Clip == null || _parts[_playing] == null)
+            {
+                return false;
+            }
+            double now = _clock();
+            Part part = _parts[_playing];
+            Part next = _queued ? _parts[1 - _playing] : null;
+            if (next != null && now >= next.Start)
+            {
+                part = next;
+            }
+            int frequency = Cue.Clip.frequency;
+            double position = part.PositionAt(now, frequency);
+            LoopRange(Cue, out int loopStart, out int loopEnd);
+            int length = loopEnd - loopStart;
+            if (position >= loopEnd && length > 0)
+            {
+                position = loopStart + (position - loopEnd) % length;
+            }
+            seconds = position / frequency;
+            return true;
+        }
+
+        /// <summary>曲の中の秒 seconds（今より先）が鳴る時刻（AudioSettings.dspTime）。ループの終わりより先は、くり返した先として数える。</summary>
+        public bool TryGetTimeOf(double seconds, out double at)
+        {
+            at = 0.0;
+            if (!TryGetPlayhead(out double playhead))
+            {
+                return false;
+            }
+            at = _clock() + (seconds - playhead) / _speed;
+            return true;
+        }
+
         // 位置をループの区間に収める（ループの終わりを過ぎていれば、くり返した先の位置）。
         private static int Wrap(double position, int loopStart, int loopEnd)
         {

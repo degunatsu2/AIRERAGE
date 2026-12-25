@@ -6,7 +6,7 @@ namespace Airerage.Runtime.UI
     /// <summary>
     /// 見出しの札（2026-11-08 のユーザーの要望）: 白地に黒の文字の斜めの札に、イメージカラーの縁と、表の札から少し角度のずれた裏の札
     /// （SlantedPlate の裏の札。いつも出して、ゆっくり揺らす）。メインメニューの右の見出しと、ステージ選択の右の見出し。
-    /// Show で文字と色を変えると、前の札は左へ抜けて消え、新しい札が右から伸びて入り、裏の札が少し遅れて伸びて出てからゆっくり揺れ、縁を
+    /// Show で文字と色を変えると、前の札は右の端へ畳まれ、新しい札が右の端から伸びて入り、裏の札が少し遅れて伸びて出てからゆっくり揺れ、縁を
     /// 光が 1 周し、文字が少し遅れて左下からすべり込み（W1）、1 文字ずつはね上がる（W2。D-90。2026-11-08。見本のページと同じ動き）。
     /// 札は 2 枚（_faces）を交互に使う。札の幅は文字に合わせ、_maxWidth を超えるなら字を小さくする。
     /// </summary>
@@ -14,12 +14,10 @@ namespace Airerage.Runtime.UI
     {
         /// <summary>新しい札が入りきるまでの秒数。</summary>
         public const float InSeconds = 0.34f;
-        /// <summary>前の札が抜けて消えるまでの秒数。</summary>
-        public const float OutSeconds = 0.2f;
+        /// <summary>前の札が畳まれて消えるまでの秒数。</summary>
+        public const float OutSeconds = 0.11f;
 
         private const float TextDelay = 0.07f;
-        private const float EnterTravel = 140f;
-        private const float LeaveTravel = 70f;
         // W1: 見本のページの見出し（高さ 96）で、左へ 14・下へ 3 ピクセルの所から 0.16 秒ですべり込む。
         private const float SlantSeconds = 0.16f;
         private const float SlantUnitHeight = 96f;
@@ -208,23 +206,25 @@ namespace Airerage.Runtime.UI
             float t = Time.unscaledTime - _changedAt;
             if (_previous >= 0)
             {
+                // 右の端へ畳まれる（薄くはしない。2 枚が透けて重なると濁って見えた。2026-12-25）。
                 float p = UiEase.Clamp01(t / OutSeconds);
-                _faces[_previous].anchoredPosition = _homes[_previous] + new Vector2(-LeaveTravel * UiEase.InCubic(p), 0f);
-                _faces[_previous].localScale = Vector3.one;
-                _groups[_previous].alpha = 1f - p;
-                SetTextAlpha(_previous, 1f - p, Vector2.zero);
+                _faces[_previous].anchoredPosition = _homes[_previous];
+                _faces[_previous].localScale = new Vector3(Mathf.Max(0.001f, 1f - UiEase.InCubic(p)), 1f, 1f);
+                _groups[_previous].alpha = p < 1f ? 1f : 0f;
+                SetTextAlpha(_previous, 1f, Vector2.zero);
             }
             if (_current >= 0)
             {
-                float p = UiEase.Clamp01(t / InSeconds);
-                // 右から伸びて入る（札の右端を基準に、横に縮んだ所から少し行きすぎて止まる）。
-                _faces[_current].anchoredPosition = _homes[_current] + new Vector2(EnterTravel * (1f - UiEase.OutBack(p, 1.2f)), 0f);
-                _faces[_current].localScale = new Vector3(Mathf.Lerp(0.6f, 1f, UiEase.OutCubic(p)), 1f, 1f);
-                _groups[_current].alpha = UiEase.Clamp01(t / 0.1f);
-                // W1: 左下から札の傾きに沿ってすべり込み、濃くなる。
+                // 右の端から左へ伸びて、少し行きすぎて止まる（前の札が畳み終わる少し前から、その上に重なる）。
+                float start = _previous >= 0 ? OutSeconds * 0.6f : 0f;
+                float p = UiEase.Clamp01((t - start) / (InSeconds - start));
+                _faces[_current].anchoredPosition = _homes[_current];
+                _faces[_current].localScale = new Vector3(Mathf.Max(0.001f, UiEase.OutBack(p, 1.1f)), 1f, 1f);
+                _groups[_current].alpha = p > 0f ? 1f : 0f;
+                // W1: 左下から札の傾きに沿ってすべり込む。
                 float q = UiEase.SnapOut((t - TextDelay) / SlantSeconds);
                 float unit = _faces[_current].sizeDelta.y / SlantUnitHeight;
-                SetTextAlpha(_current, q, SlantFrom * unit * (1f - q));
+                SetTextAlpha(_current, 1f, SlantFrom * unit * (1f - q));
             }
         }
 

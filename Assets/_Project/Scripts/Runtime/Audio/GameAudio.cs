@@ -72,6 +72,26 @@ namespace Airerage.Runtime.Audio
         /// <summary>ステージの曲を鳴らすもの（ステージの曲がなければ null。テスト用）。</summary>
         public LoopingMusic StageMusicPlayer => _stageMusic;
 
+        /// <summary>
+        /// ステージの曲がないときに鳴らしている仮の BGM の、今鳴っている所（秒）と拍の目盛り（鳴らしていなければ false）。仮の BGM は合成なので、
+        /// 1 拍目がちょうど 0 秒で、速さも揺れない。
+        /// </summary>
+        public bool TryGetTemporaryBgm(out double seconds, out BeatGrid grid)
+        {
+            seconds = 0.0;
+            grid = null;
+            if (_stageMusic != null || _bgm == null || !_bgm.isPlaying || _bgmOverride != null)
+            {
+                return false;
+            }
+            seconds = _bgm.time;
+            grid = BgmTense ? TenseGrid : NormalGrid;
+            return true;
+        }
+
+        private static readonly BeatGrid NormalGrid = new BeatGrid(new[] { 0f }, 60.0 / ProceduralAudio.BgmTempo);
+        private static readonly BeatGrid TenseGrid = new BeatGrid(new[] { 0f }, 60.0 / ProceduralAudio.TenseBgmTempo);
+
         /// <summary>これまでに鳴らした効果音（古い順。最後の 64 個まで。テストと確認用）。</summary>
         public IReadOnlyList<SoundId> History => _history;
 

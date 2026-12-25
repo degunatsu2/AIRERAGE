@@ -87,6 +87,9 @@ namespace Airerage.Runtime.Audio
         /// <summary>最後に続きから鳴らした位置（サンプル。テスト用）。</summary>
         public int LastResumeFrom { get; private set; } = -1;
 
+        /// <summary>曲を鳴らしている部品（拍の時計 MusicClock と、曲に合わせて鳴らす効果音が、鳴っている所を読む）。</summary>
+        public LoopingMusic Music => _music;
+
         /// <summary>今鳴っている位置（サンプル。止めていれば -1。テスト用）。</summary>
         public int Position => _music != null ? _music.Position : -1;
 

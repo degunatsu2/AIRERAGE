@@ -10,7 +10,8 @@ namespace Airerage.Runtime.UI
     /// 見出しの札は白地に黒の文字で、縁と裏の札は項目の色（MenuOption.Accent。札の縁・裏の札・縁を回る光・左の絵と同じ色。2026-11-08 の
     /// ユーザーの要望。それまでは項目の色の縁取りの大きな文字）。
     /// 左の白い背景（MainMenuPanel。D-91）の斜めの帯も、選んでいる項目の色にする。説明は白地に黒の文字の説明の札（DescriptionPlate。縁と
-    /// 裏の札は項目の色。ステージ選択と同じ。2026-11-08）。
+    /// 裏の札は項目の色。ステージ選択と同じ。2026-11-08）。項目を変えると、説明の札も見出しの札と同じように右の端へ畳まれ、新しい文で
+    /// 伸びて出る（2026-12-25）。
     /// </summary>
     public sealed class MainMenuBackdrop : MonoBehaviour
     {
@@ -25,9 +26,17 @@ namespace Airerage.Runtime.UI
         [Tooltip("左上のロゴの縁取り（縁の色を選んだ項目の色に移す。D-92 の T2。2026-11-09）")]
         [SerializeField] private TitleStroke _logo;
 
-        private Vector2 _descriptionHome;
+        // 説明の札が右の端へ畳まれる秒と、右の端から伸びて出る秒（見出しの札 HeadingPlate と同じ動きで、少し後）。
+        private const float FoldSeconds = 0.08f;
+        private const float UnfoldAt = 0.1f;
+        private const float UnfoldSeconds = 0.3f;
+
         private float _changedAt = -10f;
         private int _shown = -1;
+        private string _text = string.Empty;
+        private Color _accent;
+        // 畳み終わったら入れ替える文があるか。
+        private bool _textPending;
 
         /// <summary>今出している項目（テスト用。まだなければ -1）。</summary>
         public int Shown => _shown;
@@ -44,8 +53,8 @@ namespace Airerage.Runtime.UI
         /// <summary>左上のロゴの縁取り（テスト用）。</summary>
         public TitleStroke Logo => _logo;
 
-        /// <summary>今出している説明（テスト用）。</summary>
-        public string Description => _description != null ? _description.Value : string.Empty;
+        /// <summary>今出している説明（畳んでいる間は、次に出す説明。テスト用）。</summary>
+        public string Description => _textPending ? _text : _description != null ? _description.Value : string.Empty;
 
         /// <summary>説明の札（テスト用）。</summary>
         public DescriptionPlate DescriptionPlate => _description;
@@ -65,10 +74,6 @@ namespace Airerage.Runtime.UI
 
         private void Awake()
         {
-            if (_description != null)
-            {
-                _descriptionHome = ((RectTransform)_description.transform).anchoredPosition;
-            }
             for (int i = 0; i < _items.Length; i++)
             {
                 int index = i;
@@ -83,10 +88,11 @@ namespace Airerage.Runtime.UI
         {
             // 画面を出し直したときは、前の名前の動きを残さない（見出しの札も自分で消す）。
             _shown = -1;
+            _textPending = false;
             if (_description != null)
             {
                 // 項目を選ぶまで説明の札は見せない。
-                DescriptionGroup().alpha = 0f;
+                Unfold(0f);
             }
         }
 
@@ -97,6 +103,7 @@ namespace Airerage.Runtime.UI
             {
                 return;
             }
+            bool first = _shown < 0;
             _shown = index;
             if (_heading != null && _items[index] != null)
             {
@@ -112,9 +119,16 @@ namespace Airerage.Runtime.UI
             }
             if (_description != null && _items[index] != null)
             {
-                _description.Show(Loc.T(At(_english, index), At(_japanese, index)), _items[index].Accent);
+                _text = Loc.T(At(_english, index), At(_japanese, index));
+                _accent = _items[index].Accent;
+                _textPending = true;
             }
-            _changedAt = Time.unscaledTime;
+            _changedAt = Time.unscaledTime - (first ? FoldSeconds : 0f);
+            if (!Application.isPlaying)
+            {
+                // 再生していないとき（画面を撮る道具）は、出しきった形で見せる。
+                _changedAt = -10f;
+            }
             Animate();
         }
 
@@ -127,14 +141,29 @@ namespace Airerage.Runtime.UI
 
         private void Animate()
         {
-            if (_description == null)
+            if (_description == null || _shown < 0)
             {
                 return;
             }
             float t = Time.unscaledTime - _changedAt;
-            float p = UiEase.Clamp01((t - 0.1f) / 0.32f);
-            ((RectTransform)_description.transform).anchoredPosition = _descriptionHome + new Vector2(0f, -10f * (1f - UiEase.OutCubic(p)));
-            DescriptionGroup().alpha = p;
+            if (t < FoldSeconds)
+            {
+                Unfold(1f - UiEase.InCubic(t / FoldSeconds));
+                return;
+            }
+            if (_textPending)
+            {
+                _textPending = false;
+                _description.Show(_text, _accent);
+            }
+            Unfold(UiEase.Glide(UiEase.Span(t, UnfoldAt, UnfoldSeconds)));
+        }
+
+        // 説明の札を、右の端を基準に width（0〜1）の幅にする（0 なら見せない）。
+        private void Unfold(float width)
+        {
+            _description.transform.localScale = new Vector3(Mathf.Max(0.001f, width), 1f, 1f);
+            DescriptionGroup().alpha = width > 0f ? 1f : 0f;
         }
 
         private CanvasGroup DescriptionGroup()

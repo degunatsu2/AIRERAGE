@@ -6,8 +6,8 @@ namespace Airerage.Runtime.UI
 {
     /// <summary>
     /// メニューの白い背景（D-91。ユーザーが選んだ M2「項目の色の帯」を白地に。2026-11-08）: 不透明な白っぽい地に、うすい斜線の地模様、
-    /// 選んでいる項目の色の大きな斜めの帯（札と同じ向きに 18° 傾く）と、その左の細い帯。項目を変えると、帯の色が 0.25 秒で変わり、帯が
-    /// 項目ごとに少し右へずれる（0.35 秒）。見本のページ（メインメニューの背景の案）と同じ割合で描く。
+    /// 選んでいる項目の色の大きな斜めの帯（札と同じ向きに 18° 傾く）と、その左の細い帯。項目を変えると、カーソルの動いた向きへ帯の色が
+    /// 塗り替わり（0.25 秒。前の色と混ぜない。混ぜると途中で灰色に濁った。2026-12-25）、帯が項目ごとに少し右へずれる（0.35 秒）。見本のページ（メインメニューの背景の案）と同じ割合で描く。
     /// 帯は項目の色を白に寄せた淡い色にし、左の端だけ項目の色そのものの線を引く（項目の色の裏の札が帯に溶けて一部しか見えなかったので、
     /// 帯を淡くして裏の札を浮かせた。ユーザーの指摘、2026-11-08）。
     /// 試合の画面との境目（D-92 で端を帯と同じ向きに傾けた。高さの真ん中が元の位置）の模様は D-94 の H19「ぬいめ」の手直し（2026-11-14 の
@@ -127,6 +127,8 @@ namespace Airerage.Runtime.UI
         [SerializeField, HideInInspector] private Color _fromColor = Color.clear;
         [SerializeField, HideInInspector] private Color _toColor = Color.clear;
         [SerializeField, HideInInspector] private float _colorAt = -10f;
+        // 塗り替えが上から下へ進むか（下の項目へ移ったとき）。
+        [SerializeField, HideInInspector] private bool _downward = true;
         [SerializeField, HideInInspector] private float _fromLeft = 0.5f;
         [SerializeField, HideInInspector] private float _toLeft = 0.5f;
         [SerializeField, HideInInspector] private float _moveAt = -10f;
@@ -145,6 +147,18 @@ namespace Airerage.Runtime.UI
 
         /// <summary>地の色（テスト用）。</summary>
         public Color Paper => _paper;
+
+        /// <summary>帯の地の色（項目の色を白に寄せた淡い色。まだ選んでいなければ地の色）。</summary>
+        public Color BandPaper => _index < 0 ? _paper : Color.Lerp(BandColor, Color.white, BandTint);
+
+        /// <summary>白い背景の右の端と、帯の左の端の場所（space の座標の x。真ん中の高さで）。</summary>
+        public void EdgesIn(RectTransform space, out float bandLeft, out float right)
+        {
+            Rect r = rectTransform.rect;
+            float x = r.xMin + r.width * (_index < 0 ? 1f : BandLeftNow);
+            bandLeft = space.InverseTransformPoint(rectTransform.TransformPoint(new Vector3(x, r.center.y))).x;
+            right = space.InverseTransformPoint(rectTransform.TransformPoint(new Vector3(r.xMax, r.center.y))).x;
+        }
 
         /// <summary>境目（テスト用）。</summary>
         public EdgeSides Edges => _edges;
@@ -179,6 +193,7 @@ namespace Airerage.Runtime.UI
             bool first = _index < 0 || !Application.isPlaying || !isActiveAndEnabled;
             _fromColor = first ? accent : CurrentColor(now);
             _toColor = accent;
+            _downward = index >= _index;
             _colorAt = first ? -10f : now;
             float left = _bandLeft + BandStep * Mathf.Max(0, index);
             _fromLeft = first ? left : CurrentLeft(now);
@@ -199,6 +214,7 @@ namespace Airerage.Runtime.UI
             _fromColor = other._fromColor;
             _toColor = other._toColor;
             _colorAt = other._colorAt;
+            _downward = other._downward;
             _fromLeft = other._fromLeft;
             _toLeft = other._toLeft;
             _moveAt = other._moveAt;
@@ -206,11 +222,14 @@ namespace Airerage.Runtime.UI
             SetVerticesDirty();
         }
 
+        // 帯の今の色（塗り替えの途中では、半分を過ぎたら新しい色。混ぜた色は作らない）。
         private Color CurrentColor(float now)
         {
-            float t = (now - _colorAt) / ColorSeconds;
-            return t >= 1f ? _toColor : Color.Lerp(_fromColor, _toColor, UiEase.CssEase(t));
+            return Wipe(now) >= 0.5f ? _toColor : _fromColor;
         }
+
+        // 塗り替えの進み（0〜1）。
+        private float Wipe(float now) => now - _colorAt >= ColorSeconds ? 1f : UiEase.Glide((now - _colorAt) / ColorSeconds);
 
         private float CurrentLeft(float now)
         {
@@ -249,7 +268,7 @@ namespace Airerage.Runtime.UI
 
             Color paper = _paper;
             paper.a *= tint;
-            AddPolygon(vh, r, new[] { new Vector2(xMin, r.yMin), new Vector2(xMin, r.yMax), new Vector2(xMax, r.yMax), new Vector2(xMax, r.yMin) }, paper);
+            AddPolygon(vh, r, r, new[] { new Vector2(xMin, r.yMin), new Vector2(xMin, r.yMax), new Vector2(xMax, r.yMax), new Vector2(xMax, r.yMin) }, paper);
 
             // 斜線の地模様（札と同じ向きに、上が右へ傾いた細い線）。
             Color stripe = _stripe;
@@ -257,16 +276,36 @@ namespace Airerage.Runtime.UI
             float rise = r.height * StripeLean;
             for (float x = xMin - rise; x < xMax; x += StripePeriod)
             {
-                AddPolygon(vh, r, new[]
+                AddPolygon(vh, r, r, new[]
                 {
                     new Vector2(x, r.yMin), new Vector2(x + rise, r.yMax), new Vector2(x + rise + StripeWidth, r.yMax), new Vector2(x + StripeWidth, r.yMin),
                 }, stripe);
             }
 
+            // 帯と境目。色が変わる間は、進んだ所までを新しい色、残りを前の色で描く（前の色と混ぜない。2026-12-25）。
+            float wipe = Wipe(now);
+            if (_index < 0 || wipe >= 1f)
+            {
+                AddBand(vh, r, r, xMax, tint, paper, _toColor, right, left, now);
+                return;
+            }
+            float front = _downward ? Mathf.Lerp(r.yMax, r.yMin, wipe) : Mathf.Lerp(r.yMin, r.yMax, wipe);
+            Rect above = Rect.MinMaxRect(r.xMin, front, r.xMax, r.yMax);
+            Rect below = Rect.MinMaxRect(r.xMin, r.yMin, r.xMax, front);
+            AddBand(vh, r, _downward ? below : above, xMax, tint, paper, _fromColor, right, left, now);
+            AddBand(vh, r, _downward ? above : below, xMax, tint, paper, _toColor, right, left, now);
+        }
+
+        // 高さが part の範囲の、帯（色 accent）と境目。r は地の全体。
+        private void AddBand(VertexHelper vh, Rect r, Rect part, float xMax, float tint, Color paper, Color accent, bool right, bool left, float now)
+        {
+            if (part.height <= 0.01f)
+            {
+                return;
+            }
             Color band = paper;
             if (_index >= 0)
             {
-                Color accent = CurrentColor(now);
                 accent.a *= tint;
                 float half = r.height * 0.5f * Skew;
                 // 細い帯。
@@ -274,44 +313,44 @@ namespace Airerage.Runtime.UI
                 strip.a *= StripAlpha;
                 float stripLeft = r.xMin + r.width * _stripLeft;
                 float stripRight = stripLeft + r.width * StripWidth;
-                AddPolygon(vh, r, Slanted(r, stripLeft, stripRight, half), strip);
+                AddPolygon(vh, r, part, Slanted(r, stripLeft, stripRight, half), strip);
                 // 大きな帯（右は地の外まで）。項目の色を白に寄せた淡い色で、左の端だけ項目の色そのものの線。
                 band = Color.Lerp(accent, new Color(1f, 1f, 1f, accent.a), BandTint);
                 float bandLeft = r.xMin + r.width * CurrentLeft(now);
-                AddPolygon(vh, r, Slanted(r, bandLeft, xMax + r.width + half, half), band);
-                AddPolygon(vh, r, Slanted(r, bandLeft, bandLeft + EdgeWidth, half), accent);
+                AddPolygon(vh, r, part, Slanted(r, bandLeft, xMax + r.width + half, half), band);
+                AddPolygon(vh, r, part, Slanted(r, bandLeft, bandLeft + EdgeWidth, half), accent);
             }
 
             // 試合の画面との境目: ぼかしと縫い目（右の端の 1 列目とぼかしは帯の色、左の端は地の色）。
             if (right || left)
             {
-                Color accent = _index >= 0 ? CurrentColor(now) : _paper;
-                accent.a = tint;
+                Color line = _index >= 0 ? accent : _paper;
+                line.a = tint;
                 if (right)
                 {
-                    AddEdge(vh, r, r.xMax, 1f, _index >= 0 ? band : paper, accent, _index >= 0);
+                    AddEdge(vh, r, part, r.xMax, 1f, _index >= 0 ? band : paper, line, _index >= 0);
                 }
                 if (left)
                 {
-                    AddEdge(vh, r, r.xMin, -1f, paper, accent, _index >= 0);
+                    AddEdge(vh, r, part, r.xMin, -1f, paper, line, _index >= 0);
                 }
             }
         }
 
         // 高さの真ん中で x = edge を通る傾いた端（side が 1 なら外は右、-1 なら左）に、ぼかしと縫い目を描く。c はその端の地の色、accent は
-        // 画面の色（hasAccent でなければ地の色。内側の縫い目は斜線の地模様の色を濃くした色にする）。
-        private void AddEdge(VertexHelper vh, Rect r, float edge, float side, Color c, Color accent, bool hasAccent)
+        // 画面の色（hasAccent でなければ地の色。内側の縫い目は斜線の地模様の色を濃くした色にする）。part は描く高さの範囲。
+        private void AddEdge(VertexHelper vh, Rect r, Rect part, float edge, float side, Color c, Color accent, bool hasAccent)
         {
             float mid = r.center.y;
             // ぼかし: 地は境目より EdgeFeatherWidth の半分だけ内側で切ってあるので、そこから境目の外の半分まで、地の色から透明へ。
             float half = EdgeFeatherWidth * 0.5f;
             Color clear = c;
             clear.a = 0f;
-            float lowInner = edge + EdgeLean * (r.yMin - mid) - side * half;
-            float highInner = edge + EdgeLean * (r.yMax - mid) - side * half;
+            float lowInner = edge + EdgeLean * (part.yMin - mid) - side * half;
+            float highInner = edge + EdgeLean * (part.yMax - mid) - side * half;
             AddGradientQuad(vh,
-                new Vector2(lowInner, r.yMin), new Vector2(highInner, r.yMax),
-                new Vector2(highInner + side * EdgeFeatherWidth, r.yMax), new Vector2(lowInner + side * EdgeFeatherWidth, r.yMin), c, clear);
+                new Vector2(lowInner, part.yMin), new Vector2(highInner, part.yMax),
+                new Vector2(highInner + side * EdgeFeatherWidth, part.yMax), new Vector2(lowInner + side * EdgeFeatherWidth, part.yMin), c, clear);
 
             Color white = new Color(1f, 1f, 1f, accent.a);
             Color pastel = Color.Lerp(accent, white, StitchTint);
@@ -321,7 +360,7 @@ namespace Airerage.Runtime.UI
                 // 内側の列は画面の色。外の列（今は使っていない）は、1 列目がその端の地の色、2 列目からは画面の色を白に寄せた色。
                 Stitch stitch = Stitches[i];
                 Color color = stitch.Offset < 0f ? inner : i == 0 ? c : hasAccent ? pastel : c;
-                AddStitches(vh, r, edge, side, mid, stitch, color);
+                AddStitches(vh, r, part, edge, side, mid, stitch, color);
             }
         }
 
@@ -338,7 +377,7 @@ namespace Airerage.Runtime.UI
         }
 
         // 境目から stitch.Offset の所に、境目と同じ向きの角の丸い短い線を並べる（地の上下の端で切る）。
-        private static void AddStitches(VertexHelper vh, Rect r, float edge, float side, float mid, Stitch stitch, Color c)
+        private static void AddStitches(VertexHelper vh, Rect r, Rect part, float edge, float side, float mid, Stitch stitch, Color c)
         {
             float period = stitch.Length + stitch.Gap;
             // 境目に沿った向き（上が右へ傾く）。線の長さは高さで測る。
@@ -348,7 +387,8 @@ namespace Airerage.Runtime.UI
             for (float y0 = r.yMin + stitch.Gap * 0.5f; y0 < r.yMax; y0 += period)
             {
                 float y1 = Mathf.Min(y0 + stitch.Length, r.yMax);
-                if (y1 - y0 < stitch.Width)
+                // 塗り替えの途中では、描く範囲に始まりのある線だけ（1 本の途中では切らない）。
+                if (y1 - y0 < stitch.Width || y0 < part.yMin || y0 >= part.yMax)
                 {
                     continue;
                 }
@@ -378,8 +418,8 @@ namespace Airerage.Runtime.UI
             };
         }
 
-        // 地の左右の端（境目なら傾いた線、画面の端ならまっすぐな線）で切ってから、凸の多角形として足す。
-        private void AddPolygon(VertexHelper vh, Rect r, Vector2[] points, Color c)
+        // 地の左右の端（境目なら傾いた線、画面の端ならまっすぐな線）と、描く高さの範囲 part で切ってから、凸の多角形として足す。
+        private void AddPolygon(VertexHelper vh, Rect r, Rect part, Vector2[] points, Color c)
         {
             Polygon.Clear();
             Polygon.AddRange(points);
@@ -389,11 +429,39 @@ namespace Airerage.Runtime.UI
             bool rightEdge = _edges != EdgeSides.None;
             ClipX(Polygon, r.xMin + (leftEdge ? EdgeFeatherWidth * 0.5f : 0f), leftEdge ? EdgeLean : 0f, mid, true);
             ClipX(Polygon, r.xMax - (rightEdge ? EdgeFeatherWidth * 0.5f : 0f), rightEdge ? EdgeLean : 0f, mid, false);
+            if (part.height < r.height)
+            {
+                ClipY(Polygon, part.yMin, true);
+                ClipY(Polygon, part.yMax, false);
+            }
             if (Polygon.Count < 3)
             {
                 return;
             }
             AddConvex(vh, Polygon, c);
+        }
+
+        // 高さ y の上（keepAbove でなければ下）だけを残す。
+        private static void ClipY(List<Vector2> polygon, float y, bool keepAbove)
+        {
+            Clipped.Clear();
+            for (int i = 0; i < polygon.Count; i++)
+            {
+                Vector2 a = polygon[i];
+                Vector2 b = polygon[(i + 1) % polygon.Count];
+                float da = keepAbove ? a.y - y : y - a.y;
+                float db = keepAbove ? b.y - y : y - b.y;
+                if (da >= 0f)
+                {
+                    Clipped.Add(a);
+                }
+                if ((da >= 0f) != (db >= 0f))
+                {
+                    Clipped.Add(Vector2.Lerp(a, b, da / (da - db)));
+                }
+            }
+            polygon.Clear();
+            polygon.AddRange(Clipped);
         }
 
         private static void AddConvex(VertexHelper vh, List<Vector2> points, Color c)

@@ -40,7 +40,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private GameObject _title;
         [Tooltip("タイトルロゴ（D-96。タイトルを出すたびに演出を始める）")]
         [SerializeField] private TitleLogo _titleLogo;
-        [SerializeField] private Text _pressAnyButton;
+        [Tooltip("タイトルの、ロゴの後ろの舞台（起動したときの演出・帯・案内）")]
+        [SerializeField] private TitleStage _titleStage;
         [SerializeField] private GameObject _main;
         [SerializeField] private MenuOption _single;
         [SerializeField] private MenuOption _local;
@@ -82,7 +83,6 @@ namespace Airerage.Runtime.UI
         private IDisposable _anyButton;
         // リプレイの一覧を、リプレイの共有の画面から開いたか（戻る先。docs/23 T10-12）。
         private bool _replaysFromShare;
-        private float _shownAt;
         private int _selectAtFrame = -1;
         private MenuOption _focus;
         // ステージ選択の後に始めるもの（トレーニング・ローカル対戦・シングルモード）と、ローカル対戦に参加した人、シングルモードの CPU の強さ。
@@ -547,11 +547,6 @@ namespace Airerage.Runtime.UI
                 _selectAtFrame = -1;
                 SelectFirst();
             }
-            if (ShowingTitle && _pressAnyButton != null)
-            {
-                float pulse = 0.5f + 0.5f * Mathf.Sin((Time.unscaledTime - _shownAt) * 3f);
-                _pressAnyButton.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * pulse);
-            }
         }
 
         /// <summary>タイトルを出す（どれかのキー・ボタンでメインメニューへ）。ロゴの演出を始めからする。</summary>
@@ -563,16 +558,26 @@ namespace Airerage.Runtime.UI
         /// <summary>タイトルロゴ（テスト用）。</summary>
         public TitleLogo TitleLogo => _titleLogo;
 
+        /// <summary>タイトルの舞台（テスト用）。</summary>
+        public TitleStage TitleStage => _titleStage;
+
         // replayLogo: ロゴの演出を始めからするか（終了の確認を閉じて戻ったときは、タイトルが出たままなのでしない）。
+        // ゲームを始めて最初のタイトルだけ、曲の前奏に合わせた長い演出にする（docs/15 6.80）。
         private void ShowTitle(bool replayLogo)
         {
             HideAll();
             _title.SetActive(true);
-            if (replayLogo && _titleLogo != null)
+            if (replayLogo && _titleStage != null)
             {
-                _titleLogo.Play();
+                if (_flow == null || !_flow.TitlePassed)
+                {
+                    _titleStage.PlayOpening();
+                }
+                else
+                {
+                    _titleStage.PlayShort();
+                }
             }
-            _shownAt = Time.unscaledTime;
             if (EventSystem.current != null)
             {
                 EventSystem.current.SetSelectedGameObject(null);

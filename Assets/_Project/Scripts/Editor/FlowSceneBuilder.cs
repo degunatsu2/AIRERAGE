@@ -640,9 +640,9 @@ namespace Airerage.Editor
             Canvas canvas = MenuUiBuilder.CreateCanvas("Menu", 0);
             var white = Color.white;
 
-            // タイトル: タイトルロゴ（D-96）と、点滅する「PRESS ANY BUTTON」。
+            // タイトル: 後ろの舞台（起動したときの演出・ロゴの後ろの帯・「PRESS ANY BUTTON」。docs/15 6.80）と、タイトルロゴ（D-96）。
             RectTransform title = MenuUiBuilder.CreateFull(canvas.transform, "Title");
-            MenuUiBuilder.CreateFill(title, "Band", new Color(0f, 0f, 0f, 0.45f), new Vector2(0f, 0.46f), new Vector2(1f, 0.74f));
+            TitleStage titleStage = MenuUiBuilder.CreateFull(title, "Stage").gameObject.AddComponent<TitleStage>();
             // ロゴは図形のメッシュで描く（文字とアンカーの枠は白、ワイヤーと中の菱形はシアン。2026-11-16 のユーザーの決定）。
             var logoGo = new GameObject("Logo", typeof(RectTransform));
             logoGo.transform.SetParent(title, false);
@@ -653,8 +653,7 @@ namespace Airerage.Editor
             logoRect.sizeDelta = new Vector2(1180f, 200f);
             TitleLogo titleLogo = logoGo.AddComponent<TitleLogo>();
             titleLogo.Configure(white, TitleLogoCyan);
-            UnityEngine.UI.Text press = MenuUiBuilder.CreateText(title, "PressAnyButton", "PRESS ANY BUTTON", 34, FontStyle.Bold,
-                TextAnchor.MiddleCenter, new Vector2(0.5f, 0.28f), Vector2.zero, new Vector2(800f, 60f), white);
+            titleStage.Configure(titleLogo, camera.GetComponent<MenuCameraDrift>());
 
             // メインメニュー: 左に縦に並んだ斜めの札。
             RectTransform main = MenuUiBuilder.CreateFull(canvas.transform, "Main");
@@ -766,7 +765,7 @@ namespace Airerage.Editor
             MenuUiBuilder.CreateClickSparks(canvas.transform);
             SandboxWireSceneBuilder.SetReference(screens, "_title", title.gameObject);
             SandboxWireSceneBuilder.SetReference(screens, "_titleLogo", titleLogo);
-            SandboxWireSceneBuilder.SetReference(screens, "_pressAnyButton", press);
+            SandboxWireSceneBuilder.SetReference(screens, "_titleStage", titleStage);
             SandboxWireSceneBuilder.SetReference(screens, "_main", main.gameObject);
             string[] fields = { "_single", "_local", "_network", "_training", "_options", "_quit" };
             for (int i = 0; i < fields.Length; i++)

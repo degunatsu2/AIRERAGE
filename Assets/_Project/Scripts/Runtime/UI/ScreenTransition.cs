@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Airerage.Runtime.Audio;
+using Airerage.Runtime.Settings;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Utilities;
@@ -11,43 +13,47 @@ namespace Airerage.Runtime.UI
     /// <summary>画面の切り替えの演出の種類（D-87。ユーザーの決定、2026-11-07）。</summary>
     public enum TransitionKind
     {
-        /// <summary>T1 ガストアウト: 札が風に吹かれたように流れて消え、次の札が反対側から吹き込む（ほとんどの画面。戻るときは向きが逆）。</summary>
+        /// <summary>
+        /// T1 ガストアウト: 斜めの帯が画面を横切り、その縁で前の画面と次の画面が入れ替わる。札は風に吹かれたように流れ、次の札が反対側から
+        /// 入る（ほとんどの画面。戻るときは向きが逆）。
+        /// </summary>
         Gust,
 
         /// <summary>
-        /// T2 スラントワイプ → T9 ロスターカスケード: 斜めの札 3 枚（1 枚目は選んだモードの色）が画面を覆って開き、キャラクター選択の
-        /// アイコンが順にめくれて並ぶ。キャラクター選択からメインメニューへ戻るときも（「MAIN MENU」、水色、逆向き。2026-11-07）。
+        /// T2 スラントワイプ → T9 ロスターカスケード: 決めた札が、その場所から伸びて画面を覆い、行き先の名前が打ち込まれ、名前ごと斜めの柱に
+        /// 切り分かれて抜ける。その後ろで、キャラクター選択のアイコンが順にめくれて並ぶ。キャラクター選択からメインメニューへ戻るときも
+        /// （「MAIN MENU」、水色、逆向き。2026-11-07）。
         /// </summary>
         SlantCascade,
 
-        /// <summary>T4 スカイダイブ: タイトルが手前へ抜け、速さの線と白い光とともに空の中のメインメニューへ（カメラも前へ突進する）。</summary>
+        /// <summary>
+        /// T4 スカイダイブ: タイトルのロゴのアンカーへ飛び込み、広がった菱形の最後の白が、そのままメインメニューの白い背景になる。
+        /// </summary>
         SkyDive,
     }
 
     /// <summary>
-    /// メニューの画面の切り替えの演出（D-87）。画面を入れ替える処理（swap）はすぐに行い、見た目だけを動かす:
+    /// メニューの画面の切り替えの演出（D-87。形は ScreenCuts。薄く重ねて混ぜる所はなく、形の縁で前と次の画面を分ける。docs/15 6.80）。
+    /// 画面を入れ替える処理（swap）はすぐに行い、見た目だけを動かす:
     /// 1. 出ていく画面の写しを作り（操作に反応する部品を外した、絵と文字だけの写し）、写しを動かして消す。
     /// 2. 出てくる画面は、動きが終わるまで透明にしておき、その写しを動かして出す。終わったら写しを消して本物を見せる。
     ///    出てくる画面の写しは、動いている本物に毎フレーム合わせる（札の位置・濃さ・色・演出の状態。選んだ項目が変わったときや、ほかの項目が
     ///    暗く下がる B13 が、切り替えの途中でも見えるように。2026-11-08）。
     /// 出てくる画面は入れ替えた瞬間から操作できる（演出で待たせない。今までの切り替えと同じ）。動いている間にキー・ボタンを押すと、
     /// 演出を最後まで早送りして本物の画面を見せる（押した入力は、今までどおり画面が受け取る）。
-    /// 動かす単位は、画面の直下の子（TransitionGroup の印のある入れ物は、その子を 1 つずつ）。画面の 35% より大きい背景は動かさずに
-    /// 薄く消す・出す。
+    /// 動かす単位は、画面の直下の子（TransitionGroup の印のある入れ物は、その子を 1 つずつ）。画面の 35% より大きい背景は動かさない。
     /// メニューの Canvas の最後の子（いちばん手前）に置く。写しはこの直前に置く。
     /// </summary>
     public sealed class ScreenTransition : MonoBehaviour
     {
         private const float BackdropArea = 0.35f;
         private static readonly Color BandCyan = new Color(0.35f, 0.85f, 1f);
-        private static readonly Color BandWhite = new Color(0.93f, 0.97f, 1f);
-        private static readonly Color BandNavy = new Color(0.04f, 0.09f, 0.15f);
 
         [Tooltip("画面の親（メニューの Canvas）。直下の子が画面")]
         [SerializeField] private RectTransform _screens;
         [Tooltip("入れ替えの対象にしない子（終了の確認など）")]
         [SerializeField] private GameObject[] _ignore = new GameObject[0];
-        [Tooltip("スカイダイブで前へ突進させる背景のカメラ（なくてもよい）")]
+        [Tooltip("背景のカメラ（切り替えでは動かさない。なくてもよい）")]
         [SerializeField] private MenuCameraDrift _camera;
 
         private sealed class Part
@@ -58,6 +64,7 @@ namespace Airerage.Runtime.UI
             public Vector3 Scale;
             public float BaseAlpha;
             public Vector2 Center;
+            public float HalfWidth;
             public bool Tile;
             public bool Backdrop;
             // 写した元の本物（出てくる画面の写しは、本物の動きに合わせる。2026-11-08）。
@@ -135,6 +142,12 @@ namespace Airerage.Runtime.UI
         private Color _accent = BandCyan;
         private IDisposable _anyButton;
         private bool _frozen;
+        // 演出が始まってからの秒（形を描く部品が読む）と、出てくる画面の写しができるまで時間を止めておく所。
+        private float _time;
+        private float _holdAt;
+        private RectTransform _origin;
+        private ShapeCanvas _dive;
+        private MainMenuPanel _divePanel;
 
         /// <summary>演出の途中か。</summary>
         public bool Running => _running;
@@ -210,6 +223,10 @@ namespace Airerage.Runtime.UI
                 decided.Punch();
             }
             _accent = accent ?? (decided != null ? decided.Accent : BandCyan);
+            _origin = decided != null && decided.Plate != null ? decided.Plate.rectTransform : origin;
+            _dive = null;
+            _divePanel = null;
+            _time = 0f;
 
             _before.Clear();
             CollectActive(_before);
@@ -310,6 +327,12 @@ namespace Airerage.Runtime.UI
                 _incomingPending = false;
                 BuildIncoming();
             }
+            if (_incomingPending && t > _holdAt)
+            {
+                // コマが遅いときは、覆う直前で待つ（次の画面がないまま、前の画面を消さない）。
+                _t0 += t - _holdAt;
+                t = _holdAt;
+            }
             Step(t);
             if (!_incomingPending && t >= EndTime())
             {
@@ -319,71 +342,94 @@ namespace Airerage.Runtime.UI
 
         // ---- 演出の組み立て -----------------------------------------------------------------------------------------------
 
+        // 形（ScreenCuts）を描く部品の、画面の高さを 1080 としたときの座標に直す。
+        private Vector2 ToShape(Vector2 local) => (local - _screens.rect.center) * (ShapeGraphic.Height / _screens.rect.height);
+
+        // 演出の形を、いちばん手前に重ねる。
+        private ShapeCanvas AddShape(string name, float seconds, Action<ShapeBrush, float> painter)
+        {
+            ShapeCanvas canvas = ShapeCanvas.Create(_layer, name, painter);
+            _temps.Add(canvas.gameObject);
+            AddTrack(0f, seconds, false, _ => canvas.Repaint());
+            AddCue(seconds, () => canvas.Painter = null);
+            return canvas;
+        }
+
         private void BuildOutgoing()
         {
+            bool flash = AccessibilitySettings.Current.Flash01 > 0.5f;
             switch (LastKind)
             {
                 case TransitionKind.SkyDive:
                 {
-                    // 背景のステージはズームしない（突進した後にメインメニューで元の距離へ戻るのが不自然。2026-11-18 の要望）。
-                    // 速さの線と白い光だけで突き抜ける。
-                    var lines = NewFull("SpeedLines").gameObject.AddComponent<SpeedLines>();
-                    lines.Configure(Vector2.zero, UnityEngine.Random.Range(1, int.MaxValue));
-                    AddTrack(0f, 0.64f, false, p => lines.Progress = p >= 1f ? -1f : p);
-                    AddFlash(0.3f, 0.24f, 0.75f);
+                    // ロゴのアンカーへ寄りながら、アンカーの菱形が画面いっぱいに広がる。背景のステージはズームしない（突進した後に
+                    // メインメニューで元の距離へ戻るのが不自然。2026-11-18 の要望）。
+                    Vector2 anchor = Vector2.zero;
+                    foreach (Ghost ghost in _outgoing)
+                    {
+                        TitleLogo logo = ghost.Root.GetComponentInChildren<TitleLogo>();
+                        if (logo != null)
+                        {
+                            anchor = logo.AnchorIn(_screens);
+                        }
+                    }
                     foreach (Ghost ghost in _outgoing)
                     {
                         Ghost g = ghost;
-                        AddTrack(0f, 0.38f, false, p =>
+                        Vector2 at = anchor - _screens.rect.center;
+                        AddTrack(0f, DiveCut.Covered, false, p =>
                         {
-                            g.Root.localScale = Vector3.one * (1f + 1.6f * UiEase.InCubic(p));
-                            g.Group.alpha = 1f - p;
+                            float scale = 1f + 0.5f * UiEase.InCubic(p);
+                            g.Root.localScale = Vector3.one * scale;
+                            g.Root.anchoredPosition = at * (1f - scale);
                         });
                     }
-                    AddCue(0.38f, DestroyOutgoing);
+                    var cut = new DiveCut();
+                    Vector2 from = ToShape(anchor);
+                    _dive = AddShape("Dive", DiveCut.Handover, (brush, width) =>
+                    {
+                        float t = _time;
+                        if (t < DiveCut.Covered)
+                        {
+                            cut.PaintGrow(brush, width, t, from);
+                            return;
+                        }
+                        MainMenuPanel panel = _divePanel;
+                        if (panel == null)
+                        {
+                            return;
+                        }
+                        panel.EdgesIn(_screens, out float band, out float edge);
+                        cut.PaintSheet(brush, width, t, ToShape(new Vector2(band, 0f)).x, ToShape(new Vector2(edge, 0f)).x, panel.BandPaper, panel.BandColor);
+                    });
+                    _holdAt = DiveCut.Covered - 0.01f;
+                    AddCue(DiveCut.Covered, DestroyOutgoing);
                     break;
                 }
                 case TransitionKind.SlantCascade:
                 {
-                    float end = 0f;
-                    foreach (Ghost ghost in _outgoing)
+                    // 決めた札が、その場所から伸びて画面を覆う。前の画面は動かさずに、覆われてから消す。
+                    var cut = new CascadeCut();
+                    float half = _screens.rect.width / _screens.rect.height * ShapeGraphic.Height * 0.5f;
+                    var plate = new Rect(_dir * (half + 200f), -36f, 0f, 72f);
+                    if (_origin != null)
                     {
-                        for (int i = 0; i < ghost.Parts.Count; i++)
-                        {
-                            Part part = ghost.Parts[i];
-                            float start = 0.09f + i * 0.01f;
-                            AddTrack(start, 0.22f, false, p => Pose(part, new Vector2(-_dir * 60f * UiEase.InCubic(p), 0f), Vector2.one, 1f - p));
-                            end = Mathf.Max(end, start + 0.22f);
-                        }
+                        Rect r = _origin.rect;
+                        Vector2 min = ToShape(_screens.InverseTransformPoint(_origin.TransformPoint(new Vector3(r.xMin, r.yMin))));
+                        Vector2 max = ToShape(_screens.InverseTransformPoint(_origin.TransformPoint(new Vector3(r.xMax, r.yMax))));
+                        plate = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
                     }
-                    // 札は画面の 1.6 倍の幅（画面の大きさに合わせて伸びる）。動く量も、そのときの画面の幅から決める。
-                    var bands = new RectTransform[3];
-                    Color[] colors = { _accent, BandWhite, BandNavy };
-                    for (int k = 0; k < 3; k++)
-                    {
-                        RectTransform band = CreateBand(colors[k], k == 2 ? _label : null);
-                        band.anchoredPosition = new Vector2(_dir * Travel(), 0f);
-                        bands[k] = band;
-                        AddTrack(0.09f + k * 0.05f, 0.22f, false,
-                            p => band.anchoredPosition = new Vector2(Mathf.Lerp(_dir * Travel(), 0f, UiEase.InOutCubic(p)), 0f));
-                    }
-                    const float covered = 0.41f;
-                    AddCue(Mathf.Max(covered, end), DestroyOutgoing);
-                    for (int m = 0; m < 3; m++)
-                    {
-                        RectTransform band = bands[2 - m];
-                        AddTrack(covered + 0.09f + m * 0.05f, 0.28f, false,
-                            p => band.anchoredPosition = new Vector2(Mathf.Lerp(0f, -_dir * Travel(), UiEase.InOutCubic(p)), 0f));
-                    }
+                    AddShape("Cascade", CascadeCut.Seconds, (brush, width) => cut.Paint(brush, width, _time, plate, _dir, _label, _accent, flash));
+                    _holdAt = CascadeCut.Covered;
+                    AddCue(CascadeCut.Covered, DestroyOutgoing);
                     break;
                 }
                 default:
                 {
-                    // 風の線は出さない（札の動きだけ。ユーザーの要望、2026-11-07）。
-                    float end = 0f;
+                    // 斜めの帯の縁で、前の画面と次の画面を分ける（前の画面は、縁の手前だけに見えるマスクの中へ入れる）。
                     foreach (Ghost ghost in _outgoing)
                     {
-                        Ghost g = ghost;
+                        Mask(ghost, true);
                         int moving = 0;
                         foreach (Part part in ghost.Parts)
                         {
@@ -392,15 +438,13 @@ namespace Airerage.Runtime.UI
                             {
                                 continue;
                             }
-                            float start = moving * 0.016f;
-                            moving++;
-                            AddTrack(start, 0.2f, false, p =>
-                                Pose(q, new Vector2(-_dir * 600f * UiEase.InCubic(p), 0f), new Vector2(1f + 0.15f * p, 1f), 1f - p));
-                            end = Mathf.Max(end, start + 0.2f);
+                            AddTrack(moving++ * 0.008f, 0.26f, false, p => Pose(q, new Vector2(-_dir * 260f * UiEase.InCubic(p), 0f), Vector2.one, 1f));
                         }
-                        AddTrack(0.1f, 0.2f, false, p => g.Group.alpha = 1f - p);
                     }
-                    AddCue(Mathf.Max(0.3f, end), DestroyOutgoing);
+                    var cut = new GustCut();
+                    AddShape("Gust", GustCut.Seconds, (brush, width) => cut.Paint(brush, width, _time, _dir, _accent));
+                    _holdAt = 0.05f;
+                    AddCue(GustCut.Seconds, DestroyOutgoing);
                     break;
                 }
             }
@@ -430,7 +474,6 @@ namespace Airerage.Runtime.UI
             foreach (Ghost ghost in _incoming)
             {
                 Ghost g = ghost;
-                g.Group.alpha = 0f;
                 foreach (Part part in g.Parts)
                 {
                     part.Live = part.Source != null;
@@ -439,28 +482,43 @@ namespace Airerage.Runtime.UI
                 {
                     case TransitionKind.SkyDive:
                     {
-                        AddTrack(0.38f, 0.44f, true, p =>
+                        g.Group.alpha = 0f;
+                        AddCue(DiveCut.Covered, () => g.Group.alpha = 1f);
+                        MainMenuPanel panel = g.Root.GetComponentInChildren<MainMenuPanel>();
+                        if (panel != null && _dive != null)
                         {
-                            g.Root.localScale = Vector3.one * Mathf.Lerp(0.86f, 1f, UiEase.OutCubic(p));
-                            g.Group.alpha = UiEase.Clamp01(p * 1.6f);
-                        });
+                            // 白い紙は、白い背景の手前・項目の札の奥に入れる。
+                            _divePanel = panel;
+                            RectTransform sheet = _dive.rectTransform;
+                            AddCue(DiveCut.Covered, () =>
+                            {
+                                int index = 0;
+                                foreach (Part part in g.Parts)
+                                {
+                                    if (part.Backdrop && part.Rect != null)
+                                    {
+                                        index = Mathf.Max(index, part.Rect.GetSiblingIndex() + 1);
+                                    }
+                                }
+                                sheet.SetParent(g.Root, false);
+                                sheet.SetSiblingIndex(index);
+                            });
+                        }
                         int j = 0;
                         foreach (Part part in g.Parts)
                         {
-                            Part q = part;
-                            if (q.Backdrop)
+                            if (!part.Backdrop)
                             {
-                                continue;
+                                Enter(part, DiveCut.Covered + 0.03f + j++ * 0.022f, 0.42f, OutsideOf(part, halfWidth, half));
                             }
-                            AddTrack(0.4f + j++ * 0.026f, 0.36f, true,
-                                p => Pose(q, new Vector2(0f, -36f * (1f - UiEase.OutCubic(p))), Vector2.one, UiEase.Clamp01(p * 1.8f)));
                         }
                         break;
                     }
                     case TransitionKind.SlantCascade:
                     {
-                        const float covered = 0.41f;
-                        AddTrack(covered, 0.05f, true, p => g.Group.alpha = p);
+                        g.Group.alpha = 0f;
+                        AddCue(CascadeCut.Covered, () => g.Group.alpha = 1f);
+                        const float open = CascadeCut.Opens + 0.08f;
                         bool cascade = g.Parts.Exists(part => part.Tile);
                         int corner = 0;
                         int j = 0;
@@ -473,54 +531,41 @@ namespace Airerage.Runtime.UI
                             }
                             if (!cascade)
                             {
-                                AddTrack(covered + 0.05f + j++ * 0.02f, 0.3f, true,
-                                    p => Pose(q, new Vector2(_dir * 70f * (1f - UiEase.OutCubic(p)), 0f), Vector2.one, p));
+                                Enter(q, open + j++ * 0.02f, 0.4f, OutsideOf(q, halfWidth, half) * 0.6f);
                             }
                             else if (q.Tile)
                             {
-                                // アイコン: 真ん中から外へ順に、横にめくれて並ぶ。
-                                float delay = covered + 0.06f + q.Center.magnitude * 0.00028f;
-                                AddTrack(delay, 0.38f, true, p => Pose(q, new Vector2(0f, -26f * (1f - UiEase.OutCubic(p))),
-                                    new Vector2(Mathf.Max(0.001f, UiEase.OutBack(p, 1.2f)), 1f), UiEase.Clamp01(p * 2f)));
+                                // アイコン: 上から順に、横にめくれて並ぶ。
+                                AddTrack(open + (half - q.Center.y) * 0.00032f, 0.36f, true, p => Pose(q, new Vector2(0f, -30f * (1f - UiEase.Glide(p))),
+                                    new Vector2(Mathf.Max(0.001f, UiEase.OutBack(p, 1.3f)), 1f), p > 0f ? 1f : 0f));
                             }
                             else if (Mathf.Abs(q.Center.x) > halfWidth * 0.6f && Mathf.Abs(q.Center.y) > half * 0.6f)
                             {
                                 // 四隅の札: 画面の外から勢いよくはまる。
-                                var from = new Vector2(Mathf.Sign(q.Center.x) * 420f, Mathf.Sign(q.Center.y) * 260f);
-                                AddTrack(covered + 0.05f + corner++ * 0.05f, 0.42f, true,
-                                    p => Pose(q, Vector2.LerpUnclamped(from, Vector2.zero, UiEase.OutBack(p, 1.4f)), Vector2.one, UiEase.Clamp01(p * 3f)));
+                                Enter(q, open + 0.02f + corner++ * 0.05f, 0.44f, new Vector2(Mathf.Sign(q.Center.x) * 520f, 0f));
                             }
                             else if (q.Center.y > half * 0.7f)
                             {
                                 // 見出し: 上から下りてくる。
-                                AddTrack(covered + 0.05f, 0.38f, true,
-                                    p => Pose(q, new Vector2(0f, 70f * (1f - UiEase.OutCubic(p))), Vector2.one, UiEase.Clamp01(p * 2f)));
+                                Enter(q, open, 0.4f, new Vector2(0f, 200f));
                             }
                             else
                             {
-                                AddTrack(covered + 0.15f, 0.3f, true, p => Pose(q, new Vector2(0f, -20f * (1f - UiEase.OutCubic(p))), Vector2.one, p));
+                                Enter(q, open + 0.05f + j++ * 0.02f, 0.42f, OutsideOf(q, halfWidth, half) * 0.5f);
                             }
                         }
                         break;
                     }
                     default:
                     {
-                        AddTrack(0.08f, 0.12f, true, p => g.Group.alpha = p);
+                        Mask(g, false);
                         int j = 0;
                         foreach (Part part in g.Parts)
                         {
-                            Part q = part;
-                            if (q.Backdrop)
+                            if (!part.Backdrop)
                             {
-                                continue;
+                                Enter(part, 0.06f + j++ * 0.014f, 0.4f, new Vector2(_dir * 340f, 0f));
                             }
-                            AddTrack(0.12f + j++ * 0.02f, 0.33f, true, p =>
-                            {
-                                float x = p < 0.72f
-                                    ? Mathf.Lerp(_dir * 480f, -_dir * 10f, UiEase.OutCubic(p / 0.72f))
-                                    : Mathf.Lerp(-_dir * 10f, 0f, (p - 0.72f) / 0.28f);
-                                Pose(q, new Vector2(x, 0f), new Vector2(Mathf.Lerp(1.12f, 1f, UiEase.OutCubic(p)), 1f), UiEase.Clamp01(p * 2.2f));
-                            });
                         }
                         break;
                     }
@@ -528,10 +573,49 @@ namespace Airerage.Runtime.UI
             }
         }
 
+        // 札が from ずれた所から、出だしを速く、長く減速して入る（薄くはしない。始まるまでは見せない）。
+        private void Enter(Part part, float start, float seconds, Vector2 from)
+        {
+            AddTrack(start, seconds, true, p => Pose(part, from * (1f - UiEase.Glide(p)), Vector2.one, p > 0f ? 1f : 0f));
+        }
+
+        // 札がすっかり画面の外へ出る、いちばん近い向きのずれ（左右。いちばん下の案内は下から）。
+        private static Vector2 OutsideOf(Part part, float halfWidth, float half)
+        {
+            if (part.Center.y < -half * 0.86f)
+            {
+                return new Vector2(0f, -110f);
+            }
+            float side = part.Center.x < 0f ? -1f : 1f;
+            return new Vector2(side * (halfWidth - Mathf.Abs(part.Center.x) + part.HalfWidth + 60f), 0f);
+        }
+
+        // 写しを、斜めの縁の片側だけが見えるマスクの中へ入れる（leaving なら、縁がまだ通っていない側）。
+        private void Mask(Ghost ghost, bool leaving)
+        {
+            int index = ghost.Root.GetSiblingIndex();
+            ShapeCanvas mask = ShapeCanvas.Create(_screens, leaving ? "Leaving" : "Arriving", (brush, width) =>
+            {
+                float x = GustCut.Front(width, _time, _dir);
+                float side = leaving ? -_dir : _dir;
+                float far = side * (width + ScreenCuts.Reach * 2f + 400f);
+                const float y = 560f;
+                const float r = y * ScreenCuts.Slant;
+                brush.Quad(new Vector2(x - r, -y), new Vector2(far - r, -y), new Vector2(far + r, y), new Vector2(x + r, y), Color.white);
+            });
+            mask.rectTransform.SetSiblingIndex(index);
+            mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            _temps.Add(mask.gameObject);
+            ghost.Root.SetParent(mask.transform, false);
+            Stretch(ghost.Root);
+            AddTrack(0f, GustCut.Seconds, false, _ => mask.Repaint());
+        }
+
         // ---- 時間の進み ----------------------------------------------------------------------------------------------------
 
         private void Step(float t)
         {
+            _time = t;
             for (int i = 0; i < _cues.Count; i++)
             {
                 Cue cue = _cues[i];
@@ -804,6 +888,7 @@ namespace Airerage.Runtime.UI
                     Scale = child.localScale,
                     BaseAlpha = group.alpha,
                     Center = bounds.center,
+                    HalfWidth = bounds.extents.x,
                     Tile = tiles,
                     Backdrop = !tiles && bounds.size.x * bounds.size.y >= screenArea * BackdropArea,
                     Source = sourceChild,
@@ -941,7 +1026,7 @@ namespace Airerage.Runtime.UI
                     continue;
                 }
                 // クリックの火花の層は画面ではない（ずっと出ている）。
-                if (IsGhost(child) || Array.IndexOf(_ignore, child.gameObject) >= 0 || child.GetComponent<ClickSparks>() != null)
+                if (IsGhost(child) || _temps.Contains(child.gameObject) || Array.IndexOf(_ignore, child.gameObject) >= 0 || child.GetComponent<ClickSparks>() != null)
                 {
                     continue;
                 }
@@ -986,80 +1071,12 @@ namespace Airerage.Runtime.UI
 
         // ---- 演出の部品 ----------------------------------------------------------------------------------------------------
 
-        private RectTransform NewFull(string name)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(_layer, false);
-            Stretch(rect);
-            _temps.Add(go);
-            return rect;
-        }
-
         private static void Stretch(RectTransform rect)
         {
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
-        }
-
-        private void AddFlash(float start, float duration, float peak)
-        {
-            var flash = NewFull("Flash").gameObject.AddComponent<Image>();
-            flash.raycastTarget = false;
-            flash.color = new Color(1f, 1f, 1f, 0f);
-            AddTrack(start, duration, false, p =>
-                flash.color = new Color(1f, 1f, 1f, p < 0.3f ? peak * p / 0.3f : peak * (1f - (p - 0.3f) / 0.7f)));
-        }
-
-        // 斜めの札が画面の外から外へ動く量（札の幅の半分と画面の幅の半分と、斜めの分）。
-        private float Travel() => _screens.rect.width * 1.35f;
-
-        // 画面を覆う斜めの札（画面の 1.6 倍の幅で、画面の大きさに合わせて伸びる。紺の札には行き先の名前）。
-        private RectTransform CreateBand(Color color, string label)
-        {
-            var go = new GameObject("Band", typeof(RectTransform));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(_layer, false);
-            rect.anchorMin = new Vector2(-0.3f, 0f);
-            rect.anchorMax = new Vector2(1.3f, 1f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.offsetMin = new Vector2(0f, -2f);
-            rect.offsetMax = new Vector2(0f, 2f);
-            float width = _screens.rect.width;
-            _temps.Add(go);
-            var plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.44f, 0f, color, Color.clear);
-            plate.raycastTarget = false;
-            if (!string.IsNullOrEmpty(label))
-            {
-                var bar = new GameObject("Bar", typeof(RectTransform));
-                var barRect = (RectTransform)bar.transform;
-                barRect.SetParent(rect, false);
-                barRect.anchorMin = barRect.anchorMax = barRect.pivot = new Vector2(0.5f, 0.5f);
-                barRect.sizeDelta = new Vector2(60f, 14f);
-                var barPlate = bar.AddComponent<SlantedPlate>();
-                barPlate.Configure(1.2f, 0f, _accent, Color.clear);
-                barPlate.raycastTarget = false;
-                var text = new GameObject("Label", typeof(RectTransform));
-                var textRect = (RectTransform)text.transform;
-                textRect.SetParent(rect, false);
-                textRect.anchorMin = textRect.anchorMax = textRect.pivot = new Vector2(0.5f, 0.5f);
-                textRect.sizeDelta = new Vector2(width, 140f);
-                var t = text.AddComponent<Text>();
-                t.font = GameFonts.LatinBlack;
-                t.fontSize = 84;
-                t.fontStyle = FontStyle.Italic;
-                t.alignment = TextAnchor.MiddleCenter;
-                t.horizontalOverflow = HorizontalWrapMode.Overflow;
-                t.color = Color.white;
-                t.raycastTarget = false;
-                t.text = label;
-                textRect.anchoredPosition = new Vector2(40f, 0f);
-                barRect.anchoredPosition = new Vector2(-t.preferredWidth * 0.5f - 30f, 0f);
-            }
-            return rect;
         }
     }
 }
