@@ -15,7 +15,7 @@ namespace Airerage.Runtime.Data
         /// <summary>サングラス・アフロ・金色の服。</summary>
         RiskTaker = 1,
 
-        /// <summary>ブレードシューズ・「風」のゼッケン。</summary>
+        /// <summary>人型の 3D モデル（docs/26）。</summary>
         StormRunner = 2,
 
         /// <summary>宇宙服・宇宙帽。</summary>

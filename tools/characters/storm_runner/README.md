@@ -1,6 +1,6 @@
 # STORM RUNNER の 3D モデル（tools/characters/storm_runner）
 
-形・絵・骨・表情を、スクリプトだけで作る道具。設計と仮に決めたことは `docs/26`、作り方の決まりと数字は `docs/27`。Blender は **4.5 LTS**、Python は numpy・OpenCV・Pillow。
+形・絵・骨・表情・動きを、スクリプトだけで作る道具。設計と仮に決めたことは `docs/26`、作り方の決まりと数字は `docs/27`。Blender は **4.5 LTS**、Python は numpy・OpenCV・Pillow。
 書き出し（`export.py`）には、Blender の追加の道具 **VRM Add-on for Blender**（saturday06、4.10.7 で確認。<https://github.com/saturday06/VRM-Addon-for-Blender>）も要る。
 画面のない所では、アドオンのフォルダ `io_scene_vrm` を `<フォルダ>/addons/` に置き、`BLENDER_USER_SCRIPTS=<フォルダ>` を付けて動かす。
 座標は x = 本人の左、y = 後ろ、z = 上（メートル）。立ち絵（1280 × 1920）の画素と座標は、`srkit.py` の透視カメラで結び付けている。
@@ -19,6 +19,7 @@
 | `build.py` | 組み立てて撮る（試すときに使う） |
 | `export.py` | FBX・`.blend`・VRM を書き出す |
 | `vrm.py` | VRM の設定（MToon の材質・表情の割り当て・視線・揺れ・すその連動・使い方の決まり）と、書き出した VRM の検査 |
+| `motions.py` | 動き 36 個（キーポーズを言葉と数字で書く。`docs/26` 8 章、書き方は `docs/27` 12.3） |
 | `kit.json` | 共通の道具 `../kit` に渡す設定（体格・撮る点・確認の姿勢・突き抜けを調べる布） |
 | `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
 | `ear_cc0.npz` | 耳の元の網（Blender Studio「Human Base Meshes」、CC0） |
@@ -31,7 +32,9 @@
 bash tools/characters/kit/setup.sh                              # 初めの 1 回だけ
 bash tools/characters/kit/model.sh storm_runner paint           # 絵を描く
 bash tools/characters/kit/model.sh storm_runner check look1     # 仕上げの確認の一式（Logs/Models/ へ）
-bash tools/characters/kit/model.sh storm_runner export          # .blend・FBX・VRM・Unity の絵
+bash tools/characters/kit/model.sh storm_runner export          # .blend（動きも入る）・FBX・VRM・Unity の絵
+bash tools/characters/kit/model.sh storm_runner motion check    # 動きを数で調べる（並べて見るのは motion strip 出力 動きの名前）
+bash tools/characters/kit/model.sh storm_runner motion export   # 動きのデータ StormRunnerMotion.bytes（骨の位置を変えたら必ず）
 ```
 
 1 つずつ動かすとき:
@@ -43,8 +46,9 @@ blender -b -noaudio --python-exit-code 1 -P export.py -- textures $A/StormRunner
 cp textures/T_SR_*.png $U/Textures/
 ```
 
-Unity では、メニューの「Airerage > STORM RUNNER のモデルのプレハブを作り直す」（`StormRunnerModelBuilder`）がプレハブを作り、`UiSnapshot.CaptureStormRunner` が昼と夜の
-ステージの光で撮る。部品・骨・表情は `StormRunnerModelTests` が確かめる。
+Unity では、メニューの「Airerage > STORM RUNNER のモデルのプレハブを作り直す」（`StormRunnerModelBuilder`）が、見た目のプレハブと試合用のプレハブ（`StormRunnerMatch.prefab`。動き・髪の揺れ・色違い）を作り、`UiSnapshot.CaptureStormRunner` が昼と夜の
+ステージの光で撮る。部品・骨・表情は `StormRunnerModelTests`、動きと髪は `HumanoidMotionTests`・`HumanoidModelViewTests` が確かめる。
+試合での動きは `MotionFilmTests` で撮る（`docs/27` 12.7）。
 
 確認画像（画面のない Linux では `xvfb-run -a` を付ける）:
 
@@ -84,7 +88,8 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
 - **頭と靴の大きさ**: `balance.py` の `HEAD`・`CROWN`・`SHOE`。
 - **表情**: 口の形は `head.py` の `MOUTHS`（上の線・下の線・あごの下がり・前への突き出し・ほおの持ち上がり・線の太さ）、まぶたは `CLOSE_TOP`・`JOY`・`ANGRY_TOP` など、眉と歯と舌は
   `build.py`。組み合わせは `rig.py` の `FACES`、VRM の名前への割り当ては `vrm.py` の `EXPRESSIONS`。
-- **揺れ・当たり**: `vrm.py` の `PONY`・`SIDE`・`COLLIDERS`。
+- **動き**: `motions.py`。姿勢の数字を直したら `motion strip` で見て、`motion check` → `motion export` → プレハブの作り直し。判定の出るコマは `marks` の `a`（技のデータの発生に重なる）。
+- **揺れ・当たり**: VRM は `vrm.py` の `PONY`・`SIDE`・`COLLIDERS`、試合は `StormRunnerModelBuilder.Match` の `Hairs`・`Bodies`（同じ値にそろえる）。
 - **目**: `eyes.py` の 4 層（白目・虹彩・角膜・ハイライト）。くぼみの深さは `DISH`。まぶたのふちを目の平らな面へ寄せる幅と深さは `head.py` の `socket`・`LID`。
   上まつげは 2 つの層: 層の境目の線は `MID`、上のふちは `TOP`、手前への張り出しは `_SEC_LOW`・`_SEC_UP`。手前へ伸びる束は `TUFTS`、目尻の先は `WING`、側面は `SIDE`。色は横にだけ変える（縦に変えると、丸い棒に見える）。虹彩・まつげの絵は `paint_face.py`。`--poses look_side --shots expr` で、瞳を動かした絵を撮れる。
 - **靴**: 帯と当て布の線は、立ち絵の画素（`shoes.py` の表）と、横の絵の座標（`paint_clothes.py` の `SV`）で決めている。靴下は `keep_inside` で革の内側に収める。

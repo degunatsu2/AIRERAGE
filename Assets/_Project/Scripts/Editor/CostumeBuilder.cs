@@ -1,7 +1,6 @@
 using System;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Presentation;
-using Airerage.Runtime.UI;
 using UnityEngine;
 
 namespace Airerage.Editor
@@ -11,7 +10,7 @@ namespace Airerage.Editor
     /// の位置と大きさを m で書き、箱の大きさ（MovementTuning の初期値 0.8 × 1.8 × 0.8）で割って子の位置と大きさにする。向きで左右が
     /// 変わる部品（サングラス、背中の生命維持装置）は向きの印の子に作る。カメラは -Z 側にいるので、正面は z = -0.4。
     /// - RISK TAKER: アフロ、金色の服と襟、サングラス。
-    /// - STORM RUNNER: ブレードシューズ（靴と 2 本の刃）、胸に「風」のゼッケン。
+    /// - STORM RUNNER: 人型の 3D モデル（Characters/StormRunnerModelBuilder の試合用のプレハブ）。箱と向きの印は描かない（CostumeView）。
     /// - SPACE TRAVELER: 白い宇宙服と胸のパネル、首の輪、透明な宇宙帽、背中の生命維持装置。
     /// - PASTRY CHEF: クリーム色のコック帽（ふくらんだ上と帯）とコックコート（2 列のボタン、首のスカーフ）。
     /// - SOLDERER: 濃い紺の作業着と胸の稲妻の線（光る水色）、額のゴーグル、背中のバッテリーと端子。
@@ -36,11 +35,8 @@ namespace Airerage.Editor
             var bodySets = new GameObject[count];
             var facingSets = new GameObject[count];
             Renderer[] facingMarks = facing.GetComponentsInChildren<Renderer>(true);
-            var tankModel = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(Characters.JuggernautModelBuilder.PrefabPath);
-            if (tankModel == null)
-            {
-                tankModel = Characters.JuggernautModelBuilder.Build();
-            }
+            GameObject tankModel = LoadOrBuild(Characters.JuggernautModelBuilder.PrefabPath, () => Characters.JuggernautModelBuilder.Build());
+            GameObject stormModel = LoadOrBuild(Characters.StormRunnerModelBuilder.MatchPrefabPath, () => Characters.StormRunnerModelBuilder.Build());
             Material black = Lit("CostumeBlack", new Color(0.04f, 0.04f, 0.05f));
 
             // RISK TAKER: アフロ、金色の服、サングラス。
@@ -56,15 +52,8 @@ namespace Airerage.Editor
             Part(riskFacing, PrimitiveType.Cube, "LensFront", new Vector3(0.3f, 0.5f, -0.435f), new Vector3(0.22f, 0.14f, 0.03f), black);
             Part(riskFacing, PrimitiveType.Cube, "Bridge", new Vector3(0.16f, 0.53f, -0.435f), new Vector3(0.08f, 0.03f, 0.03f), black);
 
-            // STORM RUNNER: ブレードシューズと「風」のゼッケン。
-            Transform storm = Set(view.transform, "CostumeStormRunner");
-            bodySets[(int)CharacterCostume.StormRunner] = storm.gameObject;
-            Part(storm, PrimitiveType.Cube, "Shoes", new Vector3(0f, -0.76f, 0f), new Vector3(0.9f, 0.2f, 0.86f), Lit("CostumeShoes", new Color(0.12f, 0.14f, 0.2f)));
-            Material blade = Lit("CostumeBlade", new Color(0.85f, 0.9f, 0.95f));
-            Part(storm, PrimitiveType.Cube, "BladeFront", new Vector3(0f, -0.88f, -0.25f), new Vector3(1.05f, 0.04f, 0.06f), blade);
-            Part(storm, PrimitiveType.Cube, "BladeRear", new Vector3(0f, -0.88f, 0.25f), new Vector3(1.05f, 0.04f, 0.06f), blade);
-            Part(storm, PrimitiveType.Cube, "Bib", new Vector3(0f, -0.08f, -0.415f), new Vector3(0.56f, 0.5f, 0.02f), Lit("CostumeBib", Color.white));
-            Text(storm, "BibText", "風", new Vector3(0f, -0.08f, -0.432f), 0.4f, new Color(0.05f, 0.25f, 0.15f));
+            // STORM RUNNER: 人型の 3D モデル（docs/26）。
+            bodySets[(int)CharacterCostume.StormRunner] = ModelSet(view.transform, "CostumeStormRunner", stormModel, Body);
 
             // SPACE TRAVELER: 宇宙服と宇宙帽。
             Transform space = Set(view.transform, "CostumeSpaceTraveler");
@@ -136,13 +125,11 @@ namespace Airerage.Editor
             facingSets[(int)CharacterCostume.Thief] = thiefFacing.gameObject;
             PartRotated(thiefFacing, PrimitiveType.Cube, "ScarfTail", new Vector3(-0.56f, 0.24f, 0f), new Vector3(0.42f, 0.08f, 0.2f), new Vector3(0f, 0f, 18f), scarf);
 
-            // JUGGERNAUT: 戦車の 3D モデル（docs/13 3.37）。箱の大きさで歪まないように、入れ物で JUGGERNAUT の箱の大きさを打ち消す。
-            Transform tank = Set(view.transform, "CostumeJuggernaut");
-            bodySets[(int)CharacterCostume.Juggernaut] = tank.gameObject;
-            tank.localScale = new Vector3(1f / TankBox.x, 1f / TankBox.y, 1f / TankBox.z);
-            UnityEditor.PrefabUtility.InstantiatePrefab(tankModel, tank);
+            // JUGGERNAUT: 戦車の 3D モデル（docs/13 3.37）。
+            bodySets[(int)CharacterCostume.Juggernaut] = ModelSet(view.transform, "CostumeJuggernaut", tankModel, TankBox);
 
             var hides = new bool[count];
+            hides[(int)CharacterCostume.StormRunner] = true;
             hides[(int)CharacterCostume.Juggernaut] = true;
             var costume = view.gameObject.AddComponent<CostumeView>();
             // 向きの印（衣装の部品より前に作った、facing のすぐ下の表示）。
@@ -162,6 +149,26 @@ namespace Airerage.Editor
             go.transform.SetParent(parent, false);
             go.SetActive(false);
             return go.transform;
+        }
+
+        // 3D モデルの衣装。箱の大きさ box で歪まないように、入れ物で打ち消す。
+        private static GameObject ModelSet(Transform parent, string name, GameObject model, Vector3 box)
+        {
+            Transform set = Set(parent, name);
+            set.localScale = new Vector3(1f / box.x, 1f / box.y, 1f / box.z);
+            UnityEditor.PrefabUtility.InstantiatePrefab(model, set);
+            return set.gameObject;
+        }
+
+        private static GameObject LoadOrBuild(string path, Action build)
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab != null)
+            {
+                return prefab;
+            }
+            build();
+            return UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
         }
 
         // 部品 1 つ（center と size は箱の真ん中からの m）。
@@ -185,28 +192,6 @@ namespace Airerage.Editor
             GameObject go = SandboxWireSceneBuilder.CreateVisual(type, name + "Part", material, size);
             go.transform.SetParent(holder.transform, false);
             go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
-
-        // 文字（高さ height m。箱の大きさで伸びないように、子の大きさで打ち消す）。
-        private static TextMesh Text(Transform parent, string name, string text, Vector3 center, float height, Color color)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = Divide(center);
-            go.transform.localScale = Divide(Vector3.one);
-            var mesh = go.AddComponent<TextMesh>();
-            mesh.text = text;
-            mesh.anchor = TextAnchor.MiddleCenter;
-            mesh.alignment = TextAlignment.Center;
-            mesh.fontSize = 64;
-            // TextMesh の 1 行の高さは、およそ characterSize × fontSize / 10（m）。
-            mesh.characterSize = height * 10f / 64f;
-            mesh.color = color;
-            // 日本語の太字（M PLUS 1 ExtraBold）。
-            Font font = GameFonts.JapaneseBold;
-            mesh.font = font;
-            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-            return mesh;
         }
 
         private static Vector3 Divide(Vector3 value)

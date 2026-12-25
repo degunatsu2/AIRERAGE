@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Airerage.Core.Combat;
+using Airerage.Core.Simulation;
 using Airerage.Runtime.Presentation;
 using UnityEditor;
 using UnityEngine;
@@ -12,7 +14,9 @@ namespace Airerage.Editor.Characters
 {
     /// <summary>
     /// STORM RUNNER の 3D モデルのプレハブを作る（docs/26）: FBX の材質（M_SR_*）を、同じ名前の材質（Airerage/CharacterToon。目の角膜だけ
-    /// Airerage/CharacterCornea）につなぎ、補助の骨（上着のすそ・二の腕の振り）を付ける。正面は +Z、足もとが原点、背の高さは約 1.6 m。まだ試合には出していない（動きを付けるのは次の段階）。
+    /// Airerage/CharacterCornea）につなぎ、補助の骨（上着のすそ・二の腕の振り）を付ける。正面は +Z、足もとが原点、背の高さは約 1.6 m。
+    /// そのプレハブを写して、試合用のプレハブ（動き・揺れる髪・色違い。HumanoidModelBuilder）も作る。シーンのビルダー（CostumeBuilder）が、
+    /// キャラクターの箱の子に試合用のプレハブを置く。
     /// </summary>
     internal static class StormRunnerModelBuilder
     {
@@ -45,6 +49,71 @@ namespace Airerage.Editor.Characters
         private static readonly Vector3 EyeMin = new Vector3(0f, -7f, -6f);
         private static readonly Vector3 EyeMax = new Vector3(0f, 7f, 5f);
 
+        // 試合での動きと髪（docs/26 8 章）。技の動きの名前は tools/characters/storm_runner/motions.py、髪の値は vrm.py（VRM の揺れ骨）と同じ。
+        private static readonly HumanoidModelBuilder.Spec Match = new HumanoidModelBuilder.Spec
+        {
+            Name = "StormRunner", Folder = Folder, ModelHeight = 1.60f, HalfHeight = CharacterPresets.StormRunner().Movement.HalfHeight,
+            Moves = new[]
+            {
+                Move(AttackSlot.Ground, HumanoidMoveStyle.Dash, "dash0", "dash"),
+                Move(AttackSlot.AirNeutral, HumanoidMoveStyle.Full, "whirl"),
+                Move(AttackSlot.AirSide, HumanoidMoveStyle.Full, "gale"),
+                Move(AttackSlot.AirUp, HumanoidMoveStyle.Full, "rise"),
+                Move(AttackSlot.AirDown, HumanoidMoveStyle.Full, "burst", "slam"),
+                Move(AttackSlot.Special1, HumanoidMoveStyle.Upper, "cloak"),
+                Move(AttackSlot.Special1, HumanoidMoveStyle.Aimed, "gust", recast: true),
+                Move(AttackSlot.Special2, HumanoidMoveStyle.Aimed, "rocket"),
+                Move(AttackSlot.Super, HumanoidMoveStyle.Upper, "castle"),
+            },
+            ClothMaterials = new[] { "M_SR_Jacket", "M_SR_Shirt", "M_SR_Shorts", "M_SR_Compression", "M_SR_Socks", "M_SR_Shoes" },
+            Hairs = new[]
+            {
+                new HumanoidModelBuilder.Hair
+                {
+                    Prefix = "Ponytail", Tip = new Vector3(-0.0388f, -0.0732f, -0.0208f), Stiffness = 1f, Gravity = 0.1f, Drag = 0.5f, Radius = 0.022f, Wind = 1f,
+                    Behind = true,
+                },
+                SideLock(".L", 0.0066f), SideLock(".R", -0.0066f),
+            },
+            Bodies = new[]
+            {
+                Ball("Head", new Vector3(0f, 0.115f, -0.010f), 0.098f),
+                Capsule("Neck", new Vector3(0f, 0.010f, -0.004f), new Vector3(0f, 0.060f, 0f), 0.046f),
+                Ball("UpperChest", new Vector3(0f, 0.200f, 0.006f), 0.110f),
+                Capsule("UpperChest", new Vector3(-0.055f, 0.120f, -0.006f), new Vector3(0.055f, 0.120f, -0.006f), 0.088f),
+                Capsule("Chest", new Vector3(-0.045f, 0.010f, 0f), new Vector3(0.045f, 0.010f, 0f), 0.108f),
+                Capsule("UpperArm.L", Vector3.zero, new Vector3(-0.050f, -0.0965f, -0.0045f), 0.056f),
+                Capsule("UpperArm.R", Vector3.zero, new Vector3(0.050f, -0.0965f, -0.0045f), 0.056f),
+            },
+            Grip = new Vector3(0.0247f, -0.0429f, 0f),
+        };
+
+        /// <summary>試合用のプレハブ。</summary>
+        public static string MatchPrefabPath => HumanoidModelBuilder.PrefabPath(Match);
+
+        private static HumanoidMove Move(AttackSlot slot, HumanoidMoveStyle style, string clip, string follow = "", bool recast = false)
+        {
+            return new HumanoidMove { Slot = slot, Recast = recast, Style = style, Clip = clip, Follow = follow };
+        }
+
+        private static HumanoidModelBuilder.Hair SideLock(string side, float tipX)
+        {
+            return new HumanoidModelBuilder.Hair
+            {
+                Prefix = "HairSide", Suffix = side, Tip = new Vector3(tipX, -0.0416f, 0.0109f), Stiffness = 1.3f, Gravity = 0.05f, Drag = 0.5f, Radius = 0.010f, Wind = 0.55f,
+            };
+        }
+
+        private static HumanoidModelBuilder.Body Ball(string bone, Vector3 center, float radius)
+        {
+            return Capsule(bone, center, center, radius);
+        }
+
+        private static HumanoidModelBuilder.Body Capsule(string bone, Vector3 from, Vector3 to, float radius)
+        {
+            return new HumanoidModelBuilder.Body { Bone = bone, From = from, To = to, Radius = radius };
+        }
+
         // 骨の位置が同じとみなす差（m）。
         private const float SamePosition = 1e-5f;
 
@@ -54,8 +123,15 @@ namespace Airerage.Editor.Characters
             Build();
         }
 
-        /// <summary>プレハブを作り直して返す。</summary>
+        /// <summary>見た目のプレハブと、試合用のプレハブを作り直す（返すのは見た目のプレハブ）。</summary>
         public static GameObject Build()
+        {
+            GameObject look = BuildLook();
+            HumanoidModelBuilder.Build(Match, look);
+            return look;
+        }
+
+        private static GameObject BuildLook()
         {
             Dictionary<string, Material> materials = Materials();
             var importer = AssetImporter.GetAtPath(ModelPath) as ModelImporter;

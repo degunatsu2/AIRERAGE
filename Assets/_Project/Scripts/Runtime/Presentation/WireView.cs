@@ -62,7 +62,8 @@ namespace Airerage.Runtime.Presentation
         }
 
         /// <param name="charged">ワイヤーが電気を帯びているか（研究所のプラズマ球につないでいる。Core の StageZones.IsWireCharged）。</param>
-        public void Render(in CharacterState previous, in CharacterState current, float alpha, WireTuning tuning, bool charged = false)
+        /// <param name="hand">ワイヤーを持つ手の位置（CharacterView.WireHand）。null なら体の真ん中から引く。</param>
+        public void Render(in CharacterState previous, in CharacterState current, float alpha, WireTuning tuning, bool charged = false, Vector3? hand = null)
         {
             WireState wire = current.Wire;
             if (wire.Phase != WirePhase.Firing && wire.Phase != WirePhase.Attached && wire.Phase != WirePhase.Retracting)
@@ -71,7 +72,7 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
 
-            Vector3 from = Vector3.Lerp(previous.Position.ToUnity(), current.Position.ToUnity(), alpha);
+            Vector3 from = hand ?? Vector3.Lerp(previous.Position.ToUnity(), current.Position.ToUnity(), alpha);
             Vector3 to;
             if (wire.Phase == WirePhase.Attached)
             {

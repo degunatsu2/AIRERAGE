@@ -355,9 +355,9 @@ namespace Airerage.Runtime.Simulation
                 {
                     continue;
                 }
-                view.Render(_previous[p], current, alpha, config.Movement.HalfExtents.ToUnity());
+                view.Render(_previous[p], current, alpha, config.Movement.HalfExtents.ToUnity(), world.Tick);
                 view.RenderAction(current, config.Combat, world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
-                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, world.ActiveZones));
+                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, world.ActiveZones), view.WireHand);
                 bool cloned = SimWorldFeed.TryGetClone(world, p, out CharacterState clone);
                 view.RenderClone(cloned, clone, config.Movement.HalfExtents.ToUnity(), world.Tick, _wireViews[p]);
             }

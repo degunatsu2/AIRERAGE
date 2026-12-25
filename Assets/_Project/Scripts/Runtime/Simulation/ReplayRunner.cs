@@ -896,10 +896,10 @@ namespace Airerage.Runtime.Simulation
             {
                 CharacterState current = _world.GetState(p);
                 CharacterConfig config = _world.GetConfig(p);
-                _characterViews[p].Render(_previous[p], current, alpha, config.Movement.HalfExtents.ToUnity());
-                _characterViews[p].RenderAction(current, config.Combat, _world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
                 _characterViews[p].SetCostume(CharacterOf(p), p < _palettes.Length ? _palettes[p] : 0, ColorOf(p));
-                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, _world.ActiveZones));
+                _characterViews[p].Render(_previous[p], current, alpha, config.Movement.HalfExtents.ToUnity(), _world.Tick);
+                _characterViews[p].RenderAction(current, config.Combat, _world.Rules.RespawnDelayTicks, config.Movement, config.Skills);
+                _wireViews[p].Render(_previous[p], current, alpha, config.Wire, StageZones.IsWireCharged(current, _world.ActiveZones), _characterViews[p].WireHand);
                 bool cloned = SimWorldFeed.TryGetClone(_world, p, out CharacterState clone);
                 _characterViews[p].RenderClone(cloned, clone, config.Movement.HalfExtents.ToUnity(), _world.Tick, _wireViews[p]);
             }

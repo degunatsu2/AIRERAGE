@@ -266,11 +266,21 @@ namespace Airerage.Runtime.Presentation
         /// <summary>向きの印を見せているか。</summary>
         public bool ShowsFacingMarker => _facingRenderers != null && _facingRenderers.Length > 0 && _facingRenderers[0].enabled;
 
-        public void Render(in CharacterState previous, in CharacterState current, float alpha, Vector3 halfExtents)
+        public void Render(in CharacterState previous, in CharacterState current, float alpha, Vector3 halfExtents, int tick = -1)
         {
             transform.position = Vector3.Lerp(previous.Position.ToUnity(), current.Position.ToUnity(), alpha);
             transform.localScale = halfExtents * 2f;
+            _moment.Previous = previous;
+            _moment.Alpha = alpha;
+            _moment.Tick = tick;
+            _halfExtents = halfExtents;
         }
+
+        /// <summary>ワイヤーを手で持つモデルなら、その手の位置（RenderAction の後に呼ぶ。線の始まりに使う）。なければ null（体の真ん中から引く）。</summary>
+        public Vector3? WireHand => _costume != null && _costume.Model != null && _costume.Model.TryGetWireHand(out Vector3 point) ? point : (Vector3?)null;
+
+        private CharacterMoment _moment = new CharacterMoment { Tick = -1 };
+        private Vector3 _halfExtents;
 
         /// <summary>
         /// アクション状態（攻撃の段階、ヒットストップ、のけぞり）を色で示し、攻撃の判定を描く。
@@ -548,6 +558,11 @@ namespace Airerage.Runtime.Presentation
                 flash = _chargeColor;
                 flash.a = 0.25f + 0.2f * Mathf.Sin(Time.time * 24f);
             }
+            _moment.InCoil = state.Combat.IsCaptured && InCoil(state);
+            _moment.Drift = state.Grounded && FindFeed()
+                ? StageZones.GroundDrift(state, new System.Numerics.Vector2(_halfExtents.x, _halfExtents.y), _zoneFeed.ActiveZones, _zoneFeed.CurrentTick, _zoneFeed.Rules.Seed)
+                : 0f;
+            model.SetMoment(_moment);
             model.Render(state, combat, skills, SpinDegrees, flash);
         }
 
@@ -654,6 +669,13 @@ namespace Airerage.Runtime.Presentation
         // state がコイルガンの中か（握られている先のギミックの種類は、表示する試合のギミックの一覧で見る）。
         private bool InCoil(in CharacterState state)
         {
+            // THIEF が置いたコイルガンも、効かせているギミックの一覧で見分ける（2026-11-25 の指摘: 悪魔の手の演出が出ていた）。
+            return FindFeed() && StageZones.IsInCoil(state, _zoneFeed.ActiveZones);
+        }
+
+        // 表示する試合の読み取り口を探しておく（なければ、1 秒に 1 回だけ探し直す）。
+        private bool FindFeed()
+        {
             if (_zoneFeed is MonoBehaviour gone && gone == null)
             {
                 _zoneFeed = null;
@@ -670,8 +692,7 @@ namespace Airerage.Runtime.Presentation
                     }
                 }
             }
-            // THIEF が置いたコイルガンも、効かせているギミックの一覧で見分ける（2026-11-25 の指摘: 悪魔の手の演出が出ていた）。
-            return _zoneFeed != null && StageZones.IsInCoil(state, _zoneFeed.ActiveZones);
+            return _zoneFeed != null;
         }
 
         // 状態の変化（受けた時刻、FATAL を受けた数、ワイヤーキャンセルのクールタイムの始まり）から、一瞬の光を出す。

@@ -237,7 +237,7 @@ namespace Airerage.Runtime.Presentation
                 case CharacterCostume.RiskTaker:
                     return new[] { new Color(1f, 0.78f, 0.16f), new Color(0.8f, 0.55f, 0.08f), new Color(0.16f, 0.09f, 0.05f), new Color(0.04f, 0.04f, 0.05f) };
                 case CharacterCostume.StormRunner:
-                    return new[] { new Color(0.12f, 0.14f, 0.2f), new Color(0.85f, 0.9f, 0.95f), Color.white, new Color(0.05f, 0.25f, 0.15f) };
+                    return new[] { new Color(0.03f, 0.86f, 0.8f), new Color(0.74f, 0.94f, 0.02f), new Color(0.13f, 0.2f, 0.35f), new Color(0.98f, 0.98f, 1f) };
                 case CharacterCostume.SpaceTraveler:
                     return new[] { new Color(0.92f, 0.93f, 0.96f), new Color(0.35f, 0.8f, 1f), new Color(0.6f, 0.62f, 0.68f), new Color(0.75f, 0.77f, 0.82f) };
                 case CharacterCostume.PastryChef:

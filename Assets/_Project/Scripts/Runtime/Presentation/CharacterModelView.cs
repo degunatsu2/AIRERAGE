@@ -5,6 +5,23 @@ using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
 {
+    /// <summary>モデルを動かすのに要る、状態のほかの様子（CharacterView が毎フレーム、Render の前に渡す）。</summary>
+    public struct CharacterMoment
+    {
+        /// <summary>1 ティック前の状態と、今の状態との間の割合（0〜1）。</summary>
+        public CharacterState Previous;
+        public float Alpha;
+
+        /// <summary>今の状態のティック（分からなければ -1。モデルは流れた時間で動く）。</summary>
+        public int Tick;
+
+        /// <summary>コイルガンの中か（握られている間だけ意味がある。false なら悪魔の手）。</summary>
+        public bool InCoil;
+
+        /// <summary>地面で流されている速さ（m/s。ベルトコンベアと横風。右が正）。</summary>
+        public float Drift;
+    }
+
     /// <summary>
     /// キャラクターの 3D モデル（箱と仮の衣装の代わりに出す見た目。docs/13 3.37）。衣装の部品の親（CostumeView の _bodySets）の子に置き、
     /// CostumeView が見つけて、CharacterView が毎フレーム Render を呼ぶ。状態を読むだけで、書き換えない。
@@ -20,6 +37,18 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>だれかを見分ける色（プレイヤーの色）を付ける。</summary>
         public abstract void SetOwnerColor(Color color);
+
+        /// <summary>Render の前に、状態のほかの様子を渡す（使わないモデルは何もしない）。</summary>
+        public virtual void SetMoment(in CharacterMoment moment)
+        {
+        }
+
+        /// <summary>ワイヤーを手で持っているなら、その手の位置（線の始まりに使う）。持っていなければ false。</summary>
+        public virtual bool TryGetWireHand(out Vector3 point)
+        {
+            point = default;
+            return false;
+        }
 
         /// <summary>
         /// 今の状態の姿勢にする。sweepDegrees は水平に回る技の回転（度。前が 0）。flash は体を光らせる色（A = 強さ。0 なら光らせない）。

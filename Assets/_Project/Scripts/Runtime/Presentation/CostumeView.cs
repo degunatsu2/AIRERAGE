@@ -8,8 +8,7 @@ namespace Airerage.Runtime.Presentation
     /// キャラクターの仮の見た目（衣装。表示だけ。ユーザーの要望、2026-10-20）。シーンのビルダーが、キャラクターの箱の子に衣装ごとの
     /// 部品を作っておき（向きで左右が変わらない部品は箱の子、変わる部品は向きの印の子）、選ばれているキャラクターの衣装だけを出す。
     /// 箱が隠れている間（復帰待ち・点滅）は、箱の子の部品も隠す（向きの印の子は CharacterView が隠す）。
-    /// 文字（STORM RUNNER のゼッケンの「風」）は、ビルダーが日本語の字体（GameFonts）で作っておく。
-    /// 3D モデル（CharacterModelView。JUGGERNAUT の戦車）の衣装は、箱と向きの印を描かない（影も落とさない。箱の表示のオン・オフは、隠すか
+    /// 3D モデル（CharacterModelView。JUGGERNAUT の戦車・STORM RUNNER）の衣装は、箱と向きの印を描かない（影も落とさない。箱の表示のオン・オフは、隠すか
     /// どうかの合図に使い続ける）。モデルの色は、モデルが自分で塗る。
     /// 色違い（V-14。CharacterPalettes）は、衣装の部品の色だけを MaterialPropertyBlock で替える（材質は共有のまま。体の箱はプレイヤーの色のまま）。
     /// </summary>
@@ -174,7 +173,7 @@ namespace Airerage.Runtime.Presentation
             Material material = part != null ? part.sharedMaterial : null;
             if (material == null || !material.HasProperty(BaseColorId))
             {
-                // 文字（ゼッケンの「風」）など、色を頂点の色で持つ部品は塗らない。
+                // 色を頂点の色で持つ部品（文字など）は塗らない。
                 return;
             }
             if (_block == null)

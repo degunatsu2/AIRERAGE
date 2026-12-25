@@ -5,6 +5,7 @@
     bash tools/characters/kit/model.sh storm_runner motion strip 出力 [動き…]     横から見たコマを並べる（--turn 角度 で見る向きを変える）
     bash tools/characters/kit/model.sh storm_runner motion check [動き…]          関節・接地・なめらかさ・体のめり込みを数で調べる
     bash tools/characters/kit/model.sh storm_runner motion export                 Unity が読むファイル（<名前>Motion.bytes）を書く
+    bash tools/characters/kit/model.sh storm_runner motion blend                  .blend にアクションとして入れ直す（actions.py）
 
 言葉（角度は度、長さは身長 1.60 m の枠の m。1 コマ = 1/60 秒 = 試合の 1 ティック）:
 
@@ -635,7 +636,7 @@ def check(body, clips, cloud=None):
             for q in ('Hips', 'UpperChest', 'Head', 'UpperArm.L', 'UpperArm.R', 'LowerArm.L', 'LowerArm.R', 'UpperLeg.L', 'UpperLeg.R', 'LowerLeg.L', 'LowerLeg.R'):
                 jump.append((np.degrees(np.linalg.norm(rotvec(A[q].T @ B[q]))), q, t))
         a, q, t = max(jump)
-        if a > (115 if 'a' in c.marks or c.param or c.name in FAST else 70):
+        if a > (130 if c.param else 115 if 'a' in c.marks or c.name in FAST else 70):        # param のコマは時間ではなく向き（22.5 度ごと）
             note.append(f'{q} が 1 コマで {a:.0f} 度回る（コマ {t}）')
         if cloud is not None and c.ground:
             low = (0.0, 0, 0)
@@ -706,22 +707,52 @@ def export(kit, body, module, path):
     print(f'書いた {os.path.relpath(path)}  動き {len(clips)}、{sum(c.frames for c in clips)} コマ、{len(o) // 1024} KB')
 
 
-def main(kit, a):
-    p = argparse.ArgumentParser(prog='motion')
-    p.add_argument('what', choices=('strip', 'check', 'export'))
-    p.add_argument('names', nargs='*')
-    p.add_argument('--turn', type=float)
-    p.add_argument('--every', type=int)
-    p.add_argument('--wide', action='store_true')
-    p.add_argument('--span', help='始めのコマ,終わりのコマ（1 コマずつ並べる）')
-    a = p.parse_args(a)
+def samples(body, module, path):
+    """Blender のアクション（actions.py）のために、骨の元の向きから見た回転（w, x, y, z）と腰のずれを、コマごとに書く。"""
+    rest = {b: np.asarray(body.rig.rest(b), float)[:3, :3] for b in body.moving}
+    clips, o = [], {}
+    for i, c in enumerate(module.CLIPS):
+        p = Player(body, c)
+        n = c.frames + (1 if c.loop else 0)                                      # 繰り返す動きは、つなぎ目のコマまで
+        P = [p.pose(t) for t in range(n)]
+        names, Q = [], []
+        for b in body.moving:
+            q = np.array([quat(rest[b].T @ R.get(b, np.eye(3)) @ rest[b]) for R, _ in P])[:, [3, 0, 1, 2]]
+            for k in range(1, n):
+                if q[k] @ q[k - 1] < 0:
+                    q[k] = -q[k]
+            if np.abs(q - [1, 0, 0, 0]).max() > 1e-4:
+                names.append(b)
+                Q.append(q)
+        o[f'q{i}'], o[f'h{i}'] = np.array(Q, np.float32), np.array([rest['Hips'].T @ off for _, off in P], np.float32)
+        clips.append(dict(name=c.name, frames=n, loop=bool(c.loop), marks={k: float(v) for k, v in c.marks.items()}, bones=names))
+    np.savez_compressed(path, clips=json.dumps(clips), **o)
+
+
+def load(kit):
+    """キャラクターのフォルダの骨と動きを読む。"""
     sys.path.insert(0, kit.dir)
     here = os.getcwd()
     os.chdir(kit.dir)
     import rig
     import motions
     os.chdir(here)
-    body = Body(rig)
+    return Body(rig), motions
+
+
+def main(kit, a):
+    p = argparse.ArgumentParser(prog='motion')
+    p.add_argument('what', choices=('strip', 'check', 'export', 'blend'))
+    p.add_argument('names', nargs='*')
+    p.add_argument('--turn', type=float)
+    p.add_argument('--every', type=int)
+    p.add_argument('--wide', action='store_true')
+    p.add_argument('--span', help='始めのコマ,終わりのコマ（1 コマずつ並べる）')
+    a = p.parse_args(a)
+    if a.what == 'blend':
+        import kit as K
+        return K.actions(kit)
+    body, motions = load(kit)
     out = a.names.pop(0) if a.what == 'strip' else None
     clips = [c for c in motions.CLIPS if not a.names or any(c.name == n or (n.endswith('*') and c.name.startswith(n[:-1])) for n in a.names)]
     if not clips:

@@ -262,6 +262,17 @@ def export(k, a):
     for f in sorted(os.listdir(os.path.join(k.dir, 'textures'))):
         if f.startswith('T_'):
             shutil.copy2(os.path.join(k.dir, 'textures', f), os.path.join(uni, 'Textures', f))
+    if os.path.exists(os.path.join(k.dir, 'motions.py')):
+        actions(k)
+
+
+def actions(k):
+    """動き（motions.py）を、書き出した .blend にアクションとして入れる。"""
+    import motion as m
+    blend, data = os.path.join(REPO, k.c['art'], k.c['name'] + '.blend'), os.path.join(k.work, 'actions.npz')
+    m.samples(*m.load(k), data)
+    o = k.blender(os.path.join(HERE, 'actions.py'), [blend, data, k.dir], os.path.join(k.work, 'actions.txt'))
+    print('\n'.join(q for q in o.splitlines() if q.startswith('アクション')), f'{os.path.getsize(blend) // 1024} KB')
 
 
 def motion(k, a):

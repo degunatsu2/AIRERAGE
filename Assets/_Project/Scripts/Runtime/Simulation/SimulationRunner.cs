@@ -504,18 +504,18 @@ namespace Airerage.Runtime.Simulation
             CharacterState current = _world.GetState(_player);
             if (_characterView != null)
             {
-                _characterView.Render(_previous, current, alpha, PlayerConfig.Movement.HalfExtents.ToUnity());
-                _characterView.RenderAction(current, PlayerConfig.Combat, _world.Rules.RespawnDelayTicks, PlayerConfig.Movement, PlayerConfig.Skills);
                 _characterView.SetCostume(_playerCharacter, PlayerPalette());
+                _characterView.Render(_previous, current, alpha, PlayerConfig.Movement.HalfExtents.ToUnity(), _world.Tick);
+                _characterView.RenderAction(current, PlayerConfig.Combat, _world.Rules.RespawnDelayTicks, PlayerConfig.Movement, PlayerConfig.Skills);
                 bool cloned = SimWorldFeed.TryGetClone(_world, _player, out CharacterState clone);
                 _characterView.RenderClone(cloned, clone, PlayerConfig.Movement.HalfExtents.ToUnity(), _world.Tick, _wireView);
             }
             for (int i = 0; i < _previousDummies.Length; i++)
             {
                 CharacterState dummy = GetDummyState(i);
-                _dummyViews[i].Render(_previousDummies[i], dummy, alpha, _character.Config.Movement.HalfExtents.ToUnity());
-                _dummyViews[i].RenderAction(dummy, _character.Config.Combat, _world.Rules.RespawnDelayTicks, _character.Config.Movement);
                 _dummyViews[i].SetCostume(_character);
+                _dummyViews[i].Render(_previousDummies[i], dummy, alpha, _character.Config.Movement.HalfExtents.ToUnity(), _world.Tick);
+                _dummyViews[i].RenderAction(dummy, _character.Config.Combat, _world.Rules.RespawnDelayTicks, _character.Config.Movement, _character.Config.Skills);
             }
             foreach (int picker in _jackpotWatch.Observe(this))
             {
@@ -528,7 +528,7 @@ namespace Airerage.Runtime.Simulation
             }
             if (_wireView != null)
             {
-                _wireView.Render(_previous, current, alpha, PlayerConfig.Wire, StageZones.IsWireCharged(current, _world.ActiveZones));
+                _wireView.Render(_previous, current, alpha, PlayerConfig.Wire, StageZones.IsWireCharged(current, _world.ActiveZones), _characterView != null ? _characterView.WireHand : null);
             }
             if (_aimIndicator != null)
             {

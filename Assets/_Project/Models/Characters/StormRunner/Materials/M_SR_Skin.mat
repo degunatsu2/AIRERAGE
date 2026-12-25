@@ -35,12 +35,19 @@ Material:
     m_Floats:
     - _Cull: 0
     - _Edge: 0.24
+    - _Flash: 0
     - _LightInfluence: 0.35
     - _OutlinePixels: 0.7
     - _OutlineWidth: 0.0013
+    - _OwnerPixels: 0
     - _ReceiveShadow: 1
     - _Soft: 0.022
     m_Colors:
+    - _FlashColor: {r: 1, g: 1, b: 1, a: 1}
     - _OutlineColor: {r: 0.6117647, g: 0.32941177, b: 0.28235295, a: 1}
+    - _OwnerColor: {r: 0, g: 0, b: 0, a: 0}
+    - _Palette: {r: 0, g: 0, b: 0, a: 0}
+    - _PaletteColor: {r: 1, g: 0, b: 1, a: 0}
+    - _PaletteNeutral: {r: 0, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
