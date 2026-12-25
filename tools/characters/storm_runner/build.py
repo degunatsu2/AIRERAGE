@@ -73,7 +73,7 @@ def head_parts():
     te = Mesh('SR_Teeth')
     up, lo, tg = E.teeth(), E.teeth(True), E.tongue()
     for key, show, tip, wide in (('A', .22, .44, .0112), ('E', .30, .50, .0112), ('O', .13, .40, .0074), ('U', .0, .34, .0046),
-                                 ('Joy', .25, .46, .0118), ('Sad', .0, .44, .0078), ('Surprise', .15, .36, .0084)):
+                                 ('Joy', .20, .52, .0124), ('Sad', .0, .44, .0078), ('Surprise', .15, .36, .0084)):
         top, bot, drop = H.MOUTHS[key][:3]
         zt, zb = H.face_px(0.0, top[0][1])[2], H.face_px(0.0, bot[0][1])[2]
         k = 'Mouth_' + key

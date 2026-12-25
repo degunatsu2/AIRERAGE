@@ -52,8 +52,8 @@ namespace Airerage.Editor
                             AfterEffect)
                             .English("WIND CLOAK", "Speeds up all actions for a while. Press again during the effect to fire a gust toward your aim.",
                                 AfterEffectEn),
-                        new SkillText("スカイロケット", "照準の方向に吹く風を置く。中に入ると、相手も自分も風の向きへ運ばれる。")
-                            .English("SKY ROCKET", "Place a wind lane toward your aim. It carries everyone inside, including you."),
+                        new SkillText("スカイロケット", "照準の方向へ飛び出し、同じ方向に吹く風を置く。中に入ると、相手も自分も風の向きへ運ばれる。")
+                            .English("SKY ROCKET", "Dash toward your aim and leave a wind lane. It carries everyone inside, including you."),
                         new SkillText("キャッスルインジエアー", "一定時間、すべての行動が大幅に速くなり、空中を含むどこにでもワイヤーを接続できる。")
                             .English("CASTLE IN THE AIR", "Greatly speeds up all actions for a while. Your wire attaches anywhere, even to empty air."));
                     character.SetCostume(CharacterCostume.StormRunner);

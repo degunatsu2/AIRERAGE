@@ -431,6 +431,13 @@ namespace Airerage.Runtime.Tests
                     full.Combat.Gauge = CombatTuning.MaxGauge;
                     world.SetState(0, full);
                 }
+                if (tick % 240 == 120)
+                {
+                    // 離れたままだと一度も当たらないことがあるので、ときどき 1 人をもう 1 人と同じ所へ寄せる（そこなら地形に埋まらない）。
+                    CharacterState near = world.GetState(1);
+                    near.Position = world.GetState(0).Position;
+                    world.SetState(1, near);
+                }
                 world.Step(inputs);
                 for (int i = 0; i < 2; i++)
                 {

@@ -228,9 +228,20 @@ namespace Airerage.Core.Skills
         public float Acceleration = 70f;
         public float SpeedLimit = 20f;
 
+        /// <summary>
+        /// 風の帯を置いた瞬間に、使った人が向きへ飛び出す速さ（m/s【仮】）。向きと直交する速さは消すので、横へ流れていても帯に乗れる
+        /// （ユーザーの要望、2026-12-25）。向きへこれより速く動いていれば、その速さを保つ。
+        /// </summary>
+        public float DashSpeed = 16f;
+
+        /// <summary>飛び出すときの、帯の幅の方向への浮き（m/s【仮】。真横の帯でいちばん大きく、真上・真下では 0）。落ちて帯の下へ外れないようにする。</summary>
+        public float DashLift = 7f;
+
         public TuningValidator Validate()
         {
             var v = new TuningValidator(nameof(WindZoneTuning));
+            v.NonNegative(nameof(DashSpeed), DashSpeed);
+            v.NonNegative(nameof(DashLift), DashLift);
             v.Positive(nameof(DurationTicks), DurationTicks);
             v.Positive(nameof(Length), Length);
             v.Positive(nameof(HalfWidth), HalfWidth);

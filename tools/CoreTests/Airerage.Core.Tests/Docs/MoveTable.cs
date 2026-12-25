@@ -477,7 +477,7 @@ namespace Airerage.Core.Tests.Docs
                     return $"{Seconds(s.SpeedBoost.DurationTicks)}、行動の速さ +{s.SpeedBoost.SpeedPercent}%。効果中にもう一度押すと突風（{Num(s.SpeedBoost.GustRange)}m、" +
                         $"溜め {s.SpeedBoost.GustWindupTicks}F・硬直 {s.SpeedBoost.GustRecoveryTicks}F）";
                 case SkillEffect.WindZone:
-                    return $"照準の方向へ風の帯（長さ {Num(s.WindZone.Length)}m・幅 {Num(s.WindZone.HalfWidth * 2f)}m）を {Seconds(s.WindZone.DurationTicks)}";
+                    return $"照準の方向へ風の帯（長さ {Num(s.WindZone.Length)}m・幅 {Num(s.WindZone.HalfWidth * 2f)}m）を {Seconds(s.WindZone.DurationTicks)}。本人は向きへ {Num(s.WindZone.DashSpeed)} m/s で飛び出す";
                 case SkillEffect.SkyBoost:
                     return $"{Seconds(s.SkyBoost.DurationTicks)}、速さ +{s.SkyBoost.SpeedPercent}%、ワイヤーが弾く物・何もない空中にもつながる";
                 case SkillEffect.Portal:

@@ -343,10 +343,21 @@ namespace Airerage.Core.Combat
                     break;
                 default:
                     startsCombo = Hit(configs[hit.Victim].Wire, configs[hit.Victim].Skills.Inverter.StunGuardTicks, ref victim, hit, tick, endedCombos);
+                    if (hit.Data.CarrySpeed > 0f && !hit.FromObject && !victim.Combat.HasStunKnockback)
+                    {
+                        victim.Velocity += Carry(states[hit.Attacker].Velocity, hit.Data.CarrySpeed);
+                    }
                     break;
             }
             states[hit.Victim] = victim;
             return hit.WithResult(result, startsCombo);
+        }
+
+        // 多段の途中の判定で、当てた人の速度を、速さ limit まで相手に渡す（AttackHit.CarrySpeed）。
+        private static Vector3 Carry(Vector3 velocity, float limit)
+        {
+            float speed = velocity.Length();
+            return speed > limit ? velocity * (limit / speed) : velocity;
         }
 
         // 当てる。新しいコンボの最初の命中なら true（被弾ドロップに使う。docs/12 T4-6）。前のコンボの払っていないダメージ報酬の元が

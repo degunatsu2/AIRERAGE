@@ -309,12 +309,24 @@ namespace Airerage.Core.Skills
                 case SkillEffect.WindZone:
                 {
                     WindZoneTuning wind = config.Skills.WindZone;
+                    Vector2 blow = AimDirection(state.Action.Aim, state.Facing, config.Wire.AimDeadzone);
                     objects.Add(new WorldObject
                     {
                         Kind = WorldObjectKind.WindZone, Owner = index, Slot = state.Action.Attack, Position = position,
-                        Velocity = AimDirection(state.Action.Aim, state.Facing, config.Wire.AimDeadzone),
+                        Velocity = blow,
                         SpawnTick = tick, ExpireTick = tick + wind.DurationTicks,
                     });
+                    // 使った人は風の向きへ軽く飛び出す。横へ流れる速さは消し、落ちる分だけ浮かせて、帯の中を先まで運ばれるようにする。
+                    float along = state.Velocity.X * blow.X + state.Velocity.Y * blow.Y;
+                    float dash = MathF.Max(along, wind.DashSpeed);
+                    state.Velocity = new Vector3(
+                        blow.X * dash - blow.X * blow.Y * wind.DashLift,
+                        blow.Y * dash + blow.X * blow.X * wind.DashLift, 0f);
+                    if (state.Velocity.Y > 0f)
+                    {
+                        state.Grounded = false;
+                    }
+                    states[index] = state;
                     break;
                 }
                 case SkillEffect.SkyBoost:

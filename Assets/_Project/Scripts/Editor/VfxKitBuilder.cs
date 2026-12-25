@@ -29,6 +29,10 @@ namespace Airerage.Editor
             Texture2D noise = ImportNoise();
             kit.Wind = Keep(kit, "Wind", "Airerage/WindVfx");
             kit.Wind.SetTexture("_Noise", noise);
+            kit.Veil = Keep(kit, "Veil", "Airerage/WindVeil");
+            kit.Veil.SetTexture("_Noise", noise);
+            kit.Wings = Keep(kit, "Wings", "Airerage/WingOfLight");
+            kit.Wings.SetTexture("_Noise", noise);
             kit.Shards = Keep(kit, "Shards", "Airerage/WindShards");
             kit.Circle = Keep(kit, "Circle", "Airerage/ResonanceCircle");
             kit.Wire = Keep(kit, "Wire", "Airerage/ResonanceWire");
@@ -45,6 +49,7 @@ namespace Airerage.Editor
             kit.Ring = Keep(kit, Ring());
             kit.Strip = Keep(kit, Strip());
             kit.Wing = Keep(kit, Wing());
+            kit.Plume = Keep(kit, Plume());
             kit.Shards2D = Keep(kit, ShardBurst());
             kit.CircleLayers = new[] { Keep(kit, OuterCircle()), Keep(kit, HexagonCircle()), Keep(kit, InnerCircle()) };
             kit.Ball = Keep(kit, Ball());
@@ -126,6 +131,10 @@ namespace Airerage.Editor
             public readonly List<Vector3> Normals = new List<Vector3>();
             public readonly List<Vector2> Uvs = new List<Vector2>();
             public readonly List<Color> Colors = new List<Color>();
+
+            /// <summary>もう 1 つの形（光の翼のたたんだ形。使うメッシュだけ、点と同じ数を入れる）。</summary>
+            public readonly List<Vector3> Others = new List<Vector3>();
+
             public readonly List<int> Triangles = new List<int>();
 
             public int Add(Vector3 point, Vector3 normal, Vector2 uv, Color color)
@@ -169,6 +178,10 @@ namespace Airerage.Editor
                 mesh.SetNormals(Normals);
                 mesh.SetUVs(0, Uvs);
                 mesh.SetColors(Colors);
+                if (Others.Count > 0)
+                {
+                    mesh.SetUVs(1, Others);
+                }
                 mesh.SetTriangles(Triangles, 0);
                 return mesh;
             }
@@ -268,29 +281,186 @@ namespace Airerage.Editor
             return sheet.Build("Strip");
         }
 
-        // 風の翼（右）: 付け根から扇のように開く 6 枚の羽根。上の羽根ほど長く、先が外へ反る。
+        // ---------------------------------------------------------------- 光の翼（docs/28 3.3）
+
+        // 前の縁の骨: 付け根 → 手首 → 手の先。開いた形とたたんだ形。
+        private static readonly Vector2[] OpenArm = { new Vector2(0f, 0f), new Vector2(0.10f, 0.20f), new Vector2(0.22f, 0.36f), new Vector2(0.40f, 0.42f), new Vector2(0.56f, 0.43f) };
+        private static readonly Vector2[] FoldedArm = { new Vector2(0f, 0f), new Vector2(0.03f, 0.16f), new Vector2(0.10f, 0.26f), new Vector2(0.20f, 0.24f), new Vector2(0.28f, 0.17f) };
+
+        // 骨の上の点（t は 0 = 付け根 → 1 = 手の先。なめらかな曲線）。
+        private static Vector2 OnArm(Vector2[] arm, float t)
+        {
+            float x = Mathf.Clamp01(t) * (arm.Length - 1);
+            int i = Mathf.Min((int)x, arm.Length - 2);
+            float k = x - i;
+            Vector2 a = arm[Mathf.Max(0, i - 1)], b = arm[i], c = arm[i + 1], d = arm[Mathf.Min(arm.Length - 1, i + 2)];
+            return 0.5f * (2f * b + (c - a) * k + (2f * a - 5f * b + 4f * c - d) * k * k + (3f * b - a - 3f * c + d) * k * k * k);
+        }
+
+        private static Vector2 Toward(float degrees) => new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
+
+        // 羽根 1 枚。付け根 root から angle（度）へ length 伸び、curl の分だけ前の縁の側へ反る。先は片側へ流した剣先。
+        private static Vector3 OnFeather(Vector2 root, float angle, float length, float half, float curl, float depth, float u, float v)
+        {
+            Vector2 along = Toward(angle);
+            var side = new Vector2(-along.y, along.x);
+            // 付け根は細い軸、先の 3 分の 2 あたりがいちばん広く、そこから鋭くとがる。
+            float width = half * Mathf.Pow(Smooth(-0.12f, 0.42f, u), 0.8f) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Pow(u, 3.2f)), 0.85f);
+            Vector2 point = root + along * (u * length) + side * (curl * length * u * u + (v - 0.5f) * 2f * width + half * 0.9f * Mathf.Pow(u, 6f));
+            return new Vector3(point.x, point.y, depth + 0.10f * u * u);
+        }
+
+        private struct Feather
+        {
+            public float At, FoldedAt, Angle, FoldedAngle, Length, FoldedLength, Half, Curl, Depth, Order, Layer;
+        }
+
+        private static void AddFeather(Sheet sheet, in Feather f)
+        {
+            Feather w = f;
+            Vector2 open = OnArm(OpenArm, w.At), folded = OnArm(FoldedArm, w.FoldedAt);
+            int first = sheet.Points.Count;
+            sheet.Grid(20, 4, (u, v) => (OnFeather(open, w.Angle, w.Length, w.Half, w.Curl, w.Depth, u, v), Vector3.back, 1f));
+            for (int i = 0; i <= 20; i++)
+            {
+                for (int j = 0; j <= 4; j++)
+                {
+                    sheet.Others.Add(OnFeather(folded, w.FoldedAngle, w.FoldedLength, w.Half * 0.8f, w.Curl * 0.4f, w.Depth, i / 20f, j / 4f));
+                }
+            }
+            for (int i = first; i < sheet.Points.Count; i++)
+            {
+                sheet.Colors[i] = new Color(0f, w.Order, w.Layer, Smooth(0f, 0.05f, sheet.Uvs[i].x));
+            }
+        }
+
+        // 骨に沿う光の線（offset は骨から羽根の側へのずれ、from〜to は骨の上の範囲）。
+        private static void AddArmLine(Sheet sheet, float from, float to, float half, float offset, float bright)
+        {
+            const int steps = 26;
+            int first = sheet.Points.Count;
+            for (int i = 0; i <= steps; i++)
+            {
+                float u = i / (float)steps;
+                float t = Mathf.Lerp(from, to, u);
+                float width = half * Mathf.Pow(Hump(0.06f + 0.9f * u, 0.6f), 1f);
+                for (int j = 0; j <= 1; j++)
+                {
+                    float side = (j - 0.5f) * 2f;
+                    Vector2 At(Vector2[] arm)
+                    {
+                        Vector2 along = (OnArm(arm, t + 0.02f) - OnArm(arm, t - 0.02f)).normalized;
+                        var up = new Vector2(-along.y, along.x);
+                        return OnArm(arm, t) + up * (side * width - offset);
+                    }
+                    Vector2 open = At(OpenArm), folded = At(FoldedArm);
+                    sheet.Add(new Vector3(open.x, open.y, -0.03f), Vector3.back, new Vector2(u, j), new Color(0.5f, 0.35f * u, bright, 1f));
+                    sheet.Others.Add(new Vector3(folded.x, folded.y, -0.03f));
+                }
+            }
+            for (int i = 0; i < steps; i++)
+            {
+                int a = first + i * 2;
+                sheet.Triangles.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3 });
+            }
+        }
+
+        // 結晶（細長いひし形。4 つの面で明るさを変える）。
+        private static void AddCrystal(Sheet sheet, Vector2 open, Vector2 folded, float degrees, float length, float half, float order)
+        {
+            Vector2 along = Toward(degrees);
+            var side = new Vector2(-along.y, along.x);
+            Vector2[] corners = { along * length, side * half, along * (-length * 0.62f), side * -half };
+            float[] shade = { 1f, 0.55f, 0.15f, 0.7f };
+            for (int i = 0; i < 4; i++)
+            {
+                int first = sheet.Points.Count;
+                foreach (Vector2 corner in new[] { Vector2.zero, corners[i], corners[(i + 1) % 4] })
+                {
+                    Vector2 p = open + corner, q = folded + corner;
+                    sheet.Add(new Vector3(p.x, p.y, -0.05f), Vector3.back, new Vector2(shade[i], 0.5f), new Color(1f, order, 1f, 1f));
+                    sheet.Others.Add(new Vector3(q.x, q.y, -0.05f));
+                }
+                sheet.Triangles.AddRange(new[] { first, first + 1, first + 2 });
+            }
+        }
+
+        // 光の翼 1 枚（付け根が原点、+X が先、+Y が前の縁の側）: 風切り羽 9 枚・次列風切 7 枚・雨覆 8 枚を奥から重ね、前の縁に 2 本の光の線、
+        // 手首に結晶、付け根に切れ目のある輪を置く。鳥の翼と同じ順（長い羽根ほど外・奥、短い羽根ほど付け根・手前）。
         private static Mesh Wing()
         {
             var sheet = new Sheet();
-            const int feathers = 6;
-            for (int f = 0; f < feathers; f++)
+            const int primaries = 9, secondaries = 7, coverts = 8;
+            for (int i = secondaries - 1; i >= 0; i--)
             {
-                float k = f / (feathers - 1f);
-                float angle = Mathf.Lerp(66f, -28f, k) * Mathf.Deg2Rad;
-                float length = Mathf.Lerp(1f, 0.42f, Mathf.Pow(k, 0.8f));
-                var along = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                var side = new Vector3(-along.y, along.x, 0f);
-                float bend = Mathf.Lerp(-0.42f, -0.20f, k);
-                float half = Mathf.Lerp(0.105f, 0.07f, k);
-                float depth = 0.05f * f;
-                sheet.Grid(18, 2, (u, v) =>
+                float k = i / (secondaries - 1f);                                   // 0 = 手首の側、1 = 付け根の側
+                AddFeather(sheet, new Feather
                 {
-                    float width = half * Hump(Mathf.Pow(0.06f + 0.94f * u, 0.85f), 0.75f);
-                    Vector3 point = along * (u * length + 0.05f) + side * (bend * u * u * length + (v - 0.5f) * 2f * width) + Vector3.forward * (depth + 0.18f * u * u);
-                    return (point, Vector3.back, Smooth(0f, 0.15f, u) * Smooth(1f, 0.97f, u));
+                    At = Mathf.Lerp(0.66f, 0.12f, k), FoldedAt = Mathf.Lerp(0.66f, 0.12f, k), Angle = Mathf.Lerp(-34f, -92f, k), FoldedAngle = Mathf.Lerp(-66f, -96f, k),
+                    Length = Mathf.Lerp(0.56f, 0.26f, k), FoldedLength = Mathf.Lerp(0.46f, 0.22f, k), Half = Mathf.Lerp(0.074f, 0.056f, k), Curl = 0.16f, Depth = 0.05f + 0.006f * i,
+                    Order = 0.35f * (1f - k), Layer = 0.72f,
                 });
             }
+            for (int i = primaries - 1; i >= 0; i--)
+            {
+                float k = i / (primaries - 1f);                                     // 0 = いちばん外（前の縁）、1 = 手首の側
+                AddFeather(sheet, new Feather
+                {
+                    At = Mathf.Lerp(1f, 0.68f, k), FoldedAt = Mathf.Lerp(1f, 0.68f, k), Angle = Mathf.Lerp(24f, -32f, Mathf.Pow(k, 0.92f)), FoldedAngle = Mathf.Lerp(-44f, -64f, k),
+                    Length = (0.80f - 0.20f * k - 0.10f * Mathf.Pow(1f - k, 6f)) * 0.98f, FoldedLength = Mathf.Lerp(0.72f, 0.5f, k), Half = Mathf.Lerp(0.062f, 0.076f, k),
+                    Curl = Mathf.Lerp(0.20f, 0.14f, k), Depth = 0.08f + 0.006f * i, Order = Mathf.Lerp(1f, 0.4f, k), Layer = 1f,
+                });
+            }
+            for (int i = coverts - 1; i >= 0; i--)
+            {
+                float k = i / (coverts - 1f);
+                AddFeather(sheet, new Feather
+                {
+                    At = Mathf.Lerp(0.98f, 0.16f, k), FoldedAt = Mathf.Lerp(0.98f, 0.16f, k), Angle = Mathf.Lerp(8f, -80f, k), FoldedAngle = Mathf.Lerp(-50f, -88f, k),
+                    Length = Mathf.Lerp(0.27f, 0.15f, k), FoldedLength = Mathf.Lerp(0.24f, 0.13f, k), Half = Mathf.Lerp(0.044f, 0.044f, k), Curl = 0.14f, Depth = 0.01f + 0.002f * i,
+                    Order = Mathf.Lerp(0.8f, 0.1f, k), Layer = 0.9f,
+                });
+            }
+            AddArmLine(sheet, 0f, 1f, 0.017f, 0f, 1f);
+            AddArmLine(sheet, 0.10f, 0.86f, 0.006f, 0.042f, 0.8f);
+            AddCrystal(sheet, OnArm(OpenArm, 0.62f) + new Vector2(0.004f, 0.012f), OnArm(FoldedArm, 0.62f), 62f, 0.075f, 0.024f, 0.3f);
+            AddCrystal(sheet, OnArm(OpenArm, 1f) + new Vector2(0.03f, 0.045f), OnArm(FoldedArm, 1f) + new Vector2(0.03f, 0.03f), 40f, 0.042f, 0.014f, 0.8f);
+            AddCrystal(sheet, OnArm(OpenArm, 0.30f) + new Vector2(-0.045f, 0.03f), OnArm(FoldedArm, 0.30f) + new Vector2(-0.03f, 0.02f), 96f, 0.036f, 0.012f, 0.15f);
+            // 付け根の輪: 切れ目のある弧を 2 重に。
+            foreach ((float radius, float half, float from, float to) in new[] { (0.105f, 0.006f, -40f, 150f), (0.105f, 0.006f, 176f, 290f), (0.142f, 0.0035f, 10f, 116f), (0.142f, 0.0035f, 200f, 262f) })
+            {
+                const int steps = 24;
+                int first = sheet.Points.Count;
+                for (int i = 0; i <= steps; i++)
+                {
+                    Vector2 out01 = Toward(Mathf.Lerp(from, to, i / (float)steps));
+                    for (int j = 0; j <= 1; j++)
+                    {
+                        Vector2 p = out01 * (radius + (j - 0.5f) * 2f * half);
+                        sheet.Add(new Vector3(p.x, p.y, -0.02f), Vector3.back, new Vector2(i / (float)steps, j), new Color(0.5f, 0f, 0.75f, 1f));
+                        sheet.Others.Add(new Vector3(p.x * 0.6f, p.y * 0.6f, -0.02f));
+                    }
+                }
+                for (int i = 0; i < steps; i++)
+                {
+                    int a = first + i * 2;
+                    sheet.Triangles.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3 });
+                }
+            }
             return sheet.Build("Wing");
+        }
+
+        // 舞う羽根 1 枚（光の翼と同じ材質で描く）。
+        private static Mesh Plume()
+        {
+            var sheet = new Sheet();
+            sheet.Grid(12, 4, (u, v) => (OnFeather(Vector2.zero, 0f, 1f, 0.13f, 0.18f, 0f, u, v), Vector3.back, 1f));
+            for (int i = 0; i < sheet.Points.Count; i++)
+            {
+                sheet.Colors[i] = new Color(0f, 0f, 1f, 1f);
+                sheet.Others.Add(sheet.Points[i]);
+            }
+            return sheet.Build("Plume");
         }
 
         // 散るかけら: 細いひし形と三角。uv = 飛ぶ向き、color = (速さ, 大きさ, 回り方, 出る順)。

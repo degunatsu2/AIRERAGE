@@ -132,6 +132,7 @@ MonoBehaviour:
           HitstunTicks: 16
           KnockbackX: 11
           KnockbackY: 9
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -189,6 +190,7 @@ MonoBehaviour:
           HitstunTicks: 16
           KnockbackX: 2
           KnockbackY: 4
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -213,6 +215,7 @@ MonoBehaviour:
           HitstunTicks: 16
           KnockbackX: 2
           KnockbackY: 4
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -237,6 +240,7 @@ MonoBehaviour:
           HitstunTicks: 22
           KnockbackX: 7
           KnockbackY: 8
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -274,27 +278,28 @@ MonoBehaviour:
         AimHold: 0
         ChainMax: 0
         ChainWindowTicks: 0
-        ExclusiveHits: 1
+        ExclusiveHits: 0
         SpeedScaled: 0
         EndsOnHit: 0
         BlocksProjectilesAbove: 0
-        TotalTicks: 22
+        TotalTicks: 28
         WireCancelFromTick: 6
         Hits:
         - StartTick: 5
-          ActiveTicks: 6
+          ActiveTicks: 5
           UntilEnd: 0
           OffsetX: 0.85
-          OffsetY: 0
-          HalfWidth: 1.25
-          HalfHeight: 0.95
-          Damage: 2
-          Gauge: 80
-          HitstopTicks: 12
-          HitstunTicks: 22
-          KnockbackX: 13
-          KnockbackY: 5
-          AngleDeg: 0
+          OffsetY: 0.35
+          HalfWidth: 1.35
+          HalfHeight: 0.85
+          Damage: 1
+          Gauge: 40
+          HitstopTicks: 6
+          HitstunTicks: 18
+          KnockbackX: 3
+          KnockbackY: 1.5
+          CarrySpeed: 22
+          AngleDeg: 18
           Critical: 0
           CriticalScale: 1
           Charge: 0
@@ -305,20 +310,21 @@ MonoBehaviour:
           SweepTicks: 0
           FatalScale: 0
           FatalTicks: 0
-        - StartTick: 8
-          ActiveTicks: 4
+        - StartTick: 13
+          ActiveTicks: 6
           UntilEnd: 0
-          OffsetX: 2.2
-          OffsetY: 0
-          HalfWidth: 1.35
-          HalfHeight: 1.25
+          OffsetX: 1.4
+          OffsetY: -0.35
+          HalfWidth: 2
+          HalfHeight: 1.05
           Damage: 2
           Gauge: 80
           HitstopTicks: 12
           HitstunTicks: 22
           KnockbackX: 13
           KnockbackY: 5
-          AngleDeg: 0
+          CarrySpeed: 0
+          AngleDeg: -16
           Critical: 0
           CriticalScale: 1
           Charge: 0
@@ -375,6 +381,7 @@ MonoBehaviour:
           HitstunTicks: 22
           KnockbackX: 2
           KnockbackY: 14
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -399,6 +406,7 @@ MonoBehaviour:
           HitstunTicks: 22
           KnockbackX: 2
           KnockbackY: 14
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -456,6 +464,7 @@ MonoBehaviour:
           HitstunTicks: 28
           KnockbackX: 8
           KnockbackY: -12
+          CarrySpeed: 0
           AngleDeg: -48.8
           Critical: 0
           CriticalScale: 1
@@ -480,6 +489,7 @@ MonoBehaviour:
           HitstunTicks: 28
           KnockbackX: 8
           KnockbackY: -12
+          CarrySpeed: 0
           AngleDeg: -48.8
           Critical: 0
           CriticalScale: 1
@@ -688,6 +698,7 @@ MonoBehaviour:
           HitstunTicks: 22
           KnockbackX: 2
           KnockbackY: 13
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -725,6 +736,8 @@ MonoBehaviour:
         HalfWidth: 1.5
         Acceleration: 70
         SpeedLimit: 20
+        DashSpeed: 16
+        DashLift: 7
       SkyBoost:
         DurationTicks: 600
         SpeedPercent: 50
@@ -755,6 +768,7 @@ MonoBehaviour:
           HitstunTicks: 24
           KnockbackX: 9
           KnockbackY: 7
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -784,6 +798,7 @@ MonoBehaviour:
           HitstunTicks: 20
           KnockbackX: 3
           KnockbackY: 4
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -851,6 +866,7 @@ MonoBehaviour:
           HitstunTicks: 28
           KnockbackX: 7
           KnockbackY: 9
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -887,6 +903,7 @@ MonoBehaviour:
           HitstunTicks: 30
           KnockbackX: 3
           KnockbackY: -13
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -916,6 +933,7 @@ MonoBehaviour:
           HitstunTicks: 14
           KnockbackX: 0
           KnockbackY: 0
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -954,6 +972,7 @@ MonoBehaviour:
           HitstunTicks: 16
           KnockbackX: 3
           KnockbackY: 5
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -984,6 +1003,7 @@ MonoBehaviour:
           HitstunTicks: 20
           KnockbackX: 4
           KnockbackY: 6
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -1067,6 +1087,7 @@ MonoBehaviour:
           HitstunTicks: 24
           KnockbackX: 11
           KnockbackY: 6
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -1104,6 +1125,7 @@ MonoBehaviour:
           HitstunTicks: 34
           KnockbackX: 15
           KnockbackY: 16
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -1134,6 +1156,7 @@ MonoBehaviour:
           HitstunTicks: 32
           KnockbackX: 13
           KnockbackY: 15
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -1176,11 +1199,11 @@ MonoBehaviour:
     CooldownNoteEn: after the effect ends
   _special2Text:
     Name: "\u30B9\u30AB\u30A4\u30ED\u30B1\u30C3\u30C8"
-    Description: "\u7167\u6E96\u306E\u65B9\u5411\u306B\u5439\u304F\u98A8\u3092\u7F6E\u304F\u3002\u4E2D\u306B\u5165\u308B\u3068\u3001\u76F8\u624B\u3082\u81EA\u5206\u3082\u98A8\u306E\u5411\u304D\u3078\u904B\u3070\u308C\u308B\u3002"
+    Description: "\u7167\u6E96\u306E\u65B9\u5411\u3078\u98DB\u3073\u51FA\u3057\u3001\u540C\u3058\u65B9\u5411\u306B\u5439\u304F\u98A8\u3092\u7F6E\u304F\u3002\u4E2D\u306B\u5165\u308B\u3068\u3001\u76F8\u624B\u3082\u81EA\u5206\u3082\u98A8\u306E\u5411\u304D\u3078\u904B\u3070\u308C\u308B\u3002"
     CooldownNote: 
     NameEn: SKY ROCKET
-    DescriptionEn: Place a wind lane toward your aim. It carries everyone inside,
-      including you.
+    DescriptionEn: Dash toward your aim and leave a wind lane. It carries everyone
+      inside, including you.
     CooldownNoteEn: 
   _superText:
     Name: "\u30AD\u30E3\u30C3\u30B9\u30EB\u30A4\u30F3\u30B8\u30A8\u30A2\u30FC"

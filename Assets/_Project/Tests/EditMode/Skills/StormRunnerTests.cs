@@ -68,6 +68,7 @@ namespace Airerage.Core.Tests.Skills
             Assert.That(Storm.Combat.SuperGaugeCost, Is.EqualTo(80 * CombatTuning.GaugePerPercent));
             Assert.That(Storm.Combat.KoAttack, Is.EqualTo(AttackSlot.AirDown));
             Assert.That(Storm.Combat.AirNeutral.Hits.Length, Is.EqualTo(3), "つむじ風が 3 段でない");
+            Assert.That(Storm.Combat.AirSide.Hits.Length, Is.EqualTo(2), "2 段蹴りでない");
         }
 
         [Test]
@@ -314,6 +315,71 @@ namespace Airerage.Core.Tests.Skills
             }
             Assert.That(maxRise, Is.GreaterThan(5f), "風の帯がほかの人を飛ばさない");
             Assert.That(world.GetState(0).Position.Y, Is.GreaterThan(GroundY + 1f), "風の帯が持ち主を飛ばさない");
+        }
+
+        // 横へ・逆へ・下へ流れていても、置いた瞬間に向きへ飛び出して、帯の先まで運ばれる（慣性に負けて横へはみ出さない。
+        // ユーザーの要望、2026-12-25）。照準は 8 方向。
+        [Test]
+        public void SkyRocket_DashesTowardTheAim_AndRidesTheWind_AgainstTheInertia(
+            [Values(0, 45, 90, 135, 180, 225, 270, 315)] int degrees, [Values(-22f, 0f, 22f)] float vx, [Values(-18f, 12f)] float vy)
+        {
+            var world = new SimWorld(new BoxTerrain());
+            world.AddCharacter(CharacterPresets.StormRunner(), new Vector3(0f, 100f, 0f));
+            Edit(world, 0, s => { s.Velocity = new Vector3(vx, vy, 0f); return s; });
+            double angle = degrees * System.Math.PI / 180.0;
+            Step(world, 1, new PlayerInput(0, 0, InputButtons.Special2, (sbyte)System.Math.Round(127 * System.Math.Cos(angle)), (sbyte)System.Math.Round(127 * System.Math.Sin(angle))));
+            for (int t = 0; t < 10 && world.Objects.Items.All(o => o.Kind != WorldObjectKind.WindZone); t++)
+            {
+                Step(world, 1);
+            }
+            WindZoneTuning wind = Storm.Skills.WindZone;
+            WorldObject zone = world.Objects.Items.Single(o => o.Kind == WorldObjectKind.WindZone);
+            CharacterState state = world.GetState(0);
+            float along = state.Velocity.X * zone.Velocity.X + state.Velocity.Y * zone.Velocity.Y;
+            float across = state.Velocity.X * zone.Velocity.Y - state.Velocity.Y * zone.Velocity.X;
+            Assert.That(along, Is.GreaterThan(wind.DashSpeed - 2f), "向きへ飛び出さない");
+            Assert.That(System.Math.Abs(across), Is.LessThan(wind.DashLift + 1f), "横へ流れる速さが残った");
+
+            // 帯の中を通って、先の端の近くまで進む。
+            float farthest = 0f;
+            for (int t = 0; t < 60; t++)
+            {
+                Step(world, 1);
+                state = world.GetState(0);
+                var center = new Vector2(state.Position.X, state.Position.Y);
+                if (!SkillRules.InWindZone(zone, wind, center, 0.3f))
+                {
+                    break;
+                }
+                farthest = Vector2.Dot(center - zone.Position, zone.Velocity);
+            }
+            Assert.That(farthest, Is.GreaterThan(wind.Length * 0.85f), "風に乗れずに横へ外れた");
+        }
+
+        // 空中・横の 2 段蹴り: 止まっていても、横へ・下へ速く動いていても、1 段目が当たれば 2 段目まで続けて当たる。
+        [Test]
+        public void GaleSlash_ConnectsBothKicks([Values(0f, 9f, 16f)] float speed, [Values(0f, -9f)] float fall, [Values(0.7f, 1.3f, 1.9f)] float ahead, [Values(1, -1)] int facing)
+        {
+            var world = new SimWorld(new BoxTerrain());
+            world.AddCharacter(CharacterPresets.StormRunner(), new Vector3(0f, 100f, 0f), facing);
+            world.AddCharacter(new CharacterConfig(), new Vector3((ahead + speed * 5f / 60f) * facing, 100f + fall * 5f / 60f, 0f));
+            Edit(world, 0, s => { s.Velocity = new Vector3(speed * facing, fall, 0f); return s; });
+            PlayerInput side = Press(InputButtons.Attack, facing);
+            var damages = new List<int>();
+            int before = 0;
+            for (int t = 0; t < 45; t++)
+            {
+                Step(world, 1, t == 0 ? side : Press(InputButtons.None, speed > 0f ? facing : 0f));
+                int now = world.GetState(1).Combat.ComboDamage;
+                if (now > before)
+                {
+                    damages.Add(now - before);
+                    before = now;
+                }
+            }
+            Assert.That(damages, Is.EqualTo(new[] { 1, 2 }), "2 段とも当たらない");
+            CharacterState hit = world.GetState(1);
+            Assert.That((hit.Position.X - world.GetState(0).Position.X) * facing, Is.GreaterThan(0f), "2 段目の後に、相手を追い越した");
         }
 
         [Test]

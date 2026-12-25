@@ -65,6 +65,12 @@ namespace Airerage.Core.Combat
         public float KnockbackY = 6f;
 
         /// <summary>
+        /// 多段の途中の判定（STORM RUNNER の空中・横の 1 段目。2026-12-25）。0 より大きければ、当てた人の速度を、この速さ（m/s）まで
+        /// 吹き飛びに足す。動きながら打っても相手が一緒に運ばれ、次の段が続けて当たる。
+        /// </summary>
+        public float CarrySpeed;
+
+        /// <summary>
         /// 箱の傾き（度。向いている方向から見て左回りが正。左を向けば左右を反転する）。0 なら軸平行。斜めに伸びた判定に使う
         /// （PASTRY CHEF のパレットナイフ。2026-10-21）。
         /// </summary>
@@ -137,6 +143,7 @@ namespace Airerage.Core.Combat
             v.Positive(nameof(HalfHeight), HalfHeight);
             v.NonNegative(nameof(Damage), Damage);
             v.InRange(nameof(Gauge), Gauge, 0f, CombatTuning.MaxGauge);
+            v.NonNegative(nameof(CarrySpeed), CarrySpeed);
             v.NonNegative(nameof(HitstopTicks), HitstopTicks);
             v.NonNegative(nameof(HitstunTicks), HitstunTicks);
             v.NonNegative(nameof(StunTicks), StunTicks);

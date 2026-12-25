@@ -283,7 +283,7 @@ namespace Airerage.Editor
             return icon;
         }
 
-        // 顔の絵: 地はキャラクターの色のグラデーション、右の端に同じ傾きの細い線。
+        // 顔の絵: 地はキャラクターの色のグラデーション。
         private static void CreateFace(Transform plate, CharacterConfigAsset character, Vector2 left, Vector2 size)
         {
             RectTransform Box(Transform parent, string name)
@@ -306,12 +306,6 @@ namespace Airerage.Editor
             RectTransform picture = Box(root, "Picture");
             Stretch(picture);
             picture.gameObject.AddComponent<SlantedPicture>().Configure(character.Face, 0.35f);
-            RectTransform edge = Box(root, "Edge");
-            Stretch(edge);
-            var line = edge.gameObject.AddComponent<SlantedFill>();
-            line.Configure(0.35f, false);
-            float width = size.x - size.y * 0.35f;
-            line.Set(1f - 3f / width, 1f, Color.white, Color.white);
         }
 
         private static void Stretch(RectTransform rect)

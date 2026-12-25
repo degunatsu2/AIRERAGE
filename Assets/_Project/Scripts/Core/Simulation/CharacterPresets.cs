@@ -140,8 +140,8 @@ namespace Airerage.Core.Simulation
         ///   別の行動をするまで終わらない。
         ///   足場が途切れたら・壁にぶつかったら浅い角度（20°）で跳ぶ。逆向きに入力すると、反転の後に初速で逆向きに走る。体の判定の
         ///   ダメージは速さに比例（初速で 2）。同じ相手には 0.5 秒に 1 回。
-        /// - 空中・横 GALE SLASH: 速さを落とさずに横へ切り抜ける（動きを決めない）。回し蹴りの輪 → 前へ飛ぶ風の刃。
-        /// - 空中・上 UPDRAFT【仮の名前】: 宙返りの蹴りの弧 → 上へ飛ぶ風の刃（威力・フレームは STANDARD と同じ）。
+        /// - 空中・横 GALE SLASH: 2 段蹴り（少し斜め上 → 少し斜め下）。速さを落とさずに横へ切り抜ける（動きを決めない）。
+        /// - 空中・上 UPDRAFT: 宙返りの蹴りの弧 → 上へ飛ぶ風の刃（威力・フレームは STANDARD と同じ）。
         /// - 空中・下（撃破技）DOWNBURST: 斜め下へ急降下して蹴る。
         /// - 空中・ニュートラル WHIRLWIND（つむじ風）: 竜巻をまとって回る 3 段（1 段で 1 回転。表示）。
         /// 判定の箱は、風の見た目（表示の StormWind。docs/28 3 章）を試合の画面で撮って測った形に合わせてある（ユーザーの要望、2026-12-25）。
@@ -149,7 +149,8 @@ namespace Airerage.Core.Simulation
         /// - Q CLOAK（ウインドクローク）: 5 秒間、行動の速さ +20%（移動・ワイヤー・攻撃のフレーム。ヒットストップはそのまま）。効果中に
         ///   もう一度押すと、強化を解き、短く溜めてから照準の方向へ突風を撃つ（反動で少し下がる。押すだけで攻撃の判定はない。
         ///   ユーザーの要望、2026-10-16）。クールタイム 10 秒（効果が終わってから）。
-        /// - E SKY ROCKET（スカイロケット）: 照準の方向へ吹く風の帯（長さ 10m、幅 3m）を 10 秒置く。全員と投射物に効く。クールタイム 15 秒。
+        /// - E SKY ROCKET（スカイロケット）: 照準の方向へ吹く風の帯（長さ 10m、幅 3m）を 10 秒置き、置いた瞬間に
+        ///   その向きへ軽く飛び出す（横へ流れる速さは消す）。全員と投射物に効く。クールタイム 15 秒。
         /// - R CASTLE（キャッスルインジエアー）: 10 秒間、速さ +50% で、ワイヤーが弾く物にも・何もない空中にもつながる。必要なゲージ 80%。
         /// </summary>
         public static CharacterConfig StormRunner()
@@ -176,23 +177,20 @@ namespace Airerage.Core.Simulation
 
             combat.AirSide = new AttackData
             {
+                // 空中の 2 段蹴り（ユーザーの要望、2026-12-25）: 少し斜め上 → 少し斜め下。1 段目は相手を自分の動きに合わせて運び、2 段目へつなぐ。
                 Name = "GALE SLASH",
-                TotalTicks = 22,
+                TotalTicks = 28,
                 WireCancelFromTick = 6,
-                // 1 人には、2 つのうち先に触れた 1 つだけが当たる。
-                ExclusiveHits = true,
                 Hits = new[]
                 {
-                    // 蹴りの軌道の輪。
                     new AttackHit
                     {
-                        StartTick = 5, ActiveTicks = 6, OffsetX = 0.85f, HalfWidth = 1.25f, HalfHeight = 0.95f,
-                        Damage = 2, Gauge = 80, HitstopTicks = 12, HitstunTicks = 22, KnockbackX = 13f, KnockbackY = 5f,
+                        StartTick = 5, ActiveTicks = 5, OffsetX = 0.85f, OffsetY = 0.35f, HalfWidth = 1.35f, HalfHeight = 0.85f, AngleDeg = 18f,
+                        Damage = 1, Gauge = 40, HitstopTicks = 6, HitstunTicks = 18, KnockbackX = 3f, KnockbackY = 1.5f, CarrySpeed = 22f,
                     },
-                    // 前へ飛ぶ風の刃。
                     new AttackHit
                     {
-                        StartTick = 8, ActiveTicks = 4, OffsetX = 2.2f, HalfWidth = 1.35f, HalfHeight = 1.25f,
+                        StartTick = 13, ActiveTicks = 6, OffsetX = 1.4f, OffsetY = -0.35f, HalfWidth = 2f, HalfHeight = 1.05f, AngleDeg = -16f,
                         Damage = 2, Gauge = 80, HitstopTicks = 12, HitstunTicks = 22, KnockbackX = 13f, KnockbackY = 5f,
                     },
                 },

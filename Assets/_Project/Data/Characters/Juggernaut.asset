@@ -132,6 +132,7 @@ MonoBehaviour:
           HitstunTicks: 30
           KnockbackX: 12
           KnockbackY: 10
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -156,6 +157,7 @@ MonoBehaviour:
           HitstunTicks: 20
           KnockbackX: 7
           KnockbackY: 6
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -213,6 +215,7 @@ MonoBehaviour:
           HitstunTicks: 26
           KnockbackX: 6
           KnockbackY: 10
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -310,6 +313,7 @@ MonoBehaviour:
           HitstunTicks: 30
           KnockbackX: 3
           KnockbackY: 17
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -374,6 +378,7 @@ MonoBehaviour:
           HitstunTicks: 30
           KnockbackX: 3
           KnockbackY: -16
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -589,6 +594,7 @@ MonoBehaviour:
           HitstunTicks: 22
           KnockbackX: 2
           KnockbackY: 13
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -626,6 +632,8 @@ MonoBehaviour:
         HalfWidth: 1.5
         Acceleration: 70
         SpeedLimit: 20
+        DashSpeed: 16
+        DashLift: 7
       SkyBoost:
         DurationTicks: 600
         SpeedPercent: 50
@@ -656,6 +664,7 @@ MonoBehaviour:
           HitstunTicks: 24
           KnockbackX: 9
           KnockbackY: 7
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -685,6 +694,7 @@ MonoBehaviour:
           HitstunTicks: 20
           KnockbackX: 3
           KnockbackY: 4
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -752,6 +762,7 @@ MonoBehaviour:
           HitstunTicks: 28
           KnockbackX: 7
           KnockbackY: 9
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -788,6 +799,7 @@ MonoBehaviour:
           HitstunTicks: 30
           KnockbackX: 3
           KnockbackY: -13
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -817,6 +829,7 @@ MonoBehaviour:
           HitstunTicks: 14
           KnockbackX: 0
           KnockbackY: 0
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -855,6 +868,7 @@ MonoBehaviour:
           HitstunTicks: 16
           KnockbackX: 3
           KnockbackY: 5
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -885,6 +899,7 @@ MonoBehaviour:
           HitstunTicks: 20
           KnockbackX: 4
           KnockbackY: 6
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -968,6 +983,7 @@ MonoBehaviour:
           HitstunTicks: 24
           KnockbackX: 11
           KnockbackY: 6
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -1005,6 +1021,7 @@ MonoBehaviour:
           HitstunTicks: 34
           KnockbackX: 15
           KnockbackY: 16
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1
@@ -1035,6 +1052,7 @@ MonoBehaviour:
           HitstunTicks: 32
           KnockbackX: 13
           KnockbackY: 15
+          CarrySpeed: 0
           AngleDeg: 0
           Critical: 0
           CriticalScale: 1

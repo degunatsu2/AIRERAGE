@@ -8,6 +8,7 @@ using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Presentation.Vfx;
 using Airerage.Runtime.Simulation;
 using NUnit.Framework;
 using UnityEngine;
@@ -114,6 +115,8 @@ namespace Airerage.PlayMode.Tests
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Super), default });
             yield return WaitSeconds(0.3f);
             Assert.That(boost.ShowsCastle(0), Is.True, "キャッスルインジエアーの風を出さない");
+            int wings = Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None).Count(part => part.sharedMesh == VfxKit.Load().Wing && part.GetComponent<MeshRenderer>().enabled);
+            Assert.That(wings, Is.EqualTo(2), "光の翼が 1 対 2 枚でない");
             runner.CycleCharacter();
         }
 

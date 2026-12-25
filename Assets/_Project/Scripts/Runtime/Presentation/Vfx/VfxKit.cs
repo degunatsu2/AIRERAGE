@@ -13,6 +13,8 @@ namespace Airerage.Runtime.Presentation.Vfx
 
         [Header("材質")]
         public Material Wind;
+        public Material Veil;
+        public Material Wings;
         public Material Shards;
         public Material Circle;
         public Material Wire;
@@ -38,8 +40,10 @@ namespace Airerage.Runtime.Presentation.Vfx
         public Mesh Ring;
         [Tooltip("板（1 × 1。u = +X が先）")]
         public Mesh Strip;
-        [Tooltip("風の翼（付け根が原点、右の翼。長さ 1）")]
+        [Tooltip("光の翼（付け根が原点、+X が先、+Y が前の縁の側。長さ 1。TEXCOORD1 はたたんだ形。WingPainter）")]
         public Mesh Wing;
+        [Tooltip("舞う羽根 1 枚（長さ 1）")]
+        public Mesh Plume;
         [Tooltip("散るかけら")]
         public Mesh Shards2D;
 
