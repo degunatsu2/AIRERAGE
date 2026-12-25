@@ -1,4 +1,5 @@
 using System;
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Audio
@@ -87,6 +88,11 @@ namespace Airerage.Runtime.Audio
             return Mathf.Exp(-decay * (float)(beat - Math.Floor(beat)) * every);
         }
 
+        /// <summary>
+        /// beats 拍ごとの区切りの、今の区切りが始まってからの秒。画面のくり返しの光（誘導の札・拠点の輪など）を曲に合わせるのに使う。
+        /// </summary>
+        public float Since(int beats) => (float)(Beat - Math.Floor(Beat / beats) * beats) * BeatSeconds;
+
         /// <summary>今から beat 拍目までの秒（過ぎていれば負）。</summary>
         public double SecondsUntil(double beat)
         {
@@ -131,7 +137,11 @@ namespace Airerage.Runtime.Audio
         private void Update()
         {
             Read(Time.unscaledDeltaTime);
+            // ステージの足場の光る線が、曲に合わせて真ん中から外へ流れる（StageSurface.shader）。x は拍（4 小節で一回り）、y は強さ。
+            Shader.SetGlobalVector(BeatId, new Vector4((float)(Beat - Math.Floor(Beat / 16.0) * 16.0), AccessibilitySettings.Current.Flash01, 0f, 0f));
         }
+
+        private static readonly int BeatId = Shader.PropertyToID("_MusicBeat");
 
         // 曲の位置を読み、滑らかに進めた時計を合わせる。
         private void Read(double delta)

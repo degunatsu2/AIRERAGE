@@ -121,6 +121,9 @@ namespace Airerage.Runtime.UI
         private Vector2 _shiftTo;
         private float _shiftAt = -10f;
         private bool _shiftOvershoot;
+        private bool _entering;
+        private float _enterAt;
+        private Vector2 _enterFrom;
         private bool _receded;
         private float _punchAt = -10f;
         private float _refuseAt = -10f;
@@ -412,6 +415,28 @@ namespace Airerage.Runtime.UI
         /// <summary>名前が、選んで右へ寄り W16 の説明が出ても、説明に重ならずに収まっているか（テスト用）。</summary>
         public bool LabelFitsBesideSub => _label == null || _label.preferredWidth <= FitWidth() + 0.5f;
 
+        /// <summary>滑り込む動き（<see cref="Enter"/>）の長さ（秒）。</summary>
+        public const float EnterSeconds = 0.2f;
+
+        /// <summary>
+        /// 出てくる動き: delay 秒後に、from だけずれた所から鋭く滑り込む（それまでは見えない）。選択と決定は、出てくる前からできる。
+        /// 画面を出した直後に呼ぶ（SetActive の後）。
+        /// </summary>
+        public void Enter(float delay, Vector2 from)
+        {
+            _enterAt = Time.unscaledTime + delay;
+            _enterFrom = from;
+            _entering = true;
+            if (_rect != null)
+            {
+                _rect.localScale = delay > 0f ? Vector3.zero : Vector3.one;
+                Place();
+            }
+        }
+
+        /// <summary>滑り込んでいる途中か。</summary>
+        public bool Entering => _entering;
+
         /// <summary>
         /// 項目の置き場所（選んでいないときの anchoredPosition）を変える（出す項目が変わる画面で並べ直す。待機所。docs/19 T9-5）。
         /// </summary>
@@ -577,6 +602,7 @@ namespace Airerage.Runtime.UI
             _punchAt = -10f;
             _refuseAt = -10f;
             _shakeX = 0f;
+            _entering = false;
             _lean = Vector2.zero;
             if (_rect != null)
             {
@@ -739,6 +765,18 @@ namespace Airerage.Runtime.UI
             {
                 _shakeX = shake;
                 moved = true;
+            }
+            if (_entering)
+            {
+                moved = true;
+                if (now < _enterAt)
+                {
+                    scale = Vector2.zero;
+                }
+                else if (now >= _enterAt + EnterSeconds)
+                {
+                    _entering = false;
+                }
             }
             if (moved || (Vector2)_rect.localScale != scale)
             {
@@ -966,7 +1004,8 @@ namespace Airerage.Runtime.UI
             Vector2 pivot = _rect.pivot;
             Vector3 scale = _rect.localScale;
             var squash = new Vector2((1f - scale.x) * size.x * (0.5f - pivot.x), (1f - scale.y) * size.y * (0.5f - pivot.y));
-            _rect.anchoredPosition = _home + _shiftNow + squash + new Vector2(_shakeX, 0f);
+            Vector2 enter = _entering ? _enterFrom * (1f - UiEase.SnapOut(UiEase.Clamp01((Time.unscaledTime - _enterAt) / EnterSeconds))) : Vector2.zero;
+            _rect.anchoredPosition = _home + _shiftNow + squash + enter + new Vector2(_shakeX, 0f);
             PlacePinned(_shiftNow);
         }
 

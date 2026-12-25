@@ -178,6 +178,7 @@ namespace Airerage.Runtime.Presentation
         {
             // 試合中の表示を隠したまま外れない（メニューへ戻ったときなど）。
             HudFade.SetReveal(1f);
+            HudFade.SetWorldLabels(true);
         }
 
         private void Awake()
@@ -234,6 +235,7 @@ namespace Airerage.Runtime.Presentation
             _introTime = -1f;
             // 試合中の表示の出し具合（始まりの演出の間だけ 0 から上げる。決着の札の間は消す。ほかは 1）。
             float reveal = 1f;
+            HudFade.SetWorldLabels(true);
             if (rules == null)
             {
                 ReleaseMusic();
@@ -395,15 +397,16 @@ namespace Airerage.Runtime.Presentation
                     else if (instant == null || !instant.HoldsResults)
                     {
                         // ハイライト（docs/23 T10-11）を見せ終わってから結果。
-                        if (!wasShowing)
-                        {
-                            Results.Open();
-                        }
                         ShowingResults = true;
                         CharacterState[] finalStates = States();
                         Ranking = MatchResults.Rank(finalStates, match.Winner, rules);
                         // 称号（U-3）: 成績と撃破の数だけから決まる（全員の画面で同じ）。
                         Awards = MatchAwards.Decide(StatsArray(), finalStates);
+                        if (!wasShowing)
+                        {
+                            Results.Open(_feed, finalStates, Ranking);
+                            PlayResultSounds(rules);
+                        }
                     }
                     if (CenterText.Length > 0)
                     {
@@ -414,9 +417,37 @@ namespace Airerage.Runtime.Presentation
             }
             _lastPhase = phase;
             HudFade.SetReveal(reveal);
+            HudFade.SetWorldLabels(phase != MatchPhase.Finished || (CenterText.Length == 0 && !ShowingResults));
             if (_introTime >= MatchIntroTimeline.AerialEnd || RoundCall.Length > 0 || CenterText.Length > 0)
             {
                 _acts.Draw(_paint);
+            }
+        }
+
+        // 結果の札が着く瞬間に、音の山を合わせる（ResultAct の時刻。タイムアタックの結果は TimeAttackHud）。
+        private void PlayResultSounds(MatchRules rules)
+        {
+            if (_audio == null || rules.IsTimeAttack)
+            {
+                return;
+            }
+            // 風と、札が滑り込む音は、山が音の頭から少し後にある（tools/audio/sounds の値）。
+            const float WhooshPeak = 0.108f;
+            const float RowPeak = 0.115f;
+            _audio.PlayIn(SoundId.UiWhoosh, ResultAct.Covered - WhooshPeak, 0.8f);
+            _audio.PlayIn(SoundId.ResultSlam, ResultAct.Impact);
+            for (int i = 0; i < Results.RowCount; i++)
+            {
+                _audio.PlayIn(SoundId.ResultRow, ResultAct.RowAt(i) - RowPeak);
+            }
+            int stamps = 0;
+            foreach (MatchAward[] awards in Awards)
+            {
+                stamps += Mathf.Min(awards.Length, MatchAwards.MaxPerPlayer);
+            }
+            for (int n = 0; n < stamps; n++)
+            {
+                _audio.PlayIn(SoundId.ResultStamp, Results.StampAt(n), n < 4 ? 1f : 0.7f);
             }
         }
 
@@ -719,7 +750,10 @@ namespace Airerage.Runtime.Presentation
                 remaining = total > 0 ? 1f - (float)TimeAttackRules.CollectedSpots(_feed.Coins, _feed.CoinSpawns) / total : -1f;
             }
             Color color = phase == MatchPhase.Overtime ? new Color(1f, 0.6f, 0.15f) : warning ? new Color(1f, 0.35f, 0.3f) : Color.white;
-            float scale = warning ? 1f + 0.08f * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI)) : 1f;
+            // 残り 10 秒は、数字が替わった瞬間に大きく跳ねて、すぐ戻る。
+            int counted = _rules.IsMissions ? MissionRules.TicksLeft(match, tick) : left;
+            float sinceSecond = Seconds(counted) - counted / (float)SimTime.TicksPerSecond;
+            float scale = warning ? 1f + 0.3f * Mathf.Exp(-7f * sinceSecond) : 1f;
             TimerPlate.Timeline timeline = TimerPlate.TimelineOf(_rules, tick, _bankMoves);
             // オプションの HUD SIZE で、上の真ん中を軸に大きくする（タイマーの右の告知 NoticeHud も同じ軸。HudScale。docs/23 6.4）。
             Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));

@@ -377,6 +377,9 @@ namespace Airerage.Runtime.Audio
         /// <summary>結果: 順位の札が滑り込んで止まる。</summary>
         ResultRow,
 
+        /// <summary>結果: 称号の印が押される。</summary>
+        ResultStamp,
+
         /// <summary>コンボが 1 つ伸びた（曲の調の音階を 1 つずつ上げて鳴らす。ComboHud）。</summary>
         ComboStep,
 
@@ -1312,6 +1315,8 @@ namespace Airerage.Runtime.Audio
                     return Synthesize(SoundId.CountdownTick);
                 case SoundId.CallRise:
                     return Synthesize(SoundId.UiWhoosh);
+                case SoundId.ResultStamp:
+                    return Synthesize(SoundId.UiConfirm);
                 case SoundId.ComboStep:
                 case SoundId.Respawn:
                     return Synthesize(SoundId.SkillReady);

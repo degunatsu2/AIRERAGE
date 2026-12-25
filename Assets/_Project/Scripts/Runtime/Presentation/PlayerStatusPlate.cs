@@ -3,6 +3,7 @@ using System.Globalization;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.UI;
 using Airerage.Runtime.Profile;
+using Airerage.Runtime.Audio;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -17,7 +18,7 @@ namespace Airerage.Runtime.Presentation
     /// - 下の段: 金庫の印と BANK（大きく、黄色）、コインの印と COIN、衝撃の印と K（撃破した数）、倒れた人の印と F（撃破された数）。
     ///   間を灰色の細い斜め線（縁と同じ角度）で区切る。COIN・K・F は同じ大きさ。数が欄に入らなければ字を小さくする（斜め線に重ならない）。
     ///   10,000 以上は 12.4K、1,000,000 以上は 1.2M と短く書く（abbreviate。結果の画面は正確な数）。
-    /// - 1 位の札は、LeaderPulseSeconds ごとに、画面の外の誘導表示（拠点の移動・ホットエリア。EdgeGuideLayer）と同じ光り方をする: 札が白く光り、
+    /// - 1 位の札は、LeaderPulseBeats 拍ごとに、画面の外の誘導表示（拠点の移動・ホットエリア。EdgeGuideLayer）と同じ光り方をする: 札が白く光り、
     ///   札の周りに縁の色の枠（札と同じ斜めの形）が広がって消える（2026-11-06。前の斜めに走る光はカクついて見えた）。BANK が増えたら数が
     ///   数え上がり、上に「+増えた数」が浮かぶ（Look.Gain）。
     /// - 札の後ろに、縁の色の裏の札を少し角度をずらして重ねる（メニューの札と同じ見た目。2026-11-08 のユーザーの要望。札の中は裏の札が
@@ -67,8 +68,8 @@ namespace Airerage.Runtime.Presentation
         private const float IconGap = 3f;
         private const int RainbowFrames = 12;
 
-        /// <summary>1 位の札が光る間隔（秒）。画面の外の誘導表示は 1 秒ごとだが、ずっと出ている札なので間を空ける【仮】。</summary>
-        public const float LeaderPulseSeconds = 3f;
+        /// <summary>1 位の札が、曲の何拍ごとに光るか（2 小節。約 4 秒）。画面の外の誘導表示は 2 拍ごとだが、ずっと出ている札なので間を空ける【仮】。</summary>
+        public const int LeaderPulseBeats = 8;
 
         private static readonly Color Gray = new Color(0.5f, 0.5f, 0.52f);
         private static readonly Color Back = new Color(0.03f, 0.05f, 0.09f, 1f);
@@ -710,12 +711,12 @@ namespace Airerage.Runtime.Presentation
         }
 
         /// <summary>
-        /// 1 位の札の光の進み（0〜1。光っていなければ 1）。LeaderPulseSeconds ごとに、画面の外の誘導表示と同じ長さ（EdgeGuideLayer.AppearSeconds）
+        /// 1 位の札の光の進み（0〜1。光っていなければ 1）。LeaderPulseBeats 拍ごとに、画面の外の誘導表示と同じ長さ（EdgeGuideLayer.AppearSeconds）
         /// で白く光って枠が広がる。
         /// </summary>
-        public static float LeaderPulse(float time)
+        public static float LeaderPulse(float sinceBar)
         {
-            return Mathf.Clamp01(Mathf.Repeat(time, LeaderPulseSeconds) / EdgeGuideLayer.AppearSeconds);
+            return Mathf.Clamp01(sinceBar / EdgeGuideLayer.AppearSeconds);
         }
 
         // 順位を上げた札（V-7）: 初めの 30% で白く光って戻り、緑の枠が広がって消え、札の左（王冠があればその左）に上向きの山形が
@@ -753,7 +754,7 @@ namespace Airerage.Runtime.Presentation
         // 1 位の札の光（EdgeGuideLayer の光り方と同じ: 白く光ってから戻り、縁の色の枠が広がって消える）。
         private void DrawLeaderPulse(Rect rect, Rect drawRect, Color color)
         {
-            float flash = LeaderPulse(Time.time);
+            float flash = LeaderPulse(MusicClock.Find().Since(LeaderPulseBeats));
             if (flash >= 1f)
             {
                 return;
@@ -824,7 +825,7 @@ namespace Airerage.Runtime.Presentation
             float strength = Mathf.Clamp01(look.WantedEmphasis);
             float time = Time.time;
             var red = new Color(0.95f, 0.12f, 0.08f);
-            DrawTexture(drawRect, _fill, new Color(red.r, red.g, red.b, (0.16f + 0.1f * (0.5f + 0.5f * Mathf.Sin(time * 5f))) * strength));
+            DrawTexture(drawRect, _fill, new Color(red.r, red.g, red.b, (0.15f + 0.15f * MusicClock.Find().Pulse(2.5f)) * strength));
             DrawTexture(drawRect, _frame, new Color(red.r, red.g, red.b, strength));
             // スタンプ: 押す動きの初め（WantedStamp が 0.35 まで）は大きくから縮み、消えるとき（強さが 1 より下がる）は少しふくらみながら薄くなる。
             float stamp = Mathf.Clamp01(look.WantedStamp);

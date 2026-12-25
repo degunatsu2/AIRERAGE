@@ -6,6 +6,8 @@
 // 2026-11-25 の要望（空気の波が見えにくい。もっと目に見える形で大きく揺らす・色収差を強く）で、押す強さと輪の幅を大きくし、主の輪の
 // 内側に追いかける小さな波を 2 つ（アニメの衝撃波の何重もの輪・水面の波紋の減衰する列）、輪の前の縁を少し明るく・すぐ後ろを少し暗く
 // （ガラスの縁のハイライトと影。一様な空の上でも塊の縁が見える）、色収差を輪の縁にも、当たった瞬間の画面の小さな揺れ（_ShockJitter）を足した。
+// 2026-12-25（docs/15 6.80）: 当たった瞬間の数コマだけの、2 色の平らな絵（_ShockImpact.x が 1 か 2 の間）。写した画面の明るさの変わり目を輪郭線に、
+// 暗い所を影にして、当たった所から外へ広がる集中線を足す（手描きのアニメの「インパクトフレーム」）。
 Shader "Airerage/Shockwave"
 {
     SubShader
@@ -34,6 +36,50 @@ Shader "Airerage/Shockwave"
             float _ShockWaveCount;
             // 画面全体の揺れ（画面の高さを 1 とした長さ）。
             float2 _ShockJitter;
+            // x: 0 なし・1（濃い紺の地に白い線）・2（色の地に濃い影）、yz: 中心（画面の UV）、w: 集中線の乱れ。
+            float4 _ShockImpact;
+            half4 _ShockImpactColor;
+
+            float Hash(float n)
+            {
+                return frac(sin(n * 12.9898 + _ShockImpact.w * 7.13) * 43758.5453);
+            }
+
+            // 見た目の明るさ（0〜1）。
+            float Luma(float2 uv)
+            {
+                half3 c = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv).rgb;
+                return sqrt(saturate(dot(c, half3(0.299, 0.587, 0.114))));
+            }
+
+            half3 ImpactPicture(float2 uv, float aspect)
+            {
+                // 輪郭: 画面の高さ 1080 で 1.5 点ずつ離れた所との、明るさの差。
+                float2 e = float2(0.0014 / aspect, 0.0014);
+                float l = Luma(uv);
+                float dx = Luma(uv + float2(e.x, 0)) - Luma(uv - float2(e.x, 0));
+                float dy = Luma(uv + float2(0, e.y)) - Luma(uv - float2(0, e.y));
+                float edge = smoothstep(0.07, 0.16, abs(dx) + abs(dy));
+                float dark = 1.0 - smoothstep(0.34, 0.40, l);
+
+                // 集中線: 角度を分けた 1 本ずつに、始まる距離と太さの乱れ。外へ行くほど太い。
+                float2 d = uv - _ShockImpact.yz;
+                d.x *= aspect;
+                float dist = length(d);
+                float turn = (atan2(d.y, d.x) / 6.28318 + 0.5) * 46.0;
+                float cell = floor(turn);
+                float start = 0.15 + 0.34 * Hash(cell + 3.0);
+                float wide = (0.10 + 0.34 * Hash(cell + 91.0)) * saturate((dist - start) * 2.2);
+                float ray = step(abs(frac(turn) - 0.5), wide);
+
+                half3 ink = half3(0.0035, 0.0045, 0.011);
+                half3 paper = half3(0.92, 0.94, 0.97);
+                if (_ShockImpact.x < 1.5)
+                {
+                    return lerp(ink, paper, saturate(edge + ray));
+                }
+                return lerp(_ShockImpactColor.rgb, ink, saturate(max(dark, edge) + ray));
+            }
 
             // 輪の前の側は外へ、後ろの側は内へ押す形（ガウスの傾き。x は輪からの距離を幅で割った値。最大 1）。
             float PushProfile(float x)
@@ -46,6 +92,10 @@ Shader "Airerage/Shockwave"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 uv = input.texcoord;
                 float aspect = _ScreenParams.x / max(_ScreenParams.y, 1.0);
+                if (_ShockImpact.x > 0.5)
+                {
+                    return half4(ImpactPicture(uv, aspect), SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv).a);
+                }
                 float2 offset = 0;
                 float2 split = 0;
                 float shade = 0;

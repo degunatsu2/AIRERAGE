@@ -10,6 +10,8 @@ namespace Airerage.Runtime.Presentation
     /// 波の広がり: 半径は StartRadius → EndRadius（m）へ素早く広がって遅くなり（4 乗のイーズアウト）、押す強さと色収差は弱まっていく。
     /// 2026-11-25 の要望（波が見えにくい。もっと大きく揺らす・色収差を強く）で、押す強さ 2.5 倍・輪の幅 1.5 倍・長さ 1.2 倍、色収差
     /// 2.7 倍、縁の明暗（CrestLight）と、当たった瞬間の画面の小さな揺れ（Jitter・JitterSeconds。_ShockJitter）を足した。【仮】
+    /// Impact は、当たった瞬間の数コマだけ、画面を 2 色の平らな絵にする（手描きのアニメの「インパクトフレーム」。docs/15 6.80）: 1 枚目は濃い紺の地に
+    /// 白い輪郭線と集中線、2 枚目は攻撃した人の色の地に濃い影。「光の点滅を弱める」（A-6）のときは出さない。
     /// Kick は波を出さずに画面の揺れだけを足す（地形にぶつかった反応。V-10。docs/23 T10-16）。揺れは全画面の処理でゲームの画面だけを
     /// ずらすので、上に描く表示（OnGUI と uGUI）は揺れない（遊びやすさの記事の「UI は揺らさない」）。
     /// </summary>
@@ -37,10 +39,15 @@ namespace Airerage.Runtime.Presentation
         public const float KickJitter = 0.0045f;
         public const float KickSeconds = 0.2f;
 
+        /// <summary>平らな絵の 1 枚目と 2 枚目の長さ（秒。60fps で 2 コマずつ）。</summary>
+        public const float ImpactSeconds = 0.034f;
+
         private static readonly int WavesId = Shader.PropertyToID("_ShockWaves");
         private static readonly int ShapeId = Shader.PropertyToID("_ShockShape");
         private static readonly int CountId = Shader.PropertyToID("_ShockWaveCount");
         private static readonly int JitterId = Shader.PropertyToID("_ShockJitter");
+        private static readonly int ImpactId = Shader.PropertyToID("_ShockImpact");
+        private static readonly int ImpactColorId = Shader.PropertyToID("_ShockImpactColor");
 
         private struct Wave
         {
@@ -56,6 +63,10 @@ namespace Airerage.Runtime.Presentation
         private static ScreenShockwaveDriver _driver;
         private static float _kickAt = float.NegativeInfinity;
         private static float _kickScale;
+        private static float _impactAt = float.NegativeInfinity;
+        private static Vector3 _impactCenter;
+        private static Color _impactColor;
+        private static int _impactSeed;
 
         /// <summary>今広がっている波の数（テスト用）。</summary>
         public static int ActiveCount
@@ -71,6 +82,9 @@ namespace Airerage.Runtime.Presentation
         public static int SubmittedCount { get; private set; }
 
         public static float SubmittedJitter { get; private set; }
+
+        /// <summary>シェーダーに入れた平らな絵（0: なし、1: 1 枚目、2: 2 枚目。テスト用）。</summary>
+        public static int SubmittedImpact { get; private set; }
 
         /// <summary>center から波を広げる（scale は大きさと強さの倍率）。</summary>
         public static void Play(Vector3 center, float scale = 1f)
@@ -93,6 +107,28 @@ namespace Airerage.Runtime.Presentation
                 }
             }
             _waves[oldest] = wave;
+        }
+
+        /// <summary>center に集まる、2 色の平らな絵を数コマ出す（color は 2 枚目の地の色）。</summary>
+        public static void Impact(Vector3 center, Color color)
+        {
+            EnsureDriver();
+            _impactAt = Time.unscaledTime;
+            _impactCenter = center;
+            _impactColor = color;
+            _impactSeed++;
+        }
+
+        // 今のコマの平らな絵（x: 0 なし・1・2、yz: 中心の UV、w: 集中線の乱れ）。
+        private static Vector4 ImpactNow(Camera camera, float now, float flash)
+        {
+            float age = now - _impactAt;
+            if (age < 0f || age >= ImpactSeconds * 2f || flash < 0.5f || camera == null || camera.pixelHeight <= 0)
+            {
+                return Vector4.zero;
+            }
+            Vector3 at = camera.WorldToScreenPoint(_impactCenter);
+            return new Vector4(age < ImpactSeconds ? 1f : 2f, at.x / camera.pixelWidth, at.y / camera.pixelHeight, _impactSeed % 64);
         }
 
         /// <summary>
@@ -196,6 +232,10 @@ namespace Airerage.Runtime.Presentation
             Shader.SetGlobalVectorArray(ShapeId, _shapeBuffer);
             Shader.SetGlobalFloat(CountId, shown);
             Shader.SetGlobalVector(JitterId, jitter);
+            Vector4 impact = ImpactNow(camera, now, flashScale);
+            Shader.SetGlobalVector(ImpactId, impact);
+            Shader.SetGlobalColor(ImpactColorId, _impactColor.linear);
+            SubmittedImpact = (int)impact.x;
             SubmittedCount = shown;
             SubmittedJitter = jitter.magnitude;
         }
@@ -223,6 +263,9 @@ namespace Airerage.Runtime.Presentation
             _kickScale = 0f;
             Shader.SetGlobalFloat(CountId, 0f);
             Shader.SetGlobalVector(JitterId, Vector4.zero);
+            _impactAt = float.NegativeInfinity;
+            Shader.SetGlobalVector(ImpactId, Vector4.zero);
+            SubmittedImpact = 0;
             SubmittedCount = 0;
             SubmittedJitter = 0f;
         }

@@ -88,6 +88,19 @@ namespace Airerage.Runtime.UI.Shapes
             }
         }
 
+        /// <summary>とがった星形の爆発（角の向きと長さは seed で乱れる）。size は角の長さの目安。</summary>
+        public static void Star(ShapeBrush b, Vector2 at, float size, int seed, Color color, int points = 11)
+        {
+            for (int i = 0; i < points; i++)
+            {
+                float a = (i + (Noise(seed, i) - 0.5f) * 0.7f) * 360f / points;
+                float reach = size * (0.62f + 0.75f * Noise(seed, i + 40));
+                Vector2 tip = ShapeBrush.Direction(a) * reach;
+                Vector2 left = ShapeBrush.Direction(a + 90f) * size * (2.97f / points);
+                b.Triangle(at + tip, at + left, at - left, color);
+            }
+        }
+
         /// <summary>矢じり（›）の並び。dir が 1 なら右向き。lit は光らせる番号（ほかは薄い）。</summary>
         public static void Chevrons(ShapeBrush b, float x, float y, float size, int count, int dir, float lit, Color color)
         {

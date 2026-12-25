@@ -3,10 +3,12 @@ using System.Reflection;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
 
 namespace Airerage.Runtime.UI
 {
@@ -18,6 +20,8 @@ namespace Airerage.Runtime.UI
     /// 検証用のシーンを直接再生したときは EventSystem がないので、開くときに作る。
     /// 開いている間は、OnGUI で描く試合の表示（右上の札・円形ゲージの名前・技の札・トレーニングの表示など）を止める。IMGUI は uGUI の
     /// メニューより手前に描かれるので、メニューの上に重なっていた（ユーザーの指摘、2026-11-08。メニューはすべてより手前に出す）。閉じたら戻す。
+    /// 開くと、一時停止の印の 2 本の棒が真ん中でぴたりと止まり、左右へ開いて項目の面になる（PauseAct。docs/15 6.80）。試合は押した瞬間に止まり、項目は
+    /// 次のフレームから選べる。閉じると試合はすぐ続き、棒だけが 0.15 秒で消える。
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
@@ -38,6 +42,11 @@ namespace Airerage.Runtime.UI
         private int _selectAtFrame = -1;
         private int _toggledAtFrame = -1;
         private readonly List<Behaviour> _hiddenHuds = new List<Behaviour>();
+        private readonly PauseAct _act = new PauseAct();
+        private ShapeCanvas _back;
+        private Graphic _dim;
+        private float _openedAt = -10f;
+        private float _closedAt = -10f;
 
         // 開いている間に止める表示の名前空間（OnGUI で描く試合の表示と、トレーニングの表示）。
         private static readonly string[] HudNamespaces =
@@ -85,6 +94,44 @@ namespace Airerage.Runtime.UI
                 item.Cancelled += Close;
             }
             _panel.SetActive(false);
+            // 後ろの絵（閉じた後の動きも出すので、項目の入れ物の外に置く）。題と暗い面は、この絵に合わせて出す。
+            _back = ShapeCanvas.Create(_panel.transform.parent, "PauseAct", PaintBack);
+            _back.transform.SetSiblingIndex(_panel.transform.GetSiblingIndex());
+            _back.enabled = false;
+            Transform title = _panel.transform.Find("Title");
+            if (title != null)
+            {
+                title.gameObject.SetActive(false);
+            }
+            Transform dim = _panel.transform.Find("Dim");
+            _dim = dim != null ? dim.GetComponent<Graphic>() : null;
+        }
+
+        private void PaintBack(ShapeBrush brush, float width)
+        {
+            float now = Time.unscaledTime;
+            _act.Paint(brush, width, now - _openedAt, IsOpen ? -1f : now - _closedAt, MenuUiAccent);
+        }
+
+        // 棒と線の色（メニューの水色）。
+        private static readonly Color MenuUiAccent = new Color(0.35f, 0.85f, 1f);
+
+        private void AnimateBack()
+        {
+            bool show = IsOpen || Time.unscaledTime - _closedAt < PauseAct.ExitSeconds;
+            if (_back.enabled != show)
+            {
+                _back.enabled = show;
+            }
+            if (!show)
+            {
+                return;
+            }
+            _back.Repaint();
+            if (IsOpen && _dim != null)
+            {
+                _dim.canvasRenderer.SetAlpha(PauseAct.Dim(Time.unscaledTime - _openedAt));
+            }
         }
 
         private void Start()
@@ -117,6 +164,7 @@ namespace Airerage.Runtime.UI
 
         private void Update()
         {
+            AnimateBack();
             if (_selectAtFrame >= 0 && Time.frameCount >= _selectAtFrame && IsOpen)
             {
                 _selectAtFrame = -1;
@@ -154,6 +202,16 @@ namespace Airerage.Runtime.UI
             UiSounds.Find().Play(SoundId.UiPause);
             HideHuds();
             _panel.SetActive(true);
+            _openedAt = Time.unscaledTime;
+            int shown = 0;
+            foreach (MenuOption item in new[] { _resume, _reset, _menu })
+            {
+                if (item.gameObject.activeSelf)
+                {
+                    item.Enter(PauseAct.Spread + 0.03f + 0.04f * shown++, new Vector2(-150f, 0f));
+                }
+            }
+            AnimateBack();
             // 開いたボタン（Esc は戻る操作でもある）で、そのまま閉じないよう、項目を選ぶのは次のフレーム。
             EventSystem.current.SetSelectedGameObject(null);
             _selectAtFrame = Time.frameCount + 1;
@@ -167,6 +225,8 @@ namespace Airerage.Runtime.UI
                 return;
             }
             _panel.SetActive(false);
+            _closedAt = Time.unscaledTime;
+            AnimateBack();
             ShowHuds();
             _selectAtFrame = -1;
             _toggledAtFrame = Time.frameCount;

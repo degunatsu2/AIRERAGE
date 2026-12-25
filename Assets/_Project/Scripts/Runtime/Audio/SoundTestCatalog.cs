@@ -103,6 +103,7 @@ namespace Airerage.Runtime.Audio
             new SoundEntry(SoundId.LeadChange, SoundGroup.Match, "首位の交代"),
             new SoundEntry(SoundId.ResultSlam, SoundGroup.Match, "結果: 1 位の札"),
             new SoundEntry(SoundId.ResultRow, SoundGroup.Match, "結果: 順位の札"),
+            new SoundEntry(SoundId.ResultStamp, SoundGroup.Match, "結果: 称号の印"),
             new SoundEntry(SoundId.Ping, SoundGroup.Match, "ピン"),
 
             new SoundEntry(SoundId.MirrorBall, SoundGroup.Characters, "RISK TAKER: ミラーボール"),

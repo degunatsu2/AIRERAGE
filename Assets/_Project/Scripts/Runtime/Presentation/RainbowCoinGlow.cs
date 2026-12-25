@@ -1,3 +1,4 @@
+using Airerage.Runtime.Audio;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -71,12 +72,13 @@ namespace Airerage.Runtime.Presentation
             Vector3 center = transform.position;
             if (_halo != null)
             {
-                float pulse = 1f + 0.08f * Mathf.Sin(Time.time * 7f);
+                float pulse = 0.95f + 0.18f * MusicClock.Find().Pulse(3.5f);
                 Ring(_halo, center, _haloRadius * pulse * scale, hue, 1f);
             }
             if (_wave != null)
             {
-                float phase = Mathf.Repeat(Time.time / Mathf.Max(0.1f, _waveSeconds), 1f);
+                // 広がる輪は、2 拍ごとに 1 つ。
+                float phase = Mathf.Clamp01(MusicClock.Find().Since(2) / Mathf.Max(0.1f, _waveSeconds));
                 Ring(_wave, center, Mathf.Lerp(_haloRadius, _waveRadius, phase) * scale, hue + 0.5f, (1f - phase) * 0.8f);
             }
         }

@@ -468,7 +468,7 @@ namespace Airerage.Runtime.Presentation
                 GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
                 GUI.color = before;
             }
-            if (string.IsNullOrEmpty(_label) || _camera == null || age >= LabelDuration)
+            if (string.IsNullOrEmpty(_label) || _camera == null || age >= LabelDuration || !HudFade.WorldLabels)
             {
                 return;
             }

@@ -63,7 +63,7 @@ namespace Airerage.Runtime.UI.Shapes
                 float half = reach * (0.004f + 0.016f * ActParts.Noise(seed, i + 60));
                 b.Triangle(at + way * near, at + way * reach + side * half, at + way * reach - side * half, mark);
             }
-            Star(b, at, 300f, seed + (first ? 3 : 4), mark);
+            ActParts.Star(b, at, 300f, seed + (first ? 3 : 4), mark);
             b.Save();
             b.Move(at.x, at.y);
             b.Rotate(angle);
@@ -105,9 +105,9 @@ namespace Airerage.Runtime.UI.Shapes
             {
                 int step = Mathf.FloorToInt(t * 24f);
                 float size = (130f + 270f * grow) * (1f - gone);
-                Star(b, size * 1.25f, seed + step, color);
-                Star(b, size * 0.92f, seed + step + 31, ActParts.Ink);
-                Star(b, size * 0.7f, seed + step + 57, Color.white);
+                ActParts.Star(b, Vector2.zero, size * 1.25f, seed + step, color);
+                ActParts.Star(b, Vector2.zero, size * 0.92f, seed + step + 31, ActParts.Ink);
+                ActParts.Star(b, Vector2.zero, size * 0.7f, seed + step + 57, Color.white);
             }
             for (int i = 0; i < 2; i++)
             {
@@ -118,27 +118,6 @@ namespace Airerage.Runtime.UI.Shapes
                     b.Ring(Vector2.zero, 60f + (i == 0 ? 760f : 520f) * UiEase.Expo(p), (i == 0 ? 70f : 26f) * thin * thin, i == 0 ? 6 : 4, 30f * p + i * 45f,
                         i == 0 ? color : Color.white);
                 }
-            }
-        }
-
-        private static void Star(ShapeBrush b, Vector2 at, float size, int seed, Color color)
-        {
-            b.Save();
-            b.Move(at.x, at.y);
-            Star(b, size, seed, color);
-            b.Restore();
-        }
-
-        private static void Star(ShapeBrush b, float size, int seed, Color color)
-        {
-            const int Points = 11;
-            for (int i = 0; i < Points; i++)
-            {
-                float a = (i + (ActParts.Noise(seed, i) - 0.5f) * 0.7f) * 360f / Points;
-                float reach = size * (0.62f + 0.75f * ActParts.Noise(seed, i + 40));
-                Vector2 tip = ShapeBrush.Direction(a) * reach;
-                Vector2 left = ShapeBrush.Direction(a + 90f) * size * 0.27f;
-                b.Triangle(tip, left, -left, color);
             }
         }
 

@@ -359,6 +359,15 @@
    "tuned": true
   },
   {
+   "id": "ResultStamp",
+   "clips": [
+    "ResultStamp1",
+    "ResultStamp2",
+    "ResultStamp3"
+   ],
+   "tuned": true
+  },
+  {
    "id": "ItemPickup",
    "clips": [
     "ItemPickup"

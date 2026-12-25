@@ -525,6 +525,17 @@ def result_row(kind: int) -> np.ndarray:
     return m.out()
 
 
+def result_stamp(kind: int) -> np.ndarray:
+    """称号の印: 判が紙を打つ低い「トッ」に、硬い縁の「カッ」と、結晶の短い余韻。"""
+    m = Mix(0.5)
+    m.add(p.thump(210 + 14 * kind, 95, 0.09, 0.02), 0.002, -3)
+    m.add(p.slap(0.35), 0.003, -9)
+    m.add(p.clamp(0.1, 0.003), 0.002, -6)
+    m.add(p.crystal(("C6", "D6", "E6")[kind], 0.24, 0.6), 0.004, -8, by_peak=False)
+    m.add(p.crystal(("G6", "A6", "C7")[kind], 0.3, 0.6), 0.03, -12, by_peak=False)
+    return room(m.out(), 0.35, -20)
+
+
 # ---- 小さな知らせ ----------------------------------------------------------------------------------------------------------
 
 def item_pickup() -> np.ndarray:
@@ -727,6 +738,9 @@ SOUNDS = {
     "ResultRow1": (lambda: result_row(0), -14.0, True, 0.115),
     "ResultRow2": (lambda: result_row(1), -14.0, True, 0.115),
     "ResultRow3": (lambda: result_row(2), -14.0, True, 0.115),
+    "ResultStamp1": (lambda: result_stamp(0), -13.0, True, 0.0),
+    "ResultStamp2": (lambda: result_stamp(1), -13.0, True, 0.0),
+    "ResultStamp3": (lambda: result_stamp(2), -13.0, True, 0.0),
     "ItemPickup": (item_pickup, -9.5, True, 0.0),
     "ItemUse": (item_use, -10.0, True, 0.0),
     "ItemDiscard": (item_discard, -13.0, True, 0.0),

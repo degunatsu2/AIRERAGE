@@ -47,6 +47,9 @@ Shader "Airerage/StageSurface"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+        // 曲の拍（x: 今の拍、0〜16。y: 光の強さ、0〜1。MusicClock）。
+        float4 _MusicBeat;
+
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
             half4 _TopColor;
@@ -217,13 +220,15 @@ Shader "Airerage/StageSurface"
                 half fresnel = pow(1.0 - saturate(dot(n, viewDir)), 3.0);
                 color += _RimColor.rgb * (_RimStrength * fresnel * lerp(0.35, 1.0, localY));
 
-                // V3・V21: ワイヤーが刺さらない足場の正面の光る線（ゆっくり明滅）。
+                // V3・V21: ワイヤーが刺さらない足場の正面の光る線（曲に合わせて明滅）。
                 half front = saturate(-n.z * 2.0 - 1.0);
                 if (input.block.w < 0.5 && front > 0.0)
                 {
                     float inset = min(_TrimInset, min(halfSize.x, halfSize.y) * 0.45);
                     half trim = TrimLine(input.local, halfSize, inset, _TrimWidth) * front;
-                    half pulse = 1.0 - _TrimPulse * (0.5 + 0.5 * sin(_Time.y * 1.4 + input.block.z));
+                    // 曲の 2 拍ごとに、ステージの真ん中から外へ光が伝わる（MusicClock が _MusicBeat に拍を入れる）。
+                    float wave = frac(_MusicBeat.x * 0.5 - abs(input.positionWS.x) * 0.011 - abs(input.positionWS.y) * 0.006);
+                    half pulse = 1.0 - _TrimPulse * (1.0 - _MusicBeat.y * exp(-3.2 * wave));
                     color += _TrimColor.rgb * (trim * pulse);
                 }
 

@@ -25,6 +25,18 @@ namespace Airerage.Runtime.Presentation
         /// <summary>試合中の表示を出しているか（出し具合が 0 より大きいか）。0 の間は、描く側は描かなくてよい。</summary>
         public static bool Revealed => Reveal > 0f;
 
+        /// <summary>
+        /// キャラクターのそばの札と文字（ゲージの名前・「FATAL!」など）を出してよいか。決着の札と結果の画面の間は false（MatchHud が決める。
+        /// 画面を覆う図形の上に残らないように）。試合の後のリプレイの間は出す。
+        /// </summary>
+        public static bool WorldLabels { get; private set; } = true;
+
+        /// <summary>キャラクターのそばの札と文字を出してよいかを決める（MatchHud）。</summary>
+        public static void SetWorldLabels(bool shown)
+        {
+            WorldLabels = shown;
+        }
+
         /// <summary>今の不透明さ（範囲の外は Reveal）。</summary>
         public static float Alpha => s_inRange ? s_alpha : Reveal;
 

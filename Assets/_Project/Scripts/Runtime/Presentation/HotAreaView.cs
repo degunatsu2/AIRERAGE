@@ -151,9 +151,13 @@ namespace Airerage.Runtime.Presentation
                 }
                 float appear = Mathf.Clamp01((time - _fruitAppearedAt) / AppearSeconds);
                 _fruit.gameObject.SetActive(true);
-                _fruit.position = _fruitCenter + new Vector3(0f, Mathf.Sin(time * 2.2f) * _bobHeight, 0f);
+                // 曲の拍に合わせて跳ねる（拍で着地し、少しつぶれる）。
+                float phase = MusicClock.Find().Phase;
+                float hop = 4f * phase * (1f - phase);
+                float squash = 0.12f * Mathf.Exp(-phase * 9f);
+                _fruit.position = _fruitCenter + new Vector3(0f, (hop * 1.6f - 0.8f) * _bobHeight, 0f);
                 _fruit.rotation = Quaternion.Euler(0f, time * _spinDegreesPerSecond, Mathf.Sin(time * 1.3f) * 8f);
-                _fruit.localScale = _fruitScale * EaseOutBack(appear);
+                _fruit.localScale = Vector3.Scale(_fruitScale, new Vector3(1f + squash, 1f - squash, 1f + squash)) * EaseOutBack(appear);
                 if (appear < 1f)
                 {
                     // 出た瞬間の、広がって消える輪。
@@ -176,7 +180,7 @@ namespace Airerage.Runtime.Presentation
                 int seconds = Mathf.CeilToInt(ticksUntil / (float)SimTime.TicksPerSecond);
                 if (!ringUsed)
                 {
-                    float blink = 0.3f + 0.4f * (0.5f + 0.5f * Mathf.Sin(time * 9f));
+                    float blink = 0.25f + 0.5f * MusicClock.Find().Pulse(3f);
                     DrawRing(center, rules.HotAreaOuterRadius + 0.4f, blink);
                     ringUsed = true;
                 }

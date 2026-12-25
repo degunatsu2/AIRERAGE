@@ -1,6 +1,7 @@
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -67,6 +68,7 @@ namespace Airerage.Runtime.UI
         private int _selectAtFrame = -1;
         private Texture2D _exitTexture;
         private Image _shade;
+        private ShapeCanvas _acts;
         private readonly System.Collections.Generic.List<Behaviour> _hidden = new System.Collections.Generic.List<Behaviour>();
 
         /// <summary>出しているか。</summary>
@@ -174,7 +176,31 @@ namespace Airerage.Runtime.UI
             _shade = shade.GetComponent<Image>();
             _shade.raycastTarget = false;
             _shade.color = Color.clear;
+            // 結果の後ろの絵（ResultAct。docs/15 6.80）。暗い面の上、項目の後ろ。
+            _acts = ShapeCanvas.Create(_panel.transform, "Acts", (b, width) => _hud.Results.PaintAct(b, width));
         }
+
+        // 後ろの絵を描き直す。画面を覆うまでは、項目も隠すように手前へ。
+        private void UpdateActs()
+        {
+            bool shown = !TimeAttack;
+            if (_acts.gameObject.activeSelf != shown)
+            {
+                _acts.gameObject.SetActive(shown);
+            }
+            if (_hud.Results.Age < Shapes.ResultAct.Covered)
+            {
+                _acts.transform.SetAsLastSibling();
+            }
+            else if (_acts.transform.GetSiblingIndex() != 1)
+            {
+                _acts.transform.SetSiblingIndex(1);
+            }
+            _acts.Repaint();
+        }
+
+        // タイムアタックの結果か（結果の表ではなく、TimeAttackHud が描く）。
+        private bool TimeAttack => _target is Airerage.Runtime.Simulation.ITimeAttackFeed feed && feed.TimeAttack != null;
 
         /// <summary>項目の後ろの暗い面の濃さ（テスト用）。</summary>
         public float ShadeAlpha => _shade != null ? _shade.color.a : 0f;
@@ -183,8 +209,7 @@ namespace Airerage.Runtime.UI
         private void UpdateShade()
         {
             Color shade = ResultsView.Shade;
-            bool timeAttack = _target is Airerage.Runtime.Simulation.ITimeAttackFeed feed && feed.TimeAttack != null;
-            shade.a *= timeAttack ? 0f : _hud.Results.ShadeAmount;
+            shade.a *= TimeAttack ? 0f : _hud.Results.ShadeAmount;
             _shade.color = shade;
         }
 
@@ -225,6 +250,7 @@ namespace Airerage.Runtime.UI
                 return;
             }
             UpdateShade();
+            UpdateActs();
             RefreshAvailability();
             if (_exitIcon != null && _exit != null && _exit.LabelText != null)
             {
@@ -273,6 +299,7 @@ namespace Airerage.Runtime.UI
             _hud.Results.ShadeByMenu = true;
             _panel.SetActive(true);
             UpdateShade();
+            UpdateActs();
             foreach (Behaviour hud in _hideDuringResults)
             {
                 if (hud != null && hud.enabled)
@@ -288,8 +315,7 @@ namespace Airerage.Runtime.UI
             bool replay = _target is Airerage.Runtime.Simulation.IReplayFeed;
             _menu.SetLabel(_target.HasRoom ? "BACK ROOM" : replay ? "REPLAYS" : "MAIN MENU");
             // タイムアタック（docs/23 T10-8）は再戦ではなくやり直し。
-            bool timeAttack = _target is Airerage.Runtime.Simulation.ITimeAttackFeed feed && feed.TimeAttack != null;
-            _rematch.SetLabel(replay ? "WATCH AGAIN" : timeAttack ? "RETRY" : "REMATCH");
+            _rematch.SetLabel(replay ? "WATCH AGAIN" : TimeAttack ? "RETRY" : "REMATCH");
             _characterSelect.gameObject.SetActive(!replay);
             // 案内の文字は、遊んでいるモードのイメージカラー（以前は水色。2026-11-08 のユーザーの要望）。
             AccentTint.Apply(_panel.transform, ModeAccent());
@@ -299,6 +325,15 @@ namespace Airerage.Runtime.UI
                 _exit.gameObject.SetActive(_target.HasRoom);
             }
             RefreshAvailability();
+            // ボタンは、1 位の札（タイムアタックは時間）が叩きつけられた後に、下から 1 つずつ滑り込む（選ぶのは次のフレームからできる）。
+            int shown = 0;
+            foreach (MenuOption item in new[] { _rematch, _characterSelect, _menu })
+            {
+                if (item.gameObject.activeSelf)
+                {
+                    item.Enter(ResultAct.Impact + 0.04f + 0.05f * shown++, new Vector2(-40f, -130f));
+                }
+            }
             // 試合の最後の操作（押しっぱなしの決定のボタンなど）で、そのまま押さないよう、項目を選ぶのは次のフレーム。
             EventSystem.current.SetSelectedGameObject(null);
             _selectAtFrame = Time.frameCount + 1;

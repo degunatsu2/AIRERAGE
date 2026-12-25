@@ -6,8 +6,11 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Airerage.Core.Ai;
+using Airerage.Core.Match;
+using Airerage.Core.Simulation;
 using Airerage.Runtime;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -149,6 +152,52 @@ namespace Airerage.PlayMode.Tests
                         StageDefinition stage = Flow.Stages.Stages.First(s => s.SceneName == a[1]);
                         int count = int.Parse(a[2]);
                         Flow.StartLocal(stage, Enumerable.Range(0, count).Select(i => LocalPlayerSetup.Cpu(i % 9, (CpuLevel)3)).ToArray(), timed: true, single: true);
+                        break;
+                    }
+                    case "play":
+                    {
+                        // play ステージのシーン 人数 キャラクターの番号: 1 人目はキーボード（key で動かす）、ほかは CPU（弱い）。
+                        StageDefinition stage = Flow.Stages.Stages.First(s => s.SceneName == a[1]);
+                        int own = a.Length > 3 ? int.Parse(a[3]) : 0;
+                        Flow.StartLocal(stage, Enumerable.Range(0, int.Parse(a[2])).Select(i => i == 0
+                            ? new LocalPlayerSetup(new InputDevice[] { _keyboard }, "KEYBOARD", own) : LocalPlayerSetup.Cpu((own + i) % 9, (CpuLevel)0)).ToArray(), timed: true, single: true);
+                        break;
+                    }
+                    case "state":
+                    {
+                        // state 番号 名前=値 …: 試合の中の人の状態を書き換える（gauge x y vx vy by〈最後に攻撃した人〉 bank held fatal〈FATAL を受けた数を足す〉 back〈復帰までのティック〉）。
+                        Mark(line);
+                        LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
+                        int who = int.Parse(a[1]);
+                        CharacterState state = runner.GetState(who);
+                        foreach (string pair in a.Skip(2))
+                        {
+                            string[] kv = pair.Split('=');
+                            float v = float.Parse(kv[1], CultureInfo.InvariantCulture);
+                            switch (kv[0])
+                            {
+                                case "gauge": state.Combat.Gauge = (int)v; break;
+                                case "x": state.Position.X = v; break;
+                                case "y": state.Position.Y = v; break;
+                                case "vx": state.Velocity.X = v; break;
+                                case "vy": state.Velocity.Y = v; break;
+                                case "by": state.Combat.HasLastAttacker = true; state.Combat.LastAttacker = (byte)v; break;
+                                case "bank": state.Coins.Banked = (int)v; break;
+                                case "fatal": state.Combat.FatalHitCount += (int)v; break;
+                                case "back": state.Combat.RespawnTicksLeft = (int)v; break;
+                                case "held": state.Coins.Held = (int)v; break;
+                                default: Assert.Fail($"知らない名前: {pair}"); break;
+                            }
+                        }
+                        runner.World.SetState(who, state);
+                        break;
+                    }
+                    case "ends":
+                    {
+                        // ends 秒: 試合の残り時間を変える。
+                        LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
+                        MatchRules rules = runner.World.Rules;
+                        rules.DurationTicks = runner.CurrentTick - rules.CountdownTicks + Mathf.RoundToInt(float.Parse(a[1], CultureInfo.InvariantCulture) * 60f);
                         break;
                     }
                     case "until":

@@ -222,7 +222,9 @@ namespace Airerage.Runtime.Presentation
             float appear = Mathf.Clamp01((time - _appearedAt) / AppearSeconds);
             float eased = 1f - (1f - appear) * (1f - appear) * (1f - appear);
             ringColor = Color.Lerp(Color.white, ringColor, appear);
-            float pulse = (1f + 0.05f * Mathf.Sin(time * 4f) + 0.15f * flash) * Mathf.Lerp(1.9f, 1f, eased);
+            // 曲の拍ごとに、輪が少し広がって戻り、柱が明るくなる。
+            float beat = MusicClock.Find().Pulse(3.5f);
+            float pulse = (0.97f + 0.09f * beat + 0.15f * flash) * Mathf.Lerp(1.9f, 1f, eased);
             DrawRing(_ring, _bankCenter, _radius * pulse, ringColor, 0.95f * eased);
 
             // 輪の内側を回る弧。
@@ -239,16 +241,16 @@ namespace Airerage.Runtime.Presentation
             _beam.SetPosition(1, _bankCenter + new Vector3(0f, _beamHeight * eased, 0f));
             SetGradient(_beam, ringColor, (0.35f + 0.25f * flash + 0.4f * (1f - appear)) * eased, 0f);
             // 遠くからも見える高い光の柱（V12。行き先を光で示す）。出た・移ったときと確定したときは強く。
-            PillarStrength = (0.55f + 0.35f * flash + 0.6f * (1f - appear)) * eased;
+            PillarStrength = (0.5f + 0.12f * beat + 0.35f * flash + 0.6f * (1f - appear)) * eased;
             PlacePillar(_pillar, _bankCenter, ringColor, PillarStrength);
 
             if (NextSpot >= 0)
             {
                 _nextCenter = ToWorld(spots[NextSpot].Position);
-                float blink = 0.35f + 0.45f * (0.5f + 0.5f * Mathf.Sin(time * 9f));
+                float blink = 0.3f + 0.55f * beat;
                 DrawRing(_next, _nextCenter, _radius, _color, blink);
-                // 次の地点の柱は、輪と同じ速さで点滅する（予告）。
-                PlacePillar(_nextPillar, _nextCenter, _color, 0.25f + 0.45f * (0.5f + 0.5f * Mathf.Sin(time * 4.5f)));
+                // 次の地点の柱は、輪と一緒に拍ごとに点滅する（予告）。
+                PlacePillar(_nextPillar, _nextCenter, _color, 0.22f + 0.5f * beat);
             }
 
             // 画面の外なら、誘導表示の札（左に拠点の絵、右に「BANK」。予告中は次の地点も「NEXT」で）。

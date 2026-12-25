@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.Audio;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -12,7 +13,7 @@ namespace Airerage.Runtime.Presentation
     /// 知らせたい誘導表示（撃破ドロップのかたまり、拠点の移動。Add の announce）は、出てきたときに軽く目立たせる（ユーザーの要望、2026-10-30）:
     /// 札が少し大きく出て縮み、白く光り、札の周りに縁の色の枠が広がって消える（AppearSeconds）。同じ種類の前のフレームの札と画面の上で近ければ
     /// 同じ札とみなし（かたまりのコインが拾われて少し動いた、カメラが動いた）、出直さない。拠点が移ると札が離れた所に出るので、出直す。
-    /// 重要な出来事の札（ホットエリア・拠点の移動・100 枚のコイン・WANTED の人。Add の pulse）は、出てきた後も PulseSeconds ごとに白く光って
+    /// 重要な出来事の札（ホットエリア・拠点の移動・100 枚のコイン・WANTED の人。Add の pulse）は、出てきた後も PulseBeats 拍 ごとに白く光って
     /// 枠が広がる（目につかせるため。ユーザーの要望、2026-11-02）。
     /// 画面の中の物にも札を出せる（Add の onScreen。ホットエリアと 100 枚のコイン）: 物の上に下向きの矢印と札を出す（画面の外のときの札を
     /// そのまま出し続ける形）。
@@ -36,7 +37,7 @@ namespace Airerage.Runtime.Presentation
         public const float AppearSeconds = 0.6f;
 
         /// <summary>重要な出来事の札が、出てきた後にくり返し光る間隔（秒）。</summary>
-        public const float PulseSeconds = 1f;
+        public const int PulseBeats = 2;
 
         // 前のフレームの同じ種類の札と同じとみなす、画面の上の距離（ピクセル）。
         private const float SameGuideDistance = 160f;
@@ -64,7 +65,7 @@ namespace Airerage.Runtime.Presentation
             public string Announce;
             public float AppearedAt;
 
-            // 出てきた後も PulseSeconds ごとに光るか。画面の中の物の上に出した札か。
+            // 出てきた後も PulseBeats 拍 ごとに光るか。画面の中の物の上に出した札か。
             public bool Pulse;
             public bool OnScreen;
 
@@ -151,7 +152,7 @@ namespace Airerage.Runtime.Presentation
         /// <summary>
         /// world が画面の外なら、このフレームに誘導表示（矢印と札。左に icon、右に text、縁と斜めの線は frame の色。rainbow なら虹色）
         /// を出し、true を返す。画面の中なら false（onScreen なら、world から lift（m）だけ上に下向きの矢印と札を出す）。
-        /// announce を渡すと、その種類の札が新しく出てきたときに目立たせ、pulse なら出てきた後も PulseSeconds ごとに光らせる。
+        /// announce を渡すと、その種類の札が新しく出てきたときに目立たせ、pulse なら出てきた後も PulseBeats 拍 ごとに光らせる。
         /// sub か accent を渡すと、札の文字を 2 行にして、下の行に sub（白）と accent（accentColor）を並べる。
         /// </summary>
         public bool Add(Vector3 world, Color frame, Texture2D icon, string text, float alpha = 1f, bool rainbow = false, string announce = null,
@@ -220,7 +221,7 @@ namespace Airerage.Runtime.Presentation
             return entry.Announce == null ? 1f : Mathf.Clamp01((Time.time - entry.AppearedAt) / AppearSeconds);
         }
 
-        // 白く光って枠が広がる動きの進み（0〜1。光っていなければ 1）。出てきたとき（Appear）と、くり返し光る札は PulseSeconds ごと。
+        // 白く光って枠が広がる動きの進み（0〜1。光っていなければ 1）。出てきたとき（Appear）と、くり返し光る札は PulseBeats 拍 ごと。
         private static float Flash(Entry entry)
         {
             float appear = Appear(entry);
@@ -228,8 +229,9 @@ namespace Airerage.Runtime.Presentation
             {
                 return appear;
             }
-            float cycle = Mathf.Repeat(Time.time - entry.AppearedAt, PulseSeconds);
-            return Mathf.Clamp01(cycle / AppearSeconds);
+            // 曲の拍に合わせるので、どの札も一緒に光る。出てきたときの光の途中から始まる区切りは飛ばす。
+            float cycle = MusicClock.Find().Since(PulseBeats);
+            return Time.time - cycle < entry.AppearedAt + AppearSeconds ? 1f : Mathf.Clamp01(cycle / AppearSeconds);
         }
 
         private void Awake()
@@ -276,7 +278,7 @@ namespace Airerage.Runtime.Presentation
                 _sub = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Overflow });
             }
             Layout();
-            float pulse = 1f + 0.1f * Mathf.Sin(Time.time * 6f);
+            float pulse = 0.94f + 0.2f * MusicClock.Find().Pulse(3.5f);
             for (int i = 0; i < _entries.Count; i++)
             {
                 Entry entry = _entries[i];

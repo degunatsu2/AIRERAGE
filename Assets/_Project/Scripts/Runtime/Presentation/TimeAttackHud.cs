@@ -8,6 +8,7 @@ using Airerage.Runtime.Profile;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -55,11 +56,14 @@ namespace Airerage.Runtime.Presentation
         private GUIStyle _plateStyle;
         private GUIStyle _smallStyle;
         private GUIStyle _rightStyle;
-        private GUIStyle _resultTimeStyle;
         private GUIStyle _rowStyle;
         private GUIStyle _rowRightStyle;
         private GUIStyle _rankStyle;
         private GUIStyle _rankRightStyle;
+        private ActLayer _acts;
+        private Action<ShapeBrush, float> _paint;
+        private readonly TimeResultAct _result = new TimeResultAct();
+        private float _resultAt = -1f;
         private string _rankingGap = string.Empty;
         private int _rankingRank;
 
@@ -115,6 +119,7 @@ namespace Airerage.Runtime.Presentation
             {
                 CoinsText = BestText = SplitText = ResultHeadline = RankingText = string.Empty;
                 ShowingResult = false;
+                _resultAt = -1f;
                 return;
             }
             if (run.Attempt != _attempt)
@@ -151,6 +156,7 @@ namespace Airerage.Runtime.Presentation
             ShowingResult = run.Cleared && _matchHud != null && _matchHud.ShowingResults;
             ResultHeadline = !ShowingResult ? string.Empty : Headline(run);
             RankingText = !ShowingResult ? string.Empty : RankingLine(run, out _rankingGap, out _rankingRank);
+            UpdateResultAct(run);
             UpdateGuides(run);
         }
 
@@ -312,61 +318,131 @@ namespace Airerage.Runtime.Presentation
             GUI.matrix = matrix;
         }
 
-        // 結果: ステージとキャラクター、クリアの時間、NEW RECORD! か自己ベストとの差、区切りごとの時間と差。
+        // 結果: ステージとキャラクター、クリアの時間、NEW RECORD! か自己ベストとの差、区切りごとの時間と差。後ろの絵・時間の数字・NEW RECORD! の札は
+        // TimeResultAct（ActLayer）が描き、文字はそのレーンの傾きに合わせて置く（1920×1080 の基準の大きさを、画面の高さに合わせて拡大する）。
         private void DrawResult(TimeAttackRun run)
         {
-            const float width = 640f;
-            float height = RankingText.Length > 0 ? 530f : 470f;
-            Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
-            var rect = new Rect(Screen.width * 0.5f - width * 0.5f, Screen.height * 0.5f - 320f, width, height);
-            GUI.color = new Color(0.02f, 0.03f, 0.07f, 0.86f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = Gold;
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 4f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.x, rect.yMax - 4f, rect.width, 4f), Texture2D.whiteTexture);
+            float t = Time.time - _resultAt;
+            if (t < ResultAct.Covered)
+            {
+                return;
+            }
+            Matrix4x4 matrix = GUI.matrix;
+            float unit = Screen.height / 1080f * HudScale.Factor;
+            GUI.matrix = matrix * Matrix4x4.TRS(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), Quaternion.identity, new Vector3(unit, unit, 1f));
 
             GameFlow flow = FindFirstObjectByType<GameFlow>();
             string stage = flow != null && flow.TargetStage != null ? flow.TargetStage.DisplayName : string.Empty;
             string character = _feed.CharacterOf(0) != null ? _feed.CharacterOf(0).DisplayName : string.Empty;
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 14f, rect.width, 28f), $"TIME ATTACK  ·  {stage}  ·  {character}", _smallStyle,
-                new Color(1f, 1f, 1f, 0.75f));
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 46f, rect.width, 96f), TimeAttackRecord.Format(run.ClearTicks), _resultTimeStyle, Color.white);
-            Color headline = run.NewRecord ? Color.HSVToRGB(Mathf.Repeat(Time.time * 0.6f, 1f), 0.65f, 1f) : Even;
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 142f, rect.width, 48f), ResultHeadline, _bigStyle, headline);
+            float show = Mathf.Clamp01((t - ResultAct.Impact) / 0.15f);
+            GuidePlate.DrawText(Band(0f, 372f, 900f, 30f), $"TIME ATTACK  ·  {stage}  ·  {character}", _smallStyle, new Color(1f, 1f, 1f, 0.8f * show));
+            if (!run.NewRecord)
+            {
+                GuidePlate.DrawText(Band(0f, TimeResultAct.HeadlineY, 900f, 48f), ResultHeadline, _bigStyle, new Color(Even.r, Even.g, Even.b, show));
+            }
 
             // 区切りごと: 割合・時間・自己ベストとの差（自己ベストを更新したときは、更新する前の自己ベストと比べる）。
-            float rowY = rect.y + 206f;
             for (int i = 0; i < TimeAttackRecord.SplitCount; i++)
             {
-                var row = new Rect(rect.x + 70f, rowY + i * 52f, rect.width - 140f, 44f);
-                GUI.color = new Color(1f, 1f, 1f, i % 2 == 0 ? 0.06f : 0.02f);
-                GUI.DrawTexture(row, Texture2D.whiteTexture);
-                GuidePlate.DrawText(new Rect(row.x + 16f, row.y, 120f, row.height), $"{(i + 1) * 25}%", _rowStyle, Gold);
-                GuidePlate.DrawText(new Rect(row.x + 130f, row.y, 200f, row.height), TimeAttackRecord.Format(run.SplitAt(i)), _rowStyle, Color.white);
+                float dx = ResultAct.RowOffset(i, t);
+                float y = TimeResultAct.RowY - i * TimeResultAct.RowStep;
+                Slanted(dx, y, 540f, 46f, new Color(1f, 1f, 1f, i % 2 == 0 ? 0.13f : 0.07f));
+                GuidePlate.DrawText(Band(dx - 196f, y, 100f, 46f), $"{(i + 1) * 25}%", _rowStyle, Gold);
+                GuidePlate.DrawText(Band(dx - 20f, y, 220f, 46f), TimeAttackRecord.Format(run.SplitAt(i)), _rowStyle, Color.white);
                 if (run.TryDelta(i, out int delta))
                 {
                     Color color = delta < 0 ? Faster : delta > 0 ? Slower : Even;
-                    GuidePlate.DrawText(new Rect(row.xMax - 196f, row.y, 180f, row.height), TimeAttackRecord.FormatDelta(delta), _rowRightStyle, color);
+                    GuidePlate.DrawText(Band(dx + 166f, y, 170f, 46f), TimeAttackRecord.FormatDelta(delta), _rowRightStyle, color);
                 }
             }
             // ネットワークのランキング: 左に順位（1〜3 位は金・銀・銅）、右にすぐ上の順位までの差（docs/23 6.25）。
             if (RankingText.Length > 0)
             {
-                var row = new Rect(rect.x + 30f, rowY + TimeAttackRecord.SplitCount * 52f + 8f, rect.width - 60f, 48f);
+                int last = TimeAttackRecord.SplitCount;
+                float dx = ResultAct.RowOffset(last, t);
+                float y = TimeResultAct.RowY - last * TimeResultAct.RowStep - 12f;
                 Color color = _rankingRank > 0 ? RankColor(_rankingRank) : Even;
-                GUI.color = new Color(color.r, color.g, color.b, 0.16f);
-                GUI.DrawTexture(row, Texture2D.whiteTexture);
-                GUI.color = color;
-                GUI.DrawTexture(new Rect(row.x, row.y, 5f, row.height), Texture2D.whiteTexture);
+                Slanted(dx, y, 640f, 52f, new Color(color.r, color.g, color.b, 0.24f));
+                Slanted(dx - 320f, y, 8f, 52f, color);
                 bool hasGap = _rankingGap.Length > 0;
-                GuidePlate.DrawText(new Rect(row.x + 18f, row.y, hasGap ? 320f : row.width - 30f, row.height), RankingText, _rankStyle,
-                    _rankingRank > 0 ? Color.white : Even);
+                GuidePlate.DrawText(Band(dx + (hasGap ? -128f : 0f), y, hasGap ? 330f : 590f, 52f), RankingText, _rankStyle, _rankingRank > 0 ? Color.white : Even);
                 if (hasGap)
                 {
-                    GuidePlate.DrawText(new Rect(row.xMax - 276f, row.y, 264f, row.height), _rankingGap, _rankRightStyle, color);
+                    GuidePlate.DrawText(Band(dx + 168f, y, 260f, 52f), _rankingGap, _rankRightStyle, color);
                 }
             }
             GUI.matrix = matrix;
+        }
+
+        // レーンの中の四角（真ん中が x・高さ y。y は上が正。レーンの傾きに合わせて横へずらす）。
+        private static Rect Band(float x, float y, float width, float height) =>
+            new Rect(x + TimeResultAct.Shift(y) - width * 0.5f, -y - height * 0.5f, width, height);
+
+        // レーンと同じ傾きの帯。
+        private static void Slanted(float x, float y, float width, float height, Color color)
+        {
+            Rect rect = Band(x, y, width, height);
+            Matrix4x4 matrix = GUI.matrix;
+            Matrix4x4 shear = Matrix4x4.identity;
+            shear.m01 = -ScreenCuts.Slant;
+            Vector3 center = rect.center;
+            GUI.matrix = matrix * Matrix4x4.Translate(center) * shear * Matrix4x4.Translate(-center);
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.matrix = matrix;
+        }
+
+        // 結果の後ろの絵と、止まる瞬間の音。
+        private void UpdateResultAct(TimeAttackRun run)
+        {
+            if (!ShowingResult)
+            {
+                _resultAt = -1f;
+                return;
+            }
+            if (_resultAt < 0f)
+            {
+                _resultAt = Time.time;
+                _acts ??= ActLayer.Create(this, "TimeResultActs", -1);
+                _paint ??= PaintResult;
+                if (_audio != null)
+                {
+                    // 風と、行が滑り込む音は、山が音の頭から少し後にある（MatchHud.PlayResultSounds と同じ）。
+                    _audio.PlayIn(SoundId.UiWhoosh, ResultAct.Covered - 0.108f, 0.8f);
+                    _audio.PlayIn(SoundId.ResultSlam, ResultAct.Impact);
+                    for (int i = 0; i < TimeAttackRecord.SplitCount; i++)
+                    {
+                        _audio.PlayIn(SoundId.ResultRow, ResultAct.RowAt(i) - 0.115f);
+                    }
+                    if (run.NewRecord)
+                    {
+                        _audio.PlayIn(SoundId.ResultStamp, TimeResultAct.Stamp);
+                    }
+                }
+            }
+            _acts.Draw(_paint);
+        }
+
+        private void PaintResult(ShapeBrush brush, float width)
+        {
+            TimeAttackRun run = Run;
+            if (run == null || _resultAt < 0f)
+            {
+                return;
+            }
+            float t = Time.time - _resultAt;
+            brush.Save();
+            brush.Scale(HudScale.Factor);
+            _result.Paint(brush, width / HudScale.Factor, new TimeResultAct.Look
+            {
+                Time = t,
+                // 数え上げの途中の値（最後は、保存した時間そのもの）。
+                Text = TimeAttackRecord.Format(t < ResultAct.Impact ? Mathf.FloorToInt(run.ClearTicks * TimeResultAct.Count(t)) : run.ClearTicks),
+                NewRecord = run.NewRecord,
+                Color = Gold,
+                Flash = AccessibilitySettings.Current.Flash01,
+            });
+            brush.Restore();
         }
 
         /// <summary>順位の色（1 位 金・2 位 銀・3 位 銅・ほかは水色）。</summary>
@@ -395,12 +471,11 @@ namespace Airerage.Runtime.Presentation
             _plateStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
             _rightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
             _smallStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            _resultTimeStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 84, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
             _rowStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
             _rowRightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
             _rankStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
             _rankRightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            foreach (GUIStyle style in new[] { _bigStyle, _plateStyle, _rightStyle, _smallStyle, _resultTimeStyle, _rowStyle, _rowRightStyle, _rankStyle, _rankRightStyle })
+            foreach (GUIStyle style in new[] { _bigStyle, _plateStyle, _rightStyle, _smallStyle, _rowStyle, _rowRightStyle, _rankStyle, _rankRightStyle })
             {
                 style.normal.textColor = Color.white;
                 style.wordWrap = false;

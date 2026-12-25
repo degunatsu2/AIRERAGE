@@ -727,6 +727,9 @@ namespace Airerage.Runtime.UI
                 case ChevronMarks marks:
                     ((ChevronMarks)copy).CopyState(marks);
                     break;
+                case CastWall wall:
+                    ((CastWall)copy).CopyState(wall);
+                    break;
                 case Text text:
                     var copyText = (Text)copy;
                     // 文字の演出（W1 の濃さ・W16 の説明の濃さ・W2 のはね。2026-11-08）。

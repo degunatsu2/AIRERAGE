@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.UI.Shapes;
 
 namespace Airerage.Runtime.UI
 {
@@ -9,6 +10,7 @@ namespace Airerage.Runtime.UI
     /// 「はい」「いいえ」の確認。ゲームを終了する前（ユーザーの要望、2026-10-20）と、ショップで購入する前（2026-12-25）に出す。
     /// 最初は「いいえ」を選ぶ。はいで Show に渡した onYes、いいえか戻る操作（Esc・B）で閉じて onCancel へ。後ろは暗くし、クリックを通さない。開いた直後の少しの間は決定と戻るを受け付けない（開いたキーで閉じないように）。
     /// 日本語は日本語の字体で書く（GameFonts.Japanese）。
+    /// 出るときは、左右から走った線が上下へ開いて帯になり、その上で窓が開く（DialogAct。docs/15 6.80）。決定を受け付け始める 0.2 秒までに終わる。
     /// </summary>
     public sealed class ConfirmDialog : MonoBehaviour
     {
@@ -21,6 +23,10 @@ namespace Airerage.Runtime.UI
         private Action _onYes;
         private Action _onCancel;
         private float _shownAt;
+        private ShapeCanvas _band;
+        private Graphic _dim;
+        private RectTransform _plate;
+        private Color _accent;
 
         public bool IsShowing => gameObject.activeSelf;
         public MenuOption Yes => _yes;
@@ -56,6 +62,34 @@ namespace Airerage.Runtime.UI
             _no.Cancelled += Cancel;
             Link(_yes.Button, _no.Button);
             Link(_no.Button, _yes.Button);
+            _plate = (RectTransform)_message.transform.parent;
+            _accent = _no.Accent;
+            _band = ShapeCanvas.Create(transform, "Band", (brush, width) => DialogAct.Paint(brush, width, Time.unscaledTime - _shownAt, _accent));
+            _band.transform.SetSiblingIndex(_plate.GetSiblingIndex());
+            Transform dim = transform.Find("Dim");
+            _dim = dim != null ? dim.GetComponent<Graphic>() : null;
+        }
+
+        private void Update()
+        {
+            Animate();
+        }
+
+        // 帯と窓の開き方。
+        private void Animate()
+        {
+            if (_band == null)
+            {
+                return;
+            }
+            float t = Time.unscaledTime - _shownAt;
+            _band.Repaint();
+            Vector2 open = DialogAct.Plate(t);
+            _plate.localScale = new Vector3(open.x, open.y, 1f);
+            if (_dim != null)
+            {
+                _dim.canvasRenderer.SetAlpha(DialogAct.Dim(t));
+            }
         }
 
         // 左右で「はい」と「いいえ」を行き来する。
@@ -86,6 +120,9 @@ namespace Airerage.Runtime.UI
             _yes.SetLabel(Loc.T("YES", "はい"));
             _no.SetLabel(Loc.T("NO", "いいえ"));
             gameObject.SetActive(true);
+            _yes.Enter(DialogAct.Cross + 0.03f, new Vector2(-60f, 0f));
+            _no.Enter(DialogAct.Cross + 0.06f, new Vector2(60f, 0f));
+            Animate();
             _no.SelectQuietly();
         }
 

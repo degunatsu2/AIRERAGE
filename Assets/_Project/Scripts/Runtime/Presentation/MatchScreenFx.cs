@@ -19,7 +19,7 @@ namespace Airerage.Runtime.Presentation
     ///   真ん中が明るく両端が消える線）、耳もとを切る風の音（SoundId.SpeedWind。継ぎ目なく繰り返す）が大きく高くなる。線の数と明るさは
     ///   遊びやすさの揺れの設定（A-6 の SHAKE）を掛ける（0 なら出さない）。ローカル対戦で何人も操作しているときは出さない（だれの速さか
     ///   分からないので）。
-    /// - 撃破の瞬間: ステージの外へ出た所の画面の端に、図形の演出を出す（KnockoutActs。docs/15 6.80）。
+    /// - 撃破の瞬間: ステージの外へ出た所の画面の端に、図形の演出を出す（BattleActs。FATAL の瞬間の平らな絵と、復帰の光の柱も。docs/15 6.80）。
     /// 試合中（Playing・アディショナルタイム。ルールのないトレーニングはいつも）だけ出す。試合の後のリプレイ（InstantReplay）の間と、
     /// 一時停止（ティックが止まった）の間は、縁と線を消し、風の音を小さくして止める。表示の上には描かない（GUI.depth）。
     /// </summary>
@@ -83,7 +83,7 @@ namespace Airerage.Runtime.Presentation
         private AudioSource _wind;
         private Vector2 _focus;
         private Vector2 _flow;
-        private KnockoutActs _knockouts;
+        private BattleActs _battle;
 
         private struct Line
         {
@@ -103,7 +103,7 @@ namespace Airerage.Runtime.Presentation
         }
 
         /// <summary>撃破の瞬間の演出（テスト用）。</summary>
-        public KnockoutActs Knockouts => _knockouts;
+        public BattleActs Battle => _battle;
 
         /// <summary>今の速さの強さ（0〜1。なめらかにしたもの。テスト用）。</summary>
         public float Speed01 => _speed01;
@@ -165,7 +165,7 @@ namespace Airerage.Runtime.Presentation
             _edgeH = CreateEdge(64, 1, horizontal: true);
             _edgeV = CreateEdge(1, 64, horizontal: false);
             _streak = CreateStreak();
-            _knockouts = new KnockoutActs(this, _feed, _local);
+            _battle = new BattleActs(this, _feed, _local, _audio != null ? _audio : FindFirstObjectByType<GameAudio>());
             _wind = gameObject.AddComponent<AudioSource>();
             _wind.loop = true;
             _wind.playOnAwake = false;
@@ -244,7 +244,7 @@ namespace Airerage.Runtime.Presentation
             UpdateLines(now, dt, locals == 1);
             UpdateWind(dt);
             // 撃破の瞬間は、試合の後のリプレイ（決着の場面・ハイライト）でも見せる。
-            _knockouts.Update(_camera, IsActive() || InstantReplay.ShowingOn(_feed));
+            _battle.Update(_camera, IsActive() || InstantReplay.ShowingOn(_feed));
         }
 
         private bool IsActive()

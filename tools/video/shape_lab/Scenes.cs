@@ -37,6 +37,27 @@ public static class Scenes
                 return Combo();
             case "ko":
                 return Knockout();
+            case "gate":
+                return Gate();
+            case "time":
+                return TimeResult();
+            case "pause":
+                return Pause();
+            case "dialog":
+                return (b, width, t) =>
+                {
+                    b.Rect(0f, 0f, width + 20f, 1100f, new Color(0.5f, 0.62f, 0.8f));
+                    b.Rect(0f, 0f, width + 20f, 1100f, new Color(0f, 0f, 0f, 0.72f * DialogAct.Dim(t)));
+                    DialogAct.Paint(b, width, t, new Color(1f, 0.38f, 0.5f));
+                    Vector2 open = DialogAct.Plate(t);
+                    b.Slant(0f, 0f, 1060f * open.x, 360f * open.y, 0.12f, Color.white);
+                };
+            case "cast":
+                return Cast();
+            case "respawn":
+                return Respawn();
+            case "result":
+                return Result();
             case "finish":
                 return Decision((act, b, w, t) => act.PaintFinish(b, w, t, 2f, "FINISH!", new Color(1f, 0.85f, 0.3f), false));
             case "wins":
@@ -48,6 +69,140 @@ public static class Scenes
             default:
                 throw new ArgumentException($"場面がない: {name}");
         }
+    }
+
+    // 一時停止: 0 秒で開き、0.8 秒で閉じる。
+    private static Action<ShapeBrush, float, float> Pause()
+    {
+        var act = new PauseAct();
+        return (b, width, t) =>
+        {
+            b.Rect(0f, 0f, width + 20f, 1100f, new Color(0.5f, 0.62f, 0.8f));
+            b.Rect(0f, 0f, width + 20f, 1100f, new Color(0f, 0f, 0f, t < 0.8f ? 0.55f * PauseAct.Dim(t) : 0f));
+            act.Paint(b, width, t, t < 0.8f ? -1f : t - 0.8f, new Color(0.35f, 0.85f, 1f));
+        };
+    }
+
+    // タイムアタックの結果（自己ベストの更新）。行の文字は出さない。
+    private static Action<ShapeBrush, float, float> TimeResult()
+    {
+        var act = new TimeResultAct();
+        return (b, width, t) =>
+        {
+            b.Rect(0f, 0f, width + 20f, 1100f, new Color(0.5f, 0.62f, 0.8f));
+            int ticks = (int)(6235 * TimeResultAct.Count(t));
+            act.Paint(b, width, new TimeResultAct.Look
+            {
+                Time = t, Text = $"{ticks / 6000}:{ticks / 100 % 60:00}.{ticks % 100:00}", NewRecord = true, Color = new Color(1f, 0.85f, 0.3f), Flash = 1f,
+            });
+            for (int i = 0; i < 4; i++)
+            {
+                float y = TimeResultAct.RowY - i * TimeResultAct.RowStep;
+                b.Slant(ResultAct.RowOffset(i, t) + TimeResultAct.Shift(y), y, 520f, 46f, ScreenCuts.Slant, new Color(1f, 1f, 1f, 0.12f));
+            }
+        };
+    }
+
+    // 試合へ入るゲート: 0 秒で閉じ始め、1 秒で開き始める。
+    private static Action<ShapeBrush, float, float> Gate()
+    {
+        var act = new GateAct();
+        var accent = new Color(1f, 0.45f, 0.2f);
+        return (b, width, t) =>
+        {
+            b.Rect(0f, 0f, width + 20f, 1100f, t < 0.8f ? new Color(0.86f, 0.9f, 0.95f) : new Color(0.24f, 0.42f, 0.74f));
+            if (t - 1f < GateAct.OpenSeconds)
+            {
+                act.Paint(b, width, new GateAct.Look
+                {
+                    Close = t, Open = t - 1f, Time = t, Name = "LAVA CORE", Accent = accent,
+                    Door = Color.Lerp(new Color(0.05f, 0.06f, 0.09f), accent, 0.22f), Flash = 1f,
+                });
+            }
+        };
+    }
+
+    // キャラクター選択: 0 秒でカーソルが移り、1.2 秒で決める。左の白い背景と、モデルの場所の目印つき。
+    private static Action<ShapeBrush, float, float> Cast()
+    {
+        var act = new CastAct();
+        return (b, width, t) =>
+        {
+            b.Rect(0f, 0f, width + 20f, 1100f, new Color(0.24f, 0.42f, 0.74f));
+            b.Rect(0f, -430f, width + 20f, 260f, new Color(0.1f, 0.14f, 0.24f));
+            act.Paint(b, width, new CastAct.Look
+            {
+                Name = "STORM RUNNER", Before = "SPACE TRAVELER", Color = new Color(0.65f, 1f, 0f), ColorBefore = new Color(0.6f, 0.3f, 1f),
+                Since = t + 0.05f, Decide = t - 1.2f, Time = t + 10f, Flash = 1f,
+            });
+            b.Quad(new Vector2(-980f, 560f), new Vector2(-90f, 560f), new Vector2(-430f, -560f), new Vector2(-980f, -560f), new Color(0.86f, 0.96f, 0.74f));
+            b.Rect(88f, -120f, 150f, 620f, new Color(0.2f, 0.25f, 0.3f));
+        };
+    }
+
+    // 復帰: 1 人用のカメラの大きさ（1m が 60）と、ステージ全体のカメラの大きさ（1m が 20）。
+    private static Action<ShapeBrush, float, float> Respawn()
+    {
+        var act = new RespawnAct();
+        return (b, width, t) =>
+        {
+            b.Rect(0f, 0f, width + 20f, 1100f, new Color(0.36f, 0.5f, 0.68f));
+            foreach (float x in new[] { -380f, 420f })
+            {
+                float m = x < 0f ? 60f : 20f;
+                if (t >= RespawnAct.Land)
+                {
+                    b.Rect(x, 0f, m, m * 2f, new Color(0.9f, 0.6f, 0.2f));
+                }
+                act.Paint(b, new Vector2(x, 0f), m, t, 3, new Color(1f, 0.55f, 0.2f));
+            }
+        };
+    }
+
+    // 結果: 後ろの絵（ResultAct）と、ゲームでは OnGUI で描く札の代わりの形。2.2 秒でページをめくる。
+    private static Action<ShapeBrush, float, float> Result()
+    {
+        var act = new ResultAct();
+        var hero = new Rect(140f, 108f, 780f, 748f);
+        var rows = new[] { new Rect(1130f, 230f, 640f, 144f), new Rect(1130f, 418f, 640f, 144f), new Rect(1130f, 606f, 640f, 144f) };
+        var colors = new[] { new Color(1f, 0.82f, 0.25f), new Color(0.62f, 0.95f, 0.25f), new Color(0.25f, 0.9f, 0.45f) };
+        var red = new Color(1f, 0.3f, 0.27f);
+        return (b, width, t) =>
+        {
+            float page = t < 2.2f ? t : t - 2.2f;
+            // 試合の画面の代わりの灰色と、暗くする面。
+            b.Rect(0f, 0f, width + 20f, 1100f, t < ResultAct.Covered ? new Color(0.45f, 0.55f, 0.66f) : new Color(0.13f, 0.16f, 0.2f));
+            act.Paint(b, width, new ResultAct.Look
+            {
+                Time = t, PageTime = page, Page = t < 2.2f ? 0 : 1, PageStep = 1, Color = red, Wall = "WINNER", Hero = hero, Rows = rows,
+            });
+            act.PaintHeading(b, width, t, "RESULT", 110f, 74f, 38f, new Color(1f, 0.85f, 0.3f));
+            if (t >= 2.2f)
+            {
+                return;
+            }
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float x = rows[i].center.x - 960f + ResultAct.RowOffset(i, t);
+                float y = 540f - rows[i].center.y;
+                b.Slant(x - 12f, y - 12f, rows[i].width, rows[i].height, 0.13f, colors[i]);
+                b.Slant(x, y, rows[i].width, rows[i].height, 0.13f, new Color(0.04f, 0.06f, 0.1f));
+                b.Text("PLAYER" + (i + 2), x - 200f, y + 20f, 24f, 0f, Color.white);
+            }
+            float scale = ResultAct.HeroScale(t);
+            if (scale > 0f)
+            {
+                b.Save();
+                b.Move(hero.center.x - 960f, 540f - hero.center.y);
+                b.Scale(scale);
+                b.Alpha *= ResultAct.HeroAlpha(t);
+                b.Slant(-14f, -12f, hero.width, hero.height, 0.1f, red);
+                b.Slant(0f, 0f, hero.width, hero.height, 0.1f, new Color(0.12f, 0.05f, 0.07f));
+                b.Text("PLAYER1", 0f, -110f, 40f, 0.5f, Color.white);
+                b.Text("132", 0f, -230f, 62f, 0.5f, new Color(1f, 0.85f, 0.2f));
+                b.Restore();
+            }
+        };
     }
 
     // タイトル: 前奏の演出 → 窓が開いて、帯・ロゴ・案内（TitleStage と TitleLogo と同じ順に重ねる）。

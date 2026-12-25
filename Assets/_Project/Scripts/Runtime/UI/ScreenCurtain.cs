@@ -1,5 +1,6 @@
 using System.Collections;
 using Airerage.Runtime.Audio;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,14 +8,14 @@ namespace Airerage.Runtime.UI
 {
     /// <summary>
     /// 試合へ入るときの切り替え（D-99 の T12 ゲート。2026-11-17 のユーザーの決定。前は D-87 の T10 の黒い帯）。いつも読み込む App の
-    /// シーンに置く: GameFlow が試合のシーンを読み込む前に Close（行き先のステージの色の扉が左右から閉じ、合わせ目に名前の札が弾んで出る。
-    /// 0.5 秒）、読み込みが済んだら Open（札が縮んで扉が左右へ開き、シネマスコープの帯が付いた試合の始まりの演出へそのまま続く）。
+    /// シーンに置く: GameFlow が試合のシーンを読み込む前に Close（行き先のステージの色の扉が左右からぶつかり、錠が回って名前の札が開く。
+    /// 0.5 秒）、読み込みが済んだら Open（札が畳まれて扉が左右へ走り、シネマスコープの帯が付いた試合の始まりの演出へそのまま続く）。
     /// 閉じている間は、メニューの選択と決定を止める。
     /// </summary>
     public sealed class ScreenCurtain : MonoBehaviour
     {
-        public const float CloseSeconds = 0.5f;
-        public const float OpenSeconds = 0.56f;
+        public const float CloseSeconds = GateAct.CloseSeconds;
+        public const float OpenSeconds = GateAct.OpenSeconds;
 
         // 1 フレームで進める時間の上限（秒）。読み込み直後の重いフレーム（1 秒以上かかることがある）で、開く演出を一度に使い切らない
         // （2026-11-18 の指摘: 閉じた後、開く演出が省略されて始まる）。
@@ -85,9 +86,12 @@ namespace Airerage.Runtime.UI
                 yield break;
             }
             _bars.SetStageColor(color);
+            bool drawn = _bars.SetName(label);
             if (_label != null)
             {
+                // 英字の名前は、扉と一緒に図形で描く（1 文字ずつ立ち上がる）。描けない名前だけ、この文字で出す。
                 _label.text = label ?? string.Empty;
+                _label.enabled = !drawn;
             }
             if (_sub != null)
             {
@@ -162,30 +166,25 @@ namespace Airerage.Runtime.UI
         {
             if (_opening)
             {
-                // 札が縮んで消え（0.12 秒）、扉が左右へ開く（0.06〜0.56 秒）。
-                float t = _openTime;
-                float plate = 1f - UiEase.Clamp01(t / 0.12f);
-                _bars.Set(1f, plate, (t - 0.06f) / 0.5f);
-                SetLabel(UiEase.OutBack(plate), plate);
-                if (t >= OpenSeconds)
+                _bars.Set(_closeTime, _openTime);
+                SetLabel(_bars.Plate);
+                if (_openTime >= OpenSeconds)
                 {
                     _opening = false;
                     Closed = false;
-                    _bars.Set(0f, 0f, 0f);
+                    _bars.Hide();
                     _root.SetActive(false);
                     ReleaseNavigation();
                 }
                 return;
             }
-            // 扉が閉じ（0.32 秒）、合わさった後に札が弾んで出る（0.26〜0.5 秒）。
-            float c = _closeTime;
-            float pop = UiEase.Clamp01((c - 0.26f) / 0.24f);
-            _bars.Set(c / 0.32f, pop, 0f);
-            SetLabel(UiEase.OutBack(pop), pop);
+            _bars.Set(_closeTime, -1f);
+            // 日本語の名前は、英字の後から。
+            SetLabel(UiEase.Clamp01((_closeTime - GateAct.Lock + 0.02f) / 0.1f));
         }
 
-        // 札の文字（札と一緒に大きさと濃さを変える）。
-        private void SetLabel(float scale, float alpha)
+        // 札の文字（札と一緒に濃さを変え、少し横から入る）。
+        private void SetLabel(float alpha)
         {
             foreach (Text text in new[] { _label, _sub })
             {
@@ -193,7 +192,7 @@ namespace Airerage.Runtime.UI
                 {
                     continue;
                 }
-                text.rectTransform.localScale = Vector3.one * Mathf.Max(0f, scale);
+                text.rectTransform.anchoredPosition = new Vector2(-46f * (1f - UiEase.OutCubic(alpha)), text.rectTransform.anchoredPosition.y);
                 Color c = text.color;
                 c.a = alpha;
                 text.color = c;

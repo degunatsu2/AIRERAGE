@@ -1,3 +1,4 @@
+using Airerage.Runtime.Audio;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -20,8 +21,8 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Color _color = new Color(1f, 0.5f, 0.08f);
         [Tooltip("正面の手前の位置（z）")]
         [SerializeField] private float _front = -2.05f;
-        [Tooltip("脈打つ周期（秒）")]
-        [SerializeField] private float _pulseSeconds = 1.6f;
+        [Tooltip("何拍ごとに脈打つか（曲の拍に合わせる）")]
+        [SerializeField] private int _pulseBeats = 2;
         [Tooltip("光の粒の速さ（m/s）")]
         [SerializeField] private float _sparkSpeed = 6f;
         [Tooltip("光の粒の長さ（m）")]
@@ -56,8 +57,7 @@ namespace Airerage.Runtime.Presentation
 
         private void Update()
         {
-            float phase = Mathf.Repeat(Time.time / Mathf.Max(0.1f, _pulseSeconds), 1f);
-            Brightness = 0.65f + 0.35f * (0.5f + 0.5f * Mathf.Sin(phase * Mathf.PI * 2f));
+            Brightness = 0.68f + 0.32f * MusicClock.Find().Pulse(1.3f, Mathf.Max(1, _pulseBeats));
             if (_block == null)
             {
                 _block = new MaterialPropertyBlock();

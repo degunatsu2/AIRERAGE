@@ -16,6 +16,7 @@ namespace Airerage.Runtime.UI
     ///   C14 キャラクターの色の輪が広がり、輪が通った札が光る、C17 全員そろうと「ALL READY」の帯が横切る。
     /// - そのほか: C20 取り消すと判がはがれ、ロゴが札へ戻る、カーソル（プレイヤーの色の枠）は
     ///   メインメニューの札と同じ導火線の光が一定の周期で縁を回り、縁がゆっくり明滅する。
+    /// - 後ろの絵（CastWall。docs/15 6.80）: 選んでいるキャラクターの色の帯と名前の大きな文字が流れ、決めると名前が画面いっぱいに叩きつけられる。
     /// 画面の切り替えの写しでは動かない（写しにはこの部品を写さない）。
     /// </summary>
     [RequireComponent(typeof(CharacterSelectScreen))]
@@ -120,6 +121,7 @@ namespace Airerage.Runtime.UI
         }
 
         private CharacterSelectScreen _screen;
+        private CastWall _wall;
         private RectTransform _fx;
         private IconFx[] _icons = new IconFx[0];
         private SlotFx[] _slots = new SlotFx[0];
@@ -154,6 +156,8 @@ namespace Airerage.Runtime.UI
             _fx = (RectTransform)fxGo.transform;
             Stretch(_fx);
             _fx.SetAsLastSibling();
+            // 後ろの絵は、試合の画面を少し暗くする板（最初の子）のすぐ手前、白い背景の後ろ。
+            _wall = CastWall.Create(transform, 1);
 
             _icons = new IconFx[_screen.IconCount];
             for (int i = 0; i < _icons.Length; i++)
@@ -175,6 +179,7 @@ namespace Airerage.Runtime.UI
 
         private void OnDisable()
         {
+            _wall.Show(null, Color.white);
             ResetAll();
         }
 
@@ -348,6 +353,7 @@ namespace Airerage.Runtime.UI
                 return;
             }
             DetectSlots(now);
+            ShowWall();
             DetectAllReady(now);
             AnimateIcons(now);
             AnimateSlots(now);
@@ -398,7 +404,21 @@ namespace Airerage.Runtime.UI
                 icon.HoverStart = now;
             }
             _allReady = _screen.AllReady;
+            ShowWall();
             _synced = true;
+        }
+
+        // 後ろの絵に見せるキャラクター（右の大きな表示と同じ人）。
+        private void ShowWall()
+        {
+            int focus = _screen.ShowcaseShown ? _screen.ShowcaseSlot : -1;
+            _wall.Show(focus >= 0 ? _screen.ShowcaseName : null, focus >= 0 ? ThemeAt(_screen.CursorIndex(focus)) : _screen.Accent);
+        }
+
+        private Color ThemeAt(int index)
+        {
+            CharacterConfigAsset character = _screen.CharacterAt(index);
+            return character != null ? character.ThemeColor : _screen.Accent;
         }
 
         private bool Hovered(int index)
@@ -499,6 +519,7 @@ namespace Airerage.Runtime.UI
                 fx.Landed = false;
             }
             Shock(index, now);
+            _wall.Decide(character != null ? character.DisplayName : "RANDOM", ThemeAt(index));
             fx.PeelAt = -10f;
             fx.StampAt = now + StampDelay;
             fx.StampHit = false;
@@ -516,6 +537,7 @@ namespace Airerage.Runtime.UI
             {
                 fx.PeelAt = now;
             }
+            _wall.Release();
             int index = _screen.CharacterOf(slot);
             CharacterConfigAsset character = index >= 0 && index < _icons.Length ? _screen.CharacterAt(index) : null;
             if (character != null && character.Logo != null && _icons[index].Art != null)
