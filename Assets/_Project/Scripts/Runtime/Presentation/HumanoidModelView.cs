@@ -165,6 +165,20 @@ namespace Airerage.Runtime.Presentation
             _moment = moment;
         }
 
+        /// <summary>手のひらの高さの高い方（世界の座標。手を上げた姿勢で、絵の枠を合わせるのに使う）。</summary>
+        public float TopOfHands
+        {
+            get
+            {
+                float top = float.NegativeInfinity;
+                for (int i = 0; i < _hands.Length; i++)
+                {
+                    top = Mathf.Max(top, _hands[i].TransformPoint(_palms[i]).y);
+                }
+                return top;
+            }
+        }
+
         public override bool TryGetWireHand(out Vector3 point)
         {
             if (_animator == null || !_animator.HoldsWire || _hands.Length < 2)
@@ -195,12 +209,34 @@ namespace Airerage.Runtime.Presentation
             CharacterState previous = ticking ? _moment.Previous : state;
             _animator.Update(previous, state, alpha, _clock, _ticks, combat, skills, new HumanoidSurroundings { InCoil = _moment.InCoil, Drift = _moment.Drift });
 
+            Show(SpinBetweenTicks(previous, state, alpha, combat), Vector3.Lerp(previous.Velocity.ToUnity(), state.Velocity.ToUnity(), alpha), flash);
+        }
+
+        /// <summary>この名前の動きがあるか（キャラクター選択の、決めたときの動きなど）。</summary>
+        public bool HasClip(string clip) => _motion != null && _motion.Motion.Has(clip);
+
+        /// <summary>動きの長さ（コマ）。</summary>
+        public float LengthOf(string clip) => _motion.Motion[clip].Length;
+
+        /// <summary>動きを作ったときの、体の正面をカメラの側へ向けた角度（度。90 = 正面）。</summary>
+        public float TurnOf(string clip) => _motion.Motion[clip].Turn;
+
+        /// <summary>試合の外で、決めた動きを見せる（HumanoidAnimator.Present と同じ。turn は体の正面をカメラの側へ向ける角度）。</summary>
+        public void Present(string clip, float frame, float turn, float step, bool starts, float easeFrames, Color flash)
+        {
+            Prepare();
+            _animator.Present(clip, frame, 90f + turn, step, starts, easeFrames);
+            Show(0f, Vector3.zero, flash);
+        }
+
+        // 決まった姿勢を、骨・髪・表情・色に当てる。
+        private void Show(float spin, Vector3 velocity, Color flash)
+        {
             HumanoidPose pose = _animator.Shown;
             _pose.localPosition = _animator.Shake;
-            _pose.localRotation = Quaternion.Euler(0f, SpinBetweenTicks(previous, state, alpha, combat), 0f) * Quaternion.Euler(0f, 0f, pose.Roll);
+            _pose.localRotation = Quaternion.Euler(0f, spin, 0f) * Quaternion.Euler(0f, 0f, pose.Roll);
             _model.localRotation = Quaternion.Euler(0f, _animator.Yaw, 0f);
             Apply(pose);
-            var velocity = Vector3.Lerp(previous.Velocity.ToUnity(), state.Velocity.ToUnity(), alpha);
             _hair.Apply(transform.position, velocity, _animator.Step, _animator.Snapped);
             RenderFace(_animator.Face, _animator.Step, _animator.Snapped);
             RenderColors(flash);

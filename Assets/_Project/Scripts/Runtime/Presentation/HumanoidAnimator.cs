@@ -207,6 +207,23 @@ namespace Airerage.Runtime.Presentation
             _primed = false;
         }
 
+        /// <summary>
+        /// 試合の外（キャラクター選択など）で、決めた動き clip のコマ frame を見せる。yaw は体の向き（90 = 右、180 = カメラの方）、step は前から進んだコマ、
+        /// starts なら動きの始まり（直前の姿勢から easeFrames コマでつなぐ）。
+        /// </summary>
+        public void Present(string clip, float frame, float yaw, float step, bool starts, float easeFrames)
+        {
+            Snapped = !_primed;
+            Step = Snapped ? 0f : step;
+            Shake = Vector2.zero;
+            HoldsWire = false;
+            WireDirection = Vector2.zero;
+            OverClip = string.Empty;
+            Play(clip, frame);
+            Ease(yaw, step, Snapped, starts, easeFrames);
+            _primed = true;
+        }
+
         /// <param name="alpha">前のティックと今のティックの間の割合。</param>
         /// <param name="clock">見せる時刻（秒。試合のティックから作る）。</param>
         /// <param name="tick">今のティックの番号（新しいティックになったかを見る）。</param>

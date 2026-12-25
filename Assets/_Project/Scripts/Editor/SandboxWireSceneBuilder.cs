@@ -1590,6 +1590,8 @@ namespace Airerage.Editor
             AssignLogo(character, "Standard", CharacterLogoPainter.Standard());
             AssignLogo(riskTaker, "RiskTaker", CharacterLogoPainter.RiskTaker());
             AssignLogo(stormRunner, "StormRunner", CharacterLogoPainter.StormRunner());
+            stormRunner.SetFace(Characters.CharacterFaceBaker.Load("StormRunner"));
+            EditorUtility.SetDirty(stormRunner);
             AssignLogo(spaceTraveler, "SpaceTraveler", CharacterLogoPainter.SpaceTraveler());
             CharacterConfigAsset pastryChef = WritePresetCharacter(PastryChefPath, CharacterPresets.PastryChef(), CharacterPresets.PastryChefName);
             AssignLogo(pastryChef, "PastryChef", CharacterLogoPainter.PastryChef());

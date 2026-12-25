@@ -1056,6 +1056,59 @@ namespace Airerage.Editor
             }
         }
 
+        /// <summary>
+        /// キャラクター選択の大きな 3D モデル（docs/15 6.78）: 一覧の STORM RUNNER にカーソルを合わせて seconds 秒たった画面と、決めてからの画面を写す。
+        /// </summary>
+        public static void CaptureSelectModel()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            MenuScreens screens = OpenMenu();
+            CharacterSelectScreen select = PrepareSelect(screens);
+            select.SetAccent(MenuAccents.Training);
+            Type slotType = typeof(CharacterSelectScreen).GetNestedType("Slot", BindingFlags.NonPublic);
+            void Show(string character, int palette, bool ready)
+            {
+                int index = 0;
+                while (select.CharacterAt(index).DisplayName != character)
+                {
+                    index++;
+                }
+                select.ShowSingle(index);
+                var slots = (Array)typeof(CharacterSelectScreen).GetField("_slots", Private).GetValue(select);
+                slotType.GetField("Ready").SetValue(slots.GetValue(0), ready);
+                slotType.GetField("Palette").SetValue(slots.GetValue(0), palette);
+                typeof(CharacterSelectScreen).GetMethod("Refresh", Private).Invoke(select, null);
+            }
+            void Shot(string name) => Capture(screens.GetComponent<Canvas>(), new Vector2Int(1920, 1080), $"{OutputFolder}/SelectModel_{name}.png");
+            void Run(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += 1f / 30f)
+                {
+                    select.ModelStage.Advance(1f / 30f);
+                }
+            }
+            Show("STORM RUNNER", 0, false);
+            foreach ((string name, float seconds) in new[] { ("Hover1", 1.4f), ("Hover2", 14f), ("Hover3", 13.6f) })
+            {
+                Run(seconds);
+                Shot(name);
+            }
+            Show("STORM RUNNER", 0, true);
+            foreach ((string name, float seconds) in new[] { ("Decide1", 0.2f), ("Decide2", 0.45f), ("Decide3", 0.35f), ("Decide4", 1.2f) })
+            {
+                Run(seconds);
+                Shot(name);
+            }
+            Show("STORM RUNNER", 5, false);
+            Run(0.5f);
+            Shot("Color");
+            Show("JUGGERNAUT", 0, false);
+            Run(0.5f);
+            Shot("Juggernaut");
+            Show("THIEF", 0, false);
+            Shot("NoModel");
+        }
+
         /// <summary>STORM RUNNER の 20 色（全身と顔）を、試合用のプレハブで写す。</summary>
         public static void CaptureStormRunnerColors()
         {
@@ -1430,7 +1483,7 @@ namespace Airerage.Editor
         // Canvas をカメラの前に置き、CanvasScaler と同じ倍率（1920×1080 を基準に、幅と高さの中間）で描いて保存する。
         private static void Capture(Canvas canvas, Vector2Int size, string path)
         {
-            Camera camera = Object.FindFirstObjectByType<Camera>();
+            Camera camera = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).First(c => c.GetComponentInParent<SelectModelStage>() == null);
             var texture = new RenderTexture(size.x, size.y, 24);
             RenderMode mode = canvas.renderMode;
             var scaler = canvas.GetComponent<CanvasScaler>();
@@ -1465,6 +1518,13 @@ namespace Airerage.Editor
                 // 大きな字（キャラクター選択の右の名前など）が字体の絵（文字の表）を広げると、その前に作った文字の網が古い位置を指したまま
                 // になる（白い四角に写る）。もう一度作り直してから撮る（実行中は次のフレームで作り直される）。
                 Canvas.ForceUpdateCanvases();
+                foreach (SelectModelStage stage in Object.FindObjectsByType<SelectModelStage>(FindObjectsSortMode.None))
+                {
+                    if (stage.Shown)
+                    {
+                        stage.RenderNow();
+                    }
+                }
                 camera.Render();
                 RenderTexture.active = texture;
                 var image = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);

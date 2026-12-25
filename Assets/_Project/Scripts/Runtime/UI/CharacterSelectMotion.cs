@@ -49,6 +49,9 @@ namespace Airerage.Runtime.UI
             public RectTransform Logo;
             public Vector2 LogoHome;
             public Graphic LogoGraphic;
+
+            // 決めたときにロゴが飛び立つ所（ロゴか、顔の絵。顔の絵は動かさない）。
+            public RectTransform Art;
             public SlantedFill Flood;
             public SlantedFill Tint;
             public Color Theme;
@@ -185,6 +188,7 @@ namespace Airerage.Runtime.UI
             fx.Theme = character != null ? character.ThemeColor : _screen.Accent;
             fx.Motion = character != null ? character.LogoMotion : LogoMotion.None;
             fx.Logo = icon.Rect.Find("Logo") as RectTransform;
+            fx.Art = fx.Logo != null ? fx.Logo : icon.Rect.Find("Face") as RectTransform;
             if (fx.Logo != null)
             {
                 fx.LogoHome = fx.Logo.anchoredPosition;
@@ -486,9 +490,9 @@ namespace Airerage.Runtime.UI
             IconFx icon = _icons[index];
             CharacterConfigAsset character = _screen.CharacterAt(index);
             RawImage cornerLogo = _screen.CornerLogo(slot);
-            if (character != null && character.Logo != null && icon.Logo != null)
+            if (character != null && character.Logo != null && icon.Art != null)
             {
-                Rect from = RectIn(icon.Logo);
+                Rect from = SquareIn(icon.Art);
                 Rect to = RectIn(cornerLogo.rectTransform);
                 Fly(character.Logo, from, to, FlySeconds, now);
                 fx.LandAt = now + FlySeconds;
@@ -514,9 +518,9 @@ namespace Airerage.Runtime.UI
             }
             int index = _screen.CharacterOf(slot);
             CharacterConfigAsset character = index >= 0 && index < _icons.Length ? _screen.CharacterAt(index) : null;
-            if (character != null && character.Logo != null && _icons[index].Logo != null)
+            if (character != null && character.Logo != null && _icons[index].Art != null)
             {
-                Fly(character.Logo, RectIn(_screen.CornerLogo(slot).rectTransform), RectIn(_icons[index].Logo), FlyBackSeconds, now);
+                Fly(character.Logo, RectIn(_screen.CornerLogo(slot).rectTransform), SquareIn(_icons[index].Art), FlyBackSeconds, now);
             }
         }
 
@@ -994,6 +998,14 @@ namespace Airerage.Runtime.UI
                 _icons[j].TintAt = now + ring.TimeToReach(distance);
                 _icons[j].TintColor = icon.Theme;
             }
+        }
+
+        // 絵の真ん中の、高さと同じ大きさの四角（顔の絵は横に長い）。
+        private Rect SquareIn(RectTransform rect)
+        {
+            Rect r = RectIn(rect);
+            float size = Mathf.Min(r.width, r.height);
+            return new Rect(r.center.x - size * 0.5f, r.center.y - size * 0.5f, size, size);
         }
 
         // rect の、効果の層（_fx。真ん中が原点）の中での位置と大きさ。

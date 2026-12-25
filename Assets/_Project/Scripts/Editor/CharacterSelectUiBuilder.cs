@@ -22,6 +22,8 @@ namespace Airerage.Editor
     {
         // 名前の札の大きさと間（まっすぐ縦に並べる）。
         private const float PlateWidth = 430f;
+        // 名前の札の左の、顔かロゴの所の幅。
+        private const float ArtWidth = 132f;
         private const float PlateHeight = 74f;
         private const float PlateStep = 86f;
         // 1 枚目の札の真ん中の高さ（画面の下から。基準の画面で）。
@@ -39,6 +41,9 @@ namespace Airerage.Editor
         // 右の大きな表示の大きさ（右の真ん中を基準に置く）と、右寄せの縦の線（表示の左下からの x。画面の右から 40。プレイヤーの札と同じ）。
         private static readonly Vector2 ShowcaseSize = new Vector2(1140f, 1080f);
         private const float RightAxis = 1100f;
+        // 3D モデルの絵（右の表示の左下を基準に、体の真ん中の横の位置と、絵の大きさ。宙返りがはみ出さない幅）。
+        private const float ModelCenterX = 268f;
+        private static readonly Vector2 ModelSize = new Vector2(1140f, 1080f);
         // ロゴの菱形（対角線の半分）。菱形の右の角を縦の線に置く。ロゴは菱形の真ん中。
         private const float DiamondHalf = 160f;
         private static readonly Vector2 ArtCenter = new Vector2(RightAxis - DiamondHalf, 715f);
@@ -196,6 +201,8 @@ namespace Airerage.Editor
             if (preview != null)
             {
                 SandboxWireSceneBuilder.SetReference(screen, "_preview", preview);
+                // 大きな 3D モデルの舞台（技の見本と同じく、メニューのシーンだけ）。
+                SandboxWireSceneBuilder.SetReference(screen, "_stage", SelectModelStageBuilder.Create(showcase.Model));
             }
             for (int i = 0; i < details.Columns.Length; i++)
             {
@@ -222,27 +229,38 @@ namespace Airerage.Editor
             var plate = go.AddComponent<SlantedPlate>();
             plate.Configure(0.35f, 3f, new Color(0.03f, 0.05f, 0.09f, 1f), new Color(1f, 1f, 1f, 0.35f));
             plate.ConfigureBack(1f, new Vector2(-12f, -10f) * (PlateHeight / 96f));
-            var logoGo = new GameObject("Logo", typeof(RectTransform));
-            logoGo.transform.SetParent(go.transform, false);
-            var logoRect = (RectTransform)logoGo.transform;
-            logoRect.anchorMin = logoRect.anchorMax = logoRect.pivot = new Vector2(0f, 0.5f);
-            float logoSize = PlateHeight - 12f;
-            logoRect.anchoredPosition = new Vector2(PlateHeight * 0.35f * 0.5f + 20f, 0f);
-            logoRect.sizeDelta = new Vector2(logoSize, logoSize);
-            if (character != null)
+            // 左の絵: 3D モデルのあるキャラクターは顔（札の縁の内側に収めた、札と同じ傾きの形。動かさない。2026-12-25 のユーザーの要望）、
+            // ほかはロゴ。どちらも同じ幅の所に置いて、名前の左の端をそろえる。
+            const float border = 3f;
+            float artLeft = SlantedPlate.InsetSide(0.35f, border);
+            if (character != null && character.Face != null)
             {
-                var logo = logoGo.AddComponent<RawImage>();
-                logo.texture = character.Logo;
-                logo.raycastTarget = false;
+                CreateFace(go.transform, character, new Vector2(artLeft, 0f), new Vector2(ArtWidth, PlateHeight - border * 2f));
             }
             else
             {
-                AccentTint.Mark(MenuUiBuilder.CreateText(logoGo.transform, "Question", "?", 52, FontStyle.Bold, TextAnchor.MiddleCenter,
-                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(logoSize, logoSize), MenuUiBuilder.Accent));
+                var logoGo = new GameObject("Logo", typeof(RectTransform));
+                logoGo.transform.SetParent(go.transform, false);
+                var logoRect = (RectTransform)logoGo.transform;
+                logoRect.anchorMin = logoRect.anchorMax = logoRect.pivot = new Vector2(0f, 0.5f);
+                float logoSize = PlateHeight - 12f;
+                logoRect.anchoredPosition = new Vector2(artLeft + (ArtWidth - logoSize) * 0.5f, 0f);
+                logoRect.sizeDelta = new Vector2(logoSize, logoSize);
+                if (character != null)
+                {
+                    var logo = logoGo.AddComponent<RawImage>();
+                    logo.texture = character.Logo;
+                    logo.raycastTarget = false;
+                }
+                else
+                {
+                    AccentTint.Mark(MenuUiBuilder.CreateText(logoGo.transform, "Question", "?", 52, FontStyle.Bold, TextAnchor.MiddleCenter,
+                        new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(logoSize, logoSize), MenuUiBuilder.Accent));
+                }
             }
+            float nameLeft = artLeft + ArtWidth + 8f;
             Text label = BestFit(MenuUiBuilder.CreateText(go.transform, "Name", character != null ? character.DisplayName : "RANDOM", 30, FontStyle.BoldAndItalic,
-                TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(logoRect.anchoredPosition.x + logoSize + 18f, 0f),
-                new Vector2(PlateWidth - logoRect.anchoredPosition.x - logoSize - 46f, 44f), Color.white), 16);
+                TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(nameLeft, 0f), new Vector2(PlateWidth - nameLeft - 24f, 44f), Color.white), 16);
             var button = go.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.targetGraphic = plate;
@@ -263,6 +281,44 @@ namespace Airerage.Editor
             var icon = go.AddComponent<CharacterIcon>();
             icon.Configure(index);
             return icon;
+        }
+
+        // 顔の絵: 地はキャラクターの色のグラデーション、右の端に同じ傾きの細い線。
+        private static void CreateFace(Transform plate, CharacterConfigAsset character, Vector2 left, Vector2 size)
+        {
+            RectTransform Box(Transform parent, string name)
+            {
+                var go = new GameObject(name, typeof(RectTransform));
+                go.transform.SetParent(parent, false);
+                return (RectTransform)go.transform;
+            }
+            RectTransform root = Box(plate, "Face");
+            root.anchorMin = root.anchorMax = root.pivot = new Vector2(0f, 0.5f);
+            root.anchoredPosition = left;
+            root.sizeDelta = size;
+            RectTransform ground = Box(root, "Ground");
+            Stretch(ground);
+            var fill = ground.gameObject.AddComponent<SlantedFill>();
+            fill.Configure(0.35f, false);
+            Color theme = character.ThemeColor;
+            Color deep = TitleStroke.Deep(theme);
+            fill.Set(0f, 1f, new Color(deep.r * 0.45f, deep.g * 0.45f, deep.b * 0.45f, 1f), new Color(theme.r, theme.g, theme.b, 1f));
+            RectTransform picture = Box(root, "Picture");
+            Stretch(picture);
+            picture.gameObject.AddComponent<SlantedPicture>().Configure(character.Face, 0.35f);
+            RectTransform edge = Box(root, "Edge");
+            Stretch(edge);
+            var line = edge.gameObject.AddComponent<SlantedFill>();
+            line.Configure(0.35f, false);
+            float width = size.x - size.y * 0.35f;
+            line.Set(1f - 3f / width, 1f, Color.white, Color.white);
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         // カーソル（プレイヤーの印）: 選んでいる名前の札の左に置く、プレイヤーの色の小さな斜めの札と「1P」などの番号。位置と大きさは画面が
@@ -294,6 +350,7 @@ namespace Airerage.Editor
             public Object[] SkillRows;
             public CanvasGroup SkillGroup;
             public PaletteSwatch Palette;
+            public RawImage Model;
         }
 
         // 右の大きな表示（右の真ん中を基準に。原点はその左下）: 右の縦の線（RightAxis）に右寄せで、上から名前（白にキャラクターの色の縁取り）と
@@ -314,6 +371,18 @@ namespace Airerage.Editor
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
             var parts = new ShowcaseParts { Root = root };
+
+            // 大きな 3D モデル（SelectModelStage が写した透明な絵）。ロゴと技の札の左に、いちばん後ろへ置く（足もとは色違いの見本の後ろに重なってよい。
+            // 2026-12-25 のユーザーの要望）。
+            var modelGo = new GameObject("Model", typeof(RectTransform));
+            modelGo.transform.SetParent(root, false);
+            var modelRect = (RectTransform)modelGo.transform;
+            modelRect.anchorMin = modelRect.anchorMax = modelRect.pivot = new Vector2(0f, 0f);
+            modelRect.anchoredPosition = new Vector2(ModelCenterX - ModelSize.x * 0.5f, 0f);
+            modelRect.sizeDelta = ModelSize;
+            parts.Model = modelGo.AddComponent<RawImage>();
+            parts.Model.raycastTarget = false;
+            parts.Model.enabled = false;
 
             // 名前（右寄せ。白にキャラクターの色の縁取り。名前が変わると 1 文字ずつはねる）とハッシュタグ。
             Text name = MenuUiBuilder.CreateText(root, "Name", string.Empty, 80, FontStyle.BoldAndItalic, TextAnchor.MiddleRight,

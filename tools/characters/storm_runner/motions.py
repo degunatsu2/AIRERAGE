@@ -3,7 +3,7 @@
 元陸上部の短距離選手らしく、走りは短距離走、空中はハードルと走り幅跳び、蹴りは脚の長さで見せる。右を向いて書く（左向きは試合で左右を入れ替える）。
 手前に見えるのは右の手足、奥が左の手足。
 """
-from math import cos, pi, sin
+from math import cos, pi, radians, sin
 
 from motion import Clip, K, aim, arm, foot, grip, leg, mirrored, reach
 
@@ -21,6 +21,8 @@ FACES = {
     'shock': dict(EyeWide_L=1, EyeWide_R=1, IrisSmall=.8, BrowUp=1, Mouth_Surprise=1),
     'worry': dict(EyeSad=.7, BrowSad=1, Mouth_O=.5),
     'calm': dict(Blink_L=1, Blink_R=1, Mouth_Smile=.5),
+    'bright': dict(Mouth_Joy=.75, BrowUp=.45),
+    'wink': dict(EyeJoy_L=1, Mouth_Joy=.9, BrowUp=.5),
 }
 
 # ---- 何度も使う姿勢
@@ -40,6 +42,14 @@ def but(base, **kw):
     d = dict(base)
     d.update(kw)
     return d
+
+
+def planted(turn, side, f=0, u=0, pitch=0, s=0, yaw=6, splay=4):
+    """腰の軸のまわりに turn 度（左へが正）向きを変えて立った、片足の置き方。値は foot と同じ。"""
+    k = 1 if side == 'L' else -1
+    x, y = k * (.113 + s), .072 + f                                             # 足の指の付け根の、腰から見た（左, 前）
+    q = radians(turn)
+    return foot(-x * sin(q) + y * cos(q) - .072, u, pitch, k * (x * cos(q) + y * sin(q)) - .113, yaw + k * turn, splay)
 
 
 def LUNGE(t):
@@ -455,4 +465,35 @@ HURT = [
     ], loop=True, turn=24, face=[(0, 'focus')]),
 ]
 
-CLIPS = GROUND + AIR + WIRE + ATTACK + SKILL + HURT
+# ---- キャラクター選択で決めたとき。正面（カメラの方）を向いて書く: turn=90
+# 右手でピース。体重は左足に乗せ、左手は腰
+PEACE = dict(hip=(-.01, -.022, .044), tilt=(3, 0, -6), spine=(3, 6, 11), head=(2, -5, -13), L=foot(-.03, 0, 0, -.02, 10, 5), R=foot(.07, 0, 0, .045, 24, 10),
+             RA=reach(.185, 1.318, .205, 34, twist=-30, wrist=-6, dev=-6), RH='v', LA=reach(-.05, .950, .165, 88, twist=40, wrist=52), LH='relax')
+
+SHOW = [
+    # 風を集めて沈み、その場で後ろへ 1 回転（かかえ込み）して、ひざで受けて着地し、正面を向いてピース（1.7 秒）
+    Clip('decide', 100, [
+        K(0, hip=(0, -.030, 0), tilt=(4, 34, 0), spine=(5, -6, 0), head=(-6, -10, 0), L=planted(34, 'L', .03), R=planted(34, 'R', -.05, pitch=2), LA=arm(6, 30, 14, 12), RA=arm(0, 30, 16, 12), LH='relax', RH='relax'),
+        K(13, hip=(.0, -.205, 0), tilt=(30, 46, 0), spine=(14, -4, 0), head=(-24, -8, 0), L=planted(46, 'L', .03), R=planted(46, 'R', -.02, pitch=2), LA=arm(-52, 24, 24, 8), RA=arm(-56, 24, 26, 8), LH='claw', RH='claw'),
+        K(18, hip=(.0, -.215, 0), tilt=(31, 52, 0), spine=(14, -2, 0), head=(-26, -8, 0), L=planted(50, 'L', .03), R=planted(50, 'R', -.02, pitch=2), LA=arm(-56, 22, 26, 8), RA=arm(-60, 22, 28, 8)),
+        K(25, hip=(0, .030, 0), tilt=(-4, 62, 0), spine=(-8, 0, 0), head=(-6, 0, 0), L=planted(60, 'L', .02, .012, 52), R=planted(60, 'R', -.01, .012, 54), LA=arm(146, 18, 16), RA=arm(152, 18, 16), LH='open', RH='open'),
+        K(32, hip=(0, .36, 0), tilt=(-52, 68, 0), spine=(2, 0, 0), head=(-14, 0, 0), L=leg(60, 78, 34), R=leg(46, 70, 34), LA=arm(140, 40, 18), RA=arm(146, 40, 18)),
+        K(39, hip=(0, .56, 0), tilt=(-140, 70, 0), spine=(28, 0, 0), head=(14, 0, 0), L=leg(118, 128, 26), R=leg(110, 128, 26), LA=arm(76, 70, 12, 18), RA=arm(72, 72, 12, 18), LH='claw', RH='claw'),
+        K(46, hip=(0, .56, 0), tilt=(-236, 70, 0), spine=(30, 0, 0), head=(10, 0, 0), L=leg(120, 130, 26), R=leg(112, 130, 26), LA=arm(72, 76, 12, 18), RA=arm(68, 78, 12, 18)),
+        K(53, hip=(0, .30, 0), tilt=(-316, 66, 0), spine=(14, 0, 0), head=(16, 0, 0), L=leg(72, 78, 20), R=leg(54, 74, 26), LA=arm(40, 40, 50), RA=arm(40, 44, 50), LH='open', RH='open'),
+        K(59, hip=(-.02, -.030, 0), tilt=(-342, 60, 0), spine=(8, 0, 0), head=(4, -6, 0), L=planted(58, 'L', .05, 0, 10), R=planted(58, 'R', -.02, 0, 16), LA=arm(34, 34, 58), RA=arm(20, 34, 60)),
+        K(64, hip=(-.02, -.215, 0), tilt=(-334, 52, 0), spine=(14, -2, 0), head=(-22, -10, 0), L=planted(54, 'L', .05, 0, 0), R=planted(54, 'R', -.02, 0, 6), LA=arm(4, 40, 46), RA=arm(-20, 40, 50)),
+        K(69, hip=(-.02, -.200, 0), tilt=(-337, 44, 0), spine=(12, -4, 0), head=(-20, -10, 0), L=planted(46, 'L', .04, 0, 0), R=planted(46, 'R', -.01, .0, 8)),
+        K(80, hip=(0, -.030, .02), tilt=(-358, 6, -2), spine=(0, -4, 2), head=(-2, 0, 0), L=planted(10, 'L', 0, 0, 2), R=planted(4, 'R', .03, .02, 12), RA=reach(.24, 1.16, .17, 70, twist=60), LA=reach(.06, .96, .24, 70, twist=10)),
+        K(88, **but(PEACE, hip=(-.01, -.006, .040), tilt=(-361, -2, -5), spine=(-5, 5, 8))),
+        K(100, **but(PEACE, tilt=(-360, 0, -4))),
+    ], turn=90, face=[(0, 'smile'), (8, 'focus'), (54, 'plain'), (72, 'wink')]),
+
+    # ピースのまま立っている（くり返す）
+    Clip('decided', 240, [
+        K(0, **PEACE),
+        K(120, hip=(-.008, -.022, .030), tilt=(0, 1, -3.6), spine=(-2, 3, 6), head=(2, -2, -5)),
+    ], loop=True, turn=90, ground=True, life=1, step=4, lag=dict(arm=5, head=4, hand=4), face=[(0, 'bright')]),
+]
+
+CLIPS = GROUND + AIR + WIRE + ATTACK + SKILL + HURT + SHOW

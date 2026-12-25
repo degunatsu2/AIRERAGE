@@ -88,6 +88,9 @@ namespace Airerage.Runtime.UI
         /// </summary>
         public const float SingleHoldSeconds = 0.55f;
 
+        /// <summary>モデルの決定の動きが終わってから、次の画面へ進むまでの余韻（秒）。</summary>
+        public const float DecideTailSeconds = 0.25f;
+
         /// <summary>ローカル対戦で全員が READY になってから次の画面へ進むまでの秒数（全員そろった帯を見せる。D-89 の C17）。</summary>
         public const float AllReadyHoldSeconds = 1f;
 
@@ -143,6 +146,9 @@ namespace Airerage.Runtime.UI
         [Header("技の見本（docs/23 T10-13、A-2）")]
         [Tooltip("技の動きの見本を絵に写す部品（メニューのシーンの画面の外の部屋）")]
         [SerializeField] private SkillPreview _preview;
+
+        [Tooltip("大きな 3D モデルの舞台（なければ出さない）")]
+        [SerializeField] private SelectModelStage _stage;
         [Tooltip("見本の画面（技の説明の右上）")]
         [SerializeField] private RectTransform _previewFrame;
         [SerializeField] private RawImage _previewImage;
@@ -184,6 +190,10 @@ namespace Airerage.Runtime.UI
         private int _detailsCharacter = -1;
         // 決定の演出の待ち（トレーニング・シングルモードの決定、ローカル対戦の全員 READY。D-89）。
         private float _confirmAt = -1f;
+
+        // 決めた人のモデルの動きを見せ終わる時刻（ローカル対戦。ShowcaseSlot）。
+        private int _lingerSlot = -1;
+        private float _lingerUntil = -1f;
         private float _allReadySince = -1f;
         // アイコンの置き場所（演出で動かしても、カーソルはここに置く）と、四隅の枠に出している名前（文字の演出の途中でも本来の名前）。
         private Vector2[] _iconHomes = new Vector2[0];
@@ -457,6 +467,20 @@ namespace Airerage.Runtime.UI
                         }
                         return last;
                 }
+            }
+        }
+
+        /// <summary>
+        /// 右の大きな表示に、今出している人。ローカル対戦で番が次の人へ移っても、決めた人のモデルの決定の動きが終わるまでは決めた人のまま
+        /// （次の人が操作したら、すぐ次の人に替える）。
+        /// </summary>
+        public int ShowcaseSlot
+        {
+            get
+            {
+                bool lingers = Mode == SelectMode.Local && _lingerSlot >= 0 && Time.unscaledTime < _lingerUntil && _slots[_lingerSlot].Joined
+                    && _slots[_lingerSlot].Ready;
+                return lingers ? _lingerSlot : FocusSlot;
             }
         }
 
@@ -845,6 +869,26 @@ namespace Airerage.Runtime.UI
         private void OnDisable()
         {
             StopPreview();
+            HideStage();
+        }
+
+        private void HideStage()
+        {
+            if (_stage != null)
+            {
+                _stage.Hide();
+            }
+        }
+
+        /// <summary>大きな 3D モデルの舞台（テストと撮影用。なければ null）。</summary>
+        public SelectModelStage ModelStage => _stage;
+
+        // 決めてから次の画面へ進むまでの時間: 決定の動きのあるキャラクターは、見せ終わるまで（もう一度決定を押すと、すぐ進む）。
+        private float DecideHold(int slotIndex)
+        {
+            int character = _slots[slotIndex].Character;
+            float motion = _stage != null && character < Count ? _stage.DecideSeconds(_roster.Get(character)) : 0f;
+            return motion > 0f ? Mathf.Max(SingleHoldSeconds, motion + DecideTailSeconds) : SingleHoldSeconds;
         }
 
         /// <summary>技の説明を出すか引っ込める（slot の人のカーソルのキャラクター。同じ人がもう一度押したら引っ込める）。</summary>
@@ -868,6 +912,7 @@ namespace Airerage.Runtime.UI
             _detailsSlot = -1;
             _detailsOpen = 0f;
             _confirmAt = -1f;
+            _lingerSlot = -1;
             _allReadySince = -1f;
             _activeFromFrame = Time.frameCount + 1;
             if (UnityEngine.EventSystems.EventSystem.current != null)
@@ -918,6 +963,10 @@ namespace Airerage.Runtime.UI
                 Handle(gamepad, ReadGamepad(gamepad));
             }
             UpdateRolls();
+            if (_lingerSlot >= 0 && Time.unscaledTime >= _lingerUntil)
+            {
+                StopLinger();
+            }
             if (_confirmAt >= 0f && Time.unscaledTime >= _confirmAt)
             {
                 FireSingle();
@@ -929,7 +978,7 @@ namespace Airerage.Runtime.UI
                 {
                     _allReadySince = Time.unscaledTime;
                 }
-                else if (Time.unscaledTime - _allReadySince >= AllReadyHoldSeconds)
+                else if (Time.unscaledTime - _allReadySince >= AllReadyHoldSeconds && (_lingerSlot < 0 || Time.unscaledTime >= _lingerUntil))
                 {
                     _allReadySince = -1f;
                     LocalConfirmed?.Invoke(LocalPlayers(), _timed);
@@ -992,6 +1041,12 @@ namespace Airerage.Runtime.UI
             {
                 Refresh();
             }
+        }
+
+        private void StopLinger()
+        {
+            _lingerSlot = -1;
+            Refresh();
         }
 
         // トレーニング・シングルモード: 決定の演出を見せた後で（または、もう一度決定を押したら）次の画面へ。
@@ -1090,6 +1145,11 @@ namespace Airerage.Runtime.UI
             if (Mode == SelectMode.Local)
             {
                 HandleLocalSettings(slotIndex, intent);
+            }
+            if (myTurn || intent.Back)
+            {
+                // 次の人が動かしたら（または取り消したら）、決めた人の動きを見せるのをやめて、番の人の表示に替える。
+                _lingerSlot = -1;
             }
             if (intent.Back)
             {
@@ -1216,7 +1276,12 @@ namespace Airerage.Runtime.UI
             switch (Mode)
             {
                 case SelectMode.Single:
-                    _confirmAt = Time.unscaledTime + SingleHoldSeconds;
+                    _confirmAt = Time.unscaledTime + DecideHold(slotIndex);
+                    break;
+                case SelectMode.Local:
+                    float hold = DecideHold(slotIndex);
+                    _lingerSlot = hold > SingleHoldSeconds ? slotIndex : -1;
+                    _lingerUntil = Time.unscaledTime + hold;
                     break;
                 case SelectMode.Network:
                     NetworkReadyChanged?.Invoke(true);
@@ -1727,16 +1792,22 @@ namespace Airerage.Runtime.UI
         // 右の大きな表示（FocusSlot の人のカーソルのキャラクター。RANDOM のルーレットの途中は回っている顔）。
         private void RefreshShowcase()
         {
-            int focus = FocusSlot;
+            int focus = ShowcaseSlot;
             bool shown = focus >= 0 && _slots[focus].Joined;
             _showcase.gameObject.SetActive(shown);
             if (!shown)
             {
                 _showIndex = -1;
+                HideStage();
                 return;
             }
             int index = CursorIndex(focus);
             CharacterConfigAsset character = index < Count ? _roster.Get(index) : null;
+            if (_stage != null)
+            {
+                // 3D モデル（モデルのあるキャラクターだけ。ルーレットの途中は出さない）。
+                _stage.Show(_slots[focus].Rolling ? null : character, CharacterPalettes.Clamp(_slots[focus].Palette), _slots[focus].Ready);
+            }
             Color theme = character != null ? character.ThemeColor : Accent;
             _showDiamond.color = new Color(theme.r, theme.g, theme.b, 0.92f);
             if (character != null)

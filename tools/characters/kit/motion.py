@@ -360,6 +360,15 @@ class Body:
         return np.array([s.head['Hips'][1] - w[1], w[2], w[0], np.degrees(np.arctan2(p[0], -p[2])), *tail])
 
 
+# ピース: 人さし指と中指は伸ばして開き、薬指と小指はたたんで、親指で押さえる。
+V_SIGN = [(-2, 3, 2), (-2, 4, 2), (70, 88, 46), (72, 88, 46)]
+V_THUMB = (34, 34, 30)
+
+
+def _fingers(pose, *names):
+    return [r for r in pose if r[0].startswith(names)]
+
+
 def hands(rig):
     f = rig.fingers
     return {
@@ -371,6 +380,7 @@ def hands(rig):
         'grip': lambda sd: f(sd, [(56, 74, 44), (58, 76, 44), (60, 76, 44), (62, 76, 44)], (26, 34, 32)),
         'claw': lambda sd: f(sd, [(8, 34, 26)] * 4, (0, 12, 16), 8),                                                # 風をつかむ・壁に付く手
         'point': lambda sd: f(sd, [(0, 2, 2), (66, 84, 52), (68, 84, 52), (68, 82, 52)], (24, 36, 38)),
+        'v': lambda sd: _fingers(f(sd, V_SIGN, V_THUMB, 13), 'Index') + _fingers(f(sd, V_SIGN, V_THUMB, -30), 'Middle') + _fingers(f(sd, V_SIGN, V_THUMB, 3), 'Ring', 'Little', 'Thumb'),   # ピース
         'blade': lambda sd: f(sd, [(2, 4, 3), (3, 5, 4), (4, 6, 4), (5, 6, 4)], (10, 16, 10), -3),                  # 指をそろえて伸ばした手
     }
 

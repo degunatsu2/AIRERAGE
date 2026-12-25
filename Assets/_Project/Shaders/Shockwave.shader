@@ -79,20 +79,17 @@ Shader "Airerage/Shockwave"
                 offset.x /= aspect;
                 split.x /= aspect;
                 float2 base = uv - offset - float2(_ShockJitter.x / aspect, _ShockJitter.y);
-                half3 color;
+                half4 source = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, base);
+                half3 color = source.rgb;
                 if (dot(split, split) > 1e-9)
                 {
                     color.r = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, base - split).r;
-                    color.g = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, base).g;
                     color.b = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, base + split).b;
-                }
-                else
-                {
-                    color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, base).rgb;
                 }
                 // 明るい縁は少し白を足す（暗い背景の上でも見える）。
                 color = color * (1.0 + shade) + max(shade, 0.0) * 0.12;
-                return half4(color, 1.0);
+                // 不透明度はそのまま渡す（透明な背景に写すカメラの絵: キャラクター選択の 3D モデルと顔の絵）。
+                return half4(color, source.a);
             }
             ENDHLSL
         }

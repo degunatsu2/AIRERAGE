@@ -119,6 +119,119 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>
+        /// キャラクター選択の大きな 3D モデルの動き（docs/15 6.78）を 1/30 秒ごとに撮る: 決めたときの動き（Logs/Film/decide/）と、準備運動（Logs/Film/hover/。
+        /// 1/4 秒ごと）。モデルの絵だけを、灰色の背景に重ねて保存する。最後に、画面全体（Logs/Snapshots/Select_*.png）。
+        /// </summary>
+        [UnityTest]
+        [Timeout(900000)]
+        public IEnumerator CaptureSelectModel()
+        {
+            // クラウドの OpenGL のソフト描画では、重ね書き（MSAA）の絵の後にエディタの画面が Unity の内部の警告を出す。
+            LogAssert.ignoreFailingMessages = true;
+            string only = System.Environment.GetEnvironmentVariable("AIRERAGE_FILM_TAKES") ?? "hover,decide,screen";
+            OnGuiCapture.SetScreen(only.Contains("screen") ? 1920 : 960, only.Contains("screen") ? 1080 : 540);
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = Object.FindFirstObjectByType<GameFlow>();
+            while (flow.Current != GameFlow.FlowScreen.Menu || flow.IsLoading)
+            {
+                yield return null;
+            }
+            var menu = Object.FindFirstObjectByType<MenuScreens>();
+            menu.ContinueFromTitle();
+            menu.Transition.Complete();
+            menu.Training.Button.onClick.Invoke();
+            menu.Transition.Complete();
+            yield return null;
+            CharacterSelectScreen select = menu.CharacterSelect;
+            int runner = 0;
+            while (select.CharacterAt(runner).DisplayName != "STORM RUNNER")
+            {
+                runner++;
+            }
+            select.ShowSingle(runner);
+            SelectModelStage stage = select.ModelStage;
+            stage.Manual = true;
+            IEnumerator Film(string folder, int count, float step)
+            {
+                string path = $"Logs/Film/{folder}";
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, true);
+                }
+                Directory.CreateDirectory(path);
+                for (int i = 0; i < count; i++)
+                {
+                    for (float t = 0f; t < step - 1e-4f; t += 1f / 30f)
+                    {
+                        stage.Advance(1f / 30f);
+                    }
+                    yield return null;
+                    stage.RenderNow();
+                    SavePicture(stage.Texture, $"{path}/{i:0000}.png");
+                }
+            }
+            // 背景のステージを描く時間を省く。
+            Camera world = Object.FindFirstObjectByType<MenuCameraDrift>().GetComponent<Camera>();
+            world.enabled = false;
+            if (only.Contains("hover"))
+            {
+                yield return Film("hover", 120, 0.25f);
+            }
+            if (only.Contains("decide"))
+            {
+                stage.Show(select.CharacterAt(runner), 0, true);
+                yield return Film("decide", 80, 1f / 30f);
+            }
+            if (only.Contains("screen"))
+            {
+                stage.Show(select.CharacterAt(runner), 0, false);
+                foreach ((string name, float seconds) in new[] { ("Select_Jog", 1.5f), ("Select_Lunge", 15f) })
+                {
+                    for (float t = 0f; t < seconds; t += 1f / 30f)
+                    {
+                        stage.Advance(1f / 30f);
+                    }
+                    yield return null;
+                    stage.RenderNow();
+                    Capture(menu, name);
+                }
+                // 決定の操作をすると、描くのに時間がかかる間に次の画面へ進んでしまうので、モデルだけを決めた後の動きにする。
+                stage.Show(select.CharacterAt(runner), 0, true);
+                for (float t = 0f; t < 2.2f; t += 1f / 30f)
+                {
+                    stage.Advance(1f / 30f);
+                }
+                yield return null;
+                stage.RenderNow();
+                Capture(menu, "Select_Decided");
+            }
+        }
+
+        private static void SavePicture(RenderTexture texture, string path)
+        {
+            // 透明な絵を、灰色の背景に重ねて保存する。
+            var small = new RenderTexture(texture.width, texture.height, 0, RenderTextureFormat.ARGB32);
+            Graphics.Blit(texture, small);
+            RenderTexture.active = small;
+            var image = new Texture2D(small.width, small.height, TextureFormat.RGBA32, false);
+            image.ReadPixels(new Rect(0, 0, small.width, small.height), 0, 0);
+            Color32[] pixels = image.GetPixels32();
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                int left = 255 - pixels[i].a;
+                pixels[i] = new Color32((byte)Mathf.Min(255, pixels[i].r + 112 * left / 255), (byte)Mathf.Min(255, pixels[i].g + 122 * left / 255),
+                    (byte)Mathf.Min(255, pixels[i].b + 138 * left / 255), 255);
+            }
+            image.SetPixels32(pixels);
+            File.WriteAllBytes(path, image.EncodeToPNG());
+            RenderTexture.active = null;
+            Object.Destroy(image);
+            small.Release();
+            Object.Destroy(small);
+        }
+
+        /// <summary>
         /// 待機所の項目の「›››」と札の右の小さな説明（2026-11-09）: ホストとして待機所を開き、チーム対戦・アイテムのモードを変えながら
         /// 項目を選んで撮る（Logs/Snapshots/Waiting_*.png）。
         /// </summary>

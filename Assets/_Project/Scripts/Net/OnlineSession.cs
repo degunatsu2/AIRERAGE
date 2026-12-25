@@ -161,7 +161,7 @@ namespace Airerage.Net
         private float _allReadySince = -1f;
 
         /// <summary>キャラクター選択で全員が決めてから、ステージ選択へ進むまでの秒数（全員そろった帯を見せる。D-89 の C17）。</summary>
-        public const float AllReadyHoldSeconds = 1f;
+        public const float AllReadyHoldSeconds = 2f;
 
         // 観戦の人: 確定した入力で進めるワールド（試合を見ている間だけ）。
         private SpectatorSession _spectator;

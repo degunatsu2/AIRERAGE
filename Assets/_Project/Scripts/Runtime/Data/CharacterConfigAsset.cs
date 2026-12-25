@@ -82,6 +82,9 @@ namespace Airerage.Runtime.Data
         [SerializeField] private string _displayName = "STANDARD";
         [Tooltip("キャラクターのロゴ（キャラクターの選択、右上の札。docs/13 T5-8。なければ出さない）")]
         [SerializeField] private Texture2D _logo;
+
+        [Tooltip("キャラクター選択の名前の札に出す顔（3D モデルのあるキャラクターだけ。なければロゴを出す）")]
+        [SerializeField] private Texture2D _face;
         [Tooltip("特殊攻撃 1 の絵（なければ技の名前で表示する）")]
         [SerializeField] private Texture2D _special1Icon;
         [Tooltip("特殊攻撃 2 の絵（なければ技の名前で表示する）")]
@@ -117,6 +120,9 @@ namespace Airerage.Runtime.Data
 
         /// <summary>キャラクターのロゴ（なければ null）。</summary>
         public Texture2D Logo => _logo;
+
+        /// <summary>キャラクター選択の名前の札に出す顔の絵（3D モデルのあるキャラクターだけ。なければ null）。</summary>
+        public Texture2D Face => _face;
 
         /// <summary>技の絵（特殊攻撃と必殺技。なければ null）。</summary>
         public Texture2D IconOf(AttackSlot slot)
@@ -185,6 +191,12 @@ namespace Airerage.Runtime.Data
         public void SetLogo(Texture2D logo)
         {
             _logo = logo;
+        }
+
+        /// <summary>シーンのビルダー用: 顔の絵を設定する。</summary>
+        public void SetFace(Texture2D face)
+        {
+            _face = face;
         }
 
         private void OnValidate()
