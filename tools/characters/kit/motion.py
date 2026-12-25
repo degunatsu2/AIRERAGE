@@ -3,7 +3,8 @@
 動きの中身は、キャラクターのフォルダの motions.py に書く。ここには、書き方（Clip・K・leg・foot・arm・reach）と、姿勢の計算・確認・書き出しがある。
 
     bash tools/characters/kit/model.sh storm_runner motion strip 出力 [動き…]     横から見たコマを並べる（--turn 角度 で見る向きを変える）
-    bash tools/characters/kit/model.sh storm_runner motion check [動き…]          関節・接地・なめらかさ・体のめり込みを数で調べる
+    bash tools/characters/kit/model.sh storm_runner motion check [動き…]          関節・接地・なめらかさ・床と壁へのめり込みを数で調べる
+    bash tools/characters/kit/model.sh storm_runner motion palm wall [コマ]       手のひらを壁に付ける腕 reach(…) の値を探す（20 秒ほど）
     bash tools/characters/kit/model.sh storm_runner motion export                 Unity が読むファイル（<名前>Motion.bytes）を書く
     bash tools/characters/kit/model.sh storm_runner motion blend                  .blend にアクションとして入れ直す（actions.py）
 
@@ -106,11 +107,11 @@ class Clip:
     turn: 体の正面を、カメラの側へ向けておく角度。marks: 名前 → コマ（判定の始まり hit0・終わり end0 など。試合の技のデータに合わせて伸び縮みさせる）。
     speed: くり返す歩きと走りで、1 周で進む長さ（m。身長 1.60 m の枠）。param: コマを時間でなく値で選ぶとき、(0 コマ目の値, 最後のコマの値)。
     face: [(コマ, 表情の名前)…]。lag: 腕・頭・手首を、胴より何コマ遅らせるか。curve: 'pchip'（行きすぎない）か 'cubic'（なめらかに通り抜ける。くり返す動き）。
-    ground: 足が地面にある動き（床へのめり込みを調べる）。
+    ground: 足が地面にある動き（床へのめり込みを調べる）。wall: 背中の側の壁に触れる動き。体の中心から壁の面までの長さ（m。手足が壁に付いているかを調べる）。
     """
 
-    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, note=''):
-        s.name, s.n, s.loop, s.turn, s.marks, s.speed, s.param, s.face, s.ground, s.note = name, n, loop, turn, dict(marks or {}), speed, param, list(face or []), ground, note
+    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note=''):
+        s.name, s.n, s.loop, s.turn, s.marks, s.speed, s.param, s.face, s.ground, s.wall, s.note = name, n, loop, turn, dict(marks or {}), speed, param, list(face or []), ground, wall, note
         s.lag = dict(arm=0.0, head=0.0, hand=0.0)
         s.lag.update(lag or {})
         s.curve = curve or ('cubic' if loop else 'pchip')
@@ -645,9 +646,75 @@ def check(body, clips, cloud=None):
                 low = min(low, (float(z.min()), t, int(z.argmin())))
             if low[0] < -.012:
                 note.append(f'{cloud.bones[int(np.argmax(cloud.W[low[2]]))]} が床へ {-low[0] * 1000:.0f} mm めり込む（コマ {low[1]}）')
+        if cloud is not None and c.wall:
+            owner = np.argmax(cloud.W, 1)
+            for t in range(0, n, max(1, n // 8)):
+                x = cloud.place(p.matrices(t))[0] @ _outward(c.turn) + c.wall                  # 壁の面から離れた長さ（負 = 入っている）
+                i = int(np.argmin(x))
+                if x[i] < -.015:
+                    note.append(f'{cloud.bones[owner[i]]} が壁へ {-x[i] * 1000:.0f} mm めり込む（コマ {t}）')
+                    break
+                far = [q for q, m in _limbs(cloud, owner).items() if q in ('Hand.R', 'Foot.R') and x[m].min() > .03]
+                if far:
+                    note.append(f'{"・".join(far)} が壁から離れている（コマ {t}）')
+                    break
         bad += len(note)
         print(f'{c.name:14s} {n:4d} コマ  いちばん速い関節 {a:4.0f} 度/コマ（{q} {t}）' + ('' if not note else '\n    ⚠ ' + '\n    ⚠ '.join(note)))
     return bad
+
+
+def _outward(turn):
+    """試合の画面の、体の前の向き（壁から離れる向き）。turn は、体をカメラの側へ向けた角度。"""
+    a = np.radians(turn)
+    return np.array([np.sin(a), -np.cos(a), 0])
+
+
+def _limbs(cloud, owner):
+    """手（指まで）と足（つま先まで）の点。"""
+    end = dict(Hand=('Hand', 'Proximal', 'Intermediate', 'Distal'), Foot=('Foot', 'Toes'))
+    return {f'{k}.{sd}': np.isin(owner, [i for i, b in enumerate(cloud.bones) if b.endswith('.' + sd) and any(q in b for q in v)]) for k, v in end.items() for sd in 'LR'}
+
+
+def palm(body, clip, cloud, frame=0, sd='R'):
+    """手のひらを壁（clip.wall）に付ける腕を探して、reach(…) の値を書く。手のひらは壁を向き、指は上を向き、手のいちばん奥の点が壁の面に乗る。
+
+    手首の位置だけを決めると、手のひらが横や下を向いたまま、指が壁の中へ入る。位置と向きは一緒に解く。
+    """
+    from scipy.optimize import minimize
+    pose = {}
+    for f, parts in clip.keys:
+        if f <= frame:
+            pose.update(parts)
+    out = _outward(clip.turn)
+    hand = np.where(_limbs(cloud, np.argmax(cloud.W, 1))['Hand.' + sd])[0]
+    h, i, m, l, tip = (body.head[b + '.' + sd] for b in ('Hand', 'IndexProximal', 'MiddleProximal', 'LittleProximal', 'MiddleDistal'))
+    along = unit(m - h)
+    face = unit(np.cross(i - h, l - h))
+    face = face * np.sign(((tip - h) - along * np.linalg.norm(tip - h)) @ face)      # 休んだ手は、手のひらの側へ少し曲がっている
+    low, high = np.array([[-.55, .7, .05, -120, -85, -75, -25], [.1, 1.5, .5, 120, 85, 75, 25]])
+    first = np.array([.12 - clip.wall, 1.16, .22])                               # 肩の高さ・体の少し外。ここからあまり離れない答えを選ぶ
+
+    def cost(v, tell=False):
+        w = np.clip(v, low, high)
+        p = Player(body, Clip('palm', 2, [K(0, **{**pose, sd + 'A': reach(*w)})], turn=clip.turn))
+        M = p.matrices(0)
+        R = M['Hand.' + sd][:3, :3]
+        near = float((cloud.place(M)[0][hand] @ out).min()) + clip.wall
+        over = max((o for _, _, o in p.over), default=0)
+        if tell:
+            return near, R @ face @ out, (R @ along)[2], over
+        return (1 + R @ face @ out) + (1 - (R @ along)[2]) * .5 + (near / .02) ** 2 * .3 + over * 50 + ((v - w) ** 2).sum() * .01 + (w[4] / 90) ** 2 * .04 + (w[6] / 25) ** 2 * .02 + ((w[:3] - first) ** 2).sum() * 4
+
+    step = np.array([.05, .05, .05, 25, 30, 25, 8])
+    best = None
+    for twist in (30, 60):
+        v = np.array([*first, 30, twist, 0, 0])
+        r = minimize(cost, v, method='Nelder-Mead', options=dict(maxiter=260, xatol=1e-3, fatol=1e-5, initial_simplex=np.vstack([v, v + np.diag(step)])))
+        best = r if best is None or r.fun < best.fun else best
+    v = np.clip(best.x, low, high)
+    near, turned, up, over = cost(v, True)
+    print('%sA=reach(%.3f, %.3f, %.3f, %.0f, twist=%.0f, wrist=%.0f, dev=%.0f)' % (sd, *v))
+    print(f'手のひらと壁の向きのずれ {np.degrees(np.arccos(np.clip(-turned, -1, 1))):.0f} 度・指と真上のずれ {np.degrees(np.arccos(np.clip(up, -1, 1))):.0f} 度・壁までのすき間 {near * 1000:.0f} mm・届かない長さ {over * 1000:.0f} mm')
 
 
 # ---------------------------------------------------------------- 書き出し
@@ -742,7 +809,7 @@ def load(kit):
 
 def main(kit, a):
     p = argparse.ArgumentParser(prog='motion')
-    p.add_argument('what', choices=('strip', 'check', 'export', 'blend'))
+    p.add_argument('what', choices=('strip', 'check', 'palm', 'export', 'blend'))
     p.add_argument('names', nargs='*')
     p.add_argument('--turn', type=float)
     p.add_argument('--every', type=int)
@@ -753,6 +820,9 @@ def main(kit, a):
         import kit as K
         return K.actions(kit)
     body, motions = load(kit)
+    if a.what == 'palm':
+        import film
+        return palm(body, next(c for c in motions.CLIPS if c.name == a.names[0]), film.Cloud.load(kit), int(a.names[1]) if len(a.names) > 1 else 0)
     out = a.names.pop(0) if a.what == 'strip' else None
     clips = [c for c in motions.CLIPS if not a.names or any(c.name == n or (n.endswith('*') and c.name.startswith(n[:-1])) for n in a.names)]
     if not clips:

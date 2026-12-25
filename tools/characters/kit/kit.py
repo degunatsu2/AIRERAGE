@@ -17,7 +17,8 @@ bash tools/characters/kit/model.sh キャラクターのフォルダ 命令 [引
   export                     .blend・FBX・VRM を書き出し、絵を Unity のフォルダへ写す（約 2 分）
   viewer 出力                VRM ビューワーで、V サイン・手を振る・あいさつの動きをさせて撮る
   motion strip 出力 [動き…]  動き（motions.py）を、試合と同じ横から見たコマに並べる。 --turn 角度  --every コマ  --wide
-  motion check [動き…]       動きを数で調べる（届かない足・曲げすぎ・飛び・めり込み）
+  motion check [動き…]       動きを数で調べる（届かない足・曲げすぎ・飛び・床と壁へのめり込み）
+  motion palm 動き [コマ]    手のひらを壁に付ける腕の値を探す
   motion export              Unity が読む動きのファイルを書く
   check 出力                 仕上げの確認（measure・poke と、上の絵の一式）。約 5 分半
 

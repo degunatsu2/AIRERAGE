@@ -143,9 +143,13 @@ Shader "Airerage/CharacterToon"
                 half3 shade = SAMPLE_TEXTURE2D(_ShadeMap, sampler_BaseMap, input.uv).rgb;
                 if (_Palette.x > 0.5)
                 {
-                    // 影の色は、元の絵の「明るい面に対する影の割合」を保つ。
+                    // 影の色は、元の絵の「明るい面に対する影の割合」を保つ。割合は成分ごとに見るが、元の色にほとんど含まれない成分
+                    // （青緑の上着の赤など）は割合が決まらないので、いちばん明るい成分の割合を使う。
                     half3 painted = Repaint(base);
-                    shade = painted * clamp(shade / max(base, 0.01), 0.3, 1.0);
+                    half most = max(max(base.r, base.g), max(base.b, 0.01));
+                    half whole = max(shade.r, max(shade.g, shade.b)) / most;
+                    half3 ratio = lerp(whole.xxx, shade / max(base, 0.01), smoothstep(0.02, 0.2, base / most));
+                    shade = painted * clamp(ratio, 0.3, 1.0);
                     base = painted;
                 }
                 float3 n = normalize(input.normalWS) * IS_FRONT_VFACE(face, 1.0, -1.0);

@@ -20,7 +20,7 @@
 
 ### 1.2 STORM RUNNER（キャラ B）
 
-見た目と設定の資料は [`briefs/2026-12-23_storm_runner_blender_v1.0.md`](briefs/2026-12-23_storm_runner_blender_v1.0.md)、3D モデルは [26](26_storm_runner_model.md)。
+見た目と設定の資料は [`briefs/2026-12-23_storm_runner_blender_v1.0.md`](briefs/2026-12-23_storm_runner_blender_v1.0.md)、3D モデルと試合での動きは [26](26_storm_runner_model.md)（動きは 8 章。2026-12-25 に試合に出した）。
 
 | 枠 | 名前 | 内容 |
 |---|---|---|

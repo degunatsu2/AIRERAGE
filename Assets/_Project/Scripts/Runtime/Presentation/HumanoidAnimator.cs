@@ -173,7 +173,7 @@ namespace Airerage.Runtime.Presentation
         /// <summary>画面の中でずらす量（m。攻撃を受けた瞬間の震えと、ための震え）。</summary>
         public Vector2 Shake { get; private set; }
 
-        /// <summary>ワイヤーを手前の手で持っているか。</summary>
+        /// <summary>ワイヤーを手で持っているか（どちらの手かは、ワイヤーの向きで変わる）。</summary>
         public bool HoldsWire { get; private set; }
 
         /// <summary>ワイヤーが伸びていく向き（世界。長さ 1。ワイヤーを持っていなければ 0）。</summary>

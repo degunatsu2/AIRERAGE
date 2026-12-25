@@ -11,6 +11,7 @@ using Airerage.Core.Input;
 using Airerage.Core.Items;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Data;
+using Airerage.Runtime.DebugTools;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
@@ -29,7 +30,8 @@ namespace Airerage.PlayMode.Tests
     /// 人型の 3D モデルの動きを、本物のシミュレーションを台本の入力で動かして 1 ティックずつ撮る（docs/27 12 章。見た目の確認用で、名前で
     /// 選んだときだけ動く）。1 フレームを 1/60 秒に決めて進めるので、描くのが遅い PC で撮っても動きの速さは変わらない。
     /// 環境変数: AIRERAGE_FILM_TAKES = 撮る場面（カンマ区切り。なければ全部）、AIRERAGE_FILM_SIZE = 幅x高さ（なければ 640x480）、
-    /// AIRERAGE_FILM_ZOOM = 寄り具合（なければ 1）、AIRERAGE_FILM_EVERY = 何ティックごとに撮るか（なければ 1）、AIRERAGE_FILM_FULL = 1 なら試合と同じ画質（影・画面の効果）で描く。
+    /// AIRERAGE_FILM_ZOOM = 寄り具合（なければ 1）、AIRERAGE_FILM_EVERY = 何ティックごとに撮るか（なければ 1）、AIRERAGE_FILM_FULL = 1 なら試合と同じ画質（影・画面の効果）で描く、
+    /// AIRERAGE_FILM_CLEAN = 1 なら検証用の枠と線を写さない。
     /// 絵は Logs/Film/場面/0000.png（番号はティック）。xvfb-run と -force-glcore で動かす。
     /// </summary>
     [Explicit("動きを撮るときだけ")]
@@ -74,6 +76,9 @@ namespace Airerage.PlayMode.Tests
         private sealed class Take
         {
             public string Name;
+
+            /// <summary>撮る場所のステージのシーン（なければ練習場）。</summary>
+            public string Stage;
             public NVector3 Start = Floor;
 
             /// <summary>画面の高さ（m）。</summary>
@@ -107,7 +112,7 @@ namespace Airerage.PlayMode.Tests
             new Take { Name = "side", Start = new NVector3(-4f, 6f, 0f), Beats = new[] { new Beat(4, 1f), new Beat(36, 1f, InputButtons.Attack), new Beat(30) } },
             new Take { Name = "up", Start = new NVector3(0f, 6f, 0f), Beats = new[] { new Beat(4), new Beat(36, 0f, InputButtons.Attack, 1f), new Beat(30) } },
             new Take { Name = "down", Start = new NVector3(-4f, 9f, 0f), Height = 5f, Beats = new[] { new Beat(4), new Beat(4, 0f, InputButtons.Attack, -1f), new Beat(70) } },
-            new Take { Name = "downhold", Start = new NVector3(-4f, 9f, 0f), Height = 5f, Beats = new[] { new Beat(4), new Beat(50, 0f, InputButtons.Attack, -1f), new Beat(50) } },
+            new Take { Name = "downhold", Start = new NVector3(-4f, 11f, 0f), Height = 5f, Beats = new[] { new Beat(4), new Beat(28, 0f, InputButtons.Attack, -1f), new Beat(60) } },
             new Take
             {
                 Name = "gust", Start = new NVector3(0f, 0.9f, 0f),
@@ -136,7 +141,7 @@ namespace Airerage.PlayMode.Tests
                 Beats = new[]
                 {
                     new Beat(10), new Beat(70, before: runner => Hurt(runner, new NVector3(-12f, 9f, 0f), 10, 40)),
-                    new Beat(80, before: runner => Hurt(runner, new NVector3(12f, 8f, 0f), 10, 40)),
+                    new Beat(80, before: runner => Hurt(runner, new NVector3(6f, 8f, 0f), 10, 40)),
                 },
             },
             new Take
@@ -155,6 +160,21 @@ namespace Airerage.PlayMode.Tests
                 },
             },
             new Take { Name = "idle", Start = new NVector3(0f, 0.9f, 0f), Beats = new[] { new Beat(130) } },
+            new Take
+            {
+                Name = "wall", Start = new NVector3(6.5f, 0.9f, 0f), Height = 5f,
+                Beats = new[] { new Beat(6, 1f), new Beat(20, 1f, InputButtons.Jump), new Beat(70, 1f), new Beat(6, 0f, InputButtons.Jump), new Beat(40, -1f) },
+            },
+            new Take
+            {
+                Name = "ladder", Stage = "Stage_Alley", Start = new NVector3(-37.4f, 0.9f, 0f),
+                Beats = new[] { new Beat(10), new Beat(34, 0f, InputButtons.None, 1f), new Beat(16), new Beat(20, 0f, InputButtons.None, -1f), new Beat(6, 1f, InputButtons.Jump), new Beat(30, 1f) },
+            },
+            new Take
+            {
+                Name = "swim", Stage = "Stage_SnowSea", Start = new NVector3(6f, -6.5f, 0f),
+                Beats = new[] { new Beat(50), new Beat(50, 1f), new Beat(30, -1f), new Beat(6, -1f, InputButtons.Jump), new Beat(30, -1f) },
+            },
         };
 
         private delegate void Edit(ref CharacterState state);
@@ -254,6 +274,17 @@ namespace Airerage.PlayMode.Tests
             return text == null ? fallback : int.Parse(text, CultureInfo.InvariantCulture);
         }
 
+        // AIRERAGE_FILM_CLEAN = 1 のとき: 検証用の枠と線（コースの枠・軌跡・判定の箱）と照準を、撮るカメラにだけ写らない層へ移す。
+        private const int HiddenLayer = 31;
+
+        private static void Hide(IEnumerable<Component> found)
+        {
+            foreach (Transform part in found.SelectMany(component => component.GetComponentsInChildren<Transform>(true)))
+            {
+                part.gameObject.layer = HiddenLayer;
+            }
+        }
+
         /// <summary>場面の絵を置くフォルダを空にして返す。</summary>
         private static string Clear(string take)
         {
@@ -288,9 +319,16 @@ namespace Airerage.PlayMode.Tests
                 {
                     string folder = Clear(take.Name);
                     // 前の場面で置いた物やクールタイムが残らないように、場面ごとにシーンを読み直す。
-                    SceneManager.LoadScene("Sandbox_Wire");
-                    yield return null;
-                    yield return null;
+                    if (take.Stage == null)
+                    {
+                        SceneManager.LoadScene("Sandbox_Wire");
+                        yield return null;
+                        yield return null;
+                    }
+                    else
+                    {
+                        yield return Enter(take.Stage, GameFlow.FlowScreen.Training, (flow, stage) => flow.StartTraining(stage));
+                    }
                     var runner = Object.FindFirstObjectByType<SimulationRunner>();
                     for (int i = 0; i < runner.Roster.Count && runner.PlayerCharacter.name != Character; i++)
                     {
@@ -307,6 +345,17 @@ namespace Airerage.PlayMode.Tests
                     Camera camera = new GameObject("FilmCamera").AddComponent<Camera>();
                     camera.enabled = false;
                     camera.fieldOfView = 16f;
+                    if (Setting("CLEAN", "0") == "1")
+                    {
+                        camera.cullingMask = ~(1 << HiddenLayer);
+                        Hide(Object.FindObjectsByType<CourseZone>(FindObjectsSortMode.None));
+                        Hide(Object.FindObjectsByType<TrailView>(FindObjectsSortMode.None));
+                        Hide(Object.FindObjectsByType<LineRenderer>(FindObjectsSortMode.None).Where(line => line.name.EndsWith("Hitbox", StringComparison.Ordinal)));
+                        if (take.Name != "wire")
+                        {
+                            Hide(Object.FindObjectsByType<AimIndicatorView>(FindObjectsSortMode.None));
+                        }
+                    }
                     CharacterState start = CharacterState.Spawn(take.Start, 1);
                     start.Grounded = take.Start.Y < 1f;
                     runner.SetPlayerState(start);
@@ -400,6 +449,21 @@ namespace Airerage.PlayMode.Tests
         /// <summary>CPU だけの試合を始める。characters は、撮るキャラクターの番号から、出る人の番号を決める。</summary>
         private static IEnumerator Begin(string scene, Func<int, IEnumerable<int>> characters, CpuLevel level)
         {
+            yield return Enter(scene, GameFlow.FlowScreen.Local, (flow, stage) =>
+            {
+                CharacterRoster roster = Resources.FindObjectsOfTypeAll<CharacterRoster>()[0];
+                int first = Enumerable.Range(0, roster.Count).First(i => roster.Get(i).name == Character);
+                flow.StartLocal(stage, characters(first).Select(i => LocalPlayerSetup.Cpu(i, level)).ToList(), timed: true, single: true);
+            });
+            while (Object.FindFirstObjectByType<LocalMatchRunner>()?.World == null)
+            {
+                yield return null;
+            }
+        }
+
+        /// <summary>ゲームを起動して、ステージ scene を start で始め、画面 screen になるまで待つ。</summary>
+        private static IEnumerator Enter(string scene, GameFlow.FlowScreen screen, Action<GameFlow, StageDefinition> start)
+        {
             SceneManager.LoadScene("App");
             yield return null;
             var flow = Object.FindFirstObjectByType<GameFlow>();
@@ -407,15 +471,10 @@ namespace Airerage.PlayMode.Tests
             {
                 yield return null;
             }
-            CharacterRoster roster = Resources.FindObjectsOfTypeAll<CharacterRoster>()[0];
-            int first = Enumerable.Range(0, roster.Count).First(i => roster.Get(i).name == Character);
-            flow.StartLocal(flow.Stages.Stages.First(stage => stage.SceneName == scene), characters(first).Select(i => LocalPlayerSetup.Cpu(i, level)).ToList(),
-                timed: true, single: true);
-            LocalMatchRunner runner = null;
-            while (flow.Current != GameFlow.FlowScreen.Local || flow.IsLoading || runner == null || runner.World == null)
+            start(flow, flow.Stages.Stages.First(stage => stage.SceneName == scene));
+            while (flow.Current != screen || flow.IsLoading || SceneManager.GetActiveScene().name != scene)
             {
                 yield return null;
-                runner = Object.FindFirstObjectByType<LocalMatchRunner>();
             }
         }
 
