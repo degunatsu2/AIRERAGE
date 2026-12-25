@@ -19,7 +19,9 @@
 | `build.py` | 組み立てて撮る（試すときに使う） |
 | `export.py` | FBX・`.blend`・VRM を書き出す |
 | `vrm.py` | VRM の設定（MToon の材質・表情の割り当て・視線・揺れ・すその連動・使い方の決まり）と、書き出した VRM の検査 |
-| `motions.py` | 動き 36 個（キーポーズを言葉と数字で書く。`docs/26` 8 章、書き方は `docs/27` 12.3） |
+| `anklet.py` | 左足首の帯（ストックホルダーを付ける。網・絵・取り付けの目印 `SOCKET_StockHolder`）。`blender -b -P anklet.py -- 出力 [確認の絵の出力]` |
+| `zones.py` | 色違いの塗り分けの絵 `T_SR_*_Zones.png`（絵を変えたら作り直す。`docs/26` 8.6） |
+| `motions.py` | 動き 38 個（キーポーズを言葉と数字で書く。`docs/26` 8 章、書き方は `docs/27` 12.3） |
 | `kit.json` | 共通の道具 `../kit` に渡す設定（体格・撮る点・確認の姿勢・突き抜けを調べる布） |
 | `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
 | `ear_cc0.npz` | 耳の元の網（Blender Studio「Human Base Meshes」、CC0） |
@@ -44,6 +46,7 @@ cd tools/characters/storm_runner; A=../../../Art/StormRunner; U=../../../Assets/
 python3 paint_clothes.py textures; python3 paint_face.py textures; python3 paint_hair.py textures       # 合わせて数分
 blender -b -noaudio --python-exit-code 1 -P export.py -- textures $A/StormRunner.blend $U/StormRunner.fbx $A/reference $A/StormRunner.vrm
 cp textures/T_SR_*.png $U/Textures/
+python3 zones.py                                                                                        # 色違いの塗り分け
 ```
 
 Unity では、メニューの「Airerage > STORM RUNNER のモデルのプレハブを作り直す」（`StormRunnerModelBuilder`）が、見た目のプレハブと試合用のプレハブ（`StormRunnerMatch.prefab`。動き・髪の揺れ・色違い）を作り、`UiSnapshot.CaptureStormRunner` が昼と夜の

@@ -8,7 +8,8 @@
 // 試合では、HumanoidModelView が MaterialPropertyBlock で次の値を渡す（ふだんは 0 で、何もしない）。
 // - _Flash・_FlashColor: 攻撃を受けた瞬間などに、全体を光らせる（Airerage/CharacterLit と同じ）。
 // - _OwnerColor・_OwnerPixels: だれのキャラクターかを示す色の縁。体のいちばん外側にだけ出る。太さは、画面の高さが 1080 のときのピクセル。
-// - _Palette ほか: 色違い（CharacterPalettes）。C# の CharacterPalettes.Apply と同じ規則で、絵の色を替える。
+// - _ZoneTo0〜3・_ShadeTo0〜3: 色違い（CharacterLooks）。_ZoneMap の R・G・B・A が、画素ごとの役（上着の主な色・差し色・髪など）の重み。元の色 _ZoneFrom・
+//   _ShadeFrom（材質が持つ）との差を保ったまま、新しい色へ移す。色は OKLab（見た目の明るさと色み）で持ち、w が 0 の役は塗り替えない。
 Shader "Airerage/CharacterToon"
 {
     Properties
@@ -27,9 +28,26 @@ Shader "Airerage/CharacterToon"
         [HideInInspector] _FlashColor ("Flash color", Color) = (1, 1, 1, 1)
         [HideInInspector] _OwnerColor ("Owner color (alpha 0 = none)", Color) = (0, 0, 0, 0)
         [HideInInspector] _OwnerPixels ("Owner line (pixels at 1080p)", Float) = 0
-        [HideInInspector] _Palette ("Palette: on, fixed hue, neutral hue, neutral saturation", Vector) = (0, 0, 0, 0)
-        [HideInInspector] _PaletteColor ("Palette: saturation x, +, value x, +", Vector) = (1, 0, 1, 0)
-        [HideInInspector] _PaletteNeutral ("Palette: hue, neutral value x, +", Vector) = (0, 1, 0, 0)
+        [NoScaleOffset] _ZoneMap ("Recolor zones", 2D) = "red" {}
+        [HideInInspector] _ZoneRoles ("Color roles of the zones (-1 = none)", Vector) = (-1, -1, -1, -1)
+        [HideInInspector] _ZoneTurn ("How much hue difference to keep", Vector) = (1, 1, 1, 1)
+        [HideInInspector] _Recolor ("Recolor (0 or 1)", Float) = 0
+        [HideInInspector] _ZoneFrom0 ("Original color 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ZoneFrom1 ("Original color 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ZoneFrom2 ("Original color 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ZoneFrom3 ("Original color 3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeFrom0 ("Original shade 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeFrom1 ("Original shade 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeFrom2 ("Original shade 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeFrom3 ("Original shade 3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ZoneTo0 ("New color 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ZoneTo1 ("New color 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ZoneTo2 ("New color 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ZoneTo3 ("New color 3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeTo0 ("New shade 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeTo1 ("New shade 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeTo2 ("New shade 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ShadeTo3 ("New shade 3", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -44,9 +62,12 @@ Shader "Airerage/CharacterToon"
             half4 _OutlineColor;
             half4 _FlashColor;
             half4 _OwnerColor;
-            float4 _Palette;
-            float4 _PaletteColor;
-            float4 _PaletteNeutral;
+            float4 _ZoneRoles;
+            float4 _ZoneTurn;
+            float4 _ZoneFrom0, _ZoneFrom1, _ZoneFrom2, _ZoneFrom3;
+            float4 _ShadeFrom0, _ShadeFrom1, _ShadeFrom2, _ShadeFrom3;
+            float4 _ZoneTo0, _ZoneTo1, _ZoneTo2, _ZoneTo3;
+            float4 _ShadeTo0, _ShadeTo1, _ShadeTo2, _ShadeTo3;
             float _OutlineWidth;
             float _OutlinePixels;
             half _Edge;
@@ -56,6 +77,7 @@ Shader "Airerage/CharacterToon"
             half _Cull;
             half _Flash;
             float _OwnerPixels;
+            half _Recolor;
         CBUFFER_END
 
         // その距離での、画面の 1 ピクセルの大きさ（m）。rows は画面の高さのピクセル数。
@@ -95,6 +117,7 @@ Shader "Airerage/CharacterToon"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_ShadeMap);
+            TEXTURE2D(_ZoneMap);
 
             struct Attributes
             {
@@ -114,14 +137,49 @@ Shader "Airerage/CharacterToon"
                 float fogFactor : TEXCOORD4;
             };
 
-            // 色違い: 絵の色 1 つを替える。白・黒・灰色と、色のある所とでは規則が違う（境目は少しぼかす）。
-            half3 Repaint(half3 color)
+            float3 ToLab(float3 c)
             {
-                float3 hsv = RgbToHsv(LinearToSRGB(color));
-                float3 neutral = float3(_Palette.w > 0.0 ? _Palette.z : hsv.x, max(hsv.y, _Palette.w), saturate(hsv.z * _PaletteNeutral.y + _PaletteNeutral.z));
-                float3 tinted = float3(_Palette.y > 0.5 ? _PaletteNeutral.x : frac(hsv.x + _PaletteNeutral.x),
-                    saturate(hsv.y * _PaletteColor.x + _PaletteColor.y), saturate(hsv.z * _PaletteColor.z + _PaletteColor.w));
-                return SRGBToLinear(lerp(HsvToRgb(neutral), HsvToRgb(tinted), smoothstep(0.12, 0.24, hsv.y)));
+                float3 lms = pow(max(float3(dot(c, float3(0.4122214708, 0.5363325363, 0.0514459929)), dot(c, float3(0.2119034982, 0.6806995451, 0.1073969566)),
+                    dot(c, float3(0.0883024619, 0.2817188376, 0.6299787005))), 0.0), 1.0 / 3.0);
+                return float3(dot(lms, float3(0.2104542553, 0.7936177850, -0.0040720468)), dot(lms, float3(1.9779984951, -2.4285922050, 0.4505937099)),
+                    dot(lms, float3(0.0259040371, 0.7827717662, -0.8086757660)));
+            }
+
+            float3 FromLab(float3 lab)
+            {
+                float3 lms = float3(dot(lab, float3(1, 0.3963377774, 0.2158037573)), dot(lab, float3(1, -0.1055613458, -0.0638541728)), dot(lab, float3(1, -0.0894841775, -1.2914855480)));
+                lms = lms * lms * lms;
+                return saturate(float3(dot(lms, float3(4.0767416621, -3.3077115913, 0.2309699292)), dot(lms, float3(-1.2684380046, 2.6097574011, -0.3413193965)),
+                    dot(lms, float3(-0.0041960863, -0.7034186147, 1.7076147010))));
+            }
+
+            // 色違い: 絵の色 p の、元の色 from（w = 色みを回すか。0 なら足す）との差を保って、新しい色 to（w = 暗い所の出し方。0 なら替えない）へ移す。
+            // turn は、色みの回りの差の残し方（1 = そのまま。目は、差を弱めたり反対へ回したりして、黄色い目の上が緑にならないようにする）。
+            float3 Shift(float3 p, float4 from, float4 to, float turn)
+            {
+                float ratio = max(p.x, 0.0) / max(from.x, 0.02);
+                float light = ratio < 1.0 ? to.x * pow(ratio, to.w) : to.x + (p.x - from.x) * (1.0 - to.x) / max(1.0 - from.x, 0.15);
+                float2 d = p.yz - from.yz;
+                // 色みのある色どうし: 元の色から見た「回りと濃さの比」を、新しい色に掛ける。
+                float2 z = float2(dot(p.yz, from.yz), from.y * p.z - from.z * p.y) / max(dot(from.yz, from.yz), 1e-5);
+                float size = max(length(z), 1e-3);
+                z.y *= turn;
+                z *= min(size, 1.5) / max(length(z), 1e-3);
+                float2 turned = float2(to.y * z.x - to.z * z.y, to.y * z.y + to.z * z.x);
+                float2 added = to.yz * min(light / max(to.x, 0.02), 1.15) + d * 0.6;
+                return float3(light, lerp(added, turned, from.w));
+            }
+
+            half3 Repaint(half3 color, half4 zones, float4 from[4], float4 to[4])
+            {
+                float3 p = ToLab(color);
+                float3 result = p;
+                [unroll]
+                for (int i = 0; i < 4; i++)
+                {
+                    result += to[i].w > 0.0 ? zones[i] * (Shift(p, from[i], to[i], _ZoneTurn[i]) - p) : 0.0;
+                }
+                return FromLab(result);
             }
 
             Varyings Vert(Attributes input)
@@ -141,16 +199,15 @@ Shader "Airerage/CharacterToon"
             {
                 half3 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
                 half3 shade = SAMPLE_TEXTURE2D(_ShadeMap, sampler_BaseMap, input.uv).rgb;
-                if (_Palette.x > 0.5)
+                if (_Recolor > 0.5)
                 {
-                    // 影の色は、元の絵の「明るい面に対する影の割合」を保つ。割合は成分ごとに見るが、元の色にほとんど含まれない成分
-                    // （青緑の上着の赤など）は割合が決まらないので、いちばん明るい成分の割合を使う。
-                    half3 painted = Repaint(base);
-                    half most = max(max(base.r, base.g), max(base.b, 0.01));
-                    half whole = max(shade.r, max(shade.g, shade.b)) / most;
-                    half3 ratio = lerp(whole.xxx, shade / max(base, 0.01), smoothstep(0.02, 0.2, base / most));
-                    shade = painted * clamp(ratio, 0.3, 1.0);
-                    base = painted;
+                    half4 zones = SAMPLE_TEXTURE2D(_ZoneMap, sampler_BaseMap, input.uv);
+                    float4 from[4] = { _ZoneFrom0, _ZoneFrom1, _ZoneFrom2, _ZoneFrom3 };
+                    float4 to[4] = { _ZoneTo0, _ZoneTo1, _ZoneTo2, _ZoneTo3 };
+                    float4 shadeFrom[4] = { _ShadeFrom0, _ShadeFrom1, _ShadeFrom2, _ShadeFrom3 };
+                    float4 shadeTo[4] = { _ShadeTo0, _ShadeTo1, _ShadeTo2, _ShadeTo3 };
+                    base = Repaint(base, zones, from, to);
+                    shade = Repaint(shade, zones, shadeFrom, shadeTo);
                 }
                 float3 n = normalize(input.normalWS) * IS_FRONT_VFACE(face, 1.0, -1.0);
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS), input.positionWS, half4(1, 1, 1, 1));

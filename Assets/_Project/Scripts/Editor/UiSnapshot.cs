@@ -495,9 +495,13 @@ namespace Airerage.Editor
                 CaptureAll(screens, "Shop_Missions");
                 screen.ActivateRow(1);
                 CaptureAll(screens, "Shop_Missions_Reroll");
+                screen.Dialog.Hide();
                 screen.SwitchTab(MissionShopScreen.PatternsTab);
                 screen.Rows[3].Button.Select();
                 CaptureAll(screens, "Shop_Patterns");
+                screen.ActivateRow(3);
+                CaptureAll(screens, "Shop_Patterns_Buy");
+                screen.Dialog.Hide();
                 screen.SwitchTab(MissionShopScreen.TitlesTab);
                 CaptureAll(screens, "Shop_Titles");
                 screen.SwitchTab(MissionShopScreen.MusicTab);
@@ -549,8 +553,11 @@ namespace Airerage.Editor
                 shop.Show();
                 shop.SwitchTab(MissionShopScreen.ColorsTab);
                 CaptureAll(screens, "Shop_Colors");
+                shop.ActivateRow(1);
                 shop.Rows[5].Button.Select();
+                CaptureAll(screens, "Shop_Colors_One");
                 shop.ActivateRow(5);
+                shop.Dialog.Hide();
                 CaptureAll(screens, "Shop_Colors_Bought");
 
                 ShowOnly(screens, select.transform);
@@ -1047,6 +1054,43 @@ namespace Airerage.Editor
                     }
                 });
             }
+        }
+
+        /// <summary>STORM RUNNER の 20 色（全身と顔）を、試合用のプレハブで写す。</summary>
+        public static void CaptureStormRunnerColors()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Characters.StormRunnerModelBuilder.MatchPrefabPath);
+            OpenStage("Stage_Athletic");
+            var center = new Vector3(0f, 30f, 0f);
+            CharacterConfigAsset character = AssetDatabase.LoadAssetAtPath<CharacterConfigAsset>("Assets/_Project/Data/Characters/StormRunner.asset");
+            WithCamera(camera =>
+            {
+                camera.nearClipPlane = 0.05f;
+                camera.fieldOfView = 26f;
+                for (int palette = 0; palette < CharacterPalettes.Count; palette++)
+                {
+                    GameObject made = Object.Instantiate(prefab, center, Quaternion.identity);
+                    var view = made.GetComponent<HumanoidModelView>();
+                    view.Paint(palette);
+                    var state = new Airerage.Core.Simulation.CharacterState { Facing = 1, Grounded = true };
+                    view.Render(state, character.Config.Combat, character.Config.Skills, 0f, Color.clear);
+                    view.Model.localRotation = Quaternion.Euler(0f, 158f, 0f);
+                    float feet = view.Model.position.y;
+                    float tall = view.Model.lossyScale.y;
+                    foreach ((string name, float height, float distance, Vector2Int size) in new[]
+                    {
+                        ("Body", 0.82f, 4.1f, new Vector2Int(420, 840)), ("Face", 1.40f, 1.0f, new Vector2Int(420, 420)), ("Ankle", 0.13f, 0.75f, new Vector2Int(420, 420)),
+                    })
+                    {
+                        Vector3 at = new Vector3(center.x, feet + height * tall, center.z);
+                        camera.transform.position = at + (name == "Ankle" ? new Vector3(0.85f, 0.1f, -0.52f) : Vector3.back) * distance * tall;
+                        camera.transform.LookAt(at);
+                        RenderCamera(camera, size, $"{OutputFolder}/SR_Color_{palette:00}_{name}.png");
+                    }
+                    Object.DestroyImmediate(made);
+                }
+            });
         }
 
         private static void OpenStage(string scene)

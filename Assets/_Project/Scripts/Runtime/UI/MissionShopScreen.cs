@@ -17,8 +17,10 @@ namespace Airerage.Runtime.UI
 {
     /// <summary>
     /// 日替わりのミッションとショップ（L-4。docs/23_quality_up_plan.md T10-28。NETWORK の下の MISSIONS &amp; SHOP）。
-    /// - MISSIONS: 今日の 3 つ（易・中・難）と進み具合。達成していない物を決定 2 回で引き直す（1 日 1 回）。次の日まで の時間。
-    /// - PATTERNS・TITLES・MUSIC・COLORS: ショップ（品ぞろえはいつも同じ）。持っていない物は決定 2 回で交換し、そのまま付ける。持っている物は決定で付ける
+    /// - MISSIONS: 今日の 3 つ（易・中・難）と進み具合。達成していない物は、決定 → 確認で引き直す（1 日 1 回）。次の日まで の時間。
+    /// - PATTERNS・TITLES・MUSIC・COLORS: ショップ（品ぞろえはいつも同じ）。値段は札の右にいつも出し、買った物は同じ所に「購入済」（ユーザーの要望、
+    ///   2026-12-25）。買っていない物は決定で「購入しますか？」の確認（ConfirmDialog）を出し、はいで買ってそのまま付ける。ポイントが足りなければ
+    ///   失敗演出（MenuOption.Refuses）。持っている物は決定で付ける
     ///   （模様・称号は札に、曲はタイトルとメニューの曲に、色違い〈V-14〉はそのキャラクターの次の試合の色に）。右下に札の見本（模様・称号）か色の見本（色違い）。
     /// 手本: Apex Legends の日替わり（易・中・難が 1 つずつ・1 日 1 回の無料の引き直し）、Marvel Snap（やり残しをためておける）、
     /// スマブラ SP のショップ（遊んで得たお金で、曲や見た目と交換）。プロフィールを書くのはこの画面と DailyMissions・ShopCatalog だけ。
@@ -37,13 +39,14 @@ namespace Airerage.Runtime.UI
         public const int MusicTab = 3;
         public const int ColorsTab = 4;
 
-        public const string HintEnglish = "↑↓: select     Enter / A: buy · equip · reroll (press twice)     ← → / LB RB: tab     Esc / B: back";
-        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 交換・設定・変更　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+        public const string HintEnglish = "↑↓: select     Enter / A: buy · equip · reroll     ← → / LB RB: tab     Esc / B: back";
+        public const string HintJapanese = "↑↓:選択　　Enter ／ A: 購入・設定・変更　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
 
         // 札の見本に出す名前（OnlineConnection.PlayerNameKey と同じ）。
         private const string PlayerNameKey = "Airerage.PlayerName";
 
-        private static readonly Color LockedAccent = new Color(0.55f, 0.58f, 0.66f);
+        // 達成したミッション。
+        private static readonly Color DoneAccent = new Color(0.55f, 0.58f, 0.66f);
         private static readonly Color[] TierAccents =
         {
             new Color(0.3f, 0.82f, 0.45f),
@@ -70,6 +73,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private GameObject _colorPreview;
         [SerializeField] private PaletteSwatch _colorBefore;
         [SerializeField] private PaletteSwatch _colorAfter;
+        [Tooltip("購入とミッションの変更の前の確認")]
+        [SerializeField] private ConfirmDialog _dialog;
 
         private readonly List<MenuOption> _rows = new List<MenuOption>();
         private readonly List<string> _items = new List<string>();
@@ -79,10 +84,13 @@ namespace Airerage.Runtime.UI
         private MusicPlayer _music;
         private int _tab;
         private int _selected = -1;
-        private int _armed = -1;
         private int _shownAtFrame = -1;
         private Color _tabColor = Color.black;
         private string _message = string.Empty;
+
+        // COLORS のタブは 2 段: キャラクターの一覧（空）→ そのキャラクターの色。一覧の行の鍵は「@キャラクター」。
+        private const string CharacterRow = "@";
+        private string _colorsOf = string.Empty;
 
         public event Action Cancelled;
 
@@ -103,6 +111,9 @@ namespace Airerage.Runtime.UI
         public IReadOnlyList<MenuOption> Rows => _rows;
         public PlayerProfile Profile => _profile;
 
+        /// <summary>COLORS のタブで色の一覧を開いているキャラクター（空ならキャラクターの一覧）。</summary>
+        public string ColorsOf => _colorsOf;
+
         /// <summary>ショップのタブの行の品の鍵（テスト用）。</summary>
         public string ItemAt(int index) => _items[index];
 
@@ -110,14 +121,14 @@ namespace Airerage.Runtime.UI
         public string HeadingText { get; private set; } = string.Empty;
         public string DescriptionText { get; private set; } = string.Empty;
 
-        /// <summary>決定をもう 1 回待っている行（なければ -1）。</summary>
-        public int ArmedIndex => _armed;
+        /// <summary>購入とミッションの変更の前の確認（テスト用）。</summary>
+        public ConfirmDialog Dialog => _dialog;
 
         private void Awake()
         {
-            if (_template == null || _content == null)
+            if (_template == null || _content == null || _dialog == null)
             {
-                Debug.LogError($"{name}: 行の札の元かスクロールの中身が設定されていません", this);
+                Debug.LogError($"{name}: 行の札の元・スクロールの中身・確認の札のどれかが設定されていません", this);
                 enabled = false;
                 return;
             }
@@ -149,7 +160,6 @@ namespace Airerage.Runtime.UI
             }
             _tab = MissionsTab;
             _selected = -1;
-            _armed = -1;
             _message = string.Empty;
             _shownAtFrame = Time.frameCount;
             Refresh();
@@ -157,6 +167,10 @@ namespace Airerage.Runtime.UI
 
         public void Hide()
         {
+            if (_dialog != null)
+            {
+                _dialog.Hide();
+            }
             StopPreview();
             gameObject.SetActive(false);
         }
@@ -201,7 +215,7 @@ namespace Airerage.Runtime.UI
             }
             _tab = tab;
             _selected = -1;
-            _armed = -1;
+            _colorsOf = string.Empty;
             _message = string.Empty;
             StopPreview();
             UiSounds.Find()?.Play(SoundId.UiMove);
@@ -214,7 +228,58 @@ namespace Airerage.Runtime.UI
             Activate(index);
         }
 
-        private void Refresh()
+        // 戻る: 色の一覧からはキャラクターの一覧へ、ほかは画面を閉じる。
+        private void Back()
+        {
+            if (_tab == ColorsTab && _colorsOf.Length > 0)
+            {
+                string from = _colorsOf;
+                UiSounds.Find()?.Play(SoundId.UiWhooshBack);
+                OpenColors(string.Empty, Mathf.Max(0, CharacterRows().IndexOf(CharacterRow + from)));
+                return;
+            }
+            Cancelled?.Invoke();
+        }
+
+        private void OpenColors(string character, int row)
+        {
+            _colorsOf = character;
+            _selected = -1;
+            _message = string.Empty;
+            Refresh(row);
+        }
+
+        // COLORS のタブの、キャラクターの一覧の行。
+        private List<string> CharacterRows()
+        {
+            var rows = new List<string>();
+            foreach (CharacterConfigAsset character in _roster != null ? _roster.Characters : Array.Empty<CharacterConfigAsset>())
+            {
+                if (CharacterPalettes.HasColors(character))
+                {
+                    rows.Add(CharacterRow + character.name);
+                }
+            }
+            return rows;
+        }
+
+        private static bool IsCharacterRow(string key)
+        {
+            return key != null && key.StartsWith(CharacterRow, StringComparison.Ordinal);
+        }
+
+        // キャラクター character の、購入した色の数。
+        private int OwnedColors(string character)
+        {
+            int count = 0;
+            for (int palette = CharacterPalettes.FreeCount; palette < CharacterPalettes.Count; palette++)
+            {
+                count += CharacterPalettes.Owns(_profile, character, palette) ? 1 : 0;
+            }
+            return count;
+        }
+
+        private void Refresh(int row = 0)
         {
             _template.gameObject.SetActive(false);
             BuildItems();
@@ -241,8 +306,9 @@ namespace Airerage.Runtime.UI
             RefreshPoints();
             if (count > 0)
             {
-                _rows[0].SelectQuietly();
-                Describe(0);
+                row = Mathf.Min(row, count - 1);
+                _rows[row].SelectQuietly();
+                Describe(row);
             }
             else
             {
@@ -286,20 +352,15 @@ namespace Airerage.Runtime.UI
                     }
                     break;
                 case ColorsTab:
-                    // キャラクターの並び × 交換する色（2〜5 番。0・1 番は初めから使えるので品ではない）。
-                    if (_roster != null)
+                    // キャラクターの一覧か、そのキャラクターの交換する色（0・1 番は初めから使えるので品ではない）。
+                    if (_colorsOf.Length == 0)
                     {
-                        foreach (CharacterConfigAsset character in _roster.Characters)
-                        {
-                            if (!CharacterPalettes.HasColors(character))
-                            {
-                                continue;
-                            }
-                            for (int palette = CharacterPalettes.FreeCount; palette < CharacterPalettes.Count; palette++)
-                            {
-                                _items.Add(CharacterPalettes.Key(character.name, palette));
-                            }
-                        }
+                        _items.AddRange(CharacterRows());
+                        break;
+                    }
+                    for (int palette = CharacterPalettes.FreeCount; palette < CharacterPalettes.Count; palette++)
+                    {
+                        _items.Add(CharacterPalettes.Key(_colorsOf, palette));
                     }
                     break;
             }
@@ -311,7 +372,7 @@ namespace Airerage.Runtime.UI
             row.name = $"Row{index + 1}";
             row.gameObject.SetActive(true);
             row.Selected += () => Describe(index);
-            row.Cancelled += () => Cancelled?.Invoke();
+            row.Cancelled += Back;
             row.Clicked.AddListener(() => Activate(index));
             return row;
         }
@@ -326,31 +387,36 @@ namespace Airerage.Runtime.UI
                 row.SetLabel(DailyMissions.TextOf(def, slot, japanese, CharacterName));
                 string progress = slot != null && slot.Done ? "DONE" : DailyMissions.ProgressText(def, slot);
                 row.SetSub(progress, slot != null && slot.Done ? "達成" : progress);
-                row.SetAccent(slot != null && slot.Done ? LockedAccent : TierAccents[index % TierAccents.Length], true);
+                row.SetAccent(slot != null && slot.Done ? DoneAccent : TierAccents[index % TierAccents.Length], true);
+                row.Refuses = !DailyMissions.CanReroll(_profile, index, Clock());
                 return;
             }
             string key = _items[index];
             row.SetLabel(ItemName(key, Loc.Japanese));
-            string sub;
-            string subJa;
-            if (Equipped(key))
+            if (IsCharacterRow(key))
             {
-                sub = "EQUIPPED";
-                subJa = "設定中";
+                string owned = $"{OwnedColors(key.Substring(CharacterRow.Length))} / {CharacterPalettes.Count - CharacterPalettes.FreeCount}";
+                row.SetSub(owned, owned);
+                row.SetAccent(ItemAccent(key), true);
+                row.Refuses = false;
+                return;
             }
-            else if (Owned(key))
+            bool sold = ShopCatalog.TryPrice(key, out _, out int price);
+            bool bought = Owned(key);
+            if (!bought)
             {
-                sub = "OWNED";
-                subJa = "所持";
+                row.SetSub($"{price:N0} P", $"{price:N0} P");
+            }
+            else if (Equipped(key))
+            {
+                row.SetSub("EQUIPPED", sold ? "購入済・設定中" : "設定中");
             }
             else
             {
-                ShopCatalog.TryPrice(key, out _, out int price);
-                sub = $"{price:N0} P";
-                subJa = sub;
+                row.SetSub(sold ? "PURCHASED" : string.Empty, sold ? "購入済" : string.Empty);
             }
-            row.SetSub(sub, subJa);
-            row.SetAccent(Owned(key) ? ItemAccent(key) : LockedAccent, true);
+            row.SetAccent(bought ? ItemAccent(key) : MenuAccents.Network, true);
+            row.Refuses = !bought && _profile.Points < price;
         }
 
         private void RefreshRows()
@@ -442,14 +508,19 @@ namespace Airerage.Runtime.UI
                     return color;
                 }
             }
+            if (IsCharacterRow(key))
+            {
+                CharacterConfigAsset listed = CharacterAsset(key.Substring(CharacterRow.Length));
+                return listed != null ? new Color(listed.ThemeColor.r, listed.ThemeColor.g, listed.ThemeColor.b, 1f) : MenuAccents.Network;
+            }
             if (_tab == ColorsTab && CharacterPalettes.TryParseKey(key, out string character, out int palette))
             {
-                // 衣装のいちばん目立つ色に色違いを当てた色（暗すぎる色は縁が見えないので明るくする）。
+                // 色違いを当てた衣装の、いちばん目立つ色（暗すぎる色は縁が見えないので明るくする）。
                 CharacterConfigAsset asset = CharacterAsset(character);
-                Color[] swatch = asset != null ? CharacterPalettes.SwatchOf(asset.Costume) : new Color[0];
+                Color[] swatch = asset != null ? CharacterPalettes.SwatchOf(asset.Costume, palette) : new Color[0];
                 if (swatch.Length > 0)
                 {
-                    Color color = CharacterPalettes.Apply(MostVivid(swatch), palette);
+                    Color color = MostVivid(swatch);
                     Color.RGBToHSV(color, out float h, out float sat, out float v);
                     return Color.HSVToRGB(h, sat, Mathf.Max(v, 0.55f));
                 }
@@ -457,7 +528,7 @@ namespace Airerage.Runtime.UI
             return MenuAccents.Network;
         }
 
-        // 決定: MISSIONS は引き直し、ショップは交換（持っていなければ）か装備。どちらも 1 回目は「もう 1 回」を待つ（間違えて使わない）。
+        // 決定: MISSIONS は引き直し、ショップは購入（持っていなければ）か装備。引き直しと購入の前には確認を出す。
         private void Activate(int index)
         {
             if (index < 0 || index >= RowCount)
@@ -470,9 +541,13 @@ namespace Airerage.Runtime.UI
                 return;
             }
             string key = _items[index];
+            if (IsCharacterRow(key))
+            {
+                OpenColors(key.Substring(CharacterRow.Length), 0);
+                return;
+            }
             if (Owned(key))
             {
-                _armed = -1;
                 if (!Equipped(key))
                 {
                     Equip(key);
@@ -486,26 +561,41 @@ namespace Airerage.Runtime.UI
             ShopCatalog.TryPrice(key, out _, out int price);
             if (_profile.Points < price)
             {
-                _armed = -1;
                 _message = Loc.T($"Not enough points ({price - _profile.Points:N0} P more). Complete missions to earn points.",
                     $"ポイントが足りません（あと{price - _profile.Points:N0} P）。");
                 Describe(index);
                 return;
             }
-            if (_armed != index)
+            string of = _tab == ColorsTab ? CharacterName(_colorsOf) + "  " : string.Empty;
+            Ask($"BUY THIS?\n<size=28>{of}{ItemName(key, false)}   {price:N0} P</size>", $"購入しますか？\n<size=28>{of}{ItemName(key, true)}　{price:N0} P</size>",
+                index, () => Buy(index, key));
+        }
+
+        // 確認を出す。はいなら onYes、どちらでも、終わったら元の行を選び直す。
+        private void Ask(string english, string japanese, int index, Action onYes)
+        {
+            void Reselect()
             {
-                _armed = index;
-                _message = Loc.T($"Press again to buy for {price:N0} P.", $"もう一度押すと、{price:N0} P で交換します。");
-                Describe(index);
-                return;
+                if (index < RowCount)
+                {
+                    _rows[index].SelectQuietly();
+                }
             }
-            _armed = -1;
+            _dialog.Show(english, japanese, () =>
+            {
+                onYes();
+                Reselect();
+            }, Reselect);
+        }
+
+        private void Buy(int index, string key)
+        {
             if (ShopCatalog.TryBuy(_profile, key))
             {
                 Equip(key);
                 Store.Save(_profile);
                 UiSounds.Find()?.Play(SoundId.AchievementUnlock);
-                _message = Loc.T("Bought and equipped.", "交換して設定しました。");
+                _message = Loc.T("Purchased and equipped.", "購入して設定しました。");
             }
             RefreshRows();
             Describe(index);
@@ -516,7 +606,6 @@ namespace Airerage.Runtime.UI
             DateTime now = Clock();
             if (!DailyMissions.CanReroll(_profile, index, now))
             {
-                _armed = -1;
                 MissionSlot slot = _profile.Missions[index];
                 _message = slot != null && slot.Done
                     ? Loc.T("Completed. A new mission arrives tomorrow.", "達成済みです。次のミッションは明日追加されます。")
@@ -524,15 +613,12 @@ namespace Airerage.Runtime.UI
                 Describe(index);
                 return;
             }
-            if (_armed != index)
-            {
-                _armed = index;
-                _message = Loc.T("Press again to reroll this mission (once a day).", "もう一度押すと、別のミッションに変更します（1日1回）。");
-                Describe(index);
-                return;
-            }
-            _armed = -1;
-            if (DailyMissions.TryReroll(_profile, index, now))
+            Ask("REROLL THIS MISSION?\n<size=28>Once a day</size>", "別のミッションに変更しますか？\n<size=28>1日1回</size>", index, () => Reroll(index));
+        }
+
+        private void Reroll(int index)
+        {
+            if (DailyMissions.TryReroll(_profile, index, Clock()))
             {
                 Store.Save(_profile);
                 _message = Loc.T("Rerolled.", "変更しました。");
@@ -604,10 +690,9 @@ namespace Airerage.Runtime.UI
         {
             if (index != _selected)
             {
-                // 別の行へ動いたら、「もう 1 回」の待ちとお知らせを消す。
+                // 別の行へ動いたら、お知らせを消す。
                 if (_selected >= 0)
                 {
-                    _armed = -1;
                     _message = string.Empty;
                 }
                 _selected = index;
@@ -632,7 +717,7 @@ namespace Airerage.Runtime.UI
             {
                 MissionSlot slot = _profile.Missions[index];
                 MissionDef def = DailyMissions.Find(slot?.Key);
-                accent = slot != null && slot.Done ? LockedAccent : TierAccents[index % TierAccents.Length];
+                accent = slot != null && slot.Done ? DoneAccent : TierAccents[index % TierAccents.Length];
                 string[] tiers = { "EASY", "MEDIUM", "HARD" };
                 string[] tiersJa = { "初級", "中級", "上級" };
                 ShowHeading(tiers[index % 3], accent);
@@ -651,21 +736,28 @@ namespace Airerage.Runtime.UI
             else
             {
                 string key = _items[index];
-                accent = Owned(key) ? ItemAccent(key) : LockedAccent;
+                bool listed = IsCharacterRow(key);
+                accent = listed || Owned(key) ? ItemAccent(key) : MenuAccents.Network;
                 ShowHeading(ItemName(key, false), accent);
                 text.Append(ItemDescription(key, japanese));
-                if (Equipped(key))
+                if (listed)
+                {
+                    int owned = OwnedColors(key.Substring(CharacterRow.Length));
+                    int all = CharacterPalettes.Count - CharacterPalettes.FreeCount;
+                    text.Append('\n').Append(Loc.T($"PURCHASED  {owned} / {all}", $"購入済  {owned} / {all}"));
+                }
+                else if (Equipped(key))
                 {
                     text.Append('\n').Append(Loc.T("EQUIPPED", "設定中"));
                 }
                 else if (Owned(key))
                 {
-                    text.Append('\n').Append(Loc.T("OWNED", "所持"));
+                    text.Append('\n').Append(ShopCatalog.TryPrice(key, out _, out int _) ? Loc.T("PURCHASED", "購入済") : Loc.T("OWNED", "所持"));
                 }
                 else
                 {
                     ShopCatalog.TryPrice(key, out _, out int price);
-                    text.Append('\n').Append(Loc.T($"PRICE  {price:N0} P   (you have {_profile.Points:N0} P)", $"交換  {price:N0} P（所持 {_profile.Points:N0} P）"));
+                    text.Append('\n').Append(Loc.T($"PRICE  {price:N0} P   (you have {_profile.Points:N0} P)", $"価格  {price:N0} P（所持 {_profile.Points:N0} P）"));
                 }
             }
             if (_message.Length > 0)
@@ -690,9 +782,11 @@ namespace Airerage.Runtime.UI
                         ? Loc.T("The default menu music.", "初期設定のメニュー曲")
                         : Loc.T("Plays on the title screen and in menus. Previewing now.",
                             "タイトルとメニューで流れる曲。試聴中");
+                case ColorsTab when IsCharacterRow(key):
+                    return Loc.T("Choose a character to see the colors.", "決定するとカラーの一覧を表示");
                 case ColorsTab:
-                    return Loc.T("Outfit color. Switch with Z / X (LT / RT) in character select.",
-                        "衣装のカラー。キャラクター選択の Z ／ X（LT ／ RT）で切り替える。");
+                    return Loc.T("Character color. Switch with Z / X (LT / RT) in character select.",
+                        "キャラクターのカラー。キャラクター選択の Z ／ X（LT ／ RT）で切り替える。");
                 default:
                     return string.Empty;
             }
@@ -772,14 +866,18 @@ namespace Airerage.Runtime.UI
             _colorAfter?.Show(asset.Costume, palette, CharacterPalettes.All[palette].NameIn(japanese));
         }
 
-        // 「キャラクター — 色の名前」。
+        // 色の名前（キャラクターの一覧の行はキャラクターの名前）。
         private string ColorName(string key, bool japanese)
         {
-            if (!CharacterPalettes.TryParseKey(key, out string character, out int palette))
+            if (IsCharacterRow(key))
+            {
+                return CharacterName(key.Substring(CharacterRow.Length));
+            }
+            if (!CharacterPalettes.TryParseKey(key, out _, out int palette))
             {
                 return key;
             }
-            return $"{CharacterName(character)} — {CharacterPalettes.All[palette].NameIn(japanese)}";
+            return CharacterPalettes.All[palette].NameIn(japanese);
         }
 
         private static Color MostVivid(Color[] colors)
@@ -830,7 +928,7 @@ namespace Airerage.Runtime.UI
 
         private void Update()
         {
-            if (Time.frameCount == _shownAtFrame)
+            if (Time.frameCount == _shownAtFrame || _dialog.IsShowing)
             {
                 return;
             }
@@ -847,7 +945,7 @@ namespace Airerage.Runtime.UI
             }
             if (RowCount == 0 && (Pressed(Key.Escape) || (pad != null && pad.buttonEast.wasPressedThisFrame)))
             {
-                Cancelled?.Invoke();
+                Back();
             }
         }
     }

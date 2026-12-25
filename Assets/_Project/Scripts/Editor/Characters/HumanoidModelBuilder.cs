@@ -11,7 +11,7 @@ namespace Airerage.Editor.Characters
 {
     /// <summary>
     /// 人型のキャラクターの、試合用のプレハブを作る（docs/27 12 章）。見た目のプレハブ（材質と補助の骨をつないだもの）を写して試合の大きさにし、
-    /// 動きのデータ（tools/characters/kit の motion export が書く *Motion.bytes）・揺れる髪・色を替える服を HumanoidModelView につなぐ。
+    /// 動きのデータ（tools/characters/kit の motion export が書く *Motion.bytes）・揺れる髪・身に付けた装置を HumanoidModelView につなぐ。
     /// キャラクターごとの違いは Spec に書く（コードは増やさない）。
     /// </summary>
     internal static class HumanoidModelBuilder
@@ -52,8 +52,6 @@ namespace Airerage.Editor.Characters
 
             public HumanoidMove[] Moves;
 
-            /// <summary>色違いで色を替える材質（服）。</summary>
-            public string[] ClothMaterials;
             public Hair[] Hairs;
             public Body[] Bodies;
 
@@ -95,7 +93,8 @@ namespace Airerage.Editor.Characters
                     helpers.enabled = false;        // 骨を動かした直後に、HumanoidModelView が Apply を呼ぶ
                 }
 
-                Dictionary<string, Transform> bones = model.GetComponentsInChildren<Transform>(true).ToDictionary(t => t.name);
+                Dictionary<string, Transform> bones = model.GetComponentsInChildren<Transform>(true)
+                    .Where(t => t.GetComponentInParent<StockHolderView>(true) == null).ToDictionary(t => t.name);
                 Transform Find(string name)
                 {
                     return bones.TryGetValue(name, out Transform bone) ? bone : throw new InvalidOperationException($"{spec.Name} のモデルに骨 {name} がない");
@@ -119,7 +118,7 @@ namespace Airerage.Editor.Characters
 
                 var view = root.AddComponent<HumanoidModelView>();
                 view.Configure(motionAsset, spec.Moves, pose, model, motion.Bones.Select(name => Joint(model, Find(name))).ToArray(), hips, helpers,
-                    renderers.Where(r => r.sharedMaterials.Any(m => m != null && spec.ClothMaterials.Contains(m.name))).ToArray<Renderer>(),
+                    model.GetComponentInChildren<StockHolderView>(true),
                     new[] { Find("Hand.L"), Find("Hand.R") },
                     new[] { Local(model, Find("Hand.L"), new Vector3(-spec.Grip.x, spec.Grip.y, spec.Grip.z)), Local(model, Find("Hand.R"), spec.Grip) });
                 HairSway.Strand[] strands = spec.Hairs.Select(hair => Strand(model, hair, bones)).ToArray();

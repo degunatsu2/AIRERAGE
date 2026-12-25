@@ -411,7 +411,7 @@ namespace Airerage.Editor
             // 衣装の色違いの見本（V-14。技の札の左、E と R の行の横。名前は札の下に右寄せ。技の説明を出している間は技の札と一緒に薄くする）。
             // 技の札の下に置くと、画面の高さが低い（16:10 より横長でない窓など）ときに右下のプレイヤーの札と重なるので、横に置く。
             float swatchRight = RightAxis - SkillWidth + SkillShift - 30f;
-            float swatchWidth = 4 * 68f - 6f;
+            float swatchWidth = MissionShopUiBuilder.ChipsWidth;
             float swatchTop = SkillTopY - SkillStep * 1.5f + (56f + 34f) * 0.5f;
             parts.Palette = MissionShopUiBuilder.CreatePaletteSwatch(skills.transform, "Palette", Vector2.zero,
                 new Vector2(swatchRight - swatchWidth, swatchTop), 22, true);

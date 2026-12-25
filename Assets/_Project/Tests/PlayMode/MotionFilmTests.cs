@@ -160,6 +160,8 @@ namespace Airerage.PlayMode.Tests
                 },
             },
             new Take { Name = "idle", Start = new NVector3(0f, 0.9f, 0f), Beats = new[] { new Beat(130) } },
+            // 長く待つ: 伸び・屈伸・その場駆け足が、順に出る
+            new Take { Name = "warmup", Start = new NVector3(0f, 0.9f, 0f), Beats = new[] { new Beat(3000) } },
             new Take
             {
                 Name = "wall", Start = new NVector3(6.5f, 0.9f, 0f), Height = 5f,

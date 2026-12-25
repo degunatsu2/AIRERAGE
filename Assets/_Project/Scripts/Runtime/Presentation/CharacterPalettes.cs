@@ -47,12 +47,39 @@ namespace Airerage.Runtime.Presentation
             NeutralSat = neutralSat;
         }
 
+        // 役ごとの色 look から、部品の色の規則を作る（箱の衣装と戦車。どの部品がどの役かは分からないので、色のある部品は主な色か差し色の
+        // 鮮やかな方の色相へ、白・黒・灰色の部品は look の黒と白の間へ移す）。元の部品の鮮やかさと明るさは、だいたい 0.8。
+        internal CharacterPalette(string nameEn, string nameJa, CharacterLook look)
+        {
+            NameEn = nameEn;
+            NameJa = nameJa;
+            Color.RGBToHSV(look[ColorRole.Main], out float h, out float s, out float v);
+            Color.RGBToHSV(look[ColorRole.Accent], out float accentH, out float accentS, out float accentV);
+            if (accentS * accentV > s * v && s * v < 0.3f)
+            {
+                (h, s, v) = (accentH, accentS, accentV);
+            }
+            Color.RGBToHSV(look[ColorRole.Sub], out float subH, out float subS, out _);
+            float dark = look[ColorRole.Dark].maxColorComponent;
+            Target = true;
+            Hue = h;
+            SatScale = Mathf.Min(s / 0.8f, 1.25f);
+            SatAdd = 0f;
+            ValScale = Mathf.Min(v / 0.8f, 1.2f);
+            ValAdd = 0f;
+            NeutralValScale = look[ColorRole.Light].maxColorComponent - dark;
+            NeutralValAdd = dark;
+            NeutralHue = subH;
+            NeutralSat = subS * 0.3f;
+        }
+
         public string NameIn(bool japanese) => japanese ? NameJa : NameEn;
     }
 
     /// <summary>
-    /// キャラクターの色違い（V-14。docs/23 6.28b）。どのキャラクターも 6 色: 0 番（いつもの色）と 1 番（同じキャラクター同士で見分ける対の色）は
-    /// 初めから使え、2〜5 番はショップで交換する（キャラクターごと。鍵は "color.キャラクター.番号"）。
+    /// キャラクターの色違い（V-14。docs/23 6.28b）。どのキャラクターも 20 色: 0 番（いつもの色）と 1 番（同じキャラクター同士で見分ける対の色）は
+    /// 初めから使え、2 番からはショップで交換する（キャラクターごと。鍵は "color.キャラクター.番号"）。
+    /// - 人型の 3D モデルは、服・髪・目・肌・コアの色を役ごとに決めた表（CharacterLooks）で塗る。箱の衣装と戦車は、ここの規則（Apply）で塗る。
     /// - 色を変えるのは衣装の部品だけ（体の箱はプレイヤーの色のまま。だれかを見分ける色を変えない）。STANDARD は衣装がないので色違いはない【仮】。
     /// - 同じキャラクターで同じ色の人がいたら、後の人を別の色にする（Resolve。スマブラ・鉄拳のミラーマッチと同じ。まず対の色、次に空いている色）。
     /// 試合の状態にも入力にも入らない（表示だけ）。
@@ -60,7 +87,7 @@ namespace Airerage.Runtime.Presentation
     /// </summary>
     public static class CharacterPalettes
     {
-        public const int Count = 6;
+        public const int Count = 20;
 
         /// <summary>初めから使える色の数（0 番と 1 番）。</summary>
         public const int FreeCount = 2;
@@ -80,7 +107,26 @@ namespace Airerage.Runtime.Presentation
             new CharacterPalette("SAKURA", "桜", true, 0.94f, 0.5f, 0.05f, 0.45f, 0.55f, 0.22f, 0.75f, 0.95f, 0.12f),
             new CharacterPalette("JADE", "翡翠", true, 0.44f, 1.05f, 0f, 0.92f, 0f, 1f, 0f, 0.44f, 0.08f),
             new CharacterPalette("INFERNO", "灼熱", true, 0.03f, 1.15f, 0.05f, 1f, 0f, 0.35f, 0f, 0.02f, 0.45f),
+            FromLook(6, "LEMON POP", "レモンポップ"),
+            FromLook(7, "MONOCHROME", "モノクローム"),
+            FromLook(8, "ULTRAVIOLET", "ウルトラバイオレット"),
+            FromLook(9, "TANGERINE", "タンジェリン"),
+            FromLook(10, "ROYAL", "ロイヤル"),
+            FromLook(11, "PHANTOM", "亡霊"),
+            FromLook(12, "MINT CHOCO", "チョコミント"),
+            FromLook(13, "GLACIER", "氷河"),
+            FromLook(14, "DESERT", "砂漠"),
+            FromLook(15, "NEON CITY", "ネオンシティ"),
+            FromLook(16, "WINE", "ワイン"),
+            FromLook(17, "RANGER", "レンジャー"),
+            FromLook(18, "CHAMPAGNE", "シャンパンゴールド"),
+            FromLook(19, "GRAVEYARD", "墓場"),
         };
+
+        private static CharacterPalette FromLook(int palette, string nameEn, string nameJa)
+        {
+            return new CharacterPalette(nameEn, nameJa, CharacterLooks.All[palette]);
+        }
 
         public static int Clamp(int palette)
         {
@@ -96,6 +142,12 @@ namespace Airerage.Runtime.Presentation
         public static bool HasColors(CharacterCostume costume)
         {
             return costume != CharacterCostume.Standard;
+        }
+
+        /// <summary>役ごとの色の表（CharacterLooks）で塗る、人型の 3D モデルの衣装か。</summary>
+        public static bool UsesLook(CharacterCostume costume)
+        {
+            return costume == CharacterCostume.StormRunner;
         }
 
         public static bool HasColors(CharacterConfigAsset character)
@@ -189,7 +241,7 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>
         /// 同じキャラクターで同じ色の人がいないように、後ろの人の色を替える（試合に出る人の順。wanted は選んだ色）。替えるときは
-        /// 対の色（1 番）、いつもの色（0 番）、2〜5 番の順で、まだ使われていない色。全部使われていたら選んだ色のまま。
+        /// 対の色（1 番）、いつもの色（0 番）、2 番からの順で、まだ使われていない色。全部使われていたら選んだ色のまま。
         /// どの PC でも同じ結果（並びと選んだ色だけで決まる）。
         /// </summary>
         public static int[] Resolve(IReadOnlyList<string> characters, IReadOnlyList<int> wanted)
@@ -227,6 +279,17 @@ namespace Airerage.Runtime.Presentation
             {
                 yield return p;
             }
+        }
+
+        /// <summary>衣装 costume の、色違い palette での主な色（色の見本に並べる）。人型の 3D モデルは、髪・目・肌の色も出す。</summary>
+        public static Color[] SwatchOf(CharacterCostume costume, int palette)
+        {
+            if (UsesLook(costume))
+            {
+                CharacterLook look = CharacterLooks.Of(palette);
+                return new[] { look[ColorRole.Main], look[ColorRole.Accent], look[ColorRole.Sub], look[ColorRole.Hair], look[ColorRole.Eye], look[ColorRole.Skin] };
+            }
+            return Array.ConvertAll(SwatchOf(costume), color => Apply(color, palette));
         }
 
         /// <summary>衣装 costume の主な色（ショップとキャラクター選択の色の見本。CostumeBuilder の部品の色と同じ）。</summary>

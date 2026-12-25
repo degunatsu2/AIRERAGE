@@ -107,11 +107,16 @@ class Clip:
     turn: 体の正面を、カメラの側へ向けておく角度。marks: 名前 → コマ（判定の始まり hit0・終わり end0 など。試合の技のデータに合わせて伸び縮みさせる）。
     speed: くり返す歩きと走りで、1 周で進む長さ（m。身長 1.60 m の枠）。param: コマを時間でなく値で選ぶとき、(0 コマ目の値, 最後のコマの値)。
     face: [(コマ, 表情の名前)…]。lag: 腕・頭・手首を、胴より何コマ遅らせるか。curve: 'pchip'（行きすぎない）か 'cubic'（なめらかに通り抜ける。くり返す動き）。
+    life: 止まって見える動きに足す、呼吸と体の揺らぎの強さ（1 で、ふつうに立っている人くらい）。step: 書き出すときに、何コマごとに持つか（ゆっくりした
+    長い動きは 3〜4。間は Unity がつなぐ）。
     ground: 足が地面にある動き（床へのめり込みを調べる）。wall: 背中の側の壁に触れる動き。体の中心から壁の面までの長さ（m。手足が壁に付いているかを調べる）。
     """
 
-    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note=''):
+    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note='', life=0.0, step=1):
         s.name, s.n, s.loop, s.turn, s.marks, s.speed, s.param, s.face, s.ground, s.wall, s.note = name, n, loop, turn, dict(marks or {}), speed, param, list(face or []), ground, wall, note
+        s.life, s.step = life, step
+        if step > 1 and n % step:
+            raise ValueError(f'{name}: 長さ {n} が step {step} で割り切れない')
         s.lag = dict(arm=0.0, head=0.0, hand=0.0)
         s.lag.update(lag or {})
         s.curve = curve or ('cubic' if loop else 'pchip')
@@ -398,6 +403,7 @@ class Player:
     def __init__(s, body, clip):
         s.b, s.c = body, clip
         s.over = []
+        s.alive = False                                                          # キーを読む間は、呼吸と揺らぎを足さない（足と手の位置を、書いたとおりに読む）
         keys = clip.keys
         T = lambda k, default, curve=None: Track([(f, p[k]) for f, p in keys if k in p] or [(0, default)], clip.n, clip.loop, curve or clip.curve)
         s.body = {k: T(k, (0, 0, 0)) for k in BODY}
@@ -451,9 +457,33 @@ class Player:
             s.arms[sd] = [Track(k, clip.n, clip.loop, c) for k, c in ((_unwrap(fk), clip.curve), (ik, clip.curve), (on, 'pchip'))] + [local]
             h = sd + 'H'
             s.hand[sd] = sorted((f, p[h]) for f, p in keys if h in p) or [(0, 'relax')]
+        s.alive = True
 
     def _values(s, f, head_lag=0.0):
-        return {k: (t(s._wrap(f - head_lag)) if k in ('look', 'head') else t(f)) for k, t in s.body.items()}
+        v = {k: (t(s._wrap(f - head_lag)) if k in ('look', 'head') else t(f)) for k, t in s.body.items()}
+        if s.c.life and s.alive:
+            breath, sway = s._life(f)
+            v['hip'] = v['hip'] + np.array([.005 * sway[0], .003 * breath, .004 * sway[1]])
+            v['tilt'] = v['tilt'] + np.array([.3 * sway[1], .7 * sway[2], .5 * sway[0]])
+            v['spine'] = v['spine'] + np.array([-1.7 * breath + .4 * sway[0], -.8 * sway[2], -.5 * sway[0]])
+            if not s.relative:
+                v['look'] = v['look'] + np.array([.8 * sway[2] - .5 * breath, 1.6 * sway[1], .7 * sway[2]])
+        return v
+
+    def _life(s, f):
+        """呼吸（吸うのは速く、吐くのは長い。1 回 4 秒ほど）と、体の揺らぎ 3 本。繰り返す動きでは 1 周でつながる。それ以外は、始めと終わりで 0。"""
+        n, w = s.c.n, s.c.life
+        if s.c.loop:
+            turns = max(1, round(n / 240))
+            cycle = [max(1, round(n * q / 60)) for q in (.13, .19, .29)]
+            u = [2 * np.pi * k * f / n for k in cycle]
+        else:
+            turns = n / 240
+            u = [2 * np.pi * q * f / 60 for q in (.13, .19, .29)]
+            w = w * float(smooth(0, 40, f) * (1 - smooth(n - 40, n, f)))
+        b = (turns * f / n) % 1
+        breath = np.sin(np.pi * smooth(0, 1, b / .40) / 2) if b < .40 else 1 - smooth(0, 1, (b - .40) / .60)
+        return w * float(breath), [w * float(np.sin(a + i * 2.1) * .7 + np.sin(a * 2 + i) * .3) for i, a in enumerate(u)]
 
     def _wrap(s, t):
         return t % s.c.n if s.c.loop else t
@@ -731,7 +761,7 @@ def export(kit, body, module, path):
     o = bytearray(b'AMOT')
     s = lambda t: struct.pack('<B', len(t.encode())) + t.encode()
     names = body.moving
-    o += struct.pack('<HH', 1, len(names))
+    o += struct.pack('<HH', 2, len(names))
     for n in names:
         o += s(n)
     o += struct.pack('<fff', *(body.head['Hips'] * (-1, 1, 1))[[0, 2, 1]] * (1, 1, -1))
@@ -745,8 +775,8 @@ def export(kit, body, module, path):
     for c in clips:
         p = Player(body, c)
         n = c.frames
-        P = [p.pose(t) for t in range(n)]
-        o += s(c.name) + struct.pack('<HBffff', n, 1 if c.loop else 0, c.turn, c.speed, *(c.param or (0, 0)))
+        P = [p.pose(t) for t in range(0, n, c.step)]
+        o += s(c.name) + struct.pack('<HBBffff', len(P), c.step, 1 if c.loop else 0, c.turn, c.speed, *(c.param or (0, 0)))
         o += struct.pack('<B', len(c.marks))
         for k, m in c.marks.items():
             o += s(k) + struct.pack('<f', m)
@@ -759,7 +789,7 @@ def export(kit, body, module, path):
             o += struct.pack('<fff', -off[0], off[2], -off[1])
         for b in names:
             q = np.array([unity_q(R.get(b, np.eye(3))) for R, _ in P])
-            for i in range(1, n):
+            for i in range(1, len(P)):
                 if q[i] @ q[i - 1] < 0:
                     q[i] = -q[i]
             v = np.round(q * 32767).astype('<i2')
@@ -771,7 +801,7 @@ def export(kit, body, module, path):
                 o += b'\2' + v.tobytes()
     with open(path, 'wb') as f:
         f.write(o)
-    print(f'書いた {os.path.relpath(path)}  動き {len(clips)}、{sum(c.frames for c in clips)} コマ、{len(o) // 1024} KB')
+    print(f'書いた {os.path.relpath(path)}  動き {len(clips)}、{sum(c.frames for c in clips)} コマ（持つのは {sum((c.frames + c.step - 1) // c.step for c in clips)} コマ）、{len(o) // 1024} KB')
 
 
 def samples(body, module, path):

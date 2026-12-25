@@ -13,7 +13,7 @@ namespace Airerage.Runtime.Presentation
     /// </summary>
     public sealed class HumanoidMotion
     {
-        private const int Version = 1;
+        private const int Version = 2;
 
         /// <summary>表情 1 つ（形の名前と強さの組）。</summary>
         public sealed class Face
@@ -31,16 +31,18 @@ namespace Airerage.Runtime.Presentation
         /// <summary>動き 1 つ。1 コマは 1/60 秒。</summary>
         public sealed class Clip
         {
+            private readonly int _step;     // 何コマごとに持つか（ゆっくりした長い動きは、間を省いてある）
             private readonly Vector3[] _hips;
             private readonly Quaternion[][] _tracks;
             private readonly KeyValuePair<string, float>[] _marks;
             private readonly KeyValuePair<float, Face>[] _faces;
 
-            internal Clip(string name, int frames, bool loop, float turn, float stride, Vector2 param, KeyValuePair<string, float>[] marks,
+            internal Clip(string name, int step, bool loop, float turn, float stride, Vector2 param, KeyValuePair<string, float>[] marks,
                 KeyValuePair<float, Face>[] faces, Vector3[] hips, Quaternion[][] tracks)
             {
                 Name = name;
-                Frames = frames;
+                _step = step;
+                Frames = loop ? hips.Length * step : (hips.Length - 1) * step + 1;
                 Loop = loop;
                 Turn = turn;
                 Stride = stride;
@@ -109,9 +111,9 @@ namespace Airerage.Runtime.Presentation
             /// <summary>frame コマ目（端数は前後のコマの間）の姿勢を pose に書く。</summary>
             public void Sample(float frame, HumanoidPose pose)
             {
-                frame = Wrap(frame);
-                int from = Mathf.Min((int)frame, Frames - 1);
-                int to = from + 1 < Frames ? from + 1 : Loop ? 0 : from;
+                frame = Wrap(frame) / _step;
+                int from = Mathf.Min((int)frame, _hips.Length - 1);
+                int to = from + 1 < _hips.Length ? from + 1 : Loop ? 0 : from;
                 float t = frame - from;
                 pose.Hips = Vector3.LerpUnclamped(_hips[from], _hips[to], t);
                 pose.Turn = Turn;
@@ -249,6 +251,7 @@ namespace Airerage.Runtime.Presentation
         {
             string name = Text(reader);
             int frames = reader.ReadUInt16();
+            int step = reader.ReadByte();
             bool loop = reader.ReadByte() != 0;
             float turn = reader.ReadSingle();
             float stride = reader.ReadSingle();
@@ -269,9 +272,9 @@ namespace Airerage.Runtime.Presentation
                 }
                 faces[i] = new KeyValuePair<float, Face>(at, found);
             }
-            if (frames < 1)
+            if (frames < 1 || step < 1)
             {
-                throw new InvalidDataException($"動き {name} にコマがない");
+                throw new InvalidDataException($"動き {name} にコマがない（{frames} コマ、間隔 {step}）");
             }
             var hips = new Vector3[frames];
             for (int i = 0; i < frames; i++)
@@ -294,7 +297,7 @@ namespace Airerage.Runtime.Presentation
                         .normalized;
                 }
             }
-            return new Clip(name, frames, loop, turn, stride, param, marks, faces, hips, tracks);
+            return new Clip(name, step, loop, turn, stride, param, marks, faces, hips, tracks);
         }
 
         private static string Text(BinaryReader reader)

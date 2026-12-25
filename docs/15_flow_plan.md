@@ -369,7 +369,7 @@ D-16（参加コード）は、Unity の Multiplayer Services（Sessions＋Relay
   （「PRESS A KEY」はやめるか押すまで出す）。
 - **「< >」のクリック**（`OptionArrow`）: 値の左の部分をクリックすると左（音量なら 10% 下げる）、右の部分で右（10% 上げる）。PAGE などほかの
   左右の項目も同じ。
-- **ゲームを終了する前の確認**（`QuitConfirmDialog`。メニューのシーン。ビルダーは `MenuUiBuilder.CreateQuitDialog`）: タイトルで Esc、
+- **ゲームを終了する前の確認**（`ConfirmDialog`〈2026-12-25 に `QuitConfirmDialog` から改名。ショップの購入の確認でも使う。`docs/23` 6.32〉。メニューのシーン。ビルダーは `MenuUiBuilder.CreateConfirmDialog`）: タイトルで Esc、
   メインメニューの QUIT で、画面の真ん中に「ゲームを終了します。本当によろしいですか？」と「はい」「いいえ」。最初は「いいえ」を選んでいる。
   はいで終える。いいえ・Esc ／ B で開いた画面（タイトルかメインメニューの QUIT）へ戻る。開いた直後 0.2 秒は決定と戻るを受け付けない
   （開いたキーで閉じないように）。札は不透明（線形の色空間では半透明の暗い色を重ねても後ろの文字が透ける）。

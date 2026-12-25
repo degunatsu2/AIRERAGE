@@ -83,7 +83,7 @@ namespace Airerage.Runtime.Presentation
         private const float SkidSpeed = 1.2f;
         private const float LandSpeed = 7f;                 // これより速く落ちて着地したら、膝で受ける（走っていれば走り続ける）
         private const float StopGain = -0.6f;               // 1 ティックにこれより遅くなったら、止まる動き（m/s）
-        private const float RestAfter = 600f;               // 立ったままこれだけたったら、伸びをする（コマ）
+        private const float RestAfter = 420f;               // 立ったままこれだけたったら、伸びや準備運動をする（コマ）
 
         // 速く動くときに体を倒す角度（度）と、効き始める速さ・最大になる速さ（m/s）。
         private const float AirLean = 30f;
@@ -100,6 +100,7 @@ namespace Airerage.Runtime.Presentation
         private readonly HumanoidPose _scratch;
         private readonly HumanoidPose _offset;
         private readonly bool[] _upper;
+        private readonly string[] _rests;    // 長く待っているときの動き。順に見せる（rest・rest2・rest3…。あるだけ）
         private readonly int _hips, _spine, _chest, _upperChest, _neck, _head;
         private readonly int[] _shoulders = new int[2];
         private readonly int[] _arms = new int[2];
@@ -118,6 +119,7 @@ namespace Airerage.Runtime.Presentation
         private Act _shot;               // 1 回だけの動き（着地・空中ジャンプなど）。Ground なら何もない
         private float _shotTime;
         private int _shotCount;
+        private int _restIndex = -1;
         private float _idlePhase, _runPhase, _climbPhase, _still;
         private float _lastY;
         private float _lean, _flyRoll;
@@ -144,6 +146,12 @@ namespace Airerage.Runtime.Presentation
                 _upper[i] = bone != "Hips" && !bone.StartsWith("UpperLeg", StringComparison.Ordinal) && !bone.StartsWith("LowerLeg", StringComparison.Ordinal)
                     && !bone.StartsWith("Foot", StringComparison.Ordinal) && !bone.StartsWith("Toes", StringComparison.Ordinal);
             }
+            var rests = new List<string>();
+            for (string name = "rest"; motion.Has(name); name = "rest" + (rests.Count + 1))
+            {
+                rests.Add(name);
+            }
+            _rests = rests.ToArray();
             _hips = Need("Hips");
             _spine = Need("Spine");
             _chest = Need("Chest");
@@ -253,7 +261,7 @@ namespace Airerage.Runtime.Presentation
             bool changed = starts || overStarts || full != _overFull || facing != _facing;
             _overTime = overStarts ? 0f : _overTime + step;
             _time = starts ? 0f : _time + step;
-            float ease = changed ? EaseFrames(act, over, facing != _facing) : 0f;
+            float ease = changed ? EaseFrames(act, over, facing != _facing, Mathf.Abs(current.Velocity.X - around.Drift) < RunFrom) : 0f;
             _overFull = full;
 
             // 作る
@@ -524,7 +532,7 @@ namespace Airerage.Runtime.Presentation
         }
 
         // 切り替わるときに、差をなくすまでのコマ。技の出始めと、攻撃を受けたときは速く、元の構えへ戻るときはゆっくり。
-        private float EaseFrames(Act to, Over over, bool turned)
+        private float EaseFrames(Act to, Over over, bool turned, bool still)
         {
             if (to != _act || !turned)
             {
@@ -555,8 +563,9 @@ namespace Airerage.Runtime.Presentation
                         return 5f;
                     case Act.Swim:
                     case Act.Drown:
-                    case Act.Rest:
                         return 10f;
+                    case Act.Rest:
+                        return 24f;
                 }
             }
             if (over != _over)
@@ -577,8 +586,10 @@ namespace Airerage.Runtime.Presentation
                 case Act.FlyFront:
                 case Act.Flip:
                     return 10f;
+                case Act.Rest:
+                    return still ? 24f : 6f;    // 準備運動の途中で走り出したら、すぐに走りの姿勢へ
                 default:
-                    return 8f;
+                    return still ? 14f : 8f;    // 立ち止まっていれば、構えからゆっくり力を抜く
             }
         }
 
@@ -596,9 +607,10 @@ namespace Airerage.Runtime.Presentation
             {
                 _shot = Act.Ground;
             }
-            else if (_still > RestAfter)
+            else if (_still > RestAfter && _rests.Length > 0)
             {
                 _still = 0f;
+                _restIndex = (_restIndex + 1) % _rests.Length;
                 Shoot(Act.Rest);
             }
             if (act != Act.Attack)
@@ -726,12 +738,12 @@ namespace Airerage.Runtime.Presentation
             _target.Roll += _lean;
         }
 
-        private static string ClipOf(Act shot)
+        private string ClipOf(Act shot)
         {
             switch (shot)
             {
                 case Act.Rest:
-                    return "rest";
+                    return _rests[_restIndex];
                 case Act.Stop:
                     return "stop";
                 case Act.Land:

@@ -33,9 +33,13 @@ namespace Airerage.Runtime.Presentation
         private static readonly int OwnerColorId = Shader.PropertyToID("_OwnerColor");
         private static readonly int OwnerPixelsId = Shader.PropertyToID("_OwnerPixels");
         private static readonly int OutlinePixelsId = Shader.PropertyToID("_OutlinePixels");
-        private static readonly int PaletteId = Shader.PropertyToID("_Palette");
-        private static readonly int PaletteColorId = Shader.PropertyToID("_PaletteColor");
-        private static readonly int PaletteNeutralId = Shader.PropertyToID("_PaletteNeutral");
+        private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
+        private static readonly int RecolorId = Shader.PropertyToID("_Recolor");
+        private static readonly int ZoneRolesId = Shader.PropertyToID("_ZoneRoles");
+        private static readonly int ZoneTurnId = Shader.PropertyToID("_ZoneTurn");
+        private static readonly int[] ZoneFromIds = Ids("_ZoneFrom");
+        private static readonly int[] ZoneToIds = Ids("_ZoneTo");
+        private static readonly int[] ShadeToIds = Ids("_ShadeTo");
 
         // まばたき（コマ）: 閉じる・閉じている・開く。次のまばたきまでは 2〜5 秒。
         private const float BlinkClose = 3f;
@@ -60,14 +64,15 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private float _hipsScale = 1f;
         [SerializeField] private HelperBoneFollow _helpers;
         [SerializeField] private HairSway _hair = new HairSway();
-        [Tooltip("色違いで色を替える部品（服）")]
-        [SerializeField] private Renderer[] _clothes = Array.Empty<Renderer>();
+        [Tooltip("身に付けたストックホルダー（なければ空）")]
+        [SerializeField] private StockHolderView _holder;
         [Tooltip("ワイヤーを握る所（手の骨と、手のひらまでのずれ。[0] = 左手、[1] = 右手）")]
         [SerializeField] private Transform[] _hands = Array.Empty<Transform>();
         [SerializeField] private Vector3[] _palms = Array.Empty<Vector3>();
 
         private HumanoidAnimator _animator;
         private Renderer[] _renderers;
+        private Surface[] _surfaces;
         private MaterialPropertyBlock _block;
         private Shape[] _shapes;
         private Color _owner = Color.clear;
@@ -80,6 +85,15 @@ namespace Airerage.Runtime.Presentation
         private float _blinkAt = 90f;
         private float _blinkTime;
         private uint _random = 0x9E3779B9;
+
+        // 部品の材質 1 つ。Roles は、塗り分けの絵の R・G・B・A の役（ColorRole。-1 なら替えない）。
+        private struct Surface
+        {
+            public Renderer Renderer;
+            public int Index;
+            public Material Material;
+            public int[] Roles;
+        }
 
         // 表情の形 1 つ（同じ名前の形を持つ部品は、まとめて動かす）。
         private sealed class Shape
@@ -106,10 +120,17 @@ namespace Airerage.Runtime.Presentation
         public HairSway Hair => _hair;
         public Transform Model => _model;
         public HumanoidMove[] Moves => _moves;
+        public StockHolderView Holder => _holder;
+
+        /// <summary>今の色違い（CharacterPalettes の番号）。</summary>
+        public int Palette => _palette;
+
+        /// <summary>ストックホルダーのコアの色（魔法陣・ワイヤー・ガードの光も同じ色にする）。</summary>
+        public override Color CoreColor => CharacterLooks.Of(_palette)[ColorRole.Core];
 
         /// <summary>部品をつなぐ（エディタのビルダーが呼ぶ）。</summary>
         public void Configure(HumanoidMotionAsset motion, HumanoidMove[] moves, Transform pose, Transform model, Bone[] bones, Transform hips, HelperBoneFollow helpers,
-            Renderer[] clothes, Transform[] hands, Vector3[] palms)
+            StockHolderView holder, Transform[] hands, Vector3[] palms)
         {
             _motion = motion;
             _moves = moves;
@@ -117,7 +138,7 @@ namespace Airerage.Runtime.Presentation
             _model = model;
             _bones = bones;
             _helpers = helpers;
-            _clothes = clothes;
+            _holder = holder;
             _hands = hands;
             _palms = palms;
             _hipsRest = hips.localPosition;
@@ -239,7 +260,29 @@ namespace Airerage.Runtime.Presentation
                 throw new InvalidOperationException($"{name}: 骨の数 {_bones.Length} が、動きのデータの {motion.Bones.Length} と違う（プレハブを作り直す）");
             }
             _animator = new HumanoidAnimator(motion, _moves, _model.localScale.x);
-            _renderers = _model.GetComponentsInChildren<Renderer>(true);
+            // ストックホルダーは、自分の色の決め方（StockHolderView）を持つので、ここでは塗らない。
+            var renderers = new List<Renderer>();
+            var surfaces = new List<Surface>();
+            foreach (Renderer renderer in _model.GetComponentsInChildren<Renderer>(true))
+            {
+                if (_holder != null && renderer.transform.IsChildOf(_holder.transform))
+                {
+                    continue;
+                }
+                renderers.Add(renderer);
+                Material[] materials = renderer.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    Vector4 roles = materials[i] != null && materials[i].HasProperty(ZoneRolesId) ? materials[i].GetVector(ZoneRolesId) : -Vector4.one;
+                    surfaces.Add(new Surface
+                    {
+                        Renderer = renderer, Index = i, Material = materials[i],
+                        Roles = new[] { Mathf.RoundToInt(roles.x), Mathf.RoundToInt(roles.y), Mathf.RoundToInt(roles.z), Mathf.RoundToInt(roles.w) },
+                    });
+                }
+            }
+            _renderers = renderers.ToArray();
+            _surfaces = surfaces.ToArray();
             _block = new MaterialPropertyBlock();
             var shapes = new Dictionary<string, Shape>(StringComparer.Ordinal);
             foreach (Renderer renderer in _renderers)
@@ -336,8 +379,8 @@ namespace Airerage.Runtime.Presentation
             }
             _flash = flash;
             _colorsChanged = false;
-            CharacterPalette palette = CharacterPalettes.All[_palette];
-            foreach (Renderer renderer in _renderers)
+            CharacterLook look = CharacterLooks.Of(_palette);
+            foreach (Surface surface in _surfaces)
             {
                 _block.Clear();
                 _block.SetFloat(FlashId, flash.a);
@@ -345,15 +388,71 @@ namespace Airerage.Runtime.Presentation
                 _block.SetColor(OwnerColorId, _owner);
                 _block.SetFloat(OwnerPixelsId, OwnerPixels);
                 _block.SetFloat(OutlinePixelsId, LinePixels);
-                if (_palette != 0 && Array.IndexOf(_clothes, renderer) >= 0)
+                if (_palette != 0)
                 {
-                    // シェーダーの Recolor が、CharacterPalettes.Apply と同じ規則で塗り替える。
-                    _block.SetVector(PaletteId, new Vector4(1f, palette.Target ? 1f : 0f, palette.NeutralHue, palette.NeutralSat));
-                    _block.SetVector(PaletteColorId, new Vector4(palette.SatScale, palette.SatAdd, palette.ValScale, palette.ValAdd));
-                    _block.SetVector(PaletteNeutralId, new Vector4(palette.Hue, palette.NeutralValScale, palette.NeutralValAdd, 0f));
+                    Recolor(_block, surface, look);
                 }
-                renderer.SetPropertyBlock(_block);
+                surface.Renderer.SetPropertyBlock(_block, surface.Index);
             }
+            if (_holder != null)
+            {
+                _holder.Resonance = look[ColorRole.Core];
+                _holder.Flash = flash;
+            }
+        }
+
+        // 材質 1 つの役ごとに、新しい色（明るい面・影の面・輪郭線）を渡す。0 番の色は絵のままなので、何も渡さない。
+        private static void Recolor(MaterialPropertyBlock block, in Surface surface, CharacterLook look)
+        {
+            bool any = false;
+            Vector4 turn = Vector4.one;
+            for (int i = 0; i < surface.Roles.Length; i++)
+            {
+                if (surface.Roles[i] < 0)
+                {
+                    continue;
+                }
+                var role = (ColorRole)surface.Roles[i];
+                Color color = look[role];
+                float from = surface.Material.GetVector(ZoneFromIds[i]).x;
+                if (role == ColorRole.Eye)
+                {
+                    turn[i] = CharacterLooks.EyeTurn(color);
+                }
+                else if (role == ColorRole.Hair && surface.Roles[0] == (int)ColorRole.Eye)
+                {
+                    color = CharacterLooks.LashOf(color);
+                }
+                block.SetVector(ZoneToIds[i], Target(color, from));
+                block.SetVector(ShadeToIds[i], Target(CharacterLooks.ShadeOf(color, role), from));
+                if (!any)
+                {
+                    // 線の色は、いちばん広い役（R）の影の色を、さらに暗くした色。
+                    Vector3 line = OkLab.From(CharacterLooks.ShadeOf(color, role));
+                    line.x *= 0.64f;
+                    block.SetColor(OutlineColorId, OkLab.ToColor(line));
+                }
+                any = true;
+            }
+            block.SetVector(ZoneTurnId, turn);
+            block.SetFloat(RecolorId, any ? 1f : 0f);
+        }
+
+        // 新しい色（OKLab）と、暗い所の出し方。暗い色（髪など）を明るい色へ移すときは、毛の筋の濃さの差が広がりすぎないように弱める。
+        private static Vector4 Target(Color color, float fromLightness)
+        {
+            Vector3 lab = OkLab.From(color);
+            return new Vector4(lab.x, lab.y, lab.z, Mathf.Lerp(1f, 0.42f, Mathf.Clamp01((lab.x - fromLightness) / 0.5f)));
+        }
+
+        private static int[] Ids(string name)
+        {
+            var ids = new int[4];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ids[i] = Shader.PropertyToID(name + i);
+            }
+            return ids;
         }
     }
 }

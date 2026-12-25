@@ -4,6 +4,7 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Profile;
+using Airerage.Runtime.Settings;
 using Airerage.Runtime.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -16,13 +17,13 @@ namespace Airerage.PlayMode.Tests
 {
     /// <summary>
     /// 日替わりのミッションとショップ（docs/23_quality_up_plan.md T10-28a。L-4）:
-    /// NETWORK の下の MISSIONS &amp; SHOP を開くと今日のミッションが 3 つ出て、ショップの品は決定 2 回で交換して付けられ（足りなければ何も変えない）、
+    /// NETWORK の下の MISSIONS &amp; SHOP を開くと今日のミッションが 3 つ出て、ショップの品は確認のはいで購入して付けられ（足りなければ失敗演出だけで何も変えない）、
     /// MUSIC のタブではカーソルを合わせた曲を試しに流し、戻ると試しの曲をやめる。
     /// </summary>
     public sealed class MissionShopFlowTests
     {
         [UnityTest]
-        public IEnumerator ShopOpensFromNetwork_BuysWithTwoPresses_AndPreviewsMusic()
+        public IEnumerator ShopOpensFromNetwork_ConfirmsBeforeBuying_AndPreviewsMusic()
         {
             // PlayMode のテストの一時的なプロフィール（PlayModeTestStorage）に、ポイントだけを入れておく。
             ProfileStore.Default.Update(profile =>
@@ -67,26 +68,54 @@ namespace Airerage.PlayMode.Tests
             Assert.That(ProfileStore.Default.Load().Missions.Count, Is.EqualTo(DailyMissions.SlotCount), "今日のミッションを保存しない");
             Assert.That(screen.HeadingText, Is.EqualTo("EASY"));
 
-            // 模様: 1 回目は「もう 1 回」を待つだけ。2 回目で交換して付ける。
+            // 模様: 値段は選んでいない行にも出す。決定で確認を出し、いいえなら何もしない。はいで購入して付ける。
             screen.SwitchTab(MissionShopScreen.PatternsTab);
             yield return null;
             Assert.That(screen.RowCount, Is.EqualTo(ShopCatalog.Patterns().Count));
             string pattern = screen.ItemAt(0);
-            screen.ActivateRow(0);
-            Assert.That(screen.ArmedIndex, Is.EqualTo(0), "1 回目で交換した");
-            Assert.That(screen.Profile.Owns(pattern), Is.False);
-            screen.ActivateRow(0);
-            Assert.That(screen.ArmedIndex, Is.EqualTo(-1));
+            MenuOption last = screen.Rows[screen.RowCount - 1];
+            Assert.That(last.IsSelected, Is.False);
+            Assert.That(last.Sub.text, Does.EndWith(" P"), "値段がない");
+            Assert.That(last.Sub.color.a, Is.EqualTo(1f).Within(0.01f), "選んでいない行の値段が見えない");
+            Assert.That(last.Accent, Is.EqualTo(MenuAccents.Network), "買っていない物が NETWORK の色でない");
+            screen.Rows[0].Button.onClick.Invoke();
+            Assert.That(screen.Dialog.IsShowing, Is.True, "購入の確認が出ない");
+            Assert.That(screen.Dialog.Message, Does.Contain(Loc.T("BUY THIS?", "購入しますか？")));
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(screen.Dialog.No.gameObject), "最初に「いいえ」を選んでいない");
+            yield return Wait(0.25f);
+            screen.Dialog.No.Button.onClick.Invoke();
+            Assert.That(screen.Dialog.IsShowing, Is.False);
+            Assert.That(screen.Profile.Owns(pattern), Is.False, "いいえで購入した");
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(screen.Rows[0].gameObject), "確認を閉じても元の行に戻らない");
+            screen.Rows[0].Button.onClick.Invoke();
+            yield return Wait(0.25f);
+            screen.Dialog.Yes.Button.onClick.Invoke();
+            Assert.That(screen.Dialog.IsShowing, Is.False);
+            Assert.That(screen.Rows[0].Sub.text, Does.Contain(Loc.T("EQUIPPED", "購入済")), "買った物が購入済にならない");
+            Assert.That(screen.Rows[0].Accent, Is.Not.EqualTo(MenuAccents.Network));
             PlayerProfile saved = ProfileStore.Default.Load();
-            Assert.That(saved.Owns(pattern), Is.True, "2 回目で交換しない");
-            Assert.That(saved.Pattern, Is.EqualTo(pattern), "交換した模様を付けない");
+            Assert.That(saved.Owns(pattern), Is.True, "はいで購入しない");
+            Assert.That(saved.Pattern, Is.EqualTo(pattern), "購入した模様を付けない");
             Assert.That(saved.Points, Is.EqualTo(100));
 
-            // ポイントが足りない品は、何度押しても何も変えない。
+            // ポイントが足りない品は、確認を出さずに失敗演出（札が左右に震え、光らない）。
             string second = screen.ItemAt(1);
-            screen.ActivateRow(1);
-            screen.ActivateRow(1);
-            Assert.That(screen.ArmedIndex, Is.EqualTo(-1), "足りないのに「もう 1 回」を待つ");
+            screen.Rows[1].Button.Select();
+            yield return Wait(0.4f);
+            float home = ((RectTransform)screen.Rows[1].transform).anchoredPosition.x;
+            screen.Rows[1].Button.onClick.Invoke();
+            Assert.That(screen.Dialog.IsShowing, Is.False, "足りないのに購入の確認が出る");
+            Assert.That(screen.Rows[1].IsRefusing, Is.True, "足りないのに失敗演出が出ない");
+            Assert.That(screen.Rows[1].Burst, Is.Null, "足りないのに決定の光が出る");
+            float moved = 0f;
+            while (screen.Rows[1].IsRefusing)
+            {
+                yield return null;
+                moved = Mathf.Max(moved, Mathf.Abs(((RectTransform)screen.Rows[1].transform).anchoredPosition.x - home));
+            }
+            Assert.That(moved, Is.GreaterThan(3f), "札が震えない");
+            yield return null;
+            Assert.That(((RectTransform)screen.Rows[1].transform).anchoredPosition.x, Is.EqualTo(home).Within(0.5f), "震えた後に元の場所へ戻らない");
             Assert.That(ProfileStore.Default.Load().Owns(second), Is.False);
             Assert.That(ProfileStore.Default.Load().Points, Is.EqualTo(100));
 
@@ -146,18 +175,30 @@ namespace Airerage.PlayMode.Tests
             MissionShopScreen screen = menu.Shop;
             screen.SwitchTab(MissionShopScreen.ColorsTab);
             yield return null;
-            // 衣装のある 7 体 × 交換する色 4 つ。
-            Assert.That(screen.RowCount, Is.EqualTo(7 * (CharacterPalettes.Count - CharacterPalettes.FreeCount)), "COLORS の品の数が違う");
+            // 衣装のある 7 体の一覧 → 決定で、そのキャラクターの交換する色 18 個。戻ると一覧の元の行。
+            Assert.That(screen.RowCount, Is.EqualTo(7), "COLORS のキャラクターの数が違う");
+            screen.ActivateRow(1);
+            Assert.That(screen.ColorsOf, Is.Not.Empty, "キャラクターの色の一覧を開かない");
+            string second = screen.ColorsOf;
+            ExecuteEvents.Execute(screen.Rows[0].gameObject, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
+            Assert.That(screen.IsShowing, Is.True, "色の一覧から戻ると画面が閉じる");
+            Assert.That(screen.ColorsOf, Is.Empty);
+            Assert.That(screen.SelectedIndex, Is.EqualTo(1), "一覧の元の行に戻らない");
+            screen.ActivateRow(0);
+            Assert.That(screen.ColorsOf, Is.Not.EqualTo(second));
+            Assert.That(screen.RowCount, Is.EqualTo(CharacterPalettes.Count - CharacterPalettes.FreeCount), "COLORS の品の数が違う");
             string key = screen.ItemAt(0);
             Assert.That(CharacterPalettes.TryParseKey(key, out string characterName, out int palette), Is.True, "COLORS の品が色の鍵でない");
             Assert.That(palette, Is.EqualTo(CharacterPalettes.FreeCount));
             screen.ActivateRow(0);
-            screen.ActivateRow(0);
+            yield return Wait(0.25f);
+            screen.Dialog.Yes.Button.onClick.Invoke();
             PlayerProfile saved = ProfileStore.Default.Load();
-            Assert.That(saved.Owns(key), Is.True, "2 回目で交換しない");
+            Assert.That(saved.Owns(key), Is.True, "はいで購入しない");
             Assert.That(saved.ColorOf(characterName), Is.EqualTo(palette), "交換した色をそのキャラクターの色にしない");
             Assert.That(saved.Points, Is.Zero);
 
+            ExecuteEvents.Execute(screen.Rows[0].gameObject, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
             ExecuteEvents.Execute(screen.Rows[0].gameObject, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
             menu.Transition.Complete();
             yield return null;
@@ -192,6 +233,15 @@ namespace Airerage.PlayMode.Tests
             Assert.That(characters.PaletteOf(0), Is.EqualTo(1), "対の色へ回らない");
             characters.Icon(index).OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
             Assert.That(ProfileStore.Default.Load().ColorOf(characterName), Is.EqualTo(1), "決めた色をプロフィールに残さない");
+        }
+
+        private static IEnumerator Wait(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+            {
+                yield return null;
+            }
         }
     }
 }

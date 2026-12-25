@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_SR_Anklet
+  m_Shader: {fileID: 4800000, guid: 1136ba8782e04ca39d179727f8c96016, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: adff358aba4455f7abd7ba2b24cd21f9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShadeMap:
+        m_Texture: {fileID: 2800000, guid: 55d4888a3f43d2d7180d2849f5efb7d9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ZoneMap:
+        m_Texture: {fileID: 2800000, guid: 04ae37771f2cde365961f61e16584a3a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Cull: 2
+    - _Edge: 0.3
+    - _Flash: 0
+    - _LightInfluence: 0.35
+    - _OutlinePixels: 0.7
+    - _OutlineWidth: 0.0009
+    - _OwnerPixels: 0
+    - _ReceiveShadow: 1
+    - _Recolor: 0
+    - _Soft: 0.03
+    m_Colors:
+    - _FlashColor: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlineColor: {r: 0.043137256, g: 0.050980393, b: 0.09411765, a: 1}
+    - _OwnerColor: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeFrom0: {r: 0.600802, g: -0.09066475, b: -0.04764145, a: 1}
+    - _ShadeFrom1: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeFrom2: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeFrom3: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo0: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo1: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo2: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo3: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneFrom0: {r: 0.79382735, g: -0.13801229, b: -0.010110558, a: 1}
+    - _ZoneFrom1: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneFrom2: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneFrom3: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneRoles: {r: 8, g: -1, b: -1, a: -1}
+    - _ZoneTo0: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTo1: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTo2: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTo3: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTurn: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

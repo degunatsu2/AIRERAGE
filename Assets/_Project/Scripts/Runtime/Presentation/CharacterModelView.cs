@@ -38,6 +38,9 @@ namespace Airerage.Runtime.Presentation
         /// <summary>だれかを見分ける色（プレイヤーの色）を付ける。</summary>
         public abstract void SetOwnerColor(Color color);
 
+        /// <summary>身に付けた装置のコアの色。A が 0 なら装置を持たない（光は、キャラクターのテーマの色にする）。</summary>
+        public virtual Color CoreColor => Color.clear;
+
         /// <summary>Render の前に、状態のほかの様子を渡す（使わないモデルは何もしない）。</summary>
         public virtual void SetMoment(in CharacterMoment moment)
         {

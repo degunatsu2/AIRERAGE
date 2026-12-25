@@ -150,7 +150,7 @@ namespace Airerage.Runtime.Tests
         {
             // 取り込みの設定に前の版の骨の位置が残ると、姿勢を付けたときに、その骨だけが前の位置へ戻る（目が外へずれていた。2026-12-24）。
             var animator = _model.GetComponent<Animator>();
-            Dictionary<string, Vector3> model = _model.GetComponentsInChildren<Transform>().ToDictionary(t => t.name, t => t.localPosition);
+            Dictionary<string, Vector3> model = _model.GetComponentsInChildren<Transform>().Where(t => t.GetComponentInParent<StockHolderView>(true) == null).ToDictionary(t => t.name, t => t.localPosition);
             foreach (SkeletonBone bone in animator.avatar.humanDescription.skeleton.Skip(1))
             {
                 Assert.That(model.TryGetValue(bone.name, out Vector3 at), Is.True, bone.name);

@@ -31,7 +31,38 @@ namespace Airerage.Editor.Characters
             ("Face", 0.04f, 0.022f, 0.0013f, "#9C5448"), ("Skin", 0.24f, 0.022f, 0.0013f, "#9C5448"), ("Eyes", -1f, 0.022f, 0f, null), ("Hair", 0.30f, 0.022f, 0.0011f, "#1F171C"),
             ("Jacket", 0.34f, 0.07f, 0.0019f, "#07525E"), ("Shirt", 0.30f, 0.06f, 0.0012f, "#6A7192"), ("Shorts", 0.32f, 0.05f, 0.0017f, "#0D1430"),
             ("Compression", 0.46f, 0.022f, 0.0015f, "#08090D"), ("Socks", 0.30f, 0.04f, 0.0015f, "#6A7192"), ("Shoes", 0.32f, 0.022f, 0.0017f, "#33550C"),
+            ("Anklet", 0.30f, 0.03f, 0.0009f, "#0B0D18"),
         };
+
+        // 色違いの塗り分け: 材質ごとの役（塗り分けの絵 T_SR_*_Zones の R・G・B・A の順）と、絵の中の元の色（明るい面・影の面）。
+        // 並びは tools/characters/storm_runner/zones.py と同じ。塗り分けの絵のない材質は、全部が 1 つ目の役。
+        private static readonly Dictionary<string, (ColorRole Role, string Lit, string Shade)[]> Zones = new Dictionary<string, (ColorRole, string, string)[]>
+        {
+            ["Jacket"] = new[] { (ColorRole.Main, "#07DECB", "#079DA3"), (ColorRole.Accent, "#C5F506", "#86C800") },
+            ["Shirt"] = new[] { (ColorRole.Light, "#FCFCFF", "#CDD2EA"), (ColorRole.Sub, "#213358", "#141F3C") },
+            ["Shorts"] = new[] { (ColorRole.Sub, "#203257", "#131E3E"), (ColorRole.Light, "#E1E3EA", "#B1B7D5") },
+            ["Compression"] = new[] { (ColorRole.Dark, "#15181F", "#11131A") },
+            ["Socks"] = new[] { (ColorRole.Light, "#FAFBFF", "#C9CEE8"), (ColorRole.Main, "#09C9C2", "#0797A0") },
+            ["Shoes"] = new[] { (ColorRole.Accent, "#BDF000", "#70BC0A"), (ColorRole.Sub, "#18213F", "#0E142B"), (ColorRole.Light, "#F8F9FD", "#C3C9E7") },
+            ["Hair"] = new[] { (ColorRole.Hair, "#453839", "#2C232E"), (ColorRole.Main, "#15CDBE", "#067F94") },
+            ["Face"] = new[] { (ColorRole.Skin, "#FFDCC5", "#F0AE9C") },
+            ["Skin"] = new[] { (ColorRole.Skin, "#FFDCC5", "#F0AE9C") },
+            ["Anklet"] = new[] { (ColorRole.Core, "#14D8C6", "#0591A0") },
+            // 目の絵は影を付けないので、影の色も同じ。まつげと眉は髪、まぶたの裏と目頭は肌の色。
+            ["Eyes"] = new[]
+            {
+                (ColorRole.Eye, "#1C9FB4", "#1C9FB4"), (ColorRole.Hair, "#1B252A", "#1B252A"), (ColorRole.Hair, "#2C2320", "#2C2320"), (ColorRole.Skin, "#EAB09E", "#EAB09E"),
+            },
+        };
+
+        // 塗り分けの絵のない材質。
+        private static readonly string[] OneZone = { "Compression", "Face", "Skin" };
+
+        // 左の足首の帯（tools/characters/storm_runner/anklet.py）と、そこに付けるストックホルダー（docs/25）。
+        private const string AnkletPath = Folder + "StormRunnerAnklet.fbx";
+        private const string AnkletBone = "LowerLeg.L";
+        private const string AnkletSocket = "SOCKET_StockHolder";
+        private const float HolderScale = 0.86f;            // anklet.py の SCALE と同じ
 
         // 目の角膜（透明な光沢の面。絵は使わない）。
         private const string CorneaMaterial = "M_SR_Cornea";
@@ -65,7 +96,6 @@ namespace Airerage.Editor.Characters
                 Move(AttackSlot.Special2, HumanoidMoveStyle.Aimed, "rocket"),
                 Move(AttackSlot.Super, HumanoidMoveStyle.Upper, "castle"),
             },
-            ClothMaterials = new[] { "M_SR_Jacket", "M_SR_Shirt", "M_SR_Shorts", "M_SR_Compression", "M_SR_Socks", "M_SR_Shoes" },
             Hairs = new[]
             {
                 new HumanoidModelBuilder.Hair
@@ -195,12 +225,38 @@ namespace Airerage.Editor.Characters
                     };
                 }).ToArray();
                 root.AddComponent<HelperBoneFollow>().Configure(hems, arms);
+                WearStockHolder(root.transform, bones[AnkletBone], materials["M_SR_Anklet"]);
                 return PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
             finally
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        // 左の足首に帯を巻き、ストックホルダーを付ける。帯の FBX は体と同じ原点で書き出してあるので、原点に置いてから、すねの骨の子にする。
+        private static void WearStockHolder(Transform root, Transform bone, Material material)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(AnkletPath);
+            var holder = AssetDatabase.LoadAssetAtPath<GameObject>(StockHolderBuilder.PrefabPath);
+            if (model == null || holder == null)
+            {
+                throw new InvalidOperationException($"足首の帯 {AnkletPath} か、ストックホルダー {StockHolderBuilder.PrefabPath} が読み込めない");
+            }
+            GameObject strap = Object.Instantiate(model, root);
+            strap.name = "Anklet";
+            foreach (Renderer part in strap.GetComponentsInChildren<Renderer>())
+            {
+                part.sharedMaterials = part.sharedMaterials.Select(_ => material).ToArray();
+            }
+            Transform socket = strap.GetComponentsInChildren<Transform>().First(t => t.name == AnkletSocket);
+            strap.transform.SetParent(bone, true);
+            Transform worn = Object.Instantiate(holder).transform;
+            worn.name = "StockHolder";
+            worn.SetPositionAndRotation(socket.position, socket.rotation);
+            worn.localScale = Vector3.one * HolderScale;
+            worn.SetParent(bone, true);
+            worn.GetComponent<StockHolderView>().Resonance = CharacterLooks.Of(0)[ColorRole.Core];
         }
 
         /// <summary>
@@ -283,11 +339,33 @@ namespace Airerage.Editor.Characters
                     material.SetColor("_OutlineColor", outline);
                 }
                 material.SetFloat("_Cull", name == "Jacket" || name == "Shorts" || name == "Face" || name == "Skin" ? 0f : 2f); // 両面を描く材質（scene.py の BOTH_SIDES と同じ）
+                (ColorRole Role, string Lit, string Shade)[] zones = Zones[name];
+                material.SetTexture("_ZoneMap", OneZone.Contains(name) ? null : Texture(name, "Zones"));
+                var roles = -Vector4.one;
+                for (int i = 0; i < zones.Length; i++)
+                {
+                    roles[i] = (int)zones[i].Role;
+                    material.SetVector("_ZoneFrom" + i, Source(zones[i].Lit, zones[i].Role));
+                    material.SetVector("_ShadeFrom" + i, Source(zones[i].Shade, zones[i].Role));
+                }
+                material.SetVector("_ZoneRoles", roles);
                 EditorUtility.SetDirty(material);
                 made[material.name] = material;
             }
             AssetDatabase.SaveAssets();
             return made;
+        }
+
+        // 絵の中の元の色（OKLab）と、色みを回して移すか（w = 1）。白・黒・髪のように色みの薄い所と肌は、色みを足して移す
+        // （回すと、ほおの赤みなどの小さな差が大きく振れる）。
+        private static Vector4 Source(string html, ColorRole role)
+        {
+            if (!ColorUtility.TryParseHtmlString(html, out Color color))
+            {
+                throw new InvalidOperationException($"色 {html} が読めない");
+            }
+            Vector3 lab = OkLab.From(color);
+            return new Vector4(lab.x, lab.y, lab.z, role == ColorRole.Skin ? 0f : Mathf.SmoothStep(0f, 1f, (new Vector2(lab.y, lab.z).magnitude - 0.04f) / 0.05f));
         }
 
         private static Material LoadOrCreate(string folder, string name, string shaderName)

@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_SR_Anklet
+    second: {fileID: 2100000, guid: fa391b129c0347f7d8c5b93ad679f792, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_SR_Compression
     second: {fileID: 2100000, guid: f6851e71786c7e544a32205db22e2f9f, type: 2}
   - first:

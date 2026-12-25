@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Profile;
@@ -53,9 +54,11 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
-        public void Palettes_AreSixWithNames_AndTheFirstTwoAreFree()
+        public void Palettes_AreTwentyWithNames_AndTheFirstTwoAreFree()
         {
+            Assert.That(CharacterPalettes.Count, Is.EqualTo(20));
             Assert.That(CharacterPalettes.All.Length, Is.EqualTo(CharacterPalettes.Count));
+            Assert.That(CharacterLooks.All.Length, Is.EqualTo(CharacterPalettes.Count));
             for (int p = 0; p < CharacterPalettes.Count; p++)
             {
                 Assert.That(CharacterPalettes.All[p].NameEn, Is.Not.Empty);
@@ -90,6 +93,39 @@ namespace Airerage.Runtime.Tests
             Assert.That(midnightHue, Is.EqualTo(0.63f).Within(0.01f));
         }
 
+        // 20 色の、服の主な色・差し色・髪・目・肌の組み合わせが重ならない（OKLab の差の合計が離れている）。
+        [Test]
+        public void Looks_DoNotRepeatTheSameCombination()
+        {
+            var roles = new[] { ColorRole.Main, ColorRole.Accent, ColorRole.Sub, ColorRole.Hair, ColorRole.Eye, ColorRole.Skin };
+            for (int a = 0; a < CharacterPalettes.Count; a++)
+            {
+                for (int b = 0; b < a; b++)
+                {
+                    float[] far = roles.Select(r => Vector3.Distance(OkLab.From(CharacterLooks.All[a][r]), OkLab.From(CharacterLooks.All[b][r]))).ToArray();
+                    string pair = $"{CharacterPalettes.All[a].NameEn} と {CharacterPalettes.All[b].NameEn}";
+                    Assert.That(far.Sum(), Is.GreaterThan(0.6f), $"{pair} の組み合わせが似ている");
+                    Assert.That(far.Count(d => d > 0.08f), Is.GreaterThanOrEqualTo(4), $"{pair} は同じ色の所が多い");
+                    Assert.That(far[0] + far[3], Is.GreaterThan(0.14f), $"{pair} は上着も髪も似ている");
+                }
+            }
+        }
+
+        [Test]
+        public void OkLab_RoundTrips_AndShadesAreDarkerAndTurnCool()
+        {
+            foreach (CharacterLook look in CharacterLooks.All)
+            {
+                for (int i = 0; i < CharacterLook.Roles; i++)
+                {
+                    Color color = look[(ColorRole)i];
+                    AssertColor(OkLab.ToColor(OkLab.From(color)), color, $"{(ColorRole)i}");
+                    Vector3 shade = OkLab.From(CharacterLooks.ShadeOf(color, (ColorRole)i));
+                    Assert.That(shade.x, Is.LessThan(OkLab.From(color).x), $"{(ColorRole)i} の影が明るい");
+                }
+            }
+        }
+
         [Test]
         public void Keys_ParseOnlyTheShopColors()
         {
@@ -98,7 +134,7 @@ namespace Airerage.Runtime.Tests
             Assert.That(character, Is.EqualTo("Thief"));
             Assert.That(palette, Is.EqualTo(3));
             Assert.That(CharacterPalettes.TryParseKey("color.Thief.1", out _, out _), Is.False, "初めから使える色は品ではない");
-            Assert.That(CharacterPalettes.TryParseKey("color.Thief.6", out _, out _), Is.False);
+            Assert.That(CharacterPalettes.TryParseKey("color.Thief.20", out _, out _), Is.False);
             Assert.That(CharacterPalettes.TryParseKey("color..3", out _, out _), Is.False);
             Assert.That(CharacterPalettes.TryParseKey("music.menu.Stage_Kitchen", out _, out _), Is.False);
             Assert.That(CharacterPalettes.TryParseKey(null, out _, out _), Is.False);

@@ -740,7 +740,7 @@ def face_mesh():
     con = I['eye_curve'](EYE_TOP, EYE_BOT) - np.array(EYE_M)
     rim(I['eye'], True, [(.997, lid_gap(con[:, 0], con[:, 1]) + .0004, 0), (1.06, .0075, 0)], 'M_SR_Eyes', lid)
     # 唇の縁は、口の線と同じ色（肌の色のままだと、口の中との間に明るい線が出る）
-    lip = lambda i, j, s: tuple(E_.at_uv('lash_low', .10, .5))
+    lip = lambda i, j, s: tuple(E_.at_uv('line', .10, .5))
     e1 = rim(I['mouth'], False, [(.985, .0012, 0)], 'M_SR_Eyes', lip)
     # 口の中（袋）
     src = np.array(I['mouth'])

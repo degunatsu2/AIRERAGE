@@ -15,7 +15,13 @@ namespace Airerage.Runtime.Presentation
         // 門がいちばん開いたときの角度（度）。tools/equipment/stock_holder/design.py の GATE_OPEN と同じ。
         private const float GateAngle = 22f;
 
+        // コアが光ったとき（Charge = 1）の、光る所の明るさの倍率。
+        private const float ChargedGlow = 3.4f;
+
         private static readonly int PaintColor = Shader.PropertyToID("_PaintColor");
+        private static readonly int GlowBoost = Shader.PropertyToID("_GlowBoost");
+        private static readonly int FlashId = Shader.PropertyToID("_Flash");
+        private static readonly int FlashColorId = Shader.PropertyToID("_FlashColor");
 
         [SerializeField, ColorUsage(false)] private Color _resonance = DefaultResonance;
         [SerializeField, Range(0f, 1f)] private float _gateOpen;
@@ -23,6 +29,8 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Renderer[] _tinted;
 
         private MaterialPropertyBlock _block;
+        private float _charge;
+        private Color _flash = Color.clear;
 
         /// <summary>共鳴の色。</summary>
         public Color Resonance
@@ -30,8 +38,40 @@ namespace Airerage.Runtime.Presentation
             get => _resonance;
             set
             {
-                _resonance = value;
-                Apply();
+                if (_resonance != value)
+                {
+                    _resonance = value;
+                    Apply();
+                }
+            }
+        }
+
+        /// <summary>コアの光の強さ（0 = ふだん、1 = ワイヤーやガードを出している間）。</summary>
+        public float Charge
+        {
+            get => _charge;
+            set
+            {
+                float charge = Mathf.Clamp01(value);
+                if (!Mathf.Approximately(_charge, charge))
+                {
+                    _charge = charge;
+                    Apply();
+                }
+            }
+        }
+
+        /// <summary>全体を光らせる色（A = 強さ。攻撃を受けた瞬間などに、体と一緒に光る）。</summary>
+        public Color Flash
+        {
+            get => _flash;
+            set
+            {
+                if (_flash != value)
+                {
+                    _flash = value;
+                    Apply();
+                }
             }
         }
 
@@ -73,8 +113,18 @@ namespace Airerage.Runtime.Presentation
             _block ??= new MaterialPropertyBlock();
             foreach (Renderer part in _tinted)
             {
+                if (part == null)
+                {
+                    continue;           // プレハブの読み込みの途中（OnValidate）では、まだ部品がない。読み終わると OnEnable が染める
+                }
                 part.GetPropertyBlock(_block);
                 _block.SetColor(PaintColor, _resonance);
+                if (part.sharedMaterial != null && part.sharedMaterial.HasProperty(GlowBoost))
+                {
+                    _block.SetFloat(GlowBoost, part.sharedMaterial.GetFloat(GlowBoost) * Mathf.Lerp(1f, ChargedGlow, _charge));
+                }
+                _block.SetFloat(FlashId, _flash.a);
+                _block.SetColor(FlashColorId, new Color(_flash.r, _flash.g, _flash.b));
                 part.SetPropertyBlock(_block);
             }
             _gate.localRotation = Quaternion.Euler(0f, 0f, -GateAngle * _gateOpen);

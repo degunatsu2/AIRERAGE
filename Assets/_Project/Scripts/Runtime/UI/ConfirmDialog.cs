@@ -6,12 +6,11 @@ using Airerage.Runtime.Settings;
 namespace Airerage.Runtime.UI
 {
     /// <summary>
-    /// ゲームを終了する前の確認（ユーザーの要望、2026-10-20）: 画面の真ん中に「ゲームを終了します。本当によろしいですか？」と
-    /// 「はい」「いいえ」。最初は「いいえ」を選ぶ。はいで Confirmed、いいえか戻る操作（Esc・B）で閉じて、開いた側の続き（Show に渡した
-    /// onCancel）へ。後ろは暗くし、クリックを通さない。開いた直後の少しの間は決定と戻るを受け付けない（開いたキーで閉じないように）。
+    /// 「はい」「いいえ」の確認。ゲームを終了する前（ユーザーの要望、2026-10-20）と、ショップで購入する前（2026-12-25）に出す。
+    /// 最初は「いいえ」を選ぶ。はいで Show に渡した onYes、いいえか戻る操作（Esc・B）で閉じて onCancel へ。後ろは暗くし、クリックを通さない。開いた直後の少しの間は決定と戻るを受け付けない（開いたキーで閉じないように）。
     /// 日本語は日本語の字体で書く（GameFonts.Japanese）。
     /// </summary>
-    public sealed class QuitConfirmDialog : MonoBehaviour
+    public sealed class ConfirmDialog : MonoBehaviour
     {
         private const float InputGuardSeconds = 0.2f;
 
@@ -19,26 +18,24 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MenuOption _yes;
         [SerializeField] private MenuOption _no;
 
+        private Action _onYes;
         private Action _onCancel;
         private float _shownAt;
-
-        /// <summary>「はい」を選んだ（ゲームを終える）。</summary>
-        public event Action Confirmed;
 
         public bool IsShowing => gameObject.activeSelf;
         public MenuOption Yes => _yes;
         public MenuOption No => _no;
         public string Message => _message != null ? _message.text : string.Empty;
 
-        /// <summary>確認の文（英語と日本語）。</summary>
-        public const string MessageEnglish = "QUIT THE GAME?";
-        public const string MessageJapanese = "ゲームを終了しますか？";
+        /// <summary>ゲームを終了する前の文（英語と日本語）。</summary>
+        public const string QuitEnglish = "QUIT THE GAME?";
+        public const string QuitJapanese = "ゲームを終了しますか？";
 
         private void Awake()
         {
             if (_message == null || _yes == null || _no == null)
             {
-                Debug.LogError($"{name}: 終了の確認の項目が設定されていません", this);
+                Debug.LogError($"{name}: 確認の項目が設定されていません", this);
                 enabled = false;
                 return;
             }
@@ -48,7 +45,11 @@ namespace Airerage.Runtime.UI
                 {
                     return;
                 }
-                Confirmed?.Invoke();
+                Hide();
+                Action onYes = _onYes;
+                _onYes = null;
+                _onCancel = null;
+                onYes?.Invoke();
             });
             _no.Clicked.AddListener(Cancel);
             _yes.Cancelled += Cancel;
@@ -68,13 +69,16 @@ namespace Airerage.Runtime.UI
             };
         }
 
-        /// <summary>出す（「いいえ」を選ぶ）。onCancel は、いいえ・戻るで閉じたときに呼ぶ。</summary>
-        public void Show(Action onCancel)
+        /// <summary>
+        /// 出す（「いいえ」を選ぶ）。文は英語と日本語で渡す。onYes は「はい」で閉じた後に、onCancel は「いいえ」と戻るで閉じた後に呼ぶ。
+        /// </summary>
+        public void Show(string english, string japanese, Action onYes, Action onCancel)
         {
+            _onYes = onYes;
             _onCancel = onCancel;
             _shownAt = Time.unscaledTime;
             // 言語の設定に合わせる（日本語なら日本語の字体）。
-            LocalizedText.Show(_message, MessageEnglish, MessageJapanese);
+            LocalizedText.Show(_message, english, japanese);
             foreach (Text text in new[] { _yes.LabelText, _no.LabelText })
             {
                 text.font = GameFonts.Switch(text.font, Loc.Japanese);
@@ -98,6 +102,7 @@ namespace Airerage.Runtime.UI
             }
             Hide();
             Action onCancel = _onCancel;
+            _onYes = null;
             _onCancel = null;
             onCancel?.Invoke();
         }

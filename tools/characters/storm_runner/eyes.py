@@ -7,7 +7,8 @@ import head as H
 ATLAS = dict(iris=(.01, .01, .45, .53), sclera=(.47, .01, .99, .37), lash=(.47, .39, .99, .47), brow=(.47, .49, .99, .55),
              lid=(.47, .57, .60, .80), light=(.62, .57, .72, .67), light2=(.74, .57, .84, .67), lash_low=(.62, .69, .84, .75),
              teeth=(.01, .56, .45, .70), mouth=(.01, .72, .45, .99), tongue=(.47, .82, .75, .99),
-             spike=(.77, .83, .99, .89), lash_side=(.77, .91, .99, .99))
+             spike=(.77, .83, .99, .89), lash_side=(.77, .91, .99, .99),
+             line=(.86, .57, .97, .65))             # 口の線・唇のふち・鼻の印（下まつげと同じ色。色違いで髪の色にならないように分ける）
 
 
 def at_uv(region, u, v):
@@ -447,7 +448,7 @@ def nose_mark():
     """鼻の下の短い線（立ち絵の鼻の印）。面に描くと鼻の下側の面で伸びるので、小さな帯にする。"""
     py = np.array([290.2, 291.2, 292.4, 293.6, 294.6]) + H.NOSE_DY
     w = np.array([.22, .48, .52, .44, .18])
-    return strip_pts(np.stack([w, py], 1), np.stack([-w, py], 1), 'lash_low', .0004, .0004, .78, .9)
+    return strip_pts(np.stack([w, py], 1), np.stack([-w, py], 1), 'line', .0004, .0004, .78, .9)
 
 
 BROW_C = [(18.6, 207.2), (26.0, 203.8), (35.0, 201.2), (45.0, 200.0), (55.0, 200.3), (65.0, 202.2), (75.0, 205.4), (84.0, 209.6)]
@@ -491,7 +492,7 @@ def mouth_line(name):
         rows.append(p)
     m = Mesh('line', 'M_SR_Eyes')
     u = np.r_[np.full(n, .05), np.linspace(.15, .8, len(c) - n)]
-    m.grid(np.array(rows), np.stack([at_uv('lash_low', u, np.full(len(c), v)) for v in (.2, .5, .8)]))
+    m.grid(np.array(rows), np.stack([at_uv('line', u, np.full(len(c), v)) for v in (.2, .5, .8)]))
     return m
 
 

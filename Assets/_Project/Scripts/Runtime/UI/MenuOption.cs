@@ -28,6 +28,8 @@ namespace Airerage.Runtime.UI
     /// - W2 レターライズ: 選んだ瞬間、名前の文字が 1 文字ずつ順にはね上がって戻る（LetterRise。文字の網だけを動かす）。
     /// - W16 サブラベル（_sub がある項目。メインメニュー）: 札の右に、日本語の小さな説明が左からすべり出る。
     /// - W17 シェブロン（_chevrons がある項目。メインメニューなどの一覧）: 名前が右へ寄り、前に項目の色の「›››」が順に光る（ChevronMarks）。
+    /// 失敗演出（Refuses。ユーザーの要望、2026-12-25）: 決定しても進めない札（ショップでポイントが足りないなど）は、決定の音と光の代わりに
+    /// 戻る音を鳴らし、鍵の掛かった扉のように札を左右に短く振動させる。画面は決定の知らせ（Clicked）を受け取って、理由を文で出す。
     /// 選んでいる札を画面が決める札（External。キャラクター選択の名前の札と技の札。2026-11-14）は、EventSystem の選択・マウス・クリックでは
     /// 動かず、画面が SetHighlighted で選び、Replay で選んだ瞬間の演出をやり直す（音と決定の演出は画面が出す）。
     /// </summary>
@@ -38,6 +40,12 @@ namespace Airerage.Runtime.UI
         public const float PunchSeconds = 0.22f;
         /// <summary>ほかの項目を選んでいるときの濃さ（B13）。</summary>
         public const float RecedeAlpha = 0.5f;
+
+        /// <summary>失敗演出で札が振動する秒数。</summary>
+        public const float RefuseSeconds = 0.38f;
+        // 失敗演出の揺れ幅（基準の札でのピクセル。行って戻る回数は RefuseSwings。だんだん小さくなる）。
+        private const float RefuseShake = 11f;
+        private const float RefuseSwings = 4f;
 
         private const float BackSeconds = 0.18f;
         // 文字の演出の大きさの基準（見本のページの札の高さ）と、W1・W16・W17 の秒数と距離（基準の札でのピクセル）。
@@ -73,6 +81,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private ChevronMarks _chevrons;
         [Tooltip("選んでいる間、札の右にすべり出る小さな説明（W16。なければ出さない）")]
         [SerializeField] private Text _sub;
+        [Tooltip("札の右の小さな説明を、選んでいないときも出す（ショップの値段。2026-12-25）")]
+        [SerializeField] private bool _subAlways;
         [Tooltip("選んでいる札を画面が決める（キャラクター選択の名前の札と技の札。EventSystem の選択・マウス・クリックでは動かない）")]
         [SerializeField] private bool _external;
         [Tooltip("「›››」を白にする（選んだ札に項目の色が流れ込む札。キャラクター選択の名前の札。2026-11-14）")]
@@ -113,6 +123,8 @@ namespace Airerage.Runtime.UI
         private bool _shiftOvershoot;
         private bool _receded;
         private float _punchAt = -10f;
+        private float _refuseAt = -10f;
+        private float _shakeX;
         private Vector2 _lean;
         private float _sheenX = 0.5f;
 
@@ -130,6 +142,19 @@ namespace Airerage.Runtime.UI
         private float _subFrom;
         private float _subTo;
         private float _subAt = -10f;
+
+        /// <summary>決定しても進めない札か（失敗演出を出す）。画面が、条件が変わるたびに決める。</summary>
+        public bool Refuses { get; set; }
+
+        /// <summary>失敗演出で振動しているか（テスト用）。</summary>
+        public bool IsRefusing => Time.unscaledTime - _refuseAt < RefuseSeconds;
+
+        /// <summary>札の右の小さな説明を、選んでいないときも出すか（シーンのビルダー用）。</summary>
+        public void SetSubAlways(bool always)
+        {
+            _subAlways = always;
+            Refresh();
+        }
 
         /// <summary>選ばれた（決定した）とき。</summary>
         public Button.ButtonClickedEvent Clicked => Button.onClick;
@@ -469,6 +494,13 @@ namespace Airerage.Runtime.UI
             _burst.Play();
         }
 
+        /// <summary>失敗演出: 戻る音を鳴らし、札を左右に短く振動させる（光らせない）。</summary>
+        public void PlayRefused()
+        {
+            Sounds.Play(SoundId.UiWhooshBack);
+            _refuseAt = Time.unscaledTime;
+        }
+
         // この決定がマウスのクリックか（uGUI はマウスのボタンを離したフレームに決定する）。
         private static bool DecidedWithMouse()
         {
@@ -504,7 +536,8 @@ namespace Airerage.Runtime.UI
             if (_sub != null)
             {
                 _subHome = _sub.rectTransform.anchoredPosition;
-                SetSubAlpha(0f);
+                _subShown = _subFrom = _subTo = _subAlways ? 1f : 0f;
+                SetSubAlpha(_subTo);
             }
             if (_recede)
             {
@@ -522,6 +555,11 @@ namespace Airerage.Runtime.UI
                 {
                     return;
                 }
+                if (Refuses)
+                {
+                    PlayRefused();
+                    return;
+                }
                 Sounds.Play(SoundId.UiConfirm);
                 Punch();
             });
@@ -537,6 +575,8 @@ namespace Airerage.Runtime.UI
             _shiftTo = Vector2.zero;
             _shiftAt = -10f;
             _punchAt = -10f;
+            _refuseAt = -10f;
+            _shakeX = 0f;
             _lean = Vector2.zero;
             if (_rect != null)
             {
@@ -567,9 +607,7 @@ namespace Airerage.Runtime.UI
             _labelShiftTo = 0f;
             _labelShiftAt = -10f;
             _slantAt = -10f;
-            _subShown = 0f;
-            _subFrom = 0f;
-            _subTo = 0f;
+            _subShown = _subFrom = _subTo = _subAlways ? 1f : 0f;
             _subAt = -10f;
             if (_label != null && _rect != null)
             {
@@ -586,8 +624,8 @@ namespace Airerage.Runtime.UI
             }
             if (_sub != null && _rect != null)
             {
-                _sub.rectTransform.anchoredPosition = _subHome + new Vector2(-SubTravel * _unit, 0f);
-                SetSubAlpha(0f);
+                _sub.rectTransform.anchoredPosition = _subHome + new Vector2(_subAlways ? 0f : -SubTravel * _unit, 0f);
+                SetSubAlpha(_subTo);
             }
         }
 
@@ -693,6 +731,15 @@ namespace Airerage.Runtime.UI
                     : punch < 0.65f ? Vector2.Lerp(new Vector2(1.07f, 0.84f), new Vector2(0.97f, 1.05f), (punch - 0.3f) / 0.35f)
                     : Vector2.Lerp(new Vector2(0.97f, 1.05f), Vector2.one, (punch - 0.65f) / 0.35f);
             }
+            // 失敗演出: 左右の振動。始めがいちばん大きく、だんだん小さくなる。
+            float refuse = (now - _refuseAt) / RefuseSeconds;
+            float shake = refuse >= 0f && refuse < 1f
+                ? Mathf.Sin(refuse * RefuseSwings * Mathf.PI * 2f) * (1f - refuse) * (1f - refuse) * RefuseShake * _unit : 0f;
+            if (shake != _shakeX)
+            {
+                _shakeX = shake;
+                moved = true;
+            }
             if (moved || (Vector2)_rect.localScale != scale)
             {
                 _rect.localScale = new Vector3(scale.x, scale.y, 1f);
@@ -793,10 +840,11 @@ namespace Airerage.Runtime.UI
                 _labelShiftTo = shift;
                 _labelShiftAt = live ? now : -10f;
             }
-            float sub = _sub != null && _selected ? 1f : 0f;
+            float sub = _sub != null && (_selected || _subAlways) ? 1f : 0f;
             if (!Mathf.Approximately(sub, _subTo))
             {
                 _subFrom = live ? _subShown : sub;
+                _subShown = _subFrom;
                 _subTo = sub;
                 _subAt = live ? now : -10f;
             }
@@ -810,7 +858,7 @@ namespace Airerage.Runtime.UI
             if (_sub != null)
             {
                 Color text = _accent;
-                text.a = _sub.color.a;
+                text.a = live ? _sub.color.a : _subShown;
                 _sub.color = text;
             }
         }
@@ -918,7 +966,7 @@ namespace Airerage.Runtime.UI
             Vector2 pivot = _rect.pivot;
             Vector3 scale = _rect.localScale;
             var squash = new Vector2((1f - scale.x) * size.x * (0.5f - pivot.x), (1f - scale.y) * size.y * (0.5f - pivot.y));
-            _rect.anchoredPosition = _home + _shiftNow + squash;
+            _rect.anchoredPosition = _home + _shiftNow + squash + new Vector2(_shakeX, 0f);
             PlacePinned(_shiftNow);
         }
 

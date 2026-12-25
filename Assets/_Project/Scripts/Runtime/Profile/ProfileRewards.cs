@@ -212,7 +212,7 @@ namespace Airerage.Runtime.Profile
             }
             if (ShopCatalog.TryPrice(key, out _, out int price))
             {
-                return japanese ? $"ショップで交換（{price:N0} P）"
+                return japanese ? $"ショップで購入（{price:N0} P）"
                     : $"Shop ({price:N0} P)";
             }
             string character = null;

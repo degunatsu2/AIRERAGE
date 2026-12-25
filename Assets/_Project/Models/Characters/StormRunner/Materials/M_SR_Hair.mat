@@ -31,6 +31,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 23b2445b29cd544d8ab2e9e8309e8d79, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _ZoneMap:
+        m_Texture: {fileID: 2800000, guid: 1028d497ae7ad58e2b43ae3da21ca5f2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Cull: 2
@@ -41,6 +45,7 @@ Material:
     - _OutlineWidth: 0.0011
     - _OwnerPixels: 0
     - _ReceiveShadow: 1
+    - _Recolor: 0
     - _Soft: 0.022
     m_Colors:
     - _FlashColor: {r: 1, g: 1, b: 1, a: 1}
@@ -49,5 +54,23 @@ Material:
     - _Palette: {r: 0, g: 0, b: 0, a: 0}
     - _PaletteColor: {r: 1, g: 0, b: 1, a: 0}
     - _PaletteNeutral: {r: 0, g: 1, b: 0, a: 0}
+    - _ShadeFrom0: {r: 0.2710852, g: 0.018235937, b: -0.015236983, a: 0}
+    - _ShadeFrom1: {r: 0.5493084, g: -0.07862962, b: -0.05472123, a: 1}
+    - _ShadeFrom2: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeFrom3: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo0: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo1: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo2: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeTo3: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneFrom0: {r: 0.35499838, g: 0.01804356, b: 0.004110249, a: 0}
+    - _ZoneFrom1: {r: 0.7641797, g: -0.13137713, b: -0.012539027, a: 1}
+    - _ZoneFrom2: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneFrom3: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneRoles: {r: 5, g: 0, b: -1, a: -1}
+    - _ZoneTo0: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTo1: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTo2: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTo3: {r: 0, g: 0, b: 0, a: 0}
+    - _ZoneTurn: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

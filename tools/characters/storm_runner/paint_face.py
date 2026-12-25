@@ -241,9 +241,10 @@ def eyes():
     q = (_st(.60, .98, v) * .35)[..., None]
     c.a[box] = a * (1 - q) + rgb('1C1216') * q
     # 下まぶたの線（目尻は濃い茶、目の真ん中へ向けて明るく）
-    f = reg('lash_low')
-    x0, y0, x1, y1 = E.ATLAS['lash_low']
-    c.grad(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '3A1D1B', '9A574B', f(0, .5), f(1, .5))
+    for name in ('lash_low', 'line'):
+        f = reg(name)
+        x0, y0, x1, y1 = E.ATLAS[name]
+        c.grad(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), '3A1D1B', '9A574B', f(0, .5), f(1, .5))
     x0, y0, x1, y1 = E.ATLAS['lid']
     f = reg('lid')                                                  # まぶたのふち: 左が影になった肌の色、右が目頭の肌の色
     c.grad(c.poly([(x0, 1 - y0), (x1, 1 - y0), (x1, 1 - y1), (x0, 1 - y1)]), 'D98F80', 'FBD2BC', f(.2, .5), f(.8, .5))

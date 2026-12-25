@@ -15,7 +15,7 @@ namespace Airerage.Runtime.UI
     /// <summary>
     /// メニューのシーンの画面（docs/15 T6-1。D-54、D-65、D-69）:
     /// - タイトル: 「AIRERAGE」と「PRESS ANY BUTTON」（どれかのキー・ボタンでメインメニューへ。最初の 1 回だけ）。Esc では終了の確認
-    ///   （QuitConfirmDialog。ユーザーの要望、2026-10-20）を出す。メインメニューの QUIT も、終了の確認で「はい」を選んだら終える。
+    ///   （ConfirmDialog。ユーザーの要望、2026-10-20）を出す。メインメニューの QUIT も、終了の確認で「はい」を選んだら終える。
     /// - メインメニュー: SINGLE、LOCAL、NETWORK、TRAINING、OPTIONS、QUIT（LOCAL ・ NETWORK は 2026-11-07 まで LOCAL VS ・ NETWORK VS）。キーボード（矢印・Enter・Esc）、ゲームパッド（スティック・十字キー・A・B）、マウスで選ぶ。戻るとタイトル。
     /// - TRAINING → キャラクター選択（T6-3）→ ステージ選択（T6-4）→ トレーニング。戻る操作で 1 つ前の画面へ。選んだキャラクターは
     ///   覚えておき（PlayerPrefs。オンラインの待機所と同じ）、トレーニングの試合の仕組みがそのキャラクターで始める。
@@ -51,7 +51,7 @@ namespace Airerage.Runtime.UI
         [SerializeField] private CharacterSelectScreen _characterSelect;
         [SerializeField] private StageSelectScreen _stageSelect;
         [SerializeField] private OptionsScreen _optionsScreen;
-        [SerializeField] private QuitConfirmDialog _quitDialog;
+        [SerializeField] private ConfirmDialog _quitDialog;
         [SerializeField] private CpuLevelScreen _cpuLevel;
         [Tooltip("アイテムを選ぶ画面（オプションの START ITEMS ／ DROP ITEMS と、ネットワーク対戦の待機所。なくてもよい）")]
         [SerializeField] private ItemSelectScreen _itemSelect;
@@ -157,7 +157,7 @@ namespace Airerage.Runtime.UI
         /// <summary>終了の確認を出しているか（テスト用）。</summary>
         public bool ShowingQuitDialog => _quitDialog != null && _quitDialog.IsShowing;
 
-        public QuitConfirmDialog QuitDialog => _quitDialog;
+        public ConfirmDialog QuitDialog => _quitDialog;
 
         public CharacterSelectScreen CharacterSelect => _characterSelect;
         public StageSelectScreen StageSelect => _stageSelect;
@@ -459,8 +459,7 @@ namespace Airerage.Runtime.UI
                     }
                 });
             };
-            _quit.Clicked.AddListener(() => _quitDialog.Show(() => ShowMain(_quit)));
-            _quitDialog.Confirmed += () => Run(flow => flow.QuitGame());
+            _quit.Clicked.AddListener(() => ConfirmQuit(() => ShowMain(_quit)));
             foreach (MenuOption item in new[] { _single, _local, _network, _training, _options, _quit })
             {
                 item.Cancelled += () => Go(TransitionKind.Gust, -1, null, ShowTitle);
@@ -589,10 +588,16 @@ namespace Airerage.Runtime.UI
             {
                 _anyButton?.Dispose();
                 _anyButton = null;
-                _quitDialog.Show(() => ShowTitle(false));
+                ConfirmQuit(() => ShowTitle(false));
                 return;
             }
             ContinueFromTitle();
+        }
+
+        // ゲームを終了する前の確認。いいえ・戻るなら onCancel へ。
+        private void ConfirmQuit(System.Action onCancel)
+        {
+            _quitDialog.Show(ConfirmDialog.QuitEnglish, ConfirmDialog.QuitJapanese, () => Run(flow => flow.QuitGame()), onCancel);
         }
 
         /// <summary>タイトルからメインメニューへ（テスト用にも公開）。</summary>

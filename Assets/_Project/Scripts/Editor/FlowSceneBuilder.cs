@@ -754,7 +754,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(screens, "_roomList", roomList);
             SandboxWireSceneBuilder.SetReference(roomList, "_online", online);
             // 終了の確認（いちばん手前に出すため、ほかの画面の後に作る）。
-            QuitConfirmDialog quitDialog = MenuUiBuilder.CreateQuitDialog(canvas.transform);
+            ConfirmDialog quitDialog = MenuUiBuilder.CreateConfirmDialog(canvas.transform, "QuitConfirm", MenuAccents.Quit);
             SandboxWireSceneBuilder.SetReference(screens, "_quitDialog", quitDialog);
             // メインメニューのボタンの演出（W16 の小さな説明と B12 の項目ごとの絵を除く）を、ほかの画面のボタンにも付ける（2026-11-12 の
             // ユーザーの要望）。すでに付いているものは付け直さない。白い背景の上なので、下げても濃いめ。

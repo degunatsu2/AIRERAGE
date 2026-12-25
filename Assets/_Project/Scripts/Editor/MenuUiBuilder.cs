@@ -478,13 +478,13 @@ namespace Airerage.Editor
         }
 
         /// <summary>
-        /// ゲームを終了する前の確認（QuitConfirmDialog。ユーザーの要望、2026-10-20）: 画面全体を暗くし（クリックを通さない）、真ん中の
-        /// 斜めの札に「ゲームを終了します。本当によろしいですか？」と、「はい」「いいえ」の 2 つの札。ほかの画面より手前に出すため、
+        /// 「はい」「いいえ」の確認（ConfirmDialog。ゲームの終了と、ショップの購入の前。ユーザーの要望、2026-10-20・12-25）: 画面全体を暗くし（クリックを通さない）、真ん中の
+        /// 斜めの札に文と、「はい」「いいえ」の 2 つの札。ほかの画面より手前に出すため、
         /// Canvas の最後に作る。
         /// </summary>
-        public static QuitConfirmDialog CreateQuitDialog(Transform canvas)
+        public static ConfirmDialog CreateConfirmDialog(Transform canvas, string name, Color accent)
         {
-            RectTransform root = CreateFull(canvas, "QuitConfirm");
+            RectTransform root = CreateFull(canvas, name);
             Image dim = CreateFill(root, "Dim", new Color(0f, 0f, 0f, 0.72f), Vector2.zero, Vector2.one);
             dim.raycastTarget = true;
             var panel = new GameObject("Panel", typeof(RectTransform));
@@ -493,17 +493,18 @@ namespace Airerage.Editor
             panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(0.5f, 0.5f);
             panelRect.sizeDelta = new Vector2(1060f, 360f);
             var plate = panel.AddComponent<SlantedPlate>();
-            // 中は不透明な白、文字は黒（ユーザーの要望、2026-11-08。「はい」「いいえ」の札はそのまま）。縁は QUIT のイメージカラー。
-            plate.Configure(0.12f, 4f, new Color(0.97f, 0.98f, 1f, 1f), MenuAccents.Quit);
-            Text message = CreateText(panel.transform, "Message", QuitConfirmDialog.MessageJapanese, 40, FontStyle.Bold,
-                TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(980f, 90f), Ink, false);
+            // 中は不透明な白、文字は黒（ユーザーの要望、2026-11-08。「はい」「いいえ」の札はそのまま）。縁は開いた側のイメージカラー。
+            plate.Configure(0.12f, 4f, new Color(0.97f, 0.98f, 1f, 1f), accent);
+            Text message = CreateText(panel.transform, "Message", ConfirmDialog.QuitJapanese, 40, FontStyle.Bold,
+                TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(980f, 122f), Ink, false);
+            message.supportRichText = true;
             MenuOption yes = CreateMenuItem(panel.transform, "Yes", "はい", new Vector2(0.5f, 0f), new Vector2(-330f, 150f), new Vector2(300f, 76f));
             MenuOption no = CreateMenuItem(panel.transform, "No", "いいえ", new Vector2(0.5f, 0f), new Vector2(50f, 150f), new Vector2(300f, 76f));
             yes.SetSelectedShift(new Vector2(0f, 6f));
             no.SetSelectedShift(new Vector2(0f, 6f));
-            yes.SetAccent(MenuAccents.Quit, true);
-            no.SetAccent(MenuAccents.Quit, true);
-            var dialog = root.gameObject.AddComponent<QuitConfirmDialog>();
+            yes.SetAccent(accent, true);
+            no.SetAccent(accent, true);
+            var dialog = root.gameObject.AddComponent<ConfirmDialog>();
             SandboxWireSceneBuilder.SetReference(dialog, "_message", message);
             SandboxWireSceneBuilder.SetReference(dialog, "_yes", yes);
             SandboxWireSceneBuilder.SetReference(dialog, "_no", no);

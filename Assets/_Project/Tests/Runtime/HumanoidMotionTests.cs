@@ -37,6 +37,12 @@ namespace Airerage.Runtime.Tests
             ("climb", 6f, new[] { ("Hand.L", new Vector3(-0.1956f, 1.3815f, 0.1805f)), ("Hand.R", new Vector3(0.1702f, 1.2474f, 0.2530f)), ("Foot.L", new Vector3(-0.0958f, 0.2127f, 0.2054f)), ("Foot.R", new Vector3(0.1111f, 0.3537f, 0.1906f)), ("Head", new Vector3(0.0055f, 1.3194f, 0.0480f)), ("ArmSwing.L", new Vector3(-0.1147f, 1.2518f, 0.0628f)), ("IndexDistal.R", new Vector3(0.1163f, 1.2757f, 0.2805f)) }),
         };
 
+        /// <summary>体の骨と部品（足首のストックホルダーの中の物は、名前が体と重なるので除く）。</summary>
+        private static Dictionary<string, Transform> BonesOf(Transform model)
+        {
+            return model.GetComponentsInChildren<Transform>().Where(t => t.GetComponentInParent<StockHolderView>(true) == null).ToDictionary(t => t.name);
+        }
+
         private static HumanoidMotion Load()
         {
             var asset = AssetDatabase.LoadAssetAtPath<HumanoidMotionAsset>(Folder + "StormRunnerMotion.asset");
@@ -115,7 +121,7 @@ namespace Airerage.Runtime.Tests
             try
             {
                 var view = model.GetComponent<HumanoidModelView>();
-                Dictionary<string, Transform> bones = view.Model.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+                Dictionary<string, Transform> bones = BonesOf(view.Model);
                 var pose = new HumanoidPose(motion.Bones.Length);
                 foreach ((string clip, float frame, (string Bone, Vector3 At)[] joints) in Reference)
                 {
@@ -188,6 +194,45 @@ namespace Airerage.Runtime.Tests
             int tick = 0;
             Hold(animator, state, ticks, ref tick);
             return animator;
+        }
+
+        [Test]
+        public void WaitingForLong_WarmsUp_InTurn_AndSlowly()
+        {
+            HumanoidAnimator animator = NewAnimator();
+            CharacterState state = Standing();
+            var shown = new List<string>();
+            var last = new Quaternion[Load().Bones.Length];
+            int tick = 0;
+            float fastest = 0f;
+            for (int i = 0; i < 4200; i++)
+            {
+                Hold(animator, state, 1, ref tick);
+                if (shown.Count == 0 || shown[shown.Count - 1] != animator.Clip)
+                {
+                    shown.Add(animator.Clip);
+                }
+                for (int bone = 0; bone < last.Length; bone++)
+                {
+                    if (i > 0 && animator.Clip == "idle" && animator.Frame > 30f)
+                    {
+                        fastest = Mathf.Max(fastest, Quaternion.Angle(last[bone], animator.Shown.Rotations[bone]));
+                    }
+                    last[bone] = animator.Shown.Rotations[bone];
+                }
+            }
+            Assert.That(shown, Is.EqualTo(new[] { "idle", "rest", "idle", "rest2", "idle", "rest3", "idle", "rest", "idle" }.Take(shown.Count)));
+            Assert.That(shown, Has.Count.GreaterThanOrEqualTo(7));
+            Assert.That(fastest, Is.LessThan(0.5f), "待っている間は、呼吸と体重の移し替えだけ（1 コマに回る角度）");
+
+            // 準備運動の途中でも、走り出せばすぐに走る。
+            while (animator.Clip == "idle")
+            {
+                Hold(animator, state, 1, ref tick);
+            }
+            state.Velocity = new NVector3(9.5f, 0f, 0f);
+            Hold(animator, state, 3, ref tick);
+            Assert.That(animator.Clip, Is.EqualTo("run"));
         }
 
         [Test]
@@ -493,7 +538,7 @@ namespace Airerage.Runtime.Tests
             try
             {
                 var view = model.GetComponent<HumanoidModelView>();
-                Dictionary<string, Transform> bones = view.Model.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+                Dictionary<string, Transform> bones = BonesOf(view.Model);
                 var pose = new HumanoidPose(Load().Bones.Length);
                 pose.Reset();
                 view.Apply(pose);
