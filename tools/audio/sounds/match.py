@@ -54,6 +54,15 @@ def heavy(kind: int) -> np.ndarray:
     return room(f.drive(f.punch(m.out(), 3, -1), 4), 0.4, -20)
 
 
+def launch() -> np.ndarray:
+    """吹き飛び始め（強い命中のヒットストップが終わる瞬間）: 溜めた空気が一気に抜ける「ボッ」と、遠ざかる風。頭の当たりは命中の音が持つので、硬い音は足さない。"""
+    m = Mix(0.6)
+    m.add(p.gust(0.42, curve((0, 2600), (0.12, 5200), (1, 900)), curve((0, 0.3), (0.05, 1), (0.3, 0.5), (1, 0)), 0.0, 0.0, 431, 1.1, -5), 0.0, 0, by_peak=False)
+    m.add(p.thump(170, 58, 0.18, 0.03, 0.12), 0.002, -5)
+    m.add(decay(cut(take(VCSL + "Clash Cymbals 1/cymbal_crash1_mp1.wav", 5), 4200), 0.12), 0.004, -17)
+    return f.drive(m.out(), 2)
+
+
 def fatal() -> np.ndarray:
     """FATAL: 一瞬の硬い割れ（0・0.03 秒の 2 発）→ 底まで落ちる低音と銅鑼 → 砕けたガラスが遅れて散る。"""
     m = Mix(2.2)
@@ -257,6 +266,19 @@ def coin(kind: int) -> np.ndarray:
     m.add(p.crystal("G6", 0.09, 0.5), 0.002, -5, by_peak=False)
     m.add(p.crystal("C7", 0.26, 0.5), 0.045, -2, by_peak=False)
     return m.out()
+
+
+def coin_big() -> np.ndarray:
+    """赤い 20 枚のコイン: 重い 3 枚の「ジャラッ」に、上がる 4 音（C6 E6 G6 C7）と、上へ舞う光の粒。"""
+    m = Mix(1.1)
+    for i, at in enumerate((0.002, 0.03, 0.058, 0.09)):
+        m.add(coin_ring(230 + i, 0.72 + 0.1 * i, 0.2), at, -9 - i, (-0.3, 0.3, -0.15, 0.2)[i])
+    m.add(p.clamp(0.35), 0.002, -13)
+    for at, n, level in ((0.002, "C6", -4), (0.042, "E6", -4), (0.082, "G6", -3), (0.122, "C7", -1)):
+        m.add(p.crystal(n, 0.42, 0.7), at, level, by_peak=False)
+        m.add(p.glock(n, 0.4), at, level - 9)
+    m.add(p.shine(0.7, 7000.0, 12), 0.1, -15, by_peak=False)
+    return room(m.out(), 0.5, -18)
 
 
 def combo_step() -> np.ndarray:
@@ -694,6 +716,7 @@ SOUNDS = {
     "Hit3": (lambda: hit(2), -7.5, False, 0.0),
     "HeavyHit1": (lambda: heavy(0), -5.5, False, 0.0),
     "HeavyHit2": (lambda: heavy(1), -5.5, False, 0.0),
+    "Launch": (launch, -12.0, False, 0.02),
     "Fatal": (fatal, -4.0, False, 0.0),
     "Knockout": (knockout, -5.0, True, 0.0),
     "GuardUp": (guard_up, -14.0, True, 0.0),
@@ -717,6 +740,7 @@ SOUNDS = {
     "SkillReady": (skill_ready, -10.0, True, 0.0),
     "CoinPickup1": (lambda: coin(0), -9.0, True, 0.0),
     "CoinPickup2": (lambda: coin(1), -9.0, True, 0.0),
+    "CoinBig": (coin_big, -7.5, True, 0.0),
     "ComboStep": (combo_step, -15.0, True, 0.0),
     "Respawn": (respawn, -10.5, True, 0.0),
     "Bank": (bank, -6.5, True, 0.0),

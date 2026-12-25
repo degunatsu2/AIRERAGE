@@ -385,6 +385,12 @@ namespace Airerage.Runtime.Audio
 
         /// <summary>撃破された人が戻ってきた（光の柱が降りる）。</summary>
         Respawn,
+
+        /// <summary>強い攻撃のヒットストップが終わって、吹き飛び始めた（HitAct の解放に合わせる）。</summary>
+        Launch,
+
+        /// <summary>赤い 20 枚のコインなど、一度に多くのコインを得た。</summary>
+        CoinBig,
     }
 
     /// <summary>
@@ -1314,7 +1320,10 @@ namespace Airerage.Runtime.Audio
                 case SoundId.CallReady:
                     return Synthesize(SoundId.CountdownTick);
                 case SoundId.CallRise:
+                case SoundId.Launch:
                     return Synthesize(SoundId.UiWhoosh);
+                case SoundId.CoinBig:
+                    return Synthesize(SoundId.CoinPickup);
                 case SoundId.ResultStamp:
                     return Synthesize(SoundId.UiConfirm);
                 case SoundId.ComboStep:

@@ -7,6 +7,7 @@ using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -19,7 +20,8 @@ namespace Airerage.Runtime.Presentation
     ///   鳴らす（ユーザーの要望、2026-10-14）。画面のお知らせ（タイマーの下の「BANK MOVES」の札）は NoticeHud。
     /// - 画面の外にあるときは、画面の端の矢印と誘導表示の札（GuidePlate。左に拠点の絵、右に「BANK」。縁は水色）で場所を示す
     ///   （予告中は次の地点も「NEXT」の札で）。
-    /// - だれかが確定したら、その人の位置から「+n BANKED」が浮かび、輪がその人の色で光る（確定した数を前のフレームと比べる）。
+    /// - だれかが確定したら、その人からコインが輪へ飛び込み、最後の 1 枚で輪が弾けて「+n BANKED」が叩きつけられる（CoinAct。docs/15 6.80）。
+    ///   輪は、その瞬間にその人の色で光る（確定した数を前のフレームと比べる）。
     /// - 拠点が出た・移ったときは、輪が大きくから縮みながら現れ、光の柱が伸びる（AppearSeconds。ユーザーの要望、2026-11-02）。
     /// - 誘導表示の札は、予告中の「NEXT」だけを 1 秒ごとに光らせる（EdgeGuideLayer の pulse。移り終わったら止める）。
     /// - U-6（docs/23 T10-17）: この PC で操作している人が 1 人のとき（トレーニング・シングル・ネットワーク対戦）、拠点の札を 2 行にして、
@@ -59,19 +61,21 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Renderer _nextPillar;
         [Tooltip("高い光の柱の高さと幅（m）")]
         [SerializeField] private Vector2 _pillarSize = new Vector2(3.4f, 70f);
-        [SerializeField] private float _popupSeconds = 1.3f;
         [SerializeField] private float _flashSeconds = 0.5f;
         [Tooltip("U-6: 今確定したら首位になるときの色と、順位が上がるときの色")]
         [SerializeField] private Color _leadColor = new Color(1f, 0.82f, 0.25f);
         [SerializeField] private Color _riseColor = new Color(0.36f, 1f, 0.55f);
 
         private readonly List<Popup> _popups = new List<Popup>();
+        private readonly CoinAct _act = new CoinAct();
+        private System.Action<ShapeBrush, float> _paint;
+        private ActLayer _layer;
+        private int _bankings;
         private int[] _shownBanked = new int[0];
         private int[] _shownChainCoins = new int[0];
         private ISimulationFeed _feed;
         private Texture2D _bankIcon;
         private GUIStyle _label;
-        private GUIStyle _popup;
         private GUIStyle _small;
         private ILocalAimSource _local;
         private CharacterState[] _states = new CharacterState[0];
@@ -126,18 +130,22 @@ namespace Airerage.Runtime.Presentation
             return Mathf.RoundToInt(Mathf.Max(0f, Vector2.Distance(from, center) - radius));
         }
 
-        /// <summary>浮かんでいる「+n BANKED」の数と、最後に確定した枚数（テスト用）。</summary>
+        /// <summary>出している「+n BANKED」の演出（CoinAct）の数と、最後に確定した枚数（テスト用）。</summary>
         public int PopupCount => _popups.Count;
         public int LastBankedAmount { get; private set; }
 
         /// <summary>最後に確定したときに受け取った、コインの連鎖のボーナス（S-3。なければ 0。テスト用）。</summary>
         public int LastChainBonus { get; private set; }
 
+        // 確定の演出 1 つ。
         private struct Popup
         {
+            // 確定した人の場所と、そのときの拠点の輪の真ん中。
             public Vector3 Position;
+            public Vector3 Ring;
             public int Amount;
             public int ChainBonus;
+            public int Seed;
             public Color Color;
             public float StartedAt;
         }
@@ -159,6 +167,7 @@ namespace Airerage.Runtime.Presentation
             _sweep.positionCount = SweepSegments;
             _beam.positionCount = 2;
             _bankIcon = GuideIcons.Bank(64, _color);
+            _paint = PaintBankings;
             if (_guides == null)
             {
                 Debug.LogError($"{name}: 誘導表示の層（EdgeGuideLayer）が設定されていません。画面の外の拠点を示せません", this);
@@ -176,7 +185,21 @@ namespace Airerage.Runtime.Presentation
         private void Update()
         {
             DetectBanking();
-            _popups.RemoveAll(p => Time.time - p.StartedAt > _popupSeconds);
+            for (int i = _popups.Count - 1; i >= 0; i--)
+            {
+                if (Time.time - _popups[i].StartedAt >= CoinAct.BankSeconds)
+                {
+                    _popups.RemoveAt(i);
+                }
+            }
+            if (_popups.Count > 0 && HudFade.Revealed)
+            {
+                if (_layer == null)
+                {
+                    _layer = ActLayer.Create(this, "Banking", -1);
+                }
+                _layer.Draw(_paint);
+            }
 
             IReadOnlyList<BankSpot> spots = _feed.BankSpots;
             MatchRules rules = _feed.Rules;
@@ -216,7 +239,7 @@ namespace Airerage.Runtime.Presentation
             SetVisible(true, NextSpot >= 0);
 
             float time = Time.time;
-            float flash = Mathf.Clamp01(1f - (time - _flashStartedAt) / _flashSeconds);
+            float flash = time < _flashStartedAt ? 0f : Mathf.Clamp01(1f - (time - _flashStartedAt) / _flashSeconds);
             Color ringColor = Color.Lerp(_color, _flashColor, flash);
             // 出た・移ったときは、輪が大きくから縮みながら現れ、白く光り、光の柱が伸びる。
             float appear = Mathf.Clamp01((time - _appearedAt) / AppearSeconds);
@@ -369,12 +392,17 @@ namespace Airerage.Runtime.Presentation
                     LastBankedAmount = banked - _shownBanked[i];
                     LastChainBonus = Mathf.Max(0, chainCoins - _shownChainCoins[i]);
                     _flashColor = _feed.ColorOf(i);
-                    _flashStartedAt = Time.time;
+                    // 輪が光るのは、最後のコインが飛び込む瞬間（音の山）。
+                    _flashStartedAt = Time.time + CoinAct.Bank;
+                    var from = new Vector3(state.Position.X, state.Position.Y, 0f);
                     _popups.Add(new Popup
                     {
-                        Position = new Vector3(state.Position.X, state.Position.Y + 1.6f, 0f),
+                        Position = from,
+                        // 拠点がまだ出ていない・離れた所で確定した（バンクハイスト）ときは、その人の所で。
+                        Ring = CurrentSpot >= 0 && Vector2.Distance(from, _bankCenter) < _radius + 4f ? _bankCenter : from,
                         Amount = LastBankedAmount,
                         ChainBonus = LastChainBonus,
+                        Seed = _bankings++ * 13 + i,
                         Color = _flashColor,
                         StartedAt = Time.time,
                     });
@@ -391,14 +419,13 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (CurrentSpot < 0 && _popups.Count == 0)
+            if (CurrentSpot < 0)
             {
                 return;
             }
             if (_label == null)
             {
                 _label = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _popup = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
                 _small = GameFonts.Use(new GUIStyle(_label) { fontSize = 16 });
             }
             Color previous = GUI.color;
@@ -416,28 +443,28 @@ namespace Airerage.Runtime.Presentation
                     DrawMarker(_nextCenter, _nextOffscreen, $"NEXT {_secondsUntilMove}", null, 0.7f);
                 }
             }
+            GUI.color = previous;
+        }
+
+        // 確定の演出（CoinAct）。拠点の輪の場所と大きさは、今のカメラで画面に写す。
+        private void PaintBankings(ShapeBrush b, float width)
+        {
             foreach (Popup popup in _popups)
             {
-                float t = Mathf.Clamp01((Time.time - popup.StartedAt) / _popupSeconds);
-                if (!ToScreen(popup.Position + new Vector3(0f, 1.6f * t, 0f), out Vector2 screen))
+                Vector3 ring = _camera.WorldToScreenPoint(popup.Ring);
+                Vector3 from = _camera.WorldToScreenPoint(popup.Position);
+                if (ring.z <= 0f || from.z <= 0f)
                 {
                     continue;
                 }
-                // 頭上の番号の札・所持コインに重ねないように、その上に出す。
-                screen.y -= 90f;
-                Color color = Color.Lerp(Color.white, _color, 0.5f);
-                color.a = 1f - t * t;
-                Shadowed(new Rect(screen.x - 120f, screen.y - 20f, 240f, 40f), $"+{popup.Amount} BANKED", _popup, color);
-                if (popup.ChainBonus > 0)
-                {
-                    // 連鎖のボーナス（S-3。上の数に含まれている）: 連鎖の数 × MatchRules.CoinChainBankBonus。
-                    int per = Mathf.Max(1, _feed.Rules != null ? _feed.Rules.CoinChainBankBonus : 1);
-                    Color chain = CoinHud.ChainColor(popup.ChainBonus / per);
-                    chain.a = color.a;
-                    Shadowed(new Rect(screen.x - 160f, screen.y + 14f, 320f, 30f), $"CHAIN \u00d7{popup.ChainBonus / per}  BONUS +{popup.ChainBonus}", _label, chain);
-                }
+                Vector2 at = ActLayer.FromScreen(ring);
+                float metre = Mathf.Abs(ActLayer.FromScreen(_camera.WorldToScreenPoint(popup.Ring + _camera.transform.up)).y - at.y);
+                // 連鎖のボーナス（S-3。枚数に含まれている）: 連鎖の数 × MatchRules.CoinChainBankBonus。
+                int per = Mathf.Max(1, _feed.Rules != null ? _feed.Rules.CoinChainBankBonus : 1);
+                int chain = popup.ChainBonus / per;
+                _act.PaintBank(b, width, ActLayer.FromScreen(from), at, _radius * metre, metre, Time.time - popup.StartedAt, popup.Amount, popup.Seed, popup.Color,
+                    chain, popup.ChainBonus, CoinHud.ChainColor(chain));
             }
-            GUI.color = previous;
         }
 
         // 画面の中なら輪の上に文字（外のときは EdgeGuideLayer が札を描く）。

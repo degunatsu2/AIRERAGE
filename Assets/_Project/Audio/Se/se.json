@@ -99,6 +99,13 @@
    "tuned": false
   },
   {
+   "id": "Launch",
+   "clips": [
+    "Launch"
+   ],
+   "tuned": false
+  },
+  {
    "id": "Fatal",
    "clips": [
     "Fatal"
@@ -220,6 +227,13 @@
    "clips": [
     "CoinPickup1",
     "CoinPickup2"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "CoinBig",
+   "clips": [
+    "CoinBig"
    ],
    "tuned": true
   },

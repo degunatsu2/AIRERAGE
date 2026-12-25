@@ -45,6 +45,7 @@ namespace Airerage.PlayMode.Tests
         private RenderTexture _target;
         private Texture2D _image;
         private Keyboard _keyboard;
+        private Mouse _mouse;
         private bool _fresh;
 
         [UnityTest]
@@ -82,6 +83,7 @@ namespace Airerage.PlayMode.Tests
                         yield return null;
                         FilmClock.Begin(1f / 60f, root);
                         _keyboard = InputSystem.AddDevice<Keyboard>();
+                        _mouse = InputSystem.AddDevice<Mouse>();
                         SceneManager.LoadScene("App");
                         yield return null;
                         break;
@@ -146,6 +148,58 @@ namespace Airerage.PlayMode.Tests
                         InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
                         yield return Frame();
                         break;
+                    case "click":
+                    {
+                        // click [キー]: マウスの左ボタン（攻撃）を押す（キーを付けると、押したまま攻撃する。S なら下の攻撃）。
+                        Mark(line);
+                        if (a.Length > 1)
+                        {
+                            InputSystem.QueueStateEvent(_keyboard, new KeyboardState((Key)Enum.Parse(typeof(Key), a[1])));
+                        }
+                        InputSystem.QueueStateEvent(_mouse, new MouseState { position = new Vector2(Screen.width * 0.7f, Screen.height * 0.5f) }.WithButton(MouseButton.Left));
+                        for (int i = 0; i < 4; i++)
+                        {
+                            yield return Frame();
+                        }
+                        InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+                        InputSystem.QueueStateEvent(_mouse, new MouseState { position = new Vector2(Screen.width * 0.7f, Screen.height * 0.5f) });
+                        break;
+                    }
+                    case "coin":
+                    {
+                        // coin 枚数: 1 人目を、その枚数のコインの左へ移して、右へ走らせる。
+                        Mark(line);
+                        LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
+                        var coin = ((ISimulationFeed)runner).Coins.Coins.First(c => c.Value == int.Parse(a[1]));
+                        CharacterState state = runner.GetState(0);
+                        state.Position = new System.Numerics.Vector3(coin.Position.X - 2.4f, coin.Position.Y + 0.3f, 0f);
+                        state.Velocity = new System.Numerics.Vector3(11f, 1f, 0f);
+                        runner.World.SetState(0, state);
+                        break;
+                    }
+                    case "tobank":
+                    {
+                        // tobank 枚数 [連鎖]: 1 人目に所持コインを持たせて、今の拠点の輪の手前へ移す。
+                        Mark(line);
+                        LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
+                        ISimulationFeed feed = runner;
+                        var spot = feed.BankSpots[Airerage.Core.Match.BankRules.SpotAt(runner.World.Rules, feed.BankSpots.Count, runner.CurrentTick)].Position;
+                        CharacterState state = runner.GetState(0);
+                        state.Position = new System.Numerics.Vector3(spot.X - 3.2f, spot.Y - 0.4f, 0f);
+                        state.Velocity = new System.Numerics.Vector3(12f, 1f, 0f);
+                        state.Coins.Held = int.Parse(a[1]);
+                        if (a.Length > 2)
+                        {
+                            state.CoinChain = int.Parse(a[2]);
+                            state.CoinChainTick = runner.CurrentTick;
+                        }
+                        runner.World.SetState(0, state);
+                        break;
+                    }
+                    case "rules":
+                        // rules 番号: オプションの RULES のプリセット（1 がミッション）。
+                        PlayerPrefs.SetInt("Rules.Preset2", int.Parse(a[1]));
+                        break;
                     case "match":
                     {
                         // match ステージのシーン 人数 [時間を計るか]: CPU だけの試合。
@@ -160,7 +214,7 @@ namespace Airerage.PlayMode.Tests
                         StageDefinition stage = Flow.Stages.Stages.First(s => s.SceneName == a[1]);
                         int own = a.Length > 3 ? int.Parse(a[3]) : 0;
                         Flow.StartLocal(stage, Enumerable.Range(0, int.Parse(a[2])).Select(i => i == 0
-                            ? new LocalPlayerSetup(new InputDevice[] { _keyboard }, "KEYBOARD", own) : LocalPlayerSetup.Cpu((own + i) % 9, (CpuLevel)0)).ToArray(), timed: true, single: true);
+                            ? new LocalPlayerSetup(new InputDevice[] { _keyboard, _mouse }, "KEYBOARD", own) : LocalPlayerSetup.Cpu((own + i) % 9, (CpuLevel)0)).ToArray(), timed: true, single: true);
                         break;
                     }
                     case "state":
@@ -184,6 +238,7 @@ namespace Airerage.PlayMode.Tests
                                 case "by": state.Combat.HasLastAttacker = true; state.Combat.LastAttacker = (byte)v; break;
                                 case "bank": state.Coins.Banked = (int)v; break;
                                 case "fatal": state.Combat.FatalHitCount += (int)v; break;
+                                case "parry": state.Combat.JustGuardCount += (int)v; break;
                                 case "back": state.Combat.RespawnTicksLeft = (int)v; break;
                                 case "held": state.Coins.Held = (int)v; break;
                                 default: Assert.Fail($"知らない名前: {pair}"); break;
@@ -231,6 +286,7 @@ namespace Airerage.PlayMode.Tests
             FilmClock.Write(Path.Combine(root, "events.tsv"));
             FilmClock.End();
             InputSystem.RemoveDevice(_keyboard);
+            InputSystem.RemoveDevice(_mouse);
         }
 
         private static GameFlow Flow => Object.FindFirstObjectByType<GameFlow>();

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Airerage.Core.Combat;
 using Airerage.Core.Simulation;
 using Airerage.Core.Wire;
+using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using UnityEngine;
 
@@ -127,7 +128,13 @@ namespace Airerage.Runtime.Audio
             }
             else if (now.Coins.Held > before.Coins.Held && !wispGift)
             {
-                if (now.CoinChainTick != before.CoinChainTick && now.CoinChain >= 2)
+                int gain = now.Coins.Held - before.Coins.Held;
+                if (gain >= CoinView.RedValue && gain < CoinView.RainbowValue)
+                {
+                    // 赤い 20 枚のコイン・撃破の報酬（100 枚のコインは JackpotGet が鳴る）。
+                    _audio.Play(SoundId.CoinBig);
+                }
+                else if (now.CoinChainTick != before.CoinChainTick && now.CoinChain >= 2)
                 {
                     // コインの連鎖（S-3）: つなぐたびに長音階で 1 つずつ上がる（1 オクターブ上で止まる）。
                     _audio.PlayPitched(SoundId.CoinPickup, 0.8f, ChainPitch(now.CoinChain));

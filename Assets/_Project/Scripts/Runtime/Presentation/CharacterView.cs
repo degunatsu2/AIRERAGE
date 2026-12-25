@@ -171,6 +171,9 @@ namespace Airerage.Runtime.Presentation
         public RingGaugeView GuardGauge => _guardGauge;
 
         public BurstEffectView HitSpark => _hitSpark;
+
+        /// <summary>簡単な命中の火花を出さない（試合の画面で、BattleActs が図形の絵を出すとき）。</summary>
+        public bool HidesHitSpark { get; set; }
         public BurstEffectView FatalBurst => _fatalBurst;
         public BurstEffectView WireCancelBurst => _wireCancelBurst;
         public BurstEffectView BounceBurst => _bounceBurst;
@@ -764,7 +767,7 @@ namespace Airerage.Runtime.Presentation
                 _fatalBurst.Play(center);
             }
             else if (((c.LastDamagedTick != _shownDamagedTick && state.Action.Kind == ActionKind.Hitstun) || c.HazardHitCount > _shownHazardHits)
-                && shown && _hitSpark != null)
+                && shown && _hitSpark != null && !HidesHitSpark)
             {
                 // 攻撃と、ステージの危険（溶岩流・つらら）に当たったとき。
                 _hitSpark.Play(center);

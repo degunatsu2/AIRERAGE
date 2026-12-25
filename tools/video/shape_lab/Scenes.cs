@@ -52,6 +52,25 @@ public static class Scenes
                     Vector2 open = DialogAct.Plate(t);
                     b.Slant(0f, 0f, 1060f * open.x, 360f * open.y, 0.12f, Color.white);
                 };
+            case "coin":
+                return (b, width, t) =>
+                {
+                    FakeStage(b, width);
+                    CoinAct.PaintPick(b, new Vector2(-420f, 60f), 42f, t, 1, 3);
+                    CoinAct.PaintPick(b, new Vector2(-140f, 60f), 42f, t, 3, 4);
+                    CoinAct.PaintPick(b, new Vector2(170f, 60f), 42f, t, 20, 5);
+                    CoinAct.PaintPick(b, new Vector2(540f, 60f), 42f, t, 100, 6);
+                };
+            case "bank":
+                return Bank(64, 9, 0);
+            case "bankbig":
+                return Bank(240, 4, 12);
+            case "hit":
+                return Hit(0.17f, 0.25f, new Vector2(1f, 0.35f));
+            case "heavy":
+                return Hit(0.34f, 1f, new Vector2(1f, 0.8f));
+            case "parry":
+                return Parry();
             case "alert":
                 return Alert(new AlertAct.Look { Title = "JACKPOT INCOMING", Accent = Color.white, Rainbow = true, Y = 216f, HitEvery = 0.29f, Hits = 6, Flash = 1f });
             case "point":
@@ -127,6 +146,48 @@ public static class Scenes
     }
 
     // キャラクター選択: 0 秒でカーソルが移り、1.2 秒で決める。左の白い背景と、モデルの場所の目印つき。
+    // 命中（左の人が右の人を打つ。ヒットストップの後に、右の人が飛んでいく）。
+    private static Action<ShapeBrush, float, float> Hit(float hold, float power, Vector2 way)
+    {
+        return (b, width, t) =>
+        {
+            FakeStage(b, width);
+            float s = Mathf.Max(0f, t - hold);
+            var victim = new Vector2(60f, -60f) + way * (1100f * s * Mathf.Exp(-1.5f * s));
+            b.Rect(-40f, -60f, 34f, 74f, new Color(1f, 0.45f, 0.28f));
+            b.Rect(victim.x, victim.y, 34f, 74f, new Color(0.25f, 0.72f, 1f));
+            HitAct.Paint(b, new Vector2(48f, -50f), 42f, t, hold, way, power, 5, new Color(1f, 0.45f, 0.28f));
+        };
+    }
+
+    private static Action<ShapeBrush, float, float> Parry()
+    {
+        return (b, width, t) =>
+        {
+            FakeStage(b, width);
+            b.Rect(-60f, -60f, 34f, 74f, new Color(1f, 0.45f, 0.28f));
+            b.Rect(60f, -60f, 34f, 74f, new Color(0.25f, 0.72f, 1f));
+            HitAct.PaintParry(b, new Vector2(38f, -50f), 42f, t, new Vector2(-1f, 0f), 5, new Color(0.25f, 0.72f, 1f));
+        };
+    }
+
+    // 拠点で確定（左下の人が輪に触れた）。
+    private static Action<ShapeBrush, float, float> Bank(int amount, int seed, int chain)
+    {
+        var act = new CoinAct();
+        return (b, width, t) =>
+        {
+            FakeStage(b, width);
+            var ring = new Vector2(120f, 40f);
+            if (t < CoinAct.Bank)
+            {
+                b.Ring(ring, 72f, 5f, 32, 0f, new Color(1f, 0.8f, 0.22f));
+            }
+            b.Rect(60f, -20f, 34f, 74f, new Color(0.25f, 0.72f, 1f));
+            act.PaintBank(b, width, new Vector2(60f, -20f), ring, 72f, 42f, t, amount, seed, new Color(0.25f, 0.72f, 1f), chain, chain, new Color(1f, 0.55f, 0.2f));
+        };
+    }
+
     // 試合の途中の知らせの帯。
     private static Action<ShapeBrush, float, float> Alert(AlertAct.Look look)
     {
