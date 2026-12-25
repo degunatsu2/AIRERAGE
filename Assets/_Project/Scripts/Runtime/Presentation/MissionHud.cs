@@ -184,6 +184,26 @@ namespace Airerage.Runtime.Presentation
             TrackJudgement(match);
             bool spectate = _localIndex >= 0 && !match.HasEnded && _feed.GetState(_localIndex).Combat.Eliminated;
             SetSpectating(spectate);
+            ShowBand(match);
+        }
+
+        // 画面を横切る帯（画面の真ん中より少し上）: ポイントを取ったとき、ミッションが出たとき。文字は OnGUI で重ねる。
+        private void ShowBand(in MatchState match)
+        {
+            if (!HudFade.Revealed || (match.HasEnded && _feed.CurrentTick >= match.EndTick))
+            {
+                return;
+            }
+            float point = Time.time - _pointAt;
+            float announce = Time.time - _announceAt;
+            if (point < _pointSeconds)
+            {
+                _strip.Show(this, _pointTitle, _pointColor, false, point, _pointSeconds, 0.4f);
+            }
+            else if (announce < _announceSeconds)
+            {
+                _strip.Show(this, MissionText, ColorOf(MissionRules.SpecOf(match.MissionKind).Style), false, announce, _announceSeconds, 0.4f);
+            }
         }
 
         // この PC で見ている人（ローカル対戦・シングルモードは、人が 1 人だけならその人。ほかは -1）。
@@ -407,17 +427,14 @@ namespace Airerage.Runtime.Presentation
             DrawChips(y + 6f, match);
             GUI.matrix = matrix;
 
-            // ミッションが出た瞬間の帯（画面の真ん中より少し上）。
-            float announce = (Time.time - _announceAt) / Mathf.Max(0.1f, _announceSeconds);
-            if (announce >= 0f && announce < 1f)
+            // 帯の上の文字（帯は Update の ShowBand）。
+            if (Time.time - _pointAt < _pointSeconds)
             {
-                _strip.Draw(MissionText, $"MISSION {match.MissionSerial + 1}  ·  {HintOf(spec.Style)}", ColorOf(spec.Style), false, announce,
-                    Screen.height * 0.4f);
+                _strip.DrawText(_pointSub);
             }
-            float point = (Time.time - _pointAt) / Mathf.Max(0.1f, _pointSeconds);
-            if (point >= 0f && point < 1f)
+            else
             {
-                _strip.Draw(_pointTitle, _pointSub, _pointColor, false, point, Screen.height * 0.4f);
+                _strip.DrawText($"MISSION {match.MissionSerial + 1}  ·  {HintOf(spec.Style)}");
             }
             DrawFeedback();
             DrawSpectatorNote();

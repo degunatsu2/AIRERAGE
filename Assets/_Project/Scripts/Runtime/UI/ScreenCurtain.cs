@@ -1,5 +1,6 @@
 using System.Collections;
 using Airerage.Runtime.Audio;
+using Airerage.Runtime.Presentation;
 using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,6 +27,9 @@ namespace Airerage.Runtime.UI
         private const int SettledFrames = 2;
         private const float MaxSettleSeconds = 1.5f;
 
+        // 開ききった後に、試合中の表示（OnGUI。ゲートの手前に出てしまうので、覆っている間は隠す）が出てくるまでの秒数。
+        private const float HudFadeSeconds = 0.2f;
+
         [SerializeField] private GameObject _root;
         [SerializeField] private CurtainGraphic _bars;
         [SerializeField] private Text _label;
@@ -37,6 +41,7 @@ namespace Airerage.Runtime.UI
         private int _settledFrames;
         private float _settleWaited;
         private bool _navHeld;
+        private float _cover;
 
         /// <summary>帯が閉じきっているか。</summary>
         public bool Closed { get; private set; }
@@ -70,6 +75,16 @@ namespace Airerage.Runtime.UI
         private void OnDisable()
         {
             ReleaseNavigation();
+            SetCover(0f);
+        }
+
+        private void SetCover(float cover)
+        {
+            if (cover != _cover)
+            {
+                _cover = cover;
+                HudFade.SetCover(cover);
+            }
         }
 
         /// <summary>扉を閉じる（閉じきるまで待つコルーチン）。label は札に出す行き先の名前。</summary>
@@ -137,6 +152,8 @@ namespace Airerage.Runtime.UI
                 Step(Time.unscaledDeltaTime);
                 Animate();
             }
+            bool covering = Showing && (Closed || _opening);
+            SetCover(covering ? 1f : Mathf.MoveTowards(_cover, 0f, Mathf.Min(Time.unscaledDeltaTime, MaxStep) / HudFadeSeconds));
         }
 
         // 演出の時間を進める。重いフレームでも MaxStep までしか進めない。開くときは、読み込み直後の詰まったフレームが落ち着くまで

@@ -45,6 +45,7 @@ namespace Airerage.Runtime.UI
         private readonly PauseAct _act = new PauseAct();
         private ShapeCanvas _back;
         private Graphic _dim;
+        private Graphic _hint;
         private float _openedAt = -10f;
         private float _closedAt = -10f;
 
@@ -105,6 +106,8 @@ namespace Airerage.Runtime.UI
             }
             Transform dim = _panel.transform.Find("Dim");
             _dim = dim != null ? dim.GetComponent<Graphic>() : null;
+            Transform hint = _panel.transform.Find("Hint");
+            _hint = hint != null ? hint.GetComponent<Graphic>() : null;
         }
 
         private void PaintBack(ShapeBrush brush, float width)
@@ -128,9 +131,19 @@ namespace Airerage.Runtime.UI
                 return;
             }
             _back.Repaint();
-            if (IsOpen && _dim != null)
+            if (!IsOpen)
             {
-                _dim.canvasRenderer.SetAlpha(PauseAct.Dim(Time.unscaledTime - _openedAt));
+                return;
+            }
+            float since = Time.unscaledTime - _openedAt;
+            if (_dim != null)
+            {
+                _dim.canvasRenderer.SetAlpha(PauseAct.Dim(since));
+            }
+            if (_hint != null)
+            {
+                // 操作の案内は、面が開ききってから。
+                _hint.canvasRenderer.SetAlpha(UiEase.Clamp01((since - PauseAct.Settled) / 0.12f));
             }
         }
 

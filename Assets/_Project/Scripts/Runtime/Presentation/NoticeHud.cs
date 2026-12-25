@@ -66,9 +66,14 @@ namespace Airerage.Runtime.Presentation
         // せり出す・引っ込む時間と、その前後に場所を空ける・詰める時間（ほかの札とすれ違って重ならないように）。
         private const float SlideSeconds = 0.3f;
         private const float SpaceSeconds = 0.15f;
+        // 塗りつぶした札が剥がれて、文字が見えるまでの時間。
+        private const float CoverSeconds = 0.34f;
 
         // せり出す途中の札を、本来の左の斜めの縁で切り落とすための横の切り分けの数（縁が斜めなので、細い帯ごとに切る）。
         private const int SlideStrips = 6;
+        // 100 枚のコインの警報（SoundId.JackpotAlarm）の、打音の間隔（秒）と数。
+        private const float AlarmHitSeconds = 0.29f;
+        private const int AlarmHits = 6;
         private const float IconSize = 24f;
         private const float ArrowSize = 18f;
         private const float KillPadding = 10f;
@@ -141,7 +146,23 @@ namespace Airerage.Runtime.Presentation
         {
             public string Key;
             public string Title;
-            public int Seconds = -1;
+            private int _seconds = -1;
+
+            // 秒を数える告知の残りの秒（数えない札は -1）と、数字が替わった時刻。
+            public int Seconds
+            {
+                get => _seconds;
+                set
+                {
+                    if (value != _seconds)
+                    {
+                        _seconds = value;
+                        SecondsAt = Time.time;
+                    }
+                }
+            }
+
+            public float SecondsAt { get; private set; } = float.NegativeInfinity;
             public bool Rainbow;
             public Color Color;
             public float AppearedAt;
@@ -313,6 +334,11 @@ namespace Airerage.Runtime.Presentation
                 _lastTick = tick;
             }
             float now = Time.time;
+            if (BandTitle.Length > 0)
+            {
+                // 100 枚のコインの予告の単語と帯の跳ねは、警報の音（MatchAtmosphere が同じティックで鳴らす）の打音に合わせる。
+                _strip.Show(this, _band.Title, _band.Color, _band.Rainbow, now - _band.StartedAt, _bandSeconds, 0.3f, AlarmHitSeconds, AlarmHits);
+            }
             int active = 0;
             foreach (Chip chip in _chips)
             {
@@ -783,7 +809,7 @@ namespace Airerage.Runtime.Presentation
             EnsureResources();
             if (BandTitle.Length > 0)
             {
-                _strip.Draw(_band.Title, _band.Sub, _band.Color, _band.Rainbow, (Time.time - _band.StartedAt) / _bandSeconds, Screen.height * 0.3f);
+                _strip.DrawText(_band.Sub);
             }
             if (_chips.Count == 0)
             {
@@ -836,8 +862,8 @@ namespace Airerage.Runtime.Presentation
         private static float Extend(Chip chip, float now)
         {
             return chip.Active
-                ? Ease((now - chip.AppearedAt - SpaceSeconds) / SlideSeconds)
-                : 1f - Ease((now - chip.LeftAt) / SlideSeconds);
+                ? UiEase.Expo((now - chip.AppearedAt - SpaceSeconds) / SlideSeconds)
+                : 1f - UiEase.InCubic((now - chip.LeftAt) / SlideSeconds);
         }
 
         // 札が取っている場所の割合（出るときは先に空け、引っ込むときは引っ込みきってから詰める）。
@@ -897,24 +923,76 @@ namespace Airerage.Runtime.Presentation
             GUI.color = HudFade.Apply(chip.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f) : chip.Color);
             GUI.DrawTexture(local, shape[1]);
             GUI.color = previous;
+            float age = Time.time - chip.AppearedAt - SpaceSeconds;
             if (chip.Kill)
             {
-                DrawKill(chip);
+                DrawKill(chip, age);
             }
             else
             {
                 GuidePlate.DrawText(new Rect(ChipSlant + 12f, 0f, chip.Width - ChipSlant - 64f, ChipHeight), chip.Title, _title, Color.white);
                 if (chip.Seconds >= 0)
                 {
-                    GuidePlate.DrawText(new Rect(chip.Width - ChipSlant - 48f, 0f, 40f, ChipHeight), chip.Seconds.ToString(), _seconds, Color.white);
+                    // 秒が替わるたびに、数字が大きく出て戻る。
+                    float pop = chip.Active ? Mathf.Exp(-9f * Mathf.Max(0f, Time.time - chip.SecondsAt)) : 0f;
+                    var area = new Rect(chip.Width - ChipSlant - 48f, 0f, 40f, ChipHeight);
+                    Matrix4x4 matrix = GUI.matrix;
+                    float scale = 1f + 0.4f * pop;
+                    GUI.matrix = matrix * Around(new Vector2(area.xMax - 12f, area.center.y), scale);
+                    GuidePlate.DrawText(area, chip.Seconds.ToString(), _seconds, Color.Lerp(Color.white, Color.Lerp(chip.Color, Color.white, 0.35f), pop));
+                    GUI.matrix = matrix;
                 }
             }
+            DrawCover(chip, shape[0], age);
             GUI.EndGroup();
         }
 
-        // キルログの中身: 撃破した人（緑）・衝撃波 → 撃破された人（赤）・倒れた人。
-        private void DrawKill(Chip chip)
+        // 今の座標の点 pivot を中心に scale 倍する行列。
+        private static Matrix4x4 Around(Vector2 pivot, float scale)
         {
+            return Matrix4x4.TRS(new Vector3(pivot.x * (1f - scale), pivot.y * (1f - scale), 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
+        }
+
+        // せり出してくるときは、札の色で塗りつぶされていて、着いてから左から右へ剥がれて文字が見える。
+        private void DrawCover(Chip chip, Texture2D fill, float age)
+        {
+            float peel = UiEase.Glide(UiEase.Span(age, SlideSeconds * 0.45f, CoverSeconds));
+            if (peel >= 1f || !chip.Active)
+            {
+                return;
+            }
+            Color previous = GUI.color;
+            Color cover = chip.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f) : chip.Color;
+            float strip = ChipHeight / (float)SlideStrips;
+            for (int k = 0; k < SlideStrips; k++)
+            {
+                float top = k * strip;
+                // 剥がれる縁も、札の縁と同じ傾き。
+                float left = peel * chip.Width + ChipSlant * (0.5f - (top + strip * 0.5f) / ChipHeight);
+                if (left >= chip.Width)
+                {
+                    continue;
+                }
+                GUI.BeginGroup(new Rect(left, top, chip.Width - left, strip));
+                GUI.color = HudFade.Apply(cover);
+                GUI.DrawTexture(new Rect(-left, -top, fill.width, ChipHeight), fill);
+                if (peel > 0f)
+                {
+                    GUI.color = HudFade.Apply(Color.white);
+                    GUI.DrawTexture(new Rect(0f, 0f, 4f, strip), Texture2D.whiteTexture);
+                }
+                GUI.EndGroup();
+            }
+            GUI.color = previous;
+        }
+
+        // キルログの中身: 撃破した人（緑）・衝撃波 → 撃破された人（赤）・倒れた人。
+        private void DrawKill(Chip chip, float age)
+        {
+            // 衝撃波の印が弾け、矢印が押し出し、倒れた人が後から出る。
+            float burst = UiEase.OutBack(UiEase.Span(age, SlideSeconds * 0.45f + 0.04f, 0.2f), 3.4f);
+            float push = 1f - UiEase.Expo(UiEase.Span(age, SlideSeconds * 0.45f + 0.1f, 0.22f));
+            float fall = UiEase.OutBack(UiEase.Span(age, SlideSeconds * 0.45f + 0.16f, 0.2f), 2.6f);
             float x = ChipSlant + KillPadding;
             float mid = ChipHeight * 0.5f;
             if (chip.Killer.Length > 0)
@@ -923,14 +1001,22 @@ namespace Airerage.Runtime.Presentation
                 GuidePlate.DrawText(new Rect(x, 0f, killer + 4f, ChipHeight), chip.Killer, _name, ColorVisionPalette.Positive(KillerColor));
                 x += killer + KillGap * 0.5f;
             }
-            GUI.DrawTexture(new Rect(x, mid - IconSize * 0.5f, IconSize, IconSize), _burstIcon);
+            DrawIcon(_burstIcon, x + IconSize * 0.5f, mid, IconSize * burst);
             x += IconSize + KillGap * 0.5f;
-            GUI.DrawTexture(new Rect(x, mid - ArrowSize * 0.5f, ArrowSize, ArrowSize), _arrowIcon);
+            DrawIcon(_arrowIcon, x + ArrowSize * 0.5f - 12f * push, mid, ArrowSize);
             x += ArrowSize + KillGap;
             float victim = GameFonts.CalcSize(_name, new GUIContent(chip.Victim)).x;
             GuidePlate.DrawText(new Rect(x, 0f, victim + 4f, ChipHeight), chip.Victim, _name, ColorVisionPalette.Negative(VictimColor));
             x += victim + KillGap * 0.5f;
-            GUI.DrawTexture(new Rect(x, mid - IconSize * 0.5f, IconSize, IconSize), _fallenIcon);
+            DrawIcon(_fallenIcon, x + IconSize * 0.5f, mid, IconSize * fall);
+        }
+
+        private static void DrawIcon(Texture2D icon, float x, float y, float size)
+        {
+            if (size > 0f)
+            {
+                GUI.DrawTexture(new Rect(x - size * 0.5f, y - size * 0.5f, size, size), icon);
+            }
         }
 
         // キルログの札の幅（中身の幅と、左右の余白・斜めの縁）。

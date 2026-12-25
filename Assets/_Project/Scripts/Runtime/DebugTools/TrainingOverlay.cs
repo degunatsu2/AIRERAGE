@@ -5,6 +5,7 @@ using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.Presentation;
 using UnityEngine;
 
 namespace Airerage.Runtime.DebugTools
@@ -243,7 +244,7 @@ namespace Airerage.Runtime.DebugTools
 
         private void OnGUI()
         {
-            if (_knockouts.Count == 0)
+            if (_knockouts.Count == 0 || !HudFade.Revealed)
             {
                 return;
             }

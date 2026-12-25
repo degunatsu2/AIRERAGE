@@ -585,7 +585,7 @@ namespace Airerage.Runtime.Tutorial
 
         private void OnGUI()
         {
-            if (_progress == null)
+            if (_progress == null || !HudFade.Revealed)
             {
                 return;
             }

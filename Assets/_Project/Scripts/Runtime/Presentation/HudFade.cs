@@ -15,12 +15,14 @@ namespace Airerage.Runtime.Presentation
         private static float s_alpha = 1f;
         private static bool s_inRange;
         private static Color s_savedColor = Color.white;
+        private static float s_reveal = 1f;
+        private static float s_cover;
 
         /// <summary>
         /// 試合中の表示の全体の出し具合（0〜1。ふだんは 1）。試合の始まりの演出の間は 0 にして隠し、演出の後にフェードインする
-        /// （MatchHud が毎フレーム決め、外れるときに 1 に戻す）。
+        /// （MatchHud が毎フレーム決め、外れるときに 1 に戻す）。試合へ入るゲートが画面を覆っている間も 0（SetCover）。
         /// </summary>
-        public static float Reveal { get; private set; } = 1f;
+        public static float Reveal => s_reveal * (1f - s_cover);
 
         /// <summary>試合中の表示を出しているか（出し具合が 0 より大きいか）。0 の間は、描く側は描かなくてよい。</summary>
         public static bool Revealed => Reveal > 0f;
@@ -43,7 +45,16 @@ namespace Airerage.Runtime.Presentation
         /// <summary>試合中の表示の全体の出し具合を決める（MatchHud。試合の始まりの演出）。</summary>
         public static void SetReveal(float reveal)
         {
-            Reveal = Mathf.Clamp01(reveal);
+            s_reveal = Mathf.Clamp01(reveal);
+        }
+
+        /// <summary>
+        /// 試合へ入るゲートが画面を覆っている具合（0〜1）を決める（ScreenCurtain）。OnGUI の表示は uGUI のゲートの手前に出るので、覆っている間は
+        /// 隠し、開ききってからフェードインする。
+        /// </summary>
+        public static void SetCover(float cover)
+        {
+            s_cover = Mathf.Clamp01(cover);
         }
 
         /// <summary>不透明さ alpha で描く範囲を始める（End で終える）。全体の出し具合 Reveal も掛ける。</summary>

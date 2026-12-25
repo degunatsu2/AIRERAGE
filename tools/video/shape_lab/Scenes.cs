@@ -52,6 +52,10 @@ public static class Scenes
                     Vector2 open = DialogAct.Plate(t);
                     b.Slant(0f, 0f, 1060f * open.x, 360f * open.y, 0.12f, Color.white);
                 };
+            case "alert":
+                return Alert(new AlertAct.Look { Title = "JACKPOT INCOMING", Accent = Color.white, Rainbow = true, Y = 216f, HitEvery = 0.29f, Hits = 6, Flash = 1f });
+            case "point":
+                return Alert(new AlertAct.Look { Title = "PLAYER 1 +1 POINT", Accent = new Color(1f, 0.8f, 0.3f), Y = 108f, Flash = 1f });
             case "cast":
                 return Cast();
             case "respawn":
@@ -123,6 +127,17 @@ public static class Scenes
     }
 
     // キャラクター選択: 0 秒でカーソルが移り、1.2 秒で決める。左の白い背景と、モデルの場所の目印つき。
+    // 試合の途中の知らせの帯。
+    private static Action<ShapeBrush, float, float> Alert(AlertAct.Look look)
+    {
+        var act = new AlertAct();
+        return (b, width, t) =>
+        {
+            FakeStage(b, width);
+            act.Paint(b, width, t, 2.6f, look);
+        };
+    }
+
     private static Action<ShapeBrush, float, float> Cast()
     {
         var act = new CastAct();

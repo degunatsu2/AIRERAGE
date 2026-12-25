@@ -5,6 +5,7 @@ using Airerage.Core.Simulation;
 using Airerage.Core.Wire;
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.Presentation;
 using UnityEngine;
 
 namespace Airerage.Runtime.DebugTools
@@ -100,7 +101,7 @@ namespace Airerage.Runtime.DebugTools
 
         private void OnGUI()
         {
-            if (_timer == null)
+            if (_timer == null || !HudFade.Revealed)
             {
                 return;
             }

@@ -67,6 +67,10 @@ namespace Airerage.Runtime.UI
 
         // 右の大きな表示が変わったときの演出の秒数（ロゴが少し小さい所から伸び、名前が右から寄る）と、技の札の演出をずらす秒数。
         private const float ShowcaseSeconds = 0.24f;
+        // 決めたとき、右の表示が画面の外へ退く長さ・戻る長さ（秒）と、退く距離。
+        private const float AwaySeconds = 0.12f;
+        private const float AwayBackSeconds = 0.26f;
+        private const float AwayDistance = 1300f;
         private const float SkillReplayStagger = 0.05f;
         // カーソル（プレイヤーの印）: 選んでいる名前の札の左に置く、プレイヤーの色の小さな札（いちばん大きいとき）。札の左の縁からの間と、
         // 印どうしの間（2026-11-16 のユーザーの要望。それまでは札を囲む枠で、札の縁と重なって見えた）。
@@ -202,6 +206,11 @@ namespace Airerage.Runtime.UI
         private int _showIndex = -1;
         private float _showChangedAt = -10f;
         private Vector2 _showNameHome;
+        // 決めた後の、右の表示（名前・ハッシュタグ・ロゴ・技の札）の退き具合。
+        private bool _showAway;
+        private float _showAwayAt = -10f;
+        private readonly List<RectTransform> _showParts = new List<RectTransform>();
+        private readonly List<Vector2> _showHomes = new List<Vector2>();
         private int _skillReplayed = int.MaxValue;
         // 名前の札のメインメニューと同じ演出（画面が選ぶ MenuOption。なければ null）と、白い背景の帯の今の位置と色。
         private MenuOption[] _iconOptions = new MenuOption[0];
@@ -705,6 +714,15 @@ namespace Airerage.Runtime.UI
                 _iconHomes[i] = _icons[i].Rect.anchoredPosition;
             }
             _showNameHome = _showName.rectTransform.anchoredPosition;
+            foreach (Transform part in _showcase)
+            {
+                // モデルの絵と名前（下の AnimateShowcase が自分で動かす）のほかは、まとめて動かす。
+                if (part != _showName.transform && (_stage == null || part.name != "Model"))
+                {
+                    _showParts.Add((RectTransform)part);
+                    _showHomes.Add(((RectTransform)part).anchoredPosition);
+                }
+            }
             _iconOptions = new MenuOption[_icons.Length];
             for (int i = 0; i < _icons.Length; i++)
             {
@@ -1908,7 +1926,26 @@ namespace Airerage.Runtime.UI
             _showLogo.rectTransform.localScale = Vector3.one * scale;
             _showQuestion.rectTransform.localScale = Vector3.one * scale;
             _showDiamond.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f + (1f - eased) * 18f);
-            _showName.rectTransform.anchoredPosition = _showNameHome + new Vector2((1f - eased) * 60f, 0f);
+            float away = Away();
+            _showName.rectTransform.anchoredPosition = _showNameHome + new Vector2((1f - eased) * 60f + away * AwayDistance, 0f);
+            for (int i = 0; i < _showParts.Count; i++)
+            {
+                _showParts[i].anchoredPosition = _showHomes[i] + new Vector2(away * AwayDistance, 0f);
+            }
+        }
+
+        // 決めたら、右の表示は画面の右の外へ退き、後ろの大きな名前とモデルだけを見せる（取り消す・ほかの人の番になると戻る。0 が元の所）。
+        private float Away()
+        {
+            int focus = ShowcaseSlot;
+            bool away = focus >= 0 && _slots[focus].Joined && _slots[focus].Ready && !_slots[focus].Rolling;
+            if (away != _showAway)
+            {
+                _showAway = away;
+                _showAwayAt = Time.unscaledTime;
+            }
+            float since = Time.unscaledTime - _showAwayAt;
+            return away ? UiEase.InCubic(UiEase.Clamp01(since / AwaySeconds)) : 1f - UiEase.SnapOut(UiEase.Clamp01(since / AwayBackSeconds));
         }
 
         private void UpdateDetailsSlide()

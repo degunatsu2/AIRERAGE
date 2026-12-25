@@ -483,7 +483,7 @@ namespace Airerage.Runtime.DebugTools
 
         private void OnGUI()
         {
-            if (!_runner.enabled || Event.current.type != EventType.Repaint)
+            if (!_runner.enabled || Event.current.type != EventType.Repaint || !HudFade.Revealed)
             {
                 return;
             }
