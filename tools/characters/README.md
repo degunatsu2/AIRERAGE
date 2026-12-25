@@ -12,6 +12,9 @@
 | `juggernaut/render.py`・`look.py` | 形だけの下見・絵を貼った下見 |
 | `juggernaut/export.py` | FBX を書く（履帯と車輪の動きは UV1〜3 に入れる） |
 | `storm_runner/` | STORM RUNNER（人型・アニメ調。Blender 4.5 LTS）。使い方は [`storm_runner/README.md`](storm_runner/README.md) |
+| `kit/` | **人型を作るときの道具**（道具を入れる `setup.sh`、写す・撮る・測る・書き出すをまとめた `model.sh`、資料を測れる形にする `frames.py`）。命令の一覧は [`docs/27`](../../docs/27_character_modeling_guide.md) 4 章 |
+
+**人型を新しく作るときは、先に [`docs/27`](../../docs/27_character_modeling_guide.md) を読む。**
 
 ## 作り直す手順（JUGGERNAUT）
 

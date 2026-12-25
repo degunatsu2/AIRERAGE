@@ -1,0 +1,29 @@
+{
+  "name": "StormRunner",
+  "art": "Art/StormRunner",
+  "unity": "Assets/_Project/Models/Characters/StormRunner",
+  "body": "girl",
+  "rest": "1_A",
+  "face_at": "0,-.055,1.392,3000",
+  "mouth_at": "0,-.080,1.355,7000",
+  "paint": [
+    ["paint_clothes.py", "jacket"],
+    ["paint_clothes.py", "shirt", "shorts", "compression", "socks"],
+    ["paint_clothes.py", "shoes", "skin"],
+    ["paint_face.py"],
+    ["paint_hair.py"]
+  ],
+  "poses": [
+    ["1_A", "p0"], ["2_arms_horizontal", "p0"], ["3_elbow_bend", "p45"], ["4_wrist_bend", "p45"], ["5_hip_bend", "p45"],
+    ["6_deep_knee", "p45"], ["7_leg_forward", "p45"], ["8_toe_point", "p90"], ["9_twist", "p45"], ["run", "p90"],
+    ["arms_up", "p0", "p45"], ["arms_front", "p0", "p45"]
+  ],
+  "parts": ["eye", "eye60", "eyelow", "chinlow", "hand", "palm", "hips", "hipsback", "shoe", "shoeside", "shoein", "shoeback"],
+  "cover": [{ "outer": "SR_Jacket", "inner": ["SR_Shorts", "SR_Shirt"], "z": [0.846, 0.97], "x": 0.175 }],
+  "viewer": [
+    ["v_face", "★Vサイン", "1.50,0.62", "正面", "1.5,2.5"],
+    ["v_hand", "★Vサイン", "1.53,1.15", "正面", "2,3"],
+    ["wave", "笑顔で手を振る", "1.54,1.35", "正面", "1.5,2.5"],
+    ["greet", "★挨拶", "1.45,3.3", "正面", "1,2"]
+  ]
+}

@@ -49,8 +49,8 @@ def reference(col, folder):
         im.pack()
         o = bpy.data.objects.new('REF_' + f.split('.')[0], None)
         o.empty_display_type, o.data = 'IMAGE', im
-        o.empty_display_size = size
-        o.location, o.rotation_euler = at, (math.radians(90), 0, 0)
+        o.empty_display_size = size * S.HEIGHT
+        o.location, o.rotation_euler = [q * S.HEIGHT for q in at], (math.radians(90), 0, 0)
         col.objects.link(o)
     col.hide_viewport = col.hide_render = True
 
@@ -62,10 +62,11 @@ def socket(col, arm, shoe):
     col.objects.link(o)
     bpy.context.view_layer.update()
     V = np.asarray(shoe.v)
-    near = V[(np.abs(V[:, 2] - .150) < .012) & (V[:, 0] > 0)]
+    z = .150 * S.HEIGHT
+    near = V[(np.abs(V[:, 2] - z) < .012) & (V[:, 0] > 0)]
     x = near[:, 0].max()
     y = near[near[:, 0] > x - .002][:, 1].mean()
-    m = Matrix(((0, 0, 1, x), (0, 1, 0, y), (-1, 0, 0, .150), (0, 0, 0, 1)))   # 列 = X（下）、Y（後ろ）、Z（外）
+    m = Matrix(((0, 0, 1, x), (0, 1, 0, y), (-1, 0, 0, z), (0, 0, 0, 1)))   # 列 = X（下）、Y（後ろ）、Z（外）
     o.parent, o.parent_type, o.parent_bone = arm, 'BONE', 'LowerLeg.L'
     bpy.context.view_layer.update()
     o.matrix_world = m

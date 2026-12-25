@@ -1,6 +1,6 @@
 # STORM RUNNER の 3D モデル（tools/characters/storm_runner）
 
-形・絵・骨・表情を、スクリプトだけで作る道具。設計と仮に決めたことは `docs/26`。Blender は **4.5 LTS**、Python は numpy・OpenCV・Pillow。
+形・絵・骨・表情を、スクリプトだけで作る道具。設計と仮に決めたことは `docs/26`、作り方の決まりと数字は `docs/27`。Blender は **4.5 LTS**、Python は numpy・OpenCV・Pillow。
 書き出し（`export.py`）には、Blender の追加の道具 **VRM Add-on for Blender**（saturday06、4.10.7 で確認。<https://github.com/saturday06/VRM-Addon-for-Blender>）も要る。
 画面のない所では、アドオンのフォルダ `io_scene_vrm` を `<フォルダ>/addons/` に置き、`BLENDER_USER_SCRIPTS=<フォルダ>` を付けて動かす。
 座標は x = 本人の左、y = 後ろ、z = 上（メートル）。立ち絵（1280 × 1920）の画素と座標は、`srkit.py` の透視カメラで結び付けている。
@@ -11,7 +11,7 @@
 | `head.py`・`eyes.py`・`hair.py` | 顔・首・表情 ／ 目・まつげ・眉・口の中 ／ 髪 |
 | `jacket.py`・`bottoms.py`・`limbs.py`・`handmesh.py`・`shoes.py` | 上着と T シャツ ／ ショーツと靴下 ／ 脚と手の置き方 ／ 手の網 ／ 靴 |
 | `rig.py` | 骨・重み・確認の姿勢・表情の組み合わせ |
-| `balance.py` | 頭と靴の大きさ、頭のてっぺんの高さを、近年の 3D モデルの比率へ合わせる（形と絵を作った後に、まとめて縮める） |
+| `balance.py` | 頭と靴の大きさ、頭のてっぺんの高さ、全体の身長（`HEIGHT`）を、近年の 3D モデルの比率へ合わせる（形と絵を作った後に、まとめて縮める） |
 | `canvas.py`・`bake.py` | 絵を描く道具・網の UV から画素ごとの位置を求める道具 |
 | `cloth.py` | 服の絵の道具（しわ `Folds`、2 枚組の絵 `Sheet`、画素の密度に合わせたふち `texel`・`band`） |
 | `paint_face.py`・`paint_hair.py`・`paint_clothes.py`・`paint_jacket.py` | 絵を描く（`textures/` へ。Git には入れない）。上着は `paint_clothes.py` から `paint_jacket.py` を呼ぶ |
@@ -19,10 +19,22 @@
 | `build.py` | 組み立てて撮る（試すときに使う） |
 | `export.py` | FBX・`.blend`・VRM を書き出す |
 | `vrm.py` | VRM の設定（MToon の材質・表情の割り当て・視線・揺れ・すその連動・使い方の決まり）と、書き出した VRM の検査 |
+| `kit.json` | 共通の道具 `../kit` に渡す設定（体格・撮る点・確認の姿勢・突き抜けを調べる布） |
 | `board.py` | 撮った画像を、名前入りの確認画像にまとめる |
 | `ear_cc0.npz` | 耳の元の網（Blender Studio「Human Base Meshes」、CC0） |
 
 ## 作り直す手順
+
+共通の道具 `../kit` を使うと、1 行で済む（Blender と VRM の道具も入れてくれる。くわしくは `docs/27` 4 章）:
+
+```bash
+bash tools/characters/kit/setup.sh                              # 初めの 1 回だけ
+bash tools/characters/kit/model.sh storm_runner paint           # 絵を描く
+bash tools/characters/kit/model.sh storm_runner check look1     # 仕上げの確認の一式（Logs/Models/ へ）
+bash tools/characters/kit/model.sh storm_runner export          # .blend・FBX・VRM・Unity の絵
+```
+
+1 つずつ動かすとき:
 
 ```bash
 cd tools/characters/storm_runner; A=../../../Art/StormRunner; U=../../../Assets/_Project/Models/Characters/StormRunner
@@ -80,7 +92,7 @@ python3 board.py $W $A/reference $A/renders 動画のコマのフォルダ Unity
   光の輪の高さは `paint_hair.py` の `RING`（立ち絵の画素）、光の形は `shine`（上のふちの弧・下のふちのとがり・明るい芯）と `drips`（とがりの数と長さ）、色は `GLOW`・`CORE`。帯と割れ目の線は `plate`。
 - **髪の板の形**: 断面は `hair.py` の `SEC`・`SEC_THICK`、厚みは `FLAT`、輪郭線の細さは `THIN`。
   もみあげと後ろの横髪は `side_locks` の薄い板 `panel`（左だけを書き、右は鏡にして長さを変える）。付け根は分け目の線 `RIDGE` でそろえる。
-- **手**: 基本の形は、指を伸ばした `handmesh.py` の `_chain`。曲げた形は骨で作る（`rig.py` の `fingers`・`relax`・`fist`・`v_sign`）。骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。
+- **手**: 基本の形は、指を伸ばした `handmesh.py` の `_chain`。曲げた形は骨で作る（`rig.py` の `fingers`・`relax`・`fist`。V サインは姿勢 `hand_v`）。骨と肉のふくらみは `handmesh.py` の `_bodies`、指の太さは `_RAD`・`_RAD_T`、手首の反りは `HAND_ANG`。
   **手首と袖口**: `limbs.py` の `fit_cuff` が、袖口の中の手首を布の内側へ寄せる。効く範囲（袖口から 8 mm 先まで）を広げない。親指の付け根がつぶれる。手首や袖口（`jacket.py` の `SY`・`SD`）を変えて「押しつぶしている」と止まったら、
   手首を細くするか袖口を広げる。親指に付いて動く量は `handmesh.py` の `thumb_share`、関節の輪の置き方は `ring_u`。近くで見るときは `--shots dorsal dorsal2 volar handfront` など。
 - **スパッツ**: 肌からの浮きは `bottoms.py` の `CP_GROW`、すその高さは `CP_HEM`。左右の脚で同じ絵を使う（`share`）。つやと縫い目は `paint_clothes.py` の `compression`。

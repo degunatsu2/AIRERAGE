@@ -311,7 +311,7 @@ def weights(m):
         part = np.asarray(m.attrs['part'])
         out = []
         i = np.nonzero(part == 0)[0]
-        w = spine(p[i], skull=np.asarray(m.attrs['skull'])[i])
+        w = spine(p[i], skull=np.asarray(m.attrs.get('skull', np.zeros(len(p))))[i])   # 頭を作らずに手足だけを組み立てたときは、ない
         out.append((i, w))
         i = np.nonzero(part == 1)[0]
         w = W(len(i))

@@ -212,9 +212,9 @@ def hand_camera(S, v, size=760, ppm=4300):
     c = HM.WRIST + np.array([.052, .008, 0]) @ B
     o = S.camera('hand_' + '_'.join(map(str, v)), tuple(c + z * CAM_DIST), tuple(c), (size, size), ppm, CAM_DIST)
     m = Matrix(np.stack([x, y, z], 1).tolist()).to_4x4()
-    m.translation = Vector((c + z * CAM_DIST).tolist())
+    m.translation = Vector(((c + z * CAM_DIST) * S.HEIGHT).tolist())
     o.matrix_world = m
-    o.data.clip_start, o.data.clip_end = CAM_DIST - .11, CAM_DIST + .11             # 手前の脚を写さない
+    o.data.clip_start, o.data.clip_end = (CAM_DIST - .11) * S.HEIGHT, (CAM_DIST + .11) * S.HEIGHT             # 手前の脚を写さない
     return o, (size, size)
 
 

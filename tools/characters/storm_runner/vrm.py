@@ -298,11 +298,12 @@ def springs(arm, P):
     head = lambda n: np.array(M @ arm.data.bones[n].head_local)
     chains = [([f'Ponytail{i + 1}' for i in range(rig.PONY_N)] + ['Ponytail_End'], PONY)] \
         + [([f'HairSide{i + 1}{s}' for i in range(3)] + ['HairSide_End' + s], SIDE) for s in ('.L', '.R')]
-    pts = np.array([[*head(n), q[3]] for c, q in chains for n in c[1:]])
+    H = S.HEIGHT
+    pts = np.array([[*head(n), q[3] * H] for c, q in chains for n in c[1:]])
     group = None
     for bone, a, b, r in COLLIDERS:
         h = np.array(rig.BONES[bone][1])
-        p0, p1 = h + a, h + (a if b is None else b)
+        p0, p1 = h + np.array(a) * H, h + np.array(a if b is None else b) * H
         d = p1 - p0
         t = np.clip(((pts[:, :3] - p0) @ d) / max(d @ d, 1e-9), 0, 1)
         gap = (np.linalg.norm(pts[:, :3] - (p0 + t[:, None] * d), axis=1) - pts[:, 3]).min() - .002
@@ -314,7 +315,7 @@ def springs(arm, P):
         shape.offset = inv @ Vector(p0)
         if b is not None:
             shape.tail = inv @ Vector(p1)
-        shape.radius = float(min(r, gap))
+        shape.radius = float(min(r * H, gap))
         print('  当たり', bone, 'r', round(shape.radius, 4), '（欲しい大きさ', r, '）')
         if group is None:
             group = sb.add_collider_group()
@@ -327,7 +328,7 @@ def springs(arm, P):
         for i, n in enumerate(bones):
             j = s.joints.add()
             j.node.bone_name = n
-            j.stiffness, j.gravity_power, j.gravity_dir, j.drag_force, j.hit_radius = stiff * (1 - .10 * min(i, 3)), grav, (0, 0, -1), drag, rad
+            j.stiffness, j.gravity_power, j.gravity_dir, j.drag_force, j.hit_radius = stiff * (1 - .10 * min(i, 3)), grav, (0, 0, -1), drag, rad * H
         s.collider_groups.add().collider_group_uuid = group.uuid
 
 

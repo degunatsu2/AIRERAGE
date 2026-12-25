@@ -6,12 +6,14 @@
 - 頭: 首の付け根から上を HEAD 倍。首では少しずつ効かせる。髪は首より下へ垂れる所も同じ割合。
 - てっぺん: 眉より上を CROWN だけ下げる（目から頭のてっぺんまで ÷ 目からあごまで が、立ち絵のままだと 2.2。見本は 1.6〜2.2、平均 1.8）。
 - 靴: 足首の真下の床を中心に SHOE 倍。靴下の、靴に入る所も同じ割合。
+- 身長: 全部を作った後に、全体へ HEIGHT を掛ける。作るときの枠（床 0・頭のてっぺん 1.60 m）は、どのキャラクターでも変えない（docs/27 の 5 章）。カメラ（scene.camera）も同じ倍率で動く。
 """
 import numpy as np
 from srkit import smoothstep, unit
 import shoes as SH
 
 HEAD, CROWN, SHOE = .945, .0125, .90
+HEIGHT = 1.0
 CENTER = np.array([0, -.0060, 1.3000])           # 縮める中心（あごの奥の首）
 NECK = (1.2620, 1.3260)                          # 首で少しずつ効かせる高さ
 BROW, TOP = 1.4550, 1.6000                       # てっぺんを下げ始める高さと、下げきる高さ
@@ -73,9 +75,13 @@ def _bone(n):
 
 def settle(P, bones=None):
     """部品と骨へ一度だけ当てる。重みは縮める前の位置で決めるので、rig.apply の後に呼ぶ。"""
-    for k, f in PARTS.items():
-        m = P.get(k)
-        if m is None or getattr(m, 'settled', False):
+    for k, m in P.items():
+        if getattr(m, 'settled', False):
+            continue
+        m.settled = True
+        f = PARTS.get(k)
+        if f is None:
+            m.v, m.keys = (np.asarray(m.v, float) * HEIGHT).tolist(), {q: np.asarray(p, float) * HEIGHT for q, p in m.keys.items()}
             continue
         v = np.asarray(m.v, float)
         e = 1e-5
@@ -84,9 +90,8 @@ def settle(P, bones=None):
             J = np.stack([(f(v + d) - f(v - d)) / (2 * e) for d in np.eye(3) * e], -1)          # ∂f/∂p
             t = np.einsum('nij,nj->ni', np.linalg.inv(J).transpose(0, 2, 1), n)
             m.n = np.where(np.linalg.norm(n, axis=1, keepdims=True) > 1e-6, unit(np.where(np.abs(t).sum(1, keepdims=True) > 0, t, (0, 0, 1))), n)
-        m.keys = {q: f(p) for q, p in m.keys.items()}
-        m.v = f(v).tolist()
-        m.settled = True
+        m.keys = {q: f(p) * HEIGHT for q, p in m.keys.items()}
+        m.v = (f(v) * HEIGHT).tolist()
     if bones is not None and id(bones) not in _done:
         _done.append(id(bones))
         for n, (pr, h, t, up) in list(bones.items()):
@@ -95,3 +100,5 @@ def settle(P, bones=None):
                 bones[n] = (pr, h, tuple(shoe(np.array(t))), up)
             elif f:
                 bones[n] = (pr, tuple(f(np.array(h))), tuple(f(np.array(t))), up)
+        for n, (pr, h, t, up) in list(bones.items()):
+            bones[n] = (pr, tuple(np.array(h) * HEIGHT), tuple(np.array(t) * HEIGHT), up)

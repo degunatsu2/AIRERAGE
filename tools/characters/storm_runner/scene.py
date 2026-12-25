@@ -4,6 +4,7 @@ import os
 import bpy
 import numpy as np
 from srkit import *
+from balance import HEIGHT
 
 FLAT = dict(M_SR_Face='FFDCC5', M_SR_Skin='FFDCC5', M_SR_Eyes='F4F6FA', M_SR_Cornea='FFFFFF', M_SR_Hair='4A3A36', M_SR_Jacket='14D8C6', M_SR_Shirt='F6F7FB', M_SR_Shorts='22305A',
             M_SR_Compression='23262E', M_SR_Socks='F7F8FC', M_SR_Shoes='BDEB12')
@@ -331,11 +332,13 @@ def key_dir(o, az, el):
 
 
 def camera(name, eye, target, res, px_per_m=None, dist=None, shift=(0, 0)):
+    """位置は、作るときの枠（身長 1.60 m）で書く。身長の倍率 balance.HEIGHT を掛けて置くので、どの身長でも同じ大きさに写る。"""
     c = bpy.data.cameras.new(name)
     o = bpy.data.objects.new(name, c)
     bpy.context.scene.collection.objects.link(o)
     from mathutils import Vector
-    e, t = Vector(eye), Vector(target)
+    e, t = Vector(eye) * HEIGHT, Vector(target) * HEIGHT
+    px_per_m, dist = px_per_m / HEIGHT, dist * HEIGHT if dist else None
     o.location = e
     o.rotation_euler = (t - e).to_track_quat('-Z', 'Y').to_euler()
     dist = dist or (t - e).length
