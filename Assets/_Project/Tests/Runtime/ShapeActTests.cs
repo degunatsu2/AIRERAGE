@@ -347,6 +347,9 @@ namespace Airerage.Runtime.Tests
                 Assert.That(half.y, Is.InRange(110f, 160f), $"始まりの {before} 秒前の帯の高さ");
                 Assert.That(Mathf.Abs(tilt), Is.LessThan(8f));
             }
+            Assert.That(RoundCallAct.TryGetCover(Width, -0.05f, Marks, Ready, out _, out Vector2 sheet, out _), Is.True, "帯が弾けた瞬間");
+            Assert.That(sheet.x, Is.GreaterThanOrEqualTo(Width * 0.5f), "弾けた帯は画面の幅いっぱい");
+            Assert.That(sheet.y, Is.GreaterThanOrEqualTo(400f), "弾けた帯の高さ");
             Assert.That(RoundCallAct.TryGetCover(Width, -0.2f, Marks, Ready, out _, out Vector2 roll, out _), Is.True, "ROLL! が出ている間");
             Assert.That(roll.y, Is.GreaterThan(150f), "ROLL! の文字の高さ");
         }

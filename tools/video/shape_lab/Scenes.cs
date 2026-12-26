@@ -411,7 +411,7 @@ public static class Scenes
         return (brush, width, t) =>
         {
             FakeStage(brush, width);
-            act.Paint(brush, width, new Vector2(-420f, 160f), t, "TAILWIND", new Color(0.15f, 0.85f, 0.8f), 0.72f, 3);
+            act.Paint(brush, width, new Vector2(-420f, 160f), t, "CASTLE IN THE AIR", new Color(0.15f, 0.85f, 0.8f), 0.72f, 3);
             act.Paint(brush, width, new Vector2(380f, -190f), t - 1f, "COSMIC RAY", new Color(0.62f, 0.5f, 1f), 0.72f, 5);
         };
     }

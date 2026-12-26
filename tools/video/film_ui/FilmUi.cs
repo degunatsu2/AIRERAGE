@@ -163,7 +163,7 @@ namespace Airerage.PlayMode.Tests
                         Directory.CreateDirectory(_folder);
                         _shot = 0;
                         _step = 0;
-                        FilmClock.Take(a[1]);
+                        FilmClock.Take(a[1], _every);
                         break;
                     case "stop":
                         _folder = null;

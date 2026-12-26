@@ -92,6 +92,9 @@ namespace Airerage.Runtime.UI
         /// </summary>
         public const float SingleHoldSeconds = 0.55f;
 
+        /// <summary>右のハッシュタグの後ろの札の、左右の余白（ピクセル）。</summary>
+        public const float TagsPadding = 20f;
+
         /// <summary>モデルの決定の動きが終わってから、次の画面へ進むまでの余韻（秒）。</summary>
         public const float DecideTailSeconds = 0.25f;
 
@@ -138,6 +141,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text _showQuestion;
         [SerializeField] private Text _showName;
         [SerializeField] private Text _showTags;
+        [Tooltip("ハッシュタグの後ろの暗い札（幅は文字に合わせる。後ろの帯や空の色が何色でも読めるように）")]
+        [SerializeField] private SlantedPlate _showTagsPlate;
         [Tooltip("Q・E・R のキーの四角（キャラクターの色）と技の名前（SkillSlots と同じ順）")]
         [SerializeField] private Graphic[] _showSkillKeys = new Graphic[0];
         [SerializeField] private Text[] _showSkillNames = new Text[0];
@@ -502,6 +507,9 @@ namespace Airerage.Runtime.UI
         public string ShowcaseTags => _showTags.text;
         public string ShowcaseSkill(int index) => _showSkillNames[index].text;
         public Color ShowcaseTagsColor => _showTags.color;
+
+        /// <summary>右のハッシュタグの後ろの札の幅と、文字の幅（テスト用）。</summary>
+        public Vector2 ShowcaseTagsWidths => new Vector2(_showTagsPlate != null ? _showTagsPlate.rectTransform.sizeDelta.x : 0f, _showTags.preferredWidth);
 
         /// <summary>
         /// プレイヤーの札 slot の置き場所（画面の右下を基準にした、札の左下の位置。size は札を作った大きさ）。4 人までは横に 1 列、compact
@@ -1853,6 +1861,11 @@ namespace Airerage.Runtime.UI
                 {
                     skill.text = "???";
                 }
+            }
+            if (_showTagsPlate != null)
+            {
+                RectTransform plate = _showTagsPlate.rectTransform;
+                plate.sizeDelta = new Vector2(Mathf.Ceil(_showTags.preferredWidth) + TagsPadding * 2f, plate.sizeDelta.y);
             }
             foreach (Graphic key in _showSkillKeys)
             {

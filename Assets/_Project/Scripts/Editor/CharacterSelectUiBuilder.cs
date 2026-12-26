@@ -186,6 +186,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(screen, "_showQuestion", showcase.Question);
             SandboxWireSceneBuilder.SetReference(screen, "_showName", showcase.Name);
             SandboxWireSceneBuilder.SetReference(screen, "_showTags", showcase.Tags);
+            SandboxWireSceneBuilder.SetReference(screen, "_showTagsPlate", showcase.TagsPlate);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillKeys", showcase.SkillKeys);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillNames", showcase.SkillNames);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillRows", showcase.SkillRows);
@@ -348,6 +349,7 @@ namespace Airerage.Editor
             public Text Question;
             public Text Name;
             public Text Tags;
+            public SlantedPlate TagsPlate;
             public Object[] SkillKeys;
             public Object[] SkillNames;
             public Object[] SkillRows;
@@ -396,9 +398,20 @@ namespace Airerage.Editor
             stroke.Configure(8f, 10f, MenuUiBuilder.Accent);
             name.gameObject.AddComponent<LetterRise>();
             parts.Name = name;
-            // ハッシュタグは入ってきたモードのイメージカラー（下の札のハッシュタグと同じ。2026-11-16 のユーザーの要望）。
-            parts.Tags = AccentTint.Mark(MenuUiBuilder.CreateText(root, "Tags", string.Empty, 30, FontStyle.Bold, TextAnchor.MiddleRight,
-                Vector2.zero, new Vector2(RightAxis, 900f), new Vector2(900f, 46f), MenuUiBuilder.Accent));
+            // ハッシュタグは入ってきたモードのイメージカラー（下の札のハッシュタグと同じ。2026-11-16 のユーザーの要望）。後ろの帯や空の色に
+            // 溶けないように、技の札と同じ暗い札に載せる（幅は文字に合わせる）。
+            var tagsPlate = new GameObject("TagsPlate", typeof(RectTransform));
+            tagsPlate.transform.SetParent(root, false);
+            var tagsRect = (RectTransform)tagsPlate.transform;
+            tagsRect.anchorMin = tagsRect.anchorMax = Vector2.zero;
+            tagsRect.pivot = new Vector2(1f, 0.5f);
+            tagsRect.anchoredPosition = new Vector2(RightAxis, 899f);
+            tagsRect.sizeDelta = new Vector2(400f, 40f);
+            parts.TagsPlate = tagsPlate.AddComponent<SlantedPlate>();
+            parts.TagsPlate.Configure(0.35f, 0f, new Color(0.03f, 0.05f, 0.09f, 1f), Color.clear);
+            parts.TagsPlate.raycastTarget = false;
+            parts.Tags = AccentTint.Mark(MenuUiBuilder.CreateText(root, "Tags", string.Empty, 28, FontStyle.Bold, TextAnchor.MiddleRight,
+                Vector2.zero, new Vector2(RightAxis - CharacterSelectScreen.TagsPadding, 899f), new Vector2(900f, 40f), MenuUiBuilder.Accent, false));
             parts.Tags.rectTransform.pivot = new Vector2(1f, 0.5f);
 
             // ロゴの菱形（キャラクターの色）と、その内側の淡い菱形。

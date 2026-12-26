@@ -849,9 +849,20 @@ namespace Airerage.Runtime.Presentation
                 Chip chip = _chips[_chips.Count - 1 - k];
                 Rect rect = _rects[k];
                 rect.x += left;
+                Rect onScreen = HudScale.ToScreen(scaled, rect);
+                if (!HudFade.ShowsLabelAt(onScreen.center))
+                {
+                    // 狭い画面ではタイマーの下に並ぶので、画面を横切る帯の題に重なる札は、帯が去るまで出さない。
+                    continue;
+                }
+                if (_presences[k] > 0f)
+                {
+                    // 画面の外の誘導表示の札が、知らせの札に重ならないように。
+                    EdgeGuideLayer.KeepClear(this, k, new Rect(onScreen.x, onScreen.y, onScreen.width, onScreen.height * _presences[k]));
+                }
                 GUI.matrix = scaled * Matrix4x4.TRS(new Vector3(rect.x, rect.y, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
                 // キャラクターと重なったら透かす（HudOcclusion。札ごとに、出した順の番号で覚える）。
-                HudFade.Begin(_occlusion.AlphaFor(this, chip.Serial, HudScale.ToScreen(scaled, rect)));
+                HudFade.Begin(_occlusion.AlphaFor(this, chip.Serial, onScreen));
                 DrawChip(chip, Extend(chip, now));
                 HudFade.End();
             }

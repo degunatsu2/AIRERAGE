@@ -139,9 +139,13 @@ namespace Airerage.Editor
         internal const float ChipsWidth = 266f;
         private const float ChipHeight = 56f;
         private const float ChipGap = 6f;
+        private const float ChipSlant = 0.3f;
 
         // 名前を札の下に出すときの名前の高さ。
         private const float StackedLabelHeight = 34f;
+
+        // 名前を札の下に出すときの、後ろの暗い札の余白。
+        private const float StackedPadding = 10f;
 
         /// <summary>
         /// 色違いの見本（斜めの小さな札と名前）を parent に作る（ショップの COLORS とキャラクター選択の右の表示）。
@@ -155,6 +159,20 @@ namespace Airerage.Editor
             root.pivot = new Vector2(0f, 1f);
             root.anchoredPosition = position;
             root.sizeDelta = stacked ? new Vector2(ChipsWidth, ChipHeight + StackedLabelHeight) : new Vector2(ChipsWidth + 266f, ChipHeight);
+            if (stacked)
+            {
+                // キャラクター選択では、後ろに 3D モデルと色の帯と空が来るので、技の札と同じ暗い札に載せる（白い名前が読めるように）。
+                // 札の左右の縁は、色の札の斜めの縁と平行に StackedPadding ずつ離す。
+                RectTransform back = MenuUiBuilder.CreateFull(root, "Plate");
+                back.anchorMin = back.anchorMax = back.pivot = new Vector2(0f, 1f);
+                float below = StackedLabelHeight + StackedPadding;
+                back.anchoredPosition = new Vector2(-StackedPadding - ChipSlant * below, StackedPadding);
+                back.sizeDelta = new Vector2(ChipsWidth + StackedPadding * 2f + ChipSlant * (below + StackedPadding),
+                    ChipHeight + StackedLabelHeight + StackedPadding * 2f);
+                var dark = back.gameObject.AddComponent<SlantedPlate>();
+                dark.Configure(ChipSlant, 0f, new Color(0.03f, 0.05f, 0.09f, 1f), Color.clear);
+                dark.raycastTarget = false;
+            }
             var chips = new SlantedPlate[ChipCount];
             const float ChipWidth = (ChipsWidth - ChipGap * (ChipCount - 1)) / ChipCount;
             for (int i = 0; i < chips.Length; i++)
@@ -165,13 +183,14 @@ namespace Airerage.Editor
                 chip.anchoredPosition = new Vector2(i * (ChipWidth + ChipGap), 0f);
                 chip.sizeDelta = new Vector2(ChipWidth, ChipHeight);
                 var plate = chip.gameObject.AddComponent<SlantedPlate>();
-                plate.Configure(0.3f, 3f, Color.white, new Color(1f, 1f, 1f, 0.85f));
+                plate.Configure(ChipSlant, 3f, Color.white, new Color(1f, 1f, 1f, 0.85f));
                 plate.raycastTarget = false;
                 chips[i] = plate;
             }
             Text label = stacked
                 ? MenuUiBuilder.CreateText(root, "Label", "DEFAULT", labelSize, FontStyle.BoldAndItalic, TextAnchor.MiddleRight,
-                    new Vector2(0f, 1f), new Vector2(0f, -ChipHeight), new Vector2(ChipsWidth, StackedLabelHeight), Color.white)
+                    new Vector2(0f, 1f), new Vector2(-ChipSlant * StackedLabelHeight * 0.5f, -ChipHeight),
+                    new Vector2(ChipsWidth - ChipSlant * ChipHeight, StackedLabelHeight), Color.white, false)
                 : MenuUiBuilder.CreateText(root, "Label", "DEFAULT", labelSize, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
                     new Vector2(0f, 1f), new Vector2(ChipsWidth + 20f, 0f), new Vector2(250f, ChipHeight), Color.white);
             label.resizeTextForBestFit = true;

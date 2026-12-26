@@ -11,6 +11,7 @@ namespace Airerage.Runtime.Presentation
     /// チーム対戦では枠をチームの色にする（ISimulationFeed.ColorOf）。ネットワーク対戦のシーンでは、チーム対戦の間だけ出す（_teamMatchesOnly。
     /// 敵と味方を見分ける。T9-6）。
     /// 撃破されて復帰を待つ間と、抜けた人には出さない。位置は表示の箱（CharacterView。補間した位置）に合わせる。状態を読むだけで、書き換えない。
+    /// 近い人どうしで重なる札は、右の所持コインと上の連鎖ごと上へ積み（LabelStack）、だれの札か分かるように頭まで線を引く。
     /// </summary>
     public sealed class PlayerTagHud : MonoBehaviour
     {
@@ -31,8 +32,16 @@ namespace Airerage.Runtime.Presentation
         [Tooltip("チーム対戦の間だけ出す（ネットワーク対戦のシーン）")]
         [SerializeField] private bool _teamMatchesOnly;
 
+        // 積んだ札から頭までの線の太さと、線を引き始める高さ（画素）。
+        private const float StemWidth = 2f;
+        private const float StemFrom = 4f;
+
+        private readonly LabelStack _stack = new LabelStack();
         private ISimulationFeed _feed;
         private GUIStyle _style;
+
+        // 札の右（所持コイン）と上（連鎖）に並ぶ物の大きさ（画素。CoinHud が知らせる）。
+        private Vector2[] _beside = new Vector2[0];
 
         private void Awake()
         {
@@ -50,8 +59,29 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
-        /// <summary>キャラクター index の札を出すなら true と、画面の位置（GUI の座標）・文字・枠の色（テスト用）。</summary>
+        /// <summary>キャラクター index の札の右に right、上に above の画素だけ、一緒に並ぶ物があることを知らせる（CoinHud がフレームごとに呼ぶ）。</summary>
+        public void Reserve(int index, float right, float above)
+        {
+            if (index >= _beside.Length)
+            {
+                System.Array.Resize(ref _beside, index + 1);
+            }
+            _beside[index] = new Vector2(right, above);
+        }
+
+        /// <summary>キャラクター index の札を出すなら true と、画面の位置（GUI の座標。積んだ後）・文字・枠の色（CoinHud とテスト用）。</summary>
         public bool TryGetTag(int index, out Rect rect, out string label, out Color color)
+        {
+            if (!TryGetOwn(index, out rect, out label, out color))
+            {
+                return false;
+            }
+            rect.y -= _stack.LiftOf(index);
+            return true;
+        }
+
+        // 積む前の札（頭のすぐ上）。
+        private bool TryGetOwn(int index, out Rect rect, out string label, out Color color)
         {
             rect = default;
             label = null;
@@ -93,14 +123,23 @@ namespace Airerage.Runtime.Presentation
 
         private void LateUpdate()
         {
-            // 頭の上のほかの言葉（PARRY! など）が、札に隠れない高さへ上がるように。
-            for (int i = 0; _feed != null && i < _feed.CharacterCount; i++)
+            int count = _feed.CharacterCount;
+            bool any = false;
+            _stack.Begin(count);
+            for (int i = 0; i < count; i++)
             {
-                if (TryGetTag(i, out _, out _, out _))
+                if (TryGetOwn(i, out Rect rect, out _, out _))
                 {
-                    HeadLabels.MarkTags();
-                    return;
+                    any = true;
+                    Vector2 beside = i < _beside.Length ? _beside[i] : Vector2.zero;
+                    _stack.Add(i, Rect.MinMaxRect(rect.x, rect.y - beside.y, rect.xMax + beside.x, rect.yMax));
                 }
+            }
+            _stack.Arrange(Time.deltaTime);
+            if (any)
+            {
+                // 頭の上のほかの言葉（PARRY! など）が、札に隠れない高さへ上がるように。
+                HeadLabels.MarkTags();
             }
         }
 
@@ -116,6 +155,16 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             Color previous = GUI.color;
+            // 積んだ札から頭までの線は、どの札よりも後ろに。
+            for (int i = 0; i < _feed.CharacterCount; i++)
+            {
+                float lift = _stack.LiftOf(i);
+                if (lift > StemFrom && TryGetTag(i, out Rect rect, out _, out Color color) && HudFade.ShowsLabelAt(rect.center))
+                {
+                    GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, 0.85f));
+                    GUI.DrawTexture(new Rect(rect.center.x - StemWidth * 0.5f, rect.yMax, StemWidth, lift), Texture2D.whiteTexture);
+                }
+            }
             for (int i = 0; i < _feed.CharacterCount; i++)
             {
                 if (!TryGetTag(i, out Rect rect, out string label, out Color color) || !HudFade.ShowsLabelAt(rect.center))

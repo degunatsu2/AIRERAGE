@@ -19,7 +19,8 @@ namespace Airerage.Runtime.Presentation
     /// そのまま出し続ける形）。
     /// 札の文字は 2 行にもできる（Add の sub と accent。docs/23 T10-17 の U-6）: 上に名前、下に小さく sub（白）と accent（色つき）。
     /// 拠点の札の「BANK」と「42m  →2ND」（拠点までの距離と、今の所持を確定したら何位か）。
-    /// 札と矢印は、いつも出ている表示（タイマー・右上の札・ミニマップ・技の札。<see cref="KeepClear"/> で知らせる）に重ならない所へよける。
+    /// 札と矢印は、ほかの表示（タイマー・右上の札・知らせの札・ミニマップ・技の札。<see cref="KeepClear"/> で知らせる）に重ならない所へ、
+    /// なめらかによける。
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class EdgeGuideLayer : MonoBehaviour
@@ -43,7 +44,19 @@ namespace Airerage.Runtime.Presentation
         // 前のフレームの同じ種類の札と同じとみなす、画面の上の距離（ピクセル）。
         private const float SameGuideDistance = 160f;
 
-        // いつも出ている表示の場所（画面の四角と、知らせてきたフレーム）。
+        // よける場所へ寄る速さ（1 秒あたり。大きいほど速い）。
+        private const float ShiftRate = 14f;
+
+        // 1 枚の札の、よける前の矢印の場所と、よけた分（矢印と札）。次のフレームの同じ札へ引き継ぐ。
+        private struct Shifted
+        {
+            public Texture2D Icon;
+            public Vector2 Edge;
+            public Vector2 Arrow;
+            public Vector2 Plate;
+        }
+
+        // よける表示の場所（画面の四角と、知らせてきたフレーム）。
         private struct Kept
         {
             public Rect Rect;
@@ -62,6 +75,10 @@ namespace Airerage.Runtime.Presentation
         private readonly List<Entry> _entries = new List<Entry>();
         private readonly List<Entry> _previous = new List<Entry>();
         private readonly List<Rect> _rects = new List<Rect>();
+        private readonly List<Vector2> _homes = new List<Vector2>();
+        private List<Shifted> _shifts = new List<Shifted>();
+        private List<Shifted> _lastShifts = new List<Shifted>();
+        private int _laidOut = -1;
         private GuidePlate _plate;
         private Texture2D _arrow;
         private GUIStyle _text;
@@ -294,7 +311,11 @@ namespace Airerage.Runtime.Presentation
                 _title = GameFonts.Use(new GUIStyle(_text) { fontSize = 16 });
                 _sub = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Overflow });
             }
-            Layout();
+            if (_laidOut != Time.frameCount)
+            {
+                _laidOut = Time.frameCount;
+                Layout();
+            }
             float pulse = 0.94f + 0.2f * MusicClock.Find().Pulse(3.5f);
             for (int i = 0; i < _entries.Count; i++)
             {
@@ -442,6 +463,9 @@ namespace Airerage.Runtime.Presentation
         // 札を矢印の内側に置き、重なるものは画面の端に沿ってずらす（左右の端なら上下へ、上下の端なら左右へ）。
         private void Layout()
         {
+            (_shifts, _lastShifts) = (_lastShifts, _shifts);
+            _shifts.Clear();
+            _homes.Clear();
             _rects.Clear();
             s_huds.Clear();
             foreach (Kept kept in s_kept.Values)
@@ -456,6 +480,8 @@ namespace Airerage.Runtime.Presentation
             {
                 Entry entry = _entries[i];
                 Rect rect = _plate.PlaceAtEdge(entry.Edge, entry.Angle, _arrowSize, 8f);
+                _shifts.Add(new Shifted { Icon = entry.Icon, Edge = entry.Edge });
+                _homes.Add(rect.position);
                 Avoid(s_huds, screen, entry.OnScreen, _arrowSize, _gap, ref entry.Edge, ref rect);
                 _entries[i] = entry;
                 _rects.Add(rect);
@@ -493,6 +519,43 @@ namespace Airerage.Runtime.Presentation
                     break;
                 }
             }
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                Settle(i);
+            }
+        }
+
+        // i 番の札を、よけた場所へなめらかに寄せる（前のフレームにも出ていた札だけ。出てきたばかりの札は、初めからよけた場所に）。
+        private void Settle(int i)
+        {
+            Entry entry = _entries[i];
+            Rect rect = _rects[i];
+            Shifted now = _shifts[i];
+            now.Arrow = entry.Edge - now.Edge;
+            now.Plate = rect.position - _homes[i];
+            int best = -1;
+            float bestDistance = SameGuideDistance;
+            for (int k = 0; k < _lastShifts.Count; k++)
+            {
+                float distance = Vector2.Distance(_lastShifts[k].Edge, now.Edge);
+                if (_lastShifts[k].Icon == now.Icon && distance <= bestDistance)
+                {
+                    best = k;
+                    bestDistance = distance;
+                }
+            }
+            if (best >= 0)
+            {
+                float keep = Mathf.Exp(-ShiftRate * Time.unscaledDeltaTime);
+                now.Arrow = Vector2.Lerp(now.Arrow, _lastShifts[best].Arrow, keep);
+                now.Plate = Vector2.Lerp(now.Plate, _lastShifts[best].Plate, keep);
+                _lastShifts.RemoveAt(best);
+            }
+            entry.Edge = now.Edge + now.Arrow;
+            rect.position = _homes[i] + now.Plate;
+            _shifts[i] = now;
+            _entries[i] = entry;
+            _rects[i] = rect;
         }
     }
 }

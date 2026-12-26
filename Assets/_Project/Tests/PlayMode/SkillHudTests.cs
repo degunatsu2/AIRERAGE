@@ -143,6 +143,7 @@ namespace Airerage.PlayMode.Tests
             Assert.That(sawFlash, Is.True, "暗転しない");
             Assert.That(flash.FlashCount, Is.EqualTo(1));
             Assert.That(flash.LastTarget, Is.EqualTo(0), "出した人に光を当てない");
+            Assert.That(flash.MoveName, Is.EqualTo(runner.PlayerCharacter.TextOf(AttackSlot.Super).NameEn), "帯に出す技の名前が、正式な名前でない");
             Assert.That(sawBurst, Is.True, "必殺技の光（SUPER!）が出ない");
             Assert.That(audio.History.Contains(SoundId.SuperStart), Is.True, "必殺技の音が鳴らない");
             Assert.That(slot.Ready, Is.False, "ゲージを使ったのに使えるまま");

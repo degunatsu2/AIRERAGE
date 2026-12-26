@@ -487,6 +487,13 @@ namespace Airerage.PlayMode.Tests
                 float diamondBottom = Mathf.Min(corners[0].y, corners[1].y, corners[2].y, corners[3].y);
                 Assert.That(diamondRight, Is.EqualTo(nameRight).Within(4f * pixel), "ロゴが名前と同じ縦の線に右寄せでない");
                 Assert.That(diamondTop, Is.LessThan(nameBottom), "ロゴが名前の下にない");
+                // ハッシュタグは暗い札に載り、札は文字より広く、名前と同じ縦の線に右寄せで、名前とロゴの間に収まる。
+                Assert.That(characters.ShowcaseTagsWidths.x, Is.GreaterThanOrEqualTo(characters.ShowcaseTagsWidths.y + CharacterSelectScreen.TagsPadding * 2f),
+                    "ハッシュタグが後ろの札からはみ出している");
+                ((RectTransform)showcase.Find("TagsPlate")).GetWorldCorners(corners);
+                Assert.That(corners[2].x, Is.EqualTo(nameRight).Within(4f * pixel), "ハッシュタグの札が名前と同じ縦の線に右寄せでない");
+                Assert.That(corners[1].y, Is.LessThanOrEqualTo(nameBottom + 4f * pixel), "ハッシュタグの札が名前に重なっている");
+                Assert.That(corners[0].y, Is.GreaterThanOrEqualTo(diamondTop - 4f * pixel), "ハッシュタグの札がロゴに重なっている");
                 foreach (string key in new[] { "Q", "E", "R" })
                 {
                     var row = (RectTransform)showcase.Find($"Skills/Skill{key}");

@@ -44,6 +44,11 @@ namespace Airerage.Runtime.Presentation
 
         private const float ChainFallSeconds = 0.36f;
 
+        // 番号の札の右に並ぶ所持コインの幅（金色の丸まで＋1 桁ごと）と、上に並ぶ連鎖の高さ（画素）。
+        private const float BesideTag = 28f;
+        private const float DigitWidth = 15f;
+        private const float ChainAbove = 35f;
+
         private Shown[] _shown = new Shown[0];
         private ISimulationFeed _feed;
         private readonly List<Cluster> _clusters = new List<Cluster>();
@@ -200,7 +205,15 @@ namespace Airerage.Runtime.Presentation
             }
             for (int i = 0; i < count; i++)
             {
-                Watch(ref _shown[i], _feed.GetState(i), ShownChainOf(i));
+                CharacterState state = _feed.GetState(i);
+                int chain = ShownChainOf(i);
+                Watch(ref _shown[i], state, chain);
+                if (_tags != null)
+                {
+                    // 近い人の番号の札が、所持コインの数と連鎖に重ならないように。
+                    int digits = state.Coins.Held < 10 ? 1 : state.Coins.Held < 100 ? 2 : state.Coins.Held < 1000 ? 3 : 4;
+                    _tags.Reserve(i, BesideTag + digits * DigitWidth, chain > 0 ? ChainAbove : 0f);
+                }
             }
             UpdateJackpot();
             UpdateKoDrops();

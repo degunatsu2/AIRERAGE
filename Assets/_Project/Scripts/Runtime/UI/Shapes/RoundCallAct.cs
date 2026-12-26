@@ -27,6 +27,10 @@ namespace Airerage.Runtime.UI.Shapes
         private const float Middle = 60f;
         private const int Dots = 6;
 
+        // ROLL! で弾ける帯の、開ききった半分の高さと、真ん中から離れるまでの秒。
+        private const float SheetHalf = 400f;
+        private const float SheetSeconds = 0.14f;
+
         private readonly List<float> _lefts = new List<float>(32);
 
         /// <summary>縁や影の色（ステージの色を明るくしたもの）。</summary>
@@ -71,6 +75,12 @@ namespace Airerage.Runtime.UI.Shapes
                 Band(before, marks, ready, out float height, out tilt, out _, out _);
                 half.y = height * 0.5f;
                 return before < marks;
+            }
+            if (before > -SheetSeconds)
+            {
+                // 弾けた帯が真ん中から離れるまでは、画面のほとんどが帯の下になる。
+                half.y = SheetHalf;
+                return true;
             }
             // 文字は、右から順に走り去る（0.46 秒から）。
             half = new Vector2(width * 0.35f, GoSize(width) * 0.62f);
@@ -324,7 +334,7 @@ namespace Airerage.Runtime.UI.Shapes
             float split = UiEase.Expo(UiEase.Span(s, 0.05f, 0.26f));
             bool white = s < 0.034f;
             Color sheet = white ? ActParts.Fade(Color.white, Mathf.Lerp(0.4f, 1f, Flash)) : ActParts.Fade(Accent, Mathf.Lerp(0.55f, 1f, Flash));
-            float outer = Mathf.Lerp(8f, 400f, burst) + 420f * split;
+            float outer = Mathf.Lerp(8f, SheetHalf, burst) + 420f * split;
             float inner = 520f * split;
             if (split < 1f && outer > inner)
             {

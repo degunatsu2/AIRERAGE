@@ -36,11 +36,13 @@ namespace Airerage.Runtime
             Directory.CreateDirectory(Path.Combine(folder, "sounds"));
         }
 
-        /// <summary>場面 take を今から撮る。音の時刻は撮り始めからの通しで残し、混ぜるとき（film_ui.py の mix）に場面の始まりから数え直す。</summary>
-        public static void Take(string take)
+        /// <summary>
+        /// 場面 take を今から、every コマごとに撮る。音の時刻は撮り始めからの通しで残し、混ぜるとき（film_ui.py の mix）に場面の始まりから数え直す。
+        /// </summary>
+        public static void Take(string take, int every)
         {
             _zero = _now;
-            Add("take", _now, take);
+            Add("take", _now, take, every);
         }
 
         public static double Elapsed => _now - _zero;

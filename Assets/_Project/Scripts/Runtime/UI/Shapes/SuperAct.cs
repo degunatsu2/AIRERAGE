@@ -20,6 +20,7 @@ namespace Airerage.Runtime.UI.Shapes
         private const float BandHeight = 132f;
         private const float NameSize = 78f;
         private const float NameFrom = 0.05f;
+        private const float NameSpread = 0.09f;
         private const float Leave = 0.5f;
 
         private readonly List<float> _lefts = new List<float>(32);
@@ -171,11 +172,13 @@ namespace Airerage.Runtime.UI.Shapes
                 b.Lean(0.16f);
                 b.Scale(1f + 0.05f * UiEase.Span(t, 0.2f, 0.5f));
                 ShapeBrush.Layout(name, size, 0.5f, 0.04f, _lefts);
+                // 名前が長くても、同じ時間で並び終わる。
+                float step = Mathf.Min(0.014f, NameSpread / name.Length);
                 for (int pass = 0; pass < 2; pass++)
                 {
                     for (int i = 0; i < name.Length; i++)
                     {
-                        float p = UiEase.Expo(UiEase.Span(t, NameFrom + i * 0.014f, 0.2f));
+                        float p = UiEase.Expo(UiEase.Span(t, NameFrom + i * step, 0.2f));
                         if (p <= 0f || name[i] == ' ')
                         {
                             continue;

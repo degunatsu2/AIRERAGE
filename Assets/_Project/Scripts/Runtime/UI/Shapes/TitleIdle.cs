@@ -4,7 +4,7 @@ namespace Airerage.Runtime.UI.Shapes
 {
     /// <summary>
     /// タイトルの画面の、ロゴの後ろの帯と「PRESS ANY BUTTON」（docs/15 6.80）。帯はアンカーから左右へ走る線が上下に開いてでき、縁の目盛りが拍ごとに
-    /// 1 目盛りずつ進む。案内は、真ん中から左右へ開いて出て、両脇の菱形が拍ごとに外へ跳ねる。
+    /// 1 目盛りずつ進む。案内は、暗い板と一緒に真ん中から左右へ開いて出て、両脇の菱形が拍ごとに外へ跳ねる。
     /// 座標は、画面の真ん中が原点、高さが 1080（上が正）。
     /// </summary>
     public sealed class TitleIdle
@@ -15,8 +15,12 @@ namespace Airerage.Runtime.UI.Shapes
         private const float PromptSize = 25f;
         private const float Tracking = 0.16f;
         private const float Step = 240f;
+        private const float PlateHeight = 60f;
+        private const float Lean = 0.325f;
 
         private static readonly Color Shade = new Color(0f, 0f, 0f, 0.45f);
+        /// <summary>案内の後ろの板。後ろは明るい空やビルなので、小さな白い字が溶けない濃さにする。</summary>
+        private static readonly Color Plate = new Color(0.03f, 0.05f, 0.13f, 0.88f);
         private static readonly Color Cyan = new Color(0.22f, 0.78f, 1f);
 
         /// <summary>
@@ -59,7 +63,7 @@ namespace Airerage.Runtime.UI.Shapes
                 for (int i = 0; i < count; i++)
                 {
                     float x = Mathf.Repeat(i * Step + move, count * Step) - count * Step * 0.5f;
-                    b.Slant(x, y, 74f * open, 9f, 0.325f, Cyan);
+                    b.Slant(x, y, 74f * open, 9f, Lean, Cyan);
                 }
             }
         }
@@ -72,17 +76,18 @@ namespace Airerage.Runtime.UI.Shapes
             float tracking = Tracking + 0.5f * (1f - show);
             float half = ShapeBrush.Width(Prompt, PromptSize, tracking) * 0.5f;
             float seen = (half + 40f) * show;
+            float middle = PromptY + PromptSize * 0.5f;
+            b.Slant(0f, middle, seen * 2f, PlateHeight, Lean, Plate);
             b.Save();
-            b.ClipRect(0f, PromptY + PromptSize * 0.5f, seen * 2f, 120f);
-            float bright = Mathf.Lerp(0.62f, 1f, Mathf.Max(pulse, 1f - UiEase.Span(t, 0.6f, 0.8f)));
+            b.ClipHalf(new Vector2(-seen, middle), new Vector2(1f, -Lean));
+            b.ClipHalf(new Vector2(seen, middle), new Vector2(-1f, Lean));
+            float bright = Mathf.Lerp(0.72f, 1f, Mathf.Max(pulse, 1f - UiEase.Span(t, 0.6f, 0.8f)));
             b.Text(Prompt, 0f, PromptY, PromptSize, 0.5f, new Color(1f, 1f, 1f, bright), tracking);
             b.Restore();
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * (seen + 14f + 16f * pulse);
-                float y = PromptY + PromptSize * 0.5f;
-                b.Diamond(new Vector2(x, y), 9f + 3f * pulse, Cyan);
-                b.Rect(side * (seen + 74f + 16f * pulse), y, 70f * show, 3f, Cyan);
+                b.Diamond(new Vector2(side * (seen + 14f + 16f * pulse), middle), 9f + 3f * pulse, Cyan);
+                b.Rect(side * (seen + 74f + 16f * pulse), middle, 70f * show, 3f, Cyan);
             }
         }
     }

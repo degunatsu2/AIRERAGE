@@ -8,7 +8,7 @@
 撮った mp4 は、watch.py（絵の動き）と listen.py sync（音との合い方）でそのまま測れる。
 
 台本は 1 行に 1 つの命令（# から後ろは説明）:
-    size 960 540 ／ every 2（何コマごとに残すか。1 秒は 60 コマ）／ hud on・off（OnGUI の表示も重ねるか）
+    size 960 540 ／ every 2（何コマごとに残すか。1 秒は 60 コマ。場面の間で変えられる）／ hud on・off（OnGUI の表示も重ねるか）
     boot（ゲームを始める）／ menu（最初の画面が出るまで待つ）／ rec 名前・stop（残し始める・やめる）／ wait 秒 ／ loaded（読み込みが済むまで待つ）
     any（タイトルで何か押す）／ title ／ select 物の名前 ／ submit ／ cancel ／ move up・down・left・right ／ key キーの名前 ／ hold キーの名前 秒
     match ステージのシーン 人数（CPU だけの試合）／ play ステージのシーン 人数 キャラクターの番号（1 人目をキーボードで動かす）／ timeattack ステージのシーン キャラクターの番号 ／ tutorial
@@ -155,15 +155,13 @@ def mix(clone, folder, take, out):
     """撮った場面 take と、記録した音から mp4 を作る。"""
     rate = 48000
     frames = sorted(f for f in os.listdir(os.path.join(folder, take)) if f.endswith('.jpg'))
-    every = 2
-    script = os.path.join(folder, 'every')
-    if os.path.exists(script):
-        every = int(open(script).read())
-    fps = 60 / every
-    total = np.zeros(int((len(frames) / fps + 0.1) * rate), np.float32)
     rows = [line.rstrip('\n').split('\t') for line in open(os.path.join(folder, 'events.tsv'), encoding='utf-8')]
-    # 音の時刻は、場面 take の始まりを 0 秒に数え直す（1 つの台本で何場面撮っても、それぞれに音が付く）。
-    start = next((float(row[1]) for row in reversed(rows) if row[0] == 'take' and row[2] == take), 0.0)
+    # 場面 take の始まりと、何コマごとに撮ったか。音の時刻は、始まりを 0 秒に数え直す（1 つの台本で何場面撮っても、それぞれに音が付く）。
+    begin = next((row for row in reversed(rows) if row[0] == 'take' and row[2] == take), None)
+    if begin is None:
+        sys.exit(f'{folder} に場面 {take} の記録がありません')
+    start, fps = float(begin[1]), 60 / int(begin[3])
+    total = np.zeros(int((len(frames) / fps + 0.1) * rate), np.float32)
     for row in rows:
         for column in {'sound': (1, 5), 'music': (1, 5, 6)}.get(row[0], (1,)):
             row[column] = str(float(row[column]) - start)
@@ -241,10 +239,7 @@ def main():
     if args.command == 'prepare':
         prepare(os.path.abspath(args.clone))
     elif args.command == 'film':
-        lines = [line.split('#')[0].split() for line in open(args.script, encoding='utf-8')]
         os.makedirs(args.out, exist_ok=True)
-        with open(os.path.join(args.out, 'every'), 'w') as f:
-            f.write(next((line[1] for line in lines if line and line[0] == 'every'), '2'))
         film(os.path.abspath(args.clone), args.script, args.out)
     else:
         mix(os.path.abspath(args.clone), args.folder, args.take, args.out)

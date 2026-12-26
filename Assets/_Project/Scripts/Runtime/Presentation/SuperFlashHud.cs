@@ -44,6 +44,9 @@ namespace Airerage.Runtime.Presentation
         /// <summary>最後に暗転させたキャラクターの番号（なければ -1）。</summary>
         public int LastTarget => _target;
 
+        /// <summary>帯に出す技の名前（英語の正式な名前。なければ、技の札の短い名前）。</summary>
+        public string MoveName => _move;
+
         private void Awake()
         {
             _feed = _source as ISimulationFeed;
@@ -98,7 +101,10 @@ namespace Airerage.Runtime.Presentation
                     _target = i;
                     _startedAt = Time.time;
                     FlashCount++;
-                    _move = (_feed.GetConfig(i).Combat.Super.Name ?? string.Empty).ToUpperInvariant();
+                    CharacterConfigAsset character = _feed.CharacterOf(i);
+                    SkillText text = character != null ? character.TextOf(AttackSlot.Super) : null;
+                    _move = (text != null && !string.IsNullOrEmpty(text.NameEn) ? text.NameEn : _feed.GetConfig(i).Combat.Super.Name ?? string.Empty)
+                        .ToUpperInvariant();
                 }
                 _previous[i] = now;
             }
