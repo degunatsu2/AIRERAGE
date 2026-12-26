@@ -10,6 +10,8 @@ using Airerage.Core.Match;
 using Airerage.Core.Simulation;
 using Airerage.Runtime;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Profile;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
 using NUnit.Framework;
@@ -228,7 +230,7 @@ namespace Airerage.PlayMode.Tests
                     }
                     case "state":
                     {
-                        // state 番号 名前=値 …: 試合の中の人の状態を書き換える（gauge x y vx vy by〈最後に攻撃した人〉 bank held fatal〈FATAL を受けた数を足す〉 back〈復帰までのティック〉）。
+                        // state 番号 名前=値 …: 試合の中の人の状態を書き換える（gauge x y vx vy by〈最後に攻撃した人〉 bank held fatal〈FATAL を受けた数を足す〉 back〈復帰までのティック〉 cool1 cool2〈技が使えるまでのティック〉 item〈アイテムの番号。拾ったことにする〉）。
                         Mark(line);
                         LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
                         int who = int.Parse(a[1]);
@@ -250,10 +252,34 @@ namespace Airerage.PlayMode.Tests
                                 case "parry": state.Combat.JustGuardCount += (int)v; break;
                                 case "back": state.Combat.RespawnTicksLeft = (int)v; break;
                                 case "held": state.Coins.Held = (int)v; break;
+                                case "cool1": state.Combat.Special1CooldownTicksLeft = (int)v; break;
+                                case "cool2": state.Combat.Special2CooldownTicksLeft = (int)v; break;
+                                case "item": state.Items.Item0 = state.Items.LastPicked = (byte)v; state.Items.PickupCount++; break;
                                 default: Assert.Fail($"知らない名前: {pair}"); break;
                             }
                         }
                         runner.World.SetState(who, state);
+                        break;
+                    }
+                    case "toast":
+                    {
+                        // toast 種類 数 名前: 実績などの知らせを出す（種類は RewardNoticeKind の名前。数はレベルかポイント）。
+                        Mark(line);
+                        RewardToastHud.Find().Show(new[]
+                        {
+                            new RewardNotice
+                            {
+                                Kind = (RewardNoticeKind)Enum.Parse(typeof(RewardNoticeKind), a[1]), Key = "film", Level = int.Parse(a[2]), Points = int.Parse(a[2]),
+                                NameEn = string.Join(" ", a.Skip(3)), NameJa = string.Join(" ", a.Skip(3)),
+                            },
+                        });
+                        break;
+                    }
+                    case "skip":
+                    {
+                        // skip 秒: 試合の時計だけを進める（始まりのティックを前へずらす。拠点の移動やホットエリアの予定が早く来る。残り時間は変わらない）。
+                        MatchRules rules = Object.FindFirstObjectByType<LocalMatchRunner>().World.Rules;
+                        rules.CountdownTicks -= Mathf.RoundToInt(float.Parse(a[1], CultureInfo.InvariantCulture) * 60f);
                         break;
                     }
                     case "ends":

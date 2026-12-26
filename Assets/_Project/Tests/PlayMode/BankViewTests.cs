@@ -88,6 +88,10 @@ namespace Airerage.PlayMode.Tests
             Assert.That(announced, Is.True, "次の地点を予告しない");
             Assert.That(view.CurrentSpot, Is.Not.EqualTo(0), "拠点が移らない");
             Assert.That(view.CurrentSpot, Is.EqualTo(announcedSpot), "予告と違う地点に移った");
+            // 現れる音は、山が現れる瞬間に重なるように、前もって 1 回だけ鳴らす。
+            Assert.That(view.Signal.SoundCount, Is.EqualTo(1), "現れる音を、移る前に鳴らしていない（または 2 回以上）");
+            Assert.That(view.Signal.Running, Is.True, "移った瞬間の演出が出ない");
+            Assert.That(view.Signal.Clock, Is.EqualTo(0f).Within(0.1f), "移った瞬間の演出の時計がずれている");
             Assert.That(view.NoticeCount, Is.GreaterThanOrEqualTo(1), "予告の表示を出していない");
             Assert.That(chip, Is.True, "タイマーの下に「BANK MOVES」の札が出ない");
             Assert.That(Object.FindFirstObjectByType<GameAudio>().History.Contains(SoundId.BankNotice), Is.True, "予告の呼び鈴が鳴らない");

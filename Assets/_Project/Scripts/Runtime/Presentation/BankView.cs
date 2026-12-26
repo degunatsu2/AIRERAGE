@@ -22,7 +22,7 @@ namespace Airerage.Runtime.Presentation
     ///   （予告中は次の地点も「NEXT」の札で）。
     /// - だれかが確定したら、その人からコインが輪へ飛び込み、最後の 1 枚で輪が弾けて「+n BANKED」が叩きつけられる（CoinAct。docs/15 6.80）。
     ///   輪は、その瞬間にその人の色で光る（確定した数を前のフレームと比べる）。
-    /// - 拠点が出た・移ったときは、輪が大きくから縮みながら現れ、光の柱が伸びる（AppearSeconds。ユーザーの要望、2026-11-02）。
+    /// - 拠点が出た・移ったときは、輪が真ん中から弾んで開き、光の柱が伸びる（AppearSeconds。ユーザーの要望、2026-11-02）。
     /// - 誘導表示の札は、予告中の「NEXT」だけを 1 秒ごとに光らせる（EdgeGuideLayer の pulse。移り終わったら止める）。
     /// - U-6（docs/23 T10-17）: この PC で操作している人が 1 人のとき（トレーニング・シングル・ネットワーク対戦）、拠点の札を 2 行にして、
     ///   拠点の輪の縁までの距離（「42m」）と、コインを持っていれば今の所持を全部確定したら何位か（「→2ND」。上がるなら緑、首位になるなら
@@ -150,8 +150,14 @@ namespace Airerage.Runtime.Presentation
             public float StartedAt;
         }
 
+        private AppearSignal _signal;
+
+        /// <summary>拠点が移る前後の演出（テスト用）。</summary>
+        public AppearSignal Signal => _signal;
+
         private void Awake()
         {
+            _signal = new AppearSignal(this);
             _feed = _source as ISimulationFeed;
             _local = _source as ILocalAimSource;
             if (_feed == null || _camera == null || _ring == null || _sweep == null || _beam == null || _next == null)
@@ -216,7 +222,11 @@ namespace Airerage.Runtime.Presentation
             CurrentSpot = BankRules.SpotAt(rules, spots.Count, tick);
             if (CurrentSpot != _shownSpot)
             {
-                // 出た・移った（試合の始まりも）。
+                // 出た・移った（試合の始まりも）。前の場所の輪は、縮んで消える。
+                if (_shownSpot >= 0 && _shownSpot < spots.Count)
+                {
+                    _signal.Leave(ToWorld(spots[_shownSpot].Position));
+                }
                 _shownSpot = CurrentSpot;
                 _appearedAt = Time.time;
                 AppearCount++;
@@ -241,13 +251,13 @@ namespace Airerage.Runtime.Presentation
             float time = Time.time;
             float flash = time < _flashStartedAt ? 0f : Mathf.Clamp01(1f - (time - _flashStartedAt) / _flashSeconds);
             Color ringColor = Color.Lerp(_color, _flashColor, flash);
-            // 出た・移ったときは、輪が大きくから縮みながら現れ、白く光り、光の柱が伸びる。
+            // 出た・移ったときは、輪が真ん中から弾んで開き、白く光り、光の柱が伸びる。その前後の演出は AppearSignal（移る 3 秒前から次の地点に出す）。
             float appear = Mathf.Clamp01((time - _appearedAt) / AppearSeconds);
             float eased = 1f - (1f - appear) * (1f - appear) * (1f - appear);
             ringColor = Color.Lerp(Color.white, ringColor, appear);
             // 曲の拍ごとに、輪が少し広がって戻り、柱が明るくなる。
             float beat = MusicClock.Find().Pulse(3.5f);
-            float pulse = (0.97f + 0.09f * beat + 0.15f * flash) * Mathf.Lerp(1.9f, 1f, eased);
+            float pulse = (0.97f + 0.09f * beat + 0.15f * flash) * Mathf.LerpUnclamped(0.2f, 1f, UiEase.OutBack(appear, 2f));
             DrawRing(_ring, _bankCenter, _radius * pulse, ringColor, 0.95f * eased);
 
             // 輪の内側を回る弧。
@@ -267,10 +277,14 @@ namespace Airerage.Runtime.Presentation
             PillarStrength = (0.5f + 0.12f * beat + 0.35f * flash + 0.6f * (1f - appear)) * eased;
             PlacePillar(_pillar, _bankCenter, ringColor, PillarStrength);
 
-            if (NextSpot >= 0)
+            bool moving = NextSpot >= 0;
+            _signal.Show(_camera, ToWorld(spots[moving ? NextSpot : CurrentSpot].Position), _radius,
+                moving ? -ticksUntilMove : Mathf.RoundToInt((time - _appearedAt) * SimTime.TicksPerSecond), moving ? NextSpot : CurrentSpot, _color, false, _audio);
+            if (moving)
             {
                 _nextCenter = ToWorld(spots[NextSpot].Position);
-                float blink = 0.3f + 0.55f * beat;
+                // 現れる前の演出が始まったら、輪は枠に譲る。
+                float blink = _signal.Running ? 0.25f : 0.3f + 0.55f * beat;
                 DrawRing(_next, _nextCenter, _radius, _color, blink);
                 // 次の地点の柱は、輪と一緒に拍ごとに点滅する（予告）。
                 PlacePillar(_nextPillar, _nextCenter, _color, 0.22f + 0.5f * beat);

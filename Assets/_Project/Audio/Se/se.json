@@ -252,6 +252,27 @@
    "tuned": true
   },
   {
+   "id": "Appear",
+   "clips": [
+    "Appear"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "MissionClear",
+   "clips": [
+    "MissionClear"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "MissionFail",
+   "clips": [
+    "MissionFail"
+   ],
+   "tuned": true
+  },
+  {
    "id": "Bank",
    "clips": [
     "Bank"

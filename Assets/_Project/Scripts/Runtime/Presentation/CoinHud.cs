@@ -3,6 +3,7 @@ using Airerage.Core.Common;
 using Airerage.Core.Economy;
 using Airerage.Core.Match;
 using Airerage.Core.Simulation;
+using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
 using UnityEngine;
@@ -133,8 +134,19 @@ namespace Airerage.Runtime.Presentation
             return Color.Lerp(new Color(1f, 0.85f, 0.25f), new Color(1f, 0.35f, 0.3f), t);
         }
 
+        // 100 枚のコインが現れる演出の大きさ（m。コインの半径より少し大きい）。
+        private const float JackpotRadius = 1f;
+
+        private AppearSignal _signal;
+        private GameAudio _audio;
+
+        /// <summary>100 枚のコインが現れる前後の演出（テスト用）。</summary>
+        public AppearSignal Signal => _signal;
+
         private void Awake()
         {
+            _signal = new AppearSignal(this);
+            _audio = FindFirstObjectByType<GameAudio>();
             _feed = _source as ISimulationFeed;
             if (_feed == null || _camera == null)
             {
@@ -271,6 +283,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
+            ShowJackpotAppearing(rules);
             bool found = false;
             foreach (FieldCoin coin in field.Coins)
             {
@@ -303,6 +316,15 @@ namespace Airerage.Runtime.Presentation
             // 重要な出来事なので、画面の中でもコインの上に札を出し、1 秒ごとに光らせる（ユーザーの要望、2026-11-02）。
             JackpotOffscreen = _guides != null && _guides.Add(_jackpotPosition, Color.white, _jackpotIcon, text, JackpotIncoming ? 0.85f : 1f, rainbow: true,
                 announce: "jackpot", pulse: true, onScreen: true, lift: 1.1f);
+        }
+
+        // 100 枚のコインが現れる前後の演出と音（AppearSignal。現れるティックと場所は、ルールから決まる）。
+        private void ShowJackpotAppearing(MatchRules rules)
+        {
+            int spawn = FieldCoinRules.JackpotSpawnTick(rules);
+            int spot = spawn >= 0 ? FieldCoinRules.JackpotSpot(rules, _feed.CoinSpawns) : -1;
+            System.Numerics.Vector2 position = spot >= 0 ? _feed.CoinSpawns[spot].Position : default;
+            _signal.Show(_camera, new Vector3(position.X, position.Y, 0f), JackpotRadius, spot >= 0 ? _feed.CurrentTick - spawn - 1 : int.MaxValue, spot, Color.white, true, _audio);
         }
 
         private void OnGUI()

@@ -164,6 +164,19 @@ namespace Airerage.Runtime.Tests
                     result.PaintHeading(b, Width, t, "RESULT", 110f, 74f, 38f, Color.yellow);
                 });
             }
+            var appear = new AppearAct();
+            foreach (bool rainbow in new[] { false, true })
+            {
+                yield return Case(rainbow ? "Appear rainbow" : "Appear", -AppearAct.Lead - 0.05f, AppearAct.Seconds + 0.05f,
+                    (b, t) => appear.Paint(b, new Vector2(100f, 0f), 58f, t, 3, Blue, rainbow, 1f), true);
+            }
+            yield return Case("Appear leave", -0.05f, AppearAct.LeaveSeconds + 0.05f, (b, t) => appear.PaintLeave(b, new Vector2(100f, 0f), 58f, t, Blue), true);
+            var verdict = new VerdictAct();
+            foreach (string text in new[] { "CLEAR!", "FAILED", "OUT" })
+            {
+                yield return Case("Verdict " + text, -0.05f, 1.15f,
+                    (b, t) => verdict.Paint(b, Width, t, 1.1f, new VerdictAct.Look { Text = text, Color = Blue, Clear = text == "CLEAR!", Flash = 1f }), true);
+            }
             var respawn = new RespawnAct();
             yield return Case("Respawn", -0.05f, RespawnAct.Seconds + 0.05f, (b, t) => respawn.Paint(b, new Vector2(100f, 0f), 42f, t, 3, Blue), true);
             var cast = new CastAct();

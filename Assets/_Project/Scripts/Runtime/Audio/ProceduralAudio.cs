@@ -391,6 +391,13 @@ namespace Airerage.Runtime.Audio
 
         /// <summary>赤い 20 枚のコインなど、一度に多くのコインを得た。</summary>
         CoinBig,
+
+        /// <summary>拠点・ホットエリア・100 枚のコインが現れる（吸い込まれる音から始まり、現れる瞬間が山。AppearSignal が前もって鳴らす）。</summary>
+        Appear,
+
+        /// <summary>自分のミッションを達成した・失敗した（札 VerdictAct の動きに合わせる）。</summary>
+        MissionClear,
+        MissionFail,
     }
 
     /// <summary>
@@ -1328,7 +1335,11 @@ namespace Airerage.Runtime.Audio
                     return Synthesize(SoundId.UiConfirm);
                 case SoundId.ComboStep:
                 case SoundId.Respawn:
+                case SoundId.Appear:
+                case SoundId.MissionClear:
                     return Synthesize(SoundId.SkillReady);
+                case SoundId.MissionFail:
+                    return Synthesize(SoundId.Denied);
                 case SoundId.CallGo:
                     return Synthesize(SoundId.SuperStart);
                 default:

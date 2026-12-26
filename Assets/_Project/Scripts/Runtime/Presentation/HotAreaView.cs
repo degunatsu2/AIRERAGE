@@ -11,7 +11,8 @@ namespace Airerage.Runtime.Presentation
     /// ホットエリア（ユーザーの要望、2026-11-02。HotAreaRules）の表示。状態を読むだけで、書き換えない。場所と時刻はティック数とルールから求める。
     /// - 予告（出る 10 秒前から）: 出る地点に点滅する橙色の輪。予告が始まった瞬間に、拠点の呼び鈴とは別の高く弾む告知音（SoundId.HotAreaNotice）。
     ///   帯や警報はない（画面のお知らせの札「HOT AREA」は NoticeHud）。
-    /// - 出ている間: 中心にフルーツ（ゆっくり回って上下に揺れる）。出た瞬間は、フルーツが小さくから弾んで大きくなり、輪が広がって消える。
+    /// - 現れる 3 秒前から、照準の枠が閉じて線が吸い込まれ、現れた瞬間に開く（AppearSignal。音 Appear。docs/15 6.80）。
+    /// - 出ている間: 中心にフルーツ（ゆっくり回って上下に揺れる）。出た瞬間は、フルーツが小さくから弾んで大きくなる。
     ///   周りのコインは CoinView が描く。
     /// - 誘導表示の札（左にフルーツの絵、右に「HOT AREA」。予告中は「HOT AREA n」）: 画面の外なら画面の端に、画面の中なら地点の上に出し、
     ///   1 秒ごとに光らせる（EdgeGuideLayer の pulse と onScreen。2026-11-02 の要望）。
@@ -22,7 +23,7 @@ namespace Airerage.Runtime.Presentation
     {
         private const int RingSegments = 56;
 
-        /// <summary>出たときの、フルーツが弾んで大きくなり輪が広がる秒数。</summary>
+        /// <summary>出たときの、フルーツが弾んで大きくなる秒数。</summary>
         public const float AppearSeconds = 0.6f;
 
         [Tooltip("状態を読む相手（SimulationRunner・LocalMatchRunner・OnlineRunner。ISimulationFeed）")]
@@ -31,7 +32,7 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Camera _camera;
         [Tooltip("フルーツの見た目（シーンでは隠しておく。この表示が出し入れする）")]
         [SerializeField] private Transform _fruit;
-        [Tooltip("予告の輪（出た瞬間の広がる輪にも使う）")]
+        [Tooltip("予告の輪")]
         [SerializeField] private LineRenderer _ring;
         [Tooltip("フルーツを取ったときの光（なくてもよい）")]
         [SerializeField] private BurstEffectView _burst;
@@ -65,8 +66,14 @@ namespace Airerage.Runtime.Presentation
         /// <summary>出たばかりで、弾んで大きくなっている途中か（テスト用）。</summary>
         public bool Appearing => Time.time - _fruitAppearedAt < AppearSeconds;
 
+        private AppearSignal _signal;
+
+        /// <summary>現れる前後の演出（テスト用）。</summary>
+        public AppearSignal Signal => _signal;
+
         private void Awake()
         {
+            _signal = new AppearSignal(this);
             _feed = _source as ISimulationFeed;
             if (_feed == null || _camera == null || _fruit == null || _ring == null)
             {
@@ -140,6 +147,7 @@ namespace Airerage.Runtime.Presentation
 
             float time = Time.time;
             bool ringUsed = false;
+            ShowAppearing(rules, tick, announcedSpot);
             if (FruitRound > 0)
             {
                 _fruitCenter = ToWorld(_feed.CoinSpawns[fruitSpot].Position);
@@ -158,12 +166,6 @@ namespace Airerage.Runtime.Presentation
                 _fruit.position = _fruitCenter + new Vector3(0f, (hop * 1.6f - 0.8f) * _bobHeight, 0f);
                 _fruit.rotation = Quaternion.Euler(0f, time * _spinDegreesPerSecond, Mathf.Sin(time * 1.3f) * 8f);
                 _fruit.localScale = Vector3.Scale(_fruitScale, new Vector3(1f + squash, 1f - squash, 1f + squash)) * EaseOutBack(appear);
-                if (appear < 1f)
-                {
-                    // 出た瞬間の、広がって消える輪。
-                    DrawRing(_fruitCenter, Mathf.Lerp(0.6f, rules.HotAreaOuterRadius + 1.2f, appear), 0.9f * (1f - appear));
-                    ringUsed = true;
-                }
                 if (_guides != null)
                 {
                     _guides.Add(_fruitCenter, _color, _icon, "HOT AREA", announce: "hot", pulse: true, onScreen: true, lift: 1.3f);
@@ -178,7 +180,7 @@ namespace Airerage.Runtime.Presentation
             {
                 Vector3 center = ToWorld(_feed.CoinSpawns[announcedSpot].Position);
                 int seconds = Mathf.CeilToInt(ticksUntil / (float)SimTime.TicksPerSecond);
-                if (!ringUsed)
+                if (!ringUsed && !_signal.Running)
                 {
                     float blink = 0.25f + 0.5f * MusicClock.Find().Pulse(3f);
                     DrawRing(center, rules.HotAreaOuterRadius + 0.4f, blink);
@@ -191,6 +193,22 @@ namespace Airerage.Runtime.Presentation
                 }
             }
             _ring.enabled = ringUsed;
+        }
+
+        // 現れる前後の演出。予告の間は次に出る地点、出た直後は出た地点（すぐに取られても、最後まで見せる）。
+        private void ShowAppearing(MatchRules rules, int tick, int announcedSpot)
+        {
+            int round = AnnouncedRound > 0 && announcedSpot >= 0 ? AnnouncedRound : HotAreaRules.ActiveRound(rules, tick);
+            int spot = round > 0 ? HotAreaRules.Spot(rules, _feed.CoinSpawns, round) : -1;
+            if (spot < 0)
+            {
+                _signal.Show(_camera, Vector3.zero, 1f, int.MaxValue, 0, _color, false, null);
+                return;
+            }
+            int spawn = HotAreaRules.SpawnTick(rules, round);
+            // 残り 1 分は 100 枚のコインと同時に現れる。音は 1 つだけ（100 枚のコインの側が鳴らす）。
+            bool shared = FieldCoinRules.JackpotSpawnTick(rules) == spawn;
+            _signal.Show(_camera, ToWorld(_feed.CoinSpawns[spot].Position), rules.HotAreaInnerRadius, tick - spawn - 1, round, _color, false, shared ? null : _audio);
         }
 
         // フルーツを取った回が増えたら、その地点で光らせて音を鳴らす（巻き戻しで戻ったときは何も出さない）。

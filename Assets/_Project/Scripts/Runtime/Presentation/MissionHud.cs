@@ -5,6 +5,7 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -68,7 +69,9 @@ namespace Airerage.Runtime.Presentation
         private GUIStyle _subStyle;
         private GUIStyle _statusStyle;
         private GUIStyle _chipStyle;
-        private GUIStyle _feedbackStyle;
+        private readonly VerdictAct _verdict = new VerdictAct();
+        private ActLayer _verdictLayer;
+        private System.Action<ShapeBrush, float> _paintVerdict;
         private GUIStyle _feedbackSubStyle;
 
         /// <summary>今出しているミッションの文（ミッションがなければ空。テスト用）。</summary>
@@ -185,6 +188,25 @@ namespace Airerage.Runtime.Presentation
             bool spectate = _localIndex >= 0 && !match.HasEnded && _feed.GetState(_localIndex).Combat.Eliminated;
             SetSpectating(spectate);
             ShowBand(match);
+            ShowFeedback();
+        }
+
+        // 自分の結果の札（CLEAR!・FAILED・OUT）。
+        private void ShowFeedback()
+        {
+            if (FeedbackText.Length == 0 || !HudFade.Revealed)
+            {
+                return;
+            }
+            if (_verdictLayer == null)
+            {
+                _verdictLayer = ActLayer.Create(this, "Verdict", 1);
+                _paintVerdict = (b, width) => _verdict.Paint(b, width, Time.time - _feedbackAt, _feedbackSeconds, new VerdictAct.Look
+                {
+                    Text = _feedbackText, Color = _feedbackColor, Clear = _feedbackText != "OUT" && _feedbackText != "FAILED", Flash = AccessibilitySettings.Current.Flash01,
+                });
+            }
+            _verdictLayer.Draw(_paintVerdict);
         }
 
         // 画面を横切る帯（画面の真ん中より少し上）: ポイントを取ったとき、ミッションが出たとき。文字は OnGUI で重ねる。
@@ -263,12 +285,12 @@ namespace Airerage.Runtime.Presentation
                 if (result == MissionResult.Cleared)
                 {
                     Feedback("CLEAR!", ClearColor);
-                    Play(SoundId.SkillReady);
+                    Play(SoundId.MissionClear);
                 }
                 else if (result == MissionResult.Failed)
                 {
                     Feedback("FAILED", FailColor);
-                    Play(SoundId.Denied);
+                    Play(SoundId.MissionFail);
                 }
             }
             _localResult = result;
@@ -571,25 +593,15 @@ namespace Airerage.Runtime.Presentation
         // 自分の結果を大きく（決まった瞬間に大きく出てから縮み、薄くなって消える）。
         private void DrawFeedback()
         {
-            float age = (Time.time - _feedbackAt) / Mathf.Max(0.1f, _feedbackSeconds);
-            if (age < 0f || age >= 1f || _feedbackText.Length == 0)
+            // 札そのもの（VerdictAct）は、Update の ShowFeedback が描く。脱落したときだけ、札の下に、いつ戻れるかを添える。
+            float age = Time.time - _feedbackAt;
+            if (age < 0f || age >= _feedbackSeconds || _feedbackText != "OUT")
             {
                 return;
             }
-            float pop = age < 0.15f ? Mathf.Lerp(1.6f, 1f, age / 0.15f) : 1f;
-            float alpha = age > 0.7f ? 1f - (age - 0.7f) / 0.3f : 1f;
-            Matrix4x4 matrix = GUI.matrix;
-            var rect = new Rect(0f, Screen.height * 0.24f, Screen.width, 90f);
-            GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), rect.center);
-            Color color = _feedbackColor;
-            color.a = alpha;
-            GuidePlate.DrawText(rect, _feedbackText, _feedbackStyle, color);
-            GUI.matrix = matrix;
-            if (_feedbackText == "OUT")
-            {
-                GuidePlate.DrawText(new Rect(0f, rect.yMax, Screen.width, 30f), Loc.T("BACK NEXT ROUND", "次のラウンドで復活"), _feedbackSubStyle,
-                    new Color(1f, 1f, 1f, alpha));
-            }
+            float bottom = (ShapeGraphic.Height * 0.5f - VerdictAct.Y + VerdictAct.Height * 0.5f) * Screen.height / ShapeGraphic.Height;
+            float alpha = UiEase.Span(age, 0.15f, 0.12f) * (1f - UiEase.Span(age, _feedbackSeconds - VerdictAct.Exit, VerdictAct.Exit * 0.5f));
+            GuidePlate.DrawText(new Rect(0f, bottom + 12f, Screen.width, 30f), Loc.T("BACK NEXT ROUND", "次のラウンドで復活"), _feedbackSubStyle, new Color(1f, 1f, 1f, alpha));
         }
 
         // 脱落している間の、下の真ん中の案内。
@@ -618,9 +630,8 @@ namespace Airerage.Runtime.Presentation
             _subStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
             _statusStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
             _chipStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _feedbackStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 72, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter });
             _feedbackSubStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            foreach (GUIStyle style in new[] { _missionStyle, _subStyle, _statusStyle, _chipStyle, _feedbackStyle, _feedbackSubStyle })
+            foreach (GUIStyle style in new[] { _missionStyle, _subStyle, _statusStyle, _chipStyle, _feedbackSubStyle })
             {
                 style.normal.textColor = Color.white;
                 style.clipping = TextClipping.Overflow;

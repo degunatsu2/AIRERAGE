@@ -521,7 +521,7 @@ namespace Airerage.Runtime.Presentation
             Color accent = ItemIcons.Accent(_pickupItem);
             Color previous = GUI.color;
             Matrix4x4 matrix = GUI.matrix;
-            if (run >= 1f && cover < 1f)
+            if (peel > 0f && cover < 1f)
             {
                 GUI.color = HudFade.Apply(Fill);
                 GUI.DrawTexture(rect, Texture2D.whiteTexture);

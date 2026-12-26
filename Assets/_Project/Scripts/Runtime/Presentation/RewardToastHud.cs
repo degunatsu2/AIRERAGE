@@ -208,14 +208,10 @@ namespace Airerage.Runtime.Presentation
                     Fill(new Rect(x - 34f, rect.y, 68f, rect.height), new Color(1f, 1f, 1f, 0.22f * flash * Mathf.Sin(sweep * Mathf.PI)));
                 }
                 GUI.matrix = scaled;
-
-                // 左の印: 打ち込まれるように、大きい所から縮んで止まり、線が散る。
-                var icon = new Rect(rect.x + 22f, rect.y + 14f, 76f, 76f);
-                float since = t - Third;
-                Burst(icon.center, since, accent);
-                GUI.matrix = scaled * HudScale.Around(icon.center, 1f + 0.9f * Mathf.Exp(-17f * since));
-                DrawIcon(icon, _current, Color.Lerp(accent, Color.white, Mathf.Exp(-12f * since) * flash), 1f, since);
-                GUI.matrix = scaled;
+                if (left > 0f)
+                {
+                    Stamp(rect, scaled, t - Third, accent, flash);
+                }
 
                 // 右の文字: 種類・名前・もらった物。上から順に、左から滑り込む。
                 bool japanese = Loc.Japanese;
@@ -238,8 +234,24 @@ namespace Airerage.Runtime.Presentation
                 Color tone = Color.Lerp(accent, Color.white, (t < Third ? Mathf.Exp(-30f * Mathf.Repeat(t, Second)) : 0f) * flash);
                 Fill(new Rect(rect.x + rect.width * from, rect.center.y - rect.height * 0.5f * open, rect.width * (to - from), rect.height * open), tone);
             }
+            // 来るときの印は、覆う色の上に打ち込む（帰るときは、覆う色の下）。
+            if (inside && left <= 0f)
+            {
+                Stamp(rect, scaled, t - Third, accent, flash);
+            }
             GUI.matrix = baseMatrix;
             GUI.color = previous;
+        }
+
+        // 左の印: 打ち込まれるように、大きい所から縮んで止まり、線が散る（since は打ち込まれてからの秒）。
+        private void Stamp(Rect rect, Matrix4x4 scaled, float since, Color accent, float flash)
+        {
+            GUI.matrix = scaled;
+            var icon = new Rect(rect.x + 22f, rect.y + 14f, 76f, 76f);
+            Burst(icon.center, since, accent);
+            GUI.matrix = scaled * HudScale.Around(icon.center, 1f + 0.9f * Mathf.Exp(-17f * since));
+            DrawIcon(icon, _current, Color.Lerp(accent, Color.white, Mathf.Exp(-12f * since) * flash), 1f, since);
+            GUI.matrix = scaled;
         }
 
         // 文字の行 index の場所と濃さ（中身が見えてから、上の行ほど早く、左から滑り込む）。

@@ -591,12 +591,13 @@ namespace Airerage.PlayMode.Tests
                     if (view.AnnouncedRound == 1)
                     {
                         sawAnnounce = true;
-                        Assert.That(ring.enabled, Is.True, "予告の輪が出ない");
+                        Assert.That(ring.enabled || view.Signal.Running, Is.True, "予告の輪も、現れる前の枠も出ない");
                         Assert.That(fruit.gameObject.activeSelf, Is.False, $"ティック {world.Tick}: 出る前にフルーツが見える");
                     }
                     if (view.FruitRound == 1)
                     {
                         sawFruit = true;
+                        Assert.That(view.Signal.Running && view.Signal.Clock >= -0.02f, Is.True, "現れた瞬間の演出が出ない（または、早すぎる）");
                         sawAppearing |= view.Appearing;
                         Assert.That(fruit.gameObject.activeSelf, Is.True, "フルーツが見えない");
                         Assert.That(Vector3.Distance(fruit.position, new Vector3(spot.X, spot.Y, 0f)), Is.LessThan(0.5f), "フルーツの場所が違う");

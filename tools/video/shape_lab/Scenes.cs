@@ -71,6 +71,16 @@ public static class Scenes
                 return Hit(0.34f, 1f, new Vector2(1f, 0.8f));
             case "parry":
                 return Parry();
+            case "appear":
+                return Appear(new Color(1f, 0.55f, 0.2f), false, 58f);
+            case "appearbank":
+                return Appear(new Color(0.25f, 0.95f, 1f), false, 72f);
+            case "appearjackpot":
+                return Appear(new Color(1f, 0.85f, 0.3f), true, 48f);
+            case "verdict":
+                return Verdict("CLEAR!", new Color(0.4f, 1f, 0.5f), true);
+            case "verdictfail":
+                return Verdict("FAILED", new Color(1f, 0.35f, 0.32f), false);
             case "alert":
                 return Alert(new AlertAct.Look { Title = "JACKPOT INCOMING", Accent = Color.white, Rainbow = true, Y = 216f, HitEvery = 0.29f, Hits = 6, Flash = 1f });
             case "point":
@@ -185,6 +195,41 @@ public static class Scenes
             }
             b.Rect(60f, -20f, 34f, 74f, new Color(0.25f, 0.72f, 1f));
             act.PaintBank(b, width, new Vector2(60f, -20f), ring, 72f, 42f, t, amount, seed, new Color(0.25f, 0.72f, 1f), chain, chain, new Color(1f, 0.55f, 0.2f));
+        };
+    }
+
+    // 大事な物が現れる瞬間（左は、前の場所からなくなるとき）。
+    private static Action<ShapeBrush, float, float> Appear(Color color, bool rainbow, float radius)
+    {
+        var act = new AppearAct();
+        return (b, width, t) =>
+        {
+            FakeStage(b, width);
+            var at = new Vector2(120f, 40f);
+            if (t > 0f)
+            {
+                float pop = UiEase.Spring(UiEase.Span(t, 0f, 0.5f), 2.2f, 5f);
+                b.Regular(at, radius * 0.62f * pop, 24, 0f, color);
+                b.Regular(at, radius * 0.4f * pop, 24, 0f, new Color(1f, 0.95f, 0.7f));
+            }
+            act.Paint(b, at, radius, t, 11, color, rainbow, 1f);
+            var old = new Vector2(-520f, -40f);
+            if (t < 0f)
+            {
+                b.Ring(old, radius, radius * 0.1f, 32, 0f, color);
+            }
+            act.PaintLeave(b, old, radius, t, color);
+        };
+    }
+
+    // 自分のミッションの結果。
+    private static Action<ShapeBrush, float, float> Verdict(string text, Color color, bool clear)
+    {
+        var act = new VerdictAct();
+        return (b, width, t) =>
+        {
+            FakeStage(b, width);
+            act.Paint(b, width, t, 1.1f, new VerdictAct.Look { Text = text, Color = color, Clear = clear, Flash = 1f });
         };
     }
 

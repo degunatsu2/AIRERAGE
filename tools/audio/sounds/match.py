@@ -303,6 +303,55 @@ def respawn() -> np.ndarray:
     return room(m.out(), 0.7, -15)
 
 
+def appear() -> np.ndarray:
+    """拠点・ホットエリア・100 枚のコインが現れる: 和音を逆から鳴らしながら空気が吸い込まれ、一瞬の無音の後に開く（山は 0.42 秒。AppearAct の現れる瞬間）。"""
+    m = Mix(1.7)
+    hit = 0.42
+    for n, level in (("C5", -9), ("G5", -10), ("D6", -12)):
+        back = p.crystal(n, 0.5, 0.7)[: int(0.36 * f.SR)][::-1]
+        m.add(back, 0.0, level, by_peak=False)
+    m.add(p.gust(0.36, curve((0, 700), (0.7, 2600), (1, 7200)), curve((0, 0), (0.6, 0.3), (0.96, 1), (1, 0)), 0.0, 0.0, 641), 0.0, -7, by_peak=False)
+    m.add(p.thump(185, 62, 0.2, 0.04), hit, -2)
+    m.add(p.clamp(0.55), hit, -7)
+    for at, n, level in ((0.0, "C5", -4), (0.0, "G5", -4), (0.0, "D6", -5), (0.07, "G6", -7), (0.14, "C7", -9)):
+        m.add(p.crystal(n, 0.7, 0.8), hit + at, level, by_peak=False)
+    m.add(p.gust(0.5, curve((0, 7000), (1, 1500)), curve((0, 1), (0.3, 0.35), (1, 0)), 0.0, 0.0, 642), hit, -12, by_peak=False)
+    m.add(p.shine(0.8, 7000.0, 21), hit + 0.04, -17, by_peak=False)
+    return room(m.out(), 0.7, -15)
+
+
+def mission_clear() -> np.ndarray:
+    """ミッション達成（VerdictAct）: 帯が開く「パン」→ 文字が並ぶ 3 つの粒 → ✓ の線が跳ね上がって、2 音の和音で止まる（0.2 秒）。"""
+    m = Mix(1.2)
+    m.add(p.slap(0.7), 0.002, -8)
+    m.add(p.clamp(0.3), 0.002, -8)
+    for i, n in enumerate(("G5", "C6", "D6")):
+        m.add(p.crystal(n, 0.16, 0.9), 0.045 + 0.035 * i, -8, by_peak=False)
+        m.add(p.tick("", 2 + i), 0.045 + 0.035 * i, -14)
+    m.add(p.gust(0.12, curve((0, 1800), (1, 8000)), curve((0, 0.2), (0.9, 1), (1, 0)), 0.0, 0.0, 651), 0.09, -12, by_peak=False)
+    for n, level in (("E6", -3), ("G6", -4), ("C7", -7)):
+        m.add(p.crystal(n, 0.55, 0.9), 0.2, level, by_peak=False)
+    m.add(p.glock("G6", 0.5), 0.2, -9)
+    m.add(p.shine(0.6, 7500.0, 23), 0.21, -19, by_peak=False)
+    return room(m.out(), 0.5, -17)
+
+
+def mission_fail() -> np.ndarray:
+    """ミッション失敗（VerdictAct）: 落ちてきて（0.1 秒）止まり、割れる。和音は濁らせ（C と F#）、半音ずつ下がる。"""
+    m = Mix(1.1)
+    hit = 0.1
+    m.add(p.gust(0.11, curve((0, 4200), (1, 700)), curve((0, 0.2), (0.95, 1), (1, 0)), 0.0, 0.0, 652), 0.0, -10, by_peak=False)
+    m.add(p.thump(150, 50, 0.24, 0.05), hit, -1)
+    m.add(p.clamp(0.8), hit, -6)
+    m.add(decay(cut(take(VCSL + "Brake Drum/BrakeDrum2_Hammer3_v3_rr1_Mid.wav", -9), 220, 5000), 0.2), hit, -7)
+    for i in range(6):
+        # 割れて落ちるかけら。
+        m.add(p.tick("", 5 - i), hit + 0.03 + 0.034 * i + 0.006 * (i % 2), -13 - i)
+    for at, n, level in ((0.0, "C5", -9), (0.0, "F#4", -8), (0.13, "B4", -11), (0.13, "F4", -10)):
+        m.add(p.crystal(n, 0.3, 0.5), hit + at, level, by_peak=False)
+    return room(m.out(), 0.5, -18)
+
+
 def coins(count: int, seconds: float, seed: int, up: float = 0.35) -> np.ndarray:
     """たくさんのコインが流れ込む（だんだん高く、最後に密に）。"""
     rng = np.random.default_rng(seed)
@@ -743,6 +792,9 @@ SOUNDS = {
     "CoinBig": (coin_big, -7.5, True, 0.0),
     "ComboStep": (combo_step, -15.0, True, 0.0),
     "Respawn": (respawn, -10.5, True, 0.0),
+    "Appear": (appear, -9.5, True, 0.42),
+    "MissionClear": (mission_clear, -9.5, True, 0.2),
+    "MissionFail": (mission_fail, -9.0, True, 0.1),
     "Bank": (bank, -6.5, True, 0.0),
     "BankNotice": (bank_notice, -9.0, True, 0.0),
     "JackpotAlarm": (jackpot_alarm, -8.0, True, 0.0),
