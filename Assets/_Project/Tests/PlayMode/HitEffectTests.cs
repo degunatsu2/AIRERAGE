@@ -6,6 +6,7 @@ using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -58,6 +59,31 @@ namespace Airerage.PlayMode.Tests
 
             Assert.That(sawSpark, Is.True, "火花が出ない");
             Assert.That(maxCombo, Is.EqualTo(2), "地上技の 2 段で COMBO 2 が出ない");
+
+            // のけぞりが終わって数が決まると、段階の褒め言葉と音が 1 回だけ出て、しばらくして消える。
+            var audio = Object.FindFirstObjectByType<GameAudio>();
+            while (combo.Entries.Count > 0 && combo.Entries[0].Active && Time.time - start < 6f)
+            {
+                yield return null;
+            }
+            Assert.That(combo.Entries.Count, Is.EqualTo(1), "コンボが終わったときに表示が消えた");
+            Assert.That(combo.Entries[0].Stage, Is.EqualTo(0));
+            Assert.That(Count(audio, SoundId.PraiseGood), Is.EqualTo(1), "GOOD の音が 1 回鳴らない");
+            yield return WaitSeconds(PraiseAct.Hold(0) * 0.6f);
+            Assert.That(combo.Entries.Count, Is.EqualTo(1), "褒め言葉がすぐに消えた");
+            yield return WaitSeconds(PraiseAct.Hold(0) * 0.6f);
+            Assert.That(combo.Entries.Count, Is.EqualTo(0), "褒め言葉が残り続ける");
+            Assert.That(Count(audio, SoundId.PraiseGood), Is.EqualTo(1), "GOOD の音がくり返し鳴る");
+        }
+
+        private static int Count(GameAudio audio, SoundId id)
+        {
+            int n = 0;
+            foreach (SoundId each in audio.History)
+            {
+                n += each == id ? 1 : 0;
+            }
+            return n;
         }
 
         [UnityTest]

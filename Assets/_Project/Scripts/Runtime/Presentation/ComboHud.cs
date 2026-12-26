@@ -16,7 +16,8 @@ namespace Airerage.Runtime.Presentation
     /// - 相手ごとに 1 つ。同時に最大 3 つ（画面の左に縦に並べる）。2 ヒット以上つながったら出す。
     /// - 大きな数字でコンボの数と、コンボが終わったときにもらえるダメージ報酬（docs/12 T4-5。コンボのダメージの 30%）を出し、
     ///   その下に、相手ののけぞりが終わるまでの残りをゲージで示す（格闘ゲームでよくある表示）。
-    /// - コンボが切れたら（相手ののけぞりが終わったら）、最後の数を少しの間残して消す。
+    /// - コンボが切れたら（相手ののけぞりが終わったら）、数に応じた褒め言葉（GOOD〜LEGENDARY。PraiseAct）を、段階に応じた音と一緒に出して消す
+    ///   （ユーザーの要望、2026-12-26。docs/15 6.83）。
     /// 見た目は、画面の左から突き出す斜めの刃（ComboAct。2026-12-25 に作り直した。docs/15 6.80）。当てるたびに、曲の調の音階を 1 つずつ上がる
     /// 小さな音を鳴らす（docs/18 4.22）。相手の名前だけは、日本語も出るので字体で描く。
     /// オフライン（SimulationRunner。相手はダミー）とオンライン（OnlineRunner。相手はほかのプレイヤー）のどちらでも使う
@@ -29,7 +30,7 @@ namespace Airerage.Runtime.Presentation
 
         [Tooltip("状態を読む相手（SimulationRunner か OnlineRunner。ISimulationFeed）")]
         [SerializeField] private MonoBehaviour _source;
-        [Tooltip("コンボが切れた後に表示を残す時間（秒）")]
+        [Tooltip("コンボが切れた後に表示を残す時間の下限（秒。褒め言葉の段階が上がるほど長く残す）")]
         [SerializeField] private float _lingerSeconds = 1.2f;
         [Tooltip("この PC で操作しているキャラクターだけでなく、だれのコンボでも出す（ローカル対戦）")]
         [SerializeField] private bool _everyone;
@@ -43,7 +44,11 @@ namespace Airerage.Runtime.Presentation
         // 曲の調の、音階の高さ（半音。ド・レ・ミ・ソ・ラ）。
         private static readonly int[] Scale = { 0, 2, 4, 7, 9 };
 
+        // CPU のコンボが終わったときの音の大きさ（人のコンボより控えめに）。
+        private const float CpuVolume = 0.45f;
+
         private ISimulationFeed _feed;
+        private ICpuRoster _cpus;
         private ActLayer _layer;
         private System.Action<ShapeBrush, float> _paint;
         private readonly ComboAct _act = new ComboAct();
@@ -55,8 +60,9 @@ namespace Airerage.Runtime.Presentation
 
         public sealed class Entry
         {
-            /// <summary>相手のキャラクターの番号（ワールドの番号）。</summary>
+            /// <summary>相手と、当てた人のキャラクターの番号（ワールドの番号）。</summary>
             public int Target;
+            public int Attacker;
             public string Label;
             public int Count;
             public int Coins;
@@ -74,6 +80,9 @@ namespace Airerage.Runtime.Presentation
             public float Fade = 1f;
 
             public bool Active => EndedAt < 0f;
+
+            /// <summary>褒め言葉の段階（0 から。刃の色と同じ）。</summary>
+            public int Stage => PraiseAct.StageOf(Count);
         }
 
         private void Awake()
@@ -85,6 +94,7 @@ namespace Airerage.Runtime.Presentation
                 enabled = false;
                 return;
             }
+            _cpus = _source as ICpuRoster;
             _layer = ActLayer.Create(this, "ComboActs", ActOrder.Combo);
             _paint = Paint;
         }
@@ -101,6 +111,8 @@ namespace Airerage.Runtime.Presentation
             // この PC で操作しているキャラクターが当てているコンボを、相手ごとに更新する。
             int local = _feed.LocalCharacter;
             int count = _feed.CharacterCount;
+            int praise = -1;
+            float volume = 0f;
             for (int i = 0; i < count; i++)
             {
                 if (i == local)
@@ -118,7 +130,7 @@ namespace Airerage.Runtime.Presentation
                     {
                         _entries.Remove(entry);
                         string label = _everyone ? $"{_feed.LabelOf(c.LastAttacker)} > {_feed.LabelOf(i)}" : _feed.LabelOf(i);
-                        entry = new Entry { Target = i, Label = label, BornAt = Time.time };
+                        entry = new Entry { Target = i, Attacker = c.LastAttacker, Label = label, BornAt = Time.time };
                         _entries.Insert(0, entry);
                     }
                     if (c.ComboCount != entry.Count)
@@ -136,6 +148,8 @@ namespace Airerage.Runtime.Presentation
                 else if (entry != null && entry.Active)
                 {
                     End(entry);
+                    praise = Mathf.Max(praise, entry.Stage);
+                    volume = Mathf.Max(volume, _cpus != null && _cpus.IsCpu(entry.Attacker) ? CpuVolume : 1f);
                 }
             }
             // 相手がいなくなった（オンラインの試合が終わった）コンボも終える。
@@ -146,7 +160,12 @@ namespace Airerage.Runtime.Presentation
                     End(entry);
                 }
             }
-            _entries.RemoveAll(e => !e.Active && Time.time - e.EndedAt > _lingerSeconds);
+            if (praise >= 0)
+            {
+                // 何人分かが同時に決まったら、いちばん上の段階の音だけ。
+                PlaySound(SoundId.PraiseGood + praise, 1f, volume);
+            }
+            _entries.RemoveAll(e => !e.Active && Time.time - e.EndedAt > Linger(e));
             while (_entries.Count > MaxShown)
             {
                 _entries.RemoveAt(_entries.Count - 1);
@@ -159,7 +178,9 @@ namespace Airerage.Runtime.Presentation
 
         private static float ShownCoins(Entry entry) => Mathf.Lerp(entry.CoinsFrom, entry.Coins, UiEase.Expo((Time.time - entry.CountAt) / CoinSeconds));
 
-        private void PlayStep(int count)
+        private void PlayStep(int count) => PlaySound(SoundId.ComboStep, Pitch(count), 1f);
+
+        private void PlaySound(SoundId id, float pitch, float volume)
         {
             if (_audio == null)
             {
@@ -167,9 +188,12 @@ namespace Airerage.Runtime.Presentation
             }
             if (_audio != null)
             {
-                _audio.PlayPitched(SoundId.ComboStep, 1f, Pitch(count));
+                _audio.PlayPitched(id, volume, pitch);
             }
         }
+
+        // コンボの数が決まってから、表示を残す長さ（秒）。
+        private float Linger(Entry entry) => Mathf.Max(_lingerSeconds, PraiseAct.Hold(entry.Stage));
 
         private ComboAct.Look LookOf(Entry entry, int index)
         {
@@ -183,7 +207,7 @@ namespace Airerage.Runtime.Presentation
                 Age = Time.time - entry.CountAt,
                 Born = Time.time - entry.BornAt,
                 Ended = entry.Active ? -1f : Time.time - entry.EndedAt,
-                Linger = _lingerSeconds,
+                Linger = Linger(entry),
                 Alpha = entry.Fade * HudFade.Reveal,
                 Quiet = AccessibilitySettings.Current.Flash01 <= 0.5f,
             };
@@ -197,7 +221,7 @@ namespace Airerage.Runtime.Presentation
             b.Scale(HudScale.Factor);
             for (int i = 0; i < _entries.Count; i++)
             {
-                _act.Paint(b, LookOf(_entries[i], i));
+                _act.Paint(b, LookOf(_entries[i], i), width / HudScale.Factor);
             }
             b.Restore();
         }
@@ -238,8 +262,9 @@ namespace Airerage.Runtime.Presentation
                 Entry entry = _entries[i];
                 ComboAct.Look look = LookOf(entry, i);
                 float middle = -look.Y * unit;
-                // キャラクターと重なったら透かす（HudOcclusion）。
-                entry.Fade = _occlusion.AlphaFor(this, i, new Rect(0f, middle - ComboAct.Height * 0.5f * unit, (ComboAct.Length + 60f) * unit, (ComboAct.Height + 34f) * unit));
+                // キャラクターと重なったら透かす（HudOcclusion）。褒め言葉の札の分も含める。
+                float length = ComboAct.Length + 60f + (entry.Active ? 0f : PraiseAct.Length(entry.Stage));
+                entry.Fade = _occlusion.AlphaFor(this, i, new Rect(0f, middle - ComboAct.Height * 0.5f * unit, length * unit, (ComboAct.Height + 34f) * unit));
                 float show = UiEase.Expo(UiEase.Span(look.Born, 0.08f, 0.24f)) * (1f - ComboAct.Leaving(look));
                 HudFade.Begin(entry.Fade);
                 SlantLabel.Draw(new Vector2(22f * unit, middle + (ComboAct.Height * 0.5f + 22f) * unit), 0f, 30f * unit, _everyone ? entry.Label : "vs " + entry.Label, _name,

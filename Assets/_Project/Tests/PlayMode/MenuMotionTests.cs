@@ -695,7 +695,7 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>
-        /// タイトルロゴ（D-96。2026-12-26 に曲の拍に合わせて作り直した）: ゲームを始めたときは曲の前奏に合わせた演出の終わりにロゴが出て、
+        /// タイトルロゴ（D-96。演出は 2026-12-26 に短く作り直した）: ゲームを始めたときは約 1 秒の演出の終わりにロゴへ引き継ぎ、
         /// メインメニューから戻ったときは短い演出。演出の途中で押しても、待たせずに進む（戻ったときのロゴは、隠れたままにならない）。
         /// </summary>
         [UnityTest]
@@ -726,12 +726,13 @@ namespace Airerage.PlayMode.Tests
             Assert.That(logo.Elapsed, Is.LessThan(0.2f));
             yield return WaitFor(() => !logo.Playing, TitleLogoTimeline.Duration + 3f, "ロゴの短い演出が終わらない");
 
-            // 最後まで見たとき: 拍が進み、アンカーにつながる拍（曲の本編の頭）でロゴへ引き継ぐ。
+            // 最後まで見たとき: 曲を待たずに始まり、いつもの場所に落ち着いた所でロゴの部品へ引き継ぐ。
             menu.Transition.Complete();
             stage.PlayOpening();
             Assert.That(logo.Hidden, Is.True, "演出をやり直しても、ロゴが残っている");
-            yield return WaitFor(() => !logo.Hidden, 12f, "つながる拍になってもロゴが出ない");
-            Assert.That(stage.OpeningBeat, Is.EqualTo(TitleOpening.ConnectAt).Within(0.6f), "ロゴが出る拍が、アンカーにつながる拍とずれている");
+            yield return WaitFor(() => !logo.Hidden, 6f, "演出が終わってもロゴが出ない");
+            Assert.That(stage.OpeningTime, Is.EqualTo(TitleOpening.HandOffAt).Within(0.12f), "ロゴへ引き継ぐ時刻がずれている");
+            Assert.That(logo.Elapsed, Is.EqualTo(TitleLogoTimeline.ConnectAt + stage.OpeningTime - TitleOpening.ConnectAt).Within(0.12f), "引き継いだロゴが、演出の続きの所から始まらない");
             yield return WaitFor(() => !stage.Opening, 4f, "演出が終わらない");
             Assert.That(logo.isActiveAndEnabled, Is.True);
         }

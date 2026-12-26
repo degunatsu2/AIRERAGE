@@ -218,6 +218,41 @@
    "tuned": true
   },
   {
+   "id": "PraiseGood",
+   "clips": [
+    "PraiseGood"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "PraiseGreat",
+   "clips": [
+    "PraiseGreat"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "PraiseExcellent",
+   "clips": [
+    "PraiseExcellent"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "PraiseWonderful",
+   "clips": [
+    "PraiseWonderful"
+   ],
+   "tuned": true
+  },
+  {
+   "id": "PraiseLegendary",
+   "clips": [
+    "PraiseLegendary"
+   ],
+   "tuned": true
+  },
+  {
    "id": "Respawn",
    "clips": [
     "Respawn"
@@ -432,27 +467,11 @@
    "tuned": true
   },
   {
-   "id": "TitleCut",
+   "id": "TitleRush",
    "clips": [
-    "TitleCut1",
-    "TitleCut2",
-    "TitleCut3"
+    "TitleRush"
    ],
    "tuned": false
-  },
-  {
-   "id": "TitleSlam",
-   "clips": [
-    "TitleSlam"
-   ],
-   "tuned": false
-  },
-  {
-   "id": "TitlePin",
-   "clips": [
-    "TitlePin"
-   ],
-   "tuned": true
   },
   {
    "id": "TitleConnect",

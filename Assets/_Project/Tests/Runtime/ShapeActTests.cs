@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Airerage.Runtime.Audio;
 using Airerage.Runtime.UI;
 using Airerage.Runtime.UI.Shapes;
 using NUnit.Framework;
@@ -94,6 +95,34 @@ namespace Airerage.Runtime.Tests
             Assert.That(Bounds(text).center.x, Is.EqualTo(0f).Within(8f), "真ん中にそろえた文字がずれている");
         }
 
+        // ---- コンボの褒め言葉 ----
+
+        /// <summary>褒め言葉の段階は、コンボの刃の色が変わる所で 1 つずつ上がり、言葉・長さ・音も一緒に上がる。</summary>
+        [Test]
+        public void Praise_StepsUpWithTheBladeColour()
+        {
+            Assert.That(PraiseAct.Words, Is.EqualTo(new[] { "GOOD", "GREAT", "EXCELLENT", "WONDERFUL", "LEGENDARY" }));
+            Assert.That(PraiseAct.Words.Length, Is.EqualTo(PraiseAct.Stages));
+            Assert.That(PraiseAct.Colors.Length, Is.EqualTo(PraiseAct.Stages));
+            Assert.That(PraiseAct.StageOf(2), Is.EqualTo(0));
+            Assert.That(PraiseAct.StageOf(200), Is.EqualTo(PraiseAct.Stages - 1));
+            for (int stage = 0; stage < PraiseAct.Stages; stage++)
+            {
+                int from = PraiseAct.CountOf(stage);
+                Assert.That(PraiseAct.StageOf(from), Is.EqualTo(stage));
+                Assert.That(ComboAct.Tier(from), Is.EqualTo(PraiseAct.Colors[stage]), "刃の色と段階がずれている");
+                // 音の番号は、段階の順に並んでいる（ComboHud が PraiseGood + 段階 で選ぶ）。
+                Assert.That((SoundId.PraiseGood + stage).ToString().ToUpperInvariant(), Is.EqualTo("PRAISE" + PraiseAct.Words[stage]));
+                if (stage > 0)
+                {
+                    Assert.That(PraiseAct.StageOf(from - 1), Is.EqualTo(stage - 1));
+                    Assert.That(ComboAct.Tier(from - 1), Is.Not.EqualTo(ComboAct.Tier(from)), "段階が上がっても色が変わらない");
+                    Assert.That(PraiseAct.Hold(stage), Is.GreaterThan(PraiseAct.Hold(stage - 1)), "段階が上がっても長くならない");
+                    Assert.That(PraiseAct.Length(stage), Is.GreaterThan(PraiseAct.Length(stage - 1)), "段階が上がっても大きくならない");
+                }
+            }
+        }
+
         // ---- 全部の演出 ----
 
         private static IEnumerable<TestCaseData> Acts()
@@ -102,7 +131,7 @@ namespace Airerage.Runtime.Tests
             foreach (bool flash in new[] { true, false })
             {
                 var opening = new TitleOpening();
-                yield return Case("TitleOpening" + (flash ? string.Empty : "（点滅なし）"), -1f, TitleOpening.EndAt + 0.5f, (b, t) => opening.PaintStage(b, Width, t, logo, flash), true);
+                yield return Case("TitleOpening" + (flash ? string.Empty : "（点滅なし）"), -1f, TitleOpening.EndAt + 0.5f, (b, t) => opening.Paint(b, Width, t, logo, flash), true);
             }
             var idle = new TitleIdle();
             yield return Case("TitleIdle", 0f, 24f, (b, t) => idle.Paint(b, Width, t, t - 1f, t + 12f, 108f, 440f));
@@ -144,11 +173,12 @@ namespace Airerage.Runtime.Tests
             var super = new SuperAct();
             yield return Case("Super", -0.1f, SuperAct.Seconds + 0.05f, (b, t) => super.Paint(b, Width, new Vector2(-420f, 160f), t, "TAILWIND", Blue, 0.72f, 3), true);
             var combo = new ComboAct();
-            foreach (int count in new[] { 2, 7, 12, 105 })
+            foreach (int count in new[] { 2, 4, 7, 12, 105 })
             {
-                yield return Case($"Combo {count}", 0f, 2f, (b, t) => combo.Paint(b, new ComboAct.Look
+                float linger = PraiseAct.Hold(PraiseAct.StageOf(count));
+                yield return Case($"Combo {count}", 0f, 0.8f + linger, (b, t) => combo.Paint(b, new ComboAct.Look
                 {
-                    Left = -Width * 0.5f, Y = 340f, Count = count, Coins = count * 7f, Hitstun = Mathf.Clamp01(1f - t), Age = t, Born = t, Ended = t - 0.8f, Linger = 1.2f, Alpha = 1f,
+                    Left = -Width * 0.5f, Y = 340f, Count = count, Coins = count * 7f, Hitstun = Mathf.Clamp01(1f - t), Age = t, Born = t, Ended = t - 0.8f, Linger = linger, Alpha = 1f,
                 }));
             }
             var result = new ResultAct();

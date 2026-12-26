@@ -347,16 +347,10 @@ namespace Airerage.Runtime.Audio
         /// <summary>扉が開く（錠が外れ、重い扉が左右へ滑って止まる）。</summary>
         UiGateOpen,
 
-        /// <summary>タイトルの演出（TitleOpening）: 文字の場面が替わる。山は 0.09 秒。</summary>
-        TitleCut,
+        /// <summary>タイトルの演出（TitleOpening）: 色の柱が次々に差し込み、ワイヤーが走り抜ける（0.63 秒でアンカーに届く）。</summary>
+        TitleRush,
 
-        /// <summary>タイトルの演出: 8 文字がそろって叩きつけられる。</summary>
-        TitleSlam,
-
-        /// <summary>タイトルの演出: ワイヤーが角に掛かる（角ごとに高さを上げて鳴らす）。</summary>
-        TitlePin,
-
-        /// <summary>タイトルの演出: アンカーにつながり、窓が開く。</summary>
+        /// <summary>タイトルの演出: ワイヤーがアンカーに刺さり、空が開く。</summary>
         TitleConnect,
 
         /// <summary>始まりの合図「ON YOUR MARKS」。</summary>
@@ -382,6 +376,13 @@ namespace Airerage.Runtime.Audio
 
         /// <summary>コンボが 1 つ伸びた（曲の調の音階を 1 つずつ上げて鳴らす。ComboHud）。</summary>
         ComboStep,
+
+        /// <summary>コンボの褒め言葉（PraiseAct。段階の順に GOOD・GREAT・EXCELLENT・WONDERFUL・LEGENDARY。並びを変えない）。</summary>
+        PraiseGood,
+        PraiseGreat,
+        PraiseExcellent,
+        PraiseWonderful,
+        PraiseLegendary,
 
         /// <summary>撃破された人が戻ってきた（光の柱が降りる）。</summary>
         Respawn,
@@ -1311,16 +1312,13 @@ namespace Airerage.Runtime.Audio
                 case SoundId.UiRefused:
                     return Synthesize(SoundId.Denied);
                 case SoundId.UiGateClose:
-                case SoundId.TitleSlam:
                 case SoundId.ResultSlam:
                     return Synthesize(SoundId.HeavyHit);
                 case SoundId.UiGateOpen:
                     return Synthesize(SoundId.UiWhoosh);
-                case SoundId.TitleCut:
+                case SoundId.TitleRush:
                 case SoundId.ResultRow:
                     return Synthesize(SoundId.Swing);
-                case SoundId.TitlePin:
-                    return Synthesize(SoundId.WireAttach);
                 case SoundId.TitleConnect:
                     return Synthesize(SoundId.Parry);
                 case SoundId.CallMarks:
@@ -1333,6 +1331,13 @@ namespace Airerage.Runtime.Audio
                     return Synthesize(SoundId.CoinPickup);
                 case SoundId.ResultStamp:
                     return Synthesize(SoundId.UiConfirm);
+                case SoundId.PraiseGood:
+                case SoundId.PraiseGreat:
+                    return Synthesize(SoundId.CoinPickup);
+                case SoundId.PraiseExcellent:
+                case SoundId.PraiseWonderful:
+                case SoundId.PraiseLegendary:
+                    return Synthesize(SoundId.AchievementUnlock);
                 case SoundId.ComboStep:
                 case SoundId.Respawn:
                 case SoundId.Appear:

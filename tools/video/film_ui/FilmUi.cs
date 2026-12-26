@@ -329,7 +329,7 @@ namespace Airerage.PlayMode.Tests
                         break;
                     case "state":
                     {
-                        // state 番号 名前=値 …: 試合の中の人の状態を書き換える（gauge x y vx vy by〈最後に攻撃した人〉 bank held fatal〈FATAL を受けた数を足す〉 back〈復帰までのティック〉 cool1 cool2〈技が使えるまでのティック〉 item〈アイテムの番号。拾ったことにする〉 mission〈0 まだ・1 達成・2 失敗〉 out〈1 で脱落〉）。
+                        // state 番号 名前=値 …: 試合の中の人の状態を書き換える（gauge x y vx vy by〈最後に攻撃した人〉 combo〈受けているコンボの数〉 bank held fatal〈FATAL を受けた数を足す〉 back〈復帰までのティック〉 cool1 cool2〈技が使えるまでのティック〉 item〈アイテムの番号。拾ったことにする〉 mission〈0 まだ・1 達成・2 失敗〉 out〈1 で脱落〉）。
                         Mark(line);
                         LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
                         int who = int.Parse(a[1]);
@@ -349,6 +349,7 @@ namespace Airerage.PlayMode.Tests
                                 case "bank": state.Coins.Banked = (int)v; break;
                                 case "fatal": state.Combat.FatalHitCount += (int)v; break;
                                 case "parry": state.Combat.JustGuardCount += (int)v; break;
+                                case "combo": state.Combat.ComboCount = (int)v; state.Combat.ComboDamage = (int)v * 6; break;
                                 case "back": state.Combat.RespawnTicksLeft = (int)v; break;
                                 case "held": state.Coins.Held = (int)v; break;
                                 case "cool1": state.Combat.Special1CooldownTicksLeft = (int)v; break;

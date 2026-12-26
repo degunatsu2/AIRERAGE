@@ -4,8 +4,8 @@ namespace Airerage.Runtime.UI.Shapes
 {
     /// <summary>
     /// コンボの表示（docs/15 6.80）: 画面の左の端から突き出す斜めの刃に、大きな数・COMBO・もらえるコイン・相手ののけぞりの残り。
-    /// 当てるたびに、刃が伸びて戻り、数が打ち付けられる（はじめの 2 コマは白黒が反転）。5・10 で色が変わり、色の光が刃を走り抜ける。
-    /// コンボが終わると、数だけが少し残り、最後は刃ごと左へ抜ける。
+    /// 当てるたびに、刃が伸びて戻り、数が打ち付けられる（はじめの 2 コマは白黒が反転）。段階（<see cref="PraiseAct"/>）が上がると色が変わり、
+    /// 色の光が刃を走り抜ける。コンボの数が決まると、刃が一度引いてから、段階の褒め言葉を先から打ち出す。最後は刃ごと左へ抜ける。
     /// </summary>
     public sealed class ComboAct
     {
@@ -16,7 +16,7 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>消えるときの長さ（秒）。</summary>
         public const float Exit = 0.24f;
 
-        private static readonly Color[] Tiers = { new Color(1f, 0.85f, 0.25f), new Color(1f, 0.52f, 0.14f), new Color(1f, 0.26f, 0.5f) };
+        private readonly PraiseAct _praise = new PraiseAct();
         private static readonly Color Gold = new Color(1f, 0.9f, 0.45f);
 
         /// <summary>1 つ分の様子。</summary>
@@ -42,15 +42,17 @@ namespace Airerage.Runtime.UI.Shapes
         }
 
         /// <summary>count のときの色。</summary>
-        public static Color Tier(int count) => Tiers[count >= 10 ? 2 : count >= 5 ? 1 : 0];
+        public static Color Tier(int count) => PraiseAct.Colors[PraiseAct.StageOf(count)];
 
         /// <summary>消えていく進み（0〜1）。</summary>
         public static float Leaving(in Look look) => UiEase.InQuint(UiEase.Span(look.Ended, look.Linger - Exit, Exit));
 
         /// <summary>名前などを重ねる場所（刃の左の端から）と、その横のずれ。</summary>
-        public static float Slide(in Look look) => -(Length + 200f) * (1f - UiEase.Expo(UiEase.Span(look.Born, 0f, 0.2f))) - (Length + 260f) * Leaving(look);
+        public static float Slide(in Look look) =>
+            -(Length + 200f) * (1f - UiEase.Expo(UiEase.Span(look.Born, 0f, 0.2f))) - (Length + 260f + PraiseAct.Length(PraiseAct.StageOf(look.Count))) * Leaving(look);
 
-        public void Paint(ShapeBrush b, in Look look)
+        /// <summary>1 つ分を描く。screen は画面の幅（褒め言葉の飾りが横切る長さ）。</summary>
+        public void Paint(ShapeBrush b, in Look look, float screen = 1920f)
         {
             float leave = Leaving(look);
             if (look.Alpha <= 0f || leave >= 1f)
@@ -58,14 +60,25 @@ namespace Airerage.Runtime.UI.Shapes
                 return;
             }
             Color tier = Tier(look.Count);
-            bool stepped = (look.Count == 5 || look.Count == 10) && look.Age < 0.4f;
+            int stage = PraiseAct.StageOf(look.Count);
+            bool stepped = stage > 0 && look.Count == PraiseAct.CountOf(stage) && look.Age < 0.4f;
             float kick = 1f - UiEase.Expo(UiEase.Span(look.Age, 0f, 0.3f));
             bool invert = !look.Quiet && look.Age < 0.034f && look.Ended < 0f;
             float extra = Mathf.Min(look.Count, 14) * 9f;
-            float right = Length + extra + 70f * kick;
+            // 数が決まると、刃が引いて（溜め）、褒め言葉を打ち出す勢いで伸びて戻る。
+            float draw = look.Ended < 0f ? 0f : look.Ended < PraiseAct.LaunchAt
+                ? -54f * UiEase.OutCubic(look.Ended / PraiseAct.LaunchAt)
+                : 64f * (1f - UiEase.Expo(UiEase.Span(look.Ended, PraiseAct.LaunchAt, 0.34f)));
+            float right = Length + extra + 70f * kick + draw;
             b.Save();
             b.Alpha = look.Alpha;
             b.Move(look.Left + Slide(look), look.Y);
+            float tip = Length + extra - 6f;
+            if (look.Ended >= 0f)
+            {
+                _praise.PaintBack(b, stage, look.Ended, tip, 0f, screen, look.Quiet);
+                _praise.Paint(b, stage, look.Ended, tip, 0f, look.Quiet);
+            }
             // 後ろの色の刃（大きく動く）→ 黒い刃。
             Blade(b, right + 24f + 60f * kick, Height + 14f, 0f, tier);
             Blade(b, right, Height, 0f, invert ? Color.white : ActParts.Fade(ActParts.Ink, 0.93f));

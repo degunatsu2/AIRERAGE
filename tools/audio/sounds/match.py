@@ -262,6 +262,50 @@ def combo_step() -> np.ndarray:
     return f.cut(m.out(), 350)
 
 
+def praise(stage: int) -> np.ndarray:
+    """コンボの褒め言葉（PraiseAct。0〜4 = GOOD〜LEGENDARY）: 刃が引く小さな風 → 0.07 秒に札が突き出す当たり → 文字が打ち付けられる
+    粒（0.12 秒から 0.022 秒おき）が五音の音階を上がり、最後の文字で和音が開く。段階が上がるほど、粒・和音・低い所・余韻が増える。"""
+    m = Mix((0.9, 1.1, 1.5, 2.3, 3.4)[stage])
+    launch, first = 0.07, 0.12
+    letters = (4, 5, 9, 9, 9)[stage]
+    end = first + 0.022 * (letters - 1) + 0.03
+    # 突き出す風と当たり。
+    m.add(p.gust(0.12 + 0.05 * stage, curve((0, 900), (0.6, 5200), (1, 2400)), curve((0, 0.2), (0.55, 1), (1, 0)), -0.7, -0.2 + 0.22 * stage, 671 + stage, 1.2, -10), 0.0, -9 + stage, by_peak=False)
+    m.add(p.clamp(0.2 + 0.2 * stage, 0.004), launch, -7 + stage)
+    m.add(p.slap(0.75), launch + 0.002, -9 + 1.5 * stage)
+    if stage >= 2:
+        m.add(p.body(0.4 + 0.2 * (stage - 1)), launch + 0.002, -9 + 3 * (stage - 1))
+    # 文字の粒。
+    run = (("C6", "E6"), ("C6", "E6", "G6"), ("G5", "C6", "D6", "E6", "G6"), ("C5", "E5", "G5", "C6", "D6", "E6", "G6", "C7"), ("C5", "D5", "E5", "G5", "C6", "D6", "E6", "G6", "C7"))[stage]
+    for i, n in enumerate(run):
+        at = first + (end - first) * i / max(1, len(run) - 1)
+        last = i == len(run) - 1
+        m.add(p.crystal(n, 0.16 if not last else 0.5 + 0.12 * stage), at, -6 + 2.0 * i / len(run), -0.4 + 0.8 * i / len(run), by_peak=False)
+        if stage >= 1:
+            m.add(p.harp(n, 0.2 if not last else 0.6), at, -11, -0.4 + 0.8 * i / len(run))
+        m.add(p.tick(n, 1.0), at, -18, by_peak=False)
+    # 最後の文字で開く和音。
+    chord = ((), ("C5", "G5"), ("C5", "E5", "G5"), ("C4", "G4", "C5", "E5", "G5", "D6"), ("C4", "G4", "C5", "E5", "G5", "C6", "E6"))[stage]
+    for i, n in enumerate(chord):
+        m.add(p.chime(n, 0.7 + 0.35 * stage), end + 0.004 * i, -10 + 0.6 * stage, (0, -0.3, 0.3, -0.2, 0.2, -0.4, 0.4)[i])
+    if stage >= 2:
+        m.add(p.spark(("G6", "C7", "E7", "G7", "C8")[: stage + 1], 0.045, 0.4, 1.4), end + 0.06, -15 + stage, by_peak=False)
+    if stage >= 3:
+        m.add(decay(cut(take(VCSL + "Clash Cymbals 1/cymbal_crash1_ff3.wav", 0), 1400), 0.7 + 0.5 * (stage - 3)), end, -13)
+        m.add(p.gust(0.55, curve((0, 700), (0.5, 5600), (1, 1600)), curve((0, 0.4), (0.4, 1), (1, 0)), -0.9, 0.9, 681, 1.5, -8), launch, -10, by_peak=False)
+        m.add(p.shine(0.9 + 0.5 * (stage - 3)), end + 0.02, -17, by_peak=False)
+    if stage == 4:
+        # 金管のファンファーレ: 短い 2 音の後、最後の文字で和音が鳴り渡る。
+        for n, at, seconds, place in (("G4", launch, 0.10, -0.2), ("C5", launch, 0.10, 0.2), ("C5", launch + 0.115, 0.10, -0.2), ("E5", launch + 0.115, 0.10, 0.2)):
+            m.add(_horn(n, seconds), at, -8, place, by_peak=False)
+        for n, place in (("C4", 0.0), ("G4", -0.4), ("C5", 0.4), ("E5", -0.2), ("G5", 0.2)):
+            m.add(f.envelope(_horn(n, 1.3), [(0, 0), (0.25, -5), (0.7, -9), (1.3, -40)]), end, -8, place, by_peak=False)
+        m.add(p.body(1.0), end, -3)
+        m.add(decay(cut(take(VCSL + "Gong 1/gong_f.wav", -3), 60, 4500), 1.5), end, -11)
+        m.add(p.spark(("C7", "E7", "G7", "C8", "G7", "E7", "G7", "C8"), 0.09, 0.5, 0.8), end + 0.3, -15, by_peak=False)
+    return room(m.out(), (0.4, 0.5, 0.8, 1.3, 1.9)[stage], -17 + stage)
+
+
 def respawn() -> np.ndarray:
     """復帰: 光の柱が降りて足もとで開く（当たる音と、開けた和音が上へ抜ける）。"""
     m = Mix(1.1)
@@ -690,42 +734,28 @@ def achievement() -> np.ndarray:
     return room(m.out(), 0.9, -14)
 
 
-# ---- タイトル（TitleOpening。曲の強い拍に重ねるので、低い所を空けて短く） ----------------------------------------------------
+# ---- タイトル（TitleOpening。約 1 秒の絵に合わせた 2 つの音。曲の前奏が鳴っているので、低い所は空けておく） ------------------
 
-def title_cut(kind: int) -> np.ndarray:
-    """文字の場面が替わる: 境目が走る短い風と、止まる「カッ」。山は 0.09 秒（ゲームは、その分だけ早く鳴らす）。"""
-    k = (1.0, 1.16, 0.9)[kind]
-    m = Mix(0.4)
-    m.add(p.gust(0.16, curve((0, 900 * k), (0.55, 5200 * k), (1, 2200 * k)), curve((0, 0.05), (0.56, 1), (1, 0)), 0.5 - kind * 0.5, -0.5 + kind * 0.5, 401 + kind, 1.1, -12), 0.0, -4, by_peak=False)
-    m.add(p.clamp(0.25, 0.004), 0.087, -2)
-    m.add(p.slap(0.8), 0.09, -7)
-    return cut(m.out(), 160)
-
-
-def title_slam() -> np.ndarray:
-    """8 文字がそろって叩きつけられる: 底のある一撃と、割れる金属。"""
-    m = Mix(2.0)
-    m.add(p.body(1.0), 0.004, 0)
-    m.add(p.slap(0.7), 0.004, -3)
-    m.add(p.clamp(1.0, 0.006), 0.004, -4)
-    m.add(decay(cut(take(VCSL + "Gong 1/gong_f.wav", -5), 60, 4000), 0.9), 0.006, -9)
-    m.add(decay(cut(take(VCSL + "Clash Cymbals 1/cymbal_crash1_ff3.wav", -3), 1200), 0.6), 0.008, -13)
-    m.add(f.air(0.5, curve((0, 4200), (1, 400)), curve((0, 1), (1, 0)), 1.6, 411), 0.005, -12, by_peak=False)
-    return room(m.out(), 0.9, -16)
-
-
-def title_pin() -> np.ndarray:
-    """ワイヤーが角に掛かる: 張った線の 1 音（C5。角ごとにゲームが高さを上げる）と、小さな金具。"""
-    m = Mix(0.6)
-    m.add(p.pluck(p.note("C5"), 0.4, 0.9, 3.0, 0.03), 0.004, -2)
-    m.add(p.crystal("C6", 0.3), 0.004, -9, by_peak=False)
-    m.add(p.clamp(0.1, 0.006), 0.002, -5)
-    m.add(p.reel(0.06, 700, 1500, 200, 300, 421), 0.0, -14, by_peak=False)
-    return room(m.out(), 0.4, -18)
+def title_rush() -> np.ndarray:
+    """色の柱が 9 本、左から右へ 0.03 秒おきに差し込んで止まり（0.08〜0.32 秒）、ワイヤーが加速しながら走り抜ける（0.45〜0.63 秒）。"""
+    m = Mix(0.9)
+    m.add(p.gust(0.36, curve((0, 700), (0.7, 4200), (1, 2600)), curve((0, 0.15), (0.7, 1), (1, 0)), -0.8, 0.8, 401, 1.4, -10), 0.0, -7, by_peak=False)
+    for i in range(9):
+        at = 0.075 + 0.03 * i
+        place = -0.8 + 0.2 * i
+        # 上から来る柱は高く、下から来る柱は低い。後ろほど少し強い。
+        up = i % 2 == 0
+        m.add(p.clamp(0.35 if up else 0.7, 0.004), at, -7 + i * 0.4, place)
+        m.add(p.slap(0.85 if up else 0.5), at + 0.004, -8 + i * 0.4, place)
+        m.add(p.tick("G5" if up else "D5", 2.0 * (i // 2)), at, -15, place, by_peak=False)
+    # ワイヤー: 上がっていく線のうなりと、切り裂く細い風。0.63 で切れる。
+    m.add(f.swell(p.reel(0.185, 420, 2600, 70, 330, 402), 1.5, 0.006), 0.445, -4, by_peak=False)
+    m.add(f.swell(f.air(0.185, curve((0, 1400), (1, 8200)), curve((0, 0.2), (1, 1)), 0.9, 403), 1.7, 0.006), 0.445, -5, by_peak=False)
+    return room(cut(m.out(), 150), 0.35, -20)
 
 
 def title_connect() -> np.ndarray:
-    """アンカーにつながる: 重い金具の「ガキンッ」と、開けた結晶の和音、窓が開く風。"""
+    """アンカーに刺さる: 重い金具の「ガキンッ」と、開けた結晶の和音、柱が割れて空が開く風。"""
     m = Mix(3.0)
     m.add(p.clamp(1.0, 0.004), 0.003, -1)
     m.add(decay(cut(take(VCSL + "Anvil/Anvil_Hit1_v3_rr1_Mid.wav", -5), 400), 0.9), 0.005, -7)
@@ -796,6 +826,11 @@ SOUNDS = {
     "CoinPickup2": (lambda: coin(1), -9.0, True, 0.0),
     "CoinBig": (coin_big, -7.5, True, 0.0),
     "ComboStep": (combo_step, -15.0, True, 0.0),
+    "PraiseGood": (lambda: praise(0), -13.0, True, 0.07),
+    "PraiseGreat": (lambda: praise(1), -11.5, True, 0.07),
+    "PraiseExcellent": (lambda: praise(2), -9.5, True, 0.07),
+    "PraiseWonderful": (lambda: praise(3), -8.0, True, 0.07),
+    "PraiseLegendary": (lambda: praise(4), -6.0, True, 0.07),
     "Respawn": (respawn, -10.5, True, 0.0),
     "Appear": (appear, -9.5, True, 0.42),
     "MissionClear": (mission_clear, -9.5, True, 0.2),
@@ -830,11 +865,7 @@ SOUNDS = {
     "EmotePop": (emote, -10.0, True, 0.0),
     "ChatBlip": (chat, -13.0, True, 0.0),
     "AchievementUnlock": (achievement, -10.0, True, 0.0),
-    "TitleCut1": (lambda: title_cut(0), -13.0, False, 0.09),
-    "TitleCut2": (lambda: title_cut(1), -13.0, False, 0.09),
-    "TitleCut3": (lambda: title_cut(2), -13.0, False, 0.09),
-    "TitleSlam": (title_slam, -8.0, False, 0.0),
-    "TitlePin": (title_pin, -13.0, True, 0.0),
+    "TitleRush": (title_rush, -11.0, False, 0.0),
     "TitleConnect": (title_connect, -7.0, True, 0.0),
     "UiGateClose": (gate_close, -7.5, True, 0.322),
     "UiGateOpen": (gate_open, -10.0, True, 0.0),

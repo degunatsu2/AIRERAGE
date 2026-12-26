@@ -35,6 +35,8 @@ public static class Scenes
                 return Super();
             case "combo":
                 return Combo();
+            case "praise":
+                return Praise();
             case "ko":
                 return Knockout();
             case "gate":
@@ -347,23 +349,23 @@ public static class Scenes
     // タイトル: 前奏の演出 → 窓が開いて、帯・ロゴ・案内（TitleStage と TitleLogo と同じ順に重ねる）。
     private static Action<ShapeBrush, float, float> Title()
     {
-        const float Seconds = 0.51045f;
         var opening = new TitleOpening();
         var idle = new TitleIdle();
         TitleLogoPainter logo = null;
-        return (brush, width, beat) =>
+        return (brush, width, t) =>
         {
             logo ??= new TitleLogoPainter(brush);
+            FakeStage(brush, width);
             TitleOpening.Placement at = Logo;
-            idle.Paint(brush, width, beat - TitleOpening.BandAt, beat - TitleOpening.PromptAt, beat, at.Center.y, 440f);
-            opening.PaintStage(brush, width, beat, at, true);
-            if (beat >= TitleOpening.ConnectAt)
+            idle.Paint(brush, width, (t - TitleOpening.BandAt) * 2f, (t - TitleOpening.PromptAt) * 2f, t * 2f, at.Center.y, 440f);
+            opening.Paint(brush, width, t, at, true);
+            if (t >= TitleOpening.HandOffAt)
             {
                 brush.Save();
                 brush.Move(at.Center);
                 brush.Scale(at.Scale, -at.Scale);
                 brush.Move(-TitleLogoShape.Bounds.center);
-                logo.Paint(TitleLogoTimeline.ConnectAt + (beat - TitleOpening.ConnectAt) * Seconds, beat, Color.white, new Color(0.22f, 0.784f, 1f));
+                logo.Paint(TitleLogoTimeline.ConnectAt + t - TitleOpening.ConnectAt, t * 2f, Color.white, new Color(0.22f, 0.784f, 1f));
                 brush.Restore();
             }
         };
@@ -425,22 +427,39 @@ public static class Scenes
             FakeStage(brush, width);
             const float Step = 0.3f;
             int count = Mathf.Min(12, 2 + Mathf.FloorToInt(t / Step));
-            float at = (count - 2) * Step;
-            float ended = 10f * Step + 0.4f;
-            act.Paint(brush, new ComboAct.Look
-            {
-                Left = -width * 0.5f,
-                Y = 340f,
-                Count = count,
-                Coins = Mathf.Lerp((count - 1) * 7f, count * 7f, UiEase.Expo((t - at) / 0.2f)),
-                Hitstun = t < ended ? Mathf.Clamp01(1f - (t - at) / 0.45f) : 0f,
-                Age = t - at,
-                Born = t,
-                Ended = t - ended,
-                Linger = 1.2f,
-                Alpha = 1f,
-            });
+            PaintCombo(act, brush, width, count, t, (count - 2) * Step, 10f * Step + 0.4f, 340f);
         };
+    }
+
+    // 褒め言葉の 5 段階（2・5・8・12・18 コンボ）を、3 秒ごとに。
+    private static Action<ShapeBrush, float, float> Praise()
+    {
+        var act = new ComboAct();
+        int[] counts = { 2, 5, 8, 12, 18 };
+        return (brush, width, t) =>
+        {
+            FakeStage(brush, width);
+            int i = Mathf.Min(counts.Length - 1, Mathf.FloorToInt(t / 3f));
+            float s = t - i * 3f;
+            PaintCombo(act, brush, width, counts[i], s + 1f, 1f, 1.1f, 240f);
+        };
+    }
+
+    private static void PaintCombo(ComboAct act, ShapeBrush brush, float width, int count, float t, float at, float ended, float y)
+    {
+        act.Paint(brush, new ComboAct.Look
+        {
+            Left = -width * 0.5f,
+            Y = y,
+            Count = count,
+            Coins = Mathf.Lerp((count - 1) * 7f, count * 7f, UiEase.Expo((t - at) / 0.2f)),
+            Hitstun = t < ended ? Mathf.Clamp01(1f - (t - at) / 0.45f) : 0f,
+            Age = t - at,
+            Born = t,
+            Ended = t - ended,
+            Linger = PraiseAct.Hold(PraiseAct.StageOf(count)),
+            Alpha = 1f,
+        }, width);
     }
 
     // 右の端・左上の角・下の端で、1 秒ごとに。

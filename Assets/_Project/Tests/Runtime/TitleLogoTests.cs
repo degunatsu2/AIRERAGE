@@ -131,35 +131,28 @@ namespace Airerage.Runtime.Tests
             }
         }
 
+        /// <summary>ワイヤーは角で止まらず、加速しながら一息で走り抜ける（2026-12-26 の要望: 短くする）。</summary>
         [Test]
-        public void Wire_EasesOutPerKeyframe_FastOnLines_AndStopsAtCorners()
+        public void Wire_RunsInOneStroke_WithoutStopping()
         {
-            int segments = TitleLogoShape.WirePointCount - 1;
             Assert.That(TitleLogoTimeline.WireLength(TitleLogoTimeline.WireStart - 0.01f), Is.EqualTo(0f), "始まる前にワイヤーが出ている");
-            for (int k = 0; k < segments; k++)
-            {
-                float start = TitleLogoTimeline.SegmentStart(k);
-                float seconds = TitleLogoTimeline.SegmentSeconds(k);
-                float from = TitleLogoShape.WireLengthTo(k);
-                float to = TitleLogoShape.WireLengthTo(k + 1);
-                // 最初の 3 割の時間で 7 割以上進み（直線では速く）、角（キーフレーム）にぴたりと止まる。
-                float early = (TitleLogoTimeline.WireLength(start + seconds * 0.3f) - from) / (to - from);
-                Assert.That(early, Is.GreaterThan(0.7f), $"区間 {k} の始めが速くない");
-                Assert.That(TitleLogoTimeline.WireLength(start + seconds), Is.EqualTo(to).Within(0.01f), $"区間 {k} が角で止まらない");
-                if (k < segments - 1)
-                {
-                    float hold = start + seconds + TitleLogoTimeline.CornerHold * 0.5f;
-                    Assert.That(TitleLogoTimeline.WireLength(hold), Is.EqualTo(to).Within(0.01f), $"角 {k + 1} で止まっていない");
-                }
-            }
+            Assert.That(TitleLogoTimeline.WireLength(TitleLogoTimeline.ConnectAt), Is.EqualTo(TitleLogoShape.WireTotal).Within(0.01f), "つながる時刻に届いていない");
             float previous = 0f;
-            for (float t = 0f; t < TitleLogoTimeline.Duration; t += 0.01f)
+            float speed = 0f;
+            for (float t = TitleLogoTimeline.WireStart + 0.01f; t < TitleLogoTimeline.ConnectAt; t += 0.01f)
             {
                 float length = TitleLogoTimeline.WireLength(t);
-                Assert.That(length, Is.GreaterThanOrEqualTo(previous - 0.0001f), "ワイヤーが戻った");
+                Assert.That(length - previous, Is.GreaterThan(speed), $"{t:0.00} 秒で遅くなった");
+                speed = length - previous;
                 previous = length;
             }
-            Assert.That(TitleLogoTimeline.Duration, Is.InRange(1.2f, 2.4f), "演出が短すぎる・長すぎる");
+            // 角を通る時刻は、その角までの長さになる時刻。
+            for (int point = 1; point < TitleLogoShape.WirePointCount; point++)
+            {
+                Assert.That(TitleLogoTimeline.WireLength(TitleLogoTimeline.ArriveAt(point)), Is.EqualTo(TitleLogoShape.WireLengthTo(point)).Within(0.1f), $"点 {point} を通る時刻がずれている");
+            }
+            Assert.That(TitleLogoTimeline.ConnectAt, Is.LessThan(0.5f), "つながるまでが長い");
+            Assert.That(TitleLogoTimeline.Duration, Is.LessThan(1f), "演出が長い");
         }
 
         [Test]
@@ -191,7 +184,7 @@ namespace Airerage.Runtime.Tests
             Assert.That(alpha0, Is.EqualTo(0f).Within(0.001f));
             Assert.That(shift0, Is.LessThan(0f), "文字が左からすべり込まない");
             TitleLogoTimeline.Letter(TitleLogoTimeline.WireStart, 0, out float alphaAtWire, out _);
-            Assert.That(alphaAtWire, Is.GreaterThan(0.8f), "ワイヤーが伸び始めるときに文字が出ていない");
+            Assert.That(alphaAtWire, Is.GreaterThan(0.8f), "ワイヤーが走り出すときに文字が出ていない");
             int last = TitleLogoShape.LetterCount - 1;
             TitleLogoTimeline.Letter(TitleLogoTimeline.Duration, last, out float alphaEnd, out float shiftEnd);
             Assert.That(alphaEnd, Is.EqualTo(1f).Within(0.001f));
