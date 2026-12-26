@@ -112,5 +112,36 @@ namespace Airerage.Runtime.Tests
             stack.Arrange(Step);
             Assert.That(stack.LiftOf(1), Is.EqualTo(0f));
         }
+
+        [Test]
+        public void GaugeNames_YieldToHeadLabels_AndToNamesAlreadyShown()
+        {
+            var first = new object();
+            var second = new object();
+            HeadLabels.MarkTags();
+            HeadLabels.Take(new Rect(100f, 100f, 160f, 30f));
+            Assert.That(HeadLabels.TryTake(first, new Rect(240f, 110f, 120f, 26f)), Is.False, "ほかの人の番号・所持コインに重なる名前を出した");
+            Assert.That(HeadLabels.TryTake(first, new Rect(270f, 110f, 120f, 26f)), Is.True, "空いている所の名前が出ない");
+            Assert.That(HeadLabels.TryTake(first, new Rect(272f, 110f, 120f, 26f)), Is.True, "自分が取った場所に、自分が入れない（2 回描くと消える）");
+            Assert.That(HeadLabels.TryTake(second, new Rect(300f, 120f, 120f, 26f)), Is.False, "先に出した名前に重なる名前を出した");
+            Assert.That(HeadLabels.TryTake(first, new Rect(600f, 110f, 120f, 26f)), Is.True, "離れた所へ動けない");
+            Assert.That(HeadLabels.TryTake(second, new Rect(300f, 120f, 120f, 26f)), Is.True, "空いた場所に入れない");
+            HeadLabels.MarkTags();
+            Assert.That(HeadLabels.TryTake(first, new Rect(110f, 100f, 120f, 26f)), Is.True, "番号の札がなくなった場所に入れない");
+        }
+
+        [Test]
+        public void ShownAt_ReturnsTheLiftedBoxes()
+        {
+            var stack = new LabelStack();
+            Rect[] boxes = { new Rect(100f, 200f, 120f, 30f), new Rect(140f, 196f, 120f, 30f) };
+            Rect[] settled = Settle(stack, boxes);
+            Assert.That(stack.Count, Is.EqualTo(2));
+            for (int k = 0; k < stack.Count; k++)
+            {
+                Rect shown = stack.ShownAt(k);
+                Assert.That(System.Array.Exists(settled, rect => Mathf.Approximately(rect.y, shown.y) && Mathf.Approximately(rect.x, shown.x)), Is.True, "上げた後の四角でない");
+            }
+        }
     }
 }

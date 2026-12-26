@@ -55,6 +55,13 @@ namespace Airerage.Runtime.UI.Shapes
             return t > Impact * 0.5f && t < seconds - 0.06f;
         }
 
+        /// <summary>延長（OVERTIME）の帯の半分の高さ（真ん中は <see cref="Middle"/>）。出ていなければ false。帯に重なる札を隠すのに使う。</summary>
+        public static bool TryGetOvertimeBand(float t, float seconds, out float half)
+        {
+            half = BandHeight * 0.5f * UiEase.Expo(UiEase.Span(t, 0f, 0.16f));
+            return t >= 0f && t < seconds - 0.06f;
+        }
+
         /// <summary>決着。t は出してからの秒、seconds は全体の長さ。confetti は紙吹雪を舞わせるか（タイムアタックのクリア）。</summary>
         public void PaintFinish(ShapeBrush b, float width, float t, float seconds, string text, Color accent, bool confetti)
         {

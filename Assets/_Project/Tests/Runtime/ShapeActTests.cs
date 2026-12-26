@@ -355,6 +355,17 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void Overtime_CoversLabelsWhileTheBandIsOpen()
+        {
+            Assert.That(DecisionAct.TryGetOvertimeBand(-0.01f, 1.6f, out _), Is.False, "帯が出る前");
+            Assert.That(DecisionAct.TryGetOvertimeBand(0.02f, 1.6f, out float opening), Is.True, "帯が開いている途中");
+            Assert.That(DecisionAct.TryGetOvertimeBand(0.8f, 1.6f, out float open), Is.True, "帯が出ている間");
+            Assert.That(open, Is.InRange(150f, 180f), "帯の半分の高さ");
+            Assert.That(opening, Is.LessThan(open), "開いている途中は、開いた分だけ隠す");
+            Assert.That(DecisionAct.TryGetOvertimeBand(1.58f, 1.6f, out _), Is.False, "帯が走り去った後");
+        }
+
+        [Test]
         public void Alert_WordsLandOnTheAlarm()
         {
             Assert.That(AlertAct.LandAt(0, 0.29f), Is.EqualTo(0.31f).Within(0.001f), "1 つ目の単語が警報の 2 打目に合わない");

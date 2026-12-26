@@ -412,7 +412,8 @@ namespace Airerage.Runtime.Presentation
             }
             float leave = UiEase.InCubic(UiEase.Span(since, _gainHold, _gainLeave));
             _content.text = text;
-            var left = new Vector2(at.x + GameFonts.CalcSize(_count, _content).x + 7f, at.y - 14f * leave);
+            // 数が跳ねて大きくなった分も、右へ離す。
+            var left = new Vector2(at.x + GameFonts.CalcSize(_count, _content).x * (1f + 0.4f * kick) + 7f, at.y - 14f * leave);
             Color color = Color.Lerp(_color, Color.white, Mathf.Exp(-18f * since));
             color.a = 1f - leave;
             Scaled(left, 1f + 0.6f * kick, new Rect(left.x, left.y - 17f, 140f, 34f), $"+{gain}", _gain, color);

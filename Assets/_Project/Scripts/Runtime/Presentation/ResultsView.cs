@@ -428,7 +428,8 @@ namespace Airerage.Runtime.Presentation
                     Slanted(R(cx - 14f + (i - 1.5f) * cell - 2f, cellY + 6f + 16f * (1f - line), 3f, 32f * line), new Color(0.62f, 0.65f, 0.7f, 0.6f));
                 }
             }
-            DrawAwards(awards, area.xMax - 74f, area.y + 66f, 92f, true);
+            // 長い名前（COMBO ARTIST など）が、斜めの右の縁に触れないだけ内へ。
+            DrawAwards(awards, area.xMax - 92f, area.y + 66f, 92f, true);
         }
 
         // 勝ったチームの大きな札: チームの名前と合計、人数が少なければロゴ、全員の札（称号はそれぞれの札の右上）。

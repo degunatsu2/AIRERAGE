@@ -92790,7 +92790,7 @@ MonoBehaviour:
   _shrinkToFit: 0
   _pinned: []
   _recede: 1
-  _recedeAlpha: 0.5
+  _recedeAlpha: 0.82
   _accentFuse: 1
   _chevrons: {fileID: 876315635}
   _sub: {fileID: 0}
@@ -170979,7 +170979,7 @@ MonoBehaviour:
   _shrinkToFit: 0
   _pinned: []
   _recede: 1
-  _recedeAlpha: 0.5
+  _recedeAlpha: 0.82
   _accentFuse: 1
   _chevrons: {fileID: 1442758759}
   _sub: {fileID: 0}
@@ -222399,7 +222399,7 @@ MonoBehaviour:
   _shrinkToFit: 0
   _pinned: []
   _recede: 1
-  _recedeAlpha: 0.5
+  _recedeAlpha: 0.82
   _accentFuse: 1
   _chevrons: {fileID: 1094830892}
   _sub: {fileID: 0}
@@ -277996,7 +277996,7 @@ MonoBehaviour:
   _shrinkToFit: 0
   _pinned: []
   _recede: 1
-  _recedeAlpha: 0.5
+  _recedeAlpha: 0.82
   _accentFuse: 1
   _chevrons: {fileID: 1747218388}
   _sub: {fileID: 0}

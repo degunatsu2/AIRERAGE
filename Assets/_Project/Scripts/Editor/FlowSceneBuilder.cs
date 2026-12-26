@@ -921,8 +921,8 @@ namespace Airerage.Editor
             {
                 MenuOption option = MenuUiBuilder.CreateMenuItem(panel, $"Level{labels[i]}", labels[i], new Vector2(0f, 1f),
                     new Vector2(110f, -230f - i * 88f), new Vector2(560f, 72f));
-                // 選んでいない項目は暗く下げる（D-88 の B13）。名前の前の「›››」（W17）。
-                option.SetRecede(true);
+                // 選んでいない項目は暗く下げる（D-88 の B13。白い背景の上なので濃いめに）。名前の前の「›››」（W17）。
+                option.SetRecede(true, 0.82f);
                 MenuUiBuilder.AddTextMotion(option, true);
                 options[i] = option;
             }

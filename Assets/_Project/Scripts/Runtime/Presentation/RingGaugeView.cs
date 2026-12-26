@@ -12,6 +12,7 @@ namespace Airerage.Runtime.Presentation
     /// 同じ見た目。2026-11-08 のユーザーの要望。札の中は裏の札が透けないように不透明）。
     /// 呼ぶ側が毎フレーム Show（出すとき）か Hide を呼ぶ。同じキャラクターの周りのゲージは RingGaugeStack にまとめ、重ならないように
     /// 並べる（古いゲージほど外側、文字は上。その場合は Show で描かず、RingGaugeStack.Arrange で描く）。状態は読むだけ。
+    /// 頭の上に番号の札が出る遊び方（1 台を何人かで使うとき）で混み合ったら、ほかの人の札に重なる名前だけを消す（輪は残る。HeadLabels.TryTake）。
     /// </summary>
     public sealed class RingGaugeView : MonoBehaviour
     {
@@ -24,6 +25,8 @@ namespace Airerage.Runtime.Presentation
         private const float LabelSide = 4f;
         // 並べ直したときに、輪の半径と文字の高さが目標へ寄る速さ（1/秒。0.15 秒ほどで寄る）。
         private const float LayoutSharpness = 20f;
+        // 混み合ったときに、名前の札を消す・戻すのにかける秒数。
+        private const float LabelFade = 0.12f;
 
         [Tooltip("ゲージを描く材質（頂点の色で塗る。Sprites-Default）")]
         [SerializeField] private Material _material;
@@ -55,6 +58,7 @@ namespace Airerage.Runtime.Presentation
         private float _anchorRadius = -1f;
         private float _anchorWidth;
         private float _labelHeight = -1f;
+        private float _labelShown = -1f;
 
         /// <summary>今表示しているか。</summary>
         public bool IsShowing { get; private set; }
@@ -205,6 +209,7 @@ namespace Airerage.Runtime.Presentation
             _targetRadius = -1f;
             _targetLabelOffset = 0f;
             _anchorRadius = -1f;
+            _labelShown = -1f;
         }
 
         private void OnGUI()
@@ -255,15 +260,26 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
+            if (Event.current.type == EventType.Repaint)
+            {
+                bool free = _stack == null || !HeadLabels.TagsShown || HeadLabels.TryTake(this, plate);
+                _labelShown = _labelShown < 0f ? (free ? 1f : 0f) : Mathf.MoveTowards(_labelShown, free ? 1f : 0f, Time.deltaTime / LabelFade);
+            }
+            if (_labelShown <= 0f)
+            {
+                return;
+            }
             Color text = Color.Lerp(_color, Color.white, 0.35f);
-            text.a = 0.95f;
+            text.a = 0.95f * _labelShown;
             Color edge = _color;
-            edge.a = 0.95f;
+            edge.a = 0.95f * _labelShown;
+            Color fill = PlateColor;
+            fill.a *= _labelShown;
             // 裏の札（ゲージの色。表の札から少し回して、左下へずらす）。
             float back = -Mathf.Clamp(Mathf.Atan2(BackPeek, plate.width * 0.5f) * Mathf.Rad2Deg, 1.5f, 4f);
             DrawSlanted(new Rect(plate.x + BackOffset.x, plate.y + BackOffset.y, plate.width, plate.height), edge, back);
             DrawSlanted(new Rect(plate.x - 1.5f, plate.y - 1.5f, plate.width + 3f, plate.height + 3f), edge);
-            DrawSlanted(plate, PlateColor);
+            DrawSlanted(plate, fill);
             Color previous = GUI.color;
             GUI.color = text;
             GameFonts.Label(plate, content, _style);

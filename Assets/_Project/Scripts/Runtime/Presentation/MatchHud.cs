@@ -94,6 +94,9 @@ namespace Airerage.Runtime.Presentation
         private float _marks = MatchIntroTimeline.DefaultMarks;
         private float _ready = MatchIntroTimeline.DefaultReady;
         private string _centerSub = string.Empty;
+
+        // 最後に描いた、帯の下の説明の札（OnGUI の座標。出していなければ幅 0）。
+        private Rect _caption;
         private Color _centerColor = Color.white;
         // 大きな文字（OVERTIME・決着）を出してからの秒と、出す長さ。
         private float _centerAge;
@@ -427,6 +430,16 @@ namespace Airerage.Runtime.Presentation
                 float unit = Screen.height / ShapeGraphic.Height;
                 HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - callMiddle * unit), callHalf.x * unit,
                     (callHalf.y + 14f) * unit, callTilt);
+            }
+            if (_finishAt < 0f && CenterText.Length > 0 && DecisionAct.TryGetOvertimeBand(_centerAge, _centerSeconds, out float overtimeHalf))
+            {
+                // 「OVERTIME」の帯と、その下の説明の札にも（札の右には所持コインが並ぶので、横は広めに）。
+                float unit = Screen.height / ShapeGraphic.Height;
+                HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - DecisionAct.Middle * unit), Screen.width, (overtimeHalf + 14f) * unit);
+                if (_caption.width > 0f)
+                {
+                    HudFade.CoverLabels(_caption.center, _caption.width * 0.5f + 90f, _caption.height * 0.5f + 16f);
+                }
             }
         }
 
@@ -968,6 +981,7 @@ namespace Airerage.Runtime.Presentation
                     GUI.matrix = baseMatrix;
                 }
             }
+            _caption = default;
             if (string.IsNullOrEmpty(_centerSub))
             {
                 return;
@@ -980,8 +994,9 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             float height = 52f * unit;
-            SlantLabel.Draw(new Vector2(Screen.width * 0.5f + 60f * unit * (1f - show), middle + 165f * unit + 14f * unit + height * 0.5f), 0.5f, height, _centerSub, _winnerSub,
-                _centerColor, show);
+            var at = new Vector2(Screen.width * 0.5f + 60f * unit * (1f - show), middle + 165f * unit + 14f * unit + height * 0.5f);
+            float drawn = SlantLabel.Draw(at, 0.5f, height, _centerSub, _winnerSub, _centerColor, show);
+            _caption = new Rect(at.x - drawn * 0.5f, at.y - height * 0.5f, drawn, height);
         }
 
         // 上の帯の右の Loading（2026-11-18 の要望）: 「Loading……  37%」とゲージを右寄せで。数は少し止まっては跳び、跳んだ直後とときどき

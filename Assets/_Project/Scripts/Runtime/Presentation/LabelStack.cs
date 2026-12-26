@@ -28,6 +28,17 @@ namespace Airerage.Runtime.Presentation
         /// <summary>index の人の札を、本来の高さから上げる画素。</summary>
         public float LiftOf(int index) => index >= 0 && index < _lifts.Length ? _lifts[index] : 0f;
 
+        /// <summary>集めた札の数。</summary>
+        public int Count => _order.Count;
+
+        /// <summary>集めた札のうち k 枚目の、上げた後の四角（<see cref="Arrange"/> の後）。</summary>
+        public Rect ShownAt(int k)
+        {
+            Rect box = _boxes[_order[k]];
+            box.y -= _lifts[_order[k]];
+            return box;
+        }
+
         /// <summary>count 人の札を集め始める。</summary>
         public void Begin(int count)
         {

@@ -138,8 +138,12 @@ namespace Airerage.Runtime.Presentation
             _stack.Arrange(Time.deltaTime);
             if (any)
             {
-                // 頭の上のほかの言葉（PARRY! など）が、札に隠れない高さへ上がるように。
+                // 頭の上のほかの言葉（PARRY! など）が札に隠れない高さへ上がり、ゲージの名前が札に重ならないように。
                 HeadLabels.MarkTags();
+                for (int k = 0; k < _stack.Count; k++)
+                {
+                    HeadLabels.Take(_stack.ShownAt(k));
+                }
             }
         }
 
