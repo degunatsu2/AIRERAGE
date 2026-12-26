@@ -85,6 +85,7 @@ namespace UnityEngine
         public float width;
         public float height;
         public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
+        public Rect(Vector2 position, Vector2 size) : this(position.x, position.y, size.x, size.y) { }
         public static Rect MinMaxRect(float x0, float y0, float x1, float y1) => new Rect(x0, y0, x1 - x0, y1 - y0);
         public float xMin => x;
         public float yMin => y;
