@@ -219,6 +219,10 @@ namespace Airerage.Runtime.Presentation
             }
             _style.fontSize = _blocked ? Mathf.RoundToInt(_fontSize * (1f + 0.5f * Mathf.Clamp01(1f - age / 0.2f))) : _fontSize;
             var rect = new Rect(screen.x - 100f, Screen.height - screen.y - 20f, 200f, 40f);
+            if (!HudFade.ShowsLabelAt(rect.center))
+            {
+                return;
+            }
             // 出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。
             TextFlash.Draw(rect, LastLabel, _style, TextFlash.Apply(FadedColor(), age));
         }

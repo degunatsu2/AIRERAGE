@@ -66,7 +66,8 @@ python3 -I tools/video/listen.py sync clip.mp4 out.png --list
 コマを撮るのは `Update` の後・`LateUpdate` の前なので、`LateUpdate` で決める物（帯の下の札を隠すなど）は、動画では 1 コマ遅れて見える（本物では遅れない）。
 
 台本の命令は `FilmUi.cs` の初めの説明にある。よく使う物: `match`（CPU だけの試合）・`play`（自分＋CPU）・`timeattack`・`tutorial`・`state`（位置・所持・ゲージなどを決める）・
-`coin`・`tobank`・`toast`・`social`（ピン・エモート）・`until 部品 項目 値`（その状態になるまで待つ）・`rec 名前` 〜 `stop`（撮る）。
+`coin`・`tobank`・`toast`・`social`（ピン・エモート）・`until 部品 項目 値`（その状態になるまで待つ）・`rec 名前` 〜 `stop`（撮る）。1 つの台本で何場面撮っても、
+`mix` でそれぞれに音が付く。
 
 ```bash
 python3 -I tools/video/film_ui/film_ui.py prepare 写しのフォルダ   # プロジェクトを写して時計を差し替える

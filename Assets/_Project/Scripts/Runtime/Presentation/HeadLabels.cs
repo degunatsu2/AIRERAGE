@@ -32,7 +32,8 @@ namespace Airerage.Runtime.Presentation
         public static bool TagsShown => Time.frameCount - s_tagsFrame <= 1;
 
         /// <summary>
-        /// 体の真ん中 center の lift m 上に出す言葉の、画面の真ん中（GUI の座標）。half は言葉の高さの半分（画素）。カメラの後ろなら false。
+        /// 体の真ん中 center の lift m 上に出す言葉の、画面の真ん中（GUI の座標）。half は言葉の高さの半分（画素）。カメラの後ろか、
+        /// 画面を横切る帯の中（<see cref="HudFade.ShowsLabelAt"/>）なら false（出さない）。
         /// </summary>
         public static bool TryPlace(Camera camera, Vector3 center, float lift, float half, out Vector2 at)
         {
@@ -43,7 +44,7 @@ namespace Airerage.Runtime.Presentation
                 return false;
             }
             at = new Vector2(wanted.x, Screen.height - Mathf.Max(wanted.y, TopOf(camera, center) + ChainHeight + half));
-            return true;
+            return HudFade.ShowsLabelAt(at);
         }
 
         /// <summary>体の真ん中 center の人の、番号の札か所持コインの数の上の端（画面の下からの画素。連鎖は含まない）。</summary>

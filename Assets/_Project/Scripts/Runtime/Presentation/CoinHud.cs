@@ -446,7 +446,7 @@ namespace Airerage.Runtime.Presentation
             }
             Color rainbow = Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f);
             // 上には誘導表示の「▼」が、まわりには現れる前の枠が出るので、枠の下に。
-            if (ToScreen(_jackpotPosition - new Vector3(0f, 2.3f, 0f), out Vector2 below))
+            if (ToScreen(_jackpotPosition - new Vector3(0f, 2.3f, 0f), out Vector2 below) && HudFade.ShowsLabelAt(below))
             {
                 Shadowed(new Rect(below.x - 100f, below.y - 18f, 200f, 36f), $"{CoinView.RainbowValue} IN {_secondsUntilJackpot}", _popup, rainbow);
             }

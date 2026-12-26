@@ -472,7 +472,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (!HeadLabels.TryPlace(_camera, _center, 2.2f, _fontSize * 0.5f, out Vector2 screen) || !HudFade.ShowsLabelAt(screen))
+            if (!HeadLabels.TryPlace(_camera, _center, 2.2f, _fontSize * 0.5f, out Vector2 screen))
             {
                 return;
             }

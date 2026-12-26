@@ -588,6 +588,10 @@ namespace Airerage.Runtime.Presentation
 
         private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
         {
+            if (!HudFade.ShowsLabelAt(rect.center))
+            {
+                return;
+            }
             GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.75f * color.a));
             GameFonts.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
             GUI.color = HudFade.Apply(color);

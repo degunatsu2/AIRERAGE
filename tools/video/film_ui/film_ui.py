@@ -162,6 +162,11 @@ def mix(clone, folder, take, out):
     fps = 60 / every
     total = np.zeros(int((len(frames) / fps + 0.1) * rate), np.float32)
     rows = [line.rstrip('\n').split('\t') for line in open(os.path.join(folder, 'events.tsv'), encoding='utf-8')]
+    # 音の時刻は、場面 take の始まりを 0 秒に数え直す（1 つの台本で何場面撮っても、それぞれに音が付く）。
+    start = next((float(row[1]) for row in reversed(rows) if row[0] == 'take' and row[2] == take), 0.0)
+    for row in rows:
+        for column in {'sound': (1, 5), 'music': (1, 5, 6)}.get(row[0], (1,)):
+            row[column] = str(float(row[column]) - start)
     songs = {}
     for root, _, files in os.walk(os.path.join(clone, 'Assets')):
         for name in files:

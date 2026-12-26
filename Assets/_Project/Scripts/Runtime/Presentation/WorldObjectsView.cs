@@ -983,7 +983,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     // デジタルスケールのグラム数（FATAL の重さを超えたら赤く光る）。
                     Vector3 s = _camera.WorldToScreenPoint(shown.Anchor + new Vector3(0f, 1.1f, 0f));
-                    if (s.z > 0f)
+                    if (s.z > 0f && HudFade.ShowsLabelAt(new Vector2(s.x, Screen.height - s.y)))
                     {
                         Color gramsColor = shown.Heavy ? Color.Lerp(new Color(1f, 0.25f, 0.2f), Color.white, 0.3f + 0.3f * Mathf.Sin(Time.time * 20f))
                             : new Color(0.55f, 1f, 0.6f);
@@ -996,11 +996,11 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 Vector3 p = _camera.WorldToScreenPoint(shown.Anchor + new Vector3(0f, 1.3f, 0f));
-                if (p.z <= 0f)
+                var rect = new Rect(p.x - 60f, Screen.height - p.y - 14f, 120f, 28f);
+                if (p.z <= 0f || !HudFade.ShowsLabelAt(rect.center))
                 {
                     continue;
                 }
-                var rect = new Rect(p.x - 60f, Screen.height - p.y - 14f, 120f, 28f);
                 Color color = shown.Glow == SafeGlow.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time * 0.8f + 0.3f, 1f), 0.5f, 1f)
                     : shown.Glow == SafeGlow.Gold ? Gold : Color.white;
                 GuidePlate.DrawText(rect, shown.Label, _label, color);

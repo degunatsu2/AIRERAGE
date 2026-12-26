@@ -1165,7 +1165,7 @@ namespace Airerage.Runtime.Presentation
                 }
                 float half = _feed.GetConfig(i).Movement.HalfHeight;
                 Vector3 screen = _camera.WorldToScreenPoint(new Vector3(state.Position.X, state.Position.Y - half - 0.25f, 0f));
-                if (screen.z <= 0f)
+                if (screen.z <= 0f || !HudFade.ShowsLabelAt(new Vector2(screen.x, Screen.height - screen.y)))
                 {
                     continue;
                 }
@@ -1206,11 +1206,11 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 Vector3 screen = _camera.WorldToScreenPoint(shown.Root.transform.position + new Vector3(0f, DropSize * 1.1f, 0f));
-                if (screen.z <= 0f)
+                var rect = new Rect(screen.x - 30f, Screen.height - screen.y - 12f, 60f, 24f);
+                if (screen.z <= 0f || !HudFade.ShowsLabelAt(rect.center))
                 {
                     continue;
                 }
-                var rect = new Rect(screen.x - 30f, Screen.height - screen.y - 12f, 60f, 24f);
                 int seconds = Mathf.Max(1, Mathf.CeilToInt(shown.Remaining / (float)SimTime.TicksPerSecond));
                 _expiryStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
                 GameFonts.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), seconds.ToString(), _expiryStyle);

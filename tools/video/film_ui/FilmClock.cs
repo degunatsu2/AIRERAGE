@@ -36,8 +36,12 @@ namespace Airerage.Runtime
             Directory.CreateDirectory(Path.Combine(folder, "sounds"));
         }
 
-        /// <summary>今を 0 秒として、音の記録を始める。</summary>
-        public static void Zero() => _zero = _now;
+        /// <summary>場面 take を今から撮る。音の時刻は撮り始めからの通しで残し、混ぜるとき（film_ui.py の mix）に場面の始まりから数え直す。</summary>
+        public static void Take(string take)
+        {
+            _zero = _now;
+            Add("take", _now, take);
+        }
 
         public static double Elapsed => _now - _zero;
 
@@ -68,7 +72,7 @@ namespace Airerage.Runtime
             {
                 Export(Path.Combine(_folder, "sounds", id + ".f32"), clip);
             }
-            Add("sound", at, id, volume, pitch, _now - _zero);
+            Add("sound", at, id, volume, pitch, _now);
         }
 
         /// <summary>まだ鳴っていない予約を取り消した。</summary>
@@ -84,7 +88,7 @@ namespace Airerage.Runtime
         {
             if (On)
             {
-                Add("music", _now, host, source, clip, at - _zero, end - _zero, from, speed);
+                Add("music", _now, host, source, clip, at, end, from, speed);
             }
         }
 
@@ -106,7 +110,7 @@ namespace Airerage.Runtime
 
         private static void Add(string kind, double now, params object[] values)
         {
-            var parts = new List<string> { kind, (now - _zero).ToString("F5", CultureInfo.InvariantCulture) };
+            var parts = new List<string> { kind, now.ToString("F5", CultureInfo.InvariantCulture) };
             foreach (object value in values)
             {
                 parts.Add(System.Convert.ToString(value, CultureInfo.InvariantCulture));
