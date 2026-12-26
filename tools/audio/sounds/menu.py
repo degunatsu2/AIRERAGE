@@ -6,17 +6,9 @@
 import numpy as np
 
 from airerage_audio import foley as f
+from . import menu_se
 from . import palette as p
 from .palette import Mix, curve, cut, decay, pan, room
-
-
-def cursor(name: str, high: float) -> np.ndarray:
-    """カーソル: ダイヤルの爪が溝に落ちる短いカチッ（前からの音の性格はそのまま）に、ごく小さな結晶の音。3 種類を順に鳴らす。"""
-    m = Mix(0.09)
-    m.add(decay(cut(p.take(p.KENNEY + "tick_001.wav", 1 + high), 1800, 13000), 0.028), 0.0015, 0)
-    m.add(p.modes([(3400 * 2 ** (high / 12), 1.0, 0.030), (5150 * 2 ** (high / 12), 0.5, 0.022), (900, 0.5, 0.020)], 0.05), 0.0015, -6)
-    m.add(p.glass(p.note(name), 0.075, 0.5), 0.002, -9)
-    return m.out()
 
 
 def confirm() -> np.ndarray:
@@ -134,9 +126,8 @@ def refused() -> np.ndarray:
 
 
 SOUNDS = {
-    "UiCursor": (lambda: cursor("G6", 0.0), -26.0, True, 0.0),
-    "UiCursor2": (lambda: cursor("A6", 0.7), -26.0, True, 0.0),
-    "UiCursor3": (lambda: cursor("E6", -0.7), -26.0, True, 0.0),
+    # カーソルだけは、2026-12-26 のユーザーの希望で前の音（menu_se.py）のまま。大きさも変えない（None）。
+    "UiCursor": (menu_se.ui_cursor, None, False, 0.0),
     "UiConfirm": (confirm, -12.0, True, 0.0),
     "UiWhoosh": (whoosh, -17.0, False, 0.11),
     "UiWhooshBack": (whoosh_back, -17.0, False, 0.10),

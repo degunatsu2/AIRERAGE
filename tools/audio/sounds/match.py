@@ -142,35 +142,6 @@ def bounce() -> np.ndarray:
 
 # ---- 移動とワイヤー --------------------------------------------------------------------------------------------------------
 
-def jump(kind: int) -> np.ndarray:
-    """ジャンプ: 息を吐くような柔らかい音（2026-10-28 の要望のまま、小さく低く）。"""
-    k = (1.0, 1.1)[kind]
-    m = Mix(0.22)
-    m.add(f.air(0.16, curve((0, 420 * k), (0.5, 900 * k), (1, 600 * k)), curve((0, 0.1), (0.22, 1), (1, 0)), 1.3, 121 + kind), 0.0, 0, by_peak=False)
-    m.add(p.thump(150 * k, 235 * k, 0.07, 0.03, 0.0), 0.006, -4)
-    return cut(m.out(), 90, 2600)
-
-
-def wire_fire(kind: int) -> np.ndarray:
-    """ワイヤーを撃つ: すぐに丸くなる「シュッ」と、弦を離した低い 1 音（2026-10-28 の要望のまま、小さく低く）。"""
-    k = (1.0, 1.08, 0.94)[kind]
-    m = Mix(0.24)
-    m.add(p.gust(0.13, curve((0, 2600 * k), (1, 800 * k)), curve((0, 0.7), (0.12, 1), (1, 0)), 0, 0, 131 + kind, 1.2, -7), 0.0, 0, by_peak=False)
-    m.add(p.pluck(p.note("C4") * k, 0.14, 0.25, 4.0, 0.05), 0.002, -7)
-    return cut(m.out(), 120, 3600)
-
-
-def wire_attach(kind: int) -> np.ndarray:
-    """つながる: 金具が噛む「カチン」と、線がピンと張る音（張った瞬間に少し上がる）。"""
-    k = (1.0, 1.06)[kind]
-    m = Mix(0.5)
-    m.add(p.clamp(0.25, 0.012), 0.003, -2)
-    m.add(p.pluck(p.note("G4") * k, 0.30, 0.7, 5.0, 0.045), 0.012, -5)
-    m.add(p.pluck(p.note("G5") * k, 0.2, 0.8, 5.0, 0.045), 0.012, -12)
-    m.add(p.thump(210, 110, 0.06, 0.02), 0.014, -9)
-    return room(m.out(), 0.3, -21)
-
-
 def wire_cancel() -> np.ndarray:
     """ワイヤーキャンセル: 線が一瞬で巻き戻る「ジャッ」と、はじけるきらめき。"""
     m = Mix(0.6)
@@ -376,14 +347,39 @@ def bank() -> np.ndarray:
     return room(m.out(), 0.9, -15)
 
 
+def _horn(name: str, seconds: float, gain: float = 9.0, low: float = 300, high: float = 6500, detune: float = 7.0) -> np.ndarray:
+    """よく通る管の音（のこぎり波を歪ませる。耳がいちばん敏感な 1〜4 kHz に倍音の山を置く）。2 本を少しずらして左右へ。"""
+    t = f.times(seconds)
+    sides = []
+    for cents in (-detune, detune):
+        hz = p.note(name) * 2 ** (cents / 1200)
+        sides.append(sum(np.sin(2 * np.pi * hz * k * t + 0.4 * k) / k ** 0.75 for k in range(1, 19) if hz * k < 15000))
+    tone = np.stack(sides, axis=1)
+    tone = f.bell(cut(f.drive(p.normal(tone), gain), low, high), 2400, 5.0, 0.8)
+    return p.normal(f.envelope(tone, [(0, -36), (0.007, 0), (min(0.07, seconds * 0.5), -4), (seconds * 0.8, -6), (seconds, -50)]))
+
+
 def bank_notice() -> np.ndarray:
-    """拠点が移る予告: 呼び鈴の「ピンポーン」（E5 → C5）。"""
-    m = Mix(2.0)
-    for at, n in ((0.0, "E5"), (0.42, "C5")):
-        m.add(p.chime(n, 1.0), at + 0.004, -1)
-        m.add(p.crystal(n, 0.9), at + 0.003, -5, by_peak=False)
-        m.add(p.crystal(n[0] + str(int(n[1]) + 1), 0.5, 0.6), at + 0.003, -13, by_peak=False)
-    return room(m.out(), 1.0, -15)
+    """拠点が移る予告: 低い当たりと鐘で始まり、上がる 3 音の呼び出しを 2 回（2 回目は高く、最後の音を長く伸ばす）。
+    管と鐘と結晶を重ね、試合の音と曲の上に抜ける（2026-12-26 の要望: もっと目立つ音に）。"""
+    m = Mix(2.6)
+    m.add(p.body(0.9), 0.004, -1)
+    m.add(p.clamp(0.9, 0.012), 0.004, -4)
+    m.add(decay(cut(take(VCSL + "Clash Cymbals 1/cymbal_crash1_ff3.wav", 2), 2500), 0.8), 0.006, -13)
+    calls = ((0.02, (("C5", 0.1), ("E5", 0.1), ("G5", 0.24)), -5.5), (0.60, (("E5", 0.1), ("G5", 0.1), ("C6", 0.85)), -3.5))
+    for turn, (start, notes, loud) in enumerate(calls):
+        if turn:
+            m.add(p.body(0.7), start, -3)
+            m.add(p.slap(0.5), start, -9)
+        for i, (n, seconds) in enumerate(notes):
+            at = start + i * 0.115
+            up = n[0] + str(int(n[1]) + 1)
+            m.add(_horn(n, seconds), at, loud, by_peak=False)
+            m.add(p.chime(n, 1.2), at, loud - 2, -0.25 + i * 0.25)
+            m.add(p.glock(up, 0.8), at, loud - 5, 0.25 - i * 0.25)
+            m.add(p.crystal(up, 0.5), at, loud - 8, by_peak=False)
+    m.add(p.shine(0.9), 0.84, -18, by_peak=False)
+    return room(m.out(), 1.1, -14)
 
 
 def jackpot_alarm() -> np.ndarray:
@@ -448,21 +444,34 @@ def hot_area() -> np.ndarray:
 
 
 def wanted() -> np.ndarray:
-    """WANTED: 落ちてくる判の風（0.1 秒）→ 手配書に押す「ダンッ」→ 低くうねるサイレン。"""
-    m = Mix(1.8)
+    """WANTED: 落ちてくる判の風（0.1 秒）→ 手配書に押す「ダンッ」と張りつめた和音 → よく通る高いサイレンが 3 回うねる。
+    サイレンは、遠くまで届く本物と同じ 0.6〜1.5 kHz を上下し、強い倍音で曲の上に抜ける（2026-12-26 の要望: もっと目立つ音に）。"""
+    m = Mix(2.8)
     hit = 0.1
-    m.add(p.gust(0.11, curve((0, 900), (1, 5200)), curve((0, 0.15), (0.95, 1), (1, 0)), 0.0, 0.0, 661), 0.0, -9, by_peak=False)
-    m.add(p.slap(0.1), hit, -1)
-    m.add(p.body(0.6), hit, 0)
-    m.add(p.clamp(0.7), hit, -8)
-    t = f.times(1.3)
-    hz = 196 * 2 ** (0.42 * (0.5 - 0.5 * np.cos(2 * np.pi * t / 0.62)))
+    m.add(p.gust(0.11, curve((0, 900), (1, 6200)), curve((0, 0.15), (0.95, 1), (1, 0)), 0.0, 0.0, 661), 0.0, -6, by_peak=False)
+    m.add(p.slap(0.2), hit, 0)
+    m.add(p.body(0.9), hit, 0)
+    m.add(p.clamp(1.0), hit, -5)
+    m.add(decay(cut(take(VCSL + "Brake Drum/BrakeDrum2_Hammer3_v3_rr1_Mid.wav", -3), 300, 9000), 0.35), hit, -5)
+    for n, place in (("C5", -0.3), ("G5", 0.3), ("D#5", 0.0)):
+        m.add(_horn(n, 0.34), hit + 0.004, -8, place, by_peak=False)
+    seconds = 2.05
+    t = f.times(seconds)
+    turn = 0.62
+    # 速く上がって、ゆっくり下がる（警察の車のサイレンと同じ形）。
+    x = (t % turn) / turn
+    shape = np.where(x < 0.42, np.sin(np.pi * 0.5 * x / 0.42), np.cos(np.pi * 0.5 * (x - 0.42) / 0.58))
+    hz = 620 * 2 ** (1.2 * shape)
     phase = 2 * np.pi * np.cumsum(hz) / f.SR
-    tone = sum(a * np.sin(k * phase) for k, a in ((1, 1), (2, 0.65), (3, 0.5), (4, 0.33), (5, 0.25), (6, 0.18)))
-    siren = f.envelope(cut(f.drive(f.both(tone), 5), 140, 2300), [(0, -40), (0.08, -4), (0.3, 0), (1.0, -5), (1.3, -45)])
-    m.add(siren, hit + 0.06, -8, by_peak=False)
-    m.add(f.glide(siren, 7, 7, 1.0)[: int(1.2 * f.SR)], hit + 0.06, -20, by_peak=False)
-    return room(m.out(), 0.9, -16)
+    voices = [sum(a * np.sin(k * phase * r) for k, a in ((1, 1), (2, 0.8), (3, 0.62), (4, 0.42), (5, 0.33), (6, 0.24), (7, 0.18))) for r in (0.997, 1.003)]
+    siren = p.normal(f.bell(cut(f.drive(p.normal(np.stack(voices, axis=1)), 8), 400, 7000), 2600, 4.0, 0.8))
+    siren = f.envelope(siren, [(0, -40), (0.05, -2), (0.2, 0), (1.45, -1), (seconds, -45)])
+    m.add(siren, hit + 0.05, -5, by_peak=False)
+    # 2 つ目のサイレン（少し遅れて、低く。街に響く感じ）。
+    m.add(f.glide(siren, -5, -5, 1.0)[: int(1.8 * f.SR)], hit + 0.16, -14, 0.5, by_peak=False)
+    for i in range(3):
+        m.add(p.thump(140, 55, 0.2, 0.04), hit + 0.05 + i * turn, -5)
+    return room(m.out(), 1.0, -15)
 
 
 def overtime() -> np.ndarray:
@@ -776,13 +785,6 @@ SOUNDS = {
     "Guard2": (lambda: guard(1), -8.5, False, 0.0),
     "Parry": (parry, -6.0, True, 0.0),
     "Bounce": (bounce, -8.0, False, 0.0),
-    "Jump1": (lambda: jump(0), -13.0, False, 0.0),
-    "Jump2": (lambda: jump(1), -13.0, False, 0.0),
-    "WireFire1": (lambda: wire_fire(0), -12.5, False, 0.0),
-    "WireFire2": (lambda: wire_fire(1), -12.5, False, 0.0),
-    "WireFire3": (lambda: wire_fire(2), -12.5, False, 0.0),
-    "WireAttach1": (lambda: wire_attach(0), -10.5, True, 0.0),
-    "WireAttach2": (lambda: wire_attach(1), -10.5, True, 0.0),
     "WireCancel": (wire_cancel, -8.5, True, 0.08),
     "JumpPad": (jump_pad, -9.0, True, 0.0),
     "Boost": (boost, -9.0, True, 0.065),
@@ -799,12 +801,12 @@ SOUNDS = {
     "MissionClear": (mission_clear, -9.5, True, 0.2),
     "MissionFail": (mission_fail, -9.0, True, 0.1),
     "Bank": (bank, -6.5, True, 0.0),
-    "BankNotice": (bank_notice, -9.0, True, 0.0),
+    "BankNotice": (bank_notice, -5.0, True, 0.0),
     "JackpotAlarm": (jackpot_alarm, -8.0, True, 0.0),
     "JackpotGet": (jackpot_get, -6.0, True, 0.41),
     "HotFruit": (fruit, -9.0, True, 0.05),
     "HotAreaNotice": (hot_area, -9.0, True, 0.0),
-    "WantedSiren": (wanted, -8.5, True, 0.1),
+    "WantedSiren": (wanted, -5.0, True, 0.1),
     "Overtime": (overtime, -5.5, True, 0.23),
     "Finish": (finish, -5.5, True, 0.0),
     "LeadChange": (lead_change, -9.0, True, 0.16),

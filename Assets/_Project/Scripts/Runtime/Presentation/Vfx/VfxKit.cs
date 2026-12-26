@@ -20,6 +20,8 @@ namespace Airerage.Runtime.Presentation.Vfx
         public Material Wire;
         public Material Film;
         public Material Glow;
+        [Tooltip("キャラクターのすぐ後ろに描く図形（ActBackdrop）")]
+        public Material Behind;
 
         [Header("風のメッシュ")]
         [Tooltip("太い三日月（半径 1。u = 弧に沿って 0 → 1、v = 内 → 外）")]

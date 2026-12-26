@@ -96,6 +96,8 @@ namespace Airerage.PlayMode.Tests
                 yield return null;
                 Assert.That(stage.Battle.Hits, Is.EqualTo(1), "命中の絵が出ない（または 2 回出た）");
                 Assert.That(stage.Audio.History.Contains(SoundId.Launch), Is.False, "止まっている間に吹き飛び始めの音が鳴った");
+                // 命中の絵は、キャラクターのすぐ後ろの層に描く（手前に描くと、どちらのキャラクターも見えなくなる）。
+                Assert.That(stage.Root.GetComponentInChildren<ActBackdrop>().VertexCount, Is.GreaterThan(0), "命中の絵がキャラクターの後ろの層にない");
 
                 // 止まっている間は、解放の長さ（HitAct.Release）を過ぎても残る（溜め）。
                 yield return Seconds(HitAct.Release + 0.15f);
@@ -119,6 +121,30 @@ namespace Airerage.PlayMode.Tests
             finally
             {
                 Object.Destroy(stage.Root);
+            }
+        }
+
+        // 後ろの層より手前に描くのは、キャラクターの不透明の部品だけ（透明の光は、いつも後から描かれる）。
+        [Test]
+        public void Backdrop_PutsOnlyOpaquePartsInFront()
+        {
+            var root = new GameObject("Parts");
+            try
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+                Renderer opaque = GameObject.CreatePrimitive(PrimitiveType.Cube).GetComponent<Renderer>();
+                Renderer glow = GameObject.CreatePrimitive(PrimitiveType.Cube).GetComponent<Renderer>();
+                opaque.transform.SetParent(root.transform, false);
+                glow.transform.SetParent(root.transform, false);
+                opaque.sharedMaterial = new Material(shader) { renderQueue = 2000 };
+                glow.sharedMaterial = new Material(shader) { renderQueue = 3000 };
+                ActBackdrop.PutInFront(root.GetComponentsInChildren<Renderer>());
+                Assert.That(opaque.sortingOrder, Is.EqualTo(ActBackdrop.CharacterOrder), "キャラクターが命中の絵の後ろになる");
+                Assert.That(glow.sortingOrder, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
             }
         }
 

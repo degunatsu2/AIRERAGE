@@ -37,6 +37,7 @@ namespace Airerage.Editor
             kit.Wire = Keep(kit, "Wire", "Airerage/ResonanceWire");
             kit.Film = Keep(kit, "Film", "Airerage/ResonanceFilm");
             kit.Glow = Keep(kit, "Glow", "Airerage/ResonanceGlow");
+            kit.Behind = Keep(kit, "Behind", "Airerage/ActBehind");
 
             kit.Crescent = Keep(kit, Crescent("Crescent", 215f, 0.52f, 0.22f));
             kit.Blade = Keep(kit, Crescent("Blade", 128f, 0.40f, 0.12f));

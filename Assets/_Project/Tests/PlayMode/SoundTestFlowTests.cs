@@ -61,6 +61,7 @@ namespace Airerage.PlayMode.Tests
             Assert.That(screen.Tracks[0].Cue, Is.EqualTo(music.MenuMusic), "最初の行がタイトルの曲でない");
             Assert.That(screen.Tracks[1].Cue, Is.EqualTo(music.SelectMusic), "2 行目が選択の曲でない");
             Assert.That(music.Auditioning, Is.False, "開いただけで曲を替えた");
+            Assert.That(screen.Rows[0].SilentDecide, Is.False, "曲の行の決定の音が消えた");
 
             // ステージの曲を鳴らす（頭から。メニューの BGM と同じ部品）。
             int stageTrack = 2;
@@ -104,6 +105,11 @@ namespace Airerage.PlayMode.Tests
             // 効果音。
             screen.SwitchTab(SoundTestScreen.SoundsTab);
             Assert.That(screen.RowCount, Is.EqualTo(SoundTestCatalog.Sounds.Length), "効果音が全部並ばない");
+            // 効果音の行は、決定の音を重ねない（鳴らす音が聞き取りにくい）。
+            foreach (MenuOption row in screen.Rows)
+            {
+                Assert.That(row.SilentDecide, Is.True, "効果音と一緒に決定の音が鳴る");
+            }
             int hit = System.Array.FindIndex(SoundTestCatalog.Sounds, entry => entry.Id == SoundId.Hit);
             screen.ActivateRow(hit);
             Assert.That(screen.LastSound, Is.EqualTo(SoundId.Hit), "効果音が鳴らない");

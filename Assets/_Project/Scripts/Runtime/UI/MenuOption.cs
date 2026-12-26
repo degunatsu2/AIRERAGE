@@ -467,6 +467,9 @@ namespace Airerage.Runtime.UI
             Refresh();
         }
 
+        /// <summary>決定しても、決定の音を鳴らさない（サウンドテストの効果音。聞きたい音に重なるため）。</summary>
+        public bool SilentDecide { get; set; }
+
         private UiSounds Sounds => _sounds != null ? _sounds : _sounds = UiSounds.Find();
 
         /// <summary>音を鳴らさずに、この項目を選ぶ（画面を開いたときの最初の項目）。</summary>
@@ -585,7 +588,10 @@ namespace Airerage.Runtime.UI
                     PlayRefused();
                     return;
                 }
-                Sounds.Play(SoundId.UiConfirm);
+                if (!SilentDecide)
+                {
+                    Sounds.Play(SoundId.UiConfirm);
+                }
                 Punch();
             });
             Refresh();

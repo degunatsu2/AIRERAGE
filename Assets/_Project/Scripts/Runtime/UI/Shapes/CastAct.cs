@@ -5,10 +5,11 @@ namespace Airerage.Runtime.UI.Shapes
 {
     /// <summary>
     /// キャラクター選択の後ろの絵（docs/15 6.80。白い背景の右、3D モデルと技の札の後ろ）。今の時刻だけから描く。
-    /// - 選んでいる間: キャラクターの色の斜めの帯（モデルの後ろ）と、キャラクターの名前の大きな縁だけの文字が、3 段でゆっくり流れる。
-    /// - 選ぶキャラクターが変わったとき: 斜めの縁が左から右へ走り、通った所から新しい名前になる。帯は下から新しい色が押し上げる。
-    /// - 決めたとき: 帯が細く縮んでから、画面いっぱいに開く。名前の単語が、幅いっぱいの大きさで 1 つずつ叩きつけられる（最後の単語は <see cref="SecondHit"/>。
-    ///   音 CharacterDecide の判の音と「READY!」の判）。その後、帯に戻って、文字は塗った文字になる。
+    /// - 選んでいる間: キャラクターの名前の大きな縁だけの文字が、3 段でゆっくり流れる。
+    /// - 選ぶキャラクターが変わったとき: 斜めの縁が左から右へ走り、通った所から新しい名前になる。
+    /// - 決めたとき: 色の幕がモデルの後ろから画面いっぱいに開く。名前の単語が、幅いっぱいの大きさで 1 つずつ叩きつけられる（最後の単語は、
+    ///   音 CharacterDecide の判の音と「READY!」の判に合う）。その後、幕は右へ抜けて、文字は塗った文字になる。
+    /// モデルの後ろの斜めの帯は、2026-12-26 のユーザーの要望でなくした。
     /// </summary>
     public sealed class CastAct
     {
@@ -25,9 +26,8 @@ namespace Airerage.Runtime.UI.Shapes
         private const float Squeeze = 0.05f;
         private const float Leave = 0.72f;
 
-        /// <summary>帯の真ん中（モデルの真ん中）と幅。</summary>
-        public const float BandX = 88f;
-        private const float BandWidth = 330f;
+        /// <summary>モデルの真ん中（決めたときの幕が開く所）。</summary>
+        private const float BandX = 88f;
 
         // 決めたときの単語を収める範囲（白い背景の右から、画面の右の端まで）。
         private const float WordsLeft = -290f;
@@ -79,25 +79,13 @@ namespace Airerage.Runtime.UI.Shapes
                 Wall(b, half, look.Name, look.Color, look.Time, 0f, speed, look.Decide >= 0f);
             }
 
-            // 帯: 新しい色が、前の色を下から押し上げる。
-            float push = UiEase.Expo(UiEase.Span(look.Since, 0.02f, 0.24f));
-            float line = Mathf.Lerp(-580f, 580f, push);
-            float w = BandWidth;
+            // 決めた瞬間に、色の幕がモデルの後ろから画面いっぱいに開き、終わりに右へ抜ける。
             if (deciding)
             {
                 float open = UiEase.Expo(UiEase.Span(look.Decide, Squeeze, 0.13f));
-                float close = UiEase.InOutCubic(UiEase.Span(look.Decide, Leave, DecideSeconds - Leave));
-                w = Mathf.Lerp(Mathf.Lerp(BandWidth, BandWidth * 0.45f, UiEase.OutCubic(UiEase.Span(look.Decide, 0f, Squeeze))), width + 1200f, open);
-                w = Mathf.Lerp(w, BandWidth, close);
-            }
-            if (push < 1f)
-            {
-                Band(b, line, 580f, w, look.ColorBefore, look.Time);
-            }
-            Band(b, -580f, line, w, look.Color, look.Time);
-            if (push > 0f && push < 1f)
-            {
-                b.Rect(BandX + line * slant, line, w + 60f, 14f, Color.white);
+                float leave = UiEase.InOutCubic(UiEase.Span(look.Decide, Leave, DecideSeconds - Leave));
+                float reach = half + 420f;
+                Sheet(b, Mathf.Lerp(Mathf.Lerp(BandX, -reach, open), reach, leave), Mathf.Lerp(BandX, reach, open), look.Color, look.Time);
             }
             if (deciding)
             {
@@ -147,46 +135,24 @@ namespace Airerage.Runtime.UI.Shapes
             }
         }
 
-        // 色の帯（bottom から top まで）。左に網点のぼかし、右に白い細い線。
-        private static void Band(ShapeBrush b, float bottom, float top, float w, Color color, float time)
+        // 斜めの色の幕（左の縁 x0 から右の縁 x1 まで）。中に、流れる細い縞。
+        private static void Sheet(ShapeBrush b, float x0, float x1, Color color, float time)
         {
-            if (top - bottom < 1f)
+            float w = x1 - x0;
+            if (w < 1f)
             {
                 return;
             }
             float slant = ScreenCuts.Slant;
-            float mid = (top + bottom) * 0.5f;
-            float x = BandX + mid * slant;
-            float h = top - bottom;
-            b.Slant(x, mid, w, h, slant, ActParts.Fade(color, 0.94f));
-            // 中の細い縞（流れる）。
-            b.Save();
-            b.ClipRect(0f, mid, 4000f, h);
+            b.Slant((x0 + x1) * 0.5f, 0f, w, 1180f, slant, color);
             Color shade = Color.Lerp(color, ActParts.Ink, 0.12f);
-            float left = BandX - w * 0.5f;
-            int count = Mathf.CeilToInt(w / 60f);
-            for (int i = 0; i < count; i++)
+            float first = Mathf.Ceil(x0 / 60f) * 60f + Mathf.Repeat(time * 14f, 60f);
+            for (float x = first; x < x1; x += 60f)
             {
-                float s = i * 60f + Mathf.Repeat(time * 14f, 60f);
-                float cut = Mathf.Min(s + 16f, w) - s;
-                if (cut > 0f)
-                {
-                    b.Slant(left + s + cut * 0.5f, 0f, cut, 1180f, slant, shade);
-                }
+                float cut = Mathf.Min(x + 16f, x1) - x;
+                b.Slant(x + cut * 0.5f, 0f, cut, 1180f, slant, shade);
             }
-            // 左の縁の外に、だんだん小さくなる点の列。
-            for (int column = 0; column < 4; column++)
-            {
-                float dot = 11f - column * 2.6f;
-                for (int i = 0; i < 26; i++)
-                {
-                    float y = -560f + i * 44f + (column % 2) * 22f;
-                    b.Diamond(new Vector2(left - 20f - column * 24f + y * slant, y), dot, ActParts.Fade(color, 0.94f));
-                }
-            }
-            b.Slant(BandX + w * 0.5f + 16f, 0f, 9f, 1180f, slant, Color.white);
-            b.Slant(BandX + w * 0.5f + 32f, 0f, 3f, 1180f, slant, ActParts.Fade(color, 0.94f));
-            b.Restore();
+            b.Slant(x0 - 14f, 0f, 9f, 1180f, slant, Color.white);
         }
 
         private void Decide(ShapeBrush b, float width, in Look look)

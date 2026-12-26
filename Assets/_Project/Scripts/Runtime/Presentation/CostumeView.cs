@@ -54,6 +54,8 @@ namespace Airerage.Runtime.Presentation
 
         private void Awake()
         {
+            // 命中の演出（ActBackdrop）を体の後ろに描くため、体と衣装の部品を後から描く。
+            ActBackdrop.PutInFront(GetComponentsInChildren<Renderer>(true));
             Show(Current, force: true);
         }
 

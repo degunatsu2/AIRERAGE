@@ -348,6 +348,7 @@ namespace Airerage.Runtime.UI
                 if (shown)
                 {
                     FillRow(_rows[i], i);
+                    _rows[i].SilentDecide = _tab == SoundsTab;
                     _rows[i].SetHome(new Vector2(RowLeft, -i * RowStep));
                 }
             }

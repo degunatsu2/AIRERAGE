@@ -69,6 +69,10 @@ def main() -> None:
     for name, (build, level, tuned, hit) in sounds.items():
         if args.names and not any(name.startswith(n) for n in args.names):
             continue
+        if level is None:
+            mix.write(os.path.join(out, name + ".wav"), build())
+            print(f"{name:20s} 前の音のまま", flush=True)
+            continue
         a = foley.finish(build(), level)
         sf.write(os.path.join(out, name + ".wav"), a, foley.SR, subtype="PCM_16")
         print(f"{name:20s} {len(a) / foley.SR:5.2f} 秒  大きさ {foley.loudness(a):6.1f}  山 {foley.peak_index(a) / foley.SR * 1000:4.0f} ms（当たる瞬間 {hit * 1000:4.0f} ms）", flush=True)

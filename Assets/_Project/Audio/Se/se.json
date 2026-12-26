@@ -3,11 +3,9 @@
   {
    "id": "UiMove",
    "clips": [
-    "UiCursor",
-    "UiCursor2",
-    "UiCursor3"
+    "UiCursor"
    ],
-   "tuned": true
+   "tuned": false
   },
   {
    "id": "UiConfirm",
@@ -147,31 +145,6 @@
     "Bounce"
    ],
    "tuned": false
-  },
-  {
-   "id": "Jump",
-   "clips": [
-    "Jump1",
-    "Jump2"
-   ],
-   "tuned": false
-  },
-  {
-   "id": "WireFire",
-   "clips": [
-    "WireFire1",
-    "WireFire2",
-    "WireFire3"
-   ],
-   "tuned": false
-  },
-  {
-   "id": "WireAttach",
-   "clips": [
-    "WireAttach1",
-    "WireAttach2"
-   ],
-   "tuned": true
   },
   {
    "id": "WireCancel",

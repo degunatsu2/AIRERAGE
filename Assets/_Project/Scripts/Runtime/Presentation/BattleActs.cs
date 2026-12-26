@@ -19,7 +19,7 @@ namespace Airerage.Runtime.Presentation
     ///   （画面の内側）。
     /// - FATAL: 当たった瞬間の数コマだけ、画面を 2 色の平らな絵にする（ScreenShockwaves.Impact。空気の塊と色収差は、その後に広がる）。
     /// - 復帰（RespawnAct）: 出現位置に光の柱が降りて開く。音も鳴らす。
-    /// - 命中とジャストガード（HitAct）: 当たった所に、飛ばす向きへ伸びた星を出す。ヒットストップの間は溜め、動き出した瞬間に解放する
+    /// - 命中とジャストガード（HitAct）: 当たった所の、キャラクターのすぐ後ろ（ActBackdrop）に星を出す。ヒットストップの間は溜め、動き出した瞬間に解放する
     ///   （止まる長さは状態から読むので、試合の後のスローの再生でもずれない）。キャラクターの表示が持つ簡単な火花は出さない。
     /// - コインを拾った（CoinAct）: コインのあった場所できらめく。
     /// 画面全体の絵は、この PC で操作している人が 1 人だけで、その人が当てた・受けたときだけ出す（ほかの人どうしの出来事で、操作している人の画面を
@@ -51,7 +51,9 @@ namespace Airerage.Runtime.Presentation
         private readonly ISimulationFeed _feed;
         private readonly ILocalAimSource _local;
         private readonly ActLayer _layer;
+        private readonly ActBackdrop _behind;
         private readonly Action<ShapeBrush, float> _paint;
+        private readonly Action<ShapeBrush, float> _paintBehind;
         private readonly KnockoutAct _act = new KnockoutAct();
         private readonly RespawnAct _respawn = new RespawnAct();
         private readonly List<Item> _items = new List<Item>();
@@ -128,7 +130,9 @@ namespace Airerage.Runtime.Presentation
             _local = local;
             _audio = audio;
             _layer = ActLayer.Create(owner, "BattleActs", ActOrder.Battle);
+            _behind = ActBackdrop.Create(owner, "BattleActsBehind");
             _paint = Paint;
+            _paintBehind = PaintHits;
         }
 
         /// <summary>これまでに出した撃破の数と、そのうち画面全体の絵を出した数（テスト用）。</summary>
@@ -197,7 +201,14 @@ namespace Airerage.Runtime.Presentation
                         HeadLabels.TakeSign(this, new Rect(corner, word.size * unit), item.Seed);
                     }
                 }
-                _layer.Draw(_paint);
+                if (_items.Count + _returns.Count + _picks.Count > 0)
+                {
+                    _layer.Draw(_paint);
+                }
+                if (_hits.Count > 0)
+                {
+                    _behind.Draw(camera, _paintBehind);
+                }
             }
         }
 
@@ -220,6 +231,15 @@ namespace Airerage.Runtime.Presentation
                     _respawn.Paint(b, at, metre, now - item.Born, item.Seed, item.Color);
                 }
             }
+            foreach (Item item in _items)
+            {
+                _act.Paint(b, width, item.At, item.Inward, now - item.Born, item.Seed, item.Color, item.Full);
+            }
+        }
+
+        private void PaintHits(ShapeBrush b, float width)
+        {
+            float now = Time.unscaledTime;
             foreach (HitItem hit in _hits)
             {
                 if (!TryPlace(hit.World, out Vector2 at, out float metre))
@@ -234,10 +254,6 @@ namespace Airerage.Runtime.Presentation
                 }
                 float hold = hit.ReleasedAt >= 0f ? hit.ReleasedAt - hit.Born : Mathf.Max(hit.Stop, age + 0.001f);
                 HitAct.Paint(b, at, metre, age, hold, hit.Way, hit.Power, hit.Seed, hit.Color);
-            }
-            foreach (Item item in _items)
-            {
-                _act.Paint(b, width, item.At, item.Inward, now - item.Born, item.Seed, item.Color, item.Full);
             }
         }
 
