@@ -118,7 +118,7 @@ namespace Airerage.Runtime.Presentation
             Color previous = GUI.color;
             for (int i = 0; i < _feed.CharacterCount; i++)
             {
-                if (!TryGetTag(i, out Rect rect, out string label, out Color color))
+                if (!TryGetTag(i, out Rect rect, out string label, out Color color) || !HudFade.ShowsLabelAt(rect.center))
                 {
                     continue;
                 }

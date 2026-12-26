@@ -4,6 +4,7 @@ using Airerage.Core.Simulation;
 using Airerage.Runtime.UI;
 using Airerage.Runtime.Profile;
 using Airerage.Runtime.Audio;
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -191,6 +192,9 @@ namespace Airerage.Runtime.Presentation
         private const float PosterWidth = 1.45f;
         private const float PosterHeight = 1.2f;
         private const int DissolveParticles = 22;
+
+        /// <summary>WANTED の判が当たる時刻（押す動き Look.WantedStamp の割合。0.6 秒のうちの 0.1 秒。音 WantedSiren の「ダンッ」と同じ）。</summary>
+        public const float StampLand = 1f / 6f;
 
         // 描くときに使う配置（毎フレーム作らない）。
         private static readonly Layout BagLayout = LayoutOf(true);
@@ -625,7 +629,7 @@ namespace Airerage.Runtime.Presentation
         {
             Matrix4x4 previous = GUI.matrix;
             var rect = new Rect(drawRect.x + BackPlateOffset.x * sx, drawRect.y + BackPlateOffset.y * sy, drawRect.width, drawRect.height);
-            GUIUtility.RotateAroundPivot(BackPlateAngle, rect.center);
+            GUI.matrix *= HudScale.Around(rect.center, 1f, BackPlateAngle);
             Color c = color;
             c.a *= 0.95f;
             DrawTexture(rect, _fill, c);
@@ -824,7 +828,7 @@ namespace Airerage.Runtime.Presentation
         private static void DrawSlantedLine(Vector2 center, float length, float thickness, float angle)
         {
             Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(angle, center);
+            GUI.matrix *= HudScale.Around(center, 1f, angle);
             GUI.DrawTexture(new Rect(center.x - thickness * 0.5f, center.y - length * 0.5f, thickness, length), Texture2D.whiteTexture);
             GUI.matrix = matrix;
         }
@@ -856,27 +860,57 @@ namespace Airerage.Runtime.Presentation
             var red = new Color(0.95f, 0.12f, 0.08f);
             DrawTexture(drawRect, _fill, new Color(red.r, red.g, red.b, (0.15f + 0.15f * MusicClock.Find().Pulse(2.5f)) * strength));
             DrawTexture(drawRect, _frame, new Color(red.r, red.g, red.b, strength));
-            // スタンプ: 押す動きの初め（WantedStamp が 0.35 まで）は大きくから縮み、消えるとき（強さが 1 より下がる）は少しふくらみながら薄くなる。
+            // スタンプ: 大きな判が、速さを増しながら落ちてきて当たる（StampLand。音 WantedSiren の「ダンッ」と同じ時刻）。当たった瞬間は白く、
+            // 少しつぶれてから戻り、赤いしぶきが飛ぶ。消えるとき（強さが 1 より下がる）は、少しふくらみながら薄くなる。
             float stamp = Mathf.Clamp01(look.WantedStamp);
-            float fall = look.Wanted ? Mathf.Clamp01(stamp / 0.35f) : 1f;
-            float scale = Mathf.Lerp(2.6f, 1f, fall * fall) * (1f + 0.15f * (1f - strength));
-            float alpha = strength * Mathf.Lerp(0.2f, 1f, fall);
+            float fall = look.Wanted ? Mathf.Clamp01(stamp / StampLand) : 1f;
+            float landed = look.Wanted ? Mathf.Clamp01((stamp - StampLand) / (1f - StampLand)) : 1f;
+            float press = fall >= 1f ? Mathf.Exp(-12f * landed) : 0f;
+            float scale = Mathf.Lerp(3.2f, 1f, fall * fall * fall) * (1f - 0.1f * press) * (1f + 0.15f * (1f - strength));
+            float alpha = strength * Mathf.Lerp(0.35f, 1f, fall);
             Vector2 center = rect.center + new Vector2(rect.width * 0.08f, 0f);
             Matrix4x4 matrix = GUI.matrix;
             Color previous = GUI.color;
-            GUIUtility.RotateAroundPivot(-11f, center);
-            GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), center);
+            GUI.matrix = matrix * HudScale.Around(center, scale, -11f);
             var box = new Rect(center.x - rect.width * 0.32f, center.y - rect.height * 0.3f, rect.width * 0.64f, rect.height * 0.6f);
-            var ink = new Color(0.92f, 0.08f, 0.06f, 0.78f * alpha);
+            Color ink = Color.Lerp(new Color(1f, 0.2f, 0.13f), Color.white, press * AccessibilitySettings.Current.Flash01);
+            ink.a = 0.88f * alpha;
             GUI.color = HudFade.Apply(ink);
+            if (fall >= 1f && landed < 0.6f)
+            {
+                DrawSplash(box, landed / 0.6f);
+            }
             DrawOutline(box, 2.5f);
             DrawOutline(new Rect(box.x + 4f, box.y + 4f, box.width - 8f, box.height - 8f), 1.2f);
             Color text = ink;
-            text.a = 0.9f * alpha;
+            text.a = alpha;
             GUI.color = HudFade.Apply(text);
             GameFonts.Label(box, "WANTED!", _stampText);
             GUI.matrix = matrix;
             GUI.color = previous;
+        }
+
+        // 判が当たったときに、枠のまわりへ飛ぶしぶき（枠の縁から外へ走って細くなる短い線）。色は GUI.color。
+        private static void DrawSplash(Rect box, float t)
+        {
+            const int Count = 16;
+            Matrix4x4 matrix = GUI.matrix;
+            float run = UiEase.OutCubic(t);
+            for (int i = 0; i < Count; i++)
+            {
+                float angle = (i + 0.35f * Hash(i * 5 + 1)) * 360f / Count;
+                float radians = angle * Mathf.Deg2Rad;
+                var dir = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
+                // 枠の縁までの長さ（四角の中心から dir の向き）。
+                float edge = Mathf.Min(box.width * 0.5f / Mathf.Max(0.01f, Mathf.Abs(dir.x)), box.height * 0.5f / Mathf.Max(0.01f, Mathf.Abs(dir.y)));
+                float reach = 10f + 22f * Hash(i * 5 + 2);
+                float length = reach * (1f - t) + 1f;
+                Vector2 at = box.center + dir * (edge + 3f + reach * run);
+                GUI.matrix = matrix * HudScale.Around(at, 1f, angle);
+                float thickness = Mathf.Lerp(3.4f, 0.8f, t);
+                GUI.DrawTexture(new Rect(at.x - length * 0.5f, at.y - thickness * 0.5f, length, thickness), Texture2D.whiteTexture);
+            }
+            GUI.matrix = matrix;
         }
 
         // 四角の縁（太さ thickness）。色は GUI.color。
@@ -904,8 +938,7 @@ namespace Airerage.Runtime.Presentation
                 float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 1.6f));
                 if (fade > 0f)
                 {
-                    GUIUtility.RotateAroundPivot(-6f, center);
-                    GUIUtility.ScaleAroundPivot(Vector2.one * (1f + 0.25f * t), center);
+                    GUI.matrix = matrix * HudScale.Around(center, 1f + 0.25f * t, -6f);
                     DrawPoster(poster, fade);
                     GUI.matrix = matrix;
                 }
@@ -927,17 +960,16 @@ namespace Airerage.Runtime.Presentation
             }
             // 押す動き: 大きく傾いて浮いた印が、落ちてきて押される。押した後に朱色の輪が広がる。
             float stamp = Mathf.Clamp01(look.WantedStamp);
-            float fall = Mathf.Clamp01(stamp / 0.35f);
+            float fall = Mathf.Clamp01(stamp / StampLand);
             float eased = fall * fall;
             if (fall >= 1f)
             {
-                float ring = Mathf.Clamp01((stamp - 0.35f) / 0.65f);
+                float ring = UiEase.OutCubic(Mathf.Clamp01((stamp - StampLand) / (1f - StampLand)));
                 float radius = Mathf.Lerp(width * 0.5f, width * 1.4f, ring);
                 GUI.color = HudFade.Apply(new Color(0.9f, 0.15f, 0.1f, 0.55f * (1f - ring)));
                 DrawRingOutline(center, radius, 2f);
             }
-            GUIUtility.RotateAroundPivot(Mathf.Lerp(-24f, -6f, eased), center);
-            GUIUtility.ScaleAroundPivot(Vector2.one * Mathf.Lerp(2.4f, 1f, eased), center);
+            GUI.matrix = matrix * HudScale.Around(center, Mathf.Lerp(2.4f, 1f, eased), Mathf.Lerp(-24f, -6f, eased));
             DrawPoster(poster, Mathf.Lerp(0.15f, 1f, fall));
             GUI.matrix = matrix;
             GUI.color = previous;

@@ -13,12 +13,16 @@ using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Profile;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.Social;
 using Airerage.Runtime.UI;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -26,6 +30,62 @@ using Object = UnityEngine.Object;
 
 namespace Airerage.PlayMode.Tests
 {
+    /// <summary>
+    /// 台本の social の命令: ネットワークにつながずに、エモート・ピン・再戦の投票の印の描くところ（SocialHud）だけを、試合の画面に重ねる。
+    /// </summary>
+    public sealed class FilmSocial : MonoBehaviour
+    {
+        private readonly List<SocialEvent> _events = new List<SocialEvent>();
+        private readonly List<float> _at = new List<float>();
+        private readonly List<SocialEvent> _now = new List<SocialEvent>();
+
+        /// <summary>social emote 人 番号 ／ social ping 人 種類の番号 x y ／ social vote 人 0。</summary>
+        public static void Add(string[] a)
+        {
+            FilmSocial film = Object.FindFirstObjectByType<FilmSocial>();
+            if (film == null)
+            {
+                film = new GameObject("FilmSocial").AddComponent<FilmSocial>();
+            }
+            Vector2 at = a.Length > 5 ? new Vector2(float.Parse(a[4], CultureInfo.InvariantCulture), float.Parse(a[5], CultureInfo.InvariantCulture)) : Vector2.zero;
+            CommsKind kind = a[1] == "ping" ? CommsKind.Ping : a[1] == "vote" ? CommsKind.Chat : CommsKind.Emote;
+            film._events.Add(new SocialEvent(kind, int.Parse(a[2]), byte.Parse(a[3]), at, 0f, film._events.Count, $"P{int.Parse(a[2]) + 1}", true));
+            film._at.Add(Time.time);
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+            LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
+            Camera view = Camera.main;
+            if (runner == null || view == null)
+            {
+                return;
+            }
+            _now.Clear();
+            for (int i = 0; i < _events.Count; i++)
+            {
+                _now.Add(_events[i].WithAge(Time.time - _at[i]));
+            }
+            ISimulationFeed feed = runner;
+            SocialHud.DrawPings(_now, view, 0, feed.ColorOf, new Vector2(feed.GetState(0).Position.X, feed.GetState(0).Position.Y));
+            foreach (SocialEvent e in _now)
+            {
+                CharacterState state = feed.GetState(e.Player);
+                Vector3 head = view.WorldToScreenPoint(new Vector3(state.Position.X, state.Position.Y + 2.4f, 0f));
+                var tail = new Vector2(head.x, Screen.height - head.y);
+                SocialHud.DrawEmoteBubble(tail, e);
+                if (e.Kind == CommsKind.Chat)
+                {
+                    SocialHud.DrawVoteMark(tail, 34f, e.Age);
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// 台本（1 行に 1 つの命令。film_ui.py の説明）のとおりに画面を操作しながら、1 コマずつ PNG に撮る。写しのプロジェクトの中だけで使う。
     /// </summary>
@@ -36,25 +96,23 @@ namespace Airerage.PlayMode.Tests
         private int _width = 960;
         private int _height = 540;
         private int _every = 2;
-        private bool _world = true;
         private bool _hud;
         private string _folder;
         private int _shot;
         private int _step;
-        private Camera _camera;
-        private RenderTexture _back;
-        private Texture2D _backImage;
         private RenderTexture _target;
         private Texture2D _image;
+        private MethodInfo _render;
         private Keyboard _keyboard;
         private Mouse _mouse;
-        private bool _fresh;
 
         [UnityTest]
         [Timeout(3600000)]
         public IEnumerator Run()
         {
             LogAssert.ignoreFailingMessages = true;
+            // 撮らないコマは描かない（描くのは Shoot だけ）。1080p で 1 コマ 0.5 秒かかっていたのが、0.01 秒になる。
+            OnDemandRendering.renderFrameInterval = int.MaxValue;
             string root = Environment.GetEnvironmentVariable("AIRERAGE_FILM_OUT");
             foreach (string raw in File.ReadAllLines(Environment.GetEnvironmentVariable("AIRERAGE_FILM_SCRIPT")))
             {
@@ -72,9 +130,6 @@ namespace Airerage.PlayMode.Tests
                         break;
                     case "every":
                         _every = int.Parse(a[1]);
-                        break;
-                    case "world":
-                        _world = a[1] == "on";
                         break;
                     case "hud":
                         _hud = a[1] == "on";
@@ -147,6 +202,17 @@ namespace Airerage.PlayMode.Tests
                         InputSystem.QueueStateEvent(_keyboard, new KeyboardState((Key)Enum.Parse(typeof(Key), a[1])));
                         yield return Frame();
                         yield return Frame();
+                        InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+                        yield return Frame();
+                        break;
+                    case "hold":
+                        // hold キー 秒: キーを押し続ける。
+                        Mark(line);
+                        InputSystem.QueueStateEvent(_keyboard, new KeyboardState((Key)Enum.Parse(typeof(Key), a[1])));
+                        for (int i = Mathf.RoundToInt(float.Parse(a[2], CultureInfo.InvariantCulture) * 60f); i > 0; i--)
+                        {
+                            yield return Frame();
+                        }
                         InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
                         yield return Frame();
                         break;
@@ -228,9 +294,42 @@ namespace Airerage.PlayMode.Tests
                             ? new LocalPlayerSetup(new InputDevice[] { _keyboard, _mouse }, "KEYBOARD", own) : LocalPlayerSetup.Cpu((own + i) % 9, (CpuLevel)0)).ToArray(), timed: true, single: true);
                         break;
                     }
+                    case "timeattack":
+                        // timeattack ステージのシーン キャラクターの番号: タイムアタック（1 人）を始める。
+                        Flow.StartLocal(Flow.Stages.Stages.First(s => s.SceneName == a[1]),
+                            new[] { new LocalPlayerSetup(new InputDevice[] { _keyboard, _mouse }, "KEYBOARD", int.Parse(a[2])) }, timed: false, single: true, timeAttack: true);
+                        break;
+                    case "sweep":
+                    {
+                        // sweep [残す枚数]: 1 人目をコインの所へ順に移して、全部（残す枚数まで）拾う。
+                        LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
+                        int keep = a.Length > 1 ? int.Parse(a[1]) : 0;
+                        for (int guard = 0; guard < 6000 && !runner.World.Match.HasEnded; guard++)
+                        {
+                            var coins = ((ISimulationFeed)runner).Coins.Coins.Where(c => c.Value > 0).ToArray();
+                            if (coins.Length <= keep)
+                            {
+                                break;
+                            }
+                            CharacterState state = runner.GetState(0);
+                            state.Position = new System.Numerics.Vector3(coins[0].Position.X, coins[0].Position.Y, 0f);
+                            state.Velocity = System.Numerics.Vector3.Zero;
+                            runner.World.SetState(0, state);
+                            yield return Frame();
+                        }
+                        break;
+                    }
+                    case "tutorial":
+                        // tutorial: チュートリアルを始める。
+                        Flow.StartTutorial();
+                        break;
+                    case "social":
+                        // social 種類 人 番号 [x y]: 届いたエモート・定型文・ピンを出す（ネットワークにはつながず、描くところだけ）。
+                        FilmSocial.Add(a);
+                        break;
                     case "state":
                     {
-                        // state 番号 名前=値 …: 試合の中の人の状態を書き換える（gauge x y vx vy by〈最後に攻撃した人〉 bank held fatal〈FATAL を受けた数を足す〉 back〈復帰までのティック〉 cool1 cool2〈技が使えるまでのティック〉 item〈アイテムの番号。拾ったことにする〉）。
+                        // state 番号 名前=値 …: 試合の中の人の状態を書き換える（gauge x y vx vy by〈最後に攻撃した人〉 bank held fatal〈FATAL を受けた数を足す〉 back〈復帰までのティック〉 cool1 cool2〈技が使えるまでのティック〉 item〈アイテムの番号。拾ったことにする〉 mission〈0 まだ・1 達成・2 失敗〉 out〈1 で脱落〉）。
                         Mark(line);
                         LocalMatchRunner runner = Object.FindFirstObjectByType<LocalMatchRunner>();
                         int who = int.Parse(a[1]);
@@ -255,6 +354,8 @@ namespace Airerage.PlayMode.Tests
                                 case "cool1": state.Combat.Special1CooldownTicksLeft = (int)v; break;
                                 case "cool2": state.Combat.Special2CooldownTicksLeft = (int)v; break;
                                 case "item": state.Items.Item0 = state.Items.LastPicked = (byte)v; state.Items.PickupCount++; break;
+                                case "mission": state.Mission.Result = (MissionResult)(int)v; break;
+                                case "out": state.Combat.Eliminated = v > 0f; break;
                                 default: Assert.Fail($"知らない名前: {pair}"); break;
                             }
                         }
@@ -320,6 +421,7 @@ namespace Airerage.PlayMode.Tests
             }
             FilmClock.Write(Path.Combine(root, "events.tsv"));
             FilmClock.End();
+            OnDemandRendering.renderFrameInterval = 1;
             InputSystem.RemoveDevice(_keyboard);
             InputSystem.RemoveDevice(_mouse);
         }
@@ -404,172 +506,28 @@ namespace Airerage.PlayMode.Tests
             Shoot(Path.Combine(_folder, $"{_shot++:00000}.jpg"));
         }
 
+        // 遊んでいるときと同じ描き方で撮る: エディタの Game ビューの描画（カメラ → 画面に重ねる uGUI → OnGUI）を、画面のないバッチモードで呼ぶ。
+        // （前は自分で重ねていたが、OnGUI の切り取る範囲や重なる順が本物と違うことがあった。）
         private void Shoot(string path)
         {
-            if (_back == null)
+            if (_target == null)
             {
-#if UNITY_EDITOR
                 // シェーダーの用意ができるまで待つ（裏で用意する間は、空などが灰色の代わりの絵になる）。
-                UnityEditor.ShaderUtil.allowAsyncCompilation = false;
-#endif
-                _back = new RenderTexture(_width, _height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-                _target = new RenderTexture(_width, _height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                ShaderUtil.allowAsyncCompilation = false;
+                _target = new RenderTexture(_width, _height, 24, SystemInfo.GetGraphicsFormat(DefaultFormat.LDR));
+                // 作っておかないと、描画の口がエディタごと落ちる。
+                _target.Create();
                 _image = new Texture2D(_width, _height, TextureFormat.RGB24, false);
-                _camera = new GameObject("FilmCamera").AddComponent<Camera>();
-                Object.DontDestroyOnLoad(_camera.gameObject);
-                _camera.enabled = false;
-                _camera.clearFlags = CameraClearFlags.SolidColor;
-                _camera.backgroundColor = Color.black;
-                _camera.orthographic = true;
-                _camera.nearClipPlane = 0.1f;
-                _camera.farClipPlane = 50f;
-                _camera.cullingMask = 0;
-                _camera.targetTexture = _target;
-                _camera.transform.position = new Vector3(0f, 5000f, 0f);
-                var picture = new GameObject("FilmBack", typeof(RectTransform)).AddComponent<Canvas>();
-                Object.DontDestroyOnLoad(picture.gameObject);
-                picture.gameObject.layer = 5;
-                // 作ったばかりの Canvas は「ワールド空間」なので、撮影のカメラに付ける。
-                picture.renderMode = RenderMode.ScreenSpaceCamera;
-                picture.worldCamera = _camera;
-                picture.planeDistance = 10f;
-                picture.sortingOrder = -30000;
-                var image = new GameObject("Picture", typeof(RectTransform)).AddComponent<RawImage>();
-                image.gameObject.layer = 5;
-                image.rectTransform.SetParent(picture.transform, false);
-                image.rectTransform.anchorMin = Vector2.zero;
-                image.rectTransform.anchorMax = Vector2.one;
-                image.rectTransform.offsetMin = Vector2.zero;
-                image.rectTransform.offsetMax = Vector2.zero;
-                // 透明度のない絵に写してから重ねる（カメラが透明度 0 で描いた所も見えるように）。
-                _backImage = new Texture2D(_width, _height, TextureFormat.RGB24, false);
-                image.texture = _backImage;
-                image.raycastTarget = false;
+                _render = typeof(EditorGUIUtility).GetMethod("RenderPlayModeViewCamerasInternal", Any);
+                Assert.That(_render, Is.Not.Null, "Game ビューの描画の口がない（Unity の版が変わった）");
             }
-            Camera world = Camera.main;
-            if (world == null)
-            {
-                world = Camera.allCameras.Where(c => c != _camera && c.targetTexture == null).OrderBy(c => c.depth).LastOrDefault();
-            }
-            if (world != null && (_world || !_fresh))
-            {
-                _fresh = true;
-                RenderTexture before = world.targetTexture;
-                world.targetTexture = _back;
-                world.Render();
-                world.targetTexture = before;
-                RenderTexture active = RenderTexture.active;
-                RenderTexture.active = _back;
-                _backImage.ReadPixels(new Rect(0f, 0f, _width, _height), 0, 0);
-                _backImage.Apply(false);
-                RenderTexture.active = active;
-            }
-            foreach (Canvas canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
-            {
-                if (canvas.isRootCanvas && canvas.renderMode == RenderMode.ScreenSpaceOverlay)
-                {
-                    canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                    canvas.worldCamera = _camera;
-                    canvas.planeDistance = 10f;
-                }
-                if (canvas.isRootCanvas && canvas.worldCamera == _camera)
-                {
-                    _camera.cullingMask |= 1 << canvas.gameObject.layer;
-                }
-            }
-            Canvas.ForceUpdateCanvases();
-            _camera.Render();
+            _render.Invoke(null, new object[] { _target, 0, new Vector2(-1000f, -1000f), false, _hud });
             RenderTexture previous = RenderTexture.active;
-            RenderTexture final = _target;
-            if (_hud)
-            {
-                final = PaintHud();
-            }
-            RenderTexture.active = final;
+            RenderTexture.active = _target;
             _image.ReadPixels(new Rect(0f, 0f, _width, _height), 0, 0);
             _image.Apply(false);
             RenderTexture.active = previous;
             File.WriteAllBytes(path, _image.EncodeToJPG(97));
-        }
-
-        private RenderTexture _hudTarget;
-        private readonly Dictionary<Type, bool> _hasGui = new Dictionary<Type, bool>();
-
-        // OnGUI の表示を、奥から（GUI.depth の大きい順に）重ねる。
-        private RenderTexture PaintHud()
-        {
-            if (_hudTarget == null)
-            {
-                _hudTarget = new RenderTexture(_width, _height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-            }
-            Graphics.CopyTexture(_target, _hudTarget);
-            RenderTexture.active = _hudTarget;
-            GL.PushMatrix();
-            GL.LoadPixelMatrix(0f, _width, _height, 0f);
-            GL.Viewport(new Rect(0f, 0f, _width, _height));
-            try
-            {
-                var found = new List<(int Depth, MonoBehaviour Behaviour)>();
-                foreach (MonoBehaviour behaviour in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.InstanceID))
-                {
-                    Type type = behaviour.GetType();
-                    if (!_hasGui.TryGetValue(type, out bool has))
-                    {
-                        has = type.Namespace != null && type.Namespace.StartsWith("Airerage", StringComparison.Ordinal) && type.GetMethod("OnGUI", Any) != null;
-                        _hasGui[type] = has;
-                    }
-                    if (has && behaviour.isActiveAndEnabled)
-                    {
-                        found.Add((Paint(behaviour, EventType.Layout), behaviour));
-                    }
-                }
-                foreach ((int _, MonoBehaviour behaviour) in found.OrderByDescending(f => f.Depth))
-                {
-                    Paint(behaviour, EventType.Repaint);
-                }
-            }
-            finally
-            {
-                GL.PopMatrix();
-            }
-            return _hudTarget;
-        }
-
-        private int Paint(MonoBehaviour behaviour, EventType type)
-        {
-            Type utility = typeof(GUIUtility);
-            object state = Activator.CreateInstance(typeof(GUI).Assembly.GetType("UnityEngine.ObjectGUIState", true), true);
-            Event before = Event.current;
-            int depth = 0;
-            utility.GetMethod("BeginContainer", Any).Invoke(null, new[] { state });
-            try
-            {
-                Event.current = new Event { type = type, mousePosition = new Vector2(-1000f, -1000f) };
-                utility.GetMethod("ResetGlobalState", Any).Invoke(null, null);
-                GUI.depth = 0;
-                Type clip = typeof(GUI).Assembly.GetType("UnityEngine.GUIClip", true);
-                MethodInfo push = clip.GetMethod("Internal_Push", Any, null, new[] { typeof(Rect), typeof(Vector2), typeof(Vector2), typeof(bool) }, null);
-                push.Invoke(null, new object[] { new Rect(0f, 0f, _width, _height), Vector2.zero, Vector2.zero, true });
-                try
-                {
-                    behaviour.GetType().GetMethod("OnGUI", Any).Invoke(behaviour, null);
-                    depth = GUI.depth;
-                }
-                catch (TargetInvocationException e) when (type == EventType.Layout)
-                {
-                    Debug.LogWarning($"OnGUI の並べ方を読めない: {behaviour.GetType().Name} {e.InnerException?.Message}");
-                }
-                finally
-                {
-                    clip.GetMethod("Internal_Pop", Any).Invoke(null, null);
-                }
-            }
-            finally
-            {
-                utility.GetMethod("Internal_EndContainer", Any).Invoke(null, null);
-                Event.current = before;
-            }
-            return depth;
         }
     }
 }

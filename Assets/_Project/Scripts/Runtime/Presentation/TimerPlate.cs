@@ -110,7 +110,7 @@ namespace Airerage.Runtime.Presentation
             var digitsRect = new Rect(rect.x, rect.y + 14f, rect.width, 46f);
             if (scale != 1f)
             {
-                GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), digitsRect.center);
+                GUI.matrix *= HudScale.Around(digitsRect.center, scale);
             }
             GuidePlate.DrawText(digitsRect, digits, _digits, digitsColor);
             GUI.matrix = matrix;

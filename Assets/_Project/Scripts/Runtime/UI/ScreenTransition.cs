@@ -161,6 +161,12 @@ namespace Airerage.Runtime.UI
         /// <summary>最後に始めた演出の向き（1: 進む、-1: 戻る。テスト用）。</summary>
         public int LastDirection => _dir;
 
+        /// <summary>最後に始めた切り替えの色（行き先のイメージカラー。テスト用）。</summary>
+        public Color LastAccent => _accent;
+
+        /// <summary>最後に始めた切り替えの図形に入れる行き先の名前（テスト用）。</summary>
+        public string LastLabel => _label;
+
         /// <summary>今動いている写しの数（テスト用）。</summary>
         public int GhostCount => _outgoing.Count + _incoming.Count;
 
@@ -496,6 +502,11 @@ namespace Airerage.Runtime.UI
                             RectTransform sheet = _dive.rectTransform;
                             AddCue(DiveCut.Covered, () =>
                             {
+                                if (!isActiveAndEnabled)
+                                {
+                                    // メニューごと片付ける途中（OnDisable）では、親を変えられない。写しはこの後すぐ消える。
+                                    return;
+                                }
                                 int index = 0;
                                 foreach (Part part in g.Parts)
                                 {

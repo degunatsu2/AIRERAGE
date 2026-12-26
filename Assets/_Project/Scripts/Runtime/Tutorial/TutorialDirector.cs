@@ -10,6 +10,7 @@ using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using SimInput = Airerage.Core.Input.PlayerInput;
@@ -91,6 +92,16 @@ namespace Airerage.Runtime.Tutorial
         private bool _skipLatched;
         private bool _cardDismissed;
         private float _finishedAt;
+
+        // 手順を終えた瞬間の「CLEAR!」と、全部終えたときの「COMPLETE!」（図形の演出。docs/15 6.80）。
+        private const float ClearSeconds = 1.1f;
+        private const float FinishSeconds = 1.7f;
+        private const float CardDelay = 1.3f;
+        private readonly VerdictAct _verdict = new VerdictAct();
+        private readonly DecisionAct _decision = new DecisionAct();
+        private ActLayer _layer;
+        private System.Action<ShapeBrush, float> _paintClear;
+        private System.Action<ShapeBrush, float> _paintFinish;
         private int _guardClock;
         private float _swingBest;
         private List<TutorialTexts.Token> _tokens;
@@ -141,6 +152,16 @@ namespace Airerage.Runtime.Tutorial
             SetEnabled(_coinHuds, false);
             SetEnabled(_bankHuds, false);
             _runner.AimHidden = true;
+            _layer = ActLayer.Create(this, "TutorialActs", 1);
+            _paintClear = (b, width) => _verdict.Paint(b, width, Time.unscaledTime - _clearAt, ClearSeconds, new VerdictAct.Look
+            {
+                Text = "CLEAR!", Color = Done, Clear = true, Flash = AccessibilitySettings.Current.Flash01,
+            });
+            _paintFinish = (b, width) =>
+            {
+                _decision.Flash = AccessibilitySettings.Current.Flash01;
+                _decision.PaintFinish(b, width, Time.unscaledTime - _finishedAt, FinishSeconds, "COMPLETE!", new Color(1f, 0.85f, 0.3f), true);
+            };
         }
 
         private void Start()
@@ -281,15 +302,20 @@ namespace Airerage.Runtime.Tutorial
             int index = _progress.StepIndex;
             if (_progress.Observe(observation))
             {
-                Play(SoundId.SkillReady);
+                if (!_progress.Finished)
+                {
+                    Play(SoundId.MissionClear);
+                }
                 AfterStep(index, skipped: false);
             }
         }
 
         private void AfterStep(int index, bool skipped)
         {
-            _clearTitle = skipped ? string.Empty : TutorialTexts.Title(_progress.StepAt(index).Id);
-            _clearAt = skipped ? float.NegativeInfinity : Time.unscaledTime;
+            // 最後の手順は「COMPLETE!」だけを見せる。
+            bool shown = !skipped && !_progress.Finished;
+            _clearTitle = shown ? TutorialTexts.Title(_progress.StepAt(index).Id) : string.Empty;
+            _clearAt = shown ? Time.unscaledTime : float.NegativeInfinity;
             _stepShownAt = Time.unscaledTime;
             _guardClock = 0;
             _swingBest = 0f;
@@ -392,9 +418,18 @@ namespace Airerage.Runtime.Tutorial
 
         private void LateUpdate()
         {
-            if (_progress != null)
+            if (_progress == null)
             {
-                UpdateMarkers();
+                return;
+            }
+            UpdateMarkers();
+            if (Time.unscaledTime - _clearAt < ClearSeconds)
+            {
+                _layer.Draw(_paintClear);
+            }
+            if (_progress.Finished && Time.unscaledTime - _finishedAt < FinishSeconds)
+            {
+                _layer.Draw(_paintFinish);
             }
         }
 
@@ -623,20 +658,23 @@ namespace Airerage.Runtime.Tutorial
         {
             const float width = 860f;
             float x = Screen.width * 0.5f - width * 0.5f;
-            float appear = Mathf.Clamp01((Time.unscaledTime - _stepShownAt) / 0.25f);
-            float slide = (1f - appear) * 18f;
-            bool hint = Time.unscaledTime - _stepShownAt >= _hintSeconds;
+            float t = Time.unscaledTime - _stepShownAt;
+            bool hint = t >= _hintSeconds;
             ShowingHint = hint;
             string progressText = ProgressText(step);
-            float height = 168f + (hint ? 34f : 0f);
-            var rect = new Rect(x, Screen.height - PanelBottom - height + slide, width, height);
-            GUI.color = WithAlpha(Panel, Panel.a * appear);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = WithAlpha(Accent, appear);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
+            // 左の線が真ん中から伸び、そこから札が右へ開いて、文字が上の行から順にすべり出る。ヒントは札が上へ伸びて出る。
+            float more = hint ? UiEase.Glide(UiEase.Span(t, _hintSeconds, 0.26f)) : 0f;
+            float height = 168f + 34f * more;
+            var rect = new Rect(x, Screen.height - PanelBottom - height, width, height);
+            GUI.color = Panel;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, width * UiEase.Glide(UiEase.Span(t, 0.05f, 0.3f)), height), Texture2D.whiteTexture);
+            float line = height * UiEase.Expo(UiEase.Span(t, 0f, 0.18f));
+            GUI.color = Accent;
+            GUI.DrawTexture(new Rect(rect.x, rect.center.y - line * 0.5f, 6f, line), Texture2D.whiteTexture);
 
             // 手順の番号と目盛り（終えた手順は緑、今の手順は脈打つ水色）。
-            GuidePlate.DrawText(new Rect(rect.x + 22f, rect.y + 8f, 260f, 26f),
+            float left = Row(t, 0.08f, out float appear);
+            GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 8f, 260f, 26f),
                 $"TUTORIAL  {_progress.StepIndex + 1} / {_progress.StepCount}", _stepStyle, WithAlpha(Accent, appear));
             float pipWidth = 34f;
             float pipsX = rect.xMax - 22f - _progress.StepCount * (pipWidth + 6f);
@@ -645,22 +683,30 @@ namespace Airerage.Runtime.Tutorial
                 Color color = i < _progress.StepIndex ? Done
                     : i == _progress.StepIndex ? WithAlpha(Accent, 0.6f + 0.4f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3f)))
                     : new Color(1f, 1f, 1f, 0.2f);
-                GUI.color = WithAlpha(color, color.a * appear);
-                GUI.DrawTexture(new Rect(pipsX + i * (pipWidth + 6f), rect.y + 16f, pipWidth, 6f), Texture2D.whiteTexture);
+                float grow = UiEase.Expo(UiEase.Span(t, 0.1f + 0.018f * i, 0.24f));
+                // 今終えた手順の目盛りは、白く光って少し太くなってから緑へ。
+                float done = i == _progress.StepIndex - 1 ? Mathf.Exp(-5f * Mathf.Max(0f, t - 0.3f)) : 0f;
+                float thick = 6f + 6f * done;
+                GUI.color = Color.Lerp(color, Color.white, done * AccessibilitySettings.Current.Flash01);
+                GUI.DrawTexture(new Rect(pipsX + i * (pipWidth + 6f), rect.y + 19f - thick * 0.5f, pipWidth * grow, thick), Texture2D.whiteTexture);
             }
 
-            GuidePlate.DrawText(new Rect(rect.x + 22f, rect.y + 34f, width - 44f, 44f), TutorialTexts.Title(step.Id), _titleStyle,
+            left = Row(t, 0.11f, out appear);
+            GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 34f, width - 44f, 44f), TutorialTexts.Title(step.Id), _titleStyle,
                 WithAlpha(Color.white, appear));
             if (progressText.Length > 0)
             {
-                GuidePlate.DrawText(new Rect(rect.xMax - 300f, rect.y + 34f, 278f, 44f), progressText, _bigStyle, WithAlpha(Done, appear));
+                GuidePlate.DrawText(new Rect(rect.xMax - 300f - left, rect.y + 34f, 278f, 44f), progressText, _bigStyle, WithAlpha(Done, appear));
             }
-            DrawInstruction(step, new Rect(rect.x + 22f, rect.y + 82f, width - 44f, 42f), appear);
-            GuidePlate.DrawText(new Rect(rect.x + 22f, rect.y + 128f, width - 44f, 30f), TutorialTexts.Why(step.Id), _whyStyle,
+            left = Row(t, 0.15f, out appear);
+            DrawInstruction(step, new Rect(rect.x + 22f + left, rect.y + 82f, width - 44f, 42f), appear);
+            left = Row(t, 0.19f, out appear);
+            GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 128f, width - 44f, 30f), TutorialTexts.Why(step.Id), _whyStyle,
                 new Color(1f, 1f, 1f, 0.72f * appear));
             if (hint)
             {
-                GuidePlate.DrawText(new Rect(rect.x + 22f, rect.y + 160f, width - 44f, 30f),
+                left = Row(t - _hintSeconds, 0.08f, out appear);
+                GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 160f, width - 44f, 30f),
                     "HINT  " + TutorialTexts.Hint(step.Id, _inputActions), _whyStyle, new Color(1f, 0.86f, 0.3f, appear));
             }
             if (step.Goal == TutorialGoal.Bank && _runner.PlayerState.Coins.Held <= 0)
@@ -668,6 +714,14 @@ namespace Airerage.Runtime.Tutorial
                 GuidePlate.DrawText(new Rect(rect.x, rect.y - 34f, width, 28f),
                     Loc.T("No held coins", "所持コインがありません"), _smallStyle, new Color(1f, 0.86f, 0.3f));
             }
+        }
+
+        // 札の中の 1 行の出方: 左から右へすべり込む（戻り値は今の横のずれ、alpha は濃さ）。
+        private static float Row(float t, float delay, out float alpha)
+        {
+            float p = UiEase.Glide(UiEase.Span(t, delay, 0.3f));
+            alpha = UiEase.Clamp01(p * 1.5f);
+            return -56f * (1f - p);
         }
 
         // 数の進み（「2 / 3」、技は「Q ✓ E」、振り子は今の速さ）。
@@ -709,7 +763,7 @@ namespace Airerage.Runtime.Tutorial
             }
             float scale = total > area.width ? area.width / total : 1f;
             Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), new Vector2(area.x, area.center.y));
+            GUI.matrix = matrix * HudScale.Around(new Vector2(area.x, area.center.y), scale);
             float x = area.x;
             float beat = Mathf.Repeat(Time.unscaledTime, 0.9f);
             foreach (TutorialTexts.Token token in _tokens)
@@ -814,21 +868,19 @@ namespace Airerage.Runtime.Tutorial
             }
         }
 
-        // 手順を終えた瞬間: 真ん中に「見出し CLEAR!」（大きく出てから縮み、消える）。
+        // 手順を終えた瞬間: 「CLEAR!」の札（VerdictAct）の下に、終えた手順の見出しがすべり込む。
         private void DrawClear()
         {
             float age = Time.unscaledTime - _clearAt;
-            if (age < 0f || age > 0.9f || _clearTitle.Length == 0)
+            if (age < 0f || age >= ClearSeconds || _clearTitle.Length == 0)
             {
                 return;
             }
-            float pop = age < 0.1f ? Mathf.Lerp(1.4f, 1f, age / 0.1f) : 1f;
-            float alpha = age > 0.6f ? 1f - (age - 0.6f) / 0.3f : 1f;
-            var rect = new Rect(0f, Screen.height * 0.36f, Screen.width, 70f);
-            Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), rect.center);
-            GuidePlate.DrawText(rect, $"{_clearTitle}  CLEAR!", _bigStyle, WithAlpha(Done, alpha));
-            GUI.matrix = matrix;
+            float shown = UiEase.Glide(UiEase.Span(age, 0.12f, 0.28f));
+            float leave = UiEase.InCubic(UiEase.Span(age, ClearSeconds - VerdictAct.Exit, VerdictAct.Exit * 0.8f));
+            float bottom = (ShapeGraphic.Height * 0.5f - VerdictAct.Y + VerdictAct.Height * 0.5f) * Screen.height / ShapeGraphic.Height;
+            var rect = new Rect(-70f * (1f - shown) + 220f * leave, bottom + 6f, Screen.width, 46f);
+            GuidePlate.DrawText(rect, _clearTitle, _bigStyle, WithAlpha(Color.white, UiEase.Clamp01(shown * 1.4f) * (1f - leave)));
         }
 
         // 終えた後の札: 見出し、かかった時間、試合のルールと次にやること、ボタン。
@@ -836,20 +888,30 @@ namespace Airerage.Runtime.Tutorial
         {
             const float width = 760f;
             const float height = 400f;
-            float appear = Mathf.Clamp01((Time.unscaledTime - _finishedAt) / 0.3f);
+            float t = Time.unscaledTime - _finishedAt - CardDelay;
+            if (t < 0f)
+            {
+                // 「COMPLETE!」の札が去ってから出す（操作は、終えたときから受け付けている）。
+                return;
+            }
             var rect = new Rect(Screen.width * 0.5f - width * 0.5f, Screen.height * 0.5f - height * 0.5f, width, height);
-            GUI.color = WithAlpha(Panel, 0.9f * appear);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = WithAlpha(Accent, appear);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 4f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.x, rect.yMax - 4f, rect.width, 4f), Texture2D.whiteTexture);
+            // 真ん中の線が左右へ伸び、上下へ開く。文字は上から順に出る。
+            float wide = width * UiEase.Expo(UiEase.Span(t, 0f, 0.2f));
+            float tall = height * UiEase.Glide(UiEase.Span(t, 0.1f, 0.34f));
+            GUI.color = WithAlpha(Panel, 0.9f);
+            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, rect.center.y - tall * 0.5f, wide, tall), Texture2D.whiteTexture);
+            GUI.color = Accent;
+            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, rect.center.y - tall * 0.5f, wide, 4f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, rect.center.y + tall * 0.5f - 4f, wide, 4f), Texture2D.whiteTexture);
 
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 22f, width, 56f), Loc.T("TUTORIAL COMPLETE", "チュートリアル完了"), _bigStyle,
+            float left = Row(t, 0.2f, out float appear);
+            GuidePlate.DrawText(new Rect(rect.x + left, rect.y + 22f, width, 56f), Loc.T("TUTORIAL COMPLETE", "チュートリアル完了"), _bigStyle,
                 WithAlpha(Color.white, appear));
+            left = Row(t, 0.25f, out appear);
             int seconds = _progress.TotalTicks / SimTime.TicksPerSecond;
             string time = $"{seconds / 60}:{seconds % 60:00}";
             string skipped = _progress.Skipped > 0 ? Loc.T($"  ·  {_progress.Skipped} skipped", $"　·　スキップ {_progress.Skipped}") : string.Empty;
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 80f, width, 30f), $"TIME {time}{skipped}", _smallStyle,
+            GuidePlate.DrawText(new Rect(rect.x + left, rect.y + 80f, width, 30f), $"TIME {time}{skipped}", _smallStyle,
                 new Color(1f, 1f, 1f, 0.7f * appear));
             string[] lines =
             {
@@ -860,9 +922,11 @@ namespace Airerage.Runtime.Tutorial
             };
             for (int i = 0; i < lines.Length; i++)
             {
-                GuidePlate.DrawText(new Rect(rect.x + 40f, rect.y + 132f + i * 40f, width - 80f, 34f), lines[i], _textStyle,
+                left = Row(t, 0.3f + 0.05f * i, out appear);
+                GuidePlate.DrawText(new Rect(rect.x + 40f + left, rect.y + 132f + i * 40f, width - 80f, 34f), lines[i], _textStyle,
                     WithAlpha(Color.white, appear));
             }
+            Row(t, 0.46f, out appear);
             GuidePlate.DrawText(new Rect(rect.x, rect.yMax - 76f, width, 34f),
                 InputPrompts.Resolve(Loc.T("Enter / A: back to menu    Tab / SELECT: keep practicing",
                     "Enter ／ A: メニューへ　　Tab ／ SELECT: 練習を続ける")), _smallStyle, WithAlpha(Accent, appear));

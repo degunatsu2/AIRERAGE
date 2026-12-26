@@ -24,8 +24,8 @@ namespace Airerage.PlayMode.Tests
     /// </summary>
     public sealed class MatchReactionsTests
     {
-        // 状態を手で書き換える読み取り口（毎フレーム 1 ティック進んだことにする）。Locals がこの PC で操作している人。
-        private sealed class ManualFeed : MonoBehaviour, ISimulationFeed, ILocalAimSource
+        // 状態を手で書き換える読み取り口（毎フレーム 1 ティック進んだことにする）。Locals がこの PC で操作している人。MatchActsTests も使う。
+        internal sealed class ManualFeed : MonoBehaviour, ISimulationFeed, ILocalAimSource
         {
             public CharacterState[] States = new CharacterState[0];
             public MatchRules MatchRules = new MatchRules { CountdownTicks = 0, DurationTicks = 36000 };
@@ -45,7 +45,8 @@ namespace Airerage.PlayMode.Tests
             public int CurrentTick => Tick;
             public MatchRules Rules => MatchRules;
             public MatchState Match => MatchState.None;
-            public CoinField Coins => null;
+            public CoinField CoinList;
+            public CoinField Coins => CoinList;
             public Airerage.Core.Objects.WorldObjects Objects => null;
             public IReadOnlyList<StagePlatform> Platforms => null;
             public IReadOnlyList<StageTrap> Traps => null;
@@ -332,12 +333,13 @@ namespace Airerage.PlayMode.Tests
         [UnityTest]
         public IEnumerator ImpactReactions_BounceOnTheFloor_CracksTheFrontFace_RaisesDust_AndShakes()
         {
-            // 床（上の面 y = 0、手前の面 z = -2）と、左の壁（右の面 x = -10）。
+            // 床（上の面 y = 0、手前の面 z = -2）と、左の壁（右の面 x = X - 10）。前のテストのステージが残っていても重ならないように、遠くに置く。
+            const float X = 1000f;
             var floor = new GameObject("TestFloor").AddComponent<BoxCollider>();
-            floor.transform.position = new Vector3(0f, -0.5f, 0f);
+            floor.transform.position = new Vector3(X, -0.5f, 0f);
             floor.transform.localScale = new Vector3(20f, 1f, 4f);
             var wall = new GameObject("TestWall").AddComponent<BoxCollider>();
-            wall.transform.position = new Vector3(-11f, 6f, 0f);
+            wall.transform.position = new Vector3(X - 11f, 6f, 0f);
             wall.transform.localScale = new Vector3(2f, 12f, 4f);
             var root = new GameObject("ImpactReactionTest");
             root.SetActive(false);
@@ -349,13 +351,13 @@ namespace Airerage.PlayMode.Tests
             try
             {
                 // 吹き飛んで床へ落ちてくる。
-                feed.States[0].Position = new System.Numerics.Vector3(3f, 1.4f, 0f);
+                feed.States[0].Position = new System.Numerics.Vector3(X + 3f, 1.4f, 0f);
                 feed.States[0].Velocity = new System.Numerics.Vector3(2f, -24f, 0f);
                 yield return Frames(2);
                 Assert.That(view.CracksMade, Is.Zero);
 
                 // 床で跳ね返った。
-                feed.States[0].Position = new System.Numerics.Vector3(3.03f, 1.1f, 0f);
+                feed.States[0].Position = new System.Numerics.Vector3(X + 3.03f, 1.1f, 0f);
                 feed.States[0].Velocity = new System.Numerics.Vector3(2f, 14f, 0f);
                 feed.States[0].Combat.BounceCount = 1;
                 yield return null;
@@ -369,7 +371,7 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(ScreenShockwaves.SubmittedJitter, Is.GreaterThan(0f), "画面が揺れない");
 
                 // 左の壁で跳ね返った（CPU。揺れは弱い）。
-                feed.States[1].Position = new System.Numerics.Vector3(-9.4f, 5f, 0f);
+                feed.States[1].Position = new System.Numerics.Vector3(X - 9.4f, 5f, 0f);
                 feed.States[1].Velocity = new System.Numerics.Vector3(-26f, 3f, 0f);
                 yield return null;
                 feed.States[1].Velocity = new System.Numerics.Vector3(15f, 3f, 0f);
@@ -377,10 +379,10 @@ namespace Airerage.PlayMode.Tests
                 yield return null;
                 Assert.That(view.CracksMade, Is.EqualTo(2), "壁で跳ね返ったのにひびが入らない");
                 Assert.That(view.LastCrackNormal, Is.EqualTo(Vector2.right));
-                Assert.That(view.LastCrackPoint.x, Is.EqualTo(-10f).Within(1e-4f), "ひびが壁の縁にない");
+                Assert.That(view.LastCrackPoint.x, Is.EqualTo(X - 10f).Within(1e-3f), "ひびが壁の縁にない");
 
                 // 地形の箱のない所（動く足場など）では、ひびは入れず土ぼこりだけ。
-                feed.States[0].Position = new System.Numerics.Vector3(3f, 20f, 0f);
+                feed.States[0].Position = new System.Numerics.Vector3(X + 3f, 20f, 0f);
                 feed.States[0].Velocity = new System.Numerics.Vector3(0f, -20f, 0f);
                 yield return null;
                 feed.States[0].Velocity = new System.Numerics.Vector3(0f, 12f, 0f);

@@ -20,6 +20,8 @@ namespace Airerage.Runtime.Presentation
         // 札の斜め（高さに対する横のずれの割合）と、文字の周りの余白（画面の点）。
         private const float PlateShear = 0.35f;
         private const float PlatePadding = 6f;
+        // 番号の札の下に積むときの、輪と札からの隙間（画面の点）。
+        private const float LabelSide = 4f;
         // 並べ直したときに、輪の半径と文字の高さが目標へ寄る速さ（1/秒。0.15 秒ほどで寄る）。
         private const float LayoutSharpness = 20f;
 
@@ -239,8 +241,20 @@ namespace Airerage.Runtime.Presentation
             float height = size.y + PlatePadding * 0.6f;
             _labelHeight = height;
             float x = screen.x;
-            float y = Screen.height - screen.y - height - Mathf.Max(0f, _shownLabelOffset);
+            float offset = Mathf.Max(0f, _shownLabelOffset);
+            float y = Screen.height - screen.y - height - offset;
+            if (_stack != null && HeadLabels.TagsShown)
+            {
+                // 頭の上に番号の札が出ている間は、そこに所持コインの数と連鎖も並ぶ。札の下の、いちばん外の輪の右から、下へ積む。
+                float outer = _anchorRadius > 0f ? _anchorRadius + _anchorWidth : Radius + _width;
+                x = _camera.WorldToScreenPoint(_center + Vector3.right * outer).x + LabelSide;
+                y = HeadLabels.TagBottomOf(_camera, _center) + LabelSide + offset;
+            }
             var plate = new Rect(x, y, width, height);
+            if (!HudFade.ShowsLabelAt(plate.center))
+            {
+                return;
+            }
             Color text = Color.Lerp(_color, Color.white, 0.35f);
             text.a = 0.95f;
             Color edge = _color;

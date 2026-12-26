@@ -9,8 +9,8 @@ namespace Airerage.Runtime.UI
     /// ロード中のヒント（docs/23 T10-20。A-8）の表示。試合へ入るゲート（ScreenCurtain）の札の下に、行き先のステージ・自分のキャラクター・
     /// 遊び方に合ったヒントを 1 つ出す（LoadingTips）。扉が閉じ始めるたびに（ScreenCurtain.CloseCount が進むたびに）選び直す。開く途中に
     /// また閉じたとき（入れ物が出たまま）も、前の行き先のヒントを残さない。
-    /// - 扉が閉じきってから ShowDelay 秒たっても読み込みが続いているときだけ、左からすべり込む（スマブラ SP と同じく、すぐ済む読み込み
-    ///   では出さない。一瞬だけ見えてちらつかない）。開き始めたらすぐ消える。
+    /// - 扉が閉じきってから ShowDelay 秒たっても読み込みが続いているときだけ出す（スマブラ SP と同じく、すぐ済む読み込みでは出さない。
+    ///   一瞬だけ見えてちらつかない）。左の線が伸び、そこから見出し → 文の順にすべり出る（2026-12-26）。開き始めたらすぐ消える。
     /// - ゲートが開くのを待たせない（読み込みの長さもゲームの進みも変えない）。
     /// </summary>
     public sealed class LoadingTipView : MonoBehaviour
@@ -18,9 +18,15 @@ namespace Airerage.Runtime.UI
         /// <summary>扉が閉じきってからヒントを出し始めるまで（秒）。</summary>
         public const float ShowDelay = 0.15f;
 
-        private const float FadeInSeconds = 0.3f;
+        private const float FadeInSeconds = 0.12f;
         private const float FadeOutSeconds = 0.1f;
-        private const float SlideDistance = 48f;
+
+        // 左の線が伸びる長さと、文字がすべり出る長さ・始まり・動く幅。
+        private const float LineSeconds = 0.22f;
+        private const float SlideSeconds = 0.36f;
+        private const float TagDelay = 0.05f;
+        private const float BodyDelay = 0.11f;
+        private const float SlideDistance = 64f;
 
         [SerializeField] private ScreenCurtain _curtain;
         [SerializeField] private CurtainGraphic _bars;
@@ -35,7 +41,8 @@ namespace Airerage.Runtime.UI
         private float _closedFor;
         private float _alpha;
         private float _shown;
-        private Vector2 _home;
+        private Vector2 _tagHome;
+        private Vector2 _bodyHome;
         private bool _homeKnown;
         private System.Random _random;
         private int _chosenFor = -1;
@@ -63,9 +70,10 @@ namespace Airerage.Runtime.UI
 
         private void OnEnable()
         {
-            if (_panel != null && !_homeKnown)
+            if (_tag != null && _body != null && !_homeKnown)
             {
-                _home = _panel.anchoredPosition;
+                _tagHome = _tag.rectTransform.anchoredPosition;
+                _bodyHome = _body.rectTransform.anchoredPosition;
                 _homeKnown = true;
             }
             Restart();
@@ -184,11 +192,23 @@ namespace Airerage.Runtime.UI
             {
                 _group.alpha = _alpha;
             }
-            if (_panel != null && _homeKnown)
+            if (_accent != null)
             {
-                float t = UiEase.OutCubic(Mathf.Clamp01(_shown / FadeInSeconds));
-                _panel.anchoredPosition = _home + new Vector2(-SlideDistance * (1f - t), 0f);
+                _accent.rectTransform.localScale = new Vector3(1f, UiEase.Expo(UiEase.Span(_shown, 0f, LineSeconds)), 1f);
             }
+            if (_homeKnown)
+            {
+                Slide(_tag, _tagHome, TagDelay);
+                Slide(_body, _bodyHome, BodyDelay);
+            }
+        }
+
+        // 線の側から右へすべり出る（着くまでの間に濃くなる）。
+        private void Slide(Text text, Vector2 home, float delay)
+        {
+            float p = UiEase.Glide(UiEase.Span(_shown, delay, SlideSeconds));
+            text.rectTransform.anchoredPosition = home + new Vector2(-SlideDistance * (1f - p), 0f);
+            text.canvasRenderer.SetAlpha(UiEase.Clamp01(p * 1.6f));
         }
     }
 }

@@ -1,4 +1,4 @@
-"""ゲームの画面を、台本のとおりに操作しながら 1 コマずつ撮り、鳴った音も混ぜて mp4 にする道具（docs/29_motion_reference.md 1.5）。
+"""ゲームの画面を、台本のとおりに操作しながら 1 コマずつ撮り、鳴った音も混ぜて mp4 にする道具（docs/29_motion_reference.md 1.3）。
 
     python3 -I tools/video/film_ui/film_ui.py prepare 写しのフォルダ            本体のプロジェクトを写し、時計と音の口を撮影用に差し替える
     python3 -I tools/video/film_ui/film_ui.py film 写し 台本.txt 出力のフォルダ   撮る（xvfb と Unity。1 コマ 0.1〜1 秒）
@@ -8,10 +8,14 @@
 撮った mp4 は、watch.py（絵の動き）と listen.py sync（音との合い方）でそのまま測れる。
 
 台本は 1 行に 1 つの命令（# から後ろは説明）:
-    size 960 540 ／ every 2（何コマごとに残すか。1 秒は 60 コマ）／ world on・off（背景のステージを毎コマ描くか）／ hud on・off（OnGUI の表示も重ねるか）
+    size 960 540 ／ every 2（何コマごとに残すか。1 秒は 60 コマ）／ hud on・off（OnGUI の表示も重ねるか）
     boot（ゲームを始める）／ menu（最初の画面が出るまで待つ）／ rec 名前・stop（残し始める・やめる）／ wait 秒 ／ loaded（読み込みが済むまで待つ）
-    any（タイトルで何か押す）／ title ／ select 物の名前 ／ submit ／ cancel ／ move up・down・left・right ／ key キーの名前
-    match ステージのシーン 人数（CPU だけの試合）／ until 部品 メンバー 値 [秒] ／ set 部品 メンバー 値 ／ call 部品 関数 値…
+    any（タイトルで何か押す）／ title ／ select 物の名前 ／ submit ／ cancel ／ move up・down・left・right ／ key キーの名前 ／ hold キーの名前 秒
+    match ステージのシーン 人数（CPU だけの試合）／ play ステージのシーン 人数 キャラクターの番号（1 人目をキーボードで動かす）／ timeattack ステージのシーン キャラクターの番号 ／ tutorial
+    until 部品 メンバー 値 [秒] ／ set 部品 メンバー 値 ／ call 部品 関数 値…
+    試合の中: state 番号 名前=値…（状態を変える）／ coin 枚数 ／ sweep [残す枚数] ／ tobank 枚数 [連鎖] ／ skip 秒 ／ ends 秒 ／ click [キー] ／ camera x y 距離 ／ rules 番号
+    知らせ: toast 種類 数 名前 ／ social emote・ping・vote 人 番号 [x y]（ネットワークにつながずに、描くところだけ）
+絵は、エディタの Game ビューと同じ描き方（カメラ → 画面に重ねる uGUI → OnGUI）で撮るので、遊んでいるときの見え方と同じになる。
 """
 import argparse
 import os

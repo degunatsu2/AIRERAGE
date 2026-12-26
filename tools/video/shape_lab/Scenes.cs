@@ -81,6 +81,10 @@ public static class Scenes
                 return Verdict("CLEAR!", new Color(0.4f, 1f, 0.5f), true);
             case "verdictfail":
                 return Verdict("FAILED", new Color(1f, 0.35f, 0.32f), false);
+            case "replay":
+                return Replay("FINAL BLOW", new Color(1f, 0.45f, 0.3f), true, 1.1f);
+            case "highlight":
+                return Replay("HIGHLIGHT", new Color(0.35f, 0.85f, 1f), false, 1.3f);
             case "alert":
                 return Alert(new AlertAct.Look { Title = "JACKPOT INCOMING", Accent = Color.white, Rainbow = true, Y = 216f, HitEvery = 0.29f, Hits = 6, Flash = 1f });
             case "point":
@@ -230,6 +234,20 @@ public static class Scenes
         {
             FakeStage(b, width);
             act.Paint(b, width, t, 1.1f, new VerdictAct.Look { Text = text, Color = color, Clear = clear, Flash = 1f });
+        };
+    }
+
+    // 試合の後のリプレイの枠（impact 秒が決め手の瞬間）。
+    private static Action<ShapeBrush, float, float> Replay(string title, Color color, bool slow, float impact)
+    {
+        var act = new ReplayAct();
+        return (b, width, t) =>
+        {
+            FakeStage(b, width);
+            act.Paint(b, width, new ReplayAct.Look
+            {
+                Title = title, Color = color, Time = t, Since = t >= impact ? t - impact : -1f, Progress = t / 2.5f, Slow = slow, Flash = 1f,
+            });
         };
     }
 

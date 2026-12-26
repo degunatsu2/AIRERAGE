@@ -5,6 +5,7 @@ using Airerage.Core.Match;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
+using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
 using UnityEngine;
@@ -683,8 +684,8 @@ namespace Airerage.Runtime.Presentation
                     float since = Time.time - _wantedAt[index];
                     look.WantedStamp = float.IsInfinity(since) ? 1f : Mathf.Clamp01(since / Mathf.Max(0.01f, _stampSeconds));
                     // 押した瞬間に札が少し揺れる。
-                    float impact = look.WantedStamp >= 0.35f ? Mathf.Clamp01(1f - (look.WantedStamp - 0.35f) / 0.3f) : 0f;
-                    look.Shake += new Vector2(Mathf.Sin(Time.time * 80f), Mathf.Cos(Time.time * 95f)) * 3f * impact;
+                    float impact = look.WantedStamp >= PlayerStatusPlate.StampLand ? Mathf.Clamp01(1f - (look.WantedStamp - PlayerStatusPlate.StampLand) / 0.35f) : 0f;
+                    look.Shake += new Vector2(Mathf.Sin(Time.time * 80f), Mathf.Cos(Time.time * 95f)) * 5f * impact * impact * AccessibilitySettings.Current.Shake01;
                     look.WantedEmphasis = EmphasisAfter(since);
                 }
                 else

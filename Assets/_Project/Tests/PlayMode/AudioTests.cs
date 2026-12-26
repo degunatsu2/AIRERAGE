@@ -137,6 +137,65 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>
+        /// 曲の中の今鳴っている所（TryGetPlayhead）と、これから鳴る時刻（TryGetTimeOf）: 鳴らし始める前は負、ループの終わりで始まりへ戻り、速さを
+        /// 変えると同じだけ速く進む。演出を曲の拍に合わせる時計（MusicClock）の元になる値（docs/18 4.23）。
+        /// </summary>
+        [Test]
+        public void LoopingMusic_Playhead_FollowsTheLoopAndTheSpeed()
+        {
+            const int rate = 44100;
+            var host = new GameObject("PlayheadTest");
+            AudioClip clip = AudioClip.Create("Loop", 10 * rate, 1, rate, false);
+            var cue = ScriptableObject.CreateInstance<MusicCue>();
+            cue.name = "PlayheadTest";
+            cue.Configure(clip, 2 * rate, 8 * rate, 0f);
+            double now = 5.0;
+            var music = new LoopingMusic(host, host, () => now);
+            try
+            {
+                Assert.That(music.TryGetPlayhead(out _), Is.False, "鳴らしていないのに位置を返した");
+                music.Play(cue, 0.5);
+                Assert.That(music.TryGetPlayhead(out double seconds), Is.True);
+                Assert.That(seconds, Is.EqualTo(-0.5).Within(1e-6), "鳴らし始める前の残りが違う");
+                Assert.That(music.TryGetTimeOf(1.0, out double at), Is.True);
+                Assert.That(at, Is.EqualTo(6.5).Within(1e-6), "1 秒の所が鳴る時刻が違う");
+
+                void Advance(double by)
+                {
+                    double until = now + by;
+                    while (now < until - 1e-9)
+                    {
+                        now = System.Math.Min(until, now + 1.0 / 60.0);
+                        music.Update();
+                    }
+                }
+                Advance(3.0);
+                music.TryGetPlayhead(out seconds);
+                Assert.That(seconds, Is.EqualTo(2.5).Within(1e-3));
+                // ループの終わり（8 秒）を 1 秒過ぎた所 = ループの始まり（2 秒）から 1 秒。
+                Advance(6.5);
+                music.TryGetPlayhead(out seconds);
+                Assert.That(seconds, Is.EqualTo(3.0).Within(1e-3), "ループの終わりで始まりへ戻らない");
+
+                music.Speed = 1.2f;
+                Advance(1.0);
+                music.TryGetPlayhead(out double before);
+                Advance(1.0);
+                music.TryGetPlayhead(out double after);
+                Assert.That(after - before, Is.EqualTo(1.2).Within(2e-3), "速さを変えても、進み方が同じ");
+                music.Stop();
+                Assert.That(music.TryGetPlayhead(out _), Is.False);
+            }
+            finally
+            {
+                music.Stop();
+                Object.Destroy(host);
+                Object.Destroy(cue);
+                Object.Destroy(clip);
+            }
+        }
+
+        /// <summary>
         /// 曲の速さを変える（docs/18 4.12。COIN RUSH で 1.2 倍）: 鳴らした直後・鳴っている途中・つなぎ目の近く・つなぎ目の直前のどれで変えても、
         /// 予約した区間がすき間も重なりもなくつながり、鳴る位置が飛ばない（途中で引き継いだら同じ位置から、ループの終わりからはループの
         /// 始まりへ）。新しい速さになるまでの遅れも確かめる。時計は偽物（音の出る機器がなくても確かめられる）。

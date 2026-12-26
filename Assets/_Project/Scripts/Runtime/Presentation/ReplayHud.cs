@@ -339,7 +339,7 @@ namespace Airerage.Runtime.Presentation
         private static void Diamond(Vector2 c, float r, Color color)
         {
             Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(45f, c);
+            GUI.matrix *= HudScale.Around(c, 1f, 45f);
             float s = r * 1.414f;
             Fill(new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s), color);
             GUI.matrix = matrix;

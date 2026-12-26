@@ -221,11 +221,11 @@ namespace Airerage.Runtime.Presentation
             for (int i = 0; i < 16; i++)
             {
                 // GUI.matrix の拡大の中で回す（RotateAroundPivot は画面の座標で回すので使わない）。
-                GUI.matrix = matrix * Matrix4x4.Translate(center) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, i * 22.5f + t * 20f));
+                GUI.matrix = matrix * HudScale.Around(center, 1f, i * 22.5f + t * 20f);
                 float inner = 40f + 70f * t;
                 float length = (i % 2 == 0 ? 60f : 34f) * (1f - t * 0.5f);
                 GUI.color = Color.Lerp(new Color(1f, 1f, 1f, strength), new Color(color.r, color.g, color.b, strength), t);
-                GUI.DrawTexture(new Rect(-2f, inner, 4f, length), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(center.x - 2f, center.y + inner, 4f, length), Texture2D.whiteTexture);
             }
             GUI.matrix = matrix;
         }

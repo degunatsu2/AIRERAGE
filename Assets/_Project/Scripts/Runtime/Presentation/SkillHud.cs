@@ -756,7 +756,7 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), center);
+            GUI.matrix *= HudScale.Around(center, scale);
             var rect = new Rect(center.x - BuffWidth * 0.5f, center.y - BuffHeight * 0.5f, BuffWidth, BuffHeight);
             Color previous = GUI.color;
             GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.09f, 0.85f * alpha));
@@ -772,7 +772,7 @@ namespace Airerage.Runtime.Presentation
             accent.a = alpha;
             var arrow = new Rect(rect.x + 8f, rect.y + 4f, BuffHeight - 8f, BuffHeight - 8f);
             Matrix4x4 beforeArrow = GUI.matrix;
-            GUIUtility.RotateAroundPivot(-90f, arrow.center);
+            GUI.matrix *= HudScale.Around(arrow.center, 1f, -90f);
             GUI.color = HudFade.Apply(accent);
             GUI.DrawTexture(arrow, _upArrow);
             GUI.matrix = beforeArrow;

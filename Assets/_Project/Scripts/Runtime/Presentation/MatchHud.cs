@@ -804,7 +804,7 @@ namespace Airerage.Runtime.Presentation
                 float y = bar * 0.12f - labelsOut * bar - barShift;
                 float alpha = 1f - labelsOut;
                 // ステージの色の菱形の印。
-                GUIUtility.RotateAroundPivot(45f, new Vector2(x + bar * 0.12f, y + bar * 0.34f));
+                GUI.matrix *= HudScale.Around(new Vector2(x + bar * 0.12f, y + bar * 0.34f), 1f, 45f);
                 GUI.color = new Color(_stageColor.r, _stageColor.g, _stageColor.b, alpha);
                 GUI.DrawTexture(new Rect(x + bar * 0.04f, y + bar * 0.26f, bar * 0.16f, bar * 0.16f), Texture2D.whiteTexture);
                 GUI.matrix = baseMatrix;
@@ -925,7 +925,7 @@ namespace Airerage.Runtime.Presentation
                     var rect = new Rect(0f, middle - 110f * unit, Screen.width, 220f * unit);
                     float width = GameFonts.CalcSize(_winner, new GUIContent(CenterText)).x;
                     float scale = Mathf.Lerp(1.8f, 1f, land) * Mathf.Min(1f, Screen.width * 0.8f / Mathf.Max(1f, width));
-                    GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), new Vector2(Screen.width * 0.5f, middle));
+                    GUI.matrix *= HudScale.Around(new Vector2(Screen.width * 0.5f, middle), scale);
                     float shift = 9f * unit;
                     GUI.color = new Color(0.02f, 0.03f, 0.05f, alpha);
                     GameFonts.Label(new Rect(rect.x + shift, rect.y + shift, rect.width, rect.height), CenterText, _winner);

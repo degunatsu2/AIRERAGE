@@ -39,6 +39,50 @@ namespace Airerage.Runtime.Presentation
             WorldLabels = shown;
         }
 
+        // 画面を横切る帯（真ん中・半分の幅と高さ・傾き・出したフレーム）。同時に出るのは 2 つまで（ミッションの帯と CLEAR! の札）。
+        private struct Cover
+        {
+            public Vector2 Center;
+            public float HalfWidth;
+            public float HalfHeight;
+            public float Slope;
+            public int Frame;
+        }
+
+        private static readonly Cover[] s_covers = { new Cover { Frame = -10 }, new Cover { Frame = -10 } };
+
+        /// <summary>
+        /// このフレームに、画面を横切る帯（uGUI の図形）が center（OnGUI の座標）を真ん中に出ている。OnGUI の頭上の札と数は帯の手前に描かれて
+        /// 題の文字に重なるので、帯の中にある物は出さない（<see cref="ShowsLabelAt"/>）。tilt は右が上がる傾き（度）。
+        /// </summary>
+        public static void CoverLabels(Vector2 center, float halfWidth, float halfHeight, float tilt = 0f)
+        {
+            int slot = s_covers[0].Frame == Time.frameCount ? 1 : 0;
+            s_covers[slot] = new Cover
+            {
+                Center = center, HalfWidth = halfWidth, HalfHeight = halfHeight, Slope = Mathf.Tan(tilt * Mathf.Deg2Rad), Frame = Time.frameCount,
+            };
+        }
+
+        /// <summary>at（OnGUI の座標）にある、キャラクターのそばの札・数・文字を出してよいか（WorldLabels と、画面を横切る帯）。</summary>
+        public static bool ShowsLabelAt(Vector2 at)
+        {
+            if (!WorldLabels)
+            {
+                return false;
+            }
+            foreach (Cover cover in s_covers)
+            {
+                float dx = at.x - cover.Center.x;
+                if (cover.Frame == Time.frameCount && Mathf.Abs(dx) < cover.HalfWidth
+                    && Mathf.Abs(at.y - cover.Center.y + cover.Slope * dx) < cover.HalfHeight)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>今の不透明さ（範囲の外は Reveal）。</summary>
         public static float Alpha => s_inRange ? s_alpha : Reveal;
 

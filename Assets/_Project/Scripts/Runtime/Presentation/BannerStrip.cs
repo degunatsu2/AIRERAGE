@@ -51,6 +51,11 @@ namespace Airerage.Runtime.Presentation
             _seconds = seconds;
             _shownFrame = Time.frameCount;
             _layer.Draw(_paint);
+            if (AlertAct.IsOpen(age, seconds))
+            {
+                float unit = Screen.height / 1080f;
+                HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * height), Screen.width, (AlertAct.Half + 14f) * unit, AlertAct.Tilt);
+            }
         }
 
         /// <summary>このフレームの帯に重ねる文字（OnGUI。Show を呼んだフレームだけ描く）。</summary>
@@ -66,22 +71,25 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             EnsureStyles();
+            // 行列は帯の真ん中を軸にした傾きだけにして、文字は画面の大きさに合わせた字の大きさで描く（行列で拡大した字は、ぼける）。
             float unit = Screen.height / 1080f;
-            float centerY = Screen.height * 0.5f - _look.Y * unit;
+            var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - _look.Y * unit);
             bool drawn = DecisionAct.CanDraw(_look.Title);
             Matrix4x4 matrix = GUI.matrix;
             Color previous = GUI.color;
-            GUI.matrix = matrix * Matrix4x4.TRS(new Vector3(Screen.width * 0.5f, centerY, 0f), Quaternion.Euler(0f, 0f, -AlertAct.Tilt), new Vector3(unit, unit, 1f));
-            float slide = AlertAct.Slide(_age, _seconds, Screen.width / unit);
+            GUI.matrix = matrix * HudScale.Around(center, 1f, -AlertAct.Tilt);
+            float slide = AlertAct.Slide(_age, _seconds, Screen.width);
             if (!drawn)
             {
                 Color title = Color.Lerp(_look.Accent, Color.white, 0.25f);
                 title.a = alpha;
-                GuidePlate.DrawText(new Rect(-900f + slide, -50f, 1800f, 66f), _look.Title, _title, title);
+                _title.fontSize = Mathf.RoundToInt(50f * unit);
+                GuidePlate.DrawText(new Rect(slide, center.y - 50f * unit, Screen.width, 66f * unit), _look.Title, _title, title);
             }
             if (!string.IsNullOrEmpty(sub))
             {
-                GuidePlate.DrawText(new Rect(-900f + slide * 0.4f, 14f, 1800f, 28f), sub, _sub, new Color(1f, 1f, 1f, alpha));
+                _sub.fontSize = Mathf.RoundToInt(22f * unit);
+                GuidePlate.DrawText(new Rect(slide * 0.4f, center.y + 14f * unit, Screen.width, 28f * unit), sub, _sub, new Color(1f, 1f, 1f, alpha));
             }
             GUI.matrix = matrix;
             GUI.color = previous;

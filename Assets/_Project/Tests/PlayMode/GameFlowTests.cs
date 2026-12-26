@@ -75,9 +75,9 @@ namespace Airerage.PlayMode.Tests
 
                 // TRAINING → キャラクター選択（T6-3）。
                 menu.Training.Button.onClick.Invoke();
-                // 決定の音と、画面を進む風の音（2026-11-07。どちらが先でもよい）。
+                // 決定の音と、札が画面を覆う切り替えの音（2026-12-26。どちらが先でもよい）。
                 Assert.That(new[] { sounds.History[sounds.History.Count - 2], sounds.History[sounds.History.Count - 1] },
-                    Is.EquivalentTo(new[] { SoundId.UiConfirm, SoundId.UiWhoosh }), "決定しても決定の音と進む風の音が鳴らない");
+                    Is.EquivalentTo(new[] { SoundId.UiConfirm, SoundId.UiCascade }), "決定しても決定の音と切り替えの音が鳴らない");
                 yield return null;
                 yield return null;
                 Assert.That(menu.ShowingCharacterSelect, Is.True, "TRAINING でキャラクター選択を出さない");

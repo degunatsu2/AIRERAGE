@@ -200,7 +200,8 @@ namespace Airerage.PlayMode.Tests
                 utility.GetMethod("ResetGlobalState", Any).Invoke(null, null);
                 Type clip = typeof(GUI).Assembly.GetType("UnityEngine.GUIClip", true);
                 MethodInfo push = clip.GetMethod("Internal_Push", Any, null, new[] { typeof(Rect), typeof(Vector2), typeof(Vector2), typeof(bool) }, null);
-                push.Invoke(null, new object[] { new Rect(0f, 0f, width, height), Vector2.zero, Vector2.zero, true });
+                // 切り取る範囲は、ゲームの OnGUI と同じ（とても広い）。画面の大きさにすると、行列で原点を動かして描いた物が、実際には出る所で切れる。
+                push.Invoke(null, new object[] { new Rect(-10000f, -10000f, 40000f, 40000f), Vector2.zero, Vector2.zero, true });
                 try
                 {
                     onGui.Invoke(behaviour, null);

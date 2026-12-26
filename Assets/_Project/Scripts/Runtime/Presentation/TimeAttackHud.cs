@@ -312,7 +312,7 @@ namespace Airerage.Runtime.Presentation
             float pop = age < 0.08f ? Mathf.Lerp(1.35f, 1f, age / 0.08f) : 1f;
             var rect = new Rect(Screen.width * 0.5f - 200f, y, 400f, 44f);
             Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), rect.center);
+            GUI.matrix *= HudScale.Around(rect.center, pop);
             int quarter = (_lastSplit + 1) * 25;
             GuidePlate.DrawText(rect, $"{quarter}%  {SplitText}", _bigStyle, HudFade.Apply(color));
             GUI.matrix = matrix;
@@ -329,7 +329,8 @@ namespace Airerage.Runtime.Presentation
             }
             Matrix4x4 matrix = GUI.matrix;
             float unit = Screen.height / 1080f * HudScale.Factor;
-            GUI.matrix = matrix * Matrix4x4.TRS(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), Quaternion.identity, new Vector3(unit, unit, 1f));
+            // 画面の真ん中を軸に拡大して、画面の座標で置く（Band）。
+            GUI.matrix = matrix * HudScale.Around(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), unit);
 
             GameFlow flow = FindFirstObjectByType<GameFlow>();
             string stage = flow != null && flow.TargetStage != null ? flow.TargetStage.DisplayName : string.Empty;
@@ -374,9 +375,9 @@ namespace Airerage.Runtime.Presentation
             GUI.matrix = matrix;
         }
 
-        // レーンの中の四角（真ん中が x・高さ y。y は上が正。レーンの傾きに合わせて横へずらす）。
+        // レーンの中の四角（画面の真ん中から、横へ x・上へ y の所が真ん中。レーンの傾きに合わせて横へずらす）。
         private static Rect Band(float x, float y, float width, float height) =>
-            new Rect(x + TimeResultAct.Shift(y) - width * 0.5f, -y - height * 0.5f, width, height);
+            new Rect(Screen.width * 0.5f + x + TimeResultAct.Shift(y) - width * 0.5f, Screen.height * 0.5f - y - height * 0.5f, width, height);
 
         // レーンと同じ傾きの帯。
         private static void Slanted(float x, float y, float width, float height, Color color)

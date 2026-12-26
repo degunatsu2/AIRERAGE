@@ -882,13 +882,26 @@ namespace Airerage.Runtime.Presentation
             Label(rect, place.ToString(), Mathf.RoundToInt(area.width * 0.6f), FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.1f, 0.09f, 0.12f), shadow: false);
         }
 
+        // 再戦に投票した時刻（人の番号ごと。印の出る動きのため）。
+        private readonly Dictionary<int, float> _votedAt = new Dictionary<int, float>();
+
         // 再戦に投票した印と、エモートの吹き出し（ネットワーク対戦。docs/23 T10-21）。center は札の左の余白の真ん中。
         private void DrawSocialMarks(ISimulationFeed feed, int index, float centerX, float y, float height)
         {
             Vector2 center = R(centerX, y + height * 0.5f, 0f, 0f).position;
-            if (feed is IRematchVote vote && vote.RematchVoters > 0 && vote.HasVotedRematch(index))
+            bool voted = feed is IRematchVote vote && vote.RematchVoters > 0 && vote.HasVotedRematch(index);
+            if (!voted)
             {
-                SocialHud.DrawVoteMark(center, 40f * _u);
+                _votedAt.Remove(index);
+            }
+            else
+            {
+                if (!_votedAt.TryGetValue(index, out float at))
+                {
+                    at = Time.unscaledTime;
+                    _votedAt[index] = at;
+                }
+                SocialHud.DrawVoteMark(center, 40f * _u, Time.unscaledTime - at);
             }
             if (feed is ISocialFeed social && SocialHud.TryLatestEmote(social.SocialEvents, index, true, social.SocialLocalPlayer, out SocialEvent emote))
             {

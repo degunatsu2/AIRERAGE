@@ -1,4 +1,4 @@
-"""音を「読む」道具（docs/29_motion_reference.md 1.4）。曲の拍・太鼓・音の高さ・区切りを数字と絵にし、動画の絵が音のどこに合っているか（音ハメ）を測る。
+"""音を「読む」道具（docs/29_motion_reference.md 1.2）。曲の拍・太鼓・音の高さ・区切りを数字と絵にし、動画の絵が音のどこに合っているか（音ハメ）を測る。
 
     python3 -I tools/video/listen.py beats 音か動画 [出力.png]                    速さ（BPM）・1 拍目・小節の頭・区切り・音の大きさ
     python3 -I tools/video/listen.py map   音か動画 出力.png --from 0 --to 12     波形・太鼓・音の高さを、拍の目盛りの上に並べる

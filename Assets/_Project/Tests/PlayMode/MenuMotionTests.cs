@@ -3,7 +3,9 @@ using System.Collections;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Data;
+using Airerage.Runtime.Presentation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -61,7 +63,7 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(transition.LastKind, Is.EqualTo(TransitionKind.SkyDive));
                 Assert.That(transition.GhostCount, Is.GreaterThan(0), "画面の写しを動かしていない");
                 Assert.That(camera.transform.position.z, Is.EqualTo(distance).Within(0.01f), "背景のカメラが前へ突進している");
-                Assert.That(GameObject.Find("SpeedLines"), Is.Not.Null, "速さの線がない");
+                Assert.That(GameObject.Find("Dive"), Is.Not.Null, "アンカーの菱形が広がる絵がない");
                 // 切り替えの途中でも、写しは本物の動きに合わせる（選んだ SINGLE は右へ出て、ほかの項目は下がる B13。2026-11-08）。
                 yield return WaitSeconds(0.45f);
                 Assert.That(transition.Running, Is.True, "前提: まだ切り替えの途中");
@@ -185,7 +187,7 @@ namespace Airerage.PlayMode.Tests
                 // メイン → キャラクター選択: 決定の衝撃と、斜めの札とアイコンのめくれ。
                 menu.Training.Button.onClick.Invoke();
                 Assert.That(new[] { sounds.History[sounds.History.Count - 2], sounds.History[sounds.History.Count - 1] },
-                    Is.EquivalentTo(new[] { SoundId.UiConfirm, SoundId.UiWhoosh }), "決定の音と進む風の音が鳴らない");
+                    Is.EquivalentTo(new[] { SoundId.UiConfirm, SoundId.UiCascade }), "決定の音と切り替えの音が鳴らない");
                 Assert.That(menu.ShowingCharacterSelect, Is.True, "決定ですぐにキャラクター選択へ入れ替わらない");
                 Assert.That(transition.LastKind, Is.EqualTo(TransitionKind.SlantCascade));
                 Assert.That(menu.Training.Burst, Is.Not.Null, "決定しても輪と火花が出ない（B10）");
@@ -204,15 +206,9 @@ namespace Airerage.PlayMode.Tests
                 yield return null;
                 yield return null;
                 yield return null;
-                GameObject band = GameObject.Find("Band");
-                Assert.That(band, Is.Not.Null, "斜めの札がない");
-                // 斜めの札の 1 枚目は選んだモードのイメージカラー（2026-11-07）。
-                bool modeColored = false;
-                foreach (SlantedPlate plate in band.transform.parent.GetComponentsInChildren<SlantedPlate>())
-                {
-                    modeColored |= plate.name == "Band" && plate.color == accent;
-                }
-                Assert.That(modeColored, Is.True, "斜めの札がモードの色でない");
+                Assert.That(GameObject.Find("Cascade"), Is.Not.Null, "決めた札が広がって画面を覆う図形がない");
+                // 広がる札は、選んだモードのイメージカラー（2026-11-07）。
+                Assert.That(SameHue(transition.LastAccent, accent), Is.True, "切り替えの図形がモードの色でない");
                 yield return WaitFor(() => !transition.Running, 3f, "キャラクター選択への切り替えが終わらない");
                 yield return null;
                 Assert.That(CopiesLeft(), Is.Zero, "演出が終わっても写しが残っている");
@@ -240,21 +236,13 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(cursorCorners[1].y, Is.LessThanOrEqualTo(plateCorners[1].y + 1f), "カーソルの印が札の高さからはみ出す");
                 Assert.That(menu.CharacterSelect.CursorRect(0).GetComponent<SlantedPlate>().color.a, Is.GreaterThan(0.9f), "カーソルの印がプレイヤーの色で塗られていない");
 
-                // 戻る: メインメニューへも斜めの札（「MAIN MENU」、水色、逆向き。2026-11-07）。
+                // 戻る: メインメニューへも同じ切り替え（「MAIN MENU」、水色、逆向き。2026-11-07）。
                 yield return Tap(keyboard, Key.Escape);
                 Assert.That(menu.ShowingMain, Is.True, "キャラクター選択から戻れない");
                 Assert.That(transition.LastKind, Is.EqualTo(TransitionKind.SlantCascade), "メインメニューへ戻るときに斜めの札でない");
                 Assert.That(transition.LastDirection, Is.EqualTo(-1), "戻るときに向きが逆にならない");
-                Assert.That(sounds.History, Does.Contain(SoundId.UiWhooshBack), "戻るときに戻る風の音が鳴らない");
-                yield return null;
-                yield return null;
-                yield return null;
-                bool mainLabel = false;
-                foreach (UnityEngine.UI.Text label in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
-                {
-                    mainLabel |= label.name == "Label" && label.text == "MAIN MENU";
-                }
-                Assert.That(mainLabel, Is.True, "戻るときの斜めの札に MAIN MENU がない");
+                Assert.That(sounds.History, Does.Contain(SoundId.UiCascadeBack), "戻るときの切り替えの音が鳴らない");
+                Assert.That(transition.LastLabel, Is.EqualTo("MAIN MENU"), "戻るときの図形に MAIN MENU がない");
                 yield return WaitFor(() => !transition.Running, 3f, "戻る切り替えが終わらない");
 
                 // 動いている途中に押すと、最後まで早送りする（押した入力は画面がそのまま受け取る）。
@@ -650,11 +638,12 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>
-        /// NETWORK の接続の画面を開いてすぐ（切り替えの途中）に戻っても、出ていく接続の画面の白い背景がフェードアウトする（2026-11-16 の指摘: 前の
-        /// 切り替えを早送りした同じフレームに写すと、消す予約の入った無効の CanvasGroup まで写り、濃さが効かずに白い背景が残った）。
+        /// NETWORK の接続の画面を開いてすぐ（切り替えの途中）に戻っても、出ていく接続の画面の白い背景が残らない（2026-11-16 の指摘: 前の
+        /// 切り替えを早送りした同じフレームに写すと、消す予約の入った無効の CanvasGroup まで写り、白い背景が残った）。2026-12-26 からは、出ていく
+        /// 画面は薄くならず、通り過ぎる斜めの帯の縁で切り取られる（マスク）。
         /// </summary>
         [UnityTest]
-        public IEnumerator Network_BackRightAfterOpening_FadesTheWhitePanel()
+        public IEnumerator Network_BackRightAfterOpening_CutsTheWhitePanelAway()
         {
             SceneManager.LoadScene("App");
             yield return null;
@@ -685,13 +674,9 @@ namespace Airerage.PlayMode.Tests
                 var group = ghost.GetComponent<CanvasGroup>();
                 Assert.That(group.enabled, Is.True, "写しの CanvasGroup が無効（濃さが効かない）");
                 var side = ghost.transform.Find("Side").GetComponent<MainMenuPanel>();
-                float start = Time.realtimeSinceStartup;
-                yield return WaitFor(() => Time.realtimeSinceStartup - start > 0.26f || !transition.Running, 3f, "時間が進まない");
-                if (ghost != null && ghost.activeInHierarchy)
-                {
-                    Assert.That(side.canvasRenderer.GetInheritedAlpha(), Is.LessThan(0.5f),
-                        $"戻る切り替えの途中で白い背景が薄くならない（{frames} フレームで戻った）");
-                }
+                Assert.That(side.maskable, Is.True, "白い背景がマスクを受けない");
+                Assert.That(side.GetComponentInParent<UnityEngine.UI.Mask>(), Is.Not.Null,
+                    $"出ていく画面が、帯の縁で切り取られない（{frames} フレームで戻った）");
                 yield return WaitFor(() => !transition.Running, 3f, "切り替えが終わらない");
                 yield return null;
                 Assert.That(CopiesLeft(), Is.Zero, "演出が終わっても写しが残っている");
@@ -703,7 +688,8 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>
-        /// タイトルロゴ（D-96。2026-11-16）: タイトルを出すたびに演出を始め（メインメニューから戻ったときも）、終わると止まる。
+        /// タイトルロゴ（D-96。2026-12-26 に曲の拍に合わせて作り直した）: ゲームを始めたときは曲の前奏に合わせた演出の終わりにロゴが出て、
+        /// メインメニューから戻ったときは短い演出。演出の途中で押しても、待たせずに進む（戻ったときのロゴは、隠れたままにならない）。
         /// </summary>
         [UnityTest]
         public IEnumerator Title_PlaysTheLogo_EachTimeItIsShown()
@@ -716,14 +702,31 @@ namespace Airerage.PlayMode.Tests
             TitleLogo logo = menu.TitleLogo;
             Assert.That(logo, Is.Not.Null, "タイトルロゴがない");
             Assert.That(logo.isActiveAndEnabled, Is.True, "タイトルにロゴが出ていない");
-            Assert.That(logo.Elapsed, Is.LessThan(TitleLogoTimeline.Duration + 3f), "タイトルを出したのにロゴの演出を始めていない");
-            yield return WaitFor(() => !logo.Playing, TitleLogoTimeline.Duration + 3f, "ロゴの演出が終わらない");
+            var stage = Object.FindFirstObjectByType<TitleStage>();
+            Assert.That(stage, Is.Not.Null, "ロゴの後ろの舞台がない");
+            Assert.That(stage.Opening, Is.True, "ゲームを始めたときの演出を始めていない");
+            Assert.That(logo.Hidden, Is.True, "演出の途中からロゴが見えている");
+
+            // 途中で押しても、すぐメインメニューへ。戻ったときは、短い演出でロゴが出る。
             menu.ContinueFromTitle();
+            Assert.That(menu.ShowingMain, Is.True, "演出の途中で押しても、メインメニューへ進まない");
             menu.Transition.Complete();
             yield return null;
             menu.ShowTitle();
+            Assert.That(stage.Opening, Is.False, "戻ったときにも長い演出をする");
+            Assert.That(logo.Hidden, Is.False, "途中で進んで戻ると、ロゴが隠れたまま");
             Assert.That(logo.Playing, Is.True, "メインメニューから戻ったときにロゴの演出をやり直さない");
             Assert.That(logo.Elapsed, Is.LessThan(0.2f));
+            yield return WaitFor(() => !logo.Playing, TitleLogoTimeline.Duration + 3f, "ロゴの短い演出が終わらない");
+
+            // 最後まで見たとき: 拍が進み、アンカーにつながる拍（曲の本編の頭）でロゴへ引き継ぐ。
+            menu.Transition.Complete();
+            stage.PlayOpening();
+            Assert.That(logo.Hidden, Is.True, "演出をやり直しても、ロゴが残っている");
+            yield return WaitFor(() => !logo.Hidden, 12f, "つながる拍になってもロゴが出ない");
+            Assert.That(stage.OpeningBeat, Is.EqualTo(TitleOpening.ConnectAt).Within(0.6f), "ロゴが出る拍が、アンカーにつながる拍とずれている");
+            yield return WaitFor(() => !stage.Opening, 4f, "演出が終わらない");
+            Assert.That(logo.isActiveAndEnabled, Is.True);
         }
 
         // 色の RGB が同じか（濃さは問わない）。
@@ -749,8 +752,14 @@ namespace Airerage.PlayMode.Tests
             Assert.That(NavigationGate.Current.Held, Is.True, "帯を閉じている間にメニューの決定を止めない");
             yield return WaitSeconds(0.3f);
             Assert.That(flow.LoadedScenes, Does.Contain("Menu"), "帯が閉じる前にメニューを外した");
+            yield return WaitFor(() => curtain.Closed, 2f, "ゲートが閉じきらない");
             yield return WaitFor(() => flow.Current == GameFlow.FlowScreen.Training && !flow.IsLoading, 15f, "トレーニングにならない");
+            // ゲートが閉じている間は、試合中の表示（ゲートより手前に描かれる）を出さない。
+            Assert.That(curtain.Closed, Is.True, "前提: 読み込みが済んだ直後は、まだ閉じている");
+            Assert.That(HudFade.Revealed, Is.False, "ゲートの手前に、試合中の表示が見える");
             yield return WaitFor(() => !curtain.Showing, 2f, "読み込みが済んでも黒い帯が開かない");
+            // 開ききってから、フェードインする。
+            yield return WaitFor(() => HudFade.Reveal > 0.999f, 2f, "ゲートが開いても、試合中の表示が隠れたまま");
             Assert.That(NavigationGate.Current.Held, Is.False, "帯が開いてもメニューの決定を止めたまま");
             Assert.That(EventSystem.current.sendNavigationEvents, Is.True);
         }

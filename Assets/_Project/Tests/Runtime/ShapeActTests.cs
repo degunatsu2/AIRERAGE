@@ -195,6 +195,14 @@ namespace Airerage.Runtime.Tests
             yield return Case("Dialog", 0f, 0.5f, (b, t) => DialogAct.Paint(b, Width, t, Color.red));
             var time = new TimeResultAct();
             yield return Case("TimeResult", 0f, 2f, (b, t) => time.Paint(b, Width, new TimeResultAct.Look { Time = t, Text = "1:02.35", NewRecord = true, Color = Color.yellow, Flash = 1f }));
+            var replay = new ReplayAct();
+            foreach (string title in new[] { "FINAL BLOW", "HIGHLIGHT" })
+            {
+                yield return Case("Replay " + title, -0.05f, 2.4f, (b, t) => replay.Paint(b, Width, new ReplayAct.Look
+                {
+                    Title = title, Color = Blue, Time = t, Since = t - 1.1f < 0f ? -1f : t - 1.1f, Progress = t / 2.4f, Slow = title == "FINAL BLOW", Flash = 1f,
+                }));
+            }
             var alert = new AlertAct();
             foreach (AlertAct.Look look in new[]
             {
@@ -312,6 +320,16 @@ namespace Airerage.Runtime.Tests
                 Assert.That(ResultAct.RowOffset(i, 3f), Is.EqualTo(0f).Within(0.01f), $"{i} 番目の札が元の場所に止まらない");
                 Assert.That(ResultAct.RowOffset(i, 0f), Is.GreaterThan(400f), $"{i} 番目の札が初めから見えている");
             }
+        }
+
+        [Test]
+        public void Replay_BarsBiteInAtTheImpact_AndComeBackToRest()
+        {
+            Assert.That(ReplayAct.Height(-1f), Is.EqualTo(ReplayAct.Band), "決め手の前から、帯の高さが変わっている");
+            Assert.That(ReplayAct.Height(0f), Is.GreaterThan(ReplayAct.Band + 20f), "決め手の瞬間に、帯が食い込まない");
+            Assert.That(ReplayAct.Height(0.8f), Is.EqualTo(ReplayAct.Band).Within(1f), "食い込んだ帯が戻らない");
+            Assert.That(ReplayAct.TextIn(0f), Is.EqualTo(0f), "帯が来る前から文字が出ている");
+            Assert.That(ReplayAct.TextIn(ReplayAct.TextAt + 0.3f), Is.EqualTo(1f).Within(0.001f), "帯の中の文字が出そろわない");
         }
 
         [Test]

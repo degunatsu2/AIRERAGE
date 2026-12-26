@@ -5,6 +5,7 @@ using Airerage.Runtime.Data;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -13,8 +14,9 @@ namespace Airerage.Runtime.Presentation
     /// <summary>
     /// 試合の後のリプレイの見せ方（docs/23_quality_up_plan.md T10-11。V-1 決着の場面のスロー・V-2 ハイライト）。
     /// リプレイを見せている間だけ、いつものカメラ（Cinemachine の CinemachineBrain）を止めて、決め手の 2 人に寄ったカメラにする
-    /// （スローの間はさらに寄る）。上下に黒い帯（シネマスコープ）を付け、上の帯に「● REPLAY」と場面の名前（FINAL BLOW・HIGHLIGHT と
-    /// その人）、下の帯に決め手の数字（何ヒット・ダメージ・撃破）、右下に飛ばす操作。切り替えと決め手の瞬間に白い光（A-6 の光の強さ）。
+    /// （スローの間はさらに寄る）。上下の帯・「REPLAY」の札・場面の名前（FINAL BLOW・HIGHLIGHT）・決め手の瞬間の動きは、図形の演出
+    /// （ReplayAct。docs/15 6.80）。その中に、上の帯はその人の名前、下の帯は決め手の数字（何ヒット・ダメージ・撃破）と飛ばす操作の文字を
+    /// 重ねる。切り替えと決め手の瞬間に白い光（A-6 の光の強さ）。
     /// Enter ／ ゲームパッドの A（南のボタン）で飛ばす（一時停止の間と、場面の始めの 0.5 秒は受け付けない）。
     /// 表示だけで、シミュレーションには何も書かない（MatchIntroCamera と同じカメラの借り方）。
     /// </summary>
@@ -52,9 +54,12 @@ namespace Airerage.Runtime.Presentation
         private float _currentDistance;
         private float _shownSince;
         private float _flashAt = -10f;
+        private float _impactAt = -10f;
+        private bool _hasImpact;
         private int _lastTick = -1;
-        private GUIStyle _tag;
-        private GUIStyle _title;
+        private ActLayer _layer;
+        private readonly ReplayAct _act = new ReplayAct();
+        private System.Action<ShapeBrush, float> _paint;
         private GUIStyle _sub;
         private GUIStyle _hint;
 
@@ -70,6 +75,9 @@ namespace Airerage.Runtime.Presentation
         /// <summary>飛ばした回数（テスト用）。</summary>
         public int Skips { get; private set; }
 
+        /// <summary>決め手の瞬間の動きを見せた回数（テスト用）。</summary>
+        public int Impacts { get; private set; }
+
         private void Awake()
         {
             _feed = _source as ISimulationFeed;
@@ -79,7 +87,11 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed・IInstantReplaySource）かカメラが設定されていません", this);
                 enabled = false;
+                return;
             }
+            // 試合の図形の演出（撃破の柱など）より手前。
+            _layer = ActLayer.Create(this, "ReplayActs", 2);
+            _paint = Paint;
         }
 
         private void OnDisable()
@@ -135,6 +147,7 @@ namespace Airerage.Runtime.Presentation
                 _shownStage = _replay.Stage;
                 _shownSince = Time.unscaledTime;
                 _flashAt = Time.unscaledTime;
+                _hasImpact = false;
                 _lastTick = _replay.World.Tick;
                 cut = true;
                 Describe();
@@ -148,10 +161,35 @@ namespace Airerage.Runtime.Presentation
             if (impact >= 0 && _lastTick < impact && tick >= impact)
             {
                 _flashAt = Time.unscaledTime;
+                _impactAt = Time.unscaledTime;
+                _hasImpact = true;
+                Impacts++;
             }
             _lastTick = tick;
             Frame(cut);
+            _layer.Draw(_paint);
         }
+
+        private void Paint(ShapeBrush b, float width)
+        {
+            if (_replay == null)
+            {
+                return;
+            }
+            _act.Paint(b, width, new ReplayAct.Look
+            {
+                Title = Title,
+                Color = _feed.ColorOf(_replay.Focus),
+                Time = Time.unscaledTime - _shownSince,
+                Since = SinceImpact,
+                Progress = _replay.Progress,
+                Slow = _replay.Speed < 1f,
+                Flash = AccessibilitySettings.Current.Flash01,
+            });
+        }
+
+        // 決め手の瞬間からの秒（まだなら負）。
+        private float SinceImpact => _hasImpact ? Time.unscaledTime - _impactAt : -1f;
 
         // 場面の名前と、下の帯の数字。
         private void Describe()
@@ -316,46 +354,32 @@ namespace Airerage.Runtime.Presentation
             }
             EnsureStyles();
             Color previous = GUI.color;
+            Matrix4x4 matrix = GUI.matrix;
             float width = Screen.width;
             float height = Screen.height;
+            float unit = height / 1080f;
             float since = Time.unscaledTime - _shownSince;
-            float bar = height * 0.1f * Ease(since / 0.22f);
-            Color accent = _feed.ColorOf(_replay.Focus);
-
-            // 上下の黒い帯と、内側の縁の決め手の人の色の線。
-            GUI.color = new Color(0f, 0f, 0f, 0.92f);
-            GUI.DrawTexture(new Rect(0f, 0f, width, bar), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(0f, height - bar, width, bar), Texture2D.whiteTexture);
-            GUI.color = accent;
-            GUI.DrawTexture(new Rect(0f, bar - 3f, width, 3f), Texture2D.whiteTexture);
-            // 下の帯の縁は、場面の進み具合のバー。
-            GUI.color = new Color(1f, 1f, 1f, 0.25f);
-            GUI.DrawTexture(new Rect(0f, height - bar, width, 3f), Texture2D.whiteTexture);
-            GUI.color = accent;
-            GUI.DrawTexture(new Rect(0f, height - bar, width * _replay.Progress, 3f), Texture2D.whiteTexture);
-
-            if (bar > height * 0.06f)
+            float shown = ReplayAct.TextIn(since);
+            if (shown > 0f)
             {
-                float pad = height * 0.04f;
-                // 上の帯の左: 点滅する赤い丸と REPLAY、スローなら速さ。
-                bool blink = Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f;
-                GUI.color = blink ? new Color(1f, 0.22f, 0.2f) : new Color(1f, 0.22f, 0.2f, 0.25f);
-                GameFonts.Label(new Rect(pad, 0f, 60f, bar), "●", _tag);
-                GUI.color = Color.white;
-                string replayTag = _replay.Speed < 1f ? $"REPLAY  ×{_replay.Speed:0.00}" : "REPLAY";
-                GameFonts.Label(new Rect(pad + 34f, 0f, 360f, bar), replayTag, _tag);
-                // 上の帯の右: 場面の名前と、その人（名前とキャラクター）。
-                string who = Who(_replay.Focus);
-                GUI.color = accent;
-                GameFonts.Label(new Rect(width * 0.4f, 0f, width * 0.6f - pad, bar * 0.66f), Title, _title);
-                GUI.color = new Color(1f, 1f, 1f, 0.85f);
-                GameFonts.Label(new Rect(width * 0.4f, bar * 0.56f, width * 0.6f - pad, bar * 0.4f), who, _sub);
-                // 下の帯: 決め手の数字（真ん中）と、飛ばす操作（右）。
-                GUI.color = Color.white;
-                GameFonts.Label(new Rect(0f, height - bar, width, bar), Stats, _statsStyle);
+                // 帯の中の文字（帯・札・場面の名前は ReplayAct）。どれも、帯の中ですべり込む。
+                float bar = ReplayAct.Band * unit;
+                float pad = 44f * unit;
+                float slide = 60f * unit * (1f - shown);
+                float push = (ReplayAct.Height(SinceImpact) - ReplayAct.Band) * unit;
+                // 上の帯の右: 場面の名前の下に、その人（名前とキャラクター）。
+                GUI.color = new Color(1f, 1f, 1f, 0.85f * shown);
+                GameFonts.Label(new Rect(width * 0.4f + slide, bar * 0.6f, width * 0.6f - pad, bar * 0.36f), Who(_replay.Focus), _sub);
+                // 下の帯: 決め手の数字（真ん中。決め手の瞬間に大きく跳ねる）と、飛ばす操作（右）。
+                float pop = _hasImpact ? 0.35f * Mathf.Exp(-9f * SinceImpact) : 0f;
+                var stats = new Rect(-slide, height - bar - push * 0.5f, width, bar);
+                GUI.matrix = matrix * HudScale.Around(stats.center, 1f + pop);
+                GUI.color = new Color(1f, 1f, 1f, shown);
+                GameFonts.Label(stats, Stats, _statsStyle);
+                GUI.matrix = matrix;
                 if (since >= SkipLockSeconds)
                 {
-                    GUI.color = new Color(1f, 1f, 1f, 0.7f);
+                    GUI.color = new Color(1f, 1f, 1f, 0.7f * UiEase.OutCubic((since - SkipLockSeconds) / 0.2f));
                     GameFonts.Label(new Rect(width * 0.6f, height - bar, width * 0.4f - pad, bar), Loc.T("SKIP  ▶▶  Enter / Ⓐ", "スキップ  ▶▶  Enter / Ⓐ"), _hint);
                 }
             }
@@ -390,28 +414,20 @@ namespace Airerage.Runtime.Presentation
 
         private void EnsureStyles()
         {
-            if (_tag != null)
+            if (_sub != null)
             {
                 return;
             }
             float scale = Mathf.Max(0.6f, Screen.height / 1080f);
-            _tag = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(30 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _title = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(44 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight });
             _sub = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(22 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight });
             _statsStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(30 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
             _hint = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }, Loc.Japanese);
-            foreach (GUIStyle style in new[] { _tag, _title, _sub, _statsStyle, _hint })
+            foreach (GUIStyle style in new[] { _sub, _statsStyle, _hint })
             {
                 style.normal.textColor = Color.white;
                 style.clipping = TextClipping.Overflow;
                 style.wordWrap = false;
             }
-        }
-
-        private static float Ease(float t)
-        {
-            t = Mathf.Clamp01(t);
-            return 1f - (1f - t) * (1f - t) * (1f - t);
         }
     }
 }

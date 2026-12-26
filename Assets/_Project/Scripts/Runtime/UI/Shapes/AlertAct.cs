@@ -23,7 +23,9 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>帯の傾き（度。右が上がる）。</summary>
         public const float Tilt = 3f;
 
-        private const float Half = 60f;
+        /// <summary>帯の高さの半分。</summary>
+        public const float Half = 60f;
+
         private const float Exit = 0.4f;
         private const float Fly = 0.1f;
 
@@ -72,6 +74,9 @@ namespace Airerage.Runtime.UI.Shapes
             }
             return -0.026f * Mathf.Exp(-13f * s) * Mathf.Sin(46f * s);
         }
+
+        /// <summary>帯が開いているか（線だけの間は false）。</summary>
+        public static bool IsOpen(float t, float seconds) => t > Open + 0.05f && t < seconds - 0.08f;
 
         /// <summary>単語 index が止まる時刻（秒）。</summary>
         public static float LandAt(int index, float hitEvery) => hitEvery > 0f ? FirstHit + hitEvery * (index + 1) : Land + 0.08f * index;

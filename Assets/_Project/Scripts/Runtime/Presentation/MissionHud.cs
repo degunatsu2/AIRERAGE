@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Airerage.Core.Common;
 using Airerage.Core.Match;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
@@ -56,6 +57,7 @@ namespace Airerage.Runtime.Presentation
         private int _localIndex = -1;
         private bool _localOut;
         private float _announceAt = float.NegativeInfinity;
+        private bool _announced = true;
         private float _pointAt = float.NegativeInfinity;
         private float _feedbackAt = float.NegativeInfinity;
         private string _feedbackText = string.Empty;
@@ -164,6 +166,7 @@ namespace Airerage.Runtime.Presentation
                 _localResult = MissionResult.Pending;
                 _localOut = false;
                 _announceAt = float.NegativeInfinity;
+                _announced = true;
                 _pointAt = float.NegativeInfinity;
                 _feedbackAt = float.NegativeInfinity;
             }
@@ -183,6 +186,7 @@ namespace Airerage.Runtime.Presentation
             }
             MissionText = Describe(match.MissionKind);
             TrackStart(match);
+            PlayAnnouncement();
             TrackLocal(match);
             TrackJudgement(match);
             bool spectate = _localIndex >= 0 && !match.HasEnded && _feed.GetState(_localIndex).Combat.Eliminated;
@@ -207,6 +211,16 @@ namespace Airerage.Runtime.Presentation
                 });
             }
             _verdictLayer.Draw(_paintVerdict);
+            float age = Time.time - _feedbackAt;
+            if (age > 0.03f && age < _feedbackSeconds - 0.1f)
+            {
+                float unit = Screen.height / ShapeGraphic.Height;
+                float half = ShapeBrush.Width(_feedbackText, VerdictAct.Size, 0.02f) * 0.5f + 190f;
+                // 脱落の札は、下に添える文の所まで。
+                float below = _feedbackText == "OUT" ? 44f : 0f;
+                HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f + (below * 0.5f - VerdictAct.Y) * unit), half * unit,
+                    ((VerdictAct.Height + below) * 0.5f + 16f) * unit);
+            }
         }
 
         // 画面を横切る帯（画面の真ん中より少し上）: ポイントを取ったとき、ミッションが出たとき。文字は OnGUI で重ねる。
@@ -222,7 +236,7 @@ namespace Airerage.Runtime.Presentation
             {
                 _strip.Show(this, _pointTitle, _pointColor, false, point, _pointSeconds, 0.4f);
             }
-            else if (announce < _announceSeconds)
+            else if (announce >= 0f && announce < _announceSeconds)
             {
                 _strip.Show(this, MissionText, ColorOf(MissionRules.SpecOf(match.MissionKind).Style), false, announce, _announceSeconds, 0.4f);
             }
@@ -265,7 +279,20 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            _announceAt = Time.time;
+            // 試合の始まりと同時のミッションは、真ん中を横切っている「ROLL!」が抜けてから帯を出す（上の札は、すぐに出ている）。
+            float sinceStart = (_feed.CurrentTick - _feed.Rules.CountdownTicks) * SimTime.DeltaTime;
+            _announceAt = Time.time + Mathf.Max(0f, RoundCallAct.GoSeconds - 0.15f - sinceStart);
+            _announced = false;
+        }
+
+        // 帯が開く瞬間に、音を鳴らす。
+        private void PlayAnnouncement()
+        {
+            if (_announced || Time.time < _announceAt)
+            {
+                return;
+            }
+            _announced = true;
             Announcements++;
             Play(SoundId.BankNotice);
         }

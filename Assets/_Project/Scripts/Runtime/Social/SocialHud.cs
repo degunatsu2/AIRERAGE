@@ -14,9 +14,13 @@ namespace Airerage.Runtime.Social
         /// <summary>エモートの吹き出しを出しておく秒数。</summary>
         public const float EmoteSeconds = 2.6f;
 
-        // 吹き出しが飛び出す時間と、消え始める時間（残りの秒数）。
-        private const float PopSeconds = 0.22f;
-        private const float FadeSeconds = 0.45f;
+        // 吹き出しと印が飛び出す時間と、去る時間（残りの秒数）。去るときは速く縮む。
+        private const float PopSeconds = 0.26f;
+        private const float LeaveSeconds = 0.14f;
+
+        // ピンが上から落ちてくる長さと高さ。
+        private const float DropSeconds = 0.1f;
+        private const float DropHeight = 150f;
 
         private static readonly Color Ink = new Color(0.08f, 0.09f, 0.12f);
         private static readonly Color VoteGreen = new Color(0.25f, 0.86f, 0.45f);
@@ -33,8 +37,8 @@ namespace Airerage.Runtime.Social
         // ---- エモート（U-2） ----
 
         /// <summary>
-        /// エモート e の吹き出しを、tail（吹き出しの尾の先。OnGUI の座標）の上に描く。出す時間を過ぎていれば何もしない。飛び出して、
-        /// ふわふわ揺れて、最後に薄くなって消える。
+        /// エモート e の吹き出しを、tail（吹き出しの尾の先。OnGUI の座標）の上に描く。出す時間を過ぎていれば何もしない。尾の先から傾きながら
+        /// 弾んで開き、ふわふわ揺れて、最後に尾の先へ縮んで消える。
         /// </summary>
         public static void DrawEmoteBubble(Vector2 tail, in SocialEvent e, float scale = 1f)
         {
@@ -51,12 +55,14 @@ namespace Airerage.Runtime.Social
             float height = 40f * scale;
             float bob = Mathf.Sin(e.Age * 5.2f) * 2.5f * scale;
             var rect = new Rect(tail.x - 14f * scale, tail.y - height - 10f * scale + bob, width, height);
-            float alpha = Mathf.Clamp01((EmoteSeconds - e.Age) / FadeSeconds);
-            float pop = Pop(e.Age / PopSeconds);
+            float leave = UiEase.InCubic(UiEase.Span(e.Age, EmoteSeconds - LeaveSeconds, LeaveSeconds));
+            float alpha = 1f - leave;
+            float pop = UiEase.OutBack(e.Age / PopSeconds, 2.6f) * (1f - 0.7f * leave);
+            float tilt = -22f * (1f - UiEase.Spring(e.Age / 0.7f, 5f, 5f));
 
             Matrix4x4 matrix = GUI.matrix;
             Color previous = GUI.color;
-            GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), new Vector2(rect.x + 14f * scale, rect.yMax + 10f * scale));
+            GUI.matrix = matrix * HudScale.Around(new Vector2(rect.x + 14f * scale, rect.yMax + 10f * scale), Mathf.Max(0.001f, pop), tilt);
             Color edge = CommsCatalog.EmoteColor(id);
             // 縁（エモートの色）→ 白い吹き出し → 尾 → 文字。
             GUI.color = HudFade.Apply(new Color(edge.r, edge.g, edge.b, alpha));
@@ -94,13 +100,24 @@ namespace Airerage.Runtime.Social
 
         // ---- 再戦の投票（A-11） ----
 
-        /// <summary>再戦に投票した印（緑の丸にチェック）を center に描く。age は投票してからの秒数（飛び出す）。</summary>
-        public static void DrawVoteMark(Vector2 center, float size)
+        /// <summary>再戦に投票した印（緑の丸にチェック）を center に描く。age は投票してからの秒数（回りながら弾んで出て、輪が広がる）。</summary>
+        public static void DrawVoteMark(Vector2 center, float size, float age)
         {
             Prepare();
             Color previous = GUI.color;
+            Matrix4x4 matrix = GUI.matrix;
+            float ring = UiEase.Span(age, 0.06f, 0.4f);
+            if (ring > 0f && ring < 1f)
+            {
+                float wide = size * Mathf.Lerp(0.9f, 2.4f, UiEase.Expo(ring));
+                GUI.color = HudFade.Apply(new Color(VoteGreen.r, VoteGreen.g, VoteGreen.b, 1f - ring));
+                GUI.DrawTexture(new Rect(center.x - wide * 0.5f, center.y - wide * 0.5f, wide, wide), _ring);
+            }
+            float pop = UiEase.OutBack(age / PopSeconds, 2.8f);
+            GUI.matrix = matrix * HudScale.Around(center, Mathf.Max(0.001f, pop), -70f * (1f - UiEase.Expo(age / 0.3f)));
             GUI.color = HudFade.Apply(Color.white);
             GUI.DrawTexture(new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size), _check);
+            GUI.matrix = matrix;
             GUI.color = previous;
         }
 
@@ -133,7 +150,8 @@ namespace Airerage.Runtime.Social
         {
             var kind = (PingKind)e.Id;
             Color color = CommsCatalog.PingColor(kind);
-            float alpha = Mathf.Clamp01((PingRules.Lifetime - e.Age) / 0.8f);
+            float leave = UiEase.InCubic(UiEase.Span(e.Age, PingRules.Lifetime - LeaveSeconds, LeaveSeconds));
+            float alpha = 1f - leave;
             var world = new Vector3(e.Position.x, e.Position.y, 0f);
             Color previous = GUI.color;
             if (ScreenEdgeMarker.Locate(camera, world, 56f * scale, out Vector2 edge, out float angle))
@@ -145,24 +163,46 @@ namespace Airerage.Runtime.Social
                 GUI.color = previous;
                 return;
             }
-            float pop = Pop(e.Age / PopSeconds);
-            float size = 30f * scale * pop;
-            // 1 秒ごとに広がって消える輪（印に目が行くように。最初の 2 回だけ大きく）。
-            float ringT = Mathf.Repeat(e.Age, 1f);
-            float ringSize = Mathf.Lerp(size, size * (e.Age < 2f ? 3.2f : 2.2f), ringT);
-            GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, alpha * (1f - ringT) * 0.85f));
-            GUI.DrawTexture(new Rect(edge.x - ringSize * 0.5f, edge.y - ringSize * 0.5f, ringSize, ringSize), _ring);
+            // 印は、光の線を引きながら上から落ちてきて、指した所に刺さる。刺さった瞬間に白く光ってから本来の色へ。
+            float fall = UiEase.InCubic(UiEase.Span(e.Age, 0f, DropSeconds));
+            float landed = e.Age - DropSeconds;
+            var at = new Vector2(edge.x, edge.y - DropHeight * scale * (1f - fall));
+            float squash = landed >= 0f ? 0.45f * Mathf.Exp(-14f * landed) * Mathf.Cos(landed * 34f) : 0f;
+            float size = 30f * scale * (1f + squash) * (1f - 0.6f * leave);
+            float trail = 1f - UiEase.Span(e.Age, DropSeconds, 0.16f);
+            if (trail > 0f)
+            {
+                float top = edge.y - DropHeight * 1.5f * scale;
+                float thin = 5f * scale * trail;
+                GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, trail));
+                GUI.DrawTexture(new Rect(at.x - thin * 0.5f, top, thin, Mathf.Max(0f, at.y - top)), Texture2D.whiteTexture);
+            }
+            if (landed >= 0f)
+            {
+                // 刺さってから 1 秒ごとに広がって消える輪（最初の 2 回だけ大きく）。出だしが速く、広がりながら薄くなる。
+                float ringT = Mathf.Repeat(landed, 1f);
+                float ringSize = Mathf.Lerp(size * 0.8f, 30f * scale * (landed < 2f ? 4.2f : 2.4f), UiEase.Expo(ringT));
+                GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, alpha * (1f - ringT) * (1f - ringT)));
+                GUI.DrawTexture(new Rect(edge.x - ringSize * 0.5f, edge.y - ringSize * 0.5f, ringSize, ringSize), _ring);
+            }
             // 人の色の縁 → 種類の色の菱形（45° 回した四角）。
             Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(45f, edge);
+            GUI.matrix = matrix * HudScale.Around(at, 1f, 45f);
             float outline = size + 7f * scale;
+            float white = landed >= 0f ? Mathf.Exp(-9f * landed) * AccessibilitySettings.Current.Flash01 : 0f;
             GUI.color = HudFade.Apply(new Color(owner.r, owner.g, owner.b, alpha));
-            GUI.DrawTexture(new Rect(edge.x - outline * 0.5f, edge.y - outline * 0.5f, outline, outline), _diamond);
-            GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, alpha));
-            GUI.DrawTexture(new Rect(edge.x - size * 0.5f, edge.y - size * 0.5f, size, size), _diamond);
+            GUI.DrawTexture(new Rect(at.x - outline * 0.5f, at.y - outline * 0.5f, outline, outline), _diamond);
+            Color body = Color.Lerp(color, Color.white, white);
+            GUI.color = HudFade.Apply(new Color(body.r, body.g, body.b, alpha));
+            GUI.DrawTexture(new Rect(at.x - size * 0.5f, at.y - size * 0.5f, size, size), _diamond);
             GUI.matrix = matrix;
-            string distance = from.HasValue ? $"{Mathf.RoundToInt((e.Position - from.Value).magnitude)}m" : null;
-            DrawLabel(new Vector2(edge.x, edge.y + size * 0.5f + 8f * scale), CommsCatalog.PingText(kind), e.Name, distance, owner, alpha, scale);
+            if (landed >= 0f)
+            {
+                float shown = UiEase.Glide(UiEase.Span(landed, 0f, 0.24f));
+                string distance = from.HasValue ? $"{Mathf.RoundToInt((e.Position - from.Value).magnitude)}m" : null;
+                DrawLabel(new Vector2(edge.x, edge.y + 15f * scale + (8f + 14f * (1f - shown)) * scale), CommsCatalog.PingText(kind), e.Name, distance,
+                    owner, alpha * UiEase.Clamp01(shown * 1.5f), scale);
+            }
             GUI.color = previous;
         }
 
@@ -178,19 +218,6 @@ namespace Airerage.Runtime.Social
                 new Color(owner.r, owner.g, owner.b, alpha));
         }
 
-        // 0 → 1 で 0 から少し大きくなって 1 に戻る（飛び出す動き）。
-        private static float Pop(float t)
-        {
-            if (t >= 1f)
-            {
-                return 1f;
-            }
-            t = Mathf.Clamp01(t);
-            const float overshoot = 1.7f;
-            float u = t - 1f;
-            return 1f + (overshoot + 1f) * u * u * u + overshoot * u * u;
-        }
-
         private static Rect Expand(Rect rect, float by)
         {
             return new Rect(rect.x - by, rect.y - by, rect.width + by * 2f, rect.height + by * 2f);
@@ -201,7 +228,7 @@ namespace Airerage.Runtime.Social
         {
             Matrix4x4 matrix = GUI.matrix;
             var center = new Vector2(top.x, top.y + size * 0.35f);
-            GUIUtility.RotateAroundPivot(90f, center);
+            GUI.matrix = matrix * HudScale.Around(center, 1f, 90f);
             float s = size + grow;
             GUI.DrawTexture(new Rect(center.x - s * 0.5f, center.y - s * 0.5f, s, s), _arrow);
             GUI.matrix = matrix;

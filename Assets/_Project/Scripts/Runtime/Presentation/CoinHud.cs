@@ -364,6 +364,10 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 Vector2 dot = tagged ? new Vector2(tag.xMax + 13f, tag.center.y) : new Vector2(screen.x - 18f, screen.y);
+                if (!HudFade.ShowsLabelAt(tagged ? tag.center : dot))
+                {
+                    continue;
+                }
                 GUI.color = HudFade.Apply(_color);
                 GUI.DrawTexture(new Rect(dot.x - 8f, dot.y - 8f, 16f, 16f), _dot);
                 DrawHeld(i, state.Coins.Held, new Vector2(dot.x + 12f, dot.y));
@@ -433,7 +437,7 @@ namespace Airerage.Runtime.Presentation
             Scaled(word.center, 1f + 0.45f * pop, word, $"CHAIN \u00d7{chain}", _chain, Color.Lerp(color, Color.white, pop));
         }
 
-        // 予告の間は、出る地点の上に「100 IN n」（画面の外の札は EdgeGuideLayer、画面のお知らせは NoticeHud が描く）。
+        // 予告の間は、出る地点の下に「100 IN n」（画面の外の札は EdgeGuideLayer、画面のお知らせは NoticeHud が描く）。
         private void DrawJackpot()
         {
             if (!JackpotIncoming || JackpotOffscreen)
@@ -441,9 +445,10 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             Color rainbow = Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f);
-            if (ToScreen(_jackpotPosition + new Vector3(0f, 1.6f, 0f), out Vector2 above))
+            // 上には誘導表示の「▼」が、まわりには現れる前の枠が出るので、枠の下に。
+            if (ToScreen(_jackpotPosition - new Vector3(0f, 2.3f, 0f), out Vector2 below))
             {
-                Shadowed(new Rect(above.x - 100f, above.y - 18f, 200f, 36f), $"{CoinView.RainbowValue} IN {_secondsUntilJackpot}", _popup, rainbow);
+                Shadowed(new Rect(below.x - 100f, below.y - 18f, 200f, 36f), $"{CoinView.RainbowValue} IN {_secondsUntilJackpot}", _popup, rainbow);
             }
         }
 

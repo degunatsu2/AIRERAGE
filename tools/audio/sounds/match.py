@@ -448,17 +448,20 @@ def hot_area() -> np.ndarray:
 
 
 def wanted() -> np.ndarray:
-    """WANTED: 手配書に判を押す「ダンッ」と、低くうねるサイレン。"""
-    m = Mix(1.7)
-    m.add(p.slap(0.1), 0.004, -2)
-    m.add(p.body(0.6), 0.005, -1)
+    """WANTED: 落ちてくる判の風（0.1 秒）→ 手配書に押す「ダンッ」→ 低くうねるサイレン。"""
+    m = Mix(1.8)
+    hit = 0.1
+    m.add(p.gust(0.11, curve((0, 900), (1, 5200)), curve((0, 0.15), (0.95, 1), (1, 0)), 0.0, 0.0, 661), 0.0, -9, by_peak=False)
+    m.add(p.slap(0.1), hit, -1)
+    m.add(p.body(0.6), hit, 0)
+    m.add(p.clamp(0.7), hit, -8)
     t = f.times(1.3)
     hz = 196 * 2 ** (0.42 * (0.5 - 0.5 * np.cos(2 * np.pi * t / 0.62)))
     phase = 2 * np.pi * np.cumsum(hz) / f.SR
     tone = sum(a * np.sin(k * phase) for k, a in ((1, 1), (2, 0.65), (3, 0.5), (4, 0.33), (5, 0.25), (6, 0.18)))
     siren = f.envelope(cut(f.drive(f.both(tone), 5), 140, 2300), [(0, -40), (0.08, -4), (0.3, 0), (1.0, -5), (1.3, -45)])
-    m.add(siren, 0.06, -7, by_peak=False)
-    m.add(f.glide(siren, 7, 7, 1.0)[: int(1.2 * f.SR)], 0.06, -19, by_peak=False)
+    m.add(siren, hit + 0.06, -8, by_peak=False)
+    m.add(f.glide(siren, 7, 7, 1.0)[: int(1.2 * f.SR)], hit + 0.06, -20, by_peak=False)
     return room(m.out(), 0.9, -16)
 
 
@@ -801,7 +804,7 @@ SOUNDS = {
     "JackpotGet": (jackpot_get, -6.0, True, 0.41),
     "HotFruit": (fruit, -9.0, True, 0.05),
     "HotAreaNotice": (hot_area, -9.0, True, 0.0),
-    "WantedSiren": (wanted, -8.5, True, 0.0),
+    "WantedSiren": (wanted, -8.5, True, 0.1),
     "Overtime": (overtime, -5.5, True, 0.23),
     "Finish": (finish, -5.5, True, 0.0),
     "LeadChange": (lead_change, -9.0, True, 0.16),

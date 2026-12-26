@@ -1070,7 +1070,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (mark.Angle != 0f)
             {
-                GUIUtility.RotateAroundPivot(mark.Angle, mark.Center);
+                GUI.matrix *= HudScale.Around(mark.Center, 1f, mark.Angle);
                 Draw(IconOf(mark.Shape), rect, mark.Color);
                 GUI.matrix = scaled;
                 return;

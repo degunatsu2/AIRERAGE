@@ -68,7 +68,8 @@ namespace Airerage.PlayMode.Tests
             Assert.That(match.MissionRound, Is.EqualTo(1));
             Assert.That(match.MissionLimitTicks, Is.EqualTo(10 * SimTime.TicksPerSecond), "最初の制限時間が 10 秒でない");
             Assert.That(hud.MissionText, Is.EqualTo(MissionHud.Describe(match.MissionKind)), "ミッションの文を出さない");
-            Assert.That(hud.Announcements, Is.EqualTo(1), "ミッションが出たときの帯を出さない");
+            // 最初の帯は、始まりの「ROLL!」が抜けてから。
+            yield return WaitFor(() => hud.Announcements == 1, 2f, "ミッションが出たときの帯を出さない");
             Assert.That(matchHud.TimerLabel, Is.EqualTo("MISSION"), "タイマーがミッションの残りでない");
             Assert.That(int.Parse(matchHud.TimerDigits), Is.InRange(1, 10));
 
@@ -90,7 +91,7 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(runner.World.Match.MissionKind, Is.Not.EqualTo(first), "同じミッションが続けて出た");
                 yield return null;
                 yield return null;
-                Assert.That(hud.Announcements, Is.EqualTo(2), "次のミッションの帯を出さない");
+                yield return WaitFor(() => hud.Announcements == 2, 2f, "次のミッションの帯を出さない");
             }
         }
 

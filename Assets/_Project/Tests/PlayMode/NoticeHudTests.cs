@@ -597,7 +597,8 @@ namespace Airerage.PlayMode.Tests
                     if (view.FruitRound == 1)
                     {
                         sawFruit = true;
-                        Assert.That(view.Signal.Running && view.Signal.Clock >= -0.02f, Is.True, "現れた瞬間の演出が出ない（または、早すぎる）");
+                        // 時計は、渡したティックから 0.06 秒まで離れてよい（このテストは 1 フレームに 1 ティック進めるので、実際の時間より速く進む）。
+                        Assert.That(view.Signal.Running && view.Signal.Clock >= -0.065f, Is.True, "現れた瞬間の演出が出ない（または、早すぎる）");
                         sawAppearing |= view.Appearing;
                         Assert.That(fruit.gameObject.activeSelf, Is.True, "フルーツが見えない");
                         Assert.That(Vector3.Distance(fruit.position, new Vector3(spot.X, spot.Y, 0f)), Is.LessThan(0.5f), "フルーツの場所が違う");

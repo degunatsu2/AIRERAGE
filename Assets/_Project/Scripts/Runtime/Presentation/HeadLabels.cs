@@ -53,5 +53,11 @@ namespace Airerage.Runtime.Presentation
                 ? camera.WorldToScreenPoint(center + Vector3.up * TagBottom).y + TagHeight
                 : camera.WorldToScreenPoint(center + Vector3.up * CountCenter).y + CountHalf;
         }
+
+        /// <summary>体の真ん中 center の人の、番号の札の下の端（GUI の座標。画面の上からの画素）。</summary>
+        public static float TagBottomOf(Camera camera, Vector3 center)
+        {
+            return Screen.height - camera.WorldToScreenPoint(center + Vector3.up * TagBottom).y;
+        }
     }
 }
