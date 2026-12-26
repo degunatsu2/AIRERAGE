@@ -43,6 +43,10 @@ namespace Airerage.Runtime.UI
         private const float WarmupEase = 22f;
         private const float DecideEase = 9f;
         private const float DecidedEase = 14f;
+        private const float PoseEase = 7f;
+
+        // メインメニューで向きを変える速さ（1 秒あたりの割合）。
+        private const float TurnRate = 11f;
 
         // キャラクターが変わったときに、右から滑り込んで現れる（秒・画面の幅）。
         private const float EnterSeconds = 0.26f;
@@ -89,6 +93,11 @@ namespace Airerage.Runtime.UI
         private float _entered;
         private Vector2 _home;
         private bool _homeKnown;
+        // メインメニューの姿勢（Pose）: 決めた動き（空なら準備運動）と、今の向き・向かう向き。
+        private bool _posed;
+        private string _pose = string.Empty;
+        private float _turn;
+        private float _turnTo;
         private Light _sunBefore;
         private bool _fogBefore;
         private SphericalHarmonicsL2 _ambientBefore;
@@ -145,7 +154,8 @@ namespace Airerage.Runtime.UI
                 Hide();
                 return;
             }
-            bool changed = index != _index;
+            bool changed = index != _index || _posed;
+            _posed = false;
             _character = character;
             if (changed)
             {
@@ -160,6 +170,61 @@ namespace Airerage.Runtime.UI
             }
         }
 
+        /// <summary>
+        /// 決めた動き clip をくり返して見せる（メインメニュー。clip が空か、その動きのないキャラクターなら準備運動）。turn は体の正面をカメラの側へ向ける
+        /// 角度（度）。前の姿勢からは、つないで移る。
+        /// </summary>
+        public void Pose(CharacterConfigAsset character, int palette, string clip, float turn)
+        {
+            int index = IndexOf(character);
+            if (index < 0)
+            {
+                Hide();
+                return;
+            }
+            bool changed = index != _index || !_posed;
+            _character = character;
+            _posed = true;
+            Decided = false;
+            _turnTo = turn;
+            if (changed)
+            {
+                Select(index);
+                _entered = 0f;
+                _turn = turn;
+            }
+            _made[index].Paint(palette);
+            if (!changed && clip == _pose)
+            {
+                return;
+            }
+            _pose = Current is HumanoidModelView human && !string.IsNullOrEmpty(clip) && human.HasClip(clip) ? clip : string.Empty;
+            if (_pose.Length > 0)
+            {
+                Play(_pose, changed ? 0f : PoseEase);
+            }
+            else
+            {
+                Begin(changed);
+            }
+        }
+
+        /// <summary>絵を出す先を替える（同じ舞台を、いくつかの画面で使う）。</summary>
+        public void SetPicture(RawImage picture)
+        {
+            if (picture == _picture)
+            {
+                return;
+            }
+            if (_picture != null)
+            {
+                _picture.enabled = false;
+            }
+            _picture = picture;
+            _homeKnown = false;
+            _entered = 0f;
+        }
+
         /// <summary>何も出さない。</summary>
         public void Hide()
         {
@@ -168,6 +233,7 @@ namespace Airerage.Runtime.UI
                 _made[_index].gameObject.SetActive(false);
             }
             _index = -1;
+            _posed = false;
             Decided = false;
             _clip = string.Empty;
             _windFrame = -1f;
@@ -327,6 +393,13 @@ namespace Airerage.Runtime.UI
             _starts = false;
             _frame += starts ? 0f : frames;
             float length = human.LengthOf(_clip);
+            _turn = Mathf.LerpAngle(_turn, _turnTo, 1f - Mathf.Exp(-TurnRate * frames / 60f));
+            if (_posed && _pose.Length > 0)
+            {
+                _frame = Mathf.Repeat(_frame, length);
+                human.Present(_clip, _frame, _turn, frames, starts, _ease, Color.clear);
+                return;
+            }
             if (_clip == DecideClip && _frame >= length)
             {
                 Play(human.HasClip(DecidedClip) ? DecidedClip : IdleClip, DecidedEase);
@@ -352,7 +425,7 @@ namespace Airerage.Runtime.UI
             {
                 _frame = Mathf.Repeat(_frame, length);
             }
-            float turn = Decided ? human.TurnOf(_clip) : _models[_index].Turn;
+            float turn = Decided ? human.TurnOf(_clip) : _posed ? _turn : _models[_index].Turn;
             human.Present(_clip, _frame, turn, frames, starts, _ease, Color.clear);
         }
 

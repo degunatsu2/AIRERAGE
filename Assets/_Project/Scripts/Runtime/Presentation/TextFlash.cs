@@ -41,15 +41,13 @@ namespace Airerage.Runtime.Presentation
             return style;
         }
 
-        /// <summary>影つきの文字（影は右下に offset ずらした黒）。色は GUI.color で付け、終わったら元に戻す。</summary>
-        public static void Draw(Rect rect, string text, GUIStyle style, Color color, float shadowAlpha = 0.85f, float offset = 2f)
+        /// <summary>英大文字の高さの、文字の大きさ（GUIStyle.fontSize）に対する割合（Orbitron）。</summary>
+        public const float CapHeight = 0.72f;
+
+        /// <summary>文字エフェクト 1 つを、rect の真ん中に墨の太い縁の字で出す（HudCanvas.Word）。大きさは style の文字の大きさ。</summary>
+        public static void Draw(Rect rect, string text, GUIStyle style, Color color)
         {
-            Color previous = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, shadowAlpha * color.a);
-            GameFonts.Label(new Rect(rect.x + offset, rect.y + offset, rect.width, rect.height), text, style);
-            GUI.color = color;
-            GameFonts.Label(rect, text, style);
-            GUI.color = previous;
+            HudCanvas.Word(text, rect.center, style.fontSize * CapHeight, color);
         }
     }
 }

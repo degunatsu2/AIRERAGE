@@ -3,6 +3,7 @@ using Airerage.Core.Replay;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -23,21 +24,19 @@ namespace Airerage.Runtime.Presentation
         [Tooltip("知らせを出す秒数")]
         [SerializeField] private float _messageSeconds = 2.2f;
 
-        private static readonly Color Panel = new Color(0.02f, 0.03f, 0.07f, 0.82f);
-        private static readonly Color Track = new Color(1f, 1f, 1f, 0.16f);
-        private static readonly Color Scanned = new Color(1f, 1f, 1f, 0.3f);
         private static readonly Color Played = new Color(0.35f, 0.85f, 1f, 1f);
-        private static readonly Color ClipColor = new Color(1f, 0.82f, 0.2f, 0.55f);
         private static readonly Color Warning = new Color(1f, 0.38f, 0.32f, 1f);
+
+        // 下の帯の高さと、タイムラインの上の縁までの高さ（画面の下から。基準の大きさ）。
+        private const float BarHeight = 128f;
+        private const float TrackY = 92f;
+        private const float TrackHeight = 12f;
 
         private ISimulationFeed _feed;
         private IReplayFeed _replay;
-        private GUIStyle _style;
-        private GUIStyle _smallStyle;
-        private GUIStyle _rightStyle;
-        private GUIStyle _titleStyle;
-        private GUIStyle _messageStyle;
-        private GUIStyle _centerSmallStyle;
+        private readonly HudSheet _panel = new HudSheet();
+        private readonly HudSheet _title = new HudSheet();
+        private readonly HudSheet _warning = new HudSheet();
         private bool _dragging;
         private bool _resumeAfterDrag;
 
@@ -56,6 +55,13 @@ namespace Airerage.Runtime.Presentation
                 Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed・IReplayFeed）が設定されていません", this);
                 enabled = false;
             }
+        }
+
+        private void OnDestroy()
+        {
+            _panel.Dispose();
+            _title.Dispose();
+            _warning.Dispose();
         }
 
         private void Update()
@@ -90,7 +96,6 @@ namespace Airerage.Runtime.Presentation
                 DrawMessage();
                 return;
             }
-            EnsureStyles();
             bool active = _replay.ControlsActive;
             if (active && !_replay.HudHidden)
             {
@@ -109,72 +114,93 @@ namespace Airerage.Runtime.Presentation
             DrawMessage();
         }
 
-        private void EnsureStyles()
-        {
-            if (_style != null)
-            {
-                return;
-            }
-            _style = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _smallStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _rightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            _titleStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleLeft });
-            _messageStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter });
-            _centerSmallStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-        }
-
         // 画面の下の帯（タイムラインと状態の行と操作の説明）。
         private void DrawBar(float left, float width)
         {
-            float height = 124f;
-            var panel = new Rect(left, Screen.height - height, width, height);
-            Fill(panel, Panel);
-            Fill(new Rect(panel.x, panel.y, panel.width, 3f), Played);
-
-            var bar = new Rect(left + 60f, Screen.height - 92f, width - 120f, 10f);
+            var bar = new Rect(left + 70f, Screen.height - TrackY, width - 140f, TrackHeight);
             int length = _replay.Length;
-            float X(int position) => bar.x + bar.width * Mathf.Clamp01((float)position / length);
-
-            Fill(bar, Track);
-            Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(_replay.ScanProgress), bar.height), Scanned);
-            if (_replay.ViewStart > 0)
+            HandleMouse(bar, length);
+            if (!HudCanvas.Painting)
             {
-                // 見始めより前（切り抜きの前の部分）は暗く。
-                Fill(new Rect(bar.x, bar.y, X(_replay.ViewStart) - bar.x, bar.height), new Color(0f, 0f, 0f, 0.5f));
+                return;
             }
-            Fill(new Rect(X(_replay.ViewStart), bar.y, Mathf.Max(0f, X(_replay.Position) - X(_replay.ViewStart)), bar.height), Played);
+            DrawPanel(left, width);
+
+            ShapeBrush b = HudCanvas.Begin(new Vector2(bar.x, bar.center.y));
+            float X(int position) => bar.width * Mathf.Clamp01((float)position / length);
+            const float h = TrackHeight;
+            b.Slant(bar.width * 0.5f, 0f, bar.width, h, Skin.Lean, Skin.InkLift);
+            Part(b, 0f, bar.width * Mathf.Clamp01(_replay.ScanProgress), h, new Color(0.3f, 0.35f, 0.48f));
+            // 見始めより前（切り抜きの前の部分）は、地の色に沈める。
+            Part(b, 0f, X(_replay.ViewStart), h, Skin.InkLift);
+            Part(b, X(_replay.ViewStart), X(_replay.Position), h, Played);
             if (_replay.ClipIn >= 0 || _replay.ClipOut >= 0)
             {
-                float a = X(System.Math.Max(0, _replay.ClipIn));
-                float b = X(_replay.ClipOut >= 0 ? _replay.ClipOut : length);
-                Fill(new Rect(a, bar.y - 6f, Mathf.Max(2f, b - a), bar.height + 12f), ClipColor);
-                Fill(new Rect(a - 1.5f, bar.y - 10f, 3f, bar.height + 20f), new Color(1f, 0.82f, 0.2f, 1f));
-                Fill(new Rect(b - 1.5f, bar.y - 10f, 3f, bar.height + 20f), new Color(1f, 0.82f, 0.2f, 1f));
+                float from = X(System.Math.Max(0, _replay.ClipIn));
+                float to = X(_replay.ClipOut >= 0 ? _replay.ClipOut : length);
+                Part(b, from, Mathf.Max(from + 2f, to), h, Color.Lerp(Skin.Gold, Color.white, 0.1f));
+                b.Slant(from, 0f, 4f, h + 20f, Skin.Lean, Skin.Gold);
+                b.Slant(to, 0f, 4f, h + 20f, Skin.Lean, Skin.Gold);
             }
-            DrawMarks(bar, X);
+            DrawMarks(b, X);
             if (_replay.DivergedAt >= 0)
             {
-                Fill(new Rect(X(_replay.DivergedAt) - 2f, bar.y - 12f, 4f, bar.height + 24f), Warning);
+                b.Slant(X(_replay.DivergedAt), 0f, 5f, h + 24f, Skin.Lean, Warning);
             }
-            // 今の位置（縦の線と菱形）。
+            // 今の位置（斜めの線と、上の三角）。
             float head = X(_replay.Position);
-            Fill(new Rect(head - 1.5f, bar.y - 12f, 3f, bar.height + 24f), Color.white);
-            Diamond(new Vector2(head, bar.y - 14f), 7f, Color.white);
-
-            HandleMouse(bar, length);
-
-            if (_replay.ScanProgress < 1f)
+            b.Slant(head, 0f, 9f, h + 16f, Skin.Lean, Skin.Ink);
+            b.Slant(head, 0f, 4f, h + 14f, Skin.Lean, Color.white);
+            float tip = head + (h * 0.5f + 7f) * Skin.Lean;
+            b.Triangle(new Vector2(tip - 9f, h * 0.5f + 20f), new Vector2(tip + 9f, h * 0.5f + 20f), new Vector2(tip, h * 0.5f + 6f), Color.white);
+            Vector2 mouse = Event.current.mousePosition;
+            if (!_dragging && HitOf(bar).Contains(mouse))
             {
-                GuidePlate.DrawText(new Rect(bar.xMax - 400f, Screen.height - 120f, 400f, 22f),
-                    Loc.T("SCANNING ", "読み込み中 ") + Mathf.RoundToInt(_replay.ScanProgress * 100f) + "%",
-                    _rightStyle, new Color(1f, 1f, 1f, 0.7f));
+                // 指した所の時間。
+                float at = Mathf.Clamp(mouse.x - bar.x, 0f, bar.width);
+                b.Slant(at + 12f, 36f, 84f, 24f, Skin.Lean, Color.white);
+                b.Text(ReplayRunner.FormatTime(PositionAt(bar, length, mouse)), at + 12f, 30f, 12f, 0.5f, Skin.Ink, 0.02f);
             }
-            GuidePlate.DrawText(new Rect(bar.x, Screen.height - 64f, bar.width, 32f), StatusText, _style, Color.white);
-            GuidePlate.DrawText(new Rect(bar.x, Screen.height - 32f, bar.width, 26f), Help(), _smallStyle, new Color(1f, 1f, 1f, 0.72f));
+            HudCanvas.End();
+        }
+
+        // タイムラインの from から to までを塗る。
+        private static void Part(ShapeBrush b, float from, float to, float h, Color color)
+        {
+            if (to - from > 0.5f)
+            {
+                b.Slant((from + to) * 0.5f, 0f, to - from, h, Skin.Lean, color);
+            }
+        }
+
+        // 画面の下の墨の帯。上の縁に水色の太い線、左から右へ状態の札と操作の説明（中身が変わったときだけ描き直す）。
+        private void DrawPanel(float left, float width)
+        {
+            string help = Help();
+            int scan = _replay.ScanProgress < 1f ? Mathf.RoundToInt(_replay.ScanProgress * 100f) : -1;
+            string state = _replay.Seeking ? "SEEK" : _replay.Paused ? "PAUSED" : "PLAY";
+            string rest = StatusText.StartsWith(state) ? StatusText.Substring(state.Length).TrimStart() : StatusText;
+            HudKey key = new HudKey().Add(width).Add(state).Add(rest).Add(help).Add(scan);
+            if (HudCanvas.Begin(_panel, key, new Vector2(left, Screen.height), out ShapeBrush b))
+            {
+                b.Rect(width * 0.5f, BarHeight * 0.5f - 6f, width + 20f, BarHeight + 12f, Skin.Ink);
+                b.Rect(width * 0.5f, BarHeight + 2.5f, width + 20f, 5f, Played);
+                Color face = _replay.Paused || _replay.Seeking ? Color.white : Played;
+                float tag = ShapeBrush.Width(state, 14f, 0.03f) + 34f;
+                b.Slant(70f + tag * 0.5f, 51f, tag, 30f, Skin.Lean, face);
+                b.Text(state, 70f + tag * 0.5f, 44f, 14f, 0.5f, Skin.Ink, 0.03f);
+                HudCanvas.Text(rest, 70f + tag + 22f, 44f, 14f, 0f, Color.white, width - tag - 170f, 0.03f);
+                HudCanvas.Text(help, 70f, 13f, 9f, 0f, new Color(1f, 1f, 1f, 0.75f), width - 140f, 0.02f);
+                if (scan >= 0)
+                {
+                    HudCanvas.Text(Loc.T("SCANNING ", "読み込み中 ") + scan + "%", width - 70f, BarHeight + 14f, 11f, 1f, Color.white);
+                }
+            }
+            HudCanvas.End();
         }
 
         // 撃破の印（撃破された人の色の菱形。手柄の人が分かれば、その色の縁）と、始まり・アディショナルタイム・終わりの目盛り。
-        private void DrawMarks(Rect bar, System.Func<int, float> x)
+        private void DrawMarks(ShapeBrush b, System.Func<int, float> x)
         {
             IReadOnlyList<ReplayMark> marks = _replay.Marks;
             for (int i = 0; i < marks.Count; i++)
@@ -185,20 +211,18 @@ namespace Airerage.Runtime.Presentation
                 {
                     case ReplayMarkKind.Knockout:
                     {
-                        var center = new Vector2(at, bar.y + bar.height + 12f);
-                        if (mark.Attacker >= 0 && mark.Attacker < _feed.CharacterCount)
-                        {
-                            Diamond(center, 8f, _feed.ColorOf(mark.Attacker));
-                        }
-                        Diamond(center, 5.5f, mark.Player >= 0 && mark.Player < _feed.CharacterCount ? _feed.ColorOf(mark.Player) : Color.white);
+                        var center = new Vector2(at - 5f, -TrackHeight * 0.5f - 11f);
+                        bool known = mark.Attacker >= 0 && mark.Attacker < _feed.CharacterCount;
+                        b.Diamond(center, 10f, known ? _feed.ColorOf(mark.Attacker) : Skin.Ink);
+                        b.Diamond(center, 6f, mark.Player >= 0 && mark.Player < _feed.CharacterCount ? _feed.ColorOf(mark.Player) : Color.white);
                         MarksDrawn++;
                         break;
                     }
                     case ReplayMarkKind.Overtime:
-                        Fill(new Rect(at - 1f, bar.y - 6f, 2f, bar.height + 12f), new Color(1f, 0.55f, 0.2f, 1f));
+                        b.Slant(at, 0f, 3.5f, TrackHeight + 12f, Skin.Lean, new Color(1f, 0.55f, 0.2f, 1f));
                         break;
                     default:
-                        Fill(new Rect(at - 1f, bar.y - 6f, 2f, bar.height + 12f), new Color(1f, 1f, 1f, 0.8f));
+                        b.Slant(at, 0f, 3f, TrackHeight + 12f, Skin.Lean, new Color(1f, 1f, 1f, 0.85f));
                         break;
                 }
             }
@@ -208,8 +232,8 @@ namespace Airerage.Runtime.Presentation
         private void HandleMouse(Rect bar, int length)
         {
             Event e = Event.current;
-            var hit = new Rect(bar.x - 8f, bar.y - 18f, bar.width + 16f, bar.height + 40f);
-            int Position(Vector2 mouse) => Mathf.RoundToInt(Mathf.Clamp01((mouse.x - bar.x) / bar.width) * length);
+            Rect hit = HitOf(bar);
+            int Position(Vector2 mouse) => PositionAt(bar, length, mouse);
             switch (e.type)
             {
                 case EventType.MouseDown when e.button == 0 && hit.Contains(e.mousePosition):
@@ -231,14 +255,12 @@ namespace Airerage.Runtime.Presentation
                     e.Use();
                     break;
             }
-            if (!_dragging && hit.Contains(e.mousePosition))
-            {
-                // 指した所の時間。
-                float hx = Mathf.Clamp(e.mousePosition.x, bar.x, bar.xMax);
-                GuidePlate.DrawText(new Rect(hx - 80f, bar.y - 44f, 160f, 24f), ReplayRunner.FormatTime(Position(e.mousePosition)),
-                    _centerSmallStyle, Color.white);
-            }
         }
+
+        // タイムラインの、押せる範囲と、指した所の位置。
+        private static Rect HitOf(Rect bar) => new Rect(bar.x - 8f, bar.y - 18f, bar.width + 16f, bar.height + 40f);
+
+        private static int PositionAt(Rect bar, int length, Vector2 mouse) => Mathf.RoundToInt(Mathf.Clamp01((mouse.x - bar.x) / bar.width) * length);
 
         private void EndDrag()
         {
@@ -277,11 +299,22 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            Matrix4x4 matrix = HudScale.Begin(new Vector2(0f, 0f));
-            var rect = new Rect(24f, 20f, 900f, 36f);
-            Fill(new Rect(rect.x - 8f, rect.y, 12f + GameFonts.CalcSize(_titleStyle, new GUIContent("REPLAY   " + title)).x + 16f, rect.height), Panel);
-            Fill(new Rect(rect.x - 8f, rect.y, 4f, rect.height), Played);
-            GuidePlate.DrawText(rect, "REPLAY   " + title, _titleStyle, Color.white);
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
+            Matrix4x4 matrix = HudScale.Begin(Vector2.zero);
+            if (HudCanvas.Begin(_title, new HudKey().Add(title), new Vector2(18f, 38f), out ShapeBrush b))
+            {
+                const float h = 38f;
+                const float tag = 122f;
+                float name = HudCanvas.Width(title, 13f, 0.03f) + 46f;
+                b.Slant(tag + name * 0.5f, 0f, name, h, Skin.Lean, Skin.Ink);
+                b.Slant(tag * 0.5f + 6f, 0f, tag, h, Skin.Lean, Played);
+                b.Text("REPLAY", tag * 0.5f + 6f, -7f, 14f, 0.5f, Skin.Ink, 0.04f);
+                HudCanvas.Text(title, tag + 24f, -6.5f, 13f, 0f, Color.white, 0f, 0.03f);
+            }
+            HudCanvas.End();
             GUI.matrix = matrix;
         }
 
@@ -303,14 +336,22 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            EnsureStyles();
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
             // 左上の見出しの下（上の真ん中のタイマーと、右上の札に重ならない所）。
-            Matrix4x4 matrix = HudScale.Begin(new Vector2(0f, 0f));
-            float width = Mathf.Min(GameFonts.CalcSize(_smallStyle, new GUIContent(text)).x + 32f, Screen.width * 0.42f);
-            var rect = new Rect(16f, 62f, width, 30f);
-            Fill(rect, new Color(0.25f, 0.02f, 0.02f, 0.8f));
-            GuidePlate.DrawText(new Rect(rect.x + 16f, rect.y, rect.width - 24f, rect.height), text, _smallStyle,
-                _replay.DivergedAt >= 0 ? Warning : new Color(1f, 0.85f, 0.4f));
+            Matrix4x4 matrix = HudScale.Begin(Vector2.zero);
+            Color face = _replay.DivergedAt >= 0 ? Warning : Skin.Gold;
+            if (HudCanvas.Begin(_warning, new HudKey().Add(text).Add(face), new Vector2(12f, 78f), out ShapeBrush b))
+            {
+                float room = Screen.width / Mathf.Max(0.01f, HudScale.Factor) * 0.42f;
+                float width = Mathf.Min(HudCanvas.Width(text, 10f) + 60f, room);
+                b.Slant(width * 0.5f + 6f, 0f, width, 28f, Skin.Lean, face);
+                HudGlyphs.Pointer(b, new Vector2(30f, -1f), 15f, 90f, Skin.Ink);
+                HudCanvas.Text(text, 44f, -5f, 10f, 0f, Skin.Ink, width - 54f);
+            }
+            HudCanvas.End();
             GUI.matrix = matrix;
         }
 
@@ -322,27 +363,8 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            EnsureStyles();
             float alpha = Mathf.Clamp01((_messageSeconds - age) / 0.4f);
-            var rect = new Rect(Screen.width * 0.5f - 500f, Screen.height - 190f, 1000f, 44f);
-            GuidePlate.DrawText(rect, message, _messageStyle, new Color(1f, 1f, 1f, alpha));
-        }
-
-        private static void Fill(Rect rect, Color color)
-        {
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-        }
-
-        // 中心 c・半径 r の菱形（45° 回した四角）。
-        private static void Diamond(Vector2 c, float r, Color color)
-        {
-            Matrix4x4 matrix = GUI.matrix;
-            GUI.matrix *= HudScale.Around(c, 1f, 45f);
-            float s = r * 1.414f;
-            Fill(new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s), color);
-            GUI.matrix = matrix;
+            HudCanvas.Word(message, new Vector2(Screen.width * 0.5f, Screen.height - (BarHeight + 44f) * HudScale.Factor), 20f * HudScale.World, new Color(1f, 1f, 1f, alpha));
         }
     }
 }

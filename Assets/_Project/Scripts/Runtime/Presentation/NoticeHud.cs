@@ -7,6 +7,7 @@ using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -69,14 +70,17 @@ namespace Airerage.Runtime.Presentation
         // 塗りつぶした札が剥がれて、文字が見えるまでの時間。
         private const float CoverSeconds = 0.34f;
 
-        // せり出す途中の札を、本来の左の斜めの縁で切り落とすための横の切り分けの数（縁が斜めなので、細い帯ごとに切る）。
-        private const int SlideStrips = 6;
+        // 札の文字の大きさ（英大文字の高さ）と、秒の数字の大きさ。
+        private const float TitleSize = 12f;
+        private const float SecondsSize = 17f;
+        // 文字の左の余白。
+        private const float TextInset = 14f;
         // 100 枚のコインの警報（SoundId.JackpotAlarm）の、打音の間隔（秒）と数。
         private const float AlarmHitSeconds = 0.29f;
         private const int AlarmHits = 6;
         private const float IconSize = 24f;
         private const float ArrowSize = 18f;
-        private const float KillPadding = 10f;
+        private const float KillPadding = 14f;
         private const float KillGap = 6f;
 
         private static readonly Color KillerColor = new Color(0.45f, 1f, 0.45f);
@@ -105,17 +109,10 @@ namespace Airerage.Runtime.Presentation
         private readonly List<Rect> _rects = new List<Rect>();
         private readonly List<float> _widths = new List<float>();
         private readonly List<float> _presences = new List<float>();
-        private readonly Dictionary<int, Texture2D[]> _shapes = new Dictionary<int, Texture2D[]>();
         private ISimulationFeed _feed;
         private GameAudio _audio;
         private MatchRules _rules;
         private int _lastTick = -1;
-        private GUIStyle _title;
-        private GUIStyle _seconds;
-        private GUIStyle _name;
-        private Texture2D _burstIcon;
-        private Texture2D _fallenIcon;
-        private Texture2D _arrowIcon;
         private readonly BannerStrip _strip = new BannerStrip();
         private readonly HudOcclusion.Link _occlusion = new HudOcclusion.Link();
         private int _chipSerial;
@@ -179,6 +176,9 @@ namespace Airerage.Runtime.Presentation
             public string Killer;
             public string Victim;
             public float Width;
+
+            // 札の図形（中身が変わったときだけ描き直す）。
+            public readonly HudSheet Sheet = new HudSheet();
 
             // 見出しが長ければ札を広げる（首位の交代の札。名前の長さが決まらないので）。
             public bool FitTitle;
@@ -281,18 +281,16 @@ namespace Airerage.Runtime.Presentation
 
         private void OnDestroy()
         {
-            foreach (Texture2D[] shape in _shapes.Values)
+            ClearChips();
+        }
+
+        private void ClearChips()
+        {
+            foreach (Chip chip in _chips)
             {
-                Destroy(shape[0]);
-                Destroy(shape[1]);
+                chip.Sheet.Dispose();
             }
-            _shapes.Clear();
-            if (_burstIcon != null)
-            {
-                Destroy(_burstIcon);
-                Destroy(_fallenIcon);
-                Destroy(_arrowIcon);
-            }
+            _chips.Clear();
         }
 
         private void Update()
@@ -308,7 +306,7 @@ namespace Airerage.Runtime.Presentation
             {
                 // 試合が始まった、始め直した、または抜けた（オンライン）。途中から見始めても、前の出来事の帯と札は出さない。
                 _rules = rules;
-                _chips.Clear();
+                ClearChips();
                 _band = null;
                 _lastTick = rules != null ? _feed.CurrentTick : -1;
                 ResetWatch();
@@ -366,7 +364,14 @@ namespace Airerage.Runtime.Presentation
                     active--;
                 }
             }
-            _chips.RemoveAll(c => !c.Active && now - c.LeftAt > SlideSeconds + SpaceSeconds);
+            for (int i = _chips.Count - 1; i >= 0; i--)
+            {
+                if (!_chips[i].Active && now - _chips[i].LeftAt > SlideSeconds + SpaceSeconds)
+                {
+                    _chips[i].Sheet.Dispose();
+                    _chips.RemoveAt(i);
+                }
+            }
         }
 
         // 前のフレームから今のティックまでの間に始まった出来事の帯を出す。
@@ -806,7 +811,6 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            EnsureResources();
             if (BandTitle.Length > 0)
             {
                 _strip.DrawText(_band.Sub);
@@ -825,8 +829,7 @@ namespace Airerage.Runtime.Presentation
                 Chip chip = _chips[i];
                 if (chip.Width <= 0f)
                 {
-                    // 札の形の絵と同じ幅（10 ピクセルごとに切り上げ）にする（狭いと、右上の斜めの角が切れる。ユーザーの指摘、2026-10-30）。
-                    chip.Width = ShapeWidth(chip.Kill ? KillWidth(chip) : chip.FitTitle ? TitleWidth(chip) : CountdownChipWidth);
+                    chip.Width = chip.Kill ? KillWidth(chip) : chip.FitTitle ? TitleWidth(chip) : CountdownChipWidth;
                 }
                 _widths.Add(chip.Width);
                 _presences.Add(Space(chip, now));
@@ -859,6 +862,10 @@ namespace Airerage.Runtime.Presentation
                 {
                     // 画面の外の誘導表示の札が、知らせの札に重ならないように。
                     EdgeGuideLayer.KeepClear(this, k, new Rect(onScreen.x, onScreen.y, onScreen.width, onScreen.height * _presences[k]));
+                }
+                if (!HudCanvas.Painting)
+                {
+                    continue;
                 }
                 GUI.matrix = scaled * Matrix4x4.TRS(new Vector3(rect.x, rect.y, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
                 // キャラクターと重なったら透かす（HudOcclusion。札ごとに、出した順の番号で覚える）。
@@ -894,214 +901,126 @@ namespace Airerage.Runtime.Presentation
             return -(1f - Mathf.Clamp01(extend)) * width;
         }
 
-        // 札を、文字ごとタイマーの後ろから右へせり出す形で描く（ユーザーの要望、2026-10-30: その場に現れたり消えたりしない）。札を左へずらして描き、
+        // 札を、文字ごとタイマーの後ろから右へせり出す形で描く（ユーザーの要望、2026-10-30: その場に現れたり消えたりしない）。せり出す途中の
         // 本来の左の斜めの縁（タイマーの右の縁に沿う線）より左は切り落とす。座標は、札の本来の場所の左上が原点。
-        private void DrawChip(Chip chip, float extend)
+        private static void DrawChip(Chip chip, float extend)
         {
             if (extend <= 0f)
             {
                 return;
             }
-            if (extend >= 1f)
-            {
-                DrawChipBody(chip);
-                return;
-            }
-            float offset = SlideOffset(chip.Width, extend);
-            float strip = ChipHeight / (float)SlideStrips;
-            for (int k = 0; k < SlideStrips; k++)
-            {
-                float top = k * strip;
-                // 帯の下の端での本来の左の縁（斜めの縁は下ほど左なので、帯の中では最も左。本来の場所の札は切れない）。
-                float left = ChipSlant * (1f - (top + strip) / ChipHeight);
-                GUI.BeginGroup(new Rect(left, top, chip.Width - left, strip));
-                GUI.BeginGroup(new Rect(offset - left, -top, chip.Width, ChipHeight));
-                DrawChipBody(chip);
-                GUI.EndGroup();
-                GUI.EndGroup();
-            }
-        }
-
-        // 札の中身と縁と文字（座標は札の左上が原点）。
-        private void DrawChipBody(Chip chip)
-        {
-            Texture2D[] shape = Shape(Mathf.RoundToInt(chip.Width));
-            Color previous = GUI.color;
-            GUI.BeginGroup(new Rect(0f, 0f, chip.Width, ChipHeight));
-            var local = new Rect(0f, 0f, shape[0].width, ChipHeight);
-            GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.09f, 0.82f));
-            GUI.DrawTexture(local, shape[0]);
-            GUI.color = HudFade.Apply(chip.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f) : chip.Color);
-            GUI.DrawTexture(local, shape[1]);
-            GUI.color = previous;
+            const float lean = TimerPlate.EdgeSlope;
             float age = Time.time - chip.AppearedAt - SpaceSeconds;
-            if (chip.Kill)
+            float peel = chip.Active ? UiEase.Glide(UiEase.Span(age, SlideSeconds * 0.45f, CoverSeconds)) : 1f;
+            // 秒が替わるたびに、数字が大きく出て戻り、秒の面が光る。
+            float pop = chip.Active && chip.Seconds >= 0 ? Mathf.Exp(-9f * Mathf.Max(0f, Time.time - chip.SecondsAt)) : 0f;
+            pop = pop < 0.02f ? 0f : pop;
+            bool moving = extend < 1f || peel < 1f || pop > 0f || chip.Rainbow || (chip.Kill && age < 1f);
+            var center = new Vector2(chip.Width * 0.5f, ChipHeight * 0.5f);
+            HudKey key = new HudKey().Add(chip.Title).Add(chip.Color).Add(chip.Seconds).Add(moving ? Time.frameCount : -1);
+            if (HudCanvas.Begin(chip.Sheet, key, center, out ShapeBrush b))
             {
-                DrawKill(chip, age);
-            }
-            else
-            {
-                GuidePlate.DrawText(new Rect(ChipSlant + 12f, 0f, chip.Width - ChipSlant - 64f, ChipHeight), chip.Title, _title, Color.white);
-                if (chip.Seconds >= 0)
+                float offset = SlideOffset(chip.Width, extend);
+                if (extend < 1f)
                 {
-                    // 秒が替わるたびに、数字が大きく出て戻る。
-                    float pop = chip.Active ? Mathf.Exp(-9f * Mathf.Max(0f, Time.time - chip.SecondsAt)) : 0f;
-                    var area = new Rect(chip.Width - ChipSlant - 48f, 0f, 40f, ChipHeight);
-                    Matrix4x4 matrix = GUI.matrix;
-                    float scale = 1f + 0.4f * pop;
-                    GUI.matrix = matrix * HudScale.Around(new Vector2(area.xMax - 12f, area.center.y), scale);
-                    GuidePlate.DrawText(area, chip.Seconds.ToString(), _seconds, Color.Lerp(Color.white, Color.Lerp(chip.Color, Color.white, 0.35f), pop));
-                    GUI.matrix = matrix;
+                    b.ClipHalf(new Vector2(-chip.Width * 0.5f + ChipSlant * 0.5f, 0f), new Vector2(1f, -lean));
                 }
-            }
-            DrawCover(chip, shape[0], age);
-            GUI.EndGroup();
-        }
-
-        // せり出してくるときは、札の色で塗りつぶされていて、着いてから左から右へ剥がれて文字が見える。
-        private void DrawCover(Chip chip, Texture2D fill, float age)
-        {
-            float peel = UiEase.Glide(UiEase.Span(age, SlideSeconds * 0.45f, CoverSeconds));
-            if (peel >= 1f || !chip.Active)
-            {
-                return;
-            }
-            Color previous = GUI.color;
-            Color cover = chip.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f) : chip.Color;
-            float strip = ChipHeight / (float)SlideStrips;
-            for (int k = 0; k < SlideStrips; k++)
-            {
-                float top = k * strip;
-                // 剥がれる縁も、札の縁と同じ傾き。
-                float left = peel * chip.Width + ChipSlant * (0.5f - (top + strip * 0.5f) / ChipHeight);
-                if (left >= chip.Width)
-                {
-                    continue;
-                }
-                GUI.BeginGroup(new Rect(left, top, chip.Width - left, strip));
-                GUI.color = HudFade.Apply(cover);
-                GUI.DrawTexture(new Rect(-left, -top, fill.width, ChipHeight), fill);
+                b.Move(offset, 0f);
+                NoticeBlade.Paint(b, chip.Width, lean, chip.Seconds >= 0, chip.Color, chip.Rainbow, Time.time, pop);
                 if (peel > 0f)
                 {
-                    GUI.color = HudFade.Apply(Color.white);
-                    GUI.DrawTexture(new Rect(0f, 0f, 4f, strip), Texture2D.whiteTexture);
+                    if (chip.Kill)
+                    {
+                        PaintKill(b, chip, age, peel);
+                    }
+                    else
+                    {
+                        PaintTitle(b, chip, pop, peel);
+                    }
                 }
-                GUI.EndGroup();
+                NoticeBlade.Cover(b, chip.Width, lean, peel, chip.Color, chip.Rainbow, Time.time);
             }
-            GUI.color = previous;
+            if (extend < 1f)
+            {
+                // 日本語の文字も、札の本来の左の縁より右だけに。
+                HudCanvas.ClipLabels(new Rect(-chip.Width * 0.5f + ChipSlant * 0.5f, -ChipHeight, chip.Width * 2f, ChipHeight * 2f));
+            }
+            HudCanvas.End();
+        }
+
+        private static void PaintTitle(ShapeBrush b, Chip chip, float pop, float peel)
+        {
+            const float lean = TimerPlate.EdgeSlope;
+            float left = NoticeBlade.LeftAt(chip.Width, lean) + TextInset;
+            float right = -NoticeBlade.LeftAt(chip.Width, lean) - (chip.Seconds >= 0 ? NoticeBlade.Block : 0f) - 10f;
+            HudCanvas.Text(chip.Title, left, NoticeBlade.Middle - TitleSize * 0.5f, TitleSize, 0f, new Color(1f, 1f, 1f, peel), right - left, 0.04f);
+            if (chip.Seconds >= 0)
+            {
+                Vector2 at = NoticeBlade.SecondsAt(chip.Width, lean);
+                float size = SecondsSize * (1f + 0.35f * pop);
+                Color face = chip.Rainbow ? Skin.Ink : Skin.On(chip.Color);
+                HudCanvas.Text(HudCanvas.Number(chip.Seconds), at.x, at.y - size * 0.5f, size, 0.5f, face, NoticeBlade.Block - 8f);
+            }
         }
 
         // キルログの中身: 撃破した人（緑）・衝撃波 → 撃破された人（赤）・倒れた人。
-        private void DrawKill(Chip chip, float age)
+        private static void PaintKill(ShapeBrush b, Chip chip, float age, float peel)
         {
             // 衝撃波の印が弾け、矢印が押し出し、倒れた人が後から出る。
             float burst = UiEase.OutBack(UiEase.Span(age, SlideSeconds * 0.45f + 0.04f, 0.2f), 3.4f);
             float push = 1f - UiEase.Expo(UiEase.Span(age, SlideSeconds * 0.45f + 0.1f, 0.22f));
             float fall = UiEase.OutBack(UiEase.Span(age, SlideSeconds * 0.45f + 0.16f, 0.2f), 2.6f);
-            float x = ChipSlant + KillPadding;
-            float mid = ChipHeight * 0.5f;
+            if (!chip.Active)
+            {
+                burst = 1f;
+                push = 0f;
+                fall = 1f;
+            }
+            const float mid = NoticeBlade.Middle;
+            float x = NoticeBlade.LeftAt(chip.Width, TimerPlate.EdgeSlope) + KillPadding;
             if (chip.Killer.Length > 0)
             {
-                float killer = GameFonts.CalcSize(_name, new GUIContent(chip.Killer)).x;
-                GuidePlate.DrawText(new Rect(x, 0f, killer + 4f, ChipHeight), chip.Killer, _name, ColorVisionPalette.Positive(KillerColor));
-                x += killer + KillGap * 0.5f;
+                HudCanvas.Text(chip.Killer, x, mid - TitleSize * 0.5f, TitleSize, 0f, ActParts.Fade(ColorVisionPalette.Positive(KillerColor), peel), 0f, 0.03f);
+                x += HudCanvas.Width(chip.Killer, TitleSize, 0.03f) + KillGap;
             }
-            DrawIcon(_burstIcon, x + IconSize * 0.5f, mid, IconSize * burst);
+            if (burst > 0.01f)
+            {
+                HudGlyphs.Burst(b, x + IconSize * 0.5f, mid, IconSize * burst);
+            }
             x += IconSize + KillGap * 0.5f;
-            DrawIcon(_arrowIcon, x + ArrowSize * 0.5f - 12f * push, mid, ArrowSize);
+            HudGlyphs.Arrow(b, x + ArrowSize * 0.5f - 12f * push, mid, ArrowSize, new Color(0.92f, 0.94f, 1f, peel));
             x += ArrowSize + KillGap;
-            float victim = GameFonts.CalcSize(_name, new GUIContent(chip.Victim)).x;
-            GuidePlate.DrawText(new Rect(x, 0f, victim + 4f, ChipHeight), chip.Victim, _name, ColorVisionPalette.Negative(VictimColor));
-            x += victim + KillGap * 0.5f;
-            DrawIcon(_fallenIcon, x + IconSize * 0.5f, mid, IconSize * fall);
+            Color victim = ColorVisionPalette.Negative(VictimColor);
+            HudCanvas.Text(chip.Victim, x, mid - TitleSize * 0.5f, TitleSize, 0f, ActParts.Fade(victim, peel), 0f, 0.03f);
+            x += HudCanvas.Width(chip.Victim, TitleSize, 0.03f) + KillGap;
+            if (fall > 0.01f)
+            {
+                HudGlyphs.Fallen(b, x + IconSize * 0.5f, mid, IconSize * fall, Color.Lerp(victim, Color.white, 0.25f));
+            }
         }
 
-        private static void DrawIcon(Texture2D icon, float x, float y, float size)
+        // 見出しが入る札の幅（秒を数える札の幅より狭くはしない）。
+        private static float TitleWidth(Chip chip)
         {
-            if (size > 0f)
-            {
-                GUI.DrawTexture(new Rect(x - size * 0.5f, y - size * 0.5f, size, size), icon);
-            }
+            return Mathf.Max(CountdownChipWidth, HudCanvas.Width(chip.Title, TitleSize, 0.04f) + ChipSlant + TextInset * 2f);
         }
 
         // キルログの札の幅（中身の幅と、左右の余白・斜めの縁）。
-        // 見出しが入る札の幅（秒を数える札の幅より狭くはしない）。DrawChipBody の見出しの枠に合わせる。
-        private float TitleWidth(Chip chip)
+        private static float KillWidth(Chip chip)
         {
-            return Mathf.Max(CountdownChipWidth, GameFonts.CalcSize(_title, new GUIContent(chip.Title)).x + ChipSlant + 64f);
-        }
-
-        private float KillWidth(Chip chip)
-        {
-            float width = ChipSlant + KillPadding;
+            float width = ChipSlant + KillPadding * 2f;
             if (chip.Killer.Length > 0)
             {
-                width += GameFonts.CalcSize(_name, new GUIContent(chip.Killer)).x + KillGap * 0.5f;
+                width += HudCanvas.Width(chip.Killer, TitleSize, 0.03f) + KillGap;
             }
             width += IconSize + KillGap * 0.5f + ArrowSize + KillGap;
-            width += GameFonts.CalcSize(_name, new GUIContent(chip.Victim)).x + KillGap * 0.5f + IconSize;
-            return width + KillPadding + ChipSlant;
-        }
-
-        /// <summary>札の幅（中身の幅を 10 ピクセルごとに切り上げる。札の形の絵はこの幅ごとに作って使い回す）。</summary>
-        public static float ShapeWidth(float width)
-        {
-            int pixels = Mathf.CeilToInt(width - 0.01f);
-            return (pixels + 9) / 10 * 10;
-        }
-
-        // 幅 width の札の形（中身と縁）。width は ShapeWidth で切り上げた幅。
-        private Texture2D[] Shape(int width)
-        {
-            int key = (int)ShapeWidth(width);
-            if (!_shapes.TryGetValue(key, out Texture2D[] shape))
-            {
-                shape = new[]
-                {
-                    TimerPlate.Create($"NoticeChipFill{key}", key, ChipHeight, (x, y) => InsideChip(x, y, key, 0f) ? 1f : 0f),
-                    TimerPlate.Create($"NoticeChipFrame{key}", key, ChipHeight,
-                        (x, y) => InsideChip(x, y, key, 0f) && !InsideChip(x, y, key, 2.5f) ? 1f : 0f),
-                };
-                _shapes.Add(key, shape);
-            }
-            return shape;
-        }
-
-        // 札の形（平行四辺形）の中か。inset は内側へ縮める量（ピクセル）。
-        private static bool InsideChip(int x, int yFromTop, int width, float inset)
-        {
-            float px = x + 0.5f;
-            float py = yFromTop + 0.5f;
-            if (py < inset || py > ChipHeight - inset)
-            {
-                return false;
-            }
-            float left = ChipSlant * (1f - py / ChipHeight);
-            return px >= left + inset * 1.2f && px <= left + width - ChipSlant - inset * 1.2f;
+            return width + HudCanvas.Width(chip.Victim, TitleSize, 0.03f) + KillGap + IconSize;
         }
 
         private static float Ease(float t)
         {
             t = Mathf.Clamp01(t);
             return 1f - (1f - t) * (1f - t) * (1f - t);
-        }
-
-        private void EnsureResources()
-        {
-            if (_title != null)
-            {
-                return;
-            }
-            // 折り返さない（狭いと 2 行になって見切れていた。ユーザーの指摘、2026-10-14）。
-            _title = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip });
-            _seconds = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight, wordWrap = false });
-            _name = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, padding = new RectOffset(0, 0, 0, 0) });
-            _title.normal.textColor = Color.white;
-            _seconds.normal.textColor = Color.white;
-            _name.normal.textColor = Color.white;
-            _burstIcon = GuideIcons.Burst(48);
-            _fallenIcon = GuideIcons.Fallen(48, Color.Lerp(VictimColor, Color.white, 0.25f));
-            _arrowIcon = GuideIcons.Arrow(36, new Color(0.92f, 0.94f, 1f));
         }
     }
 }

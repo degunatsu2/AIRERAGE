@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.UI.Shapes;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -67,10 +68,19 @@ namespace Airerage.Runtime.Tests
             Assert.That(NoticeHud.SlideOffset(300f, 0f), Is.EqualTo(-300f));
             Assert.That(NoticeHud.SlideOffset(300f, 0.5f), Is.EqualTo(-150f));
             Assert.That(NoticeHud.SlideOffset(300f, 1f), Is.EqualTo(0f));
-            // 札の幅は、形の絵と同じ 10 ピクセルごとの幅（絵より狭く切ると、右上の斜めの角が切れていた。ユーザーの指摘、2026-10-30）。
-            Assert.That(NoticeHud.ShapeWidth(263.2f), Is.EqualTo(270f));
-            Assert.That(NoticeHud.ShapeWidth(260f), Is.EqualTo(260f));
-            Assert.That(NoticeHud.ShapeWidth(NoticeHud.CountdownChipWidth), Is.EqualTo(NoticeHud.CountdownChipWidth));
+            // 札の面と縁は、札の幅と高さの中に収まる（右上の斜めの角が切れない。ユーザーの指摘、2026-10-30）。
+            var brush = new ShapeBrush();
+            foreach (float width in new[] { 180f, NoticeHud.CountdownChipWidth, 412f })
+            {
+                brush.Begin(1f, new Rect(-2000f, -2000f, 4000f, 4000f));
+                NoticeBlade.Paint(brush, width, TimerPlate.EdgeSlope, true, Color.cyan, true, 0.4f, 0.5f);
+                NoticeBlade.Cover(brush, width, TimerPlate.EdgeSlope, 0.4f, Color.cyan, true, 0.4f);
+                for (int i = 0; i < brush.VertexCount; i++)
+                {
+                    Assert.That(Mathf.Abs(brush.Vertices[i].x), Is.LessThan(width * 0.5f + 1.5f), $"幅 {width} の札が、札の場所の外へ出た");
+                    Assert.That(Mathf.Abs(brush.Vertices[i].y), Is.LessThan(NoticeHud.ChipHeight * 0.5f + 1.5f));
+                }
+            }
         }
 
         [Test]

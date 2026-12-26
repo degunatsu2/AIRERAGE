@@ -1,6 +1,7 @@
 using Airerage.Core.Items;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -16,25 +17,29 @@ namespace Airerage.Editor
     /// </summary>
     internal static class ItemSelectUiBuilder
     {
-        private const float PlateWidth = 360f;
+        private const float PlateWidth = 378f;
         private const float PlateHeight = 64f;
         private const float IconSize = 50f;
-        private static readonly Vector2 ScrollPosition = new Vector2(36f, -176f);
-        private static readonly Vector2 ScrollSize = new Vector2(900f, 690f);
+        // 紙の面の右の端（画面の幅に対する割合）。
+        private const float PanelRight = 0.6f;
+        private static readonly Vector2 ScrollPosition = new Vector2(36f, -190f);
+        private static readonly Vector2 ScrollSize = new Vector2(920f, 690f);
 
         public static ItemSelectScreen Create(Transform canvas, InputActionAsset inputActions)
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "ItemSelect");
             // 左はメインメニューと同じ白い背景（帯は入ってきた画面の色。AccentTint）、見出しは黒（2026-11-08）。
-            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.49f, 1f), 0.5f, 0.43f, MenuUiBuilder.Accent));
+            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(PanelRight, 1f), "ITEMS", MenuUiBuilder.Accent));
             Text title = MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "START ITEMS", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -50f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuUiBuilder.Accent);
             // 案内は、見出しとスクロールの上の端のちょうど間（2026-11-06）。
             Text note = AccentTint.MarkOnWhite(MenuUiBuilder.CreateText(panel, "Note", string.Empty, 24, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(110f, -131f), new Vector2(1000f, 38f), MenuUiBuilder.Accent));
+                new Vector2(0f, 1f), new Vector2(MenuUiBuilder.TitleLeft, -148f), new Vector2(900f, 38f), MenuUiBuilder.Accent, false));
             note.font = GameFonts.JapaneseBold;
+            // 札の左にキーとチェックの箱が並ぶ画面なので、カーソルのワイヤーは張らない（箱に重なる）。
+            Object.DestroyImmediate(panel.GetComponentInChildren<WireCursor>(true).gameObject);
 
-            RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, ScrollPosition, ScrollSize, out ScrollRect scroll);
+            RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, ScrollPosition, ScrollSize, out ScrollRect scroll, -1f, PanelRight);
             scroll.name = "ItemScroll";
             Text passiveHeader = CreateHeader(content, "PassiveHeader", "PASSIVE");
             Text activeHeader = CreateHeader(content, "ActiveHeader", "ACTIVE");
@@ -76,34 +81,35 @@ namespace Airerage.Editor
             popupObject.transform.SetParent(panel, false);
             var popup = (RectTransform)popupObject.transform;
             popup.anchorMin = popup.anchorMax = popup.pivot = new Vector2(0f, 1f);
-            popup.anchoredPosition = new Vector2(1000f, -200f);
-            popup.sizeDelta = new Vector2(840f, 330f);
-            Image back = popupObject.AddComponent<Image>();
-            back.color = new Color(0.03f, 0.05f, 0.09f, 0.9f);
+            popup.anchoredPosition = new Vector2(1010f, -200f);
+            popup.sizeDelta = new Vector2(860f, 330f);
+            // 墨の札（文字の左の端は、札の傾きに合わせて行ごとにずらす）。
+            var back = popupObject.AddComponent<SlantedPlate>();
+            back.Configure(Skin.Lean, 0f, Skin.Ink, MenuUiBuilder.Accent);
+            back.ConfigureBack(0.6f, new Vector2(-10f, -9f));
+            back.SetBackNow(1f);
             back.raycastTarget = false;
-            AccentTint.Mark(MenuUiBuilder.CreateFill(popup, "TopLine", MenuUiBuilder.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f))).rectTransform.offsetMin =
-                new Vector2(0f, -4f);
-            AccentTint.Mark(MenuUiBuilder.CreateFill(popup, "LeftLine", MenuUiBuilder.Accent, new Vector2(0f, 0f), new Vector2(0f, 1f))).rectTransform.offsetMax =
-                new Vector2(6f, 0f);
+            AccentTint.Mark(back);
             var popupIcon = new GameObject("Icon", typeof(RectTransform)).AddComponent<RawImage>();
             popupIcon.transform.SetParent(popup, false);
             popupIcon.rectTransform.anchorMin = popupIcon.rectTransform.anchorMax = popupIcon.rectTransform.pivot = new Vector2(0f, 1f);
-            popupIcon.rectTransform.anchoredPosition = new Vector2(30f, -26f);
+            popupIcon.rectTransform.anchoredPosition = new Vector2(124f, -26f);
             popupIcon.rectTransform.sizeDelta = new Vector2(150f, 150f);
             Text popupName = MenuUiBuilder.CreateText(popup, "Name", string.Empty, 40, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(204f, -30f), new Vector2(610f, 60f), Color.white);
+                new Vector2(0f, 1f), new Vector2(296f, -34f), new Vector2(520f, 60f), Color.white, false);
             popupName.font = GameFonts.JapaneseBold;
             popupName.resizeTextForBestFit = true;
             popupName.resizeTextMinSize = 24;
             popupName.resizeTextMaxSize = 40;
             Text popupKind = AccentTint.Mark(MenuUiBuilder.CreateText(popup, "Kind", string.Empty, 24, FontStyle.Bold, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(204f, -96f), new Vector2(610f, 40f), MenuUiBuilder.Accent));
+                new Vector2(0f, 1f), new Vector2(276f, -98f), new Vector2(520f, 40f), MenuUiBuilder.Accent, false));
             popupKind.font = GameFonts.JapaneseBold;
             Text description = MenuUiBuilder.CreateText(popup, "Description", string.Empty, 25, FontStyle.Bold, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(30f, -192f), new Vector2(780f, 128f), new Color(1f, 1f, 1f, 0.9f));
+                new Vector2(0f, 1f), new Vector2(70f, -196f), new Vector2(700f, 120f), Color.white, false);
             description.horizontalOverflow = HorizontalWrapMode.Wrap;
             description.font = GameFonts.JapaneseBold;
             description.gameObject.AddComponent<LineBreakText>();
+            description.gameObject.AddComponent<LineLean>();
             popupObject.SetActive(false);
 
             MenuUiBuilder.CreateHint(panel, "↑↓←→: select     Wheel: scroll     Enter / A: choose     Esc / B: done", "↑↓←→:選択　　ホイール:スクロール　　Enter ／ A: 選択・解除　　Esc ／ B: 完了");
@@ -142,14 +148,14 @@ namespace Airerage.Editor
         private static Text CreateHeader(RectTransform content, string name, string label)
         {
             Text header = AccentTint.MarkOnWhite(MenuUiBuilder.CreateText(content, name, label, 28, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft, new Vector2(0f, 1f),
-                Vector2.zero, new Vector2(820f, 40f), MenuUiBuilder.Accent));
+                Vector2.zero, new Vector2(820f, 40f), MenuUiBuilder.Accent, false));
             header.rectTransform.pivot = new Vector2(0f, 1f);
             header.font = GameFonts.JapaneseBold;
             // 左に「//」の印（D-92 の T7。2026-11-09）。
             MenuUiBuilder.MarkHeader(header, MenuUiBuilder.Accent);
-            Image line = AccentTint.Mark(MenuUiBuilder.CreateFill(header.rectTransform, "Line", new Color(MenuUiBuilder.Accent.r, MenuUiBuilder.Accent.g, MenuUiBuilder.Accent.b, 0.5f),
+            Image line = AccentTint.Mark(MenuUiBuilder.CreateFill(header.rectTransform, "Line", MenuUiBuilder.Accent,
                 new Vector2(0f, 0f), new Vector2(1f, 0f)));
-            line.rectTransform.offsetMin = new Vector2(0f, -2f);
+            line.rectTransform.offsetMin = new Vector2(0f, -4f);
             line.rectTransform.offsetMax = new Vector2(0f, 0f);
             return header;
         }
@@ -159,16 +165,16 @@ namespace Airerage.Editor
         {
             MenuOption option = MenuUiBuilder.CreateMenuItem(parent, name, label, new Vector2(0f, 1f), Vector2.zero, new Vector2(PlateWidth, PlateHeight));
             Text text = option.LabelText;
-            text.fontSize = 24;
+            text.fontSize = 22;
             text.font = GameFonts.JapaneseBold;
-            text.rectTransform.anchoredPosition += new Vector2(IconSize + 10f, 0f);
-            text.rectTransform.sizeDelta = new Vector2(PlateWidth - IconSize - 90f, PlateHeight);
+            text.rectTransform.anchoredPosition += new Vector2(IconSize + 4f, 0f);
+            text.rectTransform.sizeDelta = new Vector2(PlateWidth - IconSize - 62f, PlateHeight);
             // 長い名前（アルティメットブースター極）も札に収める（折り返しを許すと、大きさを合わせる機能が 1 行に収まるまで縮める）。
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;
             text.resizeTextForBestFit = true;
             text.resizeTextMinSize = 14;
-            text.resizeTextMaxSize = 24;
+            text.resizeTextMaxSize = 22;
             option.Button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
             return option;
         }
@@ -181,7 +187,7 @@ namespace Airerage.Editor
             RectTransform rect = icon.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(0f, 0.5f);
-            rect.anchoredPosition = new Vector2(PlateHeight * 0.35f + 14f, 0f);
+            rect.anchoredPosition = new Vector2(PlateHeight * Skin.Lean + 14f, 0f);
             rect.sizeDelta = new Vector2(IconSize, IconSize);
             icon.raycastTarget = false;
             return icon;
@@ -196,10 +202,12 @@ namespace Airerage.Editor
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(1f, 0.5f);
             rect.anchoredPosition = new Vector2(-6f, 0f);
-            rect.sizeDelta = new Vector2(46f, 46f);
-            AccentTint.Mark(box.AddComponent<Image>()).color = MenuUiBuilder.Accent;
+            rect.sizeDelta = new Vector2(56f, 44f);
+            var plateBox = box.AddComponent<SlantedPlate>();
+            plateBox.Configure(Skin.Lean, 4f, MenuUiBuilder.Accent, Skin.Ink);
+            AccentTint.Mark(plateBox);
             key = MenuUiBuilder.CreateText(rect, "Text", "Z", 26, FontStyle.Bold, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(46f, 46f), new Color(0.03f, 0.05f, 0.09f));
+                new Vector2(46f, 46f), Skin.Ink, false);
             key.resizeTextForBestFit = true;
             key.resizeTextMinSize = 12;
             key.resizeTextMaxSize = 26;

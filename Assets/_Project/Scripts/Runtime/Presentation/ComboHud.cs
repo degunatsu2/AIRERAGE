@@ -53,7 +53,6 @@ namespace Airerage.Runtime.Presentation
         private System.Action<ShapeBrush, float> _paint;
         private readonly ComboAct _act = new ComboAct();
         private GameAudio _audio;
-        private GUIStyle _name;
 
         /// <summary>今表示しているコンボ（テスト用。新しい順）。</summary>
         public IReadOnlyList<Entry> Entries => _entries;
@@ -218,10 +217,10 @@ namespace Airerage.Runtime.Presentation
         {
             b.Save();
             b.Move(-width * 0.5f, ShapeGraphic.Height * 0.5f);
-            b.Scale(HudScale.Factor);
+            b.Scale(HudScale.Option);
             for (int i = 0; i < _entries.Count; i++)
             {
-                _act.Paint(b, LookOf(_entries[i], i), width / HudScale.Factor);
+                _act.Paint(b, LookOf(_entries[i], i), width / HudScale.Option);
             }
             b.Restore();
         }
@@ -251,12 +250,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            float unit = Screen.height / ShapeGraphic.Height * HudScale.Factor;
-            if (_name == null)
-            {
-                _name = TextFlash.Style(20, FontStyle.Bold, TextAnchor.MiddleCenter);
-            }
-            _name.fontSize = Mathf.RoundToInt(20f * unit);
+            float unit = Screen.height / ShapeGraphic.Height * HudScale.Option;
             for (int i = 0; i < _entries.Count; i++)
             {
                 Entry entry = _entries[i];
@@ -267,7 +261,7 @@ namespace Airerage.Runtime.Presentation
                 entry.Fade = _occlusion.AlphaFor(this, i, new Rect(0f, middle - ComboAct.Height * 0.5f * unit, length * unit, (ComboAct.Height + 34f) * unit));
                 float show = UiEase.Expo(UiEase.Span(look.Born, 0.08f, 0.24f)) * (1f - ComboAct.Leaving(look));
                 HudFade.Begin(entry.Fade);
-                SlantLabel.Draw(new Vector2(22f * unit, middle + (ComboAct.Height * 0.5f + 22f) * unit), 0f, 30f * unit, _everyone ? entry.Label : "vs " + entry.Label, _name,
+                SlantLabel.Draw(new Vector2(22f * unit, middle + (ComboAct.Height * 0.5f + 22f) * unit), 0f, 30f * unit, _everyone ? entry.Label : "vs " + entry.Label,
                     ComboAct.Tier(entry.Count), show);
                 HudFade.End();
             }

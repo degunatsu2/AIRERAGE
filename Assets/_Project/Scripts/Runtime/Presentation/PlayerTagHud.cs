@@ -1,14 +1,14 @@
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Simulation;
-using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
     /// ローカル対戦の頭上の札（ユーザーの要望、2026-10-22: 全員が入るカメラでは自分のキャラクターを見失いやすい）。キャラクターの頭の上に、
-    /// プレイヤーの色の枠の黒い四角と、プレイヤーの番号（ISimulationFeed.LabelOf。P1・CPU2 など）を出す。ローカル対戦のシーンに置く。
-    /// チーム対戦では枠をチームの色にする（ISimulationFeed.ColorOf）。ネットワーク対戦のシーンでは、チーム対戦の間だけ出す（_teamMatchesOnly。
+    /// プレイヤーの色の札（HeadBlade。docs/15 6.84）と、プレイヤーの番号（ISimulationFeed.LabelOf。P1・CPU2 など）を出す。ローカル対戦のシーンに置く。
+    /// チーム対戦では札をチームの色にする（ISimulationFeed.ColorOf）。ネットワーク対戦のシーンでは、チーム対戦の間だけ出す（_teamMatchesOnly。
     /// 敵と味方を見分ける。T9-6）。
     /// 撃破されて復帰を待つ間と、抜けた人には出さない。位置は表示の箱（CharacterView。補間した位置）に合わせる。状態を読むだけで、書き換えない。
     /// 近い人どうしで重なる札は、右の所持コインと上の連鎖ごと上へ積み（LabelStack）、だれの札か分かるように頭まで線を引く。
@@ -23,22 +23,23 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Camera _camera;
         [Tooltip("頭の上から札の下の端までの高さ（m）")]
         [SerializeField] private float _headGap = 0.45f;
-        [Tooltip("札の高さ（画面の点）と、文字の左右の余白（点）")]
+        [Tooltip("札の高さ（高さ 1080 の画面の点）と、文字の左右の余白（点）")]
         [SerializeField] private float _height = 30f;
         [SerializeField] private float _padding = 10f;
-        [Tooltip("枠の太さ（画面の点）")]
-        [SerializeField] private float _border = 3f;
-        [SerializeField] private int _fontSize = 18;
         [Tooltip("チーム対戦の間だけ出す（ネットワーク対戦のシーン）")]
         [SerializeField] private bool _teamMatchesOnly;
 
         // 積んだ札から頭までの線の太さと、線を引き始める高さ（画素）。
-        private const float StemWidth = 2f;
+        private const float StemWidth = 3f;
         private const float StemFrom = 4f;
+
+        // 文字の間（英大文字の高さに対する割合）と、札の下の三角のために空ける高さ（点）。
+        private const float LetterGap = 0.03f;
+        private const float PointRoom = 4f;
 
         private readonly LabelStack _stack = new LabelStack();
         private ISimulationFeed _feed;
-        private GUIStyle _style;
+        private HudSheet[] _sheets = new HudSheet[0];
 
         // 札の右（所持コイン）と上（連鎖）に並ぶ物の大きさ（画素。CoinHud が知らせる）。
         private Vector2[] _beside = new Vector2[0];
@@ -56,6 +57,14 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: カメラが設定されていません", this);
                 enabled = false;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (HudSheet sheet in _sheets)
+            {
+                sheet.Dispose();
             }
         }
 
@@ -114,10 +123,13 @@ namespace Airerage.Runtime.Presentation
             }
             label = _feed.LabelOf(index);
             color = _feed.ColorOf(index);
-            // 幅は文字の数から決める（GUI の関数は OnGUI の中でしか使えないため。テストからも呼ぶ）。
-            float width = Mathf.Max(_height * 1.6f, label.Length * _fontSize * 0.62f + _padding * 2f);
+            // 幅は字の形から決める（日本語の名前は文字の数から。GUI の関数は OnGUI の中でしか使えないため。テストからも呼ぶ）。
+            float scale = HudScale.World;
+            float letter = _height * HeadBlade.Letter;
+            float text = HudCanvas.IsPlain(label) ? ShapeBrush.Width(label, letter, LetterGap) : label.Length * letter * 1.4f;
+            float width = Mathf.Max(_height * 1.6f, text + _padding * 2f + _height * HeadBlade.Lean) * scale;
             float bottom = Screen.height - screen.y;
-            rect = new Rect(screen.x - width * 0.5f, bottom - _height, width, _height);
+            rect = new Rect(screen.x - width * 0.5f, bottom - _height * scale, width, _height * scale);
             return true;
         }
 
@@ -158,15 +170,26 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            Color previous = GUI.color;
+            if (_sheets.Length != _feed.CharacterCount)
+            {
+                OnDestroy();
+                _sheets = new HudSheet[_feed.CharacterCount];
+                for (int i = 0; i < _sheets.Length; i++)
+                {
+                    _sheets[i] = new HudSheet();
+                }
+            }
+            float scale = HudScale.World;
             // 積んだ札から頭までの線は、どの札よりも後ろに。
             for (int i = 0; i < _feed.CharacterCount; i++)
             {
                 float lift = _stack.LiftOf(i);
                 if (lift > StemFrom && TryGetTag(i, out Rect rect, out _, out Color color) && HudFade.ShowsLabelAt(rect.center))
                 {
-                    GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, 0.85f));
-                    GUI.DrawTexture(new Rect(rect.center.x - StemWidth * 0.5f, rect.yMax, StemWidth, lift), Texture2D.whiteTexture);
+                    ShapeBrush b = HudCanvas.Begin(new Vector2(rect.center.x, rect.yMax));
+                    b.Rect(0f, -lift * 0.5f, (StemWidth + 3f) * scale, lift, Skin.Ink);
+                    b.Rect(0f, -lift * 0.5f, StemWidth * scale, lift, color);
+                    HudCanvas.End();
                 }
             }
             for (int i = 0; i < _feed.CharacterCount; i++)
@@ -175,20 +198,16 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
-                // プレイヤーの色の枠、黒い四角、白い番号。
-                GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, 1f));
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                GUI.color = HudFade.Apply(Color.black);
-                GUI.DrawTexture(new Rect(rect.x + _border, rect.y + _border, rect.width - _border * 2f, rect.height - _border * 2f), Texture2D.whiteTexture);
-                GUI.color = HudFade.Apply(Color.white);
-                GameFonts.Label(rect, label, Style());
+                // 下の三角と影の分だけ、札の面を場所より低くする。
+                float height = rect.height - PointRoom * scale;
+                if (HudCanvas.Begin(_sheets[i], new HudKey().Add(label).Add(color).Add(rect.width).Add(height), new Vector2(rect.center.x, rect.y + height * 0.5f), out ShapeBrush b))
+                {
+                    HeadBlade.Tag(b, rect.width, height, color);
+                    float letter = height * HeadBlade.Letter;
+                    HudCanvas.Text(label, 0f, -letter * 0.5f, letter, 0.5f, Skin.On(color), rect.width - _padding * scale, LetterGap);
+                }
+                HudCanvas.End();
             }
-            GUI.color = previous;
-        }
-
-        private GUIStyle Style()
-        {
-            return _style ?? (_style = TextFlash.Style(_fontSize, FontStyle.Bold, TextAnchor.MiddleCenter));
         }
     }
 }

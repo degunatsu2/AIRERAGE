@@ -1869,6 +1869,7 @@ MonoBehaviour:
   Glow: {fileID: -1283318826422710921}
   Behind: {fileID: 8521285930662353162}
   Smear: {fileID: -5567937885792319420}
+  Hud: {fileID: 1339137677622291525}
   Crescent: {fileID: -869148414608566315}
   Blade: {fileID: 5417976570528715460}
   ThinCrescent: {fileID: -622759488950974023}
@@ -2099,6 +2100,35 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!21 &1339137677622291525
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Hud
+  m_Shader: {fileID: 4800000, guid: dadab08561bc4001a4de2ed746eb344e, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Fade: 1
+    m_Colors: []
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
 --- !u!43 &1395012811810604174
 Mesh:
   m_ObjectHideFlags: 0

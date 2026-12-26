@@ -6,7 +6,7 @@ namespace Airerage.Runtime.Presentation
 {
     /// <summary>
     /// 試合の後の称号（U-3）のアイコン（docs/23 6.30。2026-12-22 のユーザーの要望: 称号はアイコンにして、プレイヤーの札の右上に）。
-    /// 称号の色（AwardText.ColorOf）のメダル（丸い縁と、暗い中の色）の真ん中に、白い印。印は小さくても形で見分けられるように、1 つの太い形にする:
+    /// 称号の色（AwardText.ColorOf）の平らな六角形に、墨の印と墨の縁（docs/15 6.84 で、丸いメダルから変えた）。印は小さくても形で見分けられるように、1 つの太い形にする:
     /// MVP 星・KO KING 衝撃・COIN KING コイン・BANKER 銀行・HEAVY HITTER ハンマー・COMBO ARTIST 重なる矢・SPEEDSTER 稲妻・WIRE MASTER アンカーと
     /// ワイヤー・IRON WALL 盾・SURVIVOR ハート・SKYDIVER パラシュート。
     /// どれも形の式（境目までの距離）から描くので、縁がなめらか。1 種類 1 回だけ作って使い回す。
@@ -44,7 +44,7 @@ namespace Airerage.Runtime.Presentation
             };
             Color color = AwardText.ColorOf(award);
             var pixels = new Color[Size * Size];
-            // 1 点の大きさ（形の座標は中心が 0、メダルの半径が 1、y は上が正）。
+            // 1 点の大きさ（形の座標は中心が 0、六角形の角までがおよそ 1、y は上が正）。
             const float reach = 1.06f;
             float pixel = 2f * reach / Size;
             for (int j = 0; j < Size; j++)
@@ -60,21 +60,22 @@ namespace Airerage.Runtime.Presentation
             return texture;
         }
 
-        // メダルの 1 点の色: 外の暗い縁 → 色の輪（上ほど明るい）→ 暗い中 → 白い印（下に影）。
+        // 札の 1 点の色: 墨の縁 → 称号の色の平らな六角形 → 墨の印（結果の画面の札と同じ、平らな面だけ。docs/15 6.84）。
         private static Color Shade(MatchAward award, Vector2 p, Color color, float pixel)
         {
-            float r = p.magnitude;
-            float light = Mathf.Clamp01(0.5f + p.y * 0.5f);
-            Color result = new Color(0.02f, 0.03f, 0.06f, Cover(r - 1f, pixel));
-            Color ring = Color.Lerp(color * 0.72f, Color.Lerp(color, Color.white, 0.45f), light);
-            result = Over(result, ring, Cover(r - 0.93f, pixel));
-            Color inner = Color.Lerp(color * 0.2f, color * 0.46f, light);
-            result = Over(result, inner, Cover(r - 0.76f, pixel));
-            float shadow = Cover(Glyph(award, p + new Vector2(-0.03f, 0.06f)), pixel * 3f) * 0.55f * Cover(r - 0.76f, pixel);
-            result = Over(result, new Color(0f, 0f, 0f), shadow);
-            Color glyph = Color.Lerp(Color.Lerp(color, Color.white, 0.6f), Color.white, light);
-            result = Over(result, glyph, Cover(Glyph(award, p), pixel));
-            return result;
+            float edge = Hexagon(p, 0.9f);
+            Color result = new Color(0.035f, 0.045f, 0.075f, Cover(edge, pixel));
+            result = Over(result, color, Cover(edge + 0.1f, pixel));
+            // 印は、六角形の辺に触れない大きさに。
+            return Over(result, new Color(0.035f, 0.045f, 0.075f), Cover(Glyph(award, p / 0.94f) * 0.94f, pixel));
+        }
+
+        // 上と下がとがった六角形の境目までの距離（reach は中心から辺まで）。
+        private static float Hexagon(Vector2 p, float reach)
+        {
+            float x = Mathf.Abs(p.x);
+            float y = Mathf.Abs(p.y);
+            return Mathf.Max(x, x * 0.5f + y * 0.8660254f) - reach;
         }
 
         private static Color Over(Color below, Color above, float alpha)
@@ -89,7 +90,7 @@ namespace Airerage.Runtime.Presentation
             return Mathf.Clamp01(0.5f - distance / pixel);
         }
 
-        /// <summary>称号の印の形: 点 p（中心が 0、メダルの半径が 1）から形の境目までの距離（中は負）。</summary>
+        /// <summary>称号の印の形: 点 p（中心が 0、札の角までがおよそ 1）から形の境目までの距離（中は負）。</summary>
         public static float Glyph(MatchAward award, Vector2 p)
         {
             switch (award)

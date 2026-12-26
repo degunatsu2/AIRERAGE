@@ -1,6 +1,7 @@
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -14,9 +15,6 @@ namespace Airerage.Editor
     internal static class MenuUiBuilder
     {
         public static readonly Color Accent = new Color(0.35f, 0.85f, 1f);
-        // 札の中は不透明（裏の札が透けないように。2026-11-08）。
-        private static readonly Color PlateFill = new Color(0.03f, 0.05f, 0.09f, 1f);
-        private static readonly Color PlateBorder = new Color(1f, 1f, 1f, 0.35f);
 
         /// <summary>画面いっぱいの Canvas（画面に重ねる。大きさは 1920×1080 を基準に合わせる）。</summary>
         public static Canvas CreateCanvas(string name, int sortingOrder)
@@ -56,19 +54,19 @@ namespace Airerage.Editor
         public static Color OptionsAccent => MenuAccents.Options;
 
         /// <summary>
-        /// 見出しの札（HeadingPlate。白地に黒の文字、イメージカラーの縁と少し角度のずれた裏の札。2026-11-08 のユーザーの要望）。札は
-        /// anchor を基準に、pivot（札の右端なら (1, 0.5)）を position に置く。高さ height、文字の大きさ fontSize（幅が maxWidth を超えるなら
-        /// 小さくする）。メインメニューとステージ選択の右の見出し。
+        /// 見出しの札（HeadingPlate。墨の面に白い文字、後ろにイメージカラーの裏の札。2026-11-08 のユーザーの要望、2026-12-26 に面の色を変えた）。
+        /// anchor を基準に、画面の右の端から HeadingBleed だけはみ出させて、縦は y に置く。高さ height、文字の大きさ fontSize（幅が maxWidth を
+        /// 超えるなら小さくする）。一覧の画面の、右の見出し。
         /// </summary>
-        public static HeadingPlate CreateHeadingPlate(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position,
-            float height, int fontSize, float maxWidth, float padding)
+        public static HeadingPlate CreateHeadingPlate(Transform parent, string name, float anchor, float y, float height, int fontSize, float maxWidth, float padding)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             var root = (RectTransform)go.transform;
-            root.anchorMin = root.anchorMax = anchor;
+            var pivot = new Vector2(1f, 0.5f);
+            root.anchorMin = root.anchorMax = new Vector2(1f, anchor);
             root.pivot = pivot;
-            root.anchoredPosition = position;
+            root.anchoredPosition = new Vector2(HeadingBleed, y);
             root.sizeDelta = new Vector2(maxWidth, height);
             var faces = new RectTransform[2];
             var plates = new SlantedPlate[2];
@@ -83,26 +81,30 @@ namespace Airerage.Editor
                 rect.anchoredPosition = Vector2.zero;
                 rect.sizeDelta = new Vector2(maxWidth, height);
                 var plate = face.AddComponent<SlantedPlate>();
-                plate.Configure(0.22f, 5f, new Color(0.97f, 0.98f, 1f, 1f), Accent);
-                // 見本のページの見出しの裏の札（高さ 96 で左へ 13・下へ 11、時計回りに 1.3°）を、札の高さに合わせて大きくする（2026-11-08）。
-                plate.ConfigureBack(1.3f, new Vector2(-13f, -11f) * (height / 96f));
+                plate.Configure(Skin.Lean, 0f, Skin.Ink, Accent);
+                // 裏の札（高さ 96 で左へ 13・下へ 10）を、札の高さに合わせて大きくする。
+                plate.ConfigureBack(0.8f, new Vector2(-13f, -10f) * (height / 96f));
                 plate.raycastTarget = false;
                 face.AddComponent<CanvasGroup>().alpha = 0f;
+                // 文字は、画面の端から出ている分を除いた、見えている所の真ん中。
                 Text word = CreateText(rect, "Word", string.Empty, fontSize, FontStyle.Italic, TextAnchor.MiddleCenter,
-                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(maxWidth, height), Ink, false);
+                    new Vector2(0.5f, 0.5f), new Vector2(-HeadingBleed * 0.5f, 0f), new Vector2(maxWidth, height), Color.white, false);
                 word.font = GameFonts.LatinBlack;
                 faces[i] = rect;
                 plates[i] = plate;
                 texts[i] = word;
             }
             var heading = go.AddComponent<HeadingPlate>();
-            heading.Configure(faces, plates, texts, padding, maxWidth, fontSize);
+            heading.Configure(faces, plates, texts, padding, maxWidth, fontSize, HeadingBleed);
             return heading;
         }
 
+        /// <summary>見出しの札が、画面の右の端からはみ出す幅（ピクセル）。</summary>
+        private const float HeadingBleed = 60f;
+
         /// <summary>
-        /// 説明の札（DescriptionPlate。2026-11-08）: 白地に黒の文字の斜めの札。anchor を基準に、札の右上の角を position に置く。幅 width、
-        /// 高さは文に合わせる（実行中）。縁と裏の札の色は出すときに決める。文は M PLUS 1 で、句読点を行の頭に置かずに折り返す。
+        /// 説明の札（DescriptionPlate。2026-11-08）: 紙に墨の文字の斜めの札。anchor を基準に、札の右上の角を position に置く。幅 width、
+        /// 高さは文に合わせる（実行中）。裏の札の色は出すときに決める。文は M PLUS 1 で、句読点を行の頭に置かずに折り返す。
         /// </summary>
         public static DescriptionPlate CreateDescriptionPlate(Transform parent, string name, Vector2 anchor, Vector2 position, float width, int fontSize,
             bool wrapRules = true)
@@ -115,8 +117,8 @@ namespace Airerage.Editor
             rect.anchoredPosition = position;
             rect.sizeDelta = new Vector2(width, 120f);
             var plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.12f, 4f, new Color(0.97f, 0.98f, 1f, 1f), Accent);
-            plate.ConfigureBack(1f, new Vector2(-12f, -10f));
+            plate.Configure(Skin.Lean, 0f, Skin.Paper, Accent);
+            plate.ConfigureBack(0.6f, new Vector2(-10f, -9f));
             plate.raycastTarget = false;
             Text text = CreateText(rect, "Description", string.Empty, fontSize, FontStyle.Bold, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), Vector2.zero, Vector2.zero, Ink, false);
@@ -124,9 +126,10 @@ namespace Airerage.Editor
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;
             textRect.pivot = new Vector2(0.5f, 0.5f);
-            // 札の左の傾きの分と、上下の余白（DescriptionPlate の余白と同じ 22）。
-            textRect.offsetMin = new Vector2(44f, 22f);
-            textRect.offsetMax = new Vector2(-34f, -22f);
+            // 左右の余白は DescriptionPlate が札の高さから決める（札の傾きの分は、行ごとに横へずらして合わせる）。
+            textRect.offsetMin = new Vector2(50f, 22f);
+            textRect.offsetMax = new Vector2(-46f, -22f);
+            text.gameObject.AddComponent<LineLean>();
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             // 説明は文なので、英語でも読みやすい日本語の字体（M PLUS 1。英字も入っている。D-77）。
             text.font = GameFonts.JapaneseBold;
@@ -148,19 +151,55 @@ namespace Airerage.Editor
         /// <summary>白い背景の上の説明の文の色（D-92 の T1。灰色に寄せた墨色。待機所・キャラクター選択の案内）。</summary>
         public static readonly Color InkSoft = new Color(0.373f, 0.392f, 0.502f);
 
+        /// <summary>見出しの文字の左の端（画面の左の端から）。一覧の札の左の縁もこの線にそろえる（2026-11-08 のユーザーの要望）。</summary>
+        public const float TitleLeft = 122f;
+
+        /// <summary>見出しの文字の真ん中の高さ（画面の上の端から）と、いちばん大きい字の大きさ。</summary>
+        private const float TitleMiddle = 76f;
+        private const int TitleSize = 58;
+
         /// <summary>
-        /// 白い背景の上の大きな見出し・ロゴ（D-92 の T2 + T7 の印。2026-11-09）: 文字を白にし、画面の色の太い縁取りと淡い色の影（TitleStroke）、
-        /// 文字の左に菱形の印（TitleMark）を付ける。画面の色は AccentTint で塗る（初めは accent）。同じ文字を返す。
+        /// 画面の左上の見出し（docs/15 6.84）: 文字を白にして、画面の角からはみ出す墨の面（HeadingSlab）に載せる。面の後ろは画面の色で、AccentTint で
+        /// 塗る（初めは accent）。面のアンカーの菱形から、選んでいる項目へワイヤーのカーソル（WireCursor）を張る。場所はどの画面も同じ。
+        /// 見出しは画面の根もとの子として作っておくこと。同じ文字を返す。
         /// </summary>
         public static Text StyleTitle(Text title, Color accent)
         {
+            Transform screen = title.transform.parent;
             title.color = Color.white;
-            var stroke = title.gameObject.AddComponent<TitleStroke>();
-            stroke.Configure(Mathf.Round(title.fontSize * 0.1f), Mathf.Round(title.fontSize * 0.13f), accent);
-            AddTitleMark(title, TitleMark.Shape.Diamond);
-            AccentTint.Mark(title);
+            title.fontSize = Mathf.Min(title.fontSize, TitleSize);
+            title.alignment = TextAnchor.MiddleLeft;
+            Outline outline = title.GetComponent<Outline>();
+            if (outline != null)
+            {
+                Object.DestroyImmediate(outline);
+            }
+            RectTransform rect = title.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.anchoredPosition = new Vector2(TitleLeft, -TitleMiddle);
+            rect.sizeDelta = new Vector2(1200f, 90f);
+
+            RectTransform slabRect = CreateFull(screen, "HeadingSlab");
+            slabRect.SetSiblingIndex(title.transform.GetSiblingIndex());
+            var slab = slabRect.gameObject.AddComponent<HeadingSlab>();
+            slab.raycastTarget = false;
+            slab.Configure(title, accent, TitleAnchorGap);
+            AccentTint.Mark(slab);
+
+            // ワイヤーは見出しの面と札の奥（左の面のすぐ手前）。
+            RectTransform wireRect = CreateFull(screen, "WireCursor");
+            wireRect.SetSiblingIndex(slabRect.GetSiblingIndex());
+            wireRect.gameObject.AddComponent<WireCursor>().Configure(slab, (RectTransform)screen);
             return title;
         }
+
+        // 見出しの文字の左の端から、アンカーの菱形の真ん中までの距離。
+        private const float TitleAnchorGap = 46f;
+
+        /// <summary>見出しの文字 title の面（StyleTitle が作ったもの）。</summary>
+        public static HeadingSlab SlabOf(Text title) =>
+            System.Array.Find(title.transform.parent.GetComponentsInChildren<HeadingSlab>(true), s => s.Title == title);
 
         /// <summary>白い背景の上の小見出しの左に「//」の印（D-92 の T7。画面の色。AccentTint で塗る）を付ける。同じ文字を返す。</summary>
         public static Text MarkHeader(Text header, Color accent)
@@ -228,10 +267,12 @@ namespace Airerage.Editor
         public static Text CreateHint(Transform parent, string english, string japanese)
         {
             // 下の辺だけ黒い帯にして、操作の説明を不透明な白の文字で読みやすく（ユーザーの要望、2026-11-08）。
-            CreateHintStrip(parent, HintStripHeight);
+            HintBar bar = CreateHintStrip(parent, HintStripHeight);
             Text hint = CreateText(parent, "Hint", english, 22, FontStyle.Bold, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-48f, 18f),
-                new Vector2(1760f, 40f), Color.white);
-            return Prompt(Localize(hint, japanese));
+                new Vector2(1760f, 40f), Color.white, false);
+            Prompt(Localize(hint, japanese));
+            bar.Configure(hint, true);
+            return hint;
         }
 
         /// <summary>
@@ -244,33 +285,50 @@ namespace Airerage.Editor
         }
 
         /// <summary>操作の説明の後ろの黒い帯の高さ（ピクセル）。</summary>
-        public const float HintStripHeight = 64f;
+        public const float HintStripHeight = 60f;
 
-        /// <summary>画面の下の辺の黒い帯（操作の説明の後ろ。2026-11-08）。parent の今の最後の子として置く。</summary>
-        public static Image CreateHintStrip(Transform parent, float height)
+        /// <summary>試合の画面の上に出す 1 行の文 text の後ろに、文の長さに合わせた墨の札を敷く（TextBlade）。</summary>
+        public static TextBlade CreateTextBlade(Text text)
         {
-            Image strip = CreateFill(parent, "HintStrip", new Color(0.02f, 0.03f, 0.05f, 1f), Vector2.zero, new Vector2(1f, 0f));
-            strip.rectTransform.offsetMax = new Vector2(0f, height);
-            return strip;
+            RectTransform rect = CreateFull(text.transform.parent, text.name + "Blade");
+            RectTransform source = text.rectTransform;
+            rect.anchorMin = source.anchorMin;
+            rect.anchorMax = source.anchorMax;
+            rect.pivot = source.pivot;
+            rect.anchoredPosition = source.anchoredPosition;
+            rect.sizeDelta = source.sizeDelta;
+            rect.SetSiblingIndex(source.GetSiblingIndex());
+            var blade = rect.gameObject.AddComponent<TextBlade>();
+            blade.Configure(text);
+            return blade;
         }
 
         /// <summary>
-        /// 白い背景（MainMenuPanel。D-91 の M2 を白地に。2026-11-08）を anchorMin〜anchorMax に広げて置く。bandLeft・stripLeft は帯と細い帯の
-        /// 左端（地の幅に対する割合）。帯の色は accent（実行中に AccentTint や項目の選択で変わる）。画面の端に付いていない側が試合の画面との
-        /// 境目になり、傾けて縫い目と光る粒で飾る（D-92・D-94。2026-11-14）。
+        /// 画面の下の辺の墨の帯（操作の説明を、キーの札と文字にして並べる HintBar。2026-11-08、2026-12-26）。parent の今の最後の子として置く。
+        /// 上の辺の線は画面の色（AccentTint）。並べる文は HintBar.Configure で渡す。
         /// </summary>
-        public static MainMenuPanel CreateWhitePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, float bandLeft, float stripLeft,
-            Color accent)
+        public static HintBar CreateHintStrip(Transform parent, float height)
+        {
+            RectTransform rect = CreateFull(parent, "HintStrip");
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.offsetMax = new Vector2(0f, height);
+            var bar = rect.gameObject.AddComponent<HintBar>();
+            bar.raycastTarget = false;
+            return AccentTint.Mark(bar);
+        }
+
+        /// <summary>
+        /// 紙の面（MainMenuPanel。docs/15 6.84）を anchorMin〜anchorMax に広げて置く。word は面に敷く文字（英字）、accent は右の縁の帯の色（実行中に
+        /// AccentTint や項目の選択で変わる）。右の端が画面の端に付いていなければ試合の画面との境目に、付いていれば画面の右の端を画面の色で塗る。
+        /// </summary>
+        public static MainMenuPanel CreateWhitePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, string word, Color accent)
         {
             RectTransform rect = CreateFull(parent, name);
             rect.anchorMin = anchorMin;
             rect.anchorMax = anchorMax;
             var panel = rect.gameObject.AddComponent<MainMenuPanel>();
             panel.raycastTarget = false;
-            bool leftOpen = anchorMin.x > 0.001f;
-            bool rightOpen = anchorMax.x < 0.999f;
-            MainMenuPanel.EdgeSides edges = leftOpen ? MainMenuPanel.EdgeSides.Both : rightOpen ? MainMenuPanel.EdgeSides.Right : MainMenuPanel.EdgeSides.None;
-            panel.Configure(bandLeft, stripLeft, edges);
+            panel.Configure(word, anchorMax.x < 0.999f ? MainMenuPanel.EdgeSides.Right : MainMenuPanel.EdgeSides.None);
             panel.SetAccent(accent);
             return panel;
         }
@@ -331,7 +389,7 @@ namespace Airerage.Editor
             boxRect.offsetMin = new Vector2(180f, 0f);
             boxRect.offsetMax = Vector2.zero;
             var plate = box.AddComponent<SlantedPlate>();
-            plate.Configure(0.25f, 3f, PlateFill, PlateBorder);
+            plate.Configure(Skin.Lean, 3f, Skin.Ink, Accent);
             Text text = CreateText(box.transform, "Text", string.Empty, 28, FontStyle.Bold, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(size.y * 0.25f + 16f, 0f), new Vector2(size.x - 240f, size.y), Color.white, false);
             text.supportRichText = false;
@@ -365,18 +423,23 @@ namespace Airerage.Editor
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
             var plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.35f, 3f, PlateFill, PlateBorder);
+            plate.Configure(Skin.Lean, 0f, Color.white, Color.clear);
+            // 選んでいないときは左の端に墨の帯、選んだら少し大きくなって、名前を面に敷く。
+            bool big = size.y >= 70f;
+            plate.ConfigureItem(big ? 13f : 9f, big ? new Vector2(26f, 5f) : new Vector2(10f, 3f), MenuOption.WordOf(label));
             var button = go.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.targetGraphic = plate;
             button.navigation = new Navigation { mode = Navigation.Mode.Vertical };
 
             Text text = CreateText(go.transform, "Label", label, 34, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                new Vector2(0f, 0.5f), new Vector2(size.y * 0.35f + 26f, 0f), new Vector2(size.x - 60f, size.y), Color.white);
+                new Vector2(0f, 0.5f), new Vector2(size.y * 0.35f + 26f, 0f), new Vector2(size.x - 60f, size.y), Color.white, false);
             Text note = CreateText(go.transform, "Note", string.Empty, 16, FontStyle.Bold, TextAnchor.MiddleRight,
                 new Vector2(1f, 0.5f), new Vector2(-34f, 0f), new Vector2(260f, size.y), new Color(1f, 0.85f, 0.3f, 0.85f), false);
             var item = go.AddComponent<MenuOption>();
             item.Configure(plate, text, note, Accent);
+            // 大きい札は、選ぶと名前も大きくなる。
+            item.SetSelectedScale(big ? 1.16f : 1f);
             return item;
         }
 
@@ -438,7 +501,7 @@ namespace Airerage.Editor
                 Color hidden = option.Accent;
                 hidden.a = 0f;
                 sub = Localize(CreateText(option.transform, "Sub", subEnglish, 18, FontStyle.Bold, TextAnchor.MiddleRight, new Vector2(1f, 0.5f),
-                    new Vector2(-30f * unit, 0f), new Vector2(300f, height), hidden, false), subJapanese);
+                    new Vector2(-(height * Skin.Lean * 0.5f + 36f * unit), 0f), new Vector2(300f, height), hidden, false), subJapanese);
             }
             option.ConfigureTextMotion(marks, sub);
         }
@@ -451,6 +514,7 @@ namespace Airerage.Editor
         /// </summary>
         public static void ApplyMainMenuEffects(MenuOption option, float recedeAlpha)
         {
+            InkPlate(option.gameObject);
             bool hadChevrons = option.Chevrons != null;
             AddTextMotion(option, true);
             if (!option.Recedes)
@@ -478,6 +542,71 @@ namespace Airerage.Editor
         }
 
         /// <summary>
+        /// 一覧の画面のタブ（docs/15 6.84）: 名前の文字（Button つき。押すと切り替える。上下の移動では止まらない）を左から並べ、後ろにタブの札
+        /// （TabBlade）を敷く。今のタブは、画面が返り値 blade の RectTransform を文字の位置と幅に置いて伝える。並べた文字を tabs に返す。
+        /// </summary>
+        public static TabBlade CreateTabs(Transform parent, string[] names, int fontSize, Color accent, out Object[] tabs)
+        {
+            RectTransform line = CreateFull(parent, "TabLine");
+            line.anchorMin = line.anchorMax = new Vector2(0f, 1f);
+            line.pivot = new Vector2(0f, 0.5f);
+            var blade = line.gameObject.AddComponent<TabBlade>();
+            var texts = new Text[names.Length];
+            tabs = new Object[names.Length];
+            float x = TabLeft + TabBlade.Padding;
+            for (int i = 0; i < names.Length; i++)
+            {
+                Text tab = CreateText(parent, $"Tab{names[i].Replace(" ", string.Empty)}", names[i], fontSize, FontStyle.BoldAndItalic,
+                    TextAnchor.MiddleCenter, new Vector2(0f, 1f), Vector2.zero, Vector2.zero, Ink, false);
+                float width = Mathf.Ceil(tab.preferredWidth) + 4f;
+                tab.rectTransform.pivot = new Vector2(0f, 0.5f);
+                tab.rectTransform.anchoredPosition = new Vector2(x, -TabMiddle);
+                tab.rectTransform.sizeDelta = new Vector2(width, TabBlade.BladeHeight);
+                x += width + TabBlade.Padding * 2f + TabGap;
+                tab.raycastTarget = true;
+                Button button = tab.gameObject.AddComponent<Button>();
+                button.transition = Selectable.Transition.None;
+                button.navigation = new Navigation { mode = Navigation.Mode.None };
+                tab.gameObject.AddComponent<TabInk>().Configure(blade, i);
+                texts[i] = tab;
+                tabs[i] = tab;
+            }
+            line.anchoredPosition = texts[0].rectTransform.anchoredPosition;
+            line.sizeDelta = new Vector2(texts[0].rectTransform.sizeDelta.x, TabBlade.BladeHeight);
+            blade.Configure(texts, accent);
+            return blade;
+        }
+
+        // タブの札の左の端・真ん中の高さ（画面の上の端から）・札の間。
+        private const float TabLeft = 110f;
+        private const float TabMiddle = 178f;
+        private const float TabGap = 4f;
+
+        /// <summary>
+        /// 札 plate の上の文字と印に、面の明るさに合わせて色を直す部品（PlateInk）を付ける。どれも「暗い札の上の色」で塗っておけばよい。
+        /// 札の中に別の札があれば、その中は内側の札に合わせる。
+        /// </summary>
+        public static void InkPlate(GameObject plate)
+        {
+            foreach (Graphic graphic in plate.GetComponentsInChildren<Graphic>(true))
+            {
+                if (graphic is Text)
+                {
+                    // 面は平らな色なので、文字に暗い縁は付けない（墨の文字が二重に見える）。
+                    foreach (Shadow shadow in graphic.GetComponents<Shadow>())
+                    {
+                        Object.DestroyImmediate(shadow);
+                    }
+                    PlateInk.Attach(graphic);
+                }
+                else if (graphic is MenuIcon || graphic is ChevronMarks)
+                {
+                    PlateInk.Attach(graphic, true);
+                }
+            }
+        }
+
+        /// <summary>
         /// 「はい」「いいえ」の確認（ConfirmDialog。ゲームの終了と、ショップの購入の前。ユーザーの要望、2026-10-20・12-25）: 画面全体を暗くし（クリックを通さない）、真ん中の
         /// 斜めの札に文と、「はい」「いいえ」の 2 つの札。ほかの画面より手前に出すため、
         /// Canvas の最後に作る。
@@ -493,8 +622,8 @@ namespace Airerage.Editor
             panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(0.5f, 0.5f);
             panelRect.sizeDelta = new Vector2(1060f, 360f);
             var plate = panel.AddComponent<SlantedPlate>();
-            // 中は不透明な白、文字は黒（ユーザーの要望、2026-11-08。「はい」「いいえ」の札はそのまま）。縁は開いた側のイメージカラー。
-            plate.Configure(0.12f, 4f, new Color(0.97f, 0.98f, 1f, 1f), accent);
+            // 中は不透明な紙、文字は墨（ユーザーの要望、2026-11-08）。縁は開いた側のイメージカラー。
+            plate.Configure(Skin.Lean, 9f, Color.white, accent);
             Text message = CreateText(panel.transform, "Message", ConfirmDialog.QuitJapanese, 40, FontStyle.Bold,
                 TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(980f, 122f), Ink, false);
             message.supportRichText = true;
@@ -502,6 +631,8 @@ namespace Airerage.Editor
             MenuOption no = CreateMenuItem(panel.transform, "No", "いいえ", new Vector2(0.5f, 0f), new Vector2(50f, 150f), new Vector2(300f, 76f));
             yes.SetSelectedShift(new Vector2(0f, 6f));
             no.SetSelectedShift(new Vector2(0f, 6f));
+            yes.SetTone(MenuOption.PlateTone.Window);
+            no.SetTone(MenuOption.PlateTone.Window);
             yes.SetAccent(accent, true);
             no.SetAccent(accent, true);
             var dialog = root.gameObject.AddComponent<ConfirmDialog>();
@@ -527,7 +658,7 @@ namespace Airerage.Editor
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
             var plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.12f, 3f, PlateFill, PlateBorder);
+            plate.Configure(0.12f, 0f, Color.white, Color.clear);
             var button = go.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.targetGraphic = plate;
@@ -585,9 +716,10 @@ namespace Airerage.Editor
                 // 上で右上の EXIT へ移れるように、向きは自動（押せない札は飛ばす）。
                 option.Button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
                 option.SetSelectedShift(new Vector2(0f, 12f));
-                // 選んでいない項目は暗く下げる（D-88 の B13）。メインメニューと同じ「›››」と導火線の色も（2026-11-12）。
-                option.SetRecede(true);
-                ApplyMainMenuEffects(option, MenuOption.RecedeAlpha);
+                // 試合の画面の上なので、選んでいない札は白・選んだ札は画面の色。選んでいない札も暗くしない（2026-12-22 の要望）。
+                option.SetTone(MenuOption.PlateTone.Scene);
+                option.SetRecede(true, 1f);
+                ApplyMainMenuEffects(option, 1f);
             }
             // 右上の EXIT（ネットワーク対戦だけ。自分だけ部屋を出る。2026-11-03 のユーザーの要望）: 左に印（ドアと矢印）、右に EXIT。
             var exitSize = new Vector2(250f, 64f);
@@ -605,11 +737,13 @@ namespace Airerage.Editor
             iconRect.sizeDelta = new Vector2(46f, 46f);
             var exitIcon = iconObject.AddComponent<RawImage>();
             exitIcon.raycastTarget = false;
-            // メインメニューと同じ「›››」・下げ・導火線の色（2026-11-12）。
-            ApplyMainMenuEffects(exit, MenuOption.RecedeAlpha);
+            exit.SetTone(MenuOption.PlateTone.Scene);
+            // メインメニューと同じ「›››」・導火線の色（2026-11-12）。
+            ApplyMainMenuEffects(exit, 1f);
             // 案内の文字は、遊んでいるモードのイメージカラー（ResultsMenu が開くときに塗る。2026-11-08）。
             Text note = AccentTint.Mark(CreateText(panel, "Note", string.Empty, 24, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
-                bottom, new Vector2(0f, 46f), new Vector2(1400f, 40f), Accent));
+                bottom, new Vector2(0f, 52f), new Vector2(1400f, 40f), Accent, false));
+            CreateTextBlade(note);
             CreateClickSparks(panel);
 
             var results = canvas.gameObject.AddComponent<ResultsMenu>();
@@ -646,13 +780,21 @@ namespace Airerage.Editor
             MenuOption menu = CreateMenuItem(panel, "BackToMenu", "BACK TO MENU", center, new Vector2(-260f, -70f), size);
             foreach (MenuOption option in new[] { resume, reset, menu })
             {
-                // 選んでいない項目は暗く下げる（D-88 の B13）。名前の前の「›››」（W17）と導火線の色（メインメニューと同じ。2026-11-12）。
-                option.SetRecede(true);
-                ApplyMainMenuEffects(option, MenuOption.RecedeAlpha);
+                // 墨の面の上なので、選んでいない札は少し明るい墨・選んだ札は画面の色（白い裏の札）。
+                option.SetTone(MenuOption.PlateTone.Dark);
+                option.SetRecede(true, 0.86f);
+                ApplyMainMenuEffects(option, 0.86f);
             }
-            Prompt(Localize(CreateText(panel, "Hint", "Esc / Start: close    Enter / A: OK", 20, FontStyle.Bold, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -190f), new Vector2(800f, 40f), new Color(1f, 1f, 1f, 0.7f)),
-                "Esc ／ Start: 閉じる　　Enter ／ A: 決定"));
+            // 操作の説明は、ほかの画面の下の帯と同じキーの札で並べる（帯はなし）。
+            RectTransform hintArea = CreateFull(panel, PauseMenu.HintName);
+            hintArea.anchorMin = hintArea.anchorMax = new Vector2(0.5f, 0.5f);
+            hintArea.anchoredPosition = new Vector2(0f, -196f);
+            hintArea.sizeDelta = new Vector2(900f, HintStripHeight);
+            hintArea.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            var hints = hintArea.gameObject.AddComponent<HintBar>();
+            hints.Configure(Prompt(Localize(CreateText(hintArea, "Text", "Esc / Start: close    Enter / A: OK", 20, FontStyle.Bold, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 40f), Color.white, false),
+                "Esc ／ Start: 閉じる　　Enter ／ A: 決定")), false);
             CreateClickSparks(panel);
 
             var pause = canvas.gameObject.AddComponent<PauseMenu>();

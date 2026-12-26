@@ -23,8 +23,10 @@ namespace Airerage.Runtime.UI
         [SerializeField] private DescriptionPlate _description;
         [Tooltip("左の背景（項目の色の帯。D-91）")]
         [SerializeField] private MainMenuPanel _panel;
-        [Tooltip("左上のロゴの縁取り（縁の色を選んだ項目の色に移す。D-92 の T2。2026-11-09）")]
-        [SerializeField] private TitleStroke _logo;
+        [Tooltip("左上の見出しの面（後ろの面の色を選んだ項目の色に移す）")]
+        [SerializeField] private HeadingSlab _logo;
+        [Tooltip("下の操作の説明の帯（上の線を選んだ項目の色に）")]
+        [SerializeField] private HintBar _hint;
 
         // 説明の札が右の端へ畳まれる秒と、右の端から伸びて出る秒（見出しの札 HeadingPlate と同じ動きで、少し後）。
         private const float FoldSeconds = 0.08f;
@@ -50,8 +52,8 @@ namespace Airerage.Runtime.UI
         /// <summary>左の背景（テスト用）。</summary>
         public MainMenuPanel Panel => _panel;
 
-        /// <summary>左上のロゴの縁取り（テスト用）。</summary>
-        public TitleStroke Logo => _logo;
+        /// <summary>左上の見出しの面（テスト用）。</summary>
+        public HeadingSlab Logo => _logo;
 
         /// <summary>今出している説明（畳んでいる間は、次に出す説明。テスト用）。</summary>
         public string Description => _textPending ? _text : _description != null ? _description.Value : string.Empty;
@@ -61,8 +63,9 @@ namespace Airerage.Runtime.UI
 
         /// <summary>設定する（シーンのビルダー用）。</summary>
         public void Configure(MenuOption[] items, string[] english, string[] japanese, HeadingPlate heading, DescriptionPlate description, MainMenuPanel panel,
-            TitleStroke logo = null)
+            HeadingSlab logo = null, HintBar hint = null)
         {
+            _hint = hint;
             _panel = panel;
             _logo = logo;
             _items = items;
@@ -112,10 +115,15 @@ namespace Airerage.Runtime.UI
             if (_panel != null && _items[index] != null)
             {
                 _panel.Select(index, _items[index].Accent);
+                _panel.SetWord(_items[index].Label);
             }
             if (_logo != null && _items[index] != null)
             {
                 _logo.SetAccent(_items[index].Accent);
+            }
+            if (_hint != null && _items[index] != null)
+            {
+                _hint.SetAccent(_items[index].Accent);
             }
             if (_description != null && _items[index] != null)
             {

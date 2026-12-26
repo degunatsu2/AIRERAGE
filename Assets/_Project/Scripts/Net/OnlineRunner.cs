@@ -16,6 +16,7 @@ using Airerage.Runtime.Input;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -110,7 +111,6 @@ namespace Airerage.Net
         private int _delayPreset;
         private int _dropPreset;
         private WaitingRoomPanel _waitingRoom;
-        private GUIStyle _rejoinStyle;
         private GameFlow _flow;
         private GUIStyle _footer;
         private OnlineConnection _connection;
@@ -182,7 +182,6 @@ namespace Airerage.Net
 
         // 観戦（docs/19）で見ているプレイヤーの番号（←→ ／ 十字キー・LB RB で切り替える）。
         private int _viewed;
-        private GUIStyle _spectatorStyle;
 
         /// <summary>
         /// 画面の中心にするプレイヤー（参加していれば自分。観戦なら見ているプレイヤー）。カメラ・技の札・照準などは、この人について出す。
@@ -1184,23 +1183,21 @@ namespace Airerage.Net
             {
                 return;
             }
-            if (_spectatorStyle == null)
+            if (!HudCanvas.Painting)
             {
-                _spectatorStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _spectatorStyle.normal.textColor = Color.white;
+                return;
             }
             int viewed = ViewedPlayer;
             IReadOnlyList<string> names = _session.PlayerNames;
             string name = viewed < names.Count && !string.IsNullOrEmpty(names[viewed]) ? names[viewed] : $"P{viewed + 1}";
             Color color = PlayerColor(viewed);
-            var rect = new Rect((Screen.width - 520f) * 0.5f, Screen.height - 96f, 520f, 30f);
-            Color previous = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.55f);
-            GUI.DrawTexture(new Rect(rect.x, rect.y - 4f, rect.width, rect.height + 26f), Texture2D.whiteTexture);
-            GUI.color = previous;
-            GuidePlate.DrawText(rect, Loc.T($"SPECTATING: {name}", $"観戦中: {name}"), _spectatorStyle, color);
-            GuidePlate.DrawText(new Rect(rect.x, rect.y + 24f, rect.width, 20f), InputPrompts.Resolve(Loc.T("< >  /  LB RB: SWITCH PLAYER", "← → ／ LB RB: 視点の切り替え")), _spectatorStyle,
-                new Color(1f, 1f, 1f, 0.7f));
+            float unit = HudScale.Factor;
+            var rect = new Rect(Screen.width * 0.5f - 280f * unit, Screen.height - 104f * unit, 560f * unit, 74f * unit);
+            HudPlate.Ink(rect, color, 1f, 0.16f, 5f * unit);
+            HudCanvas.Begin(rect);
+            HudCanvas.Text(Loc.T($"SPECTATING: {name}", $"観戦中: {name}"), 0f, 6f * unit, 17f * unit, 0.5f, Color.white, 480f * unit);
+            HudCanvas.Text(InputPrompts.Resolve(Loc.T("< >  /  LB RB: SWITCH PLAYER", "← → ／ LB RB: 視点の切り替え")), 0f, -22f * unit, 12f * unit, 0.5f, new Color(0.7f, 0.76f, 0.88f), 460f * unit);
+            HudCanvas.End();
         }
 
         // 切断から戻る途中（docs/23 T10-23 A-12）: 画面の中央に、つなぎ直している・追いついている割合。試合の表示は止まったまま。
@@ -1210,10 +1207,9 @@ namespace Airerage.Net
             {
                 return;
             }
-            if (_rejoinStyle == null)
+            if (!HudCanvas.Painting)
             {
-                _rejoinStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _rejoinStyle.normal.textColor = Color.white;
+                return;
             }
             string title;
             switch (_session.Rejoining)
@@ -1230,27 +1226,22 @@ namespace Airerage.Net
                     title = Loc.T("REJOINING THE MATCH...", "試合に復帰中……");
                     break;
             }
-            var box = new Rect((Screen.width - 560f) * 0.5f, (Screen.height - 110f) * 0.5f, 560f, 110f);
-            Color previous = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
-            GUI.color = previous;
-            GuidePlate.DrawText(new Rect(box.x, box.y + 18f, box.width, 40f), title, _rejoinStyle, Color.white);
+            float unit = HudScale.Fit;
+            var accent = new Color(0.35f, 0.9f, 1f);
+            var box = new Rect(Screen.width * 0.5f - 330f * unit, Screen.height * 0.5f - 74f * unit, 660f * unit, 148f * unit);
+            HudPlate.Ink(box, accent, 1f, 0.14f, 6f * unit);
+            HudCanvas.Begin(box);
+            HudCanvas.Text(title, 0f, 24f * unit, 24f * unit, 0.5f, Color.white, 560f * unit);
+            if (_session.Rejoining != OnlineSession.RejoinPhase.CatchingUp)
+            {
+                HudCanvas.Text(_session.Status, 0f, -8f * unit, 13f * unit, 0.5f, new Color(0.74f, 0.8f, 0.92f), 560f * unit);
+            }
+            HudCanvas.Text(InputPrompts.Resolve(Loc.T("Esc / B: BACK TO MENU", "Esc ／ B: メニューへ戻る")), 0f, -50f * unit, 12f * unit, 0.5f, new Color(0.62f, 0.68f, 0.8f), 520f * unit);
+            HudCanvas.End();
             if (_session.Rejoining == OnlineSession.RejoinPhase.CatchingUp)
             {
-                var bar = new Rect(box.x + 40f, box.y + 70f, box.width - 80f, 8f);
-                GUI.color = new Color(1f, 1f, 1f, 0.25f);
-                GUI.DrawTexture(bar, Texture2D.whiteTexture);
-                GUI.color = new Color(0.4f, 0.95f, 1f, 0.95f);
-                GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * _session.RejoinProgress, bar.height), Texture2D.whiteTexture);
-                GUI.color = previous;
+                HudPlate.Bar(box.center + new Vector2(0f, 6f * unit), 480f * unit, 11f * unit, _session.RejoinProgress, accent);
             }
-            else
-            {
-                GuidePlate.DrawText(new Rect(box.x, box.y + 62f, box.width, 26f), _session.Status, _style, new Color(1f, 1f, 1f, 0.75f));
-            }
-            GuidePlate.DrawText(new Rect(box.x, box.y + box.height - 22f, box.width - 12f, 20f),
-                InputPrompts.Resolve(Loc.T("Esc / B: BACK TO MENU", "Esc ／ B: メニューへ戻る")), _style, new Color(1f, 1f, 1f, 0.5f));
         }
 
         private void DrawConnectionState()
@@ -1259,17 +1250,28 @@ namespace Airerage.Net
             {
                 return;
             }
-            var box = new Rect((Screen.width - 420f) * 0.5f, (Screen.height - 130f) * 0.5f, 420f, 130f);
-            GUILayout.BeginArea(box, GUI.skin.box);
-            GUILayout.Label(_session != null ? _session.Status : Loc.T("Disconnected", "切断されました"), _style);
-            GUILayout.Label(Loc.T("The match ended because a player left.", "プレイヤーが退出したため、試合を終了しました"), _style);
-            if (GUILayout.Button(InputPrompts.Resolve(Loc.T("Back to menu (Esc / B)", "メニューへ戻る（Esc ／ B）")), GUILayout.Height(36f)))
+            float unit = HudScale.Fit;
+            var accent = new Color(1f, 0.32f, 0.3f);
+            var box = new Rect(Screen.width * 0.5f - 350f * unit, Screen.height * 0.5f - 120f * unit, 700f * unit, 240f * unit);
+            var button = new Rect(Screen.width * 0.5f - 230f * unit, box.yMax - 88f * unit, 460f * unit, 52f * unit);
+            bool over = button.Contains(Event.current.mousePosition);
+            HudPlate.Ink(box, accent, 1f, 0.12f, 7f * unit);
+            HudPlate.Plate(button, over ? accent : Skin.Paper, over ? Skin.Paper : accent, 1f, 0.2f, 5f * unit);
+            if (HudCanvas.Painting)
+            {
+                HudCanvas.Begin(box);
+                HudCanvas.Text(_session != null ? _session.Status : Loc.T("Disconnected", "切断されました"), 0f, 62f * unit, 21f * unit, 0.5f, Color.white, 590f * unit);
+                HudCanvas.Text(Loc.T("The match ended because a player left.", "プレイヤーが退出したため、試合を終了しました"), 0f, 20f * unit, 14f * unit, 0.5f,
+                    new Color(0.74f, 0.8f, 0.92f), 580f * unit);
+                HudCanvas.End();
+                HudPlate.Text(button, InputPrompts.Resolve(Loc.T("Back to menu (Esc / B)", "メニューへ戻る（Esc ／ B）")), 16f * unit, over ? Color.white : Skin.Ink, 0.5f);
+            }
+            if (GUI.Button(button, GUIContent.none, GUIStyle.none))
             {
                 UiSounds.Find().Play(SoundId.UiConfirm);
                 Quit();
                 ExitGui();
             }
-            GUILayout.EndArea();
         }
 
         // 待機所: 画面の中央に、番号ごとの札。ホストは下に時間の制限の切り替えと「START」、クライアントは待っている案内。

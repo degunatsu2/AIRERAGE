@@ -5,6 +5,7 @@ using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Social;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -109,15 +110,17 @@ namespace Airerage.Net
         [SerializeField] private GameObject _loadingPanel;
 
         // 札の中は不透明（白い背景の上でも名前が読めるように。空いている札は少し明るい灰色。2026-11-08）。
-        private static readonly Color EmptyFill = new Color(0.2f, 0.22f, 0.27f, 1f);
-        private static readonly Color JoinedFill = new Color(0.03f, 0.05f, 0.09f, 1f);
+        private static readonly Color EmptyFill = Skin.PaperDim;
+        private static readonly Color JoinedFill = Skin.Ink;
 
         /// <summary>白い背景の上の知らせ（問題があるとき）の色（濃い橙。2026-11-08）。</summary>
         public static readonly Color ProblemOnWhite = new Color(0.78f, 0.33f, 0.02f);
 
         // 白い背景の上の説明の文の色（D-92 の T1。灰色に寄せた墨色。MenuUiBuilder.InkSoft と同じ。2026-11-09）。
         private static readonly Color Ink = new Color(0.373f, 0.392f, 0.502f);
-        private static readonly Color EmptyBorder = new Color(1f, 1f, 1f, 0.2f);
+        private static readonly Color EmptyBorder = Color.clear;
+        // 空いた札の、左の帯の色。
+        private static readonly Color EmptySpine = new Color(0.66f, 0.7f, 0.79f, 1f);
 
         private OnlineConnection _connection;
         private bool _open;
@@ -1369,8 +1372,10 @@ namespace Airerage.Net
                     LayoutSlot(p, _slotContent, new Vector2(0f, y), new Vector2(RowWidth, RowHeight), false);
                     _slotPlates[p].color = EmptyFill;
                     _slotPlates[p].BorderColor = EmptyBorder;
+                    _slotPlates[p].SpineColor = EmptySpine;
+                    _slotNumbers[p].color = Skin.Ink;
                     _slotNames[p].text = Loc.T("WAITING...", "待機中……");
-                    _slotNames[p].color = new Color(1f, 1f, 1f, 0.45f);
+                    _slotNames[p].color = Ink;
                     ApplyCard(p, Airerage.Runtime.Profile.PlayerCard.None, compact: false);
                     PlaceMarks(p, false, false, false);
                     _slotStates[p].text = string.Empty;
@@ -1591,6 +1596,9 @@ namespace Airerage.Net
         {
             bool selected = _slotButtons[p].IsSelected;
             _slotPlates[p].color = JoinedFill;
+            // 左の帯は番号の人の色（チーム対戦ではチームの色）、番号はその上に墨か白。
+            _slotPlates[p].SpineColor = new Color(color.r, color.g, color.b, 1f);
+            _slotNumbers[p].color = Skin.On(color);
             _slotNames[p].text = SlotLabel(slot, p);
             _slotNames[p].color = Color.white;
             ApplyCard(p, slot.Card, compact);
@@ -1629,9 +1637,10 @@ namespace Airerage.Net
                 state = slot.Ready ? "READY!" : compact ? string.Empty : "NOT READY";
                 bright = slot.Ready;
             }
-            _slotPlates[p].BorderColor = selected ? Color.white : bright ? color : new Color(color.r, color.g, color.b, 0.5f);
+            // 選んでいる札だけ、後ろに画面の色を出す。
+            _slotPlates[p].BorderColor = selected ? MenuAccents.Network : Color.clear;
             _slotStates[p].text = state;
-            _slotStates[p].color = bright ? color : new Color(1f, 1f, 1f, 0.6f);
+            _slotStates[p].color = bright ? Color.Lerp(color, Color.white, 0.25f) : new Color(1f, 1f, 1f, 0.7f);
         }
 
         // プレイヤーの札（L-2。docs/23 6.27）の部品: 札の模様と称号の文字。シーンを作り直さずに済むように、始めに札ごとに作る。
@@ -1654,13 +1663,14 @@ namespace Airerage.Net
                 patternRect.SetParent(plate, false);
                 patternRect.anchorMin = Vector2.zero;
                 patternRect.anchorMax = Vector2.one;
-                patternRect.offsetMin = Vector2.zero;
+                // 左の番号の帯にはかけない。
+                patternRect.offsetMin = new Vector2(_slotPlates[p].Spine, 0f);
                 patternRect.offsetMax = Vector2.zero;
                 // 札の面の上・文字の下に。
                 patternRect.SetAsFirstSibling();
                 var pattern = patternObject.GetComponent<CardPatternGraphic>();
                 pattern.raycastTarget = false;
-                pattern.Configure(_slotPlates[p].Slant, 3f, CardPatternUnit);
+                pattern.Configure(_slotPlates[p].Slant, 0f, CardPatternUnit);
                 pattern.SetPattern(null, 0f);
                 _slotPatterns[p] = pattern;
 
@@ -1786,9 +1796,9 @@ namespace Airerage.Net
             rect.anchoredPosition = new Vector2(0f, y);
             rect.sizeDelta = new Vector2(RowWidth, HeaderHeight);
             bool selected = _teamHeaderButtons[index].IsSelected;
-            _teamHeaderPlates[index].color = new Color(color.r * 0.35f, color.g * 0.35f, color.b * 0.35f, 1f);
-            _teamHeaderPlates[index].BorderColor = selected ? Color.white : color;
-            _teamHeaderTexts[index].color = color;
+            _teamHeaderPlates[index].color = new Color(color.r, color.g, color.b, 1f);
+            _teamHeaderPlates[index].BorderColor = selected ? Skin.Ink : Color.clear;
+            _teamHeaderTexts[index].color = Skin.On(color);
             ((RectTransform)_teamHeaderTexts[index].transform).sizeDelta = new Vector2(RowWidth - 20f, HeaderHeight - 4f);
             _teamHeaderTexts[index].text = text;
         }
@@ -1809,7 +1819,7 @@ namespace Airerage.Net
             var spectatorPlate = _spectatorHeader.GetComponent<SlantedPlate>();
             if (spectatorPlate != null)
             {
-                spectatorPlate.BorderColor = spectatorSelected ? Color.white : SpectatorColor;
+                spectatorPlate.BorderColor = spectatorSelected ? Skin.Ink : Color.clear;
             }
             _spectatorHeaderText.text = $"SPECTATORS  {spectators}";
             bool canWatch = waiting && !session.LocalSpectator;
@@ -1885,6 +1895,10 @@ namespace Airerage.Net
             }
         }
 
+        // 札の左の、番号の帯の幅（1 列のとき・チームの列のとき）。
+        private const float SlotSpine = 88f;
+        private const float LaneSpine = 46f;
+
         // 札 p を parent の中の topLeft に、大きさ size で置く（列の札 lane は番号を小さく、名前を上の段、状態を下の段に）。
         private void LayoutSlot(int p, RectTransform parent, Vector2 topLeft, Vector2 size, bool lane)
         {
@@ -1902,8 +1916,9 @@ namespace Airerage.Net
             if (lane)
             {
                 _slotNumbers[p].fontSize = 24;
-                number.anchoredPosition = new Vector2(16f, 0f);
-                number.sizeDelta = new Vector2(44f, 40f);
+                number.anchoredPosition = new Vector2(8f, 0f);
+                number.sizeDelta = new Vector2(LaneSpine, 40f);
+                _slotPlates[p].ConfigureItem(LaneSpine, Vector2.zero, string.Empty);
                 name.anchoredPosition = new Vector2(60f, 9f);
                 name.sizeDelta = new Vector2(size.x - 72f, 30f);
                 _slotNames[p].resizeTextMaxSize = 20;
@@ -1914,8 +1929,9 @@ namespace Airerage.Net
             else
             {
                 _slotNumbers[p].fontSize = 34;
-                number.anchoredPosition = new Vector2(34f, 0f);
-                number.sizeDelta = new Vector2(90f, 54f);
+                number.anchoredPosition = new Vector2(10f, 0f);
+                number.sizeDelta = new Vector2(SlotSpine, 54f);
+                _slotPlates[p].ConfigureItem(SlotSpine, Vector2.zero, string.Empty);
                 name.anchoredPosition = new Vector2(130f, 0f);
                 name.sizeDelta = new Vector2(420f, 54f);
                 _slotNames[p].resizeTextMaxSize = 28;

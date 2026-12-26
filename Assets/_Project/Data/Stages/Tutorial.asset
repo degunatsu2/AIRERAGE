@@ -15,7 +15,7 @@ MonoBehaviour:
   _displayName: TUTORIAL
   _nameJa: "\u30C1\u30E5\u30FC\u30C8\u30EA\u30A2\u30EB"
   _sceneName: Stage_Tutorial
-  _description: A quiet practice ground.
-  _descriptionJa: "\u57FA\u672C\u306E\u64CD\u4F5C\u3092\u9806\u306B\u899A\u3048\u308B\u7DF4\u7FD2\u5834\u3002"
+  _description: A practice ground for the basics.
+  _descriptionJa: "\u57FA\u672C\u64CD\u4F5C\u306E\u7DF4\u7FD2\u5834\u3002"
   _color: {r: 0.3, g: 0.9, b: 1, a: 1}
   _music: {fileID: 0}

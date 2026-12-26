@@ -22,17 +22,20 @@ namespace Airerage.Editor
         private const float ViewHeight = 2.22f;
         private const float FootLine = 0.1f;
 
-        /// <summary>舞台を作る（絵を出す RawImage は CharacterSelectUiBuilder が作って渡す）。</summary>
-        public static SelectModelStage Create(RawImage picture)
+        /// <summary>
+        /// 舞台を作る（絵を出す RawImage は CharacterSelectUiBuilder と FlowSceneBuilder が作って渡す）。offset は、2 つ目の舞台を離して置くためのずれ、viewHeight は
+        /// 絵の高さに写す長さ（m）、footLine は足もとの高さ（絵の下から。割合）。
+        /// </summary>
+        public static SelectModelStage Create(RawImage picture, string name = "SelectModelStage", Vector3 offset = default, float viewHeight = ViewHeight, float footLine = FootLine)
         {
-            var root = new GameObject("SelectModelStage");
-            root.transform.position = SelectModelStage.Origin;
+            var root = new GameObject(name);
+            root.transform.position = SelectModelStage.Origin + offset;
             var rig = new GameObject("Rig");
             rig.transform.SetParent(root.transform, false);
             Camera camera = CreateCamera(rig.transform);
             Light key = CreateLight(rig.transform);
             var stage = root.AddComponent<SelectModelStage>();
-            stage.Configure(Models(), rig, camera, key, picture, ViewHeight, FootLine);
+            stage.Configure(Models(), rig, camera, key, picture, viewHeight, footLine);
             rig.SetActive(false);
             picture.material = LoadOrCreateMaterial();
             return stage;

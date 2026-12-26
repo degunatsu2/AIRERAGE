@@ -1,6 +1,7 @@
 using Airerage.Net;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -15,10 +16,6 @@ namespace Airerage.Editor
     /// </summary>
     internal static class OnlineMenuUiBuilder
     {
-        // 全面の白い背景の帯と細い帯の左端（地の幅に対する割合。右の端に寄せて、文字や項目の後ろにかからないように。2026-11-08）。
-        private const float FullBandLeft = 0.88f;
-        private const float FullStripLeft = 0.83f;
-
         public static OnlineMenu Create(Transform canvas, MenuScreens screens, CharacterSelectScreen characterSelect,
             StageSelectScreen stageSelect, StageCatalog stages, ItemSelectScreen itemSelect)
         {
@@ -27,7 +24,7 @@ namespace Airerage.Editor
             // 接続の画面。
             RectTransform connect = MenuUiBuilder.CreateFull(canvas, "OnlineConnect");
             // 全面の白い背景（帯は NETWORK の色で右の端に。ボタンの外の文字は黒。2026-11-08）。
-            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(connect, "Side", Vector2.zero, Vector2.one, FullBandLeft, FullStripLeft, MenuAccents.Network));
+            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(connect, "Side", Vector2.zero, Vector2.one, "NETWORK", MenuAccents.Network));
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(connect, "Title", "NETWORK VS", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 top, new Vector2(90f, -60f), new Vector2(900f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
             // 左の列: 名前と、参加コード（インターネット越し。Relay）と BACK。右の列: IP アドレスとポート（同じ LAN）。
@@ -66,7 +63,7 @@ namespace Airerage.Editor
             // 待機所。
             RectTransform waiting = MenuUiBuilder.CreateFull(canvas, "OnlineWaiting");
             // 全面の白い背景（帯は NETWORK の色で右の端に。ボタンの外の文字は黒。2026-11-08）。
-            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(waiting, "Side", Vector2.zero, Vector2.one, FullBandLeft, FullStripLeft, MenuAccents.Network));
+            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(waiting, "Side", Vector2.zero, Vector2.one, "WAITING", MenuAccents.Network));
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(waiting, "Title", "WAITING ROOM", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 top, new Vector2(90f, -60f), new Vector2(900f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
             Text info = MenuUiBuilder.CreateText(waiting, "Info", string.Empty, 24, FontStyle.Bold, TextAnchor.UpperLeft,
@@ -96,7 +93,9 @@ namespace Airerage.Editor
                 rect.sizeDelta = new Vector2(780f, 64f);
                 var plate = slot.AddComponent<SlantedPlate>();
                 // 札の中は不透明（白い背景の上でも名前が読めるように。色は実行中に OnlineMenu が決める。2026-11-08）。
-                plate.Configure(0.2f, 3f, new Color(0.08f, 0.1f, 0.14f, 1f), new Color(1f, 1f, 1f, 0.2f));
+                plate.Configure(Skin.Lean, 5f, Skin.Ink, Color.clear);
+                plate.ConfigureItem(88f, Vector2.zero, string.Empty);
+                plate.SpineColor = colors[p];
                 plates[p] = plate;
                 var button = slot.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
@@ -104,12 +103,12 @@ namespace Airerage.Editor
                 button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
                 button.interactable = false;
                 slotButtons[p] = slot.AddComponent<PlateButton>();
-                numbers[p] = MenuUiBuilder.CreateText(slot.transform, "Number", $"{p + 1}P", 34, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                    new Vector2(0f, 0.5f), new Vector2(34f, 0f), new Vector2(90f, 56f), colors[p]);
+                numbers[p] = MenuUiBuilder.CreateText(slot.transform, "Number", $"{p + 1}P", 34, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
+                    new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(88f, 56f), Skin.On(colors[p]), false);
                 names[p] = MenuUiBuilder.CreateText(slot.transform, "Name", string.Empty, 28, FontStyle.Bold, TextAnchor.MiddleLeft,
-                    new Vector2(0f, 0.5f), new Vector2(130f, 0f), new Vector2(420f, 56f), Color.white);
+                    new Vector2(0f, 0.5f), new Vector2(130f, 0f), new Vector2(420f, 56f), Color.white, false);
                 states[p] = MenuUiBuilder.CreateText(slot.transform, "State", string.Empty, 26, FontStyle.BoldAndItalic, TextAnchor.MiddleRight,
-                    new Vector2(1f, 0.5f), new Vector2(-40f, 0f), new Vector2(240f, 56f), Color.white);
+                    new Vector2(1f, 0.5f), new Vector2(-40f, 0f), new Vector2(240f, 56f), Color.white, false);
                 ((Text)names[p]).resizeTextForBestFit = true;
                 ((Text)names[p]).resizeTextMinSize = 14;
                 ((Text)names[p]).resizeTextMaxSize = 28;
@@ -246,8 +245,15 @@ namespace Airerage.Editor
             return image;
         }
 
-        // barX: スクロールバーの左の端（場所の左からの距離）。省くと右の端（size.x - 10）。
-        internal static RectTransform CreateScrollArea(Transform parent, Vector2 position, Vector2 size, out ScrollRect scroll, float barX = -1f)
+        // スクロールのレールの幅と、左に置くときの真ん中の x（見出しのアンカーの真下。カーソルのワイヤーと同じ線）。
+        private const float BarWidth = 10f;
+        private const float RailX = 76f;
+        // 斜めのレールと、紙の縁の帯の間。
+        private const float RailGap = 16f;
+
+        // barX: 0 以上なら左のレール（見出しのアンカーの真下）、省くと場所の右の端。
+        // panel: 紙の面の右の端（CreateWhitePanel の anchorMax.x）を渡すと、右のレールを紙の縁に沿って斜めに置く。
+        internal static RectTransform CreateScrollArea(Transform parent, Vector2 position, Vector2 size, out ScrollRect scroll, float barX = -1f, float panel = 0f)
         {
             var viewportGo = new GameObject("SlotArea", typeof(RectTransform));
             viewportGo.transform.SetParent(parent, false);
@@ -269,11 +275,25 @@ namespace Airerage.Editor
             var barGo = new GameObject("Scrollbar", typeof(RectTransform));
             barGo.transform.SetParent(parent, false);
             var bar = (RectTransform)barGo.transform;
+            // 見出しからカーソルのワイヤーが下りる画面では、その線の上をレールにして、ワイヤーの奥に置く。
+            WireCursor wire = System.Array.Find(parent.GetComponentsInChildren<WireCursor>(true), w => w.transform.parent == parent);
+            if (wire != null && barX >= 0f)
+            {
+                bar.SetSiblingIndex(wire.transform.GetSiblingIndex());
+            }
             bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0f, 1f);
-            bar.anchoredPosition = position + new Vector2(barX >= 0f ? barX : size.x - 10f, 0f);
-            bar.sizeDelta = new Vector2(8f, size.y);
+            bar.anchoredPosition = new Vector2(barX >= 0f ? RailX - BarWidth * 0.5f : position.x + size.x - BarWidth, position.y);
+            bar.sizeDelta = new Vector2(BarWidth, size.y);
+            if (panel > 0f)
+            {
+                float top = -position.y;
+                bar.pivot = new Vector2(1f, 1f);
+                bar.anchoredPosition = new Vector2(MainMenuPanel.PaperEdge(panel * 1920f, top) - RailGap, -top);
+                bar.sizeDelta = new Vector2(BarWidth, size.y * Mathf.Sqrt(1f + Skin.Lean * Skin.Lean));
+                bar.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan(Skin.Lean) * Mathf.Rad2Deg);
+            }
             var track = barGo.AddComponent<Image>();
-            track.color = new Color(1f, 1f, 1f, 0.12f);
+            track.color = Skin.PaperDim;
             var handleArea = new GameObject("Area", typeof(RectTransform));
             handleArea.transform.SetParent(bar, false);
             var areaRect = (RectTransform)handleArea.transform;
@@ -284,9 +304,9 @@ namespace Airerage.Editor
             handleGo.transform.SetParent(handleArea.transform, false);
             var handle = (RectTransform)handleGo.transform;
             handle.offsetMin = handle.offsetMax = Vector2.zero;
-            // スクロールの印は画面のイメージカラー（画面を出すときに AccentTint.Apply で塗る。2026-11-08）。
-            var handleImage = AccentTint.Mark(handleGo.AddComponent<Image>());
-            handleImage.color = new Color(MenuUiBuilder.Accent.r, MenuUiBuilder.Accent.g, MenuUiBuilder.Accent.b, 0.8f);
+            // 見えている範囲（紙の上の、濃いめの灰色）。
+            var handleImage = handleGo.AddComponent<Image>();
+            handleImage.color = new Color(0.58f, 0.62f, 0.72f, 1f);
             var scrollbar = barGo.AddComponent<Scrollbar>();
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
             scrollbar.handleRect = handle;
@@ -317,14 +337,14 @@ namespace Airerage.Editor
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
             plate = header.AddComponent<SlantedPlate>();
-            plate.Configure(0.2f, 3f, new Color(color.r * 0.35f, color.g * 0.35f, color.b * 0.35f, 1f), color);
+            plate.Configure(Skin.Lean, 5f, new Color(color.r, color.g, color.b, 1f), Color.clear);
             var selectable = header.AddComponent<Button>();
             selectable.transition = Selectable.Transition.None;
             selectable.targetGraphic = plate;
             selectable.navigation = new Navigation { mode = Navigation.Mode.Automatic };
             button = header.AddComponent<PlateButton>();
             label = MenuUiBuilder.CreateText(header.transform, "Label", text, 26, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size.x - 20f, size.y - 4f), color);
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size.x - 20f, size.y - 4f), Skin.On(color), false);
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 14;
             label.resizeTextMaxSize = 26;

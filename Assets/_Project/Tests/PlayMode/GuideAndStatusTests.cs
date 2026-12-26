@@ -6,6 +6,7 @@ using Airerage.Net;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using NUnit.Framework;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -48,8 +49,8 @@ namespace Airerage.PlayMode.Tests
 
             // 画面の中の物には出さず、外の物にだけ出す。
             yield return null;
-            Assert.That(layer.Add(camera.transform.position + camera.transform.forward * 10f, Color.white, null, "IN"), Is.False);
-            Assert.That(layer.Add(new Vector3(500f, 0f, 0f), Color.white, null, "OUT"), Is.True);
+            Assert.That(layer.Add(camera.transform.position + camera.transform.forward * 10f, Color.white, GuideMark.Star, "IN"), Is.False);
+            Assert.That(layer.Add(new Vector3(500f, 0f, 0f), Color.white, GuideMark.Star, "OUT"), Is.True);
         }
 
         [UnityTest]
@@ -68,13 +69,13 @@ namespace Airerage.PlayMode.Tests
             while (Time.time < until)
             {
                 EdgeGuideLayer.KeepClear(layer, 99, hud);
-                layer.Add(world, Color.white, null, "GUIDE", announce: "test", onScreen: true);
+                layer.Add(world, Color.white, GuideMark.Star, "GUIDE", announce: "test", onScreen: true);
                 flashed |= layer.AppearingCount > 0;
                 layer.Place();
                 moved = Mathf.Abs(layer.Arrows.Last().x - Screen.width * 0.5f);
                 yield return null;
             }
-            layer.Add(world, Color.white, null, "GUIDE", announce: "test", onScreen: true);
+            layer.Add(world, Color.white, GuideMark.Star, "GUIDE", announce: "test", onScreen: true);
             Assert.That(flashed, Is.True, "出てきたときに光らない");
             Assert.That(moved, Is.GreaterThan(160f), "表示の後ろの物の札が、横へ出ていない");
             Assert.That(layer.AppearingCount, Is.Zero, "横へ出した札が、毎フレーム新しく出た札と数えられて、光り続ける");

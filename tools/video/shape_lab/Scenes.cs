@@ -112,7 +112,7 @@ public static class Scenes
             case "smear":
                 return Smear(Environment.GetEnvironmentVariable("SHAPE_LAB_SMEAR"));
             default:
-                throw new ArgumentException($"場面がない: {name}");
+                return Mocks.Create(name) ?? throw new ArgumentException($"場面がない: {name}");
         }
     }
 
@@ -614,7 +614,7 @@ public static class Scenes
                 return;
             }
             FakeMenu(brush, width, Blue, t, 10f);
-            cut.PaintSheet(brush, width, t, left + width * 0.21f, left + width * 0.42f, Color.Lerp(Blue, Color.white, 0.55f), Blue);
+            cut.PaintSheet(brush, width, t, left + width * 0.21f, left + width * 0.42f, Blue);
             brush.Save();
             brush.Restore();
             Items(brush, width, t, DiveCut.Covered + 0.04f);

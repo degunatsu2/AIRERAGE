@@ -1,5 +1,6 @@
 using System;
 using Airerage.Runtime.Audio;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -30,12 +31,27 @@ namespace Airerage.Runtime.UI
     /// - W17 シェブロン（_chevrons がある項目。メインメニューなどの一覧）: 名前が右へ寄り、前に項目の色の「›››」が順に光る（ChevronMarks）。
     /// 失敗演出（Refuses。ユーザーの要望、2026-12-25）: 決定しても進めない札（ショップでポイントが足りないなど）は、決定の音と光の代わりに
     /// 戻る音を鳴らし、鍵の掛かった扉のように札を左右に短く振動させる。画面は決定の知らせ（Clicked）を受け取って、理由を文で出す。
+    /// 札の色（docs/15 6.84）: 置く場所（Tone）で、選んでいない面・選んだ面・裏の札の色が決まる。紙の上（Paper）は白い札 → 墨の札、暗い面の上（Dark）は
+    /// 少し明るい墨 → 項目の色、試合の画面の上（Scene）は白い札 → 項目の色。文字の色は、面の明るさに合わせて PlateInk が直す。
     /// 選んでいる札を画面が決める札（External。キャラクター選択の名前の札と技の札。2026-11-14）は、EventSystem の選択・マウス・クリックでは
     /// 動かず、画面が SetHighlighted で選び、Replay で選んだ瞬間の演出をやり直す（音と決定の演出は画面が出す）。
     /// </summary>
     [RequireComponent(typeof(Button))]
     public sealed class MenuOption : MonoBehaviour, ISelectHandler, IDeselectHandler, IPointerEnterHandler, ICancelHandler
     {
+        /// <summary>札を置く場所（面の色の組み合わせ）。</summary>
+        public enum PlateTone
+        {
+            /// <summary>紙の上（メニューの左の面、白い窓）。</summary>
+            Paper,
+            /// <summary>暗い面の上（一時停止）。</summary>
+            Dark,
+            /// <summary>試合・ステージの画面の上（結果）。</summary>
+            Scene,
+            /// <summary>白い札の上（確認の窓）。選んでいない札は、白い札より少し暗い紙。</summary>
+            Window,
+        }
+
         /// <summary>決定してつぶれて戻るまでの秒数（B10）。</summary>
         public const float PunchSeconds = 0.22f;
         /// <summary>ほかの項目を選んでいるときの濃さ（B13）。</summary>
@@ -91,6 +107,10 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Color _selectedBorder = Color.clear;
         [Tooltip("縁が光る演出（B1 の導火線と、選んでいる間の明滅）を出さない（キャラクター選択の技の札。2026-11-16 のユーザーの要望）")]
         [SerializeField] private bool _noEdgeLight;
+        [Tooltip("札を置く場所（面の色の組み合わせ）")]
+        [SerializeField] private PlateTone _tone;
+        [Tooltip("選んでいる間の名前の大きさ（元の何倍か）")]
+        [SerializeField] private float _selectedScale = 1f;
         private Vector2[] _pinnedHomes;
 
         // 縮める前の字の大きさ（Awake で覚える）と、縮めるときのいちばん小さい大きさ。収めたときの W16 の説明の文（言語を変えて文が
@@ -99,11 +119,8 @@ namespace Airerage.Runtime.UI
         private string _fittedSub;
         private const int MinFitFontSize = 16;
 
-        // 表の札の中は不透明（半透明だと、後ろに重なる裏の札が透けて見えた。ユーザーの指摘、2026-11-08）。
-        private static readonly Color IdleFill = new Color(0.03f, 0.05f, 0.09f, 1f);
-        private static readonly Color SelectedFill = new Color(0.08f, 0.16f, 0.24f, 1f);
-        private static readonly Color IdleBorder = new Color(1f, 1f, 1f, 0.35f);
-        private static readonly Color DisabledText = new Color(1f, 1f, 1f, 0.35f);
+        // 文字の色は、暗い札の上の色で決める（明るい札の上では PlateInk が直す）。
+        private static readonly Color DisabledText = new Color(1f, 1f, 1f, 0.62f);
 
         private Button _button;
         private RectTransform _rect;
@@ -128,8 +145,10 @@ namespace Airerage.Runtime.UI
         private float _punchAt = -10f;
         private float _refuseAt = -10f;
         private float _shakeX;
-        private Vector2 _lean;
+        private float _sheen;
         private float _sheenX = 0.5f;
+
+        private float _labelScale = 1f;
 
         // 文字の演出（W1・W2・W16・W17）: 名前の置き場所と今のずれ、W17 の右へ寄る動き、W1 の始まり、W16 の説明の動き。
         private float _unit = 1f;
@@ -305,7 +324,43 @@ namespace Airerage.Runtime.UI
             _accent = accent;
         }
 
-        /// <summary>項目の色（選んでいるときの縁・裏の札・残像・縁の光の色）。</summary>
+        /// <summary>札を置く場所。</summary>
+        public PlateTone Tone => _tone;
+
+        /// <summary>札を置く場所を決める（シーンのビルダー用）。</summary>
+        public void SetTone(PlateTone tone)
+        {
+            _tone = tone;
+            Refresh();
+        }
+
+        /// <summary>選んでいる間の名前の大きさ（元の何倍か。シーンのビルダー用）。</summary>
+        public void SetSelectedScale(float scale)
+        {
+            _selectedScale = scale;
+        }
+
+        /// <summary>選んでいる見た目にする（画面を撮る道具用。再生していないので、すぐその形になる）。</summary>
+        public void ShowSelected(bool selected)
+        {
+            if (_rect == null)
+            {
+                Prime();
+            }
+            _selected = selected;
+            Refresh();
+            _shiftNow = _shiftTo;
+            Place();
+            if (_plate != null)
+            {
+                _plate.SetBackNow(selected ? 1f : 0f);
+            }
+            _labelScale = selected ? _selectedScale : 1f;
+            // 文字の動きは終わった形に。
+            AnimateText(Time.unscaledTime + 10f);
+        }
+
+        /// <summary>項目の色（選んでいるときの裏の札・残像・縁の光の色）。</summary>
         public Color Accent => _accent;
 
         /// <summary>
@@ -340,6 +395,34 @@ namespace Airerage.Runtime.UI
             {
                 _label.text = text;
                 FitLabel();
+                LayWord();
+            }
+        }
+
+        /// <summary>名前 label を、札の面に敷く文字にする（英字と数字だけの名前。「:」の後の値は入れない。日本語の名前なら敷かない）。</summary>
+        public static string WordOf(string label)
+        {
+            if (string.IsNullOrEmpty(label))
+            {
+                return string.Empty;
+            }
+            int end = label.IndexOf(':');
+            string word = (end > 0 ? label.Substring(0, end) : label).Trim();
+            foreach (char c in word)
+            {
+                if (c > 126)
+                {
+                    return string.Empty;
+                }
+            }
+            return word;
+        }
+
+        private void LayWord()
+        {
+            if (_plate != null && _label != null)
+            {
+                _plate.Word = WordOf(_label.text);
             }
         }
 
@@ -398,7 +481,7 @@ namespace Airerage.Runtime.UI
             bool awake = _rect != null;
             float unit = awake ? _unit : Mathf.Max(0.5f, ((RectTransform)transform).rect.height / MotionUnitHeight);
             float shift = _chevrons != null ? ChevronShift * unit : 0f;
-            float width = label.rect.width - shift;
+            float width = label.rect.width / _selectedScale - shift;
             if (_sub == null || string.IsNullOrEmpty(_sub.text))
             {
                 return width;
@@ -409,7 +492,7 @@ namespace Airerage.Runtime.UI
             float labelLeft = label.localPosition.x - (label.anchoredPosition.x - labelHome.x) + label.rect.xMin + shift;
             float subRight = sub.localPosition.x - (sub.anchoredPosition.x - subHome.x) + sub.rect.xMax;
             float subLeft = subRight - Mathf.Min(sub.rect.width, _sub.preferredWidth);
-            return Mathf.Min(width, subLeft - SubGap * unit - labelLeft);
+            return Mathf.Min(width, (subLeft - SubGap * unit - labelLeft) / _selectedScale);
         }
 
         /// <summary>名前が、選んで右へ寄り W16 の説明が出ても、説明に重ならずに収まっているか（テスト用）。</summary>
@@ -477,6 +560,18 @@ namespace Airerage.Runtime.UI
         {
             if (EventSystem.current == null)
             {
+                if (!Application.isPlaying)
+                {
+                    // 画面を撮る道具では EventSystem が動いていないので、選んだ見た目だけにする。
+                    foreach (MenuOption other in transform.parent.GetComponentsInChildren<MenuOption>(true))
+                    {
+                        if (other != this && other.IsSelected && !other.External)
+                        {
+                            other.ShowSelected(false);
+                        }
+                    }
+                    ShowSelected(true);
+                }
                 return;
             }
             _quiet = true;
@@ -542,7 +637,8 @@ namespace Airerage.Runtime.UI
             FitLabel();
         }
 
-        private void Awake()
+        // 置き場所と大きさを覚える（動きの出発点）。
+        private void Prime()
         {
             _rect = (RectTransform)transform;
             _home = _rect.anchoredPosition;
@@ -555,6 +651,18 @@ namespace Airerage.Runtime.UI
             if (_label != null)
             {
                 _labelHome = _label.rectTransform.anchoredPosition;
+            }
+            if (_sub != null)
+            {
+                _subHome = _sub.rectTransform.anchoredPosition;
+            }
+        }
+
+        private void Awake()
+        {
+            Prime();
+            if (_label != null)
+            {
                 _rise = _label.GetComponent<LetterRise>();
                 if (_rise == null)
                 {
@@ -563,7 +671,6 @@ namespace Airerage.Runtime.UI
             }
             if (_sub != null)
             {
-                _subHome = _sub.rectTransform.anchoredPosition;
                 _subShown = _subFrom = _subTo = _subAlways ? 1f : 0f;
                 SetSubAlpha(_subTo);
             }
@@ -609,7 +716,7 @@ namespace Airerage.Runtime.UI
             _refuseAt = -10f;
             _shakeX = 0f;
             _entering = false;
-            _lean = Vector2.zero;
+            _sheen = 0f;
             if (_rect != null)
             {
                 _rect.anchoredPosition = _home;
@@ -641,9 +748,11 @@ namespace Airerage.Runtime.UI
             _slantAt = -10f;
             _subShown = _subFrom = _subTo = _subAlways ? 1f : 0f;
             _subAt = -10f;
+            _labelScale = 1f;
             if (_label != null && _rect != null)
             {
                 _label.rectTransform.anchoredPosition = _labelHome;
+                _label.rectTransform.localScale = Vector3.one;
                 _label.canvasRenderer.SetAlpha(1f);
             }
             if (_rise != null)
@@ -790,29 +899,25 @@ namespace Airerage.Runtime.UI
                 Place();
             }
 
+            // 選んでいる間は、名前も少し大きくなる。
+            if (_selectedScale > 1f)
+            {
+                _labelScale = Mathf.MoveTowards(_labelScale, _selected ? _selectedScale : 1f, dt * (_selectedScale - 1f) / 0.09f);
+            }
             AnimateText(now);
 
-            // B9: マウスを乗せている間、光の反射が付いてくる（札を傾けるのはやめた。2026-11-26 の要望: カーソルを重ねた所で札が傾く演出は
-            // 消し、薄く光る演出は残す。_lean は光を薄れさせる速さにだけ使う）。
+            // B9: マウスを乗せている間、光の反射が付いてくる（離れたら薄れる。札は傾けない。2026-11-26 の要望）。
             if (_plate != null)
             {
-                Vector2 target = Vector2.zero;
-                float sheen = 0f;
-                if (_selected && PointerOver(out Vector2 local))
+                Vector2 local = Vector2.zero;
+                bool over = _selected && PointerOver(out local);
+                if (over)
                 {
                     Rect r = _rect.rect;
-                    target = new Vector2(Mathf.Clamp((local.x - r.center.x) / (r.width * 0.5f), -1f, 1f),
-                        Mathf.Clamp((local.y - r.center.y) / (r.height * 0.5f), -1f, 1f));
-                    sheen = 1f;
                     _sheenX = Mathf.InverseLerp(r.xMin, r.xMax, local.x);
                 }
-                _lean = Vector2.Lerp(_lean, target, 1f - Mathf.Exp(-dt * 14f));
-                if (_lean.sqrMagnitude < 0.00001f && target == Vector2.zero)
-                {
-                    _lean = Vector2.zero;
-                }
-                // 光の反射は、マウスが離れたら傾きと一緒に薄れる。
-                _plate.SetLean(Vector2.zero, _sheenX, sheen > 0f ? 1f : Mathf.Clamp01(_lean.magnitude * 3f));
+                _sheen = over ? 1f : Mathf.MoveTowards(_sheen, 0f, dt / 0.2f);
+                _plate.SetSheen(_sheenX, _sheen);
             }
         }
 
@@ -833,6 +938,10 @@ namespace Airerage.Runtime.UI
                     alpha = Mathf.Clamp01(e);
                 }
                 RectTransform rect = _label.rectTransform;
+                if (!Mathf.Approximately(rect.localScale.x, _labelScale))
+                {
+                    rect.localScale = new Vector3(_labelScale, _labelScale, 1f);
+                }
                 if (rect.anchoredPosition != _labelHome + offset)
                 {
                     rect.anchoredPosition = _labelHome + offset;
@@ -951,16 +1060,22 @@ namespace Airerage.Runtime.UI
             bool available = Button.interactable;
             if (_plate != null)
             {
-                _plate.color = _selected ? SelectedFill : IdleFill;
-                _plate.BorderColor = !_selected ? IdleBorder : _selectedBorder.a > 0f ? _selectedBorder : _accent;
-                _plate.AccentColor = _accent;
-                _plate.FuseColor = _accentFuse ? Color.Lerp(_accent, Color.white, 0.35f) : Color.white;
+                Color accent = _accent;
+                accent.a = 1f;
+                bool paper = _tone == PlateTone.Paper || _tone == PlateTone.Window;
+                Color idle = _tone == PlateTone.Dark ? Skin.InkLift : available && _tone != PlateTone.Window ? Color.white : Skin.PaperDim;
+                Color face = !_selected ? idle : paper ? Skin.Ink : accent;
+                _plate.Repaint(face, _selected && isActiveAndEnabled);
+                _plate.BorderColor = _selected && _selectedBorder.a > 0f ? _selectedBorder : Color.clear;
+                _plate.AccentColor = accent;
+                _plate.BackColor = paper ? accent : _tone == PlateTone.Dark ? Color.white : Skin.Ink;
+                _plate.FuseColor = _accentFuse && paper ? Color.Lerp(accent, Color.white, 0.35f) : Color.white;
                 _plate.Glow = _selected && !_noEdgeLight;
                 _plate.BackTarget = _selected ? 1f : 0f;
             }
             if (_label != null)
             {
-                _label.color = !available ? DisabledText : _selected ? Color.white : new Color(1f, 1f, 1f, 0.85f);
+                _label.color = !available ? DisabledText : Color.white;
             }
             if (_icon != null)
             {

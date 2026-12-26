@@ -5,6 +5,7 @@ using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -65,9 +66,8 @@ namespace Airerage.Runtime.DebugTools
         private bool _loading;
         private string _message;
         private float _messageAt = float.NegativeInfinity;
-        private GUIStyle _title;
-        private GUIStyle _row;
-        private GUIStyle _status;
+        private readonly HudSheet _legend = new HudSheet();
+        private static readonly Color Accent = new Color(0.35f, 0.85f, 1f);
         private readonly HudOcclusion.Link _occlusion = new HudOcclusion.Link();
 
         /// <summary>位置を保存しているか。</summary>
@@ -486,6 +486,11 @@ namespace Airerage.Runtime.DebugTools
             _messageAt = Time.unscaledTime;
         }
 
+        private void OnDestroy()
+        {
+            _legend.Dispose();
+        }
+
         // --- 表示（左下） ---
 
         private void OnGUI()
@@ -493,12 +498,6 @@ namespace Airerage.Runtime.DebugTools
             if (!_runner.enabled || Event.current.type != EventType.Repaint || !HudFade.Revealed)
             {
                 return;
-            }
-            if (_title == null)
-            {
-                _title = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft }, true);
-                _row = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleLeft }, true);
-                _status = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft }, true);
             }
             Color previous = GUI.color;
             // オプションの HUD SIZE で、左下の角を軸に大きくする（HudScale）。
@@ -541,28 +540,47 @@ namespace Airerage.Runtime.DebugTools
                 HitboxesEnabled ? "ON" : "OFF",
                 MotionSettings.Anime ? Loc.T("ANIME", "アニメ調") : Loc.T("SMOOTH", "なめらか"),
             };
-            const float width = 356f;
-            const float stateWidth = 72f;
-            const float rowHeight = 24f;
-            float keyWidth = pad ? 92f : 28f;
-            float height = 14f + 26f + rowHeight * labels.Length + 10f;
+            const float width = 390f;
+            const float rowHeight = 25f;
+            float keyWidth = pad ? 92f : 26f;
+            float height = 46f + rowHeight * labels.Length + 14f;
             var panel = new Rect(16f, bottom - height, width, height);
             HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(panel)));
-            GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.09f, 0.72f));
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, 0.35f));
-            GUI.DrawTexture(new Rect(panel.x, panel.y, 3f, panel.height), Texture2D.whiteTexture);
-            GuidePlate.DrawText(new Rect(panel.x + 14f, panel.y + 8f, width - 28f, 26f), "TRAINING", _title, new Color(0.55f, 0.85f, 1f));
-            for (int i = 0; i < labels.Length; i++)
+            HudKey key = new HudKey().Add(pad).Add(Loc.Japanese);
+            foreach (string state in states)
             {
-                float y = panel.y + 36f + rowHeight * i;
-                GuidePlate.DrawText(new Rect(panel.x + 14f, y, keyWidth, rowHeight), keys[i], _row, new Color(1f, 0.85f, 0.4f));
-                GuidePlate.DrawText(new Rect(panel.x + 20f + keyWidth, y, width - keyWidth - 34f - stateWidth, rowHeight), labels[i], _row, Color.white);
-                Color stateColor = states[i] == "ON" || states[i] == "✓" ? new Color(0.45f, 1f, 0.6f)
-                    : states[i] == "REC" ? new Color(1f, 0.35f, 0.3f)
-                    : new Color(1f, 1f, 1f, 0.5f);
-                GuidePlate.DrawText(new Rect(panel.xMax - 14f - stateWidth, y, stateWidth, rowHeight), states[i], _row, stateColor);
+                key = key.Add(state);
             }
+            if (HudCanvas.Begin(_legend, key, new Vector2(panel.x, panel.yMax), out ShapeBrush b))
+            {
+                float lean = HudPlate.LeanOf(height);
+                b.Save();
+                b.Move(width * 0.5f, height * 0.5f);
+                HudPlate.Paint(b, width, height, Skin.Ink, Accent, 0.08f, HudPlate.Edge);
+                b.Restore();
+                float top = height - 32f;
+                HudCanvas.Text("TRAINING", 22f + top * lean, top, 15f, 0f, Accent, 0f, 0.06f);
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    float y = height - 46f - rowHeight * (i + 0.5f);
+                    float left = 22f + y * lean;
+                    float right = width - (height - y) * lean - 14f;
+                    b.Slant(left + keyWidth * 0.5f, y, keyWidth, 19f, Skin.Lean, Skin.Paper);
+                    HudCanvas.Text(keys[i], left + keyWidth * 0.5f, y - 5f, 10.5f, 0.5f, Skin.Ink, keyWidth - 10f);
+                    bool on = states[i] == "ON" || states[i] == "✓";
+                    Color stateColor = on ? new Color(0.45f, 1f, 0.6f) : states[i] == "REC" ? new Color(1f, 0.35f, 0.3f) : new Color(0.62f, 0.68f, 0.8f);
+                    if (states[i] == "✓")
+                    {
+                        HudGlyphs.Check(b, right - 8f, y, 15f, stateColor);
+                    }
+                    else
+                    {
+                        HudCanvas.Text(states[i], right, y - 5f, 10.5f, 1f, stateColor);
+                    }
+                    HudCanvas.Text(labels[i], left + keyWidth + 13f, y - 5.5f, 11.5f, 0f, Color.white, right - left - keyWidth - 86f);
+                }
+            }
+            HudCanvas.End();
             HudFade.End();
             return panel.y;
         }
@@ -570,32 +588,29 @@ namespace Airerage.Runtime.DebugTools
         // 録画・再生の状態と、最後の知らせ（下の辺を bottom にそろえる）。
         private void DrawStatus(float bottom)
         {
-            float y = bottom - 30f;
+            float y = bottom - 16f;
             if (_recordingNow)
             {
                 // 録画中は赤い丸が点滅し、残りの長さのゲージ。
                 float blink = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f);
-                GUI.color = new Color(1f, 0.25f, 0.22f, 0.55f + 0.45f * blink);
-                GUI.DrawTexture(new Rect(20f, y + 8f, 14f, 14f), Texture2D.whiteTexture);
                 string seconds = (_recording.Count / 60f).ToString("0.0");
-                GuidePlate.DrawText(new Rect(42f, y, 360f, 30f), $"REC  {seconds}s / {MaxRecordTicks / 60}s   DUMMY {_recordDummy + 1}", _status,
-                    new Color(1f, 0.45f, 0.4f));
-                GUI.color = new Color(1f, 1f, 1f, 0.25f);
-                GUI.DrawTexture(new Rect(20f, y + 30f, 240f, 4f), Texture2D.whiteTexture);
-                GUI.color = new Color(1f, 0.35f, 0.3f, 0.9f);
-                GUI.DrawTexture(new Rect(20f, y + 30f, 240f * _recording.Count / MaxRecordTicks, 4f), Texture2D.whiteTexture);
+                ShapeBrush b = HudCanvas.Begin(new Vector2(28f, y));
+                b.Regular(Vector2.zero, 10f, 16, 0f, Skin.Ink);
+                b.Regular(Vector2.zero, 7f, 16, 0f, Color.Lerp(Skin.Ink, new Color(1f, 0.25f, 0.22f), 0.45f + 0.55f * blink));
+                HudCanvas.End();
+                HudCanvas.Word($"REC  {seconds}s / {MaxRecordTicks / 60}s   DUMMY {_recordDummy + 1}", new Vector2(46f, y), 14f, new Color(1f, 0.45f, 0.4f), 0f);
+                HudPlate.Bar(new Vector2(144f, y + 20f), 240f, 6f, _recording.Count / (float)MaxRecordTicks, new Color(1f, 0.35f, 0.3f));
                 y -= 40f;
             }
             else if (_playing)
             {
-                GuidePlate.DrawText(new Rect(20f, y, 360f, 30f), $"▶ PLAY  DUMMY {_recordDummy + 1}", _status, new Color(0.45f, 1f, 0.6f));
-                y -= 34f;
+                HudCanvas.Word($"PLAY  DUMMY {_recordDummy + 1}", new Vector2(20f, y), 14f, new Color(0.45f, 1f, 0.6f), 0f);
+                y -= 32f;
             }
             float age = Time.unscaledTime - _messageAt;
             if (_message != null && age < MessageSeconds)
             {
-                float alpha = Mathf.Clamp01((MessageSeconds - age) / 0.4f);
-                GuidePlate.DrawText(new Rect(20f, y, 520f, 30f), _message, _status, new Color(1f, 1f, 1f, alpha));
+                HudCanvas.Word(_message, new Vector2(20f, y), 14.5f, new Color(1f, 1f, 1f, Mathf.Clamp01((MessageSeconds - age) / 0.4f)), 0f);
             }
         }
     }

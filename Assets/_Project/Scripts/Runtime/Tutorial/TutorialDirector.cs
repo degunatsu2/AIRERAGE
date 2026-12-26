@@ -50,7 +50,6 @@ namespace Airerage.Runtime.Tutorial
         private static readonly Color Accent = new Color(0.3f, 0.9f, 1f);
         private static readonly Color AnchorColor = new Color(1f, 0.82f, 0.25f);
         private static readonly Color DummyColor = new Color(1f, 0.4f, 0.35f);
-        private static readonly Color Panel = new Color(0.02f, 0.03f, 0.07f, 0.82f);
         private static readonly Color Done = new Color(0.45f, 1f, 0.55f);
 
         // 物が現れたときの光の輪の長さ（秒）。
@@ -83,8 +82,6 @@ namespace Airerage.Runtime.Tutorial
         private TutorialProps _shown;
         private readonly List<Vector2> _revealed = new List<Vector2>();
         private float _revealedAt = float.NegativeInfinity;
-        private Texture2D _starIcon;
-        private Texture2D _personIcon;
         private float _stepShownAt;
         private float _clearAt = float.NegativeInfinity;
         private string _clearTitle = string.Empty;
@@ -108,14 +105,6 @@ namespace Airerage.Runtime.Tutorial
         private List<TutorialTexts.Token> _tokens;
         private string _tokensFor;
         private PromptDevice _tokensDevice;
-        private GUIStyle _titleStyle;
-        private GUIStyle _stepStyle;
-        private GUIStyle _textStyle;
-        private GUIStyle _keyStyle;
-        private GUIStyle _whyStyle;
-        private GUIStyle _bigStyle;
-        private GUIStyle _smallStyle;
-        private GUIStyle _warnStyle;
 
         /// <summary>進み具合（テスト用）。</summary>
         public TutorialProgress Progress => _progress;
@@ -146,8 +135,6 @@ namespace Airerage.Runtime.Tutorial
             }
             _progress = new TutorialProgress(TutorialCourse.Create());
             _markers = new TutorialMarkers(transform, _lineMaterial);
-            _starIcon = GuideIcons.Star(64, Color.white);
-            _personIcon = GuideIcons.Person(64, Color.white);
             // まだ教えていない表示は隠しておく（出す手順で Reveal が出す）。
             SetEnabled(_skillHuds, false);
             SetEnabled(_coinHuds, false);
@@ -234,14 +221,6 @@ namespace Airerage.Runtime.Tutorial
                 {
                     _runner.DummyInputs = null;
                 }
-            }
-            if (_starIcon != null)
-            {
-                Destroy(_starIcon);
-            }
-            if (_personIcon != null)
-            {
-                Destroy(_personIcon);
             }
         }
 
@@ -506,23 +485,23 @@ namespace Airerage.Runtime.Tutorial
             }
             if (step.Goal == TutorialGoal.ReachRing)
             {
-                _guides.Add(new Vector3(step.Target.X, step.Target.Y, 0f), Accent, _starIcon, TutorialTexts.Title(step.Id));
+                _guides.Add(new Vector3(step.Target.X, step.Target.Y, 0f), Accent, GuideMark.Star, TutorialTexts.Title(step.Id));
             }
             else if (step.Goal == TutorialGoal.CollectCoins)
             {
                 if (TryGetNearestCoin(out Vector2 coin))
                 {
-                    _guides.Add(new Vector3(coin.x, coin.y, 0f), AnchorColor, _starIcon, "COIN");
+                    _guides.Add(new Vector3(coin.x, coin.y, 0f), AnchorColor, GuideMark.Coin, "COIN");
                 }
             }
             else if (step.HasAnchor)
             {
-                _guides.Add(new Vector3(step.AnchorPoint.X, step.AnchorPoint.Y, 0f), AnchorColor, _starIcon, "ANCHOR");
+                _guides.Add(new Vector3(step.AnchorPoint.X, step.AnchorPoint.Y, 0f), AnchorColor, GuideMark.Star, "ANCHOR");
             }
             else if ((step.Goal == TutorialGoal.HitDummy || step.Goal == TutorialGoal.Guard) && _runner.DummyCount > 0)
             {
                 System.Numerics.Vector3 dummy = _runner.GetDummyState(0).Position;
-                _guides.Add(new Vector3(dummy.X, dummy.Y, 0f), DummyColor, _personIcon, "DUMMY");
+                _guides.Add(new Vector3(dummy.X, dummy.Y, 0f), DummyColor, GuideMark.Person, "DUMMY");
             }
         }
 
@@ -642,9 +621,11 @@ namespace Airerage.Runtime.Tutorial
             {
                 return;
             }
-            EnsureStyles();
-            Color previous = GUI.color;
-            ShowingHint = false;
+            ShowingHint = !_progress.Finished && Time.unscaledTime - _stepShownAt >= _hintSeconds;
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
             if (!_progress.Finished)
             {
                 Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, Screen.height));
@@ -661,76 +642,56 @@ namespace Airerage.Runtime.Tutorial
             }
             else
             {
-                GuidePlate.DrawText(new Rect(0f, 14f, Screen.width, 30f),
-                    Loc.T("TUTORIAL COMPLETE  ·  Esc: back to menu", "チュートリアル完了　·　Esc: メニューへ"), _smallStyle, new Color(1f, 1f, 1f, 0.75f));
+                HudCanvas.Word(Loc.T("TUTORIAL COMPLETE  -  Esc: back to menu", "チュートリアル完了　Esc: メニューへ"),
+                    new Vector2(Screen.width * 0.5f, 30f * HudScale.Factor), 14f * HudScale.Factor, Color.white);
             }
             DrawClear();
-            GUI.color = previous;
         }
 
         // 下の真ん中の札（技の札のすぐ上）: 手順の番号と目盛り、見出し、指示（キーの絵）、理由、数の進み、ヒント。ワイヤーの手順は上を狙うので、
         // 上に置くとアンカーや輪を隠す（2026-12-22 に上から下へ移した。床より下は何もない）。
         private const float PanelBottom = 116f;
+        private const float HintHeight = 32f;
 
         private void DrawPanel(TutorialStep step)
         {
-            const float width = 860f;
-            float x = Screen.width * 0.5f - width * 0.5f;
             float t = Time.unscaledTime - _stepShownAt;
-            bool hint = t >= _hintSeconds;
-            ShowingHint = hint;
             string progressText = ProgressText(step);
-            // 左の線が真ん中から伸び、そこから札が右へ開いて、文字が上の行から順にすべり出る。ヒントは札が上へ伸びて出る。
-            float more = hint ? UiEase.Glide(UiEase.Span(t, _hintSeconds, 0.26f)) : 0f;
-            float height = 168f + 34f * more;
-            var rect = new Rect(x, Screen.height - PanelBottom - height, width, height);
-            GUI.color = Panel;
-            GUI.DrawTexture(new Rect(rect.x, rect.y, width * UiEase.Glide(UiEase.Span(t, 0.05f, 0.3f)), height), Texture2D.whiteTexture);
-            float line = height * UiEase.Expo(UiEase.Span(t, 0f, 0.18f));
-            GUI.color = Accent;
-            GUI.DrawTexture(new Rect(rect.x, rect.center.y - line * 0.5f, 6f, line), Texture2D.whiteTexture);
+            // 札が左から斜めに開き、文字が上の行から順にすべり出る。ヒントは札が上へ伸びて、下に 1 行出る。
+            float more = ShowingHint ? UiEase.Glide(UiEase.Span(t, _hintSeconds, 0.26f)) : 0f;
+            float lift = HintHeight * more;
+            float height = LessonBlade.Height + lift;
+            var corner = new Vector2(Screen.width * 0.5f - LessonBlade.Width * 0.5f, Screen.height - PanelBottom);
+            float pulse = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3f));
+            // 今終えた手順の目盛りは、白く光って少し太くなってから緑へ。
+            float flash = Mathf.Exp(-5f * Mathf.Max(0f, t - 0.3f)) * AccessibilitySettings.Current.Flash01;
+            ShapeBrush b = HudCanvas.Begin(corner);
+            LessonBlade.Panel(b, height, UiEase.Glide(UiEase.Span(t, 0f, 0.32f)), _progress.StepIndex + 1, _progress.StepCount, t, pulse, flash, Accent, Done);
 
-            // 手順の番号と目盛り（終えた手順は緑、今の手順は脈打つ水色）。
-            float left = Row(t, 0.08f, out float appear);
-            GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 8f, 260f, 26f),
-                $"TUTORIAL  {_progress.StepIndex + 1} / {_progress.StepCount}", _stepStyle, WithAlpha(Accent, appear));
-            float pipWidth = 34f;
-            float pipsX = rect.xMax - 22f - _progress.StepCount * (pipWidth + 6f);
-            for (int i = 0; i < _progress.StepCount; i++)
-            {
-                Color color = i < _progress.StepIndex ? Done
-                    : i == _progress.StepIndex ? WithAlpha(Accent, 0.6f + 0.4f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3f)))
-                    : new Color(1f, 1f, 1f, 0.2f);
-                float grow = UiEase.Expo(UiEase.Span(t, 0.1f + 0.018f * i, 0.24f));
-                // 今終えた手順の目盛りは、白く光って少し太くなってから緑へ。
-                float done = i == _progress.StepIndex - 1 ? Mathf.Exp(-5f * Mathf.Max(0f, t - 0.3f)) : 0f;
-                float thick = 6f + 6f * done;
-                GUI.color = Color.Lerp(color, Color.white, done * AccessibilitySettings.Current.Flash01);
-                GUI.DrawTexture(new Rect(pipsX + i * (pipWidth + 6f), rect.y + 19f - thick * 0.5f, pipWidth * grow, thick), Texture2D.whiteTexture);
-            }
-
-            left = Row(t, 0.11f, out appear);
-            GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 34f, width - 44f, 44f), TutorialTexts.Title(step.Id), _titleStyle,
-                WithAlpha(Color.white, appear));
+            float y = lift + 104f;
+            float left = Row(t, 0.11f, out float appear);
+            float end = LessonBlade.RightAt(y, height);
+            float used = progressText.Length > 0 ? HudCanvas.Width(progressText, 28f) + 24f : 0f;
+            HudCanvas.Text(TutorialTexts.Title(step.Id), LessonBlade.LeftAt(y) + left, y, 25f, 0f, WithAlpha(Color.white, appear), end - used - LessonBlade.LeftAt(y));
             if (progressText.Length > 0)
             {
-                GuidePlate.DrawText(new Rect(rect.xMax - 300f - left, rect.y + 34f, 278f, 44f), progressText, _bigStyle, WithAlpha(Done, appear));
+                HudCanvas.Text(progressText, end - left, y - 1f, 28f, 1f, WithAlpha(Done, appear));
             }
             left = Row(t, 0.15f, out appear);
-            DrawInstruction(step, new Rect(rect.x + 22f + left, rect.y + 82f, width - 44f, 42f), appear);
+            DrawInstruction(b, step, LessonBlade.LeftAt(lift + 68f) + left, lift + 50f, LessonBlade.RightAt(lift + 50f, height) - LessonBlade.LeftAt(lift + 68f), appear);
+            y = lift + 19f;
             left = Row(t, 0.19f, out appear);
-            GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 128f, width - 44f, 30f), TutorialTexts.Why(step.Id), _whyStyle,
-                new Color(1f, 1f, 1f, 0.72f * appear));
-            if (hint)
+            HudCanvas.Text(TutorialTexts.Why(step.Id), LessonBlade.LeftAt(y) + left, y, 14f, 0f, new Color(0.74f, 0.8f, 0.92f, appear), LessonBlade.RightAt(0f, height) - LessonBlade.LeftAt(y));
+            if (ShowingHint)
             {
                 left = Row(t - _hintSeconds, 0.08f, out appear);
-                GuidePlate.DrawText(new Rect(rect.x + 22f + left, rect.y + 160f, width - 44f, 30f),
-                    "HINT  " + TutorialTexts.Hint(step.Id, _inputActions), _whyStyle, new Color(1f, 0.86f, 0.3f, appear));
+                HudCanvas.Text("HINT  " + TutorialTexts.Hint(step.Id, _inputActions), LessonBlade.LeftAt(17f) + left, 17f, 14f, 0f, new Color(1f, 0.86f, 0.3f, appear),
+                    LessonBlade.RightAt(0f, height) - LessonBlade.LeftAt(17f));
             }
+            HudCanvas.End();
             if (step.Goal == TutorialGoal.Bank && _runner.PlayerState.Coins.Held <= 0)
             {
-                GuidePlate.DrawText(new Rect(rect.x, rect.y - 34f, width, 28f),
-                    Loc.T("No held coins", "所持コインがありません"), _smallStyle, new Color(1f, 0.86f, 0.3f));
+                HudCanvas.Word(Loc.T("No held coins", "所持コインがありません"), new Vector2(Screen.width * 0.5f, corner.y - height - 20f), 14f, new Color(1f, 0.86f, 0.3f));
             }
         }
 
@@ -762,7 +723,7 @@ namespace Airerage.Runtime.Tutorial
         }
 
         // 指示の 1 行（文とキーの絵。キーの絵は押す拍子に沈む。押し続けるキーは沈んだまま、下に満ちていく線）。幅に収まらなければ縮める。
-        private void DrawInstruction(TutorialStep step, Rect area, float appear)
+        private void DrawInstruction(ShapeBrush b, TutorialStep step, float x, float y, float room, float appear)
         {
             PromptDevice device = InputPrompts.Active;
             if (_tokens == null || _tokensFor != step.Id || _tokensDevice != device)
@@ -771,51 +732,35 @@ namespace Airerage.Runtime.Tutorial
                 _tokensFor = step.Id;
                 _tokensDevice = device;
             }
-            const float keyPad = 14f;
-            const float gap = 6f;
+            const float textSize = 17.5f;
+            const float keySize = 15f;
+            const float keyHeight = 36f;
+            const float keyPad = 15f;
+            const float gap = 9f;
             float total = 0f;
             foreach (TutorialTexts.Token token in _tokens)
             {
-                total += token.IsKey ? GameFonts.CalcSize(_keyStyle, new GUIContent(token.Text)).x + keyPad * 2f + gap * 2f
-                    : GameFonts.CalcSize(_textStyle, new GUIContent(token.Text)).x;
+                total += token.IsKey ? HudCanvas.Width(token.Text, keySize) + keyPad * 2f + gap * 2f : HudCanvas.Width(token.Text, textSize);
             }
-            float scale = total > area.width ? area.width / total : 1f;
-            Matrix4x4 matrix = GUI.matrix;
-            GUI.matrix = matrix * HudScale.Around(new Vector2(area.x, area.center.y), scale);
-            float x = area.x;
+            float scale = total > room ? room / total : 1f;
             float beat = Mathf.Repeat(Time.unscaledTime, 0.9f);
             foreach (TutorialTexts.Token token in _tokens)
             {
                 if (!token.IsKey)
                 {
-                    float w = GameFonts.CalcSize(_textStyle, new GUIContent(token.Text)).x;
-                    GuidePlate.DrawText(new Rect(x, area.y, w + 4f, area.height), token.Text, _textStyle, WithAlpha(Color.white, appear));
-                    x += w;
+                    HudCanvas.Text(token.Text, x, y + (keyHeight - textSize * scale) * 0.5f, textSize * scale, 0f, WithAlpha(Color.white, appear));
+                    x += HudCanvas.Width(token.Text, textSize) * scale;
                     continue;
                 }
-                x += gap;
-                float kw = GameFonts.CalcSize(_keyStyle, new GUIContent(token.Text)).x + keyPad * 2f;
-                bool down = token.Hold || beat < 0.16f;
-                float sink = down ? 3f : 0f;
-                var cap = new Rect(x, area.y + 3f + sink, kw, area.height - 8f);
-                GUI.color = WithAlpha(new Color(0f, 0f, 0f, 0.55f), appear);
-                GUI.DrawTexture(new Rect(cap.x, area.y + 3f + 4f, cap.width, cap.height), Texture2D.whiteTexture);
-                GUI.color = WithAlpha(down ? new Color(0.16f, 0.5f, 0.62f) : new Color(0.12f, 0.16f, 0.24f), appear);
-                GUI.DrawTexture(cap, Texture2D.whiteTexture);
-                GUI.color = WithAlpha(Accent, appear);
-                GUI.DrawTexture(new Rect(cap.x, cap.y, cap.width, 2f), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(cap.x, cap.yMax - 2f, cap.width, 2f), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(cap.x, cap.y, 2f, cap.height), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(cap.xMax - 2f, cap.y, 2f, cap.height), Texture2D.whiteTexture);
-                if (token.Hold)
-                {
-                    float fill = Mathf.Repeat(Time.unscaledTime, 1.2f) / 1.2f;
-                    GUI.DrawTexture(new Rect(cap.x + 4f, cap.yMax - 7f, (cap.width - 8f) * fill, 3f), Texture2D.whiteTexture);
-                }
-                GuidePlate.DrawText(cap, token.Text, _keyStyle, WithAlpha(Color.white, appear));
-                x += kw + gap;
+                x += gap * scale;
+                float width = (HudCanvas.Width(token.Text, keySize) + keyPad * 2f) * scale;
+                b.Save();
+                b.Alpha *= appear;
+                float up = LessonBlade.Key(b, x, y, width, keyHeight, token.Hold || beat < 0.16f, token.Hold ? Mathf.Repeat(Time.unscaledTime, 1.2f) / 1.2f : 0f, Accent);
+                b.Restore();
+                HudCanvas.Text(token.Text, x + width * 0.5f, y + (keyHeight - keySize * scale) * 0.5f + up, keySize * scale, 0.5f, WithAlpha(Skin.Ink, appear));
+                x += width + gap * scale;
             }
-            GUI.matrix = matrix;
         }
 
         // ガードの手順: 的の攻撃が当たる瞬間の前に、頭の上に「!」と、当たる瞬間に「!」まで縮む輪。黄色から始まり、最後の GuardRedTicks は
@@ -835,40 +780,19 @@ namespace Airerage.Runtime.Tutorial
             }
             bool signal = GuardSignal;
             float pulse = signal ? 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 40f) : 1f;
-            float size = Mathf.Lerp(44f, 64f, GuardWarning) * pulse;
-            var center = new Vector2(screen.x, Screen.height - screen.y - size * 0.5f);
+            float scale = HudScale.World;
+            float size = Mathf.Lerp(46f, 66f, GuardWarning) * pulse;
+            var center = new Vector2(screen.x, Screen.height - screen.y - size * 0.5f * scale);
             Color color = signal ? new Color(1f, 0.22f, 0.18f) : new Color(1f, 0.86f, 0.3f);
-
             // 縮む輪（当たる瞬間に「!」の大きさになる）。
-            float ring = Mathf.Lerp(size * 3.2f, size * 0.95f, GuardWarning);
-            GUI.color = new Color(color.r, color.g, color.b, signal ? 0.95f : 0.6f);
-            DrawCircle(center, ring * 0.5f, signal ? 5f : 3f);
-            GUI.color = Color.white;
-
-            var rect = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
-            _warnStyle.fontSize = Mathf.RoundToInt(size);
-            GuidePlate.DrawText(rect, "!", _warnStyle, color);
+            float ring = Mathf.Lerp(size * 1.7f, size * 0.72f, GuardWarning);
+            ShapeBrush b = HudCanvas.Begin(center);
+            b.Scale(scale);
+            LessonBlade.Signal(b, size, ring, color, signal);
+            HudCanvas.End();
             if (signal)
             {
-                var label = new Rect(center.x - 120f, center.y + size * 0.5f + 4f, 240f, 30f);
-                GuidePlate.DrawText(label, InputPrompts.Resolve(Loc.T("GUARD!", "ガード!")), _smallStyle, color);
-            }
-        }
-
-        // 画面の円（細い四角を並べる。OnGUI の中で使う）。
-        private static void DrawCircle(Vector2 center, float radius, float thickness)
-        {
-            const int segments = 40;
-            float step = 2f * Mathf.PI / segments;
-            float length = 2f * Mathf.PI * radius / segments + 1f;
-            Matrix4x4 matrix = GUI.matrix;
-            for (int i = 0; i < segments; i++)
-            {
-                float a = i * step;
-                var p = new Vector2(center.x + Mathf.Cos(a) * radius, center.y + Mathf.Sin(a) * radius);
-                GUIUtility.RotateAroundPivot(a * Mathf.Rad2Deg + 90f, p);
-                GUI.DrawTexture(new Rect(p.x - length * 0.5f, p.y - thickness * 0.5f, length, thickness), Texture2D.whiteTexture);
-                GUI.matrix = matrix;
+                HudCanvas.Word(InputPrompts.Resolve(Loc.T("GUARD!", "ガード!")), center + new Vector2(0f, (size * 0.72f + 26f) * scale), 17f * scale, color);
             }
         }
 
@@ -877,19 +801,19 @@ namespace Airerage.Runtime.Tutorial
         {
             // 明るい空の上でも読めるように、暗い札に載せる。押している間は、札の中を左から色が満ちる。
             string text = InputPrompts.Resolve(Loc.T("Hold Tab / SELECT: skip", "Tab ／ SELECT 長押し: スキップ"));
-            float width = GameFonts.CalcSize(_smallStyle, new GUIContent(text)).x + 36f;
-            var rect = new Rect(Screen.width - width - 28f, Screen.height - 66f, width, 38f);
-            GUI.color = WithAlpha(Panel, 0.8f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            float scale = HudScale.Factor;
+            float width = (HudCanvas.Width(text, 14f) + 58f) * scale;
+            float height = 42f * scale;
+            var rect = new Rect(Screen.width - width - 24f * scale, Screen.height - height - 24f * scale, width, height);
+            HudPlate.Ink(rect, Accent, 1f, 0.2f, 4f * scale);
             float held = Mathf.Clamp01(_skipHeld / _skipHoldSeconds);
             if (held > 0f)
             {
-                GUI.color = WithAlpha(Accent, 0.4f);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * held, rect.height), Texture2D.whiteTexture);
-                GUI.color = Accent;
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - 3f, rect.width * held, 3f), Texture2D.whiteTexture);
+                HudPlate.Slab(new Rect(rect.x + 4f * scale, rect.y, (rect.width - 4f * scale) * held, rect.height - 4f * scale), Color.Lerp(Accent, Skin.Ink, 0.35f), 1f, held > 0.9f ? 0.2f : 0f);
             }
-            GuidePlate.DrawText(rect, text, _smallStyle, new Color(1f, 1f, 1f, 0.92f));
+            HudCanvas.Begin(rect);
+            HudCanvas.Text(text, 2f * scale, -5f * scale, 14f * scale, 0.5f, Color.white);
+            HudCanvas.End();
         }
 
         // 手順を終えた瞬間: 「CLEAR!」の札（VerdictAct）の下に、終えた手順の見出しがすべり込む。
@@ -903,8 +827,9 @@ namespace Airerage.Runtime.Tutorial
             float shown = UiEase.Glide(UiEase.Span(age, 0.12f, 0.28f));
             float leave = UiEase.InCubic(UiEase.Span(age, ClearSeconds - VerdictAct.Exit, VerdictAct.Exit * 0.8f));
             float bottom = (ShapeGraphic.Height * 0.5f - VerdictAct.Y + VerdictAct.Height * 0.5f) * Screen.height / ShapeGraphic.Height;
-            var rect = new Rect(-70f * (1f - shown) + 220f * leave, bottom + 6f, Screen.width, 46f);
-            GuidePlate.DrawText(rect, _clearTitle, _bigStyle, WithAlpha(Color.white, UiEase.Clamp01(shown * 1.4f) * (1f - leave)));
+            float unit = Screen.height / ShapeGraphic.Height;
+            HudCanvas.Word(_clearTitle, new Vector2(Screen.width * 0.5f + (-70f * (1f - shown) + 220f * leave) * unit, bottom + 30f * unit), 27f * unit,
+                WithAlpha(Color.white, UiEase.Clamp01(shown * 1.4f) * (1f - leave)));
         }
 
         // 終えた後の札の大きさ。
@@ -929,21 +854,17 @@ namespace Airerage.Runtime.Tutorial
             float tall = height * opened;
             // 線は帯が閉じた高さに出て、開きながら真ん中へ下りる。
             float middle = rect.center.y - DecisionAct.Middle * Screen.height / ShapeGraphic.Height / HudScale.Factor * (1f - opened);
-            GUI.color = WithAlpha(Panel, 0.9f);
-            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, middle - tall * 0.5f, wide, tall), Texture2D.whiteTexture);
-            GUI.color = Accent;
-            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, middle - tall * 0.5f, wide, 4f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, middle + tall * 0.5f - 4f, wide, 4f), Texture2D.whiteTexture);
-
+            var card = new Rect(rect.center.x - wide * 0.5f, middle - Mathf.Max(tall, 8f) * 0.5f, wide, Mathf.Max(tall, 8f));
+            HudPlate.Ink(card, Accent, 1f, 0.09f, 7f);
+            HudCanvas.Begin(rect.center);
+            const float half = CardHeight * 0.5f;
             float left = Row(t, 0.2f, out float appear);
-            GuidePlate.DrawText(new Rect(rect.x + left, rect.y + 22f, width, 56f), Loc.T("TUTORIAL COMPLETE", "チュートリアル完了"), _bigStyle,
-                WithAlpha(Color.white, appear));
+            HudCanvas.Text(Loc.T("TUTORIAL COMPLETE", "チュートリアル完了"), left, half - 74f, 31f, 0.5f, WithAlpha(Color.white, appear), width - 160f);
             left = Row(t, 0.25f, out appear);
             int seconds = _progress.TotalTicks / SimTime.TicksPerSecond;
             string time = $"{seconds / 60}:{seconds % 60:00}";
-            string skipped = _progress.Skipped > 0 ? Loc.T($"  ·  {_progress.Skipped} skipped", $"　·　スキップ {_progress.Skipped}") : string.Empty;
-            GuidePlate.DrawText(new Rect(rect.x + left, rect.y + 80f, width, 30f), $"TIME {time}{skipped}", _smallStyle,
-                new Color(1f, 1f, 1f, 0.7f * appear));
+            string skipped = _progress.Skipped > 0 ? Loc.T($"   {_progress.Skipped} skipped", $"　スキップ {_progress.Skipped}") : string.Empty;
+            HudCanvas.Text($"TIME {time}{skipped}", left, half - 110f, 15f, 0.5f, WithAlpha(Skin.Gold, appear));
             string[] lines =
             {
                 Loc.T("Launch an opponent off the stage for a KO. The last player to hit them gets the credit.",
@@ -954,42 +875,19 @@ namespace Airerage.Runtime.Tutorial
             for (int i = 0; i < lines.Length; i++)
             {
                 left = Row(t, 0.3f + 0.05f * i, out appear);
-                GuidePlate.DrawText(new Rect(rect.x + 40f + left, rect.y + 132f + i * 40f, width - 80f, 34f), lines[i], _textStyle,
-                    WithAlpha(Color.white, appear));
+                float y = half - 164f - i * 40f;
+                HudCanvas.Text(lines[i], 74f - width * 0.5f + (y + half) * HudPlate.LeanOf(CardHeight) + left, y, 17f, 0f, WithAlpha(Color.white, appear), width - 190f);
             }
             Row(t, 0.46f, out appear);
-            GuidePlate.DrawText(new Rect(rect.x, rect.yMax - 76f, width, 34f),
-                InputPrompts.Resolve(Loc.T("Enter / A: back to menu    Tab / SELECT: keep practicing",
-                    "Enter ／ A: メニューへ　　Tab ／ SELECT: 練習を続ける")), _smallStyle, WithAlpha(Accent, appear));
+            HudCanvas.Text(InputPrompts.Resolve(Loc.T("Enter / A: back to menu    Tab / SELECT: keep practicing", "Enter ／ A: メニューへ　　Tab ／ SELECT: 練習を続ける")),
+                0f, 34f - half, 15f, 0.5f, WithAlpha(Accent, appear), width - 160f);
+            HudCanvas.End();
         }
 
         private static Color WithAlpha(Color color, float alpha)
         {
             color.a = alpha;
             return color;
-        }
-
-        private void EnsureStyles()
-        {
-            if (_titleStyle != null)
-            {
-                return;
-            }
-            bool japanese = Loc.Japanese;
-            _titleStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft }, japanese);
-            _stepStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _textStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft }, japanese);
-            _keyStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            _whyStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 19, alignment = TextAnchor.MiddleLeft }, japanese);
-            _bigStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 38, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter }, japanese);
-            _smallStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter }, japanese);
-            _warnStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 48, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            foreach (GUIStyle style in new[] { _titleStyle, _stepStyle, _textStyle, _keyStyle, _whyStyle, _bigStyle, _smallStyle, _warnStyle })
-            {
-                style.normal.textColor = Color.white;
-                style.wordWrap = false;
-                style.clipping = TextClipping.Overflow;
-            }
         }
     }
 }

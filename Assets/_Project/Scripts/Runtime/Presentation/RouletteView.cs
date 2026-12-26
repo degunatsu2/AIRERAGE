@@ -3,7 +3,7 @@ using Airerage.Core.Combat;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
-using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -25,18 +25,19 @@ namespace Airerage.Runtime.Presentation
         private const float PointerHeight = 22f;
         private const float ResultHeight = 36f;
         private const float JackpotWidth = 230f;
-        private const int TextureSize = 128;
 
         // 目の色（×0.5、×0.8、×1、×1.2、×1.5、×2）。最大は金色。
         private static readonly Color[] SegmentColors =
         {
-            new Color(0.25f, 0.27f, 0.32f),
-            new Color(0.75f, 0.1f, 0.12f),
-            new Color(0.08f, 0.08f, 0.1f),
-            new Color(0.75f, 0.1f, 0.12f),
-            new Color(0.08f, 0.08f, 0.1f),
-            new Color(1f, 0.78f, 0.15f),
+            new Color(0.3f, 0.34f, 0.44f),
+            new Color(0.9f, 0.16f, 0.2f),
+            Skin.InkLift,
+            new Color(0.9f, 0.16f, 0.2f),
+            Skin.InkLift,
+            new Color(1f, 0.86f, 0.35f),
         };
+
+        private static readonly string[] Numbers = System.Array.ConvertAll(AttackData.RouletteScales, scale => scale.ToString("0.#"));
 
         [Tooltip("状態を読む相手（SimulationRunner か OnlineRunner。ISimulationFeed）")]
         [SerializeField] private MonoBehaviour _source;
@@ -47,10 +48,6 @@ namespace Airerage.Runtime.Presentation
 
         private readonly List<Wheel> _wheels = new List<Wheel>();
         private ISimulationFeed _feed;
-        private Texture2D _texture;
-        private GUIStyle _numberStyle;
-        private GUIStyle _resultStyle;
-        private GUIStyle _pointerStyle;
 
         private sealed class Wheel
         {
@@ -104,16 +101,6 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）かカメラが設定されていません", this);
                 enabled = false;
-                return;
-            }
-            _texture = CreateWheelTexture();
-        }
-
-        private void OnDestroy()
-        {
-            if (_texture != null)
-            {
-                Destroy(_texture);
             }
         }
 
@@ -201,7 +188,6 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            EnsureStyles();
             foreach (Wheel wheel in _wheels)
             {
                 if (wheel.Active)
@@ -214,96 +200,33 @@ namespace Airerage.Runtime.Presentation
         private void DrawWheel(Wheel wheel)
         {
             // 上の針と、下に出る目の文字の分も場所を取る（番号の札・所持コインに重ねない）。
-            var box = new Vector2(wheel.Stopped && IsJackpot(wheel.Roll) ? JackpotWidth : WheelSize, PointerHeight + WheelSize + ResultHeight);
+            float scale = HudScale.World;
+            var box = new Vector2(wheel.Stopped && IsJackpot(wheel.Roll) ? JackpotWidth : WheelSize, PointerHeight + WheelSize + ResultHeight) * scale;
             // FATAL! などの言葉より下、頭のすぐ上に置く（言葉の上へ積むと、画面の上のお知らせまで上がっていた）。
             if (!HeadLabels.TryPlace(_camera, wheel.Anchor, wheel.Lift, box, wheel, out Vector2 center, 0, true))
             {
                 return;
             }
-            center.y = Mathf.Max(center.y + (PointerHeight - ResultHeight) * 0.5f, WheelSize * 0.5f + PointerHeight);
-            float size = WheelSize;
-            float pop = wheel.Stopped ? 1f + 0.12f * Mathf.Clamp01(1f - (Time.time - wheel.StoppedAt - StopSeconds) / 0.25f) : 1f;
-            size *= pop;
-            var rect = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
-
-            Matrix4x4 saved = GUI.matrix;
-            GUIUtility.RotateAroundPivot(wheel.Angle, center);
-            GUI.DrawTexture(rect, _texture);
-            GUI.matrix = saved;
-
-            int segments = AttackData.RouletteScales.Length;
-            float segment = 360f / segments;
-            for (int i = 0; i < segments; i++)
+            center.y = Mathf.Max(center.y + (PointerHeight - ResultHeight) * 0.5f * scale, (WheelSize * 0.5f + PointerHeight) * scale);
+            bool settled = wheel.Stopped && Time.time - wheel.StoppedAt >= StopSeconds;
+            float since = Time.time - wheel.StoppedAt - StopSeconds;
+            float pop = settled ? 1f + 0.16f * Mathf.Exp(-12f * since) : 1f;
+            ShapeBrush b = HudCanvas.Begin(center);
+            b.Scale(scale);
+            b.Save();
+            b.Scale(pop);
+            RouletteBlade.Wheel(b, WheelSize * 0.5f - 5f, wheel.Angle, SegmentColors, Numbers, settled ? wheel.Roll : -1);
+            b.Restore();
+            if (settled)
             {
-                float angle = (i * segment + segment * 0.5f + wheel.Angle) * Mathf.Deg2Rad;
-                var at = center + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * size * 0.32f;
-                bool picked = wheel.Stopped && i == wheel.Roll;
-                _numberStyle.normal.textColor = IsJackpot(i) ? new Color(0.25f, 0.12f, 0f) : picked ? new Color(1f, 0.95f, 0.5f) : Color.white;
-                GameFonts.Label(new Rect(at.x - 22f, at.y - 10f, 44f, 20f), LabelOf(i), _numberStyle);
+                // 止まった目を大きく。最大は虹色の JACKPOT!。出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。
+                bool jackpot = IsJackpot(wheel.Roll);
+                Color color = TextFlash.Apply(jackpot ? Color.HSVToRGB(Mathf.Repeat(Time.time * 1.2f, 1f), 0.6f, 1f) : new Color(1f, 0.92f, 0.45f), since);
+                b.Move(0f, -WheelSize * 0.5f - ResultHeight * 0.5f);
+                b.Scale(1f + 0.5f * Mathf.Exp(-14f * since));
+                RouletteBlade.Number(b, jackpot ? Numbers[wheel.Roll] + " JACKPOT!" : Numbers[wheel.Roll], Vector2.zero, jackpot ? 17f : 21f, color, true);
             }
-
-            // 針（上）。
-            GUI.color = Color.white;
-            GameFonts.Label(new Rect(center.x - 15f, rect.y - PointerHeight, 30f, 26f), "▼", _pointerStyle);
-
-            if (!wheel.Stopped || Time.time - wheel.StoppedAt < StopSeconds)
-            {
-                return;
-            }
-            // 止まった目を大きく。最大は虹色の JACKPOT!。
-            bool jackpot = IsJackpot(wheel.Roll);
-            Color color = jackpot ? Color.HSVToRGB(Mathf.Repeat(Time.time * 1.2f, 1f), 0.6f, 1f) : new Color(1f, 0.92f, 0.45f);
-            var result = new Rect(center.x - 120f, center.y + WheelSize * 0.5f + 2f, 240f, ResultHeight - 2f);
-            // 出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。
-            GuidePlate.DrawText(result, jackpot ? LabelOf(wheel.Roll) + " JACKPOT!" : LabelOf(wheel.Roll), _resultStyle,
-                TextFlash.Apply(color, Time.time - wheel.StoppedAt - StopSeconds));
-        }
-
-        private void EnsureStyles()
-        {
-            if (_numberStyle != null)
-            {
-                return;
-            }
-            _numberStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false });
-            _resultStyle = TextFlash.Style(28, FontStyle.Bold, TextAnchor.MiddleCenter);
-            _pointerStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter, wordWrap = false });
-            _pointerStyle.normal.textColor = new Color(1f, 0.85f, 0.2f);
-        }
-
-        // 目ごとに塗り分けた円盤（外側は金の縁、真ん中は小さな軸）。上から時計回りに目の番号の順。
-        private static Texture2D CreateWheelTexture()
-        {
-            var texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var pixels = new Color[TextureSize * TextureSize];
-            float half = TextureSize * 0.5f;
-            int segments = AttackData.RouletteScales.Length;
-            var rim = new Color(1f, 0.82f, 0.3f);
-            for (int y = 0; y < TextureSize; y++)
-            {
-                for (int x = 0; x < TextureSize; x++)
-                {
-                    float dx = x + 0.5f - half;
-                    float dy = y + 0.5f - half;
-                    float r = Mathf.Sqrt(dx * dx + dy * dy) / half;
-                    float degrees = Mathf.Repeat(Mathf.Atan2(dx, dy) * Mathf.Rad2Deg, 360f);
-                    float inSegment = Mathf.Repeat(degrees, 360f / segments);
-                    Color color = SegmentColors[Mathf.Min(segments - 1, (int)(degrees / (360f / segments)))];
-                    if (inSegment < 1.5f || r > 0.88f)
-                    {
-                        color = rim;
-                    }
-                    if (r < 0.14f)
-                    {
-                        color = rim;
-                    }
-                    color.a = Mathf.Clamp01((1f - r) * half);
-                    pixels[y * TextureSize + x] = color;
-                }
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return texture;
+            HudCanvas.End();
         }
     }
 }

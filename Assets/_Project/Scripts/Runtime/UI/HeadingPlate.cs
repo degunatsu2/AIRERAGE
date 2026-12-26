@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Airerage.Runtime.UI
 {
     /// <summary>
-    /// 見出しの札（2026-11-08 のユーザーの要望）: 白地に黒の文字の斜めの札に、イメージカラーの縁と、表の札から少し角度のずれた裏の札
+    /// 見出しの札（2026-11-08 のユーザーの要望。2026-12-26 に墨の面と白い文字にした。docs/15 6.84）: 画面の端からはみ出す斜めの札に、イメージカラーの裏の札
     /// （SlantedPlate の裏の札。いつも出して、ゆっくり揺らす）。メインメニューの右の見出しと、ステージ選択の右の見出し。
     /// Show で文字と色を変えると、前の札は右の端へ畳まれ、新しい札が右の端から伸びて入り、裏の札が少し遅れて伸びて出てからゆっくり揺れ、縁を
     /// 光が 1 周し、文字が少し遅れて左下からすべり込み（W1）、1 文字ずつはね上がる（W2。D-90。2026-11-08。見本のページと同じ動き）。
@@ -28,6 +28,8 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text[] _texts = new Text[0];
         [Tooltip("文字の左右の余白（ピクセル）")]
         [SerializeField] private float _padding = 56f;
+        [Tooltip("札が画面の端からはみ出す幅（ピクセル。文字はその分だけ内側へ寄せて、見えている所の真ん中に置く）")]
+        [SerializeField] private float _bleed;
         [Tooltip("札のいちばん広い幅（ピクセル。超えるなら字を小さくする）")]
         [SerializeField] private float _maxWidth = 1000f;
         [SerializeField] private int _fontSize = 110;
@@ -59,8 +61,9 @@ namespace Airerage.Runtime.UI
         public bool Moving => Time.unscaledTime - _changedAt < InSeconds;
 
         /// <summary>設定する（シーンのビルダー用）。faces・plates・texts は同じ数（2 つ）。</summary>
-        public void Configure(RectTransform[] faces, SlantedPlate[] plates, Text[] texts, float padding, float maxWidth, int fontSize)
+        public void Configure(RectTransform[] faces, SlantedPlate[] plates, Text[] texts, float padding, float maxWidth, int fontSize, float bleed = 0f)
         {
+            _bleed = bleed;
             _faces = faces;
             _plates = plates;
             _texts = texts;
@@ -161,6 +164,7 @@ namespace Airerage.Runtime.UI
             plate.ResetEffects();
             plate.BorderColor = accent;
             plate.AccentColor = accent;
+            plate.Word = MenuOption.WordOf(word);
             plate.FuseColor = Color.Lerp(accent, Color.white, 0.35f);
             plate.BackTarget = 1f;
             plate.RunFuse();
@@ -187,12 +191,12 @@ namespace Airerage.Runtime.UI
             float slant = plate != null ? height * plate.Slant : 0f;
             int size = _fontSize;
             text.fontSize = size;
-            while (size > _minFontSize && text.preferredWidth + _padding * 2f + slant > _maxWidth)
+            while (size > _minFontSize && text.preferredWidth + _padding * 2f + slant + _bleed > _maxWidth)
             {
                 size -= 2;
                 text.fontSize = size;
             }
-            float width = Mathf.Min(_maxWidth, text.preferredWidth + _padding * 2f + slant);
+            float width = Mathf.Min(_maxWidth, text.preferredWidth + _padding * 2f + slant + _bleed);
             face.sizeDelta = new Vector2(width, height);
         }
 

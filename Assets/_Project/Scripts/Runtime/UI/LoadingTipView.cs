@@ -10,7 +10,7 @@ namespace Airerage.Runtime.UI
     /// 遊び方に合ったヒントを 1 つ出す（LoadingTips）。扉が閉じ始めるたびに（ScreenCurtain.CloseCount が進むたびに）選び直す。開く途中に
     /// また閉じたとき（入れ物が出たまま）も、前の行き先のヒントを残さない。
     /// - 扉が閉じきってから ShowDelay 秒たっても読み込みが続いているときだけ出す（スマブラ SP と同じく、すぐ済む読み込みでは出さない。
-    ///   一瞬だけ見えてちらつかない）。左の線が伸び、そこから見出し → 文の順にすべり出る（2026-12-26）。開き始めたらすぐ消える。
+    ///   一瞬だけ見えてちらつかない）。墨の札が左から伸び、見出し → 文の順にすべり出る（2026-12-26）。開き始めたらすぐ消える。
     /// - ゲートが開くのを待たせない（読み込みの長さもゲームの進みも変えない）。
     /// </summary>
     public sealed class LoadingTipView : MonoBehaviour
@@ -21,7 +21,7 @@ namespace Airerage.Runtime.UI
         private const float FadeInSeconds = 0.12f;
         private const float FadeOutSeconds = 0.1f;
 
-        // 左の線が伸びる長さと、文字がすべり出る長さ・始まり・動く幅。
+        // 札が伸びる長さと、文字がすべり出る長さ・始まり・動く幅。
         private const float LineSeconds = 0.22f;
         private const float SlideSeconds = 0.36f;
         private const float TagDelay = 0.05f;
@@ -34,7 +34,7 @@ namespace Airerage.Runtime.UI
         [SerializeField] private CharacterRoster _roster;
         [SerializeField] private CanvasGroup _group;
         [SerializeField] private RectTransform _panel;
-        [SerializeField] private Image _accent;
+        [SerializeField] private SlantedPlate _plate;
         [SerializeField] private Text _tag;
         [SerializeField] private Text _body;
 
@@ -55,7 +55,7 @@ namespace Airerage.Runtime.UI
 
         /// <summary>設定する（シーンのビルダー用）。</summary>
         public void Configure(ScreenCurtain curtain, CurtainGraphic bars, GameFlow flow, CharacterRoster roster, CanvasGroup group,
-            RectTransform panel, Image accent, Text tag, Text body)
+            RectTransform panel, SlantedPlate plate, Text tag, Text body)
         {
             _curtain = curtain;
             _bars = bars;
@@ -63,7 +63,7 @@ namespace Airerage.Runtime.UI
             _roster = roster;
             _group = group;
             _panel = panel;
-            _accent = accent;
+            _plate = plate;
             _tag = tag;
             _body = body;
         }
@@ -166,9 +166,9 @@ namespace Airerage.Runtime.UI
                 _tag.text = string.IsNullOrEmpty(subject) ? "TIP" : $"TIP  //  {subject}";
             }
             Color accent = _bars != null ? _bars.Accent : new Color(0.35f, 0.85f, 1f);
-            if (_accent != null)
+            if (_plate != null)
             {
-                _accent.color = accent;
+                _plate.BackColor = accent;
             }
             if (_tag != null)
             {
@@ -192,9 +192,9 @@ namespace Airerage.Runtime.UI
             {
                 _group.alpha = _alpha;
             }
-            if (_accent != null)
+            if (_plate != null)
             {
-                _accent.rectTransform.localScale = new Vector3(1f, UiEase.Expo(UiEase.Span(_shown, 0f, LineSeconds)), 1f);
+                _plate.rectTransform.localScale = new Vector3(UiEase.Expo(UiEase.Span(_shown, 0f, LineSeconds)), 1f, 1f);
             }
             if (_homeKnown)
             {
@@ -203,7 +203,7 @@ namespace Airerage.Runtime.UI
             }
         }
 
-        // 線の側から右へすべり出る（着くまでの間に濃くなる）。
+        // 左から右へすべり出る（着くまでの間に濃くなる）。
         private void Slide(Text text, Vector2 home, float delay)
         {
             float p = UiEase.Glide(UiEase.Span(_shown, delay, SlideSeconds));

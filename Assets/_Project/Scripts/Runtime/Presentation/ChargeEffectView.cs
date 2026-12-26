@@ -151,7 +151,7 @@ namespace Airerage.Runtime.Presentation
 
             // 出た瞬間は白く光り、すぐに本来の色（脈打つ）へ（TextFlash）。
             Color color = Color.Lerp(_color, _highlight, 0.5f + 0.5f * Mathf.Sin(Time.time * 30f));
-            TextFlash.Draw(rect, Label, _style, TextFlash.Apply(color, Time.time - _shownAt), 0.9f);
+            TextFlash.Draw(rect, Label, _style, TextFlash.Apply(color, Time.time - _shownAt));
         }
     }
 }

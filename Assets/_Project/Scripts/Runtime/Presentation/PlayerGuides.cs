@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Airerage.Core.Match;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -19,9 +20,7 @@ namespace Airerage.Runtime.Presentation
         [Tooltip("誘導表示（矢印と札）を描く層")]
         [SerializeField] private EdgeGuideLayer _guides;
 
-        private readonly Dictionary<Color, Texture2D> _icons = new Dictionary<Color, Texture2D>();
         private ISimulationFeed _feed;
-        private Texture2D _wantedIcon;
 
         /// <summary>このフレームに誘導表示を出している人の数と、そのうち WANTED の人の数（テスト用）。</summary>
         public int ShownCount { get; private set; }
@@ -34,19 +33,6 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）か誘導表示の層（EdgeGuideLayer）が設定されていません", this);
                 enabled = false;
-            }
-        }
-
-        private void OnDestroy()
-        {
-            foreach (Texture2D icon in _icons.Values)
-            {
-                Destroy(icon);
-            }
-            _icons.Clear();
-            if (_wantedIcon != null)
-            {
-                Destroy(_wantedIcon);
             }
         }
 
@@ -76,29 +62,15 @@ namespace Airerage.Runtime.Presentation
                 if (CatchUpRules.IsWanted(_feed.Rules, state.Coins.Held))
                 {
                     // WANTED の人: 手配書の印で、1 秒ごとに光らせる（人ごとに種類を分けて、出てきた時刻を覚える）。
-                    if (_wantedIcon == null)
-                    {
-                        _wantedIcon = GuideIcons.WantedPoster(48, 64);
-                    }
-                    bool added = _guides.Add(position, color, _wantedIcon, _feed.LabelOf(i), announce: "wanted" + i, pulse: true);
+                    bool added = _guides.Add(position, color, GuideMark.Poster, _feed.LabelOf(i), announce: "wanted" + i, pulse: true);
                     shown += added ? 1 : 0;
                     wantedShown += added ? 1 : 0;
                     continue;
                 }
-                shown += _guides.Add(position, color, IconOf(color), _feed.LabelOf(i)) ? 1 : 0;
+                shown += _guides.Add(position, color, GuideMark.Person, _feed.LabelOf(i)) ? 1 : 0;
             }
             ShownCount = shown;
             WantedShownCount = wantedShown;
-        }
-
-        private Texture2D IconOf(Color color)
-        {
-            if (!_icons.TryGetValue(color, out Texture2D icon))
-            {
-                icon = GuideIcons.Square(48, color);
-                _icons.Add(color, icon);
-            }
-            return icon;
         }
     }
 }

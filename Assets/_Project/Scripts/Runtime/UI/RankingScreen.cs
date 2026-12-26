@@ -452,7 +452,7 @@ namespace Airerage.Runtime.UI
 
         private void ShowRow(RankingRowView row, RankingRow entry, RankingRow first, Color accent, int order, bool animate)
         {
-            Color rankColor = entry.Rank <= 3 ? TimeAttackHud.RankColor(entry.Rank) : new Color(0.62f, 0.68f, 0.78f);
+            Color rankColor = entry.Rank <= 3 ? TimeAttackHud.RankColor(entry.Rank) : Color.white;
             CharacterConfigAsset character = FindCharacter(entry.Character);
             string rank = entry.Rank.ToString(CultureInfo.InvariantCulture);
             string title = entry.Name;

@@ -2,7 +2,7 @@ using Airerage.Core.Combat;
 using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Runtime.Simulation;
-using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -19,7 +19,6 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Camera _camera;
 
         private ISimulationFeed _feed;
-        private GUIStyle _style;
 
         /// <summary>キャラクター index が長押しで預ける枚数（長押ししていなければ -1。表示とテストに使う）。</summary>
         public int DepositOf(int index)
@@ -70,19 +69,13 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
-                if (_style == null)
-                {
-                    _style = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false });
-                    _style.normal.textColor = Color.white;
-                }
                 CharacterState state = _feed.GetState(i);
-                if (!HeadLabels.TryPlace(_camera, new Vector3(state.Position.X, state.Position.Y, 0f), _feed.GetConfig(i).Movement.HalfHeight + 1.2f, new Vector2(60f, 28f), this,
+                if (!HeadLabels.TryPlace(_camera, new Vector3(state.Position.X, state.Position.Y, 0f), _feed.GetConfig(i).Movement.HalfHeight + 1.2f, new Vector2(60f, 28f) * HudScale.World, this,
                     out Vector2 at, i))
                 {
                     continue;
                 }
-                var rect = new Rect(at.x - 60f, at.y - 16f, 120f, 32f);
-                GuidePlate.DrawText(rect, $"-{deposit}", _style, new Color(1f, 0.82f, 0.25f));
+                HudCanvas.Word($"-{deposit}", at, 17f * HudScale.World, Skin.Gold);
             }
         }
     }

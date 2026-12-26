@@ -5,6 +5,7 @@ using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Social;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -39,7 +40,6 @@ namespace Airerage.Net
         private const float PopupWidth = 620f;
         private const float RowHeight = 34f;
 
-        private static readonly Color Panel = new Color(0.07f, 0.08f, 0.11f, 0.95f);
 
         private readonly UnityEngine.Object _owner;
         private bool _open;
@@ -51,9 +51,6 @@ namespace Airerage.Net
         private bool _raycasterWasEnabled;
         // 閉じた後も、そのフレームの間は選択の移動と決定を止めておく（閉じた Esc ／ B が、待機所の「戻る」にならないように）。
         private int _releaseAfterFrame = -1;
-        private GUIStyle _text;
-        private GUIStyle _small;
-        private GUIStyle _center;
 
         public WaitingRoomComms(UnityEngine.Object owner)
         {
@@ -275,7 +272,6 @@ namespace Airerage.Net
             {
                 return;
             }
-            Prepare();
             IReadOnlyList<SocialEvent> events = session.CommsEvents;
             // 札の上のエモートの吹き出し（画面の座標のまま）。
             for (int p = 0; p < OnlineSession.MaxPlayers; p++)
@@ -297,8 +293,13 @@ namespace Airerage.Net
             GUI.matrix = matrix;
         }
 
-        private void DrawLog(IReadOnlyList<SocialEvent> events, int localPlayer, Func<int, Color> colorOf)
+        private static void DrawLog(IReadOnlyList<SocialEvent> events, int localPlayer, Func<int, Color> colorOf)
         {
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
+            const float size = 13.5f;
             float y = LogBottom;
             int shown = 0;
             for (int i = events.Count - 1; i >= 0 && shown < LogLines; i--)
@@ -308,37 +309,38 @@ namespace Airerage.Net
                 {
                     continue;
                 }
+                // 新しい行は左からすべり込み、古い行は消える。
                 float alpha = Mathf.Clamp01(LogSeconds - e.Age);
+                float slide = -40f * (1f - UiEase.Expo(e.Age / 0.25f));
                 string body = e.Kind == CommsKind.Chat ? CommsCatalog.PhraseText((ChatPhrase)e.Id) : CommsCatalog.EmoteText((EmoteId)e.Id);
                 Color nameColor = colorOf != null ? colorOf(e.Player) : Color.white;
                 y -= LogLineHeight;
-                _text.fontSize = 19;
-                float nameWidth = GameFonts.CalcSize(_text, new GUIContent(e.Name)).x;
-                float bodyWidth = GameFonts.CalcSize(_text, new GUIContent(body)).x;
-                var line = new Rect(Left, y, Mathf.Min(760f, nameWidth + bodyWidth + 44f), LogLineHeight - 3f);
-                GUI.color = new Color(Panel.r, Panel.g, Panel.b, 0.78f * alpha);
-                GUI.DrawTexture(line, Texture2D.whiteTexture);
-                GUI.color = new Color(nameColor.r, nameColor.g, nameColor.b, alpha);
-                GUI.DrawTexture(new Rect(line.x, line.y, 4f, line.height), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                GuidePlate.DrawText(new Rect(line.x + 12f, line.y, nameWidth + 4f, line.height), e.Name, _text, new Color(nameColor.r, nameColor.g, nameColor.b, alpha));
+                float nameWidth = HudCanvas.Width(e.Name, size);
+                float bodyWidth = HudCanvas.Width(body, size);
+                var line = new Rect(Left + slide, y, Mathf.Min(760f, nameWidth + bodyWidth + 66f), LogLineHeight - 5f);
+                HudPlate.Ink(line, nameColor, alpha, 0f, 4f);
                 Color bodyColor = e.Kind == CommsKind.Emote ? CommsCatalog.EmoteColor((EmoteId)e.Id) : Color.white;
-                GuidePlate.DrawText(new Rect(line.x + 24f + nameWidth, line.y, bodyWidth + 8f, line.height), body, _text,
-                    new Color(bodyColor.r, bodyColor.g, bodyColor.b, alpha));
+                HudCanvas.Begin(new Vector2(line.x + 20f, line.center.y - 2f));
+                HudCanvas.Text(e.Name, 0f, -size * 0.5f, size, 0f, new Color(nameColor.r, nameColor.g, nameColor.b, alpha));
+                HudCanvas.Text(body, nameWidth + 18f, -size * 0.5f, size, 0f, new Color(bodyColor.r, bodyColor.g, bodyColor.b, alpha));
+                HudCanvas.End();
                 shown++;
             }
-            GUI.color = Color.white;
         }
 
         private void DrawChatButton(OnlineSession session)
         {
-            GUI.color = Panel;
-            GUI.DrawTexture(ChatButton, Texture2D.whiteTexture);
-            GUI.color = MenuAccents.Network;
-            GUI.DrawTexture(new Rect(ChatButton.x, ChatButton.yMax - 3f, ChatButton.width, 3f), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            _center.fontSize = 20;
-            GuidePlate.DrawText(ChatButton, Loc.T("CHAT  [T / Y]", "チャット  [T / Y]"), _center, Color.white);
+            bool over = ChatButton.Contains(Event.current.mousePosition);
+            HudPlate.Plate(ChatButton, _open || over ? MenuAccents.Network : Skin.Ink, _open || over ? Skin.Ink : MenuAccents.Network, 1f, 0.2f, 5f);
+            if (HudCanvas.Painting)
+            {
+                Color ink = _open || over ? Skin.Ink : Color.white;
+                ShapeBrush b = HudCanvas.Begin(new Vector2(ChatButton.x + 26f, ChatButton.center.y - 2f));
+                HudCanvas.Text(Loc.T("CHAT", "チャット"), 0f, -8f, 16f, 0f, ink, 110f);
+                KeyCap(b, 142f, "T", ink);
+                KeyCap(b, 182f, "Y", ink);
+                HudCanvas.End();
+            }
             if (GUI.Button(ChatButton, GUIContent.none, GUIStyle.none) && !_open)
             {
                 Open(_lastRaycaster);
@@ -349,36 +351,30 @@ namespace Airerage.Net
         {
             float height = 52f + RowHeight * Rows + 40f;
             var area = new Rect(Left, ChatButton.y - 10f - height, PopupWidth, height);
-            GUI.color = Panel;
-            GUI.DrawTexture(area, Texture2D.whiteTexture);
-            GUI.color = MenuAccents.Network;
-            GUI.DrawTexture(new Rect(area.x, area.y, area.width, 3f), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            _text.fontSize = 22;
-            GuidePlate.DrawText(new Rect(area.x + 18f, area.y + 10f, area.width - 36f, 32f), Loc.T("QUICK CHAT", "定型文"), _text, MenuAccents.Network);
+            HudPlate.Ink(area, MenuAccents.Network, 1f, 0.06f, 6f);
+            HudPlate.Text(new Rect(HudPlate.Left(area, area.y + 28f) + 16f, area.y + 12f, 400f, 32f), Loc.T("QUICK CHAT", "定型文"), 16f, MenuAccents.Network, 0f, 0.05f);
             float y = area.y + 52f;
             bool ready = session.CanSendComms(CommsKind.Chat);
             for (int row = 0; row < Rows; row++)
             {
-                var rect = new Rect(area.x + 10f, y, area.width - 20f, RowHeight - 4f);
+                float inside = HudPlate.Left(area, y + RowHeight * 0.5f) + 12f;
+                var rect = new Rect(inside, y, HudPlate.Right(area, y + RowHeight * 0.5f) - 14f - inside, RowHeight - 4f);
                 bool selected = row == _row;
                 bool hover = rect.Contains(Event.current.mousePosition);
                 if (selected || hover)
                 {
-                    GUI.color = new Color(MenuAccents.Network.r, MenuAccents.Network.g, MenuAccents.Network.b, selected ? 0.32f : 0.16f);
-                    GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                    GUI.color = Color.white;
+                    HudPlate.Slab(rect, selected ? MenuAccents.Network : Skin.InkLift);
                 }
+                Color ink = selected ? Skin.Ink : Color.white;
                 if (row == EmoteRow)
                 {
                     DrawEmoteRow(rect, session, selected);
                 }
                 else if (row == ToggleRow)
                 {
-                    _text.fontSize = 18;
                     string state = CommsSettings.ShowOthers ? "ON" : "OFF";
-                    GuidePlate.DrawText(new Rect(rect.x + 12f, rect.y, rect.width - 24f, rect.height),
-                        Loc.T($"SHOW OTHERS' CHAT & EMOTES: {state}", $"ほかのプレイヤーのチャット・エモート・ピン: {state}"), _text, new Color(0.78f, 0.82f, 0.9f));
+                    HudPlate.Text(new Rect(rect.x + 18f, rect.y, rect.width - 36f, rect.height), Loc.T("SHOW OTHERS' CHAT & EMOTES", "ほかのプレイヤーのチャット・エモート・ピン"), 12f, ink);
+                    HudPlate.Text(new Rect(rect.x + 18f, rect.y, rect.width - 36f, rect.height), state, 13f, selected ? Skin.Ink : MenuAccents.Network, 1f);
                     if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                     {
                         _row = row;
@@ -387,10 +383,9 @@ namespace Airerage.Net
                 }
                 else
                 {
-                    _text.fontSize = 20;
-                    string label = $"{row}   {CommsCatalog.PhraseText((ChatPhrase)(row - 1))}";
-                    GuidePlate.DrawText(new Rect(rect.x + 12f, rect.y, rect.width - 24f, rect.height), label, _text,
-                        ready ? Color.white : new Color(1f, 1f, 1f, 0.45f));
+                    Color tone = ready ? ink : Color.Lerp(ink, selected ? MenuAccents.Network : Skin.Ink, 0.5f);
+                    HudPlate.Text(new Rect(rect.x + 18f, rect.y, 26f, rect.height), HudCanvas.Number(row), 13f, selected ? tone : MenuAccents.Network);
+                    HudPlate.Text(new Rect(rect.x + 48f, rect.y, rect.width - 66f, rect.height), CommsCatalog.PhraseText((ChatPhrase)(row - 1)), 14f, tone);
                     if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                     {
                         _row = row;
@@ -399,9 +394,8 @@ namespace Airerage.Net
                 }
                 y += RowHeight;
             }
-            _small.fontSize = 15;
-            GuidePlate.DrawText(new Rect(area.x + 18f, area.yMax - 34f, area.width - 36f, 26f),
-                Loc.T("ENTER / A: SEND   ESC / B: CLOSE", "Enter ／ A: 送信   Esc ／ B: 閉じる"), _small, new Color(0.7f, 0.74f, 0.82f));
+            HudPlate.Text(new Rect(HudPlate.Left(area, area.yMax - 20f) + 16f, area.yMax - 34f, area.width - 120f, 26f),
+                Loc.T("ENTER / A: SEND   ESC / B: CLOSE", "Enter ／ A: 送信   Esc ／ B: 閉じる"), 11f, new Color(0.66f, 0.72f, 0.84f));
         }
 
         private void DrawEmoteRow(Rect rect, OnlineSession session, bool selected)
@@ -414,11 +408,10 @@ namespace Airerage.Net
                 var box = new Rect(rect.x + i * cell + 4f, rect.y + 2f, cell - 8f, rect.height - 4f);
                 Color color = CommsCatalog.EmoteColor(id);
                 bool chosen = selected && i == _emote;
-                GUI.color = new Color(color.r, color.g, color.b, chosen ? 0.95f : 0.35f);
-                GUI.DrawTexture(new Rect(box.x, box.yMax - 3f, box.width, 3f), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                _center.fontSize = 18;
-                GuidePlate.DrawText(box, CommsCatalog.EmoteText(id), _center, ready ? (chosen ? color : Color.white) : new Color(1f, 1f, 1f, 0.45f));
+                // 選んでいるエモートは、その色の面に墨の文字。
+                HudPlate.Slab(box, chosen ? color : Skin.InkLift);
+                Color tone = chosen ? Skin.On(color) : color;
+                HudPlate.Text(box, CommsCatalog.EmoteText(id), 13f, ready ? tone : Color.Lerp(tone, Skin.Ink, 0.5f), 0.5f);
                 if (GUI.Button(box, GUIContent.none, GUIStyle.none))
                 {
                     _row = EmoteRow;
@@ -428,16 +421,12 @@ namespace Airerage.Net
             }
         }
 
-        private void Prepare()
+        // キーの札（紙の色の面に墨の文字。x は左の端）。
+        private static void KeyCap(ShapeBrush b, float x, string key, Color ink)
         {
-            if (_text != null)
-            {
-                return;
-            }
-            _text = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Overflow });
-            _text.normal.textColor = Color.white;
-            _small = GameFonts.Use(new GUIStyle(_text) { fontStyle = FontStyle.Normal });
-            _center = GameFonts.Use(new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter });
+            bool light = ink.r > 0.5f;
+            b.Slant(x + 16f, 0f, 32f, 26f, Skin.Lean, light ? Skin.Paper : Skin.Ink);
+            b.Text(key, x + 16f, -6.5f, 13f, 0.5f, light ? Skin.Ink : Skin.Paper);
         }
     }
 }

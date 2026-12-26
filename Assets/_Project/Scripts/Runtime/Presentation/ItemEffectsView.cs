@@ -60,7 +60,6 @@ namespace Airerage.Runtime.Presentation
         private Sprite _ballSprite;
         private readonly Dictionary<ItemId, Sprite> _sprites = new Dictionary<ItemId, Sprite>();
         private GUIStyle _castStyle;
-        private GUIStyle _expiryStyle;
         private Sprite _square;
         private readonly List<Particle> _particles = new List<Particle>();
         private readonly Dictionary<int, SlantedRingGauge> _expiryGauges = new Dictionary<int, SlantedRingGauge>();
@@ -1180,25 +1179,13 @@ namespace Airerage.Runtime.Presentation
         /// </summary>
         public static void DrawCastBar(Vector2 top, float progress, Color accent)
         {
-            var back = new Rect(top.x - CastBarWidth * 0.5f, top.y, CastBarWidth, CastBarHeight);
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.DrawTexture(new Rect(back.x - 2f, back.y - 2f, back.width + 4f, back.height + 4f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.15f, 0.15f, 0.2f, 0.9f);
-            GUI.DrawTexture(back, Texture2D.whiteTexture);
-            Color fill = Color.Lerp(accent, Color.white, 0.25f);
-            GUI.color = fill;
-            GUI.DrawTexture(new Rect(back.x, back.y, back.width * progress, back.height), Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 1f, 1f, 0.9f);
-            GUI.DrawTexture(new Rect(back.x + back.width * progress - 1f, back.y - 2f, 2f, back.height + 4f), Texture2D.whiteTexture);
+            float scale = HudScale.World;
+            HudPlate.Bar(top + new Vector2(0f, CastBarHeight * 0.5f * scale), CastBarWidth * scale, CastBarHeight * scale, progress, accent);
         }
 
         // 消える 5 秒前からの、落ちているアイテムの残りの秒数（円形ゲージの真ん中）。
         private void DrawExpirySeconds()
         {
-            if (_expiryStyle == null)
-            {
-                _expiryStyle = Airerage.Runtime.UI.GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            }
             foreach (Shown shown in _shown.Values)
             {
                 if (shown.Kind != WorldObjectKind.DroppedItem || shown.Remaining > ExpiryWarningTicks)
@@ -1206,16 +1193,13 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 Vector3 screen = _camera.WorldToScreenPoint(shown.Root.transform.position + new Vector3(0f, DropSize * 1.1f, 0f));
-                var rect = new Rect(screen.x - 30f, Screen.height - screen.y - 12f, 60f, 24f);
-                if (screen.z <= 0f || !HudFade.ShowsLabelAt(rect.center))
+                var at = new Vector2(screen.x, Screen.height - screen.y);
+                if (screen.z <= 0f || !HudFade.ShowsLabelAt(at))
                 {
                     continue;
                 }
                 int seconds = Mathf.Max(1, Mathf.CeilToInt(shown.Remaining / (float)SimTime.TicksPerSecond));
-                _expiryStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
-                GameFonts.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), seconds.ToString(), _expiryStyle);
-                _expiryStyle.normal.textColor = Color.white;
-                GameFonts.Label(rect, seconds.ToString(), _expiryStyle);
+                HudCanvas.Word(HudCanvas.Number(seconds), at, 13.5f * HudScale.World, Color.white);
             }
         }
 

@@ -30,6 +30,8 @@ namespace Airerage.Editor
 
         // CONTROLS の行を入れるスクロールの高さ（見出しの下から BACK の上まで）。
         private const float ControlsViewHeight = 548f;
+        // 紙の面の右の端（画面の幅に対する割合）。
+        private const float PanelRight = 0.71f;
 
         private static readonly string[] ItemLabels = { "ITEM MODE", "START ITEM COUNT", "DROP RATE" };
 
@@ -47,7 +49,7 @@ namespace Airerage.Editor
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "Options");
             // 左はメインメニューと同じ白い背景（帯は OPTIONS の色）、ボタンの外の文字は黒（2026-11-08）。
-            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.62f, 1f), 0.5f, 0.43f, MenuUiBuilder.OptionsAccent));
+            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(PanelRight, 1f), "OPTIONS", MenuUiBuilder.OptionsAccent));
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "OPTIONS", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(900f, 90f), MenuUiBuilder.Ink, false), MenuUiBuilder.OptionsAccent);
             var anchor = new Vector2(0f, 1f);
@@ -85,7 +87,7 @@ namespace Airerage.Editor
             RectTransform controls = MenuUiBuilder.CreateFull(panel, "Controls");
             var scrollOrigin = new Vector2(Left - 30f, -244f);
             RectTransform controlRows = OnlineMenuUiBuilder.CreateScrollArea(controls, scrollOrigin, new Vector2(Width + 70f, ControlsViewHeight),
-                out ScrollRect controlScroll);
+                out ScrollRect controlScroll, -1f, PanelRight);
             controlScroll.name = "ControlScroll";
             controlScroll.gameObject.AddComponent<ScrollToSelection>();
             const float keyX = Left + 330f;
@@ -147,7 +149,7 @@ namespace Airerage.Editor
             // 値の項目と CUSTOM を戻す項目はスクロールの中（ミッションサバイバルの項目で画面に収まらなくなった。CONTROLS と同じ形。docs/23 6.7）。
             var ruleOrigin = new Vector2(Left - 30f, -270f);
             RectTransform ruleList = OnlineMenuUiBuilder.CreateScrollArea(rulesPage, ruleOrigin, new Vector2(Width + 70f, RulesViewHeight),
-                out ScrollRect ruleScroll);
+                out ScrollRect ruleScroll, -1f, PanelRight);
             ruleScroll.name = "RuleScroll";
             ruleScroll.gameObject.AddComponent<ScrollToSelection>();
             int ruleCount = OptionsScreen.RuleLabels.Length;

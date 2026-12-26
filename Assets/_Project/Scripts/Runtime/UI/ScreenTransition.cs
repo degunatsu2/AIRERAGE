@@ -410,7 +410,7 @@ namespace Airerage.Runtime.UI
                             return;
                         }
                         panel.EdgesIn(_screens, out float band, out float edge);
-                        cut.PaintSheet(brush, width, t, ToShape(new Vector2(band, 0f)).x, ToShape(new Vector2(edge, 0f)).x, panel.BandPaper, panel.BandColor);
+                        cut.PaintSheet(brush, width, t, ToShape(new Vector2(band, 0f)).x, ToShape(new Vector2(edge, 0f)).x, panel.BandColor);
                     });
                     _holdAt = DiveCut.Covered - 0.01f;
                     AddCue(DiveCut.Covered, DestroyOutgoing);
@@ -735,6 +735,12 @@ namespace Airerage.Runtime.UI
                 case MainMenuPanel panel:
                     ((MainMenuPanel)copy).CopyState(panel);
                     break;
+                case HeadingSlab slab:
+                    ((HeadingSlab)copy).CopyState(slab);
+                    break;
+                case WireCursor cursor:
+                    ((WireCursor)copy).CopyState(cursor);
+                    break;
                 case ChevronMarks marks:
                     ((ChevronMarks)copy).CopyState(marks);
                     break;
@@ -997,7 +1003,11 @@ namespace Airerage.Runtime.UI
                 // 後から足した部品ほど、先に足した部品に頼っている（RequireComponent）ので、後ろから外す。
                 for (int i = components.Length - 1; i >= 0; i--)
                 {
-                    if (components[i] is MonoBehaviour behaviour && !Keep(behaviour))
+                    if (components[i] is WireCursor cursor)
+                    {
+                        cursor.Detach();
+                    }
+                    else if (components[i] is MonoBehaviour behaviour && !Keep(behaviour))
                     {
                         DestroyImmediate(behaviour);
                     }

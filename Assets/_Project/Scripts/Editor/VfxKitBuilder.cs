@@ -39,6 +39,7 @@ namespace Airerage.Editor
             kit.Glow = Keep(kit, "Glow", "Airerage/ResonanceGlow");
             kit.Behind = Keep(kit, "Behind", "Airerage/ActBehind");
             kit.Smear = Keep(kit, "Smear", "Airerage/AnimeSmear");
+            kit.Hud = Keep(kit, "Hud", "Airerage/HudShape");
 
             kit.Crescent = Keep(kit, Crescent("Crescent", 215f, 0.52f, 0.22f));
             kit.Blade = Keep(kit, Crescent("Blade", 128f, 0.40f, 0.12f));

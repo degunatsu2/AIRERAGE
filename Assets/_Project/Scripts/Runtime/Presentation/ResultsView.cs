@@ -47,22 +47,8 @@ namespace Airerage.Runtime.Presentation
         /// <summary>いちばんよい数字の色（オレンジ）。</summary>
         public static readonly Color BestColor = new Color(1f, 0.6f, 0.14f);
 
-        private static readonly Color Gold = new Color(1f, 0.85f, 0.3f);
-        private static readonly Color Panel = new Color(0.03f, 0.05f, 0.09f);
-
         private readonly Dictionary<int, PlayerStatusPlate> _plates = new Dictionary<int, PlayerStatusPlate>();
-        private readonly Dictionary<long, GUIStyle> _styles = new Dictionary<long, GUIStyle>();
-        private readonly GUIContent _content = new GUIContent();
         private RankedResultPanel _ranked;
-        private Texture2D _heroFill;
-        private Texture2D _heroFrame;
-        private Vector2Int _heroSize;
-        private Texture2D _rays;
-        private Texture2D _glow;
-        private Texture2D _crown;
-        private Texture2D _star;
-        private Texture2D _bank;
-        private Texture2D[] _smallIcons;
         private float _shownAt = -100f;
         private float _pageAt = -100f;
         private int _pageStep = 1;
@@ -76,7 +62,7 @@ namespace Airerage.Runtime.Presentation
         private readonly List<Rect> _teamHeaders = new List<Rect>(4);
         private float _listScale = 1f;
         private Rect _hero;
-        private Color _winner = Gold;
+        private Color _winner = Skin.Gold;
         private string _wall = "WINNER";
         private int _stamps;
 
@@ -134,7 +120,7 @@ namespace Airerage.Runtime.Presentation
             {
                 Time = Age, PageTime = PageAge, Page = Page, PageStep = _pageStep, Color = _winner, Wall = _wall, Hero = _hero, Rows = _rows,
             });
-            _act.PaintHeading(b, width, Age, "RESULT", 110f, 74f, 38f, Gold);
+            _act.PaintHeading(b, width, Age, "RESULT", 110f, 74f, 38f, Skin.Gold);
         }
 
         /// <summary>ページを step だけ進める（端の次は反対の端）。</summary>
@@ -160,7 +146,6 @@ namespace Airerage.Runtime.Presentation
             _u = Mathf.Min(Screen.width / BaseWidth, Screen.height / (ContentHeight + MenuHeight));
             _x = (Screen.width - BaseWidth * _u) * 0.5f;
             _y = Mathf.Max(0f, (Screen.height - (ContentHeight + MenuHeight) * _u) * 0.5f);
-            Prepare();
             Arrange(feed, states, ranking);
             if (!ShadeByMenu)
             {
@@ -191,19 +176,6 @@ namespace Airerage.Runtime.Presentation
                 plate.Dispose();
             }
             _plates.Clear();
-            foreach (Texture2D texture in new[] { _heroFill, _heroFrame, _rays, _glow, _crown, _star, _bank })
-            {
-                Destroy(texture);
-            }
-            if (_smallIcons != null)
-            {
-                foreach (Texture2D texture in _smallIcons)
-                {
-                    Destroy(texture);
-                }
-            }
-            _heroFill = _heroFrame = _rays = _glow = _crown = _star = _bank = null;
-            _smallIcons = null;
         }
 
         // ---------------------------------------------------------------- 見出しとページの札
@@ -212,8 +184,8 @@ namespace Airerage.Runtime.Presentation
         {
             if (!ShadeByMenu)
             {
-                // 後ろの絵（ResultAct.PaintHeading）がない検証用のシーンだけ、字で描く。
-                Label(R(110f, 24f, 600f, 62f), "RESULT", 50, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft, Gold);
+                // 後ろの絵（ResultAct.PaintHeading）がない検証用のシーンだけ、ここで描く。
+                Write("RESULT", 110f, 55f, 36f, 0f, Skin.Gold);
             }
             bool turned = false;
             string[] names = { "RANKING", "STATS" };
@@ -227,32 +199,44 @@ namespace Airerage.Runtime.Presentation
             float at = Mathf.Lerp(PageCount - 1 - Page, Page, slide) * (width + gap);
             for (int i = 0; i < PageCount; i++)
             {
-                float drop = -90f * (1f - UiEase.OutBack(UiEase.Span(Age, ResultAct.Covered + 0.08f + i * 0.045f, 0.24f), 1.3f));
-                Rect rect = R(left + i * (width + gap), 34f + drop, width, height);
-                Slanted(rect, new Color(0.12f, 0.16f, 0.24f, 0.95f));
-                Slanted(new Rect(rect.x, rect.yMax - 3f * _u, rect.width, 3f * _u), new Color(1f, 0.85f, 0.3f, 0.55f));
+                float middle = TabMiddle(i, height);
+                DrawTab(left + i * (width + gap) + width * 0.5f, middle, width, height, false);
                 if (i == PageCount - 1)
                 {
-                    Slanted(R(left + at - stretch * 0.5f, 34f + drop, width + stretch, height), Gold);
+                    DrawTab(left + at + width * 0.5f, middle, width + stretch, height, true);
                 }
             }
             for (int i = 0; i < PageCount; i++)
             {
-                float drop = -90f * (1f - UiEase.OutBack(UiEase.Span(Age, ResultAct.Covered + 0.08f + i * 0.045f, 0.24f), 1.3f));
-                Rect rect = R(left + i * (width + gap), 34f + drop, width, height);
+                float middle = TabMiddle(i, height);
                 bool active = i == Page;
-                Label(rect, $"{i + 1}  {names[i]}", 22, FontStyle.Bold, TextAnchor.MiddleCenter, active ? new Color(0.07f, 0.07f, 0.12f) : new Color(0.8f, 0.85f, 0.92f),
-                    shadow: !active);
+                Write($"{i + 1}  {names[i]}", left + i * (width + gap) + width * 0.5f, middle, 15.5f, 0.5f, active ? Skin.Ink : new Color(0.8f, 0.85f, 0.92f));
                 // 押されたか（見た目は上の札。透明なボタン）。
-                if (!active && GUI.Button(rect, GUIContent.none, GUIStyle.none))
+                if (!active && GUI.Button(R(left + i * (width + gap), middle - height * 0.5f, width, height), GUIContent.none, GUIStyle.none))
                 {
                     SetPage(i, i - Page);
                     turned = true;
                 }
             }
-            Label(R(left + PageCount * (width + gap) + 10f, 34f, 380f, height), Loc.T("TAB / LB RB: NEXT PAGE", "TAB ／ LB・RB: ページの切り替え"), 17, FontStyle.Bold,
-                TextAnchor.MiddleLeft, new Color(0.8f, 0.86f, 0.95f, 0.85f * UiEase.Span(Age, ResultAct.Covered + 0.25f, 0.2f)), Loc.Japanese);
+            HudCanvas.Word(Loc.T("TAB / LB RB: NEXT PAGE", "TAB ／ LB・RB: ページの切り替え"), R(left + PageCount * (width + gap) + 16f, 34f + height * 0.5f, 0f, 0f).position, 12f * _u,
+                new Color(1f, 1f, 1f, UiEase.Span(Age, ResultAct.Covered + 0.25f, 0.2f)), 0f);
             return turned;
+        }
+
+        // 見出しの札の真ん中の高さ（上から落ちてきて、少し弾む）。
+        private float TabMiddle(int i, float height)
+        {
+            return 34f + height * 0.5f - 90f * (1f - UiEase.OutBack(UiEase.Span(Age, ResultAct.Covered + 0.08f + i * 0.045f, 0.24f), 1.3f));
+        }
+
+        private void DrawTab(float x, float y, float width, float height, bool on)
+        {
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
+            ResultBlade.Tab(Open(x, y), width, height, on);
+            HudCanvas.End();
         }
 
         // ---------------------------------------------------------------- 1 ページ目: 順位
@@ -373,15 +357,12 @@ namespace Airerage.Runtime.Presentation
             Color color = feed.ColorOf(index);
             // 高さが足りないとき（ランク戦の帯があるとき）は、中身を詰める。
             float k = area.height / (Bottom - Top);
-            DrawHeroPlate(area, color, PlayerCards.PatternOf(feed, index));
             float cx = area.center.x;
-            float logoY = area.y + 252f * k;
+            float logoY = area.y + 246f * k;
             float logoSize = 330f * k;
             // 中身は、札がぶつかった後に、数コマずつずらして現れる（ぶつかる瞬間は、札とロゴだけ）。
             float s = Clock - ResultAct.Impact;
-            float spin = Time.unscaledTime * 7f - 210f * (1f - UiEase.Expo(UiEase.Span(s, 0f, 1f)));
-            DrawSpinning(R(cx - 248f * k, logoY - 248f * k, 496f * k, 496f * k), _rays, new Color(1f, 0.92f, 0.7f, 0.16f + 0.3f * (1f - UiEase.Span(s, 0f, 0.5f))), spin);
-            DrawTexture(R(cx - 245f * k, logoY - 245f * k, 490f * k, 490f * k), _glow, new Color(color.r, color.g, color.b, 0.5f));
+            DrawHeroPlate(area, color, new Vector2(cx, logoY), area.y + 440f * k, s, "BANK", PlayerCards.PatternOf(feed, index));
             float pop = s > 0f ? 1f + 0.2f * Mathf.Exp(-s * 8f) * Mathf.Cos(s * 25f) : 1.2f;
             Texture2D logo = ScoreboardHud.LogoOf(feed, index);
             if (logo != null)
@@ -389,47 +370,49 @@ namespace Airerage.Runtime.Presentation
                 float breathe = 5f * Mathf.Sin(Time.unscaledTime * 1.7f) * UiEase.Span(s, 0.5f, 0.6f);
                 DrawTexture(R(cx - logoSize * 0.5f * pop, logoY - logoSize * 0.5f * pop + breathe, logoSize * pop, logoSize * pop), logo, Color.white);
             }
-            DrawCrown(new Rect(cx - 52f * k, logoY - logoSize * 0.5f - 104f * k * 0.72f, 104f * k, 104f * k), s);
-            DrawStampedPlace(new Rect(area.x + 118f, area.y + 26f, 92f, 92f), 1, UiEase.Span(s, 0.03f, 0.1f));
+            DrawCrown(cx, logoY - logoSize * 0.5f - 24f * k, 112f * k, s);
+            DrawStampedPlace(area.x + 164f, area.y + 74f, 96f, 1, UiEase.Span(s, 0.03f, 0.1f));
             DrawSocialMarks(feed, index, area.x + 60f, area.y + 6f, 92f);
 
-            float nameY = area.y + 452f * k;
-            Rising(R(area.x + 90f, nameY, area.width - 170f, 66f), UiEase.Span(s, 0.08f, 0.3f),
-                rect => Fitted(rect, feed.LabelOf(index), 52, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white));
+            // 名前は、墨の面のすぐ上の段。
+            float nameY = area.y + 516f * k;
+            Write(feed.LabelOf(index), cx - 18f, nameY, 42f * k, 0.5f, Color.white, area.width - 190f, UiEase.Span(s, 0.08f, 0.3f));
             TitleDef title = PlayerCards.TitleOf(feed, index);
             if (title != null)
             {
-                Rising(R(area.x + 90f, nameY + 62f, area.width - 170f, 28f), UiEase.Span(s, 0.14f, 0.3f),
-                    rect => Label(rect, CardCatalog.TitleText(title, Loc.Japanese), 20, FontStyle.Bold, TextAnchor.MiddleCenter, Color.Lerp(color, Color.white, 0.45f), Loc.Japanese));
+                Write(CardCatalog.TitleText(title, Loc.Japanese), cx - 21f, nameY + 45f * k, 15f, 0.5f, Color.Lerp(color, Color.white, 0.55f), area.width - 200f, UiEase.Span(s, 0.14f, 0.3f));
             }
             bool missions = rules != null && rules.IsMissions;
             long score = ResultsTable.ValueOf(ResultRow.Score, default, states[index], missions);
-            DrawScore(new Rect(area.x + 60f, area.y + 548f * k, area.width - 150f, 92f), missions ? _star : _bank, score, missions, 78, s - 0.13f);
+            DrawScore(cx - 26f, area.y + 612f * k, score, missions, 62f * k, s - 0.13f);
             // 小さな数（右の札と同じ 3 つ）: 持っていたコイン・撃破・撃破された。
-            float cellY = area.y + 662f * k;
-            string[] values = { PlayerStatusPlate.FormatCount(states[index].Coins.Held, false), states[index].Combat.Knockouts.ToString(), states[index].Combat.Falls.ToString() };
-            const float cell = 170f;
+            float cellY = area.y + 698f * k;
+            string[] values = { PlayerStatusPlate.FormatCount(states[index].Coins.Held, false), HudCanvas.Number(states[index].Combat.Knockouts), HudCanvas.Number(states[index].Combat.Falls) };
+            const float cell = 178f;
             for (int i = 0; i < values.Length; i++)
             {
                 // 印と数をまとめて、欄の真ん中に寄せる。
-                GUIStyle style = StyleOf(30, FontStyle.Bold, TextAnchor.MiddleLeft, false);
-                _content.text = values[i];
-                float textWidth = GameFonts.CalcSize(style, _content).x / _u;
-                float x = cx - 14f + (i - 1) * cell - (44f + textWidth) * 0.5f;
-                int column = i;
-                Rising(R(x - 4f, cellY, textWidth + 56f, 44f), UiEase.Span(s, 0.24f + i * 0.05f, 0.28f), rect =>
+                const float size = 23f;
+                float textWidth = HudCanvas.Width(values[i], size);
+                float x = cx - 34f + (i - 1) * cell - (46f + textWidth) * 0.5f;
+                float rise = UiEase.Span(s, 0.24f + i * 0.05f, 0.28f);
+                if (rise > 0f && HudCanvas.Painting)
                 {
-                    DrawTexture(new Rect(rect.x + 4f * _u, rect.y + 5f * _u, 34f * _u, 34f * _u), _smallIcons[column], Color.white);
-                    Shadowed(new Rect(rect.x + 48f * _u, rect.y, rect.width, rect.height), values[column], style, Color.white, true);
-                });
-                if (i > 0)
+                    ShapeBrush b = Open(x + 17f, cellY);
+                    b.Scale(UiEase.OutBack(rise, 2f));
+                    Small(b, i, 36f);
+                    HudCanvas.End();
+                    Write(values[i], x + 46f, cellY, size, 0f, Color.white, 0f, rise);
+                }
+                if (i > 0 && HudCanvas.Painting)
                 {
                     float line = UiEase.Expo(UiEase.Span(s, 0.22f + i * 0.05f, 0.24f));
-                    Slanted(R(cx - 14f + (i - 1.5f) * cell - 2f, cellY + 6f + 16f * (1f - line), 3f, 32f * line), new Color(0.62f, 0.65f, 0.7f, 0.6f));
+                    Open(cx - 34f + (i - 1.5f) * cell, cellY).Slant(0f, 0f, 5f, 34f * line, Skin.Lean, color);
+                    HudCanvas.End();
                 }
             }
             // 長い名前（COMBO ARTIST など）が、斜めの右の縁に触れないだけ内へ。
-            DrawAwards(awards, area.xMax - 92f, area.y + 66f, 92f, true);
+            DrawAwards(awards, area.xMax - 96f, area.y + 66f, 96f, true);
         }
 
         // 勝ったチームの大きな札: チームの名前と合計、人数が少なければロゴ、全員の札（称号はそれぞれの札の右上）。
@@ -438,19 +421,15 @@ namespace Airerage.Runtime.Presentation
         {
             int team = states[ranking[0]].Combat.Team;
             Color color = TeamColors.Of(team);
-            DrawHeroPlate(area, color, null);
             float s = Clock - ResultAct.Impact;
-            float spin = Time.unscaledTime * 7f - 210f * (1f - UiEase.Expo(UiEase.Span(s, 0f, 1f)));
-            DrawSpinning(R(area.center.x - 270f, area.y + 6f, 540f, 540f), _rays, new Color(1f, 0.92f, 0.7f, 0.12f + 0.3f * (1f - UiEase.Span(s, 0f, 0.5f))), spin);
-            DrawTexture(R(area.center.x - 270f, area.y + 6f, 540f, 540f), _glow, new Color(color.r, color.g, color.b, 0.4f));
-            DrawStampedPlace(new Rect(area.x + 118f, area.y + 26f, 92f, 92f), 1, UiEase.Span(s, 0.03f, 0.1f));
-            DrawCrown(new Rect(area.xMax - 150f, area.y + 22f, 96f, 96f), s);
-            Fitted(R(area.x + 220f, area.y + 20f, area.width - 390f, 64f), TeamColors.NameOf(team), 50, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
-                Color.Lerp(color, Color.white, 0.35f));
+            DrawHeroPlate(area, color, new Vector2(area.center.x, area.y + 200f), area.y + 186f, s, "TEAM", null);
+            DrawStampedPlace(area.x + 164f, area.y + 74f, 96f, 1, UiEase.Span(s, 0.03f, 0.1f));
+            DrawCrown(area.xMax - 104f, area.y + 66f, 104f, s);
+            Write(TeamColors.NameOf(team), area.center.x + 10f, area.y + 52f, 40f, 0.5f, Color.white, area.width - 390f, UiEase.Span(s, 0.05f, 0.26f));
             bool missions = rules != null && rules.IsMissions;
-            DrawScore(new Rect(area.x + 200f, area.y + 88f, area.width - 370f, 76f), missions ? _star : _bank, TeamRules.ScoreOf(states, ranking[0], rules), missions, 62, s - 0.1f);
+            DrawScore(area.center.x + 6f, area.y + 124f, TeamRules.ScoreOf(states, ranking[0], rules), missions, 48f, s - 0.1f);
 
-            float top = area.y + 186f;
+            float top = area.y + 214f;
             float room = area.yMax - 34f - top;
             float logos = count == 1 ? 260f : count == 2 ? 220f : count == 3 ? 160f : 0f;
             if (logos > 0f)
@@ -538,7 +517,7 @@ namespace Airerage.Runtime.Presentation
             }
             bool scored = TeamRules.ScoreOf(states, index, rules) > 0;
             plate.Draw(rect, rank, scored, feed.LabelOf(index), feed.ColorOf(index), states[index], false, look, new Color(1f, 0.85f, 0.2f),
-                ScoreboardHud.LogoOf(feed, index), abbreviate: false, pattern: PlayerCards.PatternOf(feed, index));
+                ScoreboardHud.LogoOf(feed, index), abbreviate: false, pattern: PlayerCards.PatternOf(feed, index), slot: index);
             GUI.color = Color.white;
             float height = PlayerStatusPlate.BaseHeight * scale;
             float icon = Mathf.Clamp(height * 0.6f, 38f, 70f);
@@ -571,16 +550,15 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 float s = size * (age < 0f ? Mathf.Lerp(2.4f, 1f, UiEase.InCubic(k)) : 1f - 0.12f * Mathf.Exp(-age * 16f) * Mathf.Cos(age * 30f));
-                if (age >= 0f && age < 0.3f)
+                if (age >= 0f && age < 0.3f && HudCanvas.Painting)
                 {
-                    float wide = size * (1.5f + 1.2f * UiEase.Expo(age / 0.3f));
-                    DrawTexture(R(x - wide * 0.5f, centerY - wide * 0.5f, wide, wide), _glow, WithAlpha(Color.Lerp(AwardText.ColorOf(awards[i]), Color.white, 0.6f), 1f - age / 0.3f));
+                    ResultBlade.Stamp(Open(x, centerY), size, age, AwardText.ColorOf(awards[i]));
+                    HudCanvas.End();
                 }
                 DrawTexture(R(x - s * 0.5f, centerY - s * 0.5f, s, s), AwardIcons.Texture(awards[i]), new Color(1f, 1f, 1f, k));
                 if (names)
                 {
-                    Label(R(x - step * 0.5f, centerY + size * 0.5f + 2f, step, 24f), AwardText.Title(awards[i]), 14, FontStyle.Bold, TextAnchor.MiddleCenter,
-                        WithAlpha(Color.Lerp(AwardText.ColorOf(awards[i]), Color.white, 0.25f), UiEase.Span(age, 0f, 0.12f)));
+                    HudCanvas.Word(AwardText.Title(awards[i]), R(x, centerY + size * 0.5f + 13f, 0f, 0f).position, 10.5f * _u, WithAlpha(Color.white, UiEase.Span(age, 0f, 0.12f)));
                 }
             }
         }
@@ -608,35 +586,51 @@ namespace Airerage.Runtime.Presentation
             float left = (BaseWidth - width) * 0.5f;
             float y = Top + (teams ? 4f : 14f);
             float height = (teams ? 30f : 0f) + header + ResultsTable.Rows.Count * rowHeight + 4f * groupGap + awardRow;
-            // 上の線が真ん中から伸び、そこから下へ開く（開く所までで切る。中では、場所の原点を切った枠の角に移す）。
-            Rect panel = R(left - 22f, y - 8f, width + 44f, height + 18f);
-            float stretch = panel.width * UiEase.Expo(UiEase.Span(age, 0.02f, 0.24f));
-            Fill(new Rect(panel.center.x - stretch * 0.5f, panel.y, stretch, 3f * _u), new Color(1f, 0.85f, 0.3f, 0.9f));
+            // 上の線が真ん中から伸び、そこから下へ開く（開く所までで切る）。
+            float panelTop = y - 10f;
+            float panelWidth = width + 52f;
+            float panelHeight = height + 24f;
+            float stretch = UiEase.Expo(UiEase.Span(age, 0.02f, 0.24f));
             float open = UiEase.Expo(UiEase.Span(age, 0.1f, 0.34f));
-            if (open <= 0f)
+            if (!HudCanvas.Painting || stretch <= 0f)
             {
                 return;
             }
-            Vector2 origin = new Vector2(_x, _y);
-            GUI.BeginClip(new Rect(panel.x, panel.y + 3f * _u, panel.width, (panel.height - 3f * _u) * open));
-            _x -= panel.x;
-            _y -= panel.y + 3f * _u;
-            Fill(R(left - 22f, y - 8f, width + 44f, height + 18f), new Color(Panel.r, Panel.g, Panel.b, 0.9f));
+            // 図形と文字は 1 つにまとめて描く。原点は表の左上（left, panelTop）。x は表の中の横の位置、Y(…) は基準の高さから。
+            float originX = left;
+            float originY = panelTop;
+            ShapeBrush b = Open(originX, originY);
+            if (open < 1f)
+            {
+                float shownHeight = 6f + (panelHeight + 20f) * open;
+                b.ClipRect(width * 0.5f, 10f - shownHeight * 0.5f, panelWidth * stretch + 40f, shownHeight + 20f);
+                HudCanvas.ClipLabels(new Rect(-60f * _u, 0f, (width + 120f) * _u, shownHeight * _u));
+            }
+            b.Save();
+            b.Move(width * 0.5f, -panelHeight * 0.5f);
+            ResultBlade.Table(b, panelWidth * stretch, panelHeight);
+            b.Restore();
+            if (open <= 0f)
+            {
+                HudCanvas.End();
+                return;
+            }
+            float Y(float at) => originY - at;
 
-            // 自分の列は、自分の色をうすく敷く。
+            // 自分の列は、少し明るい面を敷く。
             for (int c = 0; c < count; c++)
             {
                 if (ranking[c] == feed.LocalCharacter)
                 {
-                    Color own = feed.ColorOf(ranking[c]);
-                    Fill(R(left + label + c * column, y, column, height), new Color(own.r, own.g, own.b, 0.13f));
+                    b.Rect(label + (c + 0.5f) * column, Y(y + height * 0.5f), column, height, Color.Lerp(Skin.Ink, feed.ColorOf(ranking[c]), 0.2f));
                 }
             }
             if (teams)
             {
-                DrawTeamBands(states, ranking, left + label, y, column);
+                DrawTeamBands(b, states, ranking, label, Y(y + 14f), column);
                 y += 30f;
             }
+            float headTop = y;
             int place = 0;
             int last = -1;
             for (int c = 0; c < count; c++)
@@ -645,8 +639,7 @@ namespace Airerage.Runtime.Presentation
                 int team = states[index].Combat.Team;
                 place = !teams || team != last ? place + 1 : place;
                 last = team;
-                float drop = -70f * (1f - UiEase.OutBack(UiEase.Span(age, 0.14f + c * 0.03f, 0.24f), 1.2f));
-                DrawColumnHeader(feed, states[index], index, place, left + label + c * column, y + drop, column, header);
+                DrawColumnHeader(b, feed, states[index], index, place, label + c * column, Y(y + header) + ColumnDrop(c, age), column, header);
             }
             y += header;
 
@@ -659,6 +652,7 @@ namespace Airerage.Runtime.Presentation
             int group = 0;
             int line = 0;
             bool shade = true;
+            var plain = new Color(0.84f, 0.88f, 0.95f);
             foreach (ResultRow row in ResultsTable.Rows)
             {
                 if (ResultsTable.GroupOf(row) != group)
@@ -667,9 +661,10 @@ namespace Airerage.Runtime.Presentation
                     y += groupGap;
                     shade = true;
                 }
+                float middle = Y(y + rowHeight * 0.5f);
                 if (shade)
                 {
-                    Fill(R(left - 8f, y, width + 16f, rowHeight), new Color(1f, 1f, 1f, 0.055f));
+                    b.Rect(width * 0.5f, middle, width + 20f, rowHeight, ActParts.Fade(Skin.InkLift, 0.72f));
                 }
                 shade = !shade;
                 // 行は上から順に、めくった向きから滑り込む。いちばんよい数字の面は、行が止まってから左から伸びる。
@@ -677,10 +672,9 @@ namespace Airerage.Runtime.Presentation
                 float shift = 130f * (1f - shown) * _pageStep;
                 float best01 = UiEase.Expo(UiEase.Span(age, 0.34f + line * 0.022f, 0.24f));
                 line++;
-                Fill(R(left - 8f, y + rowHeight * 0.5f * (1f - shown), 4f, rowHeight * shown), GroupColor(group));
-                Label(R(left + 12f + shift, y, 170f, rowHeight), ResultsTable.NameOf(row, missions), 20, FontStyle.Bold, TextAnchor.MiddleLeft, WithAlpha(Color.white, shown));
-                Label(R(left + 184f + shift, y, label - 184f, rowHeight), ResultsTable.NoteOf(row, missions), 15, FontStyle.Normal, TextAnchor.MiddleLeft,
-                    new Color(0.7f, 0.76f, 0.86f, shown), Loc.Japanese);
+                b.Slant(0f, middle, 7f, (rowHeight - 6f) * shown, Skin.Lean, GroupColor(group));
+                HudCanvas.Text(ResultsTable.NameOf(row, missions), 20f + shift, middle - 7f, 14f, 0f, WithAlpha(Color.white, shown), 164f, 0.03f);
+                HudCanvas.Text(ResultsTable.NoteOf(row, missions), 192f + shift, middle - 5.5f, 11f, 0f, new Color(0.66f, 0.73f, 0.86f, shown), label - 200f);
                 for (int c = 0; c < count; c++)
                 {
                     values[c] = ResultsTable.ValueOf(row, feed.StatsOf(ranking[c]), states[ranking[c]], missions);
@@ -688,38 +682,57 @@ namespace Airerage.Runtime.Presentation
                 bool hasBest = ResultsTable.TryGetBest(row, values, counted, out long best);
                 for (int c = 0; c < count; c++)
                 {
-                    Rect cell = R(left + label + c * column, y, column, rowHeight);
+                    float x = label + (c + 0.5f) * column;
                     bool top = hasBest && counted[c] && values[c] == best;
                     if (top)
                     {
-                        Fill(new Rect(cell.x + 6f * _u, cell.y + 3f * _u, (cell.width - 12f * _u) * best01, cell.height - 6f * _u),
-                            new Color(BestColor.r, BestColor.g, BestColor.b, 0.16f + 0.5f * (1f - best01)));
+                        float full = column - 24f;
+                        b.Slant(x - full * 0.5f * (1f - best01), middle, full * best01, rowHeight - 8f, Skin.Lean, Color.Lerp(Color.Lerp(Skin.Ink, BestColor, 0.3f), Color.white, 0.8f * (1f - best01)));
                     }
-                    cell.x += shift * (1f + c * 0.35f) * _u;
-                    Label(cell, ResultsTable.Format(row, values[c]), top ? 29 : 23, top ? FontStyle.Bold : FontStyle.Normal, TextAnchor.MiddleCenter,
-                        WithAlpha(top ? Color.Lerp(new Color(0.88f, 0.91f, 0.96f), BestColor, best01) : counted[c] ? new Color(0.88f, 0.91f, 0.96f) : new Color(0.5f, 0.52f, 0.57f), shown));
+                    float size = top ? 21f : 16f;
+                    HudCanvas.Text(ResultsTable.Format(row, values[c]), x + shift * (1f + c * 0.35f), middle - size * 0.5f, size, 0.5f,
+                        WithAlpha(top ? Color.Lerp(plain, BestColor, best01) : counted[c] ? plain : new Color(0.5f, 0.52f, 0.57f), shown), column - 30f);
                 }
                 y += rowHeight;
             }
 
             y += groupGap;
-            Fill(R(left - 8f, y, width + 16f, 2f), new Color(1f, 1f, 1f, 0.25f));
-            Label(R(left + 12f, y, 170f, awardRow), "AWARD", 20, FontStyle.Bold, TextAnchor.MiddleLeft, Gold);
-            Label(R(left + 184f, y, label - 184f, awardRow), Loc.T("Earned awards", "獲得した称号"), 15, FontStyle.Normal, TextAnchor.MiddleLeft,
-                new Color(0.7f, 0.76f, 0.86f), Loc.Japanese);
+            float awardMiddle = Y(y + awardRow * 0.5f);
+            b.Rect(width * 0.5f, Y(y), width + 20f, 3f, Skin.Gold);
+            HudCanvas.Text("AWARD", 20f, awardMiddle - 7f, 14f, 0f, Skin.Gold, 164f, 0.03f);
+            HudCanvas.Text(Loc.T("Earned awards", "獲得した称号"), 192f, awardMiddle - 5.5f, 11f, 0f, new Color(0.66f, 0.73f, 0.86f), label - 200f);
             for (int c = 0; c < count; c++)
             {
                 MatchAward[] own = AwardsOf(awards, ranking[c]);
                 int shown = own != null ? Mathf.Min(own.Length, MatchAwards.MaxPerPlayer) : 0;
-                const float awardLine = 38f;
-                float lineY = y + (awardRow - shown * awardLine) * 0.5f + 2f;
                 for (int i = 0; i < shown; i++)
                 {
-                    float x = left + label + c * column + Mathf.Max(6f, (column - 190f) * 0.5f);
-                    DrawTexture(R(x, lineY + 3f, 32f, 32f), AwardIcons.Texture(own[i]), Color.white);
-                    Fitted(R(x + 38f, lineY, left + label + (c + 1) * column - x - 42f, awardLine), AwardText.Title(own[i]), 15, FontStyle.Bold, TextAnchor.MiddleLeft,
-                        Color.Lerp(AwardText.ColorOf(own[i]), Color.white, 0.2f));
-                    lineY += awardLine;
+                    float x = label + c * column + Mathf.Max(8f, (column - 190f) * 0.5f);
+                    HudCanvas.Text(AwardText.Title(own[i]), x + 42f, awardMiddle + AwardLine * ((shown - 1) * 0.5f - i) - 5.5f, 11f, 0f, Color.Lerp(AwardText.ColorOf(own[i]), Color.white, 0.2f),
+                        label + (c + 1) * column - x - 50f);
+                }
+            }
+            HudCanvas.End();
+
+            // 絵（ロゴと称号の印）は、図形の上に重ねる。開く所までで切る。
+            GUI.BeginClip(new Rect(_x + (left - 40f) * _u, _y + panelTop * _u, (width + 80f) * _u, panelHeight * open * _u));
+            Vector2 origin = new Vector2(_x, _y);
+            _x -= _x + (left - 40f) * _u;
+            _y -= _y + panelTop * _u;
+            for (int c = 0; c < count; c++)
+            {
+                Texture2D logo = ScoreboardHud.LogoOf(feed, ranking[c]);
+                if (logo != null)
+                {
+                    const float icon = 46f;
+                    DrawTexture(R(left + label + (c + 0.5f) * column - icon * 0.5f + 27f, headTop + 7f - ColumnDrop(c, age), icon, icon), logo, Color.white);
+                }
+                MatchAward[] own = AwardsOf(awards, ranking[c]);
+                int shown = own != null ? Mathf.Min(own.Length, MatchAwards.MaxPerPlayer) : 0;
+                for (int i = 0; i < shown; i++)
+                {
+                    float x = left + label + c * column + Mathf.Max(8f, (column - 190f) * 0.5f);
+                    DrawTexture(R(x, y + awardRow * 0.5f - AwardLine * ((shown - 1) * 0.5f - i) - 17f, 34f, 34f), AwardIcons.Texture(own[i]), Color.white);
                 }
             }
             _x = origin.x;
@@ -727,26 +740,27 @@ namespace Airerage.Runtime.Presentation
             GUI.EndClip();
         }
 
-        // 列の見出し: 順位の四角・ロゴ・名前。上の線がその人の色。
-        private void DrawColumnHeader(ISimulationFeed feed, in CharacterState state, int index, int place, float x, float y, float column, float height)
+        private const float AwardLine = 38f;
+
+        // 列の見出しの、落ちてくる途中の高さ（上が正）。
+        private static float ColumnDrop(int column, float age) => 70f * (1f - UiEase.OutBack(UiEase.Span(age, 0.14f + column * 0.03f, 0.24f), 1.2f));
+
+        // 列の見出し: その人の色の面に、順位・ロゴ（呼ぶ側が重ねる）・名前。left は列の左の端、bottom は下の辺。
+        private static void DrawColumnHeader(ShapeBrush b, ISimulationFeed feed, in CharacterState state, int index, int place, float left, float bottom, float column, float height)
         {
-            Color color = feed.ColorOf(index);
-            Fill(R(x + 6f, y, column - 12f, 5f), color);
-            const float icon = 42f;
-            float group = 32f + 8f + icon;
-            float start = x + (column - group) * 0.5f;
-            DrawPlace(new Rect(start, y + 15f, 32f, 32f), place);
-            Texture2D logo = ScoreboardHud.LogoOf(feed, index);
-            if (logo != null)
-            {
-                DrawTexture(R(start + 40f, y + 10f, icon, icon), logo, Color.white);
-            }
-            Fitted(R(x + 8f, y + 56f, column - 16f, 30f), state.Combat.HasLeft ? feed.LabelOf(index) + " (LEFT)" : feed.LabelOf(index), 19, FontStyle.Bold,
-                TextAnchor.MiddleCenter, state.Combat.HasLeft ? new Color(0.6f, 0.62f, 0.67f) : Color.Lerp(color, Color.white, 0.55f));
+            bool gone = state.Combat.HasLeft;
+            Color color = gone ? new Color(0.42f, 0.45f, 0.52f) : feed.ColorOf(index);
+            ResultBlade.Column(b, left + 5f, bottom + 6f, column - 10f, height - 10f, color, index == feed.LocalCharacter);
+            float middle = left + column * 0.5f;
+            b.Save();
+            b.Move(middle - 28f, bottom + height - 33f);
+            ResultBlade.Place(b, 36f, HudCanvas.Number(place), place);
+            b.Restore();
+            HudCanvas.Text(gone ? feed.LabelOf(index) + " (LEFT)" : feed.LabelOf(index), middle - 3f, bottom + 17f, 14f, 0.5f, Skin.On(color), column - 34f, 0.03f);
         }
 
-        // チーム対戦の、チームの名前の帯（同じチームの列にまたがる）。
-        private void DrawTeamBands(CharacterState[] states, IReadOnlyList<int> ranking, float left, float y, float column)
+        // チーム対戦の、チームの名前の帯（同じチームの列にまたがる）。middle は帯の真ん中の高さ。
+        private static void DrawTeamBands(ShapeBrush b, CharacterState[] states, IReadOnlyList<int> ranking, float left, float middle, float column)
         {
             for (int c = 0; c < ranking.Count;)
             {
@@ -757,9 +771,10 @@ namespace Airerage.Runtime.Presentation
                     end++;
                 }
                 Color color = TeamColors.Of(team);
-                Rect rect = R(left + c * column + 6f, y, (end - c) * column - 12f, 26f);
-                Fill(rect, new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 0.95f));
-                Fitted(rect, TeamColors.NameOf(team), 16, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white, true);
+                float x = left + (c + end) * 0.5f * column;
+                float wide = (end - c) * column - 12f;
+                b.Slant(x, middle, wide, 26f, Skin.Lean, color);
+                HudCanvas.Text(TeamColors.NameOf(team), x, middle - 6f, 12f, 0.5f, Skin.On(color), wide - 24f, 0.06f);
                 c = end;
             }
         }
@@ -777,81 +792,72 @@ namespace Airerage.Runtime.Presentation
 
         // ---------------------------------------------------------------- 部品
 
-        // チーム対戦のチームの見出し: チームの色の帯に、順位・チームの名前・合計。
+        // チーム対戦のチームの見出し: チームの色の刃に、順位・チームの名前・合計。
         private void DrawTeamHeader(Rect area, int rank, int team, int score, MatchRules rules)
         {
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
             Color color = TeamColors.Of(team);
-            Rect rect = R(area.x, area.y, area.width, area.height);
-            Slanted(rect, new Color(color.r * 0.5f, color.g * 0.5f, color.b * 0.5f, 0.95f));
-            Slanted(new Rect(rect.x, rect.y, 9f * _u, rect.height), color);
-            Label(R(area.x + 26f, area.y, area.width, area.height), $"{rank}  {TeamColors.NameOf(team)}", 24, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft, Color.white);
             bool missions = rules != null && rules.IsMissions;
-            Label(R(area.x, area.y, area.width - 22f, area.height), missions ? $"{score} PT" : $"BANK {ResultsTable.Format(ResultRow.Score, score)}", 22, FontStyle.Bold,
-                TextAnchor.MiddleRight, Gold);
+            ShapeBrush b = Open(area.center.x, area.center.y);
+            HudSkin.EdgePlate(b, area.width - area.height * Skin.Lean, area.height, color, Color.white, new Vector2(-4f, -4f), 0.2f);
+            Color ink = Skin.On(color);
+            HudCanvas.Text($"{rank}  {TeamColors.NameOf(team)}", -area.width * 0.5f + 30f, -8.5f, 17f, 0f, ink, area.width * 0.55f, 0.04f);
+            HudCanvas.Text(missions ? $"{score} PT" : $"BANK {ResultsTable.Format(ResultRow.Score, score)}", area.width * 0.5f - 34f, -7.5f, 15f, 1f, ink, area.width * 0.4f, 0.03f);
+            HudCanvas.End();
         }
 
-        // 金庫（ミッションは星）の印と大きな数（真ん中に寄せる）。age は出始めてからの秒: 印が弾んで出て、数は 0 から数え上がる（場所は、最後の数の
-        // 幅で決めておく。数え上げる間に印がずれない）。
-        private void DrawScore(Rect area, Texture2D icon, long score, bool missions, int size, float age)
+        // 小さな数の印（0 コイン・1 撃破・2 撃破された）。
+        private static void Small(ShapeBrush b, int kind, float size)
         {
-            if (age <= 0f)
+            switch (kind)
+            {
+                case 0:
+                    HudGlyphs.Coin(b, 0f, 0f, size);
+                    break;
+                case 1:
+                    HudGlyphs.Burst(b, 0f, 0f, size);
+                    break;
+                default:
+                    HudGlyphs.Fallen(b, 0f, 0f, size, new Color(1f, 0.5f, 0.48f));
+                    break;
+            }
+        }
+
+        // 金庫（ミッションは星）の印と大きな数（x を真ん中に寄せる。y は真ん中の高さ、size は数字の高さ）。age は出始めてからの秒: 印が弾んで出て、
+        // 数は 0 から数え上げる（場所は最後の数の幅で決めておく。数え上げる間に印がずれない）。
+        private void DrawScore(float x, float y, long score, bool missions, float size, float age)
+        {
+            if (age <= 0f || !HudCanvas.Painting)
             {
                 return;
             }
             string suffix = missions ? " PT" : string.Empty;
-            GUIStyle style = StyleOf(size, FontStyle.Bold, TextAnchor.MiddleLeft, false);
-            _content.text = ResultsTable.Format(ResultRow.Score, score) + suffix;
-            float textWidth = GameFonts.CalcSize(style, _content).x;
-            // 数え上げる途中の数は、最後の数より広いことがある（1 と 7 は細い）。せり上がる間に切る枠は、いちばん広い 0 で決める。
-            _content.text = WithZeros(_content.text);
-            float widest = Mathf.Max(textWidth, GameFonts.CalcSize(style, _content).x);
-            float iconSize = size * 0.82f * _u;
-            Rect rect = R(area.x, area.y, area.width, area.height);
-            float gap = 16f * _u;
-            float x = rect.center.x - (iconSize + gap + textWidth) * 0.5f;
-            float pop = iconSize * UiEase.OutBack(UiEase.Clamp01(age / 0.24f), 2.2f);
-            DrawTexture(new Rect(x + (iconSize - pop) * 0.5f, rect.center.y - pop * 0.5f, pop, pop), icon, Color.white);
-            Color color = Color.Lerp(Color.white, new Color(1f, 0.85f, 0.2f), UiEase.Span(age, 0.05f, 0.3f));
-            Rising(new Rect(x + iconSize + gap, rect.y, widest + 12f * _u, rect.height), UiEase.Clamp01(age / 0.26f),
-                at => Shadowed(at, ResultsTable.Format(ResultRow.Score, Counted(score, age)) + suffix, style, color, true));
-        }
-
-        // 数字をすべて 0 に替えた文字（いちばん広いときの幅を測る）。
-        private static string WithZeros(string text)
-        {
-            char[] letters = text.ToCharArray();
-            for (int i = 0; i < letters.Length; i++)
+            float textWidth = HudCanvas.Width(ResultsTable.Format(ResultRow.Score, score) + suffix, size);
+            float icon = size * 1.12f;
+            float gap = size * 0.28f;
+            float left = x - (icon + gap + textWidth) * 0.5f;
+            ShapeBrush b = Open(left + icon * 0.5f, y);
+            b.Scale(Mathf.Max(0.001f, UiEase.OutBack(UiEase.Clamp01(age / 0.24f), 2.2f)));
+            if (missions)
             {
-                if (char.IsDigit(letters[i]))
-                {
-                    letters[i] = '0';
-                }
+                HudGlyphs.Star(b, 0f, 0f, icon, Skin.Gold);
             }
-            return new string(letters);
+            else
+            {
+                HudGlyphs.Bank(b, 0f, 0f, icon, Skin.Gold);
+            }
+            HudCanvas.End();
+            Color color = Color.Lerp(Color.white, Skin.Gold, UiEase.Span(age, 0.05f, 0.3f));
+            Write(ResultsTable.Format(ResultRow.Score, Counted(score, age)) + suffix, left + icon + gap, y, size, 0f, color, 0f, UiEase.Clamp01(age / 0.26f));
         }
 
         // 確定コインを 0 から数え上げる時間（秒）と、age 秒の数。
         private const float CountSeconds = 0.75f;
 
         private static long Counted(long value, float age) => (long)Mathf.Round(value * UiEase.Glide(UiEase.Clamp01(age / CountSeconds)));
-
-        // rect（画面の点）の中へ、下からせり上がる（rect の外は切る。p は 0〜1）。draw には、切った枠の中での場所を渡す。
-        private static void Rising(Rect rect, float p, Action<Rect> draw)
-        {
-            if (p <= 0f)
-            {
-                return;
-            }
-            if (p >= 1f)
-            {
-                draw(rect);
-                return;
-            }
-            float below = rect.height * 0.12f;
-            GUI.BeginClip(new Rect(rect.x, rect.y, rect.width, rect.height + below));
-            draw(new Rect(0f, (rect.height + below) * (1f - UiEase.Expo(p)), rect.width, rect.height));
-            GUI.EndClip();
-        }
 
         // 基準の大きさの点 center を中心に scale 倍し、横に dx ずらす。戻り値は前の行列。
         private Matrix4x4 Transformed(Vector2 center, float scale, float dx)
@@ -863,41 +869,34 @@ namespace Airerage.Runtime.Presentation
         }
 
         // 王冠: 上から落ちてきて、1 回弾む（少し傾いて落ちて、まっすぐに止まる）。age は札がぶつかってからの秒。
-        private void DrawCrown(Rect area, float age)
+        private void DrawCrown(float x, float y, float size, float age)
         {
             float fall = UiEase.Span(age, 0.12f, 0.16f);
-            if (fall <= 0f)
+            if (fall <= 0f || !HudCanvas.Painting)
             {
                 return;
             }
             float bounce = UiEase.Span(age, 0.28f, 0.17f);
-            float y = area.y - 230f * (1f - UiEase.InCubic(fall)) - 24f * Mathf.Sin(Mathf.PI * bounce);
-            float turn = -26f * (1f - fall) + 7f * Mathf.Sin(Mathf.PI * bounce) * (1f - bounce);
-            DrawSpinning(R(area.x, y, area.width, area.height), _crown, new Color(1f, 1f, 1f, UiEase.Clamp01(fall * 4f)), turn);
+            float lift = 230f * (1f - UiEase.InCubic(fall)) + 24f * Mathf.Sin(Mathf.PI * bounce);
+            ShapeBrush b = Open(x, y - lift);
+            b.Rotate(26f * (1f - fall) - 7f * Mathf.Sin(Mathf.PI * bounce) * (1f - bounce));
+            b.Alpha *= UiEase.Clamp01(fall * 4f);
+            HudGlyphs.Crown(b, size * 0.05f, -size * 0.06f, size, Skin.Ink);
+            HudGlyphs.Crown(b, 0f, 0f, size, Skin.Gold);
+            HudCanvas.End();
         }
 
-        // 順位の四角を、判を押すように出す（p は 0〜1）。
-        private void DrawStampedPlace(Rect area, int place, float p)
+        // 順位の札を、判を押すように出す（p は 0〜1）。
+        private void DrawStampedPlace(float x, float y, float size, int place, float p)
         {
-            if (p <= 0f)
+            if (p <= 0f || !HudCanvas.Painting)
             {
                 return;
             }
-            Matrix4x4 before = Transformed(area.center, Mathf.Lerp(2.3f, 1f, UiEase.InCubic(p)), 0f);
-            DrawPlace(area, place);
-            GUI.matrix = before;
-        }
-
-        // 順位の四角（1 位 金・2 位 銀・3 位 銅・ほか 鉄。右上の札と同じ色）。
-        private void DrawPlace(Rect area, int place)
-        {
-            PlayerStatusPlate.MetalOf(place, out Color fill, out Color edge);
-            Rect rect = R(area.x, area.y, area.width, area.height);
-            float border = Mathf.Max(1f, area.width * 0.055f * _u);
-            Fill(rect, edge);
-            Fill(new Rect(rect.x + border, rect.y + border, rect.width - border * 2f, rect.height - border * 2f), fill);
-            Fill(new Rect(rect.x + border, rect.y + border, rect.width - border * 2f, (rect.height - border * 2f) * 0.42f), new Color(1f, 1f, 1f, 0.28f));
-            Label(rect, place.ToString(), Mathf.RoundToInt(area.width * 0.6f), FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.1f, 0.09f, 0.12f), shadow: false);
+            ShapeBrush b = Open(x, y);
+            b.Scale(Mathf.Lerp(2.3f, 1f, UiEase.InCubic(p)));
+            ResultBlade.Place(b, size, HudCanvas.Number(place), place);
+            HudCanvas.End();
         }
 
         // 再戦に投票した時刻（人の番号ごと。印の出る動きのため）。
@@ -942,115 +941,26 @@ namespace Airerage.Runtime.Presentation
             return matrix;
         }
 
-        private void DrawHeroPlate(Rect area, Color color, PatternDef pattern)
+        // 1 位の札の面。sun は光の筋の元、field は色の面の下の端（どちらも基準の座標）、s は札がぶつかってからの秒。
+        private void DrawHeroPlate(Rect area, Color color, Vector2 sun, float field, float s, string word, PatternDef pattern)
         {
-            Rect rect = R(area.x, area.y, area.width, area.height);
-            var size = new Vector2Int(Mathf.Max(8, Mathf.RoundToInt(rect.width)), Mathf.Max(8, Mathf.RoundToInt(rect.height)));
-            if (_heroFill == null || size != _heroSize)
-            {
-                BakeHero(size);
-            }
-            // 裏の札（人の色。左下へずらす）。
-            DrawTexture(new Rect(rect.x - 14f * _u, rect.y + 12f * _u, rect.width, rect.height), _heroFill, new Color(color.r, color.g, color.b, 1f), true);
-            DrawTexture(rect, _heroFill, Panel);
-            Color tint = Color.Lerp(color, Color.black, 0.35f);
-            DrawTexture(rect, _heroFrame, new Color(tint.r, tint.g, tint.b, 1f));
-            if (pattern != null)
-            {
-                // プレイヤーの札の模様（L-2）は、斜めの辺にかからない下の段に薄く。
-                float inset = HeroSlant * rect.height;
-                CardPatterns.DrawTiled(new Rect(rect.x + inset, rect.yMax - 330f * _u, rect.width - inset * 2f, 320f * _u), pattern, 0.16f, 7f * _u);
-            }
-        }
-
-        // 大きな札の辺の傾き（縦 1 に対する横）。
-        private const float HeroSlant = 0.1f;
-
-        // 大きな札の形: 塗り（白）と、色を付ける重ね（上ほど濃い色・斜めの筋・縁の線・左の太い帯）。
-        private void BakeHero(Vector2Int size)
-        {
-            Destroy(_heroFill);
-            Destroy(_heroFrame);
-            _heroSize = size;
-            var fill = new Color32[size.x * size.y];
-            var frame = new Color32[size.x * size.y];
-            float cos = 1f / Mathf.Sqrt(1f + HeroSlant * HeroSlant);
-            float border = 4f * _u;
-            float band = 16f * _u;
-            for (int j = 0; j < size.y; j++)
-            {
-                float y = size.y - j - 0.5f;
-                float leftEdge = HeroSlant * (size.y - y);
-                float rightEdge = size.x - HeroSlant * y;
-                float vertical = Mathf.Min(y, size.y - y);
-                float height = 1f - y / size.y;
-                for (int i = 0; i < size.x; i++)
-                {
-                    float x = i + 0.5f;
-                    float fromLeft = (x - leftEdge) * cos;
-                    float d = Mathf.Min(vertical, Mathf.Min(fromLeft, (rightEdge - x) * cos));
-                    float inside = Mathf.Clamp01(d + 0.5f);
-                    fill[j * size.x + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(inside * 255f));
-                    float edge = inside - Mathf.Clamp01(d - border + 0.5f);
-                    float left = Mathf.Clamp01(band - fromLeft + 0.5f) * inside;
-                    float stripe = Mathf.Repeat((x + y) / (30f * _u), 1f) < 0.5f ? 0.05f : 0f;
-                    float wash = 0.06f + 0.42f * height * height + stripe;
-                    float alpha = Mathf.Max(Mathf.Max(edge, left), wash * inside);
-                    frame[j * size.x + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
-                }
-            }
-            _heroFill = Create("ResultHeroFill", size.x, size.y, fill);
-            _heroFrame = Create("ResultHeroFrame", size.x, size.y, frame);
-        }
-
-        private void Prepare()
-        {
-            if (_crown != null)
+            if (!HudCanvas.Painting)
             {
                 return;
             }
-            _crown = GuideIcons.Crown(160);
-            _star = GuideIcons.Star(160, new Color(1f, 0.85f, 0.2f));
-            _bank = GuideIcons.Bank(160, new Color(1f, 0.85f, 0.2f));
-            _smallIcons = new[] { GuideIcons.Coin(80), GuideIcons.Burst(80), GuideIcons.Fallen(80, new Color(1f, 0.5f, 0.48f)) };
-            const int size = 256;
-            var rays = new Color32[size * size];
-            var glow = new Color32[size * size];
-            for (int j = 0; j < size; j++)
+            Vector2 center = area.center;
+            float turn = -Time.unscaledTime * 5f + 160f * (1f - UiEase.Expo(UiEase.Span(s, 0f, 1f)));
+            float flash = 1f - UiEase.Span(s, 0f, 0.5f);
+            ShapeBrush b = Open(center.x, center.y);
+            ResultBlade.Hero(b, area.width, area.height, color, new Vector2(sun.x - center.x, center.y - sun.y), center.y - field, turn, flash * AccessibilitySettings.Current.Flash01, word);
+            HudCanvas.End();
+            if (pattern != null)
             {
-                for (int i = 0; i < size; i++)
-                {
-                    float x = (i + 0.5f) / size * 2f - 1f;
-                    float y = (j + 0.5f) / size * 2f - 1f;
-                    float r = Mathf.Sqrt(x * x + y * y);
-                    float fade = Mathf.Clamp01(1f - r);
-                    // 12 本の光の筋（縁は角度の差でなめらかに）。外へ行くほど薄い。
-                    float ray = Mathf.Repeat(Mathf.Atan2(y, x) / (Mathf.PI * 2f) * 12f, 1f);
-                    float beam = Mathf.Clamp01((0.25f - Mathf.Abs(ray - 0.5f)) * r * size / 12f + 0.5f);
-                    rays[j * size + i] = new Color32(255, 255, 255, (byte)(255f * beam * Mathf.Clamp01(fade * 1.6f)));
-                    glow[j * size + i] = new Color32(255, 255, 255, (byte)(255f * fade * fade * (3f - 2f * fade)));
-                }
-            }
-            _rays = Create("ResultRays", size, size, rays);
-            _glow = Create("ResultGlow", size, size, glow);
-        }
-
-        private static Texture2D Create(string name, int width, int height, Color32[] pixels)
-        {
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
-            {
-                name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
-            };
-            texture.SetPixels32(pixels);
-            texture.Apply();
-            return texture;
-        }
-
-        private static void Destroy(Texture2D texture)
-        {
-            if (texture != null)
-            {
-                UnityEngine.Object.Destroy(texture);
+                // プレイヤーの札の模様（L-2）は、斜めの辺にかからない下の段に薄く。
+                float inset = ResultBlade.Lean * area.height * _u;
+                Rect rect = R(area.x, area.y, area.width, area.height);
+                float top = R(0f, field + 70f, 0f, 0f).y;
+                CardPatterns.DrawTiled(new Rect(rect.x + inset, top, rect.width - inset * 2f, rect.yMax - 12f * _u - top), pattern, 0.16f, 7f * _u);
             }
         }
 
@@ -1096,7 +1006,7 @@ namespace Airerage.Runtime.Presentation
             GUI.color = Color.white;
         }
 
-        private static void DrawTexture(Rect rect, Texture2D texture, Color color, bool dim = false)
+        private static void DrawTexture(Rect rect, Texture2D texture, Color color)
         {
             if (texture == null)
             {
@@ -1107,73 +1017,32 @@ namespace Airerage.Runtime.Presentation
             GUI.color = Color.white;
         }
 
-        private static void DrawSpinning(Rect rect, Texture2D texture, Color color, float degrees)
+        // 基準の大きさの点 (x, y) を原点にして描き始める（1 が基準の 1 点。上が正）。描いたら HudCanvas.End を呼ぶ。
+        private ShapeBrush Open(float x, float y)
         {
-            Matrix4x4 matrix = GUI.matrix;
-            var pivot = new Vector3(rect.center.x, rect.center.y, 0f);
-            GUI.matrix = matrix * Matrix4x4.Translate(pivot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, degrees)) * Matrix4x4.Translate(-pivot);
-            DrawTexture(rect, texture, color);
-            GUI.matrix = matrix;
+            ShapeBrush b = HudCanvas.Begin(R(x, y, 0f, 0f).position);
+            b.Scale(_u);
+            return b;
         }
 
-        // 右上の札と同じ傾き（PlayerStatusPlate.Slant）の平行四辺形を塗る（上の辺ほど右へずれる）。
-        private static void Slanted(Rect rect, Color color)
+        // 文字 1 つ。x・y は基準の座標（y は文字の真ん中の高さ）、size は英大文字の高さ。rise（0〜1）が 1 より小さい間は、下からせり上がる途中。
+        private void Write(string text, float x, float y, float size, float anchor, Color color, float maxWidth = 0f, float rise = 1f)
         {
-            Matrix4x4 previous = GUI.matrix;
-            var pivot = new Vector3(rect.center.x, rect.center.y, 0f);
-            Matrix4x4 shear = Matrix4x4.identity;
-            shear.m01 = -PlayerStatusPlate.Slant;
-            GUI.matrix = previous * Matrix4x4.Translate(pivot) * shear * Matrix4x4.Translate(-pivot);
-            Fill(rect, color);
-            GUI.matrix = previous;
-        }
-
-        private GUIStyle StyleOf(int size, FontStyle font, TextAnchor anchor, bool japanese)
-        {
-            int pixels = Mathf.Max(6, Mathf.RoundToInt(size * _u));
-            long key = pixels * 1000L + (int)font * 100 + (int)anchor * 2 + (japanese ? 1 : 0);
-            if (!_styles.TryGetValue(key, out GUIStyle style))
+            if (rise <= 0f || string.IsNullOrEmpty(text) || !HudCanvas.Painting)
             {
-                style = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = pixels, fontStyle = font, alignment = anchor }, japanese);
-                style.normal.textColor = Color.white;
-                style.hover.textColor = Color.white;
-                style.wordWrap = false;
-                style.clipping = TextClipping.Overflow;
-                style.padding = new RectOffset(0, 0, 0, 0);
-                _styles[key] = style;
+                return;
             }
-            return style;
-        }
-
-        private void Label(Rect rect, string text, int size, FontStyle font, TextAnchor anchor, Color color, bool japanese = false, bool shadow = true)
-        {
-            Shadowed(rect, text, StyleOf(size, font, anchor, japanese), color, shadow);
-        }
-
-        // 幅に収まらなければ字を小さくする（長い名前）。
-        private void Fitted(Rect rect, string text, int size, FontStyle font, TextAnchor anchor, Color color, bool shadow = true)
-        {
-            GUIStyle style = StyleOf(size, font, anchor, false);
-            _content.text = text;
-            float width = GameFonts.CalcSize(style, _content).x;
-            if (width > rect.width && width > 0f)
+            ShapeBrush b = Open(x, y);
+            float down = 0f;
+            if (rise < 1f)
             {
-                style = StyleOf(Mathf.Max(9, Mathf.FloorToInt(size * rect.width / width)), font, anchor, false);
+                float half = size * 0.9f;
+                b.ClipRect(0f, 0f, 4000f, half * 2f);
+                HudCanvas.ClipLabels(new Rect(-2000f * _u, -half * _u, 4000f * _u, half * 2f * _u));
+                down = half * 2f * (1f - UiEase.Expo(rise));
             }
-            Shadowed(rect, text, style, color, shadow);
-        }
-
-        private void Shadowed(Rect rect, string text, GUIStyle style, Color color, bool shadow)
-        {
-            if (shadow)
-            {
-                float offset = Mathf.Max(1f, style.fontSize * 0.06f);
-                GUI.color = new Color(0f, 0f, 0f, 0.75f * color.a);
-                GameFonts.Label(new Rect(rect.x + offset, rect.y + offset, rect.width, rect.height), text, style);
-            }
-            GUI.color = color;
-            GameFonts.Label(rect, text, style);
-            GUI.color = Color.white;
+            HudCanvas.Text(text, 0f, -size * 0.5f - down, size, anchor, color, maxWidth, 0.03f);
+            HudCanvas.End();
         }
     }
 }

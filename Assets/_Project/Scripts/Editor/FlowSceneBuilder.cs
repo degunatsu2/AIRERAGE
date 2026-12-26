@@ -10,6 +10,7 @@ using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.Tutorial;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -658,7 +659,7 @@ namespace Airerage.Editor
             // メインメニュー: 左に縦に並んだ斜めの札。
             RectTransform main = MenuUiBuilder.CreateFull(canvas.transform, "Main");
             // 左の背景は、白地に選んでいる項目の色の斜めの帯（D-91 の M2 を白地に。2026-11-08）。
-            MainMenuPanel panel = MenuUiBuilder.CreateWhitePanel(main, "Side", Vector2.zero, new Vector2(0.42f, 1f), 0.5f, 0.43f, MenuAccents.Single);
+            MainMenuPanel panel = MenuUiBuilder.CreateWhitePanel(main, "Side", Vector2.zero, new Vector2(0.42f, 1f), "SINGLE", MenuAccents.Single);
             // 見出しは「MAIN MENU」（ゲームの名前から変えた。ほかの画面の見出しと同じ字。2026-11-12 のユーザーの要望）。白に項目の色の縁取りと
             // 前の菱形（D-92 の T2・T7。縁の色は選んだ項目の色に移る）。
             UnityEngine.UI.Text logo = MenuUiBuilder.CreateText(main, "Logo", "MAIN MENU", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
@@ -689,8 +690,8 @@ namespace Airerage.Editor
                 items[i].SetAccent(accents[i], true);
                 MenuUiBuilder.AddTextMotion(items[i], true, subsEnglish[i], subsJapanese[i]);
             }
-            CreateMainBackdrop(main, items, panel, logo.GetComponent<TitleStroke>());
             MenuUiBuilder.CreateHint(main, "↑↓: select     Enter / A: OK     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
+            CreateMainBackdrop(main, items, panel, MenuUiBuilder.SlabOf(logo));
             main.gameObject.SetActive(false);
 
             // 技の説明（F1）の技の見本（docs/23 T10-13）: 画面の外の部屋で、試合と同じ表示を絵に写す。的は STANDARD。
@@ -842,7 +843,7 @@ namespace Airerage.Editor
         private static SubMenuScreen CreateSubMenu(Transform canvas, string name, string title, Color accent, SubMenuEntry[] entries)
         {
             RectTransform page = MenuUiBuilder.CreateFull(canvas, name);
-            MainMenuPanel panel = MenuUiBuilder.CreateWhitePanel(page, "Side", Vector2.zero, new Vector2(0.42f, 1f), 0.5f, 0.43f, accent);
+            MainMenuPanel panel = MenuUiBuilder.CreateWhitePanel(page, "Side", Vector2.zero, new Vector2(0.42f, 1f), title, accent);
             UnityEngine.UI.Text heading = MenuUiBuilder.CreateText(page, "Title", title, 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(700f, 90f), MenuUiBuilder.Ink, false);
             MenuUiBuilder.StyleTitle(heading, accent);
@@ -858,9 +859,9 @@ namespace Airerage.Editor
                 options[i].SetAccent(accent, true);
                 MenuUiBuilder.AddTextMotion(options[i], true, entries[i].SubEnglish, entries[i].SubJapanese);
             }
-            CreateMenuBackdrop(page, options, panel, heading.GetComponent<TitleStroke>(), Array.ConvertAll(entries, e => e.English),
-                Array.ConvertAll(entries, e => e.Japanese));
             MenuUiBuilder.CreateHint(page, "↑↓: select     Enter / A: OK     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
+            CreateMenuBackdrop(page, options, panel, MenuUiBuilder.SlabOf(heading), Array.ConvertAll(entries, e => e.English),
+                Array.ConvertAll(entries, e => e.Japanese));
             var screen = page.gameObject.AddComponent<SubMenuScreen>();
             screen.Configure(keys, options);
             page.gameObject.SetActive(false);
@@ -869,7 +870,7 @@ namespace Airerage.Editor
 
         // メインメニューの背景の連動（D-88 の B7。ユーザーの選択、2026-11-07）: 右側に、選んでいる項目の名前の見出しの札（白地に黒の
         // 文字、縁と裏の札は項目の色。2026-11-08）と説明。左の暗い面の後ろ（ロゴと項目より奥）に置く。
-        private static void CreateMainBackdrop(RectTransform main, MenuOption[] items, MainMenuPanel panel, TitleStroke logo)
+        private static void CreateMainBackdrop(RectTransform main, MenuOption[] items, MainMenuPanel panel, HeadingSlab logo)
         {
             string[] english =
             {
@@ -893,18 +894,17 @@ namespace Airerage.Editor
         }
 
         // メインメニューと下のページの右側（選んでいる項目の名前の見出しの札と説明の札。MainMenuBackdrop）。
-        private static void CreateMenuBackdrop(RectTransform page, MenuOption[] items, MainMenuPanel panel, TitleStroke logo, string[] english,
+        private static void CreateMenuBackdrop(RectTransform page, MenuOption[] items, MainMenuPanel panel, HeadingSlab logo, string[] english,
             string[] japanese)
         {
             RectTransform root = MenuUiBuilder.CreateFull(page, "Backdrop");
             root.SetSiblingIndex(1);
-            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(root, "Heading", new Vector2(1f, 0.66f), new Vector2(1f, 0.5f),
-                new Vector2(-96f, 0f), 170f, 112, 980f, 60f);
+            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(root, "Heading", 0.66f, 0f, 170f, 112, 1040f, 60f);
             // 説明は見出しの下の説明の札（白地に黒の文字。縁と裏の札は項目の色。ステージ選択と同じ。2026-11-08）。
             DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(root, "DescriptionPlate", new Vector2(1f, 0.5f),
                 new Vector2(-100f, 40f), 900f, 28);
             var backdrop = page.gameObject.AddComponent<MainMenuBackdrop>();
-            backdrop.Configure(items, english, japanese, heading, description, panel, logo);
+            backdrop.Configure(items, english, japanese, heading, description, panel, logo, page.GetComponentInChildren<HintBar>(true));
         }
 
         // シングルモードの CPU の強さ（docs/16 T7-2）: 左に EASY・NORMAL・HARD・HELL の札（CpuLevel の順）、右に説明。
@@ -912,7 +912,7 @@ namespace Airerage.Editor
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "CpuLevel");
             // 左はメインメニューと同じ白い背景（帯は SINGLE の色）、見出しは黒（2026-11-08）。
-            MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.42f, 1f), 0.5f, 0.43f, MenuAccents.Single);
+            MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.42f, 1f), "CPU LEVEL", MenuAccents.Single);
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "CPU LEVEL", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Single);
             string[] labels = System.Array.ConvertAll(System.Enum.GetNames(typeof(Airerage.Core.Ai.CpuLevel)), n => n.ToUpperInvariant());
@@ -923,6 +923,7 @@ namespace Airerage.Editor
                     new Vector2(110f, -230f - i * 88f), new Vector2(560f, 72f));
                 // 選んでいない項目は暗く下げる（D-88 の B13。白い背景の上なので濃いめに）。名前の前の「›››」（W17）。
                 option.SetRecede(true, 0.82f);
+                option.SetAccent(MenuAccents.Single, true);
                 MenuUiBuilder.AddTextMotion(option, true);
                 options[i] = option;
             }
@@ -941,19 +942,21 @@ namespace Airerage.Editor
 
         // ステージ選択（docs/15 T6-4）: 左にステージの札を 2 列に並べ（ステージが増えたので。2026-10-26）、右にカーソルのあるステージの
         // 名前と説明（ステージの色の帯）。札の左端に、RANDOM で選ぶかのチェック（オプションの RANDOM STAGES のときだけ出す）。
+        private const float StagePanel = 0.58f;
+
         private static StageSelectScreen CreateStageSelect(Transform canvas)
         {
             StageCatalog catalog = LoadOrCreateStages();
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "StageSelect");
             // 左はメインメニューと同じ白い背景（帯はカーソルのステージの色）、見出しは黒（2026-11-08）。
-            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.49f, 1f), 0.5f, 0.43f, MenuAccents.Random);
+            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(StagePanel, 1f), "STAGE SELECT", MenuAccents.Random);
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "STAGE SELECT", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Random);
             // 札はスクロールの中身に入れる（並びは実行中に StageSelectScreen.Layout が決める。カーソルの札が見える所まで動く。2026-11-06）。
             // 札の左の縁を見出しの 1 文字目の線にそろえるため、スクロールの左端は 44（チェックの箱が切れないように。2026-11-08）。
-            var scrollPosition = new Vector2(44f, -176f);
-            var scrollSize = new Vector2(900f, 690f);
-            RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, scrollPosition, scrollSize, out UnityEngine.UI.ScrollRect scroll);
+            var scrollPosition = new Vector2(44f, -190f);
+            var scrollSize = new Vector2(920f, 690f);
+            RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, scrollPosition, scrollSize, out UnityEngine.UI.ScrollRect scroll, -1f, StagePanel);
             scroll.name = "StageScroll";
             scroll.gameObject.AddComponent<ScrollToSelection>();
             // 画面の切り替えで、札を 1 枚ずつ動かす（D-87）。
@@ -987,12 +990,11 @@ namespace Airerage.Editor
             // 札の左端（見出しの 1 文字目の線。StageSelectScreen の札の並びと同じ）にそろえる（2026-11-08）。
             ((RectTransform)done.transform).anchoredPosition = new Vector2(scrollPosition.x + StageSelectScreen.PlateLeft, scrollPosition.y - scrollSize.y - 16f);
             // 名前は右の見出しの札（白地に黒の文字、縁と裏の札はステージのイメージカラー。帯はやめた。2026-11-08）。説明は出さない
-            // （2026-11-26 の要望: 右の説明を消してステージの名前だけに）。
-            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", new Vector2(1f, 0.65f), new Vector2(1f, 0.5f),
-                new Vector2(-80f, 0f), 112f, 64, 840f, 44f);
+            // （2026-11-26 の要望: 右の説明を消してステージの名前だけに）。左の面が細くなる、画面の右の下に置く。
+            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", 0f, 176f, 148f, 84, 1020f, 54f);
             // 案内は、見出しとスクロールの上の端の間（アイテムを選ぶ画面と同じ。2026-11-06）。
             UnityEngine.UI.Text note = AccentTint.MarkOnWhite(MenuUiBuilder.CreateText(panel, "Note", string.Empty, 24, FontStyle.BoldAndItalic,
-                TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(110f, -131f), new Vector2(1000f, 38f), MenuUiBuilder.Accent));
+                TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(MenuUiBuilder.TitleLeft, -148f), new Vector2(900f, 38f), MenuUiBuilder.Accent, false));
             note.font = GameFonts.JapaneseBold;
             MenuUiBuilder.CreateHint(panel, "↑↓←→: select     Enter / A: OK     Esc / B: back", "↑↓←→:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
 
@@ -1031,15 +1033,16 @@ namespace Airerage.Editor
             var rect = (RectTransform)box.transform;
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(1f, 0.5f);
-            rect.anchoredPosition = new Vector2(-8f, 0f);
-            rect.sizeDelta = new Vector2(34f, 34f);
-            box.AddComponent<UnityEngine.UI.Image>().color = Color.white;
-            UnityEngine.UI.Image inner = MenuUiBuilder.CreateFill(rect, "Inner", new Color(0.08f, 0.09f, 0.12f, 1f), Vector2.zero, Vector2.one);
-            inner.rectTransform.offsetMin = new Vector2(3f, 3f);
-            inner.rectTransform.offsetMax = new Vector2(-3f, -3f);
-            UnityEngine.UI.Image check = AccentTint.Mark(MenuUiBuilder.CreateFill(rect, "Mark", MenuUiBuilder.Accent, Vector2.zero, Vector2.one));
-            check.rectTransform.offsetMin = new Vector2(8f, 8f);
-            check.rectTransform.offsetMax = new Vector2(-8f, -8f);
+            rect.anchoredPosition = new Vector2(-2f, 0f);
+            rect.sizeDelta = new Vector2(38f, 36f);
+            // 白い札の後ろに墨の縁、付いているときは画面の色の面にチェックの印（docs/15 6.84）。
+            var frame = box.AddComponent<SlantedPlate>();
+            frame.Configure(Skin.Lean, 4f, Color.white, Skin.Ink);
+            RectTransform inner = MenuUiBuilder.CreateFull(rect, "Mark");
+            var check = inner.gameObject.AddComponent<CheckTick>();
+            check.raycastTarget = false;
+            check.color = MenuUiBuilder.Accent;
+            AccentTint.Mark(check);
             mark = check.gameObject;
             box.SetActive(false);
         }
@@ -1069,7 +1072,7 @@ namespace Airerage.Editor
             return curtain;
         }
 
-        // ロード中のヒント（docs/23 T10-20。A-8）: ゲートの札の下の暗い帯に、左の縁の線（ステージの色）・「TIP // 何の話か」・2 行までの文。
+        // ロード中のヒント（docs/23 T10-20。A-8）: ゲートの札の下の墨の札（左と下の縁がステージの色）に、「TIP // 何の話か」と 2 行までの文。
         private static void CreateLoadingTip(RectTransform root, ScreenCurtain curtain, CurtainGraphic bars, GameFlow flow)
         {
             var center = new Vector2(0.5f, 0.5f);
@@ -1080,21 +1083,26 @@ namespace Airerage.Editor
             panel.anchorMin = center;
             panel.anchorMax = center;
             panel.pivot = center;
-            panel.anchoredPosition = new Vector2(0f, -220f);
-            panel.sizeDelta = new Vector2(1080f, 122f);
+            panel.anchoredPosition = new Vector2(0f, -224f);
+            panel.sizeDelta = new Vector2(1180f, 126f);
             var group = panelObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
             group.interactable = false;
             group.blocksRaycasts = false;
-            MenuUiBuilder.CreateFill(panel, "Back", new Color(0.02f, 0.03f, 0.06f, 0.72f), Vector2.zero, Vector2.one);
-            UnityEngine.UI.Image accent = MenuUiBuilder.CreateFill(panel, "Accent", new Color(0.35f, 0.85f, 1f), Vector2.zero, new Vector2(0f, 1f));
-            accent.rectTransform.offsetMin = Vector2.zero;
-            accent.rectTransform.offsetMax = new Vector2(8f, 0f);
+            // 左の端から伸びる墨の札（大きさは panel と同じ。伸ばすので、支点は左の端）。
+            RectTransform plateRect = MenuUiBuilder.CreateFull(panel, "Plate");
+            plateRect.pivot = new Vector2(0f, 0.5f);
+            var plate = plateRect.gameObject.AddComponent<SlantedPlate>();
+            plate.raycastTarget = false;
+            plate.Configure(Skin.Lean, 0f, Skin.Ink, Color.clear);
+            plate.ConfigureBack(0f, new Vector2(-9f, -9f));
+            plate.ConfigureItem(0f, Vector2.zero, "TIP");
+            plate.BackColor = MenuUiBuilder.Accent;
             UnityEngine.UI.Text tag = MenuUiBuilder.CreateText(panel, "Tag", "TIP", 22, FontStyle.Bold, TextAnchor.MiddleLeft, topLeft,
-                new Vector2(30f, -10f), new Vector2(1020f, 30f), new Color(0.35f, 0.85f, 1f), false);
+                new Vector2(74f, -12f), new Vector2(1000f, 30f), MenuUiBuilder.Accent, false);
             tag.font = GameFonts.LatinBold;
             UnityEngine.UI.Text body = MenuUiBuilder.CreateText(panel, "Body", string.Empty, 28, FontStyle.Normal, TextAnchor.UpperLeft, topLeft,
-                new Vector2(30f, -44f), new Vector2(1026f, 72f), Color.white, false);
+                new Vector2(66f, -46f), new Vector2(1040f, 72f), Color.white, false);
             body.font = GameFonts.Japanese;
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             body.lineSpacing = 0.95f;
@@ -1102,7 +1110,7 @@ namespace Airerage.Editor
             body.gameObject.AddComponent<LineBreakText>();
             var view = panelObject.AddComponent<LoadingTipView>();
             view.Configure(curtain, bars, flow, SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()),
-                group, panel, accent, tag, body);
+                group, panel, plate, tag, body);
         }
 
         private static void BuildApp()

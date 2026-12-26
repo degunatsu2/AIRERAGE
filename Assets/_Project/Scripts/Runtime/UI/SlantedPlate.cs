@@ -1,24 +1,26 @@
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Airerage.Runtime.UI
 {
     /// <summary>
-    /// 右へ傾いた平行四辺形の札（uGUI。D-65、D-69。右上の札 GuidePlate と同じ形）。中の色は Graphic の color、縁は BorderColor。
-    /// 上の辺が下の辺より Slant（高さに対する割合）だけ右にずれる。
-    /// 選んだときと決定したときの演出（D-88。ユーザーが選んだ B1・B2・B3・B9・B10。2026-11-07）も、この札が自分で描いて動かす
+    /// 右へ傾いた札（uGUI。D-65、D-69）。演出（○○Act）と同じ絵柄で描く（docs/15 6.84）: 平らな面と、後ろにずらした画面の色の面（裏の札）だけで、
+    /// 細い枠はない。面の色は Graphic の color。上の辺が下の辺より Slant（高さに対する割合）だけ右にずれ、右下の角を少し落とす。
+    /// BorderColor に色があって裏の札を出していない札（一覧の行・カード）は、その色の面を左下に少しずらして敷く（太い縁に見える）。
+    /// 選んだときと決定したときの動き（D-88 の B1・B2・B3・B9・B10）も、この札が自分で描いて動かす
     /// （画面の切り替えで札の写しを動かすときも、演出が途中で止まらないように。動きの時刻は写しにも引き継ぐ）:
-    /// - 導火線の縁（B1）: 選んだ瞬間、白い光（FuseColor）が縁を 1 周する（RunFuse）。選んでいる間は縁がゆっくり明滅する（Glow）。
-    /// - 残像（B2）: 札が動いたとき、2 枚の水色の残像が遅れて追いかけて消える（Trail）。
-    /// - 裏の札（B3）: 選んでいる間、項目の色の札が左下へずれて、表の札から少し時計回りに回って出る（BackTarget）。動きは、ユーザーが
-    ///   「理想に近い」と言った文字の演出の見本のページの裏の札と同じ（2026-11-08）: 札の左から 20%・上から 60% の点を中心に、横 0.4 倍に
-    ///   縮んだ所から 0.26 秒で伸び、少し行きすぎて戻る（CSS の cubic-bezier(.34,1.7,.5,1)）。濃さは 0.14 秒で 0.95 に。0.3 秒たったら
-    ///   2.3 秒の周期でゆっくり揺れる（ずれが 1 ピクセルほど、角度が 1.44 倍まで）。見出しの札（HeadingPlate）も同じ動き。
-    /// - チルト（B9）: マウスの位置へ光の反射が付いてくる（Sheen）。札の傾き（Lean）は 2026-11-26 の要望でやめた（MenuOption は 0 を渡す）。
+    /// - 塗り替え（Repaint）: 選んだ瞬間、新しい色の面が左から右へ斜めに走って、札が少し大きくなる。
+    /// - 導火線（B1）: 選んだ瞬間、光（FuseColor）が札のふちを 1 周する（RunFuse）。選んでいる間は裏の札の色がゆっくり明滅する（Glow）。
+    /// - 残像（B2）: 札が動いたとき、2 枚の画面の色の札が遅れて追いかけて消える（Trail）。
+    /// - 裏の札（B3）: 選んでいる間、画面の色の札が左下へずれて、表の札から少し時計回りに回って出る（BackTarget）。札の左から 20%・上から 60% の
+    ///   点を中心に、横に縮んだ所から 0.26 秒で伸び、少し行きすぎて戻る。0.3 秒たったら 2.3 秒の周期でゆっくり揺れる。
+    /// - 光（B9）: マウスの位置へ光の反射が付いてくる（SetLean）。
     /// - 決定の光（B10）: 決定した瞬間、札が白く光ってから本来の色へ戻る（Flash）。
+    /// 札の上の文字の色は、面の明るさに合わせて PlateInk が直す（面が変わると、ここから知らせる）。
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
-    public sealed class SlantedPlate : MaskableGraphic
+    public sealed class SlantedPlate : ShapeGraphic
     {
         /// <summary>導火線の光が 1 周する秒数。</summary>
         public const float FuseSeconds = 0.46f;
@@ -28,36 +30,53 @@ namespace Airerage.Runtime.UI
         public const float MoveSeconds = 0.3f;
         /// <summary>選んで札が動くときの行きすぎの大きさ（UiEase.OutBack）。</summary>
         public const float MoveOvershoot = 1.8f;
+        /// <summary>新しい色の面が札を塗り替える秒数。</summary>
+        public const float RepaintSeconds = 0.13f;
 
         private const float TrailSeconds = 0.42f;
         private const float TrailLag = 0.045f;
         private const float GlowPeriod = 1.8f;
-        /// <summary>裏の札が出る・引っ込む秒数（見本のページの transition .26s）。</summary>
+        /// <summary>裏の札が出る・引っ込む秒数。</summary>
         public const float BackSeconds = 0.26f;
-        /// <summary>裏の札がゆっくり揺れる周期（秒。見本のページの sway 2.3s）。</summary>
+        /// <summary>裏の札がゆっくり揺れる周期（秒）。</summary>
         public const float SwayPeriod = 2.3f;
-        // 濃さが変わる秒数、揺れ始めるまでの秒数、出きったときの濃さ、縮んだときの横の大きさ、揺れの角度（出きった角度に対する割合）とずれ（ピクセル）。
-        private const float BackFadeSeconds = 0.14f;
+        // 濃さが変わる秒数、揺れ始めるまでの秒数、縮んだときの横の大きさ、揺れの角度（出きった角度に対する割合）とずれ。
+        private const float BackFadeSeconds = 0.1f;
         private const float SwayDelay = 0.3f;
-        private const float BackOpacity = 0.95f;
         private const float BackStartScale = 0.4f;
         private const float SwayAngleRatio = 0.44f;
         private static readonly Vector2 SwayShift = new Vector2(1.2f, -1.2f);
-        private const int SheenSlices = 20;
+        // 角を落とす大きさ（高さに対する割合と、ピクセルの上限）、枠の色を敷く札の、縁の太さに対するずれ。
+        private const float CutRatio = 0.24f;
+        private const float CutMax = 24f;
+        private const float EdgeShift = 1.9f;
+        // 面の中に敷く文字の大きさ（札の高さに対する割合）と、流れる速さ（ピクセル／秒）。
+        private const float WordSize = 1.25f;
+        private const float WordSpeed = 14f;
+        private const int FuseSteps = 14;
 
         [Tooltip("傾き（高さに対する、上の辺の右へのずれの割合）")]
         [SerializeField] private float _slant = 0.35f;
-        [Tooltip("縁の太さ（ピクセル）。0 なら縁なし")]
+        [Tooltip("縁の太さ（ピクセル）。0 なら縁なし。縁は、縁の色の面を左下にずらして敷いて見せる")]
         [SerializeField] private float _borderWidth = 3f;
         [SerializeField] private Color _borderColor = new Color(1f, 1f, 1f, 0.6f);
         [Tooltip("裏の札・残像・縁の明滅の色")]
         [SerializeField] private Color _accentColor = new Color(0.35f, 0.85f, 1f);
-        [Tooltip("導火線の光の芯の色（ふつうは白。メインメニューは項目の色。2026-11-07）")]
+        [Tooltip("裏の札の色（濃さ 0 なら上の色）")]
+        [SerializeField] private Color _backColor = Color.clear;
+        [Tooltip("導火線の光の色（ふつうは白。メインメニューは項目の色）")]
         [SerializeField] private Color _fuseColor = Color.white;
-        [Tooltip("裏の札を表の札から時計回りに回す角度（度。2026-11-08）")]
-        [SerializeField] private float _backAngle = 1.6f;
+        [Tooltip("裏の札を表の札から時計回りに回す角度（度）")]
+        [SerializeField] private float _backAngle = 1f;
         [Tooltip("裏の札のずれ（ピクセル。左下へ）")]
-        [SerializeField] private Vector2 _backOffset = new Vector2(-10f, -7.5f);
+        [SerializeField] private Vector2 _backOffset = new Vector2(-9f, -8f);
+        [Tooltip("選んだときに大きくなる量（ピクセル。x は右へ、y は上下へ）")]
+        [SerializeField] private Vector2 _grow = Vector2.zero;
+        [Tooltip("選んでいないときの、左の端の墨の帯の幅（ピクセル。0 なら出さない）")]
+        [SerializeField] private float _spine;
+        [SerializeField] private Color _spineColor = Color.clear;
+        [Tooltip("選んでいる間、面の中に敷く文字（英字と数字。空なら敷かない）")]
+        [SerializeField] private string _word = string.Empty;
 
         // 演出の状態（写しにも引き継ぐため保存する値にする。時刻は Time.unscaledTime）。
         [SerializeField, HideInInspector] private float _fuseAt = -10f;
@@ -70,16 +89,20 @@ namespace Airerage.Runtime.UI
         [SerializeField, HideInInspector] private float _backFromPose;
         [SerializeField, HideInInspector] private float _backFromShown;
         [SerializeField, HideInInspector] private float _backFromSway;
-        [SerializeField, HideInInspector] private Vector2 _lean;
+        [SerializeField, HideInInspector] private Color _faceFrom = Color.white;
+        [SerializeField, HideInInspector] private float _faceAt = -10f;
         [SerializeField, HideInInspector] private Vector3 _sheen;
+
+        private static readonly Vector2[] Path = new Vector2[5];
+        private int _inkKind = -1;
 
         /// <summary>傾き（高さに対する、上の辺の右へのずれの割合）。</summary>
         public float Slant => _slant;
 
-        /// <summary>縁の太さ（縁は札の内側に描く）。</summary>
+        /// <summary>縁の太さ。</summary>
         public float BorderWidth => _borderWidth;
 
-        /// <summary>縁の内側の形の、左右の辺の横のずれ（縁の太さが d の斜めの辺の内側。中に重ねる塗りを縁の内側に収める）。</summary>
+        /// <summary>縁の内側の形の、左右の辺の横のずれ（縁の太さが d の斜めの辺の内側。中に重ねる塗りを縁の内側に収めるときに使う）。</summary>
         public static float InsetSide(float slant, float d) => d * (slant + Mathf.Sqrt(1f + slant * slant));
 
         public Color BorderColor
@@ -105,7 +128,18 @@ namespace Airerage.Runtime.UI
             }
         }
 
-        /// <summary>導火線の光の芯の色（B1）。</summary>
+        /// <summary>裏の札の色（濃さ 0 なら AccentColor）。</summary>
+        public Color BackColor
+        {
+            get => _backColor.a > 0f ? _backColor : _accentColor;
+            set
+            {
+                _backColor = value;
+                SetVerticesDirty();
+            }
+        }
+
+        /// <summary>導火線の光の色（B1）。</summary>
         public Color FuseColor
         {
             get => _fuseColor;
@@ -116,7 +150,7 @@ namespace Airerage.Runtime.UI
             }
         }
 
-        /// <summary>選んでいる間、縁をゆっくり明滅させるか（B1）。</summary>
+        /// <summary>選んでいる間、裏の札の色をゆっくり明滅させるか（B1）。</summary>
         public bool Glow
         {
             get => _glow;
@@ -125,6 +159,38 @@ namespace Airerage.Runtime.UI
                 if (_glow != value)
                 {
                     _glow = value;
+                    SetVerticesDirty();
+                }
+            }
+        }
+
+        /// <summary>面の中に敷く文字（選んでいる間だけ見せる）。</summary>
+        public string Word
+        {
+            get => _word;
+            set
+            {
+                string word = value ?? string.Empty;
+                if (_word != word)
+                {
+                    _word = word;
+                    SetVerticesDirty();
+                }
+            }
+        }
+
+        /// <summary>左の端の墨の帯の幅（テスト用）。</summary>
+        public float Spine => _spine;
+
+        /// <summary>左の端の帯の色（透明なら墨）。プレイヤーの色の帯を付ける札で使う。</summary>
+        public Color SpineColor
+        {
+            get => _spineColor;
+            set
+            {
+                if (_spineColor != value)
+                {
+                    _spineColor = value;
                     SetVerticesDirty();
                 }
             }
@@ -175,7 +241,19 @@ namespace Airerage.Runtime.UI
         /// <summary>決定の白い光の途中か（テスト用）。</summary>
         public bool Flashing => Now - _flashAt < FlashSeconds;
 
+        /// <summary>塗り替えの途中か（テスト用）。</summary>
+        public bool Repainting => Now - _faceAt < RepaintSeconds;
+
         private static float Now => Time.unscaledTime;
+
+        protected override float Unit(Rect rect) => 1f;
+
+        // 裏の札・残像は、札の四角の外にもはみ出す。
+        protected override Rect View(Rect rect)
+        {
+            float room = 80f + _trailDelta.magnitude;
+            return new Rect(rect.x - room, rect.y - room, rect.width + room * 2f, rect.height + room * 2f);
+        }
 
         /// <summary>設定する（シーンのビルダー用）。</summary>
         public void Configure(float slant, float borderWidth, Color fill, Color border)
@@ -195,6 +273,15 @@ namespace Airerage.Runtime.UI
             SetVerticesDirty();
         }
 
+        /// <summary>項目の札の飾り（シーンのビルダー用）: 選んでいないときの左の墨の帯の幅、選んだときに大きくなる量、面の中に敷く文字。</summary>
+        public void ConfigureItem(float spine, Vector2 grow, string word)
+        {
+            _spine = spine;
+            _grow = grow;
+            Word = word;
+            SetVerticesDirty();
+        }
+
         /// <summary>裏の札を、動かさずにすぐ target の出かたにする（画面を撮る道具など、再生していないときに見せる）。</summary>
         public void SetBackNow(float target)
         {
@@ -206,7 +293,7 @@ namespace Airerage.Runtime.UI
             SetVerticesDirty();
         }
 
-        /// <summary>裏の札の出る動きを、今の形から delay 秒後にやり直す（選んだ瞬間。見出しの札は札が入ってくるのに合わせて少し遅らせる）。</summary>
+        /// <summary>裏の札の出る動きを、今の形から delay 秒後にやり直す（選んだ瞬間。見出しの札は札が入ってくるのに合わせて遅らせる）。</summary>
         public void SwingBack(float delay = 0f)
         {
             StartBack(Now + delay);
@@ -259,7 +346,7 @@ namespace Airerage.Runtime.UI
         private float BackDegrees(float pose, float sway) => _backAngle * (pose + SwayAngleRatio * sway);
 
         /// <summary>
-        /// other の色と演出の状態をそのまま写す（画面の切り替えの写しを、動いている本物に合わせ続ける。選んだ項目が変わったときや、ほかの項目が
+        /// other の色と演出の状態をそのまま写す（画面の切り替えの写しを、動いている本物に合わせ続ける。選んだ項目が変わって札が
         /// 下がる B13 が、切り替えの途中でも見えるように。2026-11-08）。
         /// </summary>
         public void CopyEffects(SlantedPlate other)
@@ -271,6 +358,7 @@ namespace Airerage.Runtime.UI
             color = other.color;
             _borderColor = other._borderColor;
             _accentColor = other._accentColor;
+            _backColor = other._backColor;
             _fuseColor = other._fuseColor;
             _fuseAt = other._fuseAt;
             _flashAt = other._flashAt;
@@ -282,14 +370,31 @@ namespace Airerage.Runtime.UI
             _backFromPose = other._backFromPose;
             _backFromShown = other._backFromShown;
             _backFromSway = other._backFromSway;
-            _lean = other._lean;
+            _faceFrom = other._faceFrom;
+            _faceAt = other._faceAt;
             _sheen = other._sheen;
             _backAngle = other._backAngle;
             _backOffset = other._backOffset;
+            _grow = other._grow;
+            _spine = other._spine;
+            _spineColor = other._spineColor;
+            _word = other._word;
             SetVerticesDirty();
         }
 
-        /// <summary>白い光に縁を 1 周させる（B1。選んだ瞬間）。</summary>
+        /// <summary>面を face の色に変える。wipe なら、新しい色が左から斜めに走って塗り替わる。</summary>
+        public void Repaint(Color face, bool wipe)
+        {
+            if (face == color)
+            {
+                return;
+            }
+            _faceFrom = color;
+            _faceAt = wipe && Application.isPlaying ? Now : -10f;
+            color = face;
+        }
+
+        /// <summary>光に縁を 1 周させる（B1。選んだ瞬間）。</summary>
         public void RunFuse()
         {
             _fuseAt = Now;
@@ -311,13 +416,12 @@ namespace Airerage.Runtime.UI
             SetVerticesDirty();
         }
 
-        /// <summary>マウスの方向への傾き（B9。-1〜1。0 で傾けない）と、光の反射（x は札の左端 0〜右端 1、strength は 0〜1）。</summary>
-        public void SetLean(Vector2 lean, float sheenX, float strength)
+        /// <summary>光の反射（B9。x は札の左端 0〜右端 1、strength は 0〜1）。札は傾けない。</summary>
+        public void SetSheen(float x, float strength)
         {
-            var sheen = new Vector3(sheenX, strength, 0f);
-            if (lean != _lean || sheen != _sheen)
+            var sheen = new Vector3(x, strength, 0f);
+            if (sheen != _sheen)
             {
-                _lean = lean;
                 _sheen = sheen;
                 SetVerticesDirty();
             }
@@ -335,16 +439,29 @@ namespace Airerage.Runtime.UI
             _backFromPose = 0f;
             _backFromShown = 0f;
             _backFromSway = 0f;
-            _lean = Vector2.zero;
+            _faceAt = -10f;
             _sheen = Vector3.zero;
             SetVerticesDirty();
+        }
+
+        /// <summary>面の色の種類が変わったら、上の文字の色を直してもらう（PlateInk）。描き直しの最中には呼ばれない。</summary>
+        public override void SetVerticesDirty()
+        {
+            base.SetVerticesDirty();
+            int kind = (int)PlateInk.KindOf(color);
+            if (kind == _inkKind)
+            {
+                return;
+            }
+            _inkKind = kind;
+            PlateInk.Refresh(this);
         }
 
         private void Update()
         {
             float now = Now;
             // 裏の札は、出ている間はいつも揺れているので毎フレーム描き直す。
-            bool dirty = _glow || now - _fuseAt < FuseSeconds + 0.05f || now - _flashAt < FlashSeconds + 0.05f
+            bool dirty = _glow || now - _fuseAt < FuseSeconds + 0.05f || now - _flashAt < FlashSeconds + 0.05f || now - _faceAt < RepaintSeconds + 0.05f
                 || now - _trailAt < TrailSeconds + 0.05f || now - _backSetAt < BackSeconds + 0.05f || _backTarget > 0f;
             if (dirty)
             {
@@ -355,288 +472,195 @@ namespace Airerage.Runtime.UI
         // 選んで札が動く曲線（MenuOption も同じものを使う）。
         public static float MoveEase(float t) => UiEase.OutBack(t, MoveOvershoot);
 
-        protected override void OnPopulateMesh(VertexHelper vh)
+        protected override void Paint(ShapeBrush b, float width)
         {
-            Populate(vh);
-            // 斜めの辺のギザギザを消す（形の外周に画面の 1 ピクセルのぼかし。UiEdgeSmoothing。2026-11-16 のユーザーの要望）。
-            UiEdgeSmoothing.Apply(vh, this);
-        }
-
-        private void Populate(VertexHelper vh)
-        {
-            vh.Clear();
-            Rect r = GetPixelAdjustedRect();
-            float shift = r.height * _slant;
+            float h = rectTransform.rect.height;
+            float w = width - h * _slant;
             float now = Application.isPlaying ? Now : -100f;
-            Vector2[] outer = Inset(r, shift, 0f);
+            BackPose(now, out float pose, out float shown, out float sway);
 
-            // 残像（B2）: 札の動きから遅れた位置に、左が濃い水色の札を 2 枚。
+            // 選んでいる間は、右と上下へ少し大きくなる。
+            float wide = _grow.x * pose;
+            float tall = _grow.y * pose;
+            b.Move(wide * 0.5f, 0f);
+            w += wide;
+            h += tall * 2f;
+            float cut = Mathf.Min(CutRatio, CutMax / Mathf.Max(1f, h));
+
+            // 残像（B2）: 札の動きから遅れた位置に、画面の色の札を 2 枚。
             float trail = now - _trailAt;
             if (trail >= 0f && trail < TrailSeconds && _trailDelta != Vector2.zero)
             {
                 float self = MoveEase(trail / MoveSeconds);
-                for (int k = 0; k < 2; k++)
+                for (int k = 1; k >= 0; k--)
                 {
                     float lagged = MoveEase(Mathf.Max(0f, trail - TrailLag * (k + 1)) / MoveSeconds);
-                    Vector2 offset = (lagged - self) * _trailDelta;
-                    float alpha = (0.5f - 0.18f * k) * (1f - trail / TrailSeconds);
-                    Color left = _accentColor;
-                    left.a = alpha;
-                    Color right = _accentColor;
-                    right.a = alpha * 0.1f;
-                    AddQuad(vh, r, Offset(outer, offset), new[] { left, right, right, left });
+                    b.Save();
+                    b.Move((lagged - self) * _trailDelta);
+                    Skin.Blade(b, w, h, ActParts.Fade(_accentColor, (0.5f - 0.18f * k) * (1f - trail / TrailSeconds)), cut, _slant);
+                    b.Restore();
                 }
             }
 
-            // 裏の札（B3）: 左下へずれ、時計回りに少し回った項目の色の札（見本のページの transform と同じ順: 札の左から 20%・上から 60% の
-            // 点を中心に、横に縮め、回し、ずらす）。
-            BackPose(now, out float pose, out float shown, out float sway);
+            // 縁の色の面（裏の札を出していない札だけ）。
+            if (shown <= 0.001f && _borderWidth > 0f && _borderColor.a > 0.5f)
+            {
+                b.Save();
+                b.Move(-_borderWidth * EdgeShift, -_borderWidth * EdgeShift);
+                Skin.Blade(b, w, h, Opaque(_borderColor), cut, _slant);
+                b.Restore();
+            }
+
+            // 裏の札（B3）。
             if (shown > 0.001f)
             {
-                var back = new Vector2[4];
-                float stretch = BackStartScale + (1f - BackStartScale) * pose;
-                var origin = new Vector2(r.xMin + r.width * 0.2f, r.yMin + r.height * 0.4f);
-                Vector2 offset = _backOffset * pose + SwayShift * sway;
-                float angle = -BackDegrees(pose, sway) * Mathf.Deg2Rad;
-                float cos = Mathf.Cos(angle);
-                float sin = Mathf.Sin(angle);
-                for (int i = 0; i < 4; i++)
+                var origin = new Vector2(-width * 0.3f, -h * 0.1f);
+                Color back = Opaque(BackColor);
+                if (_glow && Application.isPlaying)
                 {
-                    Vector2 d = outer[i] - origin;
-                    d.x *= stretch;
-                    back[i] = origin + new Vector2(d.x * cos - d.y * sin, d.x * sin + d.y * cos) + offset;
+                    back = Color.Lerp(back, Color.white, 0.22f * (0.5f + 0.5f * Mathf.Sin(now * Mathf.PI * 2f / GlowPeriod)));
                 }
-                Color c = _accentColor;
-                c.a = BackOpacity * Mathf.Clamp01(shown);
-                AddQuad(vh, r, back, Uniform(c));
+                back.a = Mathf.Clamp01(shown);
+                b.Save();
+                b.Move(_backOffset * pose + SwayShift * sway);
+                b.Move(origin);
+                b.Rotate(-BackDegrees(pose, sway));
+                b.Scale(BackStartScale + (1f - BackStartScale) * pose, 1f);
+                b.Move(-origin);
+                Skin.Blade(b, w, h, back, cut, _slant);
+                b.Restore();
             }
 
-            // 中（決定の瞬間は白く光る。B10）。
-            Color fill = color;
+            // 面（塗り替えの途中は、前の色の上を新しい色が左から走る）。
+            float wipe = (now - _faceAt) / RepaintSeconds;
+            if (wipe >= 0f && wipe < 1f)
+            {
+                Face(b, w, h, cut, _faceFrom, now, false);
+                b.Save();
+                float edge = Mathf.Lerp(-w * 0.35f, w * 0.5f + h, UiEase.OutCubic(wipe));
+                b.ClipHalf(new Vector2(edge, 0f), new Vector2(-1f, _slant));
+                Face(b, w, h, cut, color, now, shown > 0.001f);
+                b.Restore();
+            }
+            else
+            {
+                Face(b, w, h, cut, color, now, shown > 0.001f);
+            }
+
+            // 導火線の光（B1）: 左上から時計回りに、尾の消える光がふちを 1 周する。
+            float fuse = now - _fuseAt;
+            if (fuse >= 0f && fuse < FuseSeconds)
+            {
+                Fuse(b, w, h, fuse / FuseSeconds);
+            }
+        }
+
+        // 面 1 枚と、その中の模様（選んだ面には文字、選んでいない面には左の墨の帯）・光。
+        private void Face(ShapeBrush b, float w, float h, float cut, Color face, float now, bool lifted)
+        {
             float flash = now - _flashAt;
             if (flash >= 0f && flash < FlashSeconds)
             {
                 float f = 1f - flash / FlashSeconds;
                 float amount = f * f * 0.95f;
-                fill = Color.Lerp(fill, Color.white, amount);
-                fill.a = Mathf.Max(color.a, amount);
+                float a = face.a;
+                face = Color.Lerp(face, Color.white, amount);
+                face.a = Mathf.Max(a, amount);
             }
-            AddQuad(vh, r, outer, Uniform(fill));
-
-            // 光の反射（B9）: マウスの位置を中心に、細い縦の帯で白を重ねる。
-            if (_sheen.y > 0.01f)
+            Skin.Blade(b, w, h, face, cut, _slant);
+            if (lifted && _word.Length > 0)
             {
-                for (int i = 0; i < SheenSlices; i++)
-                {
-                    float u0 = (float)i / SheenSlices;
-                    float u1 = (float)(i + 1) / SheenSlices;
-                    Color c0 = SheenColor(u0);
-                    Color c1 = SheenColor(u1);
-                    var quad = new[]
-                    {
-                        Vector2.Lerp(outer[0], outer[1], u0), Vector2.Lerp(outer[0], outer[1], u1),
-                        Vector2.Lerp(outer[3], outer[2], u1), Vector2.Lerp(outer[3], outer[2], u0),
-                    };
-                    AddQuad(vh, r, quad, new[] { c0, c1, c1, c0 });
-                }
+                Lay(b, w, h, face, now);
             }
+            if (!lifted && _spine > 0f)
+            {
+                b.Slant(-w * 0.5f + _spine * 0.5f, 0f, _spine, h, _slant, _spineColor.a > 0f ? _spineColor : Skin.Ink);
+            }
+            if (_sheen.y > 0.01f && face.a > 0.5f)
+            {
+                // 光の反射（B9）: マウスの位置を中心に、左右へ消える斜めの帯。
+                float x = Mathf.Lerp(-w * 0.5f, w * 0.5f, _sheen.x);
+                float half = w * 0.26f;
+                float lean = h * 0.5f * _slant;
+                var on = new Color(1f, 1f, 1f, 0.17f * _sheen.y);
+                Color off = ActParts.Fade(on, 0f);
+                b.Save();
+                Skin.ClipBlade(b, w, h, _slant);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    b.Quad(new Vector2(x - lean, -h * 0.5f), new Vector2(x - lean + side * half, -h * 0.5f), new Vector2(x + lean + side * half, h * 0.5f), new Vector2(x + lean, h * 0.5f),
+                        on, off, off, on);
+                }
+                b.Restore();
+            }
+        }
 
-            if (_borderWidth <= 0f || _borderColor.a <= 0f)
+        // 面の中に、大きな文字を敷いてゆっくり流す（面と同じ色みで、少しだけ明るく・暗く）。
+        private void Lay(ShapeBrush b, float w, float h, Color face, float now)
+        {
+            float size = h * WordSize;
+            float run = ShapeBrush.Width(_word, size, 0.03f) + size * 0.6f;
+            if (run <= size)
             {
                 return;
             }
-
-            // 縁の外の柔らかい光（B1。選んでいる間の明滅）。
-            if (_glow && Application.isPlaying)
+            PlateInk.Face kind = PlateInk.KindOf(face);
+            Color tone = kind == PlateInk.Face.Dark ? Skin.InkLift : kind == PlateInk.Face.Paper ? Skin.PaperDim : Color.Lerp(face, Color.white, 0.24f);
+            float start = -w * 0.5f + h * 0.9f - Mathf.Repeat(Mathf.Max(0f, now) * WordSpeed, run);
+            b.Save();
+            Skin.ClipBlade(b, w, h, _slant);
+            b.Lean(0.2f);
+            for (float x = start; x < w * 0.5f + h; x += run)
             {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(now * Mathf.PI * 2f / GlowPeriod);
-                Vector2[] halo = Inset(r, shift, -(3f + 5f * pulse));
-                Color edge = _accentColor;
-                edge.a = 0.45f * (0.4f + 0.6f * pulse);
-                Color clear = _accentColor;
-                clear.a = 0f;
-                for (int i = 0; i < 4; i++)
-                {
-                    int j = (i + 1) % 4;
-                    AddQuad(vh, r, new[] { halo[i], halo[j], outer[j], outer[i] }, new[] { clear, clear, edge, edge });
-                }
+                b.Text(_word, x, -h * 0.5f - size * 0.16f, size, 0f, tone, 0.03f);
             }
-
-            // 縁（内の四隅は縁の太さだけ内へ）。
-            Vector2[] inner = Inset(r, shift, _borderWidth);
-            Color border = _borderColor;
-            if (_glow && Application.isPlaying)
-            {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(now * Mathf.PI * 2f / GlowPeriod);
-                border = Color.Lerp(border, Color.white, 0.25f * pulse);
-            }
-            for (int i = 0; i < 4; i++)
-            {
-                int j = (i + 1) % 4;
-                AddQuad(vh, r, new[] { outer[i], outer[j], inner[j], inner[i] }, Uniform(border));
-            }
-
-            // 導火線の光（B1）: 左上から時計回りに、尾の消える白い光が縁を 1 周する。外側に柔らかい光。
-            float fuse = now - _fuseAt;
-            if (fuse >= 0f && fuse < FuseSeconds)
-            {
-                float t = fuse / FuseSeconds;
-                float head = UiEase.InOutCubic(t);
-                float alpha = t < 0.86f ? 1f : (1f - t) / 0.14f;
-                Vector2[] path = Clockwise(outer);
-                Vector2[] pathIn = Clockwise(Inset(r, shift, Mathf.Max(3.5f, _borderWidth + 0.5f)));
-                Vector2[] pathOut = Clockwise(Inset(r, shift, -7f));
-                Color core = _fuseColor;
-                core.a = alpha;
-                AddFuse(vh, r, path, pathIn, head, 0.12f, core, core);
-                Color glowColor = Color.Lerp(_accentColor, Color.white, 0.5f);
-                glowColor.a = 0.45f * alpha;
-                Color clearGlow = glowColor;
-                clearGlow.a = 0f;
-                AddFuse(vh, r, pathOut, path, head, 0.12f, clearGlow, glowColor);
-            }
+            b.Restore();
         }
 
-        private Color SheenColor(float u)
+        private void Fuse(ShapeBrush b, float w, float h, float t)
         {
-            float d = (u - _sheen.x) / 0.22f;
-            return new Color(1f, 1f, 1f, _sheen.y * 0.26f * Mathf.Exp(-d * d));
-        }
-
-        // 縁の太さ d だけ内へ寄せた四隅（左下、右下、右上、左上）。d が負なら外へ広げる。
-        private Vector2[] Inset(Rect r, float shift, float d)
-        {
-            float side = d * Mathf.Sqrt(1f + _slant * _slant);
-            return new[]
-            {
-                new Vector2(r.xMin + side + d * _slant, r.yMin + d), new Vector2(r.xMax - shift - side + d * _slant, r.yMin + d),
-                new Vector2(r.xMax - side - d * _slant, r.yMax - d), new Vector2(r.xMin + shift + side - d * _slant, r.yMax - d),
-            };
-        }
-
-        private static Vector2[] Offset(Vector2[] corners, Vector2 offset)
-        {
-            var moved = new Vector2[corners.Length];
-            for (int i = 0; i < corners.Length; i++)
-            {
-                moved[i] = corners[i] + offset;
-            }
-            return moved;
-        }
-
-        // 左上から時計回り（左上、右上、右下、左下）に並べ直す。
-        private static Vector2[] Clockwise(Vector2[] corners) => new[] { corners[3], corners[2], corners[1], corners[0] };
-
-        private static Color[] Uniform(Color c) => new[] { c, c, c, c };
-
-        // 縁に沿った光の帯（path と pathIn の間。頭が head、長さ length。尾は透明 tailColor、頭は headColor）。
-        private void AddFuse(VertexHelper vh, Rect r, Vector2[] path, Vector2[] pathIn, float head, float length, Color tailColor, Color headColor)
-        {
-            float[] stops = PathStops(path);
-            float start = head - length;
-            const int steps = 12;
-            for (int i = 0; i < steps; i++)
-            {
-                float a = start + length * i / steps;
-                float b = start + length * (i + 1) / steps;
-                // 角をまたぐ区間は角で分ける。
-                float corner = CornerBetween(stops, a, b);
-                if (corner > a && corner < b)
-                {
-                    AddFuseSegment(vh, r, path, pathIn, stops, a, corner, start, length, tailColor, headColor);
-                    AddFuseSegment(vh, r, path, pathIn, stops, corner, b, start, length, tailColor, headColor);
-                }
-                else
-                {
-                    AddFuseSegment(vh, r, path, pathIn, stops, a, b, start, length, tailColor, headColor);
-                }
-            }
-        }
-
-        private void AddFuseSegment(VertexHelper vh, Rect r, Vector2[] path, Vector2[] pathIn, float[] stops, float a, float b, float start,
-            float length, Color tailColor, Color headColor)
-        {
-            Color ca = Color.Lerp(tailColor, headColor, (a - start) / length);
-            Color cb = Color.Lerp(tailColor, headColor, (b - start) / length);
-            AddQuad(vh, r, new[] { PointOn(path, stops, a), PointOn(path, stops, b), PointOn(pathIn, stops, b), PointOn(pathIn, stops, a) },
-                new[] { ca, cb, cb, ca });
-        }
-
-        // 周の長さに対する各角の位置（0〜1）。
-        private static float[] PathStops(Vector2[] path)
-        {
-            var stops = new float[path.Length + 1];
+            float s = h * 0.5f * _slant;
+            Path[0] = new Vector2(-w * 0.5f + s, h * 0.5f);
+            Path[1] = new Vector2(w * 0.5f + s, h * 0.5f);
+            Path[2] = new Vector2(w * 0.5f - s, -h * 0.5f);
+            Path[3] = new Vector2(-w * 0.5f - s, -h * 0.5f);
+            Path[4] = Path[0];
             float total = 0f;
-            for (int i = 0; i < path.Length; i++)
-            {
-                total += Vector2.Distance(path[i], path[(i + 1) % path.Length]);
-                stops[i + 1] = total;
-            }
-            for (int i = 1; i < stops.Length; i++)
-            {
-                stops[i] /= Mathf.Max(0.0001f, total);
-            }
-            return stops;
-        }
-
-        private static float Wrap(float u) => u - Mathf.Floor(u);
-
-        private static Vector2 PointOn(Vector2[] path, float[] stops, float u)
-        {
-            u = Wrap(u);
-            for (int i = 0; i < path.Length; i++)
-            {
-                if (u <= stops[i + 1])
-                {
-                    float t = Mathf.InverseLerp(stops[i], stops[i + 1], u);
-                    return Vector2.Lerp(path[i], path[(i + 1) % path.Length], t);
-                }
-            }
-            return path[0];
-        }
-
-        // a〜b（周をまたいでもよい）の間にある角の位置（なければ -1）。
-        private static float CornerBetween(float[] stops, float a, float b)
-        {
-            float baseTurn = Mathf.Floor(a);
-            for (int turn = 0; turn < 2; turn++)
-            {
-                for (int i = 0; i < stops.Length; i++)
-                {
-                    float corner = baseTurn + turn + stops[i];
-                    if (corner > a && corner < b)
-                    {
-                        return corner;
-                    }
-                }
-            }
-            return -1f;
-        }
-
-        // 頂点を足す（チルト B9 の傾きで、マウスに近い辺を少し大きく見せる）。
-        private void AddQuad(VertexHelper vh, Rect r, Vector2[] corners, Color[] colors)
-        {
-            int start = vh.currentVertCount;
             for (int i = 0; i < 4; i++)
             {
-                vh.AddVert(Warp(r, corners[i]), colors[i], Vector2.zero);
+                total += Vector2.Distance(Path[i], Path[i + 1]);
             }
-            vh.AddTriangle(start, start + 1, start + 2);
-            vh.AddTriangle(start, start + 2, start + 3);
+            const float length = 0.16f;
+            float head = UiEase.InOutCubic(t) * (1f + length);
+            float fade = t < 0.86f ? 1f : (1f - t) / 0.14f;
+            for (int i = 0; i < FuseSteps; i++)
+            {
+                float a = Mathf.Clamp01(head - length + length * i / FuseSteps) * total;
+                float c = Mathf.Clamp01(head - length + length * (i + 1) / FuseSteps) * total;
+                if (c - a < 0.01f)
+                {
+                    continue;
+                }
+                float bright = (i + 1f) / FuseSteps;
+                b.Line(On(a), On(c), 2f + 3f * bright, ActParts.Fade(_fuseColor, bright * fade));
+            }
         }
 
-        private Vector2 Warp(Rect r, Vector2 p)
+        // ふちに沿って左上から時計回りに distance だけ進んだ所。
+        private static Vector2 On(float distance)
         {
-            if (_lean == Vector2.zero)
+            for (int i = 0; i < 4; i++)
             {
-                return p;
+                float side = Vector2.Distance(Path[i], Path[i + 1]);
+                if (distance <= side)
+                {
+                    return Vector2.Lerp(Path[i], Path[i + 1], side > 0f ? distance / side : 0f);
+                }
+                distance -= side;
             }
-            Vector2 c = r.center;
-            float nx = (p.x - c.x) / Mathf.Max(1f, r.width * 0.5f);
-            float ny = (p.y - c.y) / Mathf.Max(1f, r.height * 0.5f);
-            p.y = c.y + (p.y - c.y) * (1f + 0.07f * _lean.x * nx);
-            p.x = c.x + (p.x - c.x) * (1f + 0.025f * _lean.y * ny);
-            return p;
+            return Path[4];
         }
+
+        private static Color Opaque(Color c) => new Color(c.r, c.g, c.b, 1f);
     }
 }

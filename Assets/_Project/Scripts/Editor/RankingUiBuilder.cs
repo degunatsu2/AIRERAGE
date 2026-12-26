@@ -2,6 +2,7 @@ using Airerage.Runtime.Data;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,8 +14,8 @@ namespace Airerage.Editor
     /// </summary>
     internal static class RankingUiBuilder
     {
-        private static readonly Vector2 RowSize = new Vector2(760f, 64f);
-        private static readonly Color Dark = new Color(0.07f, 0.08f, 0.14f, 1f);
+        private static readonly Vector2 RowSize = new Vector2(610f, 64f);
+        private static readonly Color Dark = Skin.Ink;
         private static readonly Color Soft = new Color(0.78f, 0.83f, 0.92f);
 
         // 右の表: 幅・右の余白・上の帯の高さ・1 行の高さ。
@@ -28,34 +29,12 @@ namespace Airerage.Editor
         public static RankingScreen Create(Transform canvas, CharacterRoster roster, StageCatalog stages)
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "Ranking");
-            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.49f, 1f), 0.5f, 0.43f, MenuAccents.Network);
+            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.49f, 1f), "RANKING", MenuAccents.Network);
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "RANKING", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
 
             // タブ（PROFILE と同じ作り）。
-            var tabs = new Object[RankingScreen.TabNames.Length];
-            float tabX = 96f;
-            float firstWidth = 0f;
-            for (int i = 0; i < tabs.Length; i++)
-            {
-                string label = RankingScreen.TabNames[i];
-                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{label.Replace(" ", string.Empty)}", label, 22, FontStyle.BoldAndItalic,
-                    TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(tabX, -160f), new Vector2(400f, 44f), MenuUiBuilder.Ink, false);
-                float width = Mathf.Ceil(tab.preferredWidth > 1f ? tab.preferredWidth : label.Length * 18f) + 6f;
-                tab.rectTransform.sizeDelta = new Vector2(width, 44f);
-                firstWidth = i == 0 ? width : firstWidth;
-                tabX += width + 34f;
-                tab.raycastTarget = true;
-                Button button = tab.gameObject.AddComponent<Button>();
-                button.transition = Selectable.Transition.None;
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
-                tabs[i] = tab;
-            }
-            Image line = MenuUiBuilder.CreateFill(panel, "TabLine", MenuAccents.Network, new Vector2(0f, 1f), new Vector2(0f, 1f));
-            line.rectTransform.pivot = new Vector2(0f, 0.5f);
-            line.rectTransform.anchoredPosition = new Vector2(96f, -200f);
-            line.rectTransform.sizeDelta = new Vector2(firstWidth, 4f);
-            line.raycastTarget = false;
+            TabBlade line = MenuUiBuilder.CreateTabs(panel, RankingScreen.TabNames, 22, MenuAccents.Network, out Object[] tabs);
 
             // 左の札のスクロール。
             RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, new Vector2(44f, -214f), new Vector2(900f, 700f), out ScrollRect scroll, 24f);
@@ -70,12 +49,12 @@ namespace Airerage.Editor
 
             // 自分の段位の札（RANKED のタブ。左の札 2 枚の下）。
             RectTransform own = CreateBox(panel, "OwnRank", new Vector2(0f, 1f), new Vector2(112f, -404f), new Vector2(700f, 330f));
-            SlantedPlate ownPlate = CreatePlate(own, "Plate", 0.1f, 4f, Dark, MenuAccents.Network);
+            SlantedPlate ownPlate = CreatePlate(own, "Plate", 0.1f, 9f, Dark, MenuAccents.Network);
             ownPlate.ConfigureBack(1f, new Vector2(-12f, -10f));
             RawImage ownEmblem = CreateRaw(own, "Emblem", new Vector2(0f, 1f), new Vector2(40f, -20f), new Vector2(230f, 230f));
             Text ownStep = Label(own, "Step", "GOLD III", 38, TextAnchor.MiddleLeft, new Vector2(286f, -34f), new Vector2(390f, 50f), Color.white, true);
             Text ownRating = Label(own, "Rating", "1000 RP", 46, TextAnchor.MiddleLeft, new Vector2(286f, -88f), new Vector2(390f, 56f), Color.white, false);
-            Image track = MenuUiBuilder.CreateFill(own, "GaugeTrack", new Color(1f, 1f, 1f, 0.14f), new Vector2(0f, 1f), new Vector2(0f, 1f));
+            Image track = MenuUiBuilder.CreateFill(own, "GaugeTrack", Skin.InkLift, new Vector2(0f, 1f), new Vector2(0f, 1f));
             track.rectTransform.pivot = new Vector2(0f, 1f);
             track.rectTransform.anchoredPosition = new Vector2(286f, -156f);
             track.rectTransform.sizeDelta = new Vector2(370f, 16f);
@@ -89,14 +68,13 @@ namespace Airerage.Editor
             own.gameObject.SetActive(false);
 
             // 右: 見出しの札。
-            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", new Vector2(1f, 1f), new Vector2(1f, 0.5f),
-                new Vector2(BoardRight, -106f), 88f, 50, BoardWidth, 38f);
+            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", 1f, -106f, 92f, 50, BoardWidth, 38f);
 
             // 右: 表の台。
             float rows = RankingScreen.BoardRows * RankingScreen.BoardRowStep + RankingScreen.OwnGap;
             var boardSize = new Vector2(BoardWidth, BoardHeader + rows + BoardPadding);
             RectTransform board = CreateBox(panel, "Board", new Vector2(1f, 1f), new Vector2(BoardRight, BoardTop), boardSize);
-            SlantedPlate plate = CreatePlate(board, "Plate", 0f, 4f, Dark, MenuAccents.Network);
+            SlantedPlate plate = CreatePlate(board, "Plate", 0f, 9f, Dark, MenuAccents.Network);
             Text mode = Label(board, "Mode", "TOP 10", 21, TextAnchor.MiddleLeft, new Vector2(24f, -4f), new Vector2(420f, BoardHeader - 6f), Color.white, true);
             mode.fontStyle = FontStyle.BoldAndItalic;
             Text total = Label(board, "Total", "0 PLAYERS", 19, TextAnchor.MiddleRight, new Vector2(BoardWidth - 324f, -4f), new Vector2(300f, BoardHeader - 6f),
@@ -114,7 +92,7 @@ namespace Airerage.Editor
             // 右の下: 自分の記録と、すぐ上の人までの差。
             RectTransform footerRoot = CreateBox(panel, "Footer", new Vector2(1f, 1f), new Vector2(BoardRight, BoardTop - boardSize.y - 12f),
                 new Vector2(BoardWidth, 58f));
-            CreatePlate(footerRoot, "Plate", 0f, 3f, Dark, new Color(1f, 0.85f, 0.35f));
+            CreatePlate(footerRoot, "Plate", 0f, 6f, Dark, Skin.Gold);
             Text footer = Label(footerRoot, "Text", "YOU: #1", 22, TextAnchor.MiddleCenter, new Vector2(18f, -4f), new Vector2(BoardWidth - 36f, 50f), Color.white, true);
             footer.resizeTextForBestFit = true;
             footer.resizeTextMinSize = 13;
@@ -161,26 +139,22 @@ namespace Airerage.Editor
             float width = BoardWidth - BoardPadding * 2f;
             RectTransform row = CreateBox(area, $"Row{index + 1}", new Vector2(0f, 1f), new Vector2(0f, -index * RankingScreen.BoardRowStep),
                 new Vector2(width, BoardRowHeight));
-            Image back = MenuUiBuilder.CreateFill(row, "Back", new Color(1f, 1f, 1f, 0.05f), Vector2.zero, Vector2.one);
-            back.raycastTarget = false;
-            Image edge = MenuUiBuilder.CreateFill(row, "Edge", MenuAccents.Network, new Vector2(0f, 0f), new Vector2(0f, 1f));
-            edge.rectTransform.pivot = new Vector2(0f, 0.5f);
-            edge.rectTransform.sizeDelta = new Vector2(5f, 0f);
-            edge.raycastTarget = false;
-            RectTransform tileBox = CreateBox(row, "RankBox", new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(62f, 38f));
+            // 行は斜めの札、左の端に順位の札（同じ高さ）。
+            SlantedPlate back = CreatePlate(row, "Back", Skin.Lean, 0f, Skin.InkLift, Color.clear);
+            RectTransform tileBox = CreateBox(row, "RankBox", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(82f, BoardRowHeight));
             tileBox.pivot = new Vector2(0f, 0.5f);
-            SlantedPlate tile = CreatePlate(tileBox, "Tile", 0.2f, 2f, Dark, Color.white);
-            Text rank = MenuUiBuilder.CreateText(tile.rectTransform, "Rank", "1", 23, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(60f, 36f), Color.white);
+            SlantedPlate tile = CreatePlate(tileBox, "Tile", Skin.Lean, 0f, Dark, Color.clear);
+            Text rank = MenuUiBuilder.CreateText(tile.rectTransform, "Rank", "1", 27, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(62f, 40f), Color.white, false);
             rank.resizeTextForBestFit = true;
             rank.resizeTextMinSize = 12;
-            rank.resizeTextMaxSize = 23;
+            rank.resizeTextMaxSize = 27;
             rank.horizontalOverflow = HorizontalWrapMode.Wrap;
             rank.verticalOverflow = VerticalWrapMode.Truncate;
             RawImage icon = CreateRaw(row, "Icon", new Vector2(0f, 0.5f), new Vector2(88f, 0f), new Vector2(50f, 50f));
             // 名前はほかの人が付けた文字なので、飾りの記号を読まない。
             Text title = MenuUiBuilder.CreateText(row, "Name", "PLAYER", 22, FontStyle.Bold, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(150f, 8f),
-                new Vector2(262f, 30f), Color.white);
+                new Vector2(262f, 30f), Color.white, false);
             title.font = GameFonts.JapaneseBold;
             title.supportRichText = false;
             title.resizeTextForBestFit = true;
@@ -189,17 +163,16 @@ namespace Airerage.Editor
             title.horizontalOverflow = HorizontalWrapMode.Wrap;
             title.verticalOverflow = VerticalWrapMode.Truncate;
             Text detail = MenuUiBuilder.CreateText(row, "Detail", "STANDARD", 13, FontStyle.Bold, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f),
-                new Vector2(150f, -15f), new Vector2(280f, 18f), Soft);
+                new Vector2(148f, -15f), new Vector2(280f, 18f), Soft, false);
             detail.font = GameFonts.JapaneseBold;
             Text value = MenuUiBuilder.CreateText(row, "Value", "1:23.45", 26, FontStyle.Bold, TextAnchor.MiddleRight, new Vector2(0f, 0.5f),
-                new Vector2(420f, 0f), new Vector2(200f, 40f), Color.white);
+                new Vector2(414f, 0f), new Vector2(200f, 40f), Color.white, false);
             Text extra = MenuUiBuilder.CreateText(row, "Side", "+0.00", 18, FontStyle.Bold, TextAnchor.MiddleRight, new Vector2(1f, 0.5f),
-                new Vector2(-14f, 0f), new Vector2(120f, 30f), Soft);
+                new Vector2(-26f, 0f), new Vector2(120f, 30f), Soft, false);
             extra.font = GameFonts.JapaneseBold;
             row.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
             var view = row.gameObject.AddComponent<RankingRowView>();
             SandboxWireSceneBuilder.SetReference(view, "_back", back);
-            SandboxWireSceneBuilder.SetReference(view, "_edge", edge);
             SandboxWireSceneBuilder.SetReference(view, "_tile", tile);
             SandboxWireSceneBuilder.SetReference(view, "_rank", rank);
             SandboxWireSceneBuilder.SetReference(view, "_icon", icon);

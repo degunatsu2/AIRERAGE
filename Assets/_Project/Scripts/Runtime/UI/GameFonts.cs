@@ -106,16 +106,34 @@ namespace Airerage.Runtime.UI
         /// <summary>OnGUI の文字を描く（GUI.Label の代わり。日本語の字が入っていれば、同じ太さの日本語の字体で書く）。</summary>
         public static void Label(Rect rect, string text, GUIStyle style)
         {
-            Font before = Swap(text, style);
-            GUI.Label(rect, text, style);
-            Restore(style, before);
+            s_content.text = text;
+            Label(rect, s_content, style);
         }
+
+        private static readonly GUIContent s_content = new GUIContent();
 
         /// <summary>OnGUI の文字を描く（GUIContent の版）。</summary>
         public static void Label(Rect rect, GUIContent content, GUIStyle style)
         {
             Font before = Swap(content.text, style);
-            GUI.Label(rect, content, style);
+            // GUI.matrix で大きく（小さく）した中では、字体の絵が引き伸ばされてぼやけるので、その分だけ大きい字で書いて、行列を戻す（docs/15 6.84）。
+            // 動きの途中で何通りもの大きさの字を作らないように、1/4 倍ごとにそろえる（残りは行列で伸ばす）。
+            Matrix4x4 matrix = GUI.matrix;
+            int size = style.fontSize;
+            float step = Mathf.Clamp(Mathf.Round(Mathf.Sqrt(matrix.m00 * matrix.m00 + matrix.m10 * matrix.m10) * 4f) * 0.25f, 0.5f, 4f);
+            if (size <= 0 || Mathf.Approximately(step, 1f))
+            {
+                GUI.Label(rect, content, style);
+            }
+            else
+            {
+                style.fontSize = Mathf.Max(6, Mathf.RoundToInt(size * step));
+                float ratio = style.fontSize / (float)size;
+                GUI.matrix = matrix * Matrix4x4.Scale(new Vector3(1f / ratio, 1f / ratio, 1f));
+                GUI.Label(new Rect(rect.x * ratio, rect.y * ratio, rect.width * ratio, rect.height * ratio), content, style);
+                GUI.matrix = matrix;
+                style.fontSize = size;
+            }
             Restore(style, before);
         }
 

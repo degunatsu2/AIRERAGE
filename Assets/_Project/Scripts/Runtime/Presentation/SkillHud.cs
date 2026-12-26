@@ -8,6 +8,7 @@ using Airerage.Runtime.Data;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -15,7 +16,7 @@ namespace Airerage.Runtime.Presentation
     /// <summary>
     /// 自分の特殊攻撃 2 つと必殺技の表示（docs/13_character_plan.md T5-4）。画面の下の中央に、斜めの札を 3 枚並べる
     /// （左から 特殊攻撃 1・特殊攻撃 2・必殺技。キー、技の名前か絵）。
-    /// - 特殊攻撃: クールタイムの間は、たまった分だけ左から色がつき、残りの秒数を出す。使えるときは縁が明るい。
+    /// - 特殊攻撃: クールタイムの間は、たまった分だけ左から色がつき、残りの秒数を出す。使えるときは面ごと技の色になり、名前が墨の文字になる。
     /// - 必殺技: ゲージ（0〜100%）のたまった分だけ金色がつき、％を小数第 1 位まで出す。必殺技を出せる量（キャラクターごと）の位置に
     ///   虹色の線を引く。出せるようになったら縁が虹色に光って「READY!」（ユーザーの要望、2026-10-15）。
     /// - 使えるようになった瞬間は札が白く光り、小さな音を鳴らす（_audio があれば）。技を出している間は縁が白い。
@@ -38,35 +39,17 @@ namespace Airerage.Runtime.Presentation
     public sealed class SkillHud : MonoBehaviour
     {
         public const int SlotCount = 3;
-        private const int SlotWidth = 118;
-        private const int SlotHeight = 60;
-        private const float SlotGap = 10f;
-        private const float BottomMargin = 16f;
-        private const int Slant = 14;
-        private const int LineWidth = Slant + 6;
-        private const float ReadyFlashSeconds = 0.35f;
+        private const float BottomMargin = 18f;
 
-        // 使えるようになった瞬間に、左から右へ走る光の帯の時間と、使えるゲージの間に帯を走らせる間隔（曲の拍）。
-        private const float SweepSeconds = 0.34f;
-        private const int SweepWidth = 46;
+        // 必殺技が使える間に、光の面を走らせる間隔（曲の拍）。
         private const int SuperSweepBeats = 4;
-        // スタックのゲージ（札の左の縁に沿った細い帯。ユーザーの要望、2026-10-16）。
-        private const int StackWidth = 5;
-        private const int StackSpacing = 4;
-        private const int StackGap = 2;
-        // バンクハイストのゲージの帯（札の中の底の縁の上。2 本）の太さと間、縁の内側までの幅（ピクセル）と、10 秒ごとの帯の色。
-        private const int HeistBarHeight = 4;
-        private const int HeistBarGap = 1;
-        private const float HeistBarInset = 3f;
-        private static readonly Color HeistTenColor = new Color(1f, 0.55f, 0.15f);
 
         /// <summary>頭上の通知を出している長さ（秒）。</summary>
         public const float HeadNoticeSeconds = 1.4f;
 
         // 逆転の恩恵の印（必殺技の札の真上のすぐ上。幅と高さ、札との間、現れる・消える秒数。文字が枠に収まるよう横長に。2026-11-02 の指摘）。
-        private const float BuffWidth = 92f;
-        private const float BuffHeight = 30f;
-        private const float BuffGap = 3f;
+        private const float BuffHeight = 25f;
+        private const float BuffGap = 8f;
         private const float BuffInSeconds = 0.4f;
         private const float BuffOutSeconds = 0.35f;
         private static readonly Color BuffColor = new Color(0.55f, 1f, 0.55f);
@@ -77,10 +60,6 @@ namespace Airerage.Runtime.Presentation
         private static readonly string[] KeyNames = { "Q", "E", "R" };
         private static readonly string[] PadNames = { "LT", "RT", "Y" };
         private static readonly string[] BothNames = { "Q / LT", "E / RT", "R / Y" };
-        private static readonly Color Fill = new Color(0.03f, 0.05f, 0.09f, 0.82f);
-        private static readonly Color Idle = new Color(0.45f, 0.5f, 0.6f, 0.9f);
-        private static readonly Color SpecialColor = new Color(0.35f, 0.85f, 1f);
-        private static readonly Color SuperColor = new Color(1f, 0.78f, 0.2f);
 
         [Tooltip("状態を読む相手（SimulationRunner か OnlineRunner。ISimulationFeed）")]
         [SerializeField] private MonoBehaviour _source;
@@ -94,24 +73,9 @@ namespace Airerage.Runtime.Presentation
         private readonly Slot[] _slots = { new Slot(), new Slot(), new Slot() };
         private readonly HudOcclusion.Link _occlusion = new HudOcclusion.Link();
         private readonly List<HeadNotice> _notices = new List<HeadNotice>();
-        private readonly Texture2D[] _partial = new Texture2D[SlotCount];
-        private readonly int[] _partialWidth = { -1, -1, -1 };
-        private readonly Texture2D[] _stack = new Texture2D[SlotCount];
-        private readonly int[] _stackKey = { -1, -1, -1 };
-        private Color32[] _pixels;
+        private readonly HudSheet[] _sheets = { new HudSheet(), new HudSheet(), new HudSheet() };
         private ISimulationFeed _feed;
-        private Texture2D _fill;
-        private Texture2D _frame;
-        private Texture2D _line;
-        private Texture2D _sweep;
         private MusicClock _clock;
-        private readonly Texture2D[] _heistBands = new Texture2D[2];
-        private GUIStyle _key;
-        private GUIStyle _name;
-        private GUIStyle _number;
-        private GUIStyle _notice;
-        private GUIStyle _buff;
-        private Texture2D _upArrow;
         private readonly List<CharacterState> _states = new List<CharacterState>();
         private int _buffRank;
         private int _fadingRank;
@@ -120,14 +84,12 @@ namespace Airerage.Runtime.Presentation
         private const float PickupInSeconds = 0.32f;
         private const float PickupHoldSeconds = 2.83f;
         private const float PickupOutSeconds = 0.3f;
-        private const float PickupHeight = 78f;
-        private const float PickupWidthExtra = 70f;
+        private const float PickupHeight = 82f;
+        private const float PickupWidthExtra = 40f;
         private int _pickupSeen = -1;
         private int _pickupCharacter = -1;
         private Airerage.Core.Items.ItemId _pickupItem;
         private float _pickupAt = -10f;
-        private GUIStyle _pickupName;
-        private GUIStyle _pickupKind;
         private GUIStyle _pickupText;
         // アイテムバッグの枠ごとの「使える」（頭上の通知を出すため。持っているアイテムが変わった枠は数え直す）。
         private readonly bool[] _itemReady = new bool[Airerage.Core.Items.ItemCatalog.BagSlots];
@@ -178,7 +140,7 @@ namespace Airerage.Runtime.Presentation
             /// <summary>技の絵（なければ null。文字で出す）。</summary>
             public Texture2D Icon;
 
-            /// <summary>続けて使える回数（スタック）。2 以上なら札の左にスタックのゲージを出す（1 なら出さない）。</summary>
+            /// <summary>続けて使える回数（スタック）。2 以上なら札の左の縁をスタックのゲージにする（1 なら出さない）。</summary>
             public int MaxCharges = 1;
 
             /// <summary>たまっているスタック（使える回数 ＋ 次の 1 つのたまった割合。0〜MaxCharges）。</summary>
@@ -260,12 +222,9 @@ namespace Airerage.Runtime.Presentation
         private void OnDestroy()
         {
             _wheel.Release();
-            foreach (Texture2D texture in new[] { _fill, _frame, _line, _sweep, _upArrow, _partial[0], _partial[1], _partial[2], _stack[0], _stack[1], _stack[2] })
+            foreach (HudSheet sheet in _sheets)
             {
-                if (texture != null)
-                {
-                    Destroy(texture);
-                }
+                sheet.Dispose();
             }
         }
 
@@ -314,7 +273,7 @@ namespace Airerage.Runtime.Presentation
                     {
                         _audio.Play(SoundId.SkillReady, 0.6f);
                     }
-                    AddHeadNotice(slot, Slots[i] == AttackSlot.Super ? SuperColor : SpecialColor);
+                    AddHeadNotice(slot, Slots[i] == AttackSlot.Super ? SkillBlade.Super : SkillBlade.Special);
                 }
             }
             _notices.RemoveAll(n => Time.time - n.At >= HeadNoticeSeconds);
@@ -505,7 +464,7 @@ namespace Airerage.Runtime.Presentation
         {
             float age = Time.time - _pickupAt;
             float end = PickupInSeconds + PickupHoldSeconds + PickupOutSeconds;
-            if (age >= end || !Airerage.Core.Items.ItemCatalog.IsValid(_pickupItem))
+            if (!HudCanvas.Painting || age >= end || !Airerage.Core.Items.ItemCatalog.IsValid(_pickupItem))
             {
                 return;
             }
@@ -516,63 +475,46 @@ namespace Airerage.Runtime.Presentation
             float cover = UiEase.Glide(UiEase.Span(leave, 0f, PickupOutSeconds * 0.5f));
             float gone = UiEase.InCubic(UiEase.Span(leave, PickupOutSeconds * 0.45f, PickupOutSeconds * 0.55f));
             // 画面からはみ出さない所に置く（ローカル対戦の端の人の札など）。
-            float left = Mathf.Clamp(center - width * 0.5f, 4f, Mathf.Max(4f, Screen.width - width - 4f));
+            float left = Mathf.Clamp(center - width * 0.5f, 8f, Mathf.Max(8f, Screen.width - width - 8f));
             var rect = new Rect(left, bottom - PickupHeight, width, PickupHeight);
             Color accent = ItemIcons.Accent(_pickupItem);
+            ShapeBrush b = HudCanvas.Begin(rect.center);
+            // 斜めの辺の分だけ、札の幅は四角より狭い。
+            SkillBlade.Pickup(b, rect.width - PickupHeight * Skin.Lean * 0.6f, PickupHeight, accent, run, peel, cover, gone, Mathf.Exp(-22f * age));
+            HudCanvas.End();
+            if (peel < 0.35f || cover > 0f)
+            {
+                return;
+            }
             Color previous = GUI.color;
             Matrix4x4 matrix = GUI.matrix;
-            if (peel > 0f && cover < 1f)
+            float icon = PickupHeight - 18f;
+            Texture2D texture = ItemIcons.Get(_pickupItem);
+            if (texture != null)
             {
-                GUI.color = HudFade.Apply(Fill);
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                GUI.color = HudFade.Apply(new Color(accent.r, accent.g, accent.b, 1f));
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2f), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
-                // 右の縁（なかったので、縁の右側が切れて見えた。2026-11-06 の指摘）。
-                GUI.DrawTexture(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), Texture2D.whiteTexture);
-                float icon = PickupHeight - 16f;
-                Texture2D texture = ItemIcons.Get(_pickupItem);
-                if (texture != null)
-                {
-                    // 絵は、少し回りながら大きく飛び出して収まる。
-                    float stamp = UiEase.Span(age, 0.13f, 0.26f);
-                    var at = new Rect(rect.x + 12f, rect.y + 8f, icon, icon);
-                    GUI.matrix = matrix * HudScale.Around(at.center, 0.4f + 0.6f * UiEase.OutBack(stamp, 2.6f), -16f * (1f - UiEase.Expo(stamp)));
-                    GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, UiEase.Clamp01(stamp * 5f)));
-                    GUI.DrawTexture(at, texture, ScaleMode.ScaleToFit);
-                    GUI.matrix = matrix;
-                }
-                float textX = rect.x + 20f + icon;
-                float textWidth = rect.xMax - 10f - textX;
-                for (int line = 0; line < 2; line++)
-                {
-                    // 名前と種類、少し遅れて効果の文が、左から滑り込む。
-                    float slide = UiEase.Expo(UiEase.Span(age, 0.17f + 0.06f * line, 0.24f));
-                    float x = textX - 18f * (1f - slide);
-                    GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, UiEase.Clamp01(slide * 1.6f - 0.4f)));
-                    if (line == 0)
-                    {
-                        _pickupName.normal.textColor = Color.white;
-                        GameFonts.Label(new Rect(x, rect.y + 5f, textWidth, 22f), ItemTexts.Name(_pickupItem), _pickupName);
-                        _pickupKind.normal.textColor = Color.Lerp(accent, Color.white, 0.45f);
-                        GameFonts.Label(new Rect(textX, rect.y + 5f, textWidth, 22f), ItemTexts.Kind(_pickupItem), _pickupKind);
-                    }
-                    else
-                    {
-                        _pickupText.normal.textColor = new Color(0.86f, 0.9f, 0.96f);
-                        GameFonts.Label(new Rect(x, rect.y + 27f, textWidth, rect.height - 31f), ItemTexts.Description(_pickupItem), _pickupText);
-                    }
-                }
+                // 絵は、少し回りながら大きく飛び出して収まる。
+                float stamp = UiEase.Span(age, 0.13f, 0.26f);
+                var at = new Rect(rect.x + 10f, rect.y + 9f, icon, icon);
+                GUI.matrix = matrix * HudScale.Around(at.center, 0.4f + 0.6f * UiEase.OutBack(stamp, 2.6f), -16f * (1f - UiEase.Expo(stamp)));
+                GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, UiEase.Clamp01(stamp * 5f)));
+                GUI.DrawTexture(at, texture, ScaleMode.ScaleToFit);
+                GUI.matrix = matrix;
             }
-            // 覆う帯（来るときは右へ剥がれ、帰るときは左から覆って右へ抜ける）。
-            float from = leave > 0f ? gone : peel;
-            float to = leave > 0f ? cover : run;
-            if (to - from > 0.002f)
-            {
-                GUI.color = HudFade.Apply(Color.Lerp(accent, Color.white, Mathf.Exp(-22f * age)));
-                GUI.DrawTexture(new Rect(rect.x + rect.width * from, rect.y, rect.width * (to - from), rect.height), Texture2D.whiteTexture);
-            }
+            // 名前と種類、少し遅れて効果の文が、左から滑り込む。
+            float textX = rect.x + 28f + icon;
+            float textWidth = rect.xMax - 18f - textX;
+            float slide = UiEase.Expo(UiEase.Span(age, 0.17f, 0.24f));
+            float alpha = UiEase.Clamp01(slide * 1.6f - 0.4f);
+            b = HudCanvas.Begin(new Vector2(textX, rect.y + 17f));
+            string kind = ItemTexts.Kind(_pickupItem);
+            float kindWidth = HudCanvas.Width(kind, 9f) + 16f;
+            HudCanvas.Text(ItemTexts.Name(_pickupItem), -18f * (1f - slide), -6.5f, 13f, 0f, new Color(1f, 1f, 1f, alpha), textWidth - kindWidth - 12f);
+            b.Slant(textWidth - kindWidth * 0.5f, 0f, kindWidth, 17f, Skin.Lean, ActParts.Fade(accent, alpha));
+            HudCanvas.Text(kind, textWidth - kindWidth * 0.5f, -4.5f, 9f, 0.5f, ActParts.Fade(Skin.On(accent), alpha));
+            HudCanvas.End();
+            slide = UiEase.Expo(UiEase.Span(age, 0.23f, 0.24f));
+            GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, UiEase.Clamp01(slide * 1.6f - 0.4f)));
+            GameFonts.Label(new Rect(textX - 18f * (1f - slide), rect.y + 30f, textWidth, rect.height - 32f), ItemTexts.Description(_pickupItem), _pickupText);
             GUI.color = previous;
         }
 
@@ -656,43 +598,45 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
-            if (!_slots[0].Shown)
+            if (!_slots[0].Shown || !HudCanvas.Painting)
             {
                 return;
             }
-            EnsureResources();
             Matrix4x4 matrix = GUI.matrix;
-            // 画面の下を人数で等分した、自分の番号の場所（狭ければ縮める）。CPU（人の後ろの番号）には札を出さないので数えない。
+            // 画面の下を人数で等分した、自分の番号の場所（狭ければ縮める）。CPU（人の後ろの番号）には札を出さないので数えない（docs/16）。
             // 上（above）は、ローカル対戦の名前と逆転の恩恵の印の分。
-            Place(out float x, out float y, out float total, out float above);
+            Place(out float center, out float y, out float above);
             // キャラクターと重なったら、札を透かす（HudOcclusion。名前とスタックのゲージを含めた範囲を、画面の座標で調べる）。
-            float side = StackSpacing + StackWidth;
-            var area = new Rect(x - side, y - above, total + side * 2f, SlotHeight + above);
+            float half = SkillBlade.Total * 0.5f + SkillBlade.StackWidth;
+            var area = new Rect(center - half, y - above, half * 2f, SkillBlade.Height + SkillBlade.Edge + above);
             Rect onScreen = HudScale.ToScreen(area);
             EdgeGuideLayer.KeepClear(this, 0, onScreen);
             HudFade.Begin(_occlusion.AlphaFor(this, 0, onScreen));
             for (int i = 0; i < SlotCount; i++)
             {
-                DrawSlot(_slots[i], i, new Rect(x + i * (SlotWidth + SlotGap), y, SlotWidth, SlotHeight));
+                DrawSlot(_slots[i], i, new Vector2(center + SkillBlade.CenterOf(i), y + SkillBlade.Height * 0.5f));
             }
             if (_player >= 0)
             {
-                GuidePlate.DrawText(new Rect(x, y - 24f, total, 22f), _feed.LabelOf(_player), _name, _feed.ColorOf(_player));
+                // 名前は、特殊攻撃 2 枚の間の上（逆転の恩恵の印は必殺技の上なので、重ならない）。
+                ShapeBrush b = HudCanvas.Begin(new Vector2(center + SkillBlade.CenterOf(1) - 10f, y - above + 11f));
+                string label = _feed.LabelOf(_player);
+                Color color = _feed.ColorOf(_player);
+                SkillBlade.NameFace(b, HudCanvas.Width(label, 11f, 0.05f), color);
+                HudCanvas.Text(label, 0f, -5.5f, 11f, 0.5f, Skin.On(color), 0f, 0.05f);
+                HudCanvas.End();
             }
-            // 逆転の恩恵の印（必殺技の札の真上のすぐ上。ローカル対戦の名前は札の全体の真ん中なので、重ならない）。
-            float superCenter = x + 2 * (SlotWidth + SlotGap) + SlotWidth * 0.5f;
-            float buffBottom = y - BuffGap;
-            DrawBuff(new Vector2(superCenter, buffBottom - BuffHeight * 0.5f));
+            // 逆転の恩恵の印（必殺技の札の真上のすぐ上）。
+            DrawBuff(new Vector2(center + SkillBlade.CenterOf(2) + 20f, y - BuffGap - BuffHeight * 0.5f));
             HudFade.End();
             GUI.matrix = matrix;
             DrawHeadNotices();
         }
 
-        // 札の並びの場所（ローカル対戦は、画面の下を人数で等分した自分の場所。狭ければ GUI.matrix を縮める）。
-        private void Place(out float x, out float y, out float total, out float above)
+        // 札の並びの場所（真ん中の x と、札の上の端。ローカル対戦は、画面の下を人数で等分した自分の場所。狭ければ GUI.matrix を縮める）。
+        private void Place(out float center, out float y, out float above)
         {
-            total = SlotCount * SlotWidth + (SlotCount - 1) * SlotGap;
-            float center = Screen.width * 0.5f;
+            center = Screen.width * 0.5f;
             if (_player >= 0)
             {
                 int people = _feed.CharacterCount;
@@ -706,16 +650,15 @@ namespace Airerage.Runtime.Presentation
                 float width = Screen.width / (float)Mathf.Max(1, people);
                 center = width * (_player + 0.5f);
                 // オプションの HUD SIZE で大きくする（自分の場所に収まらなければ収まる大きさまで。HudScale。docs/23 6.4）。
-                float fit = width * 0.92f / (total + 2f * (StackSpacing + StackWidth));
+                float fit = width * 0.94f / (SkillBlade.Total + 2f * SkillBlade.StackWidth);
                 HudScale.Begin(new Vector2(center, Screen.height), Mathf.Min(HudScale.Factor, fit));
             }
             else
             {
                 HudScale.Begin(new Vector2(center, Screen.height));
             }
-            x = center - total * 0.5f;
-            y = Screen.height - BottomMargin - SlotHeight;
-            above = Mathf.Max(24f, BuffGap + BuffHeight);
+            y = Screen.height - BottomMargin - SkillBlade.Height;
+            above = BuffGap + BuffHeight;
         }
 
         /// <summary>拾ったアイテムの札を描く（SkillHudFront から。名前と逆転の恩恵の印のさらに上。キャラクターと重なっても透かさない）。</summary>
@@ -727,10 +670,10 @@ namespace Airerage.Runtime.Presentation
             }
             // ゲームパッドの ITEM MENU の頭上のアイテムバッグ（画面の座標で描く。ローカル対戦の札の縮小は効かせない）。
             _wheel.Draw(_feed, _camera != null ? _camera : Camera.main);
-            EnsureResources();
+            _pickupText = _pickupText ?? GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, alignment = TextAnchor.UpperLeft, wordWrap = true, clipping = TextClipping.Clip });
             Matrix4x4 matrix = GUI.matrix;
-            Place(out float x, out float y, out float total, out float above);
-            DrawPickup(x + total * 0.5f, y - above - 6f, total + PickupWidthExtra);
+            Place(out float center, out float y, out float above);
+            DrawPickup(center, y - above - 8f, SkillBlade.Total + PickupWidthExtra);
             GUI.matrix = matrix;
         }
 
@@ -751,240 +694,58 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
-        private void DrawBuffBadge(Vector2 center, int rank, float alpha, float scale, float flash)
+        private static void DrawBuffBadge(Vector2 center, int rank, float alpha, float scale, float flash)
         {
             if (alpha <= 0f)
             {
                 return;
             }
-            Matrix4x4 matrix = GUI.matrix;
-            GUI.matrix *= HudScale.Around(center, scale);
-            var rect = new Rect(center.x - BuffWidth * 0.5f, center.y - BuffHeight * 0.5f, BuffWidth, BuffHeight);
-            Color previous = GUI.color;
-            GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.09f, 0.85f * alpha));
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            // 白い縁（2 ピクセル）。
-            GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, alpha));
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, 2f, rect.height), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), Texture2D.whiteTexture);
-            // 上向きの矢印（右向きの矢印を回す）と順位。
-            Color accent = Color.Lerp(BuffColor, Color.white, flash);
-            accent.a = alpha;
-            var arrow = new Rect(rect.x + 8f, rect.y + 4f, BuffHeight - 8f, BuffHeight - 8f);
-            Matrix4x4 beforeArrow = GUI.matrix;
-            GUI.matrix *= HudScale.Around(arrow.center, 1f, -90f);
-            GUI.color = HudFade.Apply(accent);
-            GUI.DrawTexture(arrow, _upArrow);
-            GUI.matrix = beforeArrow;
-            GuidePlate.DrawText(new Rect(arrow.xMax + 4f, rect.y, rect.xMax - arrow.xMax - 12f, rect.height), RankText(rank), _buff, accent);
-            if (flash > 0f)
-            {
-                GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, 0.6f * flash * alpha));
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            }
-            GUI.color = previous;
-            GUI.matrix = matrix;
+            SkillBlade.Buff(HudCanvas.Begin(center), RankText(rank), alpha, scale, flash, BuffColor);
+            HudCanvas.End();
         }
 
-        private void DrawSlot(Slot slot, int index, Rect rect)
+        // 札 1 枚（center は札の真ん中）。面と文字は取っておき、光だけ毎フレーム描く。
+        private void DrawSlot(Slot slot, int index, Vector2 center)
         {
             bool super = Slots[index] == AttackSlot.Super;
-            Color accent = super ? SuperColor : SpecialColor;
-            Color previous = GUI.color;
-            Matrix4x4 matrix = GUI.matrix;
             float sinceReady = Time.time - slot.ReadyAt;
             float sinceUsed = Time.time - slot.UsedAt;
             float light = Mathf.Lerp(0.35f, 1f, AccessibilitySettings.Current.Flash01);
-
-            // 使えるようになった: 同じ形の縁が外へ広がって消え、札が跳ねる。使った: 押し込まれて戻る。
-            float ghost = sinceReady / 0.38f;
-            if (ghost >= 0f && ghost < 1f)
+            float width = SkillBlade.WidthOf(index);
+            var face = new SkillBlade.Face
             {
-                GUI.matrix = matrix * HudScale.Around(rect.center, 1f + 0.42f * UiEase.Expo(ghost));
-                GUI.color = HudFade.Apply(new Color(accent.r, accent.g, accent.b, (1f - ghost) * (1f - ghost)));
-                GUI.DrawTexture(rect, _frame);
-            }
+                IsSuper = super, Ready = slot.Ready, InUse = slot.InUse, Fill = Mathf.Round(slot.ShownFill * width) / width, Line = slot.Line, Text = slot.Text, Label = slot.Label,
+                Key = _player >= 0 ? BothNames[index] : InputPrompts.Pick(KeyNames[index], PadNames[index]), MaxCharges = slot.MaxCharges,
+                Stacks = Mathf.Round(slot.Stacks * 40f) / 40f, HeistFive = slot.HeistFive, HeistTen = slot.HeistTen, Icon = slot.Icon != null && slot.Ready && !super,
+            };
+            // 使えるようになった: 跳ねる。使った: 押し込まれて戻る。
             float pop = Mathf.Exp(-9f * sinceReady) * Mathf.Cos(24f * sinceReady) * 0.15f - Mathf.Exp(-15f * sinceUsed) * 0.13f;
-            GUI.matrix = matrix * HudScale.Around(rect.center, 1f + pop);
-            GUI.color = HudFade.Apply(Fill);
-            GUI.DrawTexture(rect, _fill);
-
-            // たまった分（左から。縁と同じ傾きで切る）。使えるときは薄く、たまっている途中は少し濃く。
-            if (slot.ShownFill > 0.004f)
+            Matrix4x4 matrix = GUI.matrix;
+            if (Mathf.Abs(pop) > 0.002f)
             {
-                GUI.color = HudFade.Apply(new Color(accent.r, accent.g, accent.b, slot.Ready ? 0.28f : 0.45f));
-                GUI.DrawTexture(rect, PartialFill(index, slot.ShownFill));
+                GUI.matrix = matrix * HudScale.Around(center, 1f + pop);
             }
-
-            // 使った瞬間は 2 コマだけ白く、すぐに技の色へ変わって抜ける。
-            if (sinceUsed < 0.3f)
+            HudKey key = new HudKey().Add(face.Ready).Add(face.InUse).Add(face.Fill).Add(face.Line).Add(face.Text).Add(face.Label).Add(face.Key).Add(face.MaxCharges).Add(face.Stacks)
+                .Add(face.HeistFive).Add(face.HeistTen).Add(face.Icon);
+            if (HudCanvas.Begin(_sheets[index], key, center, out ShapeBrush b))
             {
-                Color burst = Color.Lerp(accent, Color.white, Mathf.Exp(-38f * sinceUsed));
-                burst.a = (1f - sinceUsed / 0.3f) * (sinceUsed < 0.034f ? light : 0.8f);
-                GUI.color = HudFade.Apply(burst);
-                GUI.DrawTexture(rect, _fill);
+                SkillBlade.Paint(b, face);
             }
-            float flash = 1f - sinceReady / ReadyFlashSeconds;
-            if (flash > 0f)
+            HudCanvas.End();
+            if (face.Icon)
             {
-                GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, 0.8f * flash * flash * light));
-                GUI.DrawTexture(rect, _fill);
+                Color previous = GUI.color;
+                GUI.color = HudFade.Apply(Color.white);
+                GUI.DrawTexture(new Rect(center.x - 17f, center.y - 15f, 34f, 34f), slot.Icon, ScaleMode.ScaleToFit);
+                GUI.color = previous;
             }
-            DrawSweep(rect, sinceReady - 0.03f, Color.white, 0.9f * light);
-            if (super && slot.Ready && !slot.InUse)
+            if (super || sinceReady < 0.5f || sinceUsed < 0.5f)
             {
-                // 必殺技が出せる間は、小節の頭ごとに虹色の光の帯が走る（曲に合わせる）。
                 _clock = _clock != null ? _clock : MusicClock.Find();
-                if (_clock != null)
-                {
-                    DrawSweep(rect, _clock.Since(SuperSweepBeats) * 0.7f, Color.HSVToRGB(Mathf.Repeat(Time.time / 1.2f + 0.4f, 1f), 0.4f, 1f), 0.45f * light);
-                }
-            }
-
-            // 必殺技を出せるゲージの量の位置に、縁と同じ傾きの虹色の線。
-            if (slot.Line >= 0f)
-            {
-                float lineX = rect.x + slot.Line * (SlotWidth - Slant) - (LineWidth - Slant) * 0.5f;
-                GUI.color = HudFade.Apply(Color.HSVToRGB(Mathf.Repeat(Time.time / 1.2f, 1f), 0.7f, 1f));
-                GUI.DrawTexture(new Rect(lineX, rect.y, LineWidth, rect.height), _line);
-            }
-
-            if (slot.InUse)
-            {
-                GUI.color = HudFade.Apply(Color.white);
-            }
-            else if (super && slot.Ready)
-            {
-                GUI.color = HudFade.Apply(Color.HSVToRGB(Mathf.Repeat(Time.time / 1.2f, 1f), 0.6f, 1f));
-            }
-            else
-            {
-                GUI.color = HudFade.Apply(slot.Ready ? accent : Idle);
-            }
-            GUI.DrawTexture(rect, _frame);
-            bool heist = slot.HeistFive >= 0f;
-            if (heist)
-            {
-                // バンクハイストの詠唱中: 札の中の底の縁の上に、5 秒ごと（下）と 10 秒ごと（上）にいっぱいになる細い横の帯
-                // （ユーザーの要望、2026-10-29）。
-                DrawHeistBar(rect, 0, slot.HeistFive, SuperColor);
-                DrawHeistBar(rect, 1, slot.HeistTen, HeistTenColor);
-            }
-            if (slot.MaxCharges > 1)
-            {
-                // 札の左の縁に沿った、スタックの数だけ縦に分けたゲージ（下からたまる）。
-                GUI.color = HudFade.Apply(Color.white);
-                GUI.DrawTexture(new Rect(rect.x - StackSpacing - StackWidth, rect.y, StackWidth + Slant + 1, SlotHeight),
-                    StackGauge(index, slot.MaxCharges, slot.Stacks, accent));
-            }
-            GUI.color = previous;
-
-            string keys = _player >= 0 ? BothNames[index] : InputPrompts.Pick(KeyNames[index], PadNames[index]);
-            GuidePlate.DrawText(new Rect(rect.x + Slant + 6f, rect.y + 3f, rect.width - Slant - 10f, 16f), keys, _key,
-                new Color(1f, 1f, 1f, 0.75f));
-            // 詠唱中のゲージの帯の分だけ、真ん中の文字と下の文字を上げる。
-            float lift = heist ? (HeistBarHeight + HeistBarGap) * 2f : 0f;
-            var center = new Rect(rect.x + 4f, rect.y + 18f - lift * 0.5f, rect.width - 8f, 28f);
-            bool iconShown = slot.Icon != null && slot.Ready && !super;
-            if (iconShown)
-            {
-                GUI.DrawTexture(new Rect(center.center.x - 14f, center.center.y - 14f, 28f, 28f), slot.Icon, ScaleMode.ScaleToFit);
-            }
-            else
-            {
-                bool bold = slot.Ready && !super;
-                GUIStyle style = bold ? _name : _number;
-                int size = style.fontSize;
-                style.fontSize = FitSize(slot.Text, style);
-                GuidePlate.DrawText(center, slot.Text, style, slot.Ready ? Color.white : new Color(1f, 1f, 1f, 0.85f));
-                style.fontSize = size;
-            }
-            if (!string.IsNullOrEmpty(slot.Label))
-            {
-                Color labelColor = super && slot.Ready
-                    ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.2f + 0.3f, 1f), 0.45f, 1f)
-                    : new Color(1f, 1f, 1f, 0.55f);
-                GuidePlate.DrawText(new Rect(rect.x + 6f + lift * Slant / SlotHeight, rect.y + rect.height - 17f - lift, rect.width - Slant - 8f, 14f),
-                    slot.Label, _key, labelColor);
+                SkillBlade.Glow(HudCanvas.Begin(center), face, sinceReady, sinceUsed, _clock != null ? _clock.Since(SuperSweepBeats) : 9f, Time.time, light);
+                HudCanvas.End();
             }
             GUI.matrix = matrix;
-        }
-
-        // 札の真ん中の文字の大きさ。斜めの縁の内側に収まらない長い名前（SKY ROCKET など）は縮める。
-        private int FitSize(string text, GUIStyle style)
-        {
-            int full = style.fontSize;
-            if (string.IsNullOrEmpty(text) || text.Length <= 5)
-            {
-                return full;
-            }
-            var key = new FitKey(text, full);
-            if (!_fitted.TryGetValue(key, out int size))
-            {
-                float room = SlotWidth - Slant - 14f;
-                float width = GameFonts.CalcSize(style, new GUIContent(text)).x;
-                size = width <= room ? full : Mathf.Max(11, Mathf.FloorToInt(full * room / width));
-                _fitted[key] = size;
-            }
-            return size;
-        }
-
-        private readonly struct FitKey : System.IEquatable<FitKey>
-        {
-            private readonly string _text;
-            private readonly int _size;
-
-            public FitKey(string text, int size)
-            {
-                _text = text;
-                _size = size;
-            }
-
-            public bool Equals(FitKey other) => _size == other._size && _text == other._text;
-
-            public override bool Equals(object obj) => obj is FitKey other && Equals(other);
-
-            public override int GetHashCode() => _text.GetHashCode() * 31 + _size;
-        }
-
-        private readonly Dictionary<FitKey, int> _fitted = new Dictionary<FitKey, int>();
-
-        // 札の中を、縁と同じ傾きの光の帯が左から右へ走る（age は走り始めてからの秒）。
-        private void DrawSweep(Rect rect, float age, Color color, float strength)
-        {
-            float t = age / SweepSeconds;
-            if (t < 0f || t >= 1f)
-            {
-                return;
-            }
-            float x = Mathf.Lerp(rect.x, rect.xMax - SweepWidth, UiEase.InOutCubic(t));
-            color.a = strength * Mathf.Sin(t * Mathf.PI);
-            GUI.color = HudFade.Apply(color);
-            GUI.DrawTexture(new Rect(x, rect.y, SweepWidth, rect.height), _sweep);
-        }
-
-        // 札 slot の中の、底の縁の上から bar 本目（0 が下）の細い帯（札と同じ傾き。暗い下地に、左からたまる色）。
-        private void DrawHeistBar(Rect slot, int bar, float fill, Color color)
-        {
-            int top = HeistBarTop(bar);
-            var rect = new Rect(slot.x, slot.y + top, SlotWidth, HeistBarHeight);
-            GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.6f));
-            GUI.DrawTexture(rect, _heistBands[bar]);
-            // たまった分: 帯の左の端から、帯の長さ × fill までを切り取って描く。
-            float start = Slant * (1f - (top + HeistBarHeight * 0.5f) / SlotHeight) + HeistBarInset;
-            float length = SlotWidth - Slant - HeistBarInset * 2f;
-            GUI.BeginGroup(new Rect(rect.x, rect.y, start + length * Mathf.Clamp01(fill), rect.height));
-            GUI.color = HudFade.Apply(color);
-            GUI.DrawTexture(new Rect(0f, 0f, SlotWidth, HeistBarHeight), _heistBands[bar]);
-            GUI.EndGroup();
-        }
-
-        // bar 本目（0 が下）の帯の上の端（札の上からのピクセル）。
-        private static int HeistBarTop(int bar)
-        {
-            return SlotHeight - Mathf.CeilToInt(HeistBarInset) - HeistBarHeight - bar * (HeistBarHeight + HeistBarGap);
         }
 
         // 頭上の通知: 自分のキャラクターの頭の上に、小さな札（技の名前か絵）が浮かび上がって消える。重なったら上へ積む。
@@ -1001,8 +762,8 @@ namespace Airerage.Runtime.Presentation
                 // 透明の間（THIEF の E）は、居場所が分かるので出さない。
                 return;
             }
-            const float height = 24f;
-            const float gap = 4f;
+            const float height = 23f;
+            const float gap = 7f;
             // 札が浮き上がる画素も、場所に含める。
             const float drift = 14f;
             float tall = _notices.Count * (height + gap) - gap + drift;
@@ -1019,167 +780,23 @@ namespace Airerage.Runtime.Presentation
                 float age = Time.time - notice.At;
                 float open = UiEase.Expo(UiEase.Span(age, 0f, 0.16f)) * (1f - UiEase.InCubic(UiEase.Span(age, HeadNoticeSeconds - 0.14f, 0.14f)));
                 float cover = Mathf.Exp(-13f * age);
-                float alpha = open > 0.85f ? 1f - cover : 0f;
                 float rise = UiEase.Expo(UiEase.Span(age, 0f, 0.4f)) * drift;
-                float width = (notice.Icon != null ? 30f : 16f + notice.Text.Length * 9f) * open;
-                float y = at.y + tall * 0.5f - height - rise - (_notices.Count - 1 - i) * (height + gap);
-                var rect = new Rect(at.x - width * 0.5f, y, width, height);
-                GUI.color = HudFade.Apply(Color.Lerp(new Color(0.03f, 0.05f, 0.09f, 0.8f), Color.Lerp(notice.Color, Color.white, cover), cover));
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                GUI.color = HudFade.Apply(new Color(notice.Color.r, notice.Color.g, notice.Color.b, 1f));
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
-                if (alpha <= 0f)
+                float width = notice.Icon != null ? 34f : HudCanvas.Width(notice.Text, 11f, 0.03f) + 24f;
+                float y = at.y + tall * 0.5f - height * 0.5f - rise - (_notices.Count - 1 - i) * (height + gap);
+                var center = new Vector2(at.x, y);
+                float alpha = SkillBlade.Notice(HudCanvas.Begin(center), width, height, open, cover, notice.Color);
+                if (notice.Icon == null && alpha > 0f)
                 {
-                    continue;
+                    HudCanvas.Text(notice.Text, 0f, -5.5f, 11f, 0.5f, new Color(1f, 1f, 1f, alpha), 0f, 0.03f);
                 }
-                if (notice.Icon != null)
+                HudCanvas.End();
+                if (notice.Icon != null && open > 0.85f)
                 {
-                    GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, alpha));
-                    GUI.DrawTexture(new Rect(rect.x + 3f, rect.y + 1f, 24f, 20f), notice.Icon, ScaleMode.ScaleToFit);
-                }
-                else
-                {
-                    GuidePlate.DrawText(rect, notice.Text, _notice, new Color(1f, 1f, 1f, alpha));
+                    GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, 1f - cover));
+                    GUI.DrawTexture(new Rect(center.x - 12f, center.y - 10f, 24f, 20f), notice.Icon, ScaleMode.ScaleToFit);
                 }
             }
             GUI.color = previous;
-        }
-
-        // たまった分の形（札の形のうち、左から fraction の割合まで。縁と同じ傾きで切る）。幅が変わったときだけ作り直す。
-        private Texture2D PartialFill(int index, float fraction)
-        {
-            int width = Mathf.RoundToInt(fraction * (SlotWidth - Slant));
-            if (_partial[index] != null && _partialWidth[index] == width)
-            {
-                return _partial[index];
-            }
-            if (_partial[index] == null)
-            {
-                _partial[index] = TimerPlate.Create($"SkillSlotPartial{index}", SlotWidth, SlotHeight, (x, y) => 0f);
-            }
-            _pixels = _pixels ?? new Color32[SlotWidth * SlotHeight];
-            for (int yFromTop = 0; yFromTop < SlotHeight; yFromTop++)
-            {
-                int row = (SlotHeight - 1 - yFromTop) * SlotWidth;
-                float left = Slant * (1f - (yFromTop + 0.5f) / SlotHeight);
-                for (int x = 0; x < SlotWidth; x++)
-                {
-                    bool inside = InsideSlot(x, yFromTop, 0f) && x + 0.5f <= left + width;
-                    _pixels[row + x] = new Color32(255, 255, 255, inside ? (byte)255 : (byte)0);
-                }
-            }
-            _partial[index].SetPixels32(_pixels);
-            _partial[index].Apply();
-            _partialWidth[index] = width;
-            return _partial[index];
-        }
-
-        // スタックのゲージの形（札の左の縁と同じ傾きの細い帯を、スタックの数だけ縦に分ける）。たまった区切りは明るく、たまっている途中の
-        // 区切りは途中まで薄く、空の区切りは暗く。見た目が変わったときだけ作り直す。
-        private Texture2D StackGauge(int index, int maxCharges, float stacks, Color accent)
-        {
-            int full = Mathf.FloorToInt(stacks + 1e-4f);
-            float segment = (SlotHeight - StackGap * (maxCharges - 1)) / (float)maxCharges;
-            int partialRows = full < maxCharges ? Mathf.RoundToInt((stacks - full) * segment) : 0;
-            int key = (maxCharges * 16 + full) * 256 + partialRows;
-            if (_stack[index] != null && _stackKey[index] == key)
-            {
-                return _stack[index];
-            }
-            int width = StackWidth + Slant + 1;
-            if (_stack[index] == null)
-            {
-                _stack[index] = TimerPlate.Create($"SkillSlotStack{index}", width, SlotHeight, (x, y) => 0f);
-            }
-            var lit = (Color32)new Color(accent.r, accent.g, accent.b, 1f);
-            var charging = (Color32)new Color(accent.r, accent.g, accent.b, 0.5f);
-            var empty = (Color32)new Color(Fill.r, Fill.g, Fill.b, 0.85f);
-            var none = new Color32(0, 0, 0, 0);
-            var pixels = new Color32[width * SlotHeight];
-            for (int yFromTop = 0; yFromTop < SlotHeight; yFromTop++)
-            {
-                int row = (SlotHeight - 1 - yFromTop) * width;
-                float fromBottom = SlotHeight - (yFromTop + 0.5f);
-                int k = Mathf.FloorToInt(fromBottom / (segment + StackGap));
-                float inSegment = fromBottom - k * (segment + StackGap);
-                bool gap = inSegment > segment || k >= maxCharges;
-                Color32 color = gap ? none : k < full ? lit : k == full && inSegment <= partialRows ? charging : empty;
-                float left = Slant * (1f - (yFromTop + 0.5f) / SlotHeight);
-                for (int x = 0; x < width; x++)
-                {
-                    float px = x + 0.5f;
-                    pixels[row + x] = px >= left && px <= left + StackWidth ? color : none;
-                }
-            }
-            _stack[index].SetPixels32(pixels);
-            _stack[index].Apply();
-            _stackKey[index] = key;
-            return _stack[index];
-        }
-
-        // バンクハイストのゲージの帯の中か（札と同じ傾きで、左右の縁から HeistBarInset だけ内側）。
-        private static bool InsideHeistBand(int x, int yFromTop)
-        {
-            float px = x + 0.5f;
-            float left = Slant * (1f - (yFromTop + 0.5f) / SlotHeight);
-            return px >= left + HeistBarInset && px <= left + SlotWidth - Slant - HeistBarInset;
-        }
-
-        // 札の形（右へ傾いた平行四辺形。上の辺が Slant だけ右）の中か。inset は内側へ縮める量（ピクセル）。
-        private static bool InsideSlot(int x, int yFromTop, float inset)
-        {
-            float px = x + 0.5f;
-            float py = yFromTop + 0.5f;
-            if (py < inset || py > SlotHeight - inset)
-            {
-                return false;
-            }
-            float left = Slant * (1f - py / SlotHeight);
-            return px >= left + inset * 1.2f && px <= left + SlotWidth - Slant - inset * 1.2f;
-        }
-
-        private void EnsureResources()
-        {
-            if (_fill != null)
-            {
-                return;
-            }
-            _fill = TimerPlate.Create("SkillSlotFill", SlotWidth, SlotHeight, (x, y) => InsideSlot(x, y, 0f) ? 1f : 0f);
-            _frame = TimerPlate.Create("SkillSlotFrame", SlotWidth, SlotHeight,
-                (x, y) => InsideSlot(x, y, 0f) && !InsideSlot(x, y, 2.5f) ? 1f : 0f);
-            // バンクハイストのゲージの帯の形（札の縁の内側の、底から bar 本目の行だけ）。
-            for (int bar = 0; bar < _heistBands.Length; bar++)
-            {
-                int top = HeistBarTop(bar);
-                _heistBands[bar] = TimerPlate.Create($"SkillSlotHeistBand{bar}", SlotWidth, HeistBarHeight,
-                    (x, y) => InsideHeistBand(x, top + y) ? 1f : 0f);
-            }
-            // 縁と同じ傾きの細い線（幅 LineWidth の中で、上が右、下が左）。
-            _line = TimerPlate.Create("SkillSlotLine", LineWidth, SlotHeight, (x, y) =>
-            {
-                float center = (LineWidth - Slant) * 0.5f + Slant * (1f - (y + 0.5f) / SlotHeight);
-                return Mathf.Abs(x + 0.5f - center) <= 1.6f ? 1f : 0f;
-            });
-            // 縁と同じ傾きの、両側がぼけた光の帯。
-            _sweep = TimerPlate.Create("SkillSlotSweep", SweepWidth, SlotHeight, (x, y) =>
-            {
-                float left = Slant * (1f - (y + 0.5f) / SlotHeight);
-                float across = (x + 0.5f - left) / (SweepWidth - Slant);
-                return across <= 0f || across >= 1f ? 0f : Mathf.Sin(across * Mathf.PI);
-            });
-            _key = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false });
-            _name = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter, wordWrap = false });
-            _number = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false });
-            _notice = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false });
-            _buff = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow });
-            _pickupName = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip });
-            _pickupKind = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight, wordWrap = false });
-            _pickupText = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.UpperLeft, wordWrap = true, clipping = TextClipping.Clip });
-            _upArrow = GuideIcons.Arrow(32, Color.white);
-            foreach (GUIStyle style in new[] { _key, _name, _number, _notice, _buff })
-            {
-                style.normal.textColor = Color.white;
-            }
         }
     }
 }

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Airerage.Runtime.UI
 {
     /// <summary>
-    /// 説明の札（2026-11-08 のユーザーの要望）: 白地に黒の文字の斜めの札。縁と裏の札はイメージカラー（見出しの札と同じ色）。札の高さは文に
+    /// 説明の札（2026-11-08 のユーザーの要望）: 紙に墨の文字の斜めの札。裏の札はイメージカラー（見出しの札と同じ色）。文は行ごとに札の辺に沿わせる（LineLean）。札の高さは文に
     /// 合わせる（上の端はそのまま、下へ伸びる。画面の大きさが変わって折り返し直したときも合わせ直す）。句読点を行の頭に置かずに折り返す
     /// （LineBreakText）。ステージ選択とメインメニューの右の見出しの下。
     /// </summary>
@@ -17,7 +17,14 @@ namespace Airerage.Runtime.UI
         [Tooltip("札のいちばん低い高さ（ピクセル）")]
         [SerializeField] private float _minHeight = 84f;
 
+        // 札の斜めの辺から文までの、左と右の余白。
+        private const float SideLeft = 30f;
+        private const float SideRight = 26f;
+
         private SlantedPlate _plate;
+        private string _fitted;
+        private float _fittedWidth;
+        private float _fittedHeight;
 
         /// <summary>札。</summary>
         public SlantedPlate Plate => _plate != null ? _plate : _plate = GetComponent<SlantedPlate>();
@@ -74,10 +81,29 @@ namespace Airerage.Runtime.UI
                 return;
             }
             RectTransform rect = Plate.rectTransform;
-            float height = Mathf.Max(_minHeight, _text.preferredHeight + _padding * 2f);
-            if (!Mathf.Approximately(rect.sizeDelta.y, height))
+            if (_text.text != _fitted || !Mathf.Approximately(rect.sizeDelta.x, _fittedWidth))
             {
-                rect.sizeDelta = new Vector2(rect.sizeDelta.x, height);
+                _fitted = _text.text;
+                _fittedWidth = rect.sizeDelta.x;
+                // 札が高いほど斜めの辺が内側へ入り、文の幅が狭くなって行が増える。低い高さから始めて、収まるまで広げる。
+                float height = _minHeight;
+                for (int i = 0; i < 4; i++)
+                {
+                    float lean = height * Plate.Slant * 0.5f;
+                    _text.rectTransform.offsetMin = new Vector2(lean + SideLeft, _padding);
+                    _text.rectTransform.offsetMax = new Vector2(-lean - SideRight, -_padding);
+                    float need = Mathf.Max(_minHeight, _text.preferredHeight + _padding * 2f);
+                    if (need <= height + 0.5f)
+                    {
+                        break;
+                    }
+                    height = need;
+                }
+                _fittedHeight = height;
+            }
+            if (!Mathf.Approximately(rect.sizeDelta.y, _fittedHeight))
+            {
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, _fittedHeight);
             }
         }
 

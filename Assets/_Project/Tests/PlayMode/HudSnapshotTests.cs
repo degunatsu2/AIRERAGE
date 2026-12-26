@@ -6,6 +6,7 @@ using Airerage.Core.Economy;
 using Airerage.Core.Match;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Flow;
+using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using NUnit.Framework;
 using UnityEngine;
@@ -111,6 +112,49 @@ namespace Airerage.PlayMode.Tests
             yield return Wait(2f);
             Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
             OnGuiCapture.SaveAll($"{Folder}/Hud_Results.png", camera, canvases: true);
+            UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results.Turn(1);
+            yield return Wait(1.5f);
+            OnGuiCapture.SaveAll($"{Folder}/Hud_Results_Stats.png", camera, canvases: true);
+        }
+
+        /// <summary>チーム対戦（6 人・3 チーム）の、始まりの帯・試合中の表示・結果の 2 ページ。</summary>
+        [UnityTest]
+        public IEnumerator CaptureTeamMatch()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            OnGuiCapture.SetScreen(1920, 1080);
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = UnityEngine.Object.FindFirstObjectByType<GameFlow>();
+            yield return WaitFor(() => flow.Current == GameFlow.FlowScreen.Menu && !flow.IsLoading);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var six = new List<LocalPlayerSetup> { new LocalPlayerSetup(new InputDevice[] { keyboard }, "KEYBOARD", 2) { Team = 1 } };
+            for (int i = 1; i < 6; i++)
+            {
+                LocalPlayerSetup cpu = LocalPlayerSetup.Cpu(i, CpuLevel.Normal);
+                cpu.Team = (byte)(1 + i % 3);
+                six.Add(cpu);
+            }
+            flow.StartLocal(flow.Stages.Stages[2], six, timed: true, single: true);
+            LocalMatchRunner runner = null;
+            yield return WaitFor(() => Ready(flow, out runner));
+            Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
+            foreach (int tick in new[] { 40, 86, 122, 164 })
+            {
+                yield return WaitFor(() => runner.CurrentTick >= tick);
+                LogAssert.ignoreFailingMessages = true;
+                OnGuiCapture.SaveAll($"{Folder}/Hud_Intro_{tick:000}.png", camera, canvases: true);
+            }
+            yield return WaitFor(() => runner.CurrentTick > runner.MatchRules.CountdownTicks + 600);
+            OnGuiCapture.SaveAll($"{Folder}/Hud_Team_Match.png", camera, canvases: true);
+            runner.MatchRules.DurationTicks = runner.CurrentTick - runner.MatchRules.CountdownTicks + 5;
+            var results = UnityEngine.Object.FindFirstObjectByType<Airerage.Runtime.UI.ResultsMenu>();
+            yield return WaitFor(() => results.IsOpen);
+            yield return Wait(2f);
+            OnGuiCapture.SaveAll($"{Folder}/Hud_Team_Results.png", camera, canvases: true);
+            UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results.Turn(1);
+            yield return Wait(1.5f);
+            OnGuiCapture.SaveAll($"{Folder}/Hud_Team_Stats.png", camera, canvases: true);
         }
 
         /// <summary>ミニマップ（docs/23 6.31）: いくつかのステージで、人を追うカメラ（タイムアタック）の画面と、地図の部分の拡大を撮る。</summary>
@@ -220,7 +264,7 @@ namespace Airerage.PlayMode.Tests
             float start = Time.realtimeSinceStartup;
             while (!condition())
             {
-                Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(40f), "待っても進まない");
+                Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(120f), "待っても進まない");
                 yield return null;
             }
         }

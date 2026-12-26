@@ -12,6 +12,7 @@ using Airerage.Runtime.Data;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using NUnit.Framework;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -363,7 +364,7 @@ namespace Airerage.PlayMode.Tests
 
             private void Update()
             {
-                LastOffscreen = Layer.Add(World, Color.yellow, null, "COIN 20", announce: "ko", pulse: Pulse, onScreen: OnScreen, lift: 1f);
+                LastOffscreen = Layer.Add(World, Color.yellow, GuideMark.Star, "COIN 20", announce: "ko", pulse: Pulse, onScreen: OnScreen, lift: 1f);
             }
         }
 

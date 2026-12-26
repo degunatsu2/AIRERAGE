@@ -25,6 +25,9 @@ namespace Airerage.Runtime.UI
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
+        /// <summary>操作の説明（キーの札。HintBar）の名前。</summary>
+        public const string HintName = "Hints";
+
         [Tooltip("止める実行（SimulationRunner か LocalMatchRunner。IPauseTarget）")]
         [SerializeField] private MonoBehaviour _runner;
         [SerializeField] private InputActionAsset _inputActions;
@@ -45,7 +48,7 @@ namespace Airerage.Runtime.UI
         private readonly PauseAct _act = new PauseAct();
         private ShapeCanvas _back;
         private Graphic _dim;
-        private Graphic _hint;
+        private CanvasGroup _hint;
         private float _openedAt = -10f;
         private float _closedAt = -10f;
 
@@ -113,8 +116,8 @@ namespace Airerage.Runtime.UI
                 dim.SetSiblingIndex(_back.transform.GetSiblingIndex());
                 dim.gameObject.SetActive(false);
             }
-            Transform hint = _panel.transform.Find("Hint");
-            _hint = hint != null ? hint.GetComponent<Graphic>() : null;
+            Transform hint = _panel.transform.Find(HintName);
+            _hint = hint != null ? hint.GetComponent<CanvasGroup>() : null;
         }
 
         private void PaintBack(ShapeBrush brush, float width)
@@ -154,7 +157,7 @@ namespace Airerage.Runtime.UI
             if (_hint != null)
             {
                 // 操作の案内は、面が開ききってから。
-                _hint.canvasRenderer.SetAlpha(UiEase.Clamp01((since - PauseAct.Settled) / 0.12f));
+                _hint.alpha = UiEase.Clamp01((since - PauseAct.Settled) / 0.12f);
             }
         }
 

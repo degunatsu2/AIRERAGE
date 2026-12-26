@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Airerage.Core.Wire;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -76,7 +77,7 @@ namespace Airerage.Runtime.Presentation
         private readonly List<Color> _colors = new List<Color>();
         private readonly List<int> _triangles = new List<int>();
         private Mesh _mesh;
-        private GUIStyle _label;
+        private string _resultText = string.Empty;
         private string _labelText;
         private Color _labelColor;
         private float _alphaScale = 1f;
@@ -236,7 +237,8 @@ namespace Airerage.Runtime.Presentation
                 Target = end;
                 float distance = Vector3.Distance(new Vector3(origin.x, origin.y, 0f), new Vector3(end.x, end.y, 0f));
                 ResultLabel = preview.Result == WireShotResult.Attach ? "LOCK" : preview.Result == WireShotResult.HitNonAttachable ? "BLOCK" : "OUT";
-                _labelText = $"{ResultLabel}  {distance:0.0}m";
+                _resultText = ResultLabel;
+                _labelText = $"{distance:0.0}m";
                 _labelColor = ResultColor;
             }
             Apply();
@@ -397,33 +399,36 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             float scale = ScreenScale();
-            if (_label == null)
-            {
-                _label = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false });
-            }
-            _label.fontSize = Mathf.Max(10, Mathf.RoundToInt(17f * scale));
-            Vector2 size = GameFonts.CalcSize(_label, new GUIContent(_labelText));
-            float x = screen.x + (ReticleRadiusPx + 16f) * scale;
+            // 左に判定（LOCK・BLOCK・OUT）を判定の色の面で、右に距離を墨の面で。
+            const float height = 25f;
+            const float letter = 11.5f;
+            const float pad = 9f;
+            float result = ShapeBrush.Width(_resultText, letter, 0.03f) + pad * 2f;
+            float distance = ShapeBrush.Width(_labelText, letter, 0.02f) + pad * 2f;
+            float width = (result + distance) * scale;
+            float x = screen.x + (ReticleRadiusPx + 14f) * scale;
             float y = Screen.height - screen.y - (ReticleRadiusPx + 4f) * scale;
             // 画面の右の端からはみ出すなら、照準器の左に出す。
-            if (x + size.x + 8f * scale > Screen.width)
+            if (x + width + 8f * scale > Screen.width)
             {
-                x = screen.x - (ReticleRadiusPx + 16f) * scale - size.x;
+                x = screen.x - (ReticleRadiusPx + 14f) * scale - width;
             }
-            var box = new Rect(x - 8f * scale, y - 15f * scale, size.x + 16f * scale, 30f * scale);
-            if (!HudFade.ShowsLabelAt(box.center))
+            var center = new Vector2(x + width * 0.5f, y);
+            if (!HudFade.ShowsLabelAt(center))
             {
                 // 画面を横切る帯や、決着の札の題に重なる。
                 return;
             }
-            Color previous = GUI.color;
-            GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.08f, 0.78f * _labelColor.a));
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(_labelColor);
-            GUI.DrawTexture(new Rect(box.x, box.yMax - 2f * scale, box.width, 2f * scale), Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, _labelColor.a));
-            GameFonts.Label(new Rect(x, box.y, size.x + 2f, box.height), _labelText, _label);
-            GUI.color = previous;
+            ShapeBrush b = HudCanvas.Begin(center);
+            b.Scale(scale);
+            b.Alpha *= _labelColor.a;
+            var solid = new Color(_labelColor.r, _labelColor.g, _labelColor.b, 1f);
+            float left = -(result + distance) * 0.5f;
+            b.Slant(left + result + distance * 0.5f, 0f, distance, height, Skin.Lean, Skin.Ink);
+            b.Slant(left + result * 0.5f, 0f, result, height, Skin.Lean, solid);
+            b.Text(_resultText, left + result * 0.5f, -letter * 0.5f, letter, 0.5f, Skin.On(solid), 0.03f);
+            b.Text(_labelText, left + result + distance * 0.5f, -letter * 0.5f, letter, 0.5f, Color.white, 0.02f);
+            HudCanvas.End();
         }
 
         // 画面の大きさの倍率（基準の高さのときに 1）。

@@ -42,7 +42,6 @@ namespace Airerage.Runtime.DebugTools
         private int _boxesUsed;
         private bool _trajectory;
         private bool _hitboxes;
-        private GUIStyle _koStyle;
         private Camera _camera;
 
         /// <summary>吹き飛びの予測を出すか。</summary>
@@ -244,7 +243,7 @@ namespace Airerage.Runtime.DebugTools
 
         private void OnGUI()
         {
-            if (_knockouts.Count == 0 || !HudFade.Revealed)
+            if (_knockouts.Count == 0 || !HudFade.Revealed || !HudCanvas.Painting)
             {
                 return;
             }
@@ -256,7 +255,6 @@ namespace Airerage.Runtime.DebugTools
             {
                 return;
             }
-            _koStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = KoPathColor } };
             foreach (KeyValuePair<int, bool> pair in _knockouts)
             {
                 if (!pair.Value || !_paths.TryGetValue(pair.Key, out LineRenderer line) || line == null || line.positionCount == 0)
@@ -269,7 +267,7 @@ namespace Airerage.Runtime.DebugTools
                 {
                     continue;
                 }
-                GameFonts.Label(new Rect(screen.x - 30f, Screen.height - screen.y - 28f, 60f, 24f), "KO", _koStyle);
+                HudCanvas.Word("KO", new Vector2(screen.x, Screen.height - screen.y - 18f * HudScale.World), 15f * HudScale.World, KoPathColor);
             }
         }
     }

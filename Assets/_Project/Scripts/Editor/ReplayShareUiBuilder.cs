@@ -12,10 +12,6 @@ namespace Airerage.Editor
     /// </summary>
     internal static class ReplayShareUiBuilder
     {
-        // ネットワーク対戦の接続の画面と同じ（白い背景の帯の位置）。
-        private const float FullBandLeft = 0.88f;
-        private const float FullStripLeft = 0.83f;
-
         // 右の列の左端と幅（基準の 1920×1080 で）。
         private const float RightColumn = 880f;
         private const float RightWidth = 580f;
@@ -24,7 +20,7 @@ namespace Airerage.Editor
         {
             var top = new Vector2(0f, 1f);
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "ReplayShare");
-            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, Vector2.one, FullBandLeft, FullStripLeft, MenuAccents.Network));
+            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, Vector2.one, "SHARE", MenuAccents.Network));
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "REPLAY SHARE", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 top, new Vector2(90f, -60f), new Vector2(900f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
 

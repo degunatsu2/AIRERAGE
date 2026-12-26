@@ -67,14 +67,10 @@ namespace Airerage.Runtime.Presentation
         private Color _pointColor = Color.white;
         private readonly List<int> _outThisTime = new List<int>();
         private bool _spectating;
-        private GUIStyle _missionStyle;
-        private GUIStyle _subStyle;
-        private GUIStyle _statusStyle;
-        private GUIStyle _chipStyle;
+        private readonly HudSheet _plate = new HudSheet();
         private readonly VerdictAct _verdict = new VerdictAct();
         private ActLayer _verdictLayer;
         private System.Action<ShapeBrush, float> _paintVerdict;
-        private GUIStyle _feedbackSubStyle;
 
         /// <summary>今出しているミッションの文（ミッションがなければ空。テスト用）。</summary>
         public string MissionText { get; private set; } = string.Empty;
@@ -146,6 +142,11 @@ namespace Airerage.Runtime.Presentation
         private void OnDisable()
         {
             SetSpectating(false);
+        }
+
+        private void OnDestroy()
+        {
+            _plate.Dispose();
         }
 
         private void Update()
@@ -456,14 +457,12 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            EnsureStyles();
             MatchState match = _feed.Match;
             if (match.HasEnded && _feed.CurrentTick >= match.EndTick)
             {
                 // 終わった後は MatchHud の FINISH! と結果だけ。
                 return;
             }
-            Color previous = GUI.color;
             MissionSpec spec = MissionRules.SpecOf(match.MissionKind);
             // HUD SIZE（HudScale）は、タイマーと同じ上の真ん中を軸にする。
             Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));
@@ -483,45 +482,55 @@ namespace Airerage.Runtime.Presentation
             }
             DrawFeedback();
             DrawSpectatorNote();
-            GUI.color = previous;
         }
 
         // タイマーの下の札: ミッションの文と、ラウンド・何問目か、自分の進み具合。判定の後は結果の行。下の端の y を返す。
         private float DrawMissionPlate(float y, in MatchState match, in MissionSpec spec)
         {
-            const float width = 600f;
-            const float height = 62f;
+            const float width = 640f;
+            const float height = 72f;
             var rect = new Rect(Screen.width * 0.5f - width * 0.5f, y, width, height);
-            Color accent = ColorOf(spec.Style);
-            bool judged = match.MissionJudged;
-            GUI.color = HudFade.Apply(new Color(0.02f, 0.03f, 0.07f, 0.78f));
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(judged ? new Color(1f, 1f, 1f, 0.5f) : accent);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
-
-            string sub = Loc.T($"ROUND {match.MissionRound}  ·  MISSION {match.MissionInRound + 1}  ·  FIRST TO {_rules.MissionTargetPoints}",
-                $"ラウンド {match.MissionRound}  ·  ミッション {match.MissionInRound + 1}  ·  {_rules.MissionTargetPoints}ポイント先取");
-            if (judged)
+            if (!HudCanvas.Painting)
             {
-                Color line = match.MissionAllFailed ? AvoidColor : JudgementText.StartsWith("OUT") ? FailColor : ClearColor;
-                GuidePlate.DrawText(new Rect(rect.x + 18f, rect.y + 4f, rect.width - 36f, 34f), JudgementText, _missionStyle, line);
-                GuidePlate.DrawText(new Rect(rect.x + 18f, rect.y + 36f, rect.width - 36f, 22f), MissionText, _subStyle, new Color(1f, 1f, 1f, 0.55f));
                 return rect.yMax;
             }
-            GuidePlate.DrawText(new Rect(rect.x + 18f, rect.y + 4f, rect.width - 150f, 34f), MissionText, _missionStyle, accent);
-            GuidePlate.DrawText(new Rect(rect.x + 18f, rect.y + 36f, rect.width - 150f, 22f), sub, _subStyle, new Color(1f, 1f, 1f, 0.7f));
-            if (_localIndex >= 0)
+            Color accent = ColorOf(spec.Style);
+            bool judged = match.MissionJudged;
+            string sub = judged ? MissionText : Loc.T($"ROUND {match.MissionRound}  /  MISSION {match.MissionInRound + 1}  /  FIRST TO {_rules.MissionTargetPoints}",
+                $"ラウンド {match.MissionRound}  /  ミッション {match.MissionInRound + 1}  /  {_rules.MissionTargetPoints}ポイント先取");
+            Color line = !judged ? Color.white : match.MissionAllFailed ? AvoidColor : JudgementText.StartsWith("OUT") ? FailColor : ClearColor;
+            Color statusColor = Color.white;
+            string status = !judged && _localIndex >= 0 ? LocalStatus(match, spec, out statusColor) : string.Empty;
+            string title = judged ? JudgementText : MissionText;
+            HudKey key = new HudKey().Add(title).Add(sub).Add(status).Add(statusColor).Add(accent).Add(line);
+            if (HudCanvas.Begin(_plate, key, rect.center, out ShapeBrush b))
             {
-                Color statusColor;
-                string status = LocalStatus(match, spec, out statusColor);
+                HudPlate.Paint(b, width, height, Skin.Ink, judged ? line : accent, 0.18f, HudPlate.Edge);
+                const float titleY = 13f;
+                const float subY = -17f;
+                float room = width - height * Skin.Lean - 44f;
                 if (status.Length > 0)
                 {
-                    GuidePlate.DrawText(new Rect(rect.xMax - 140f, rect.y, 124f, rect.height), status, _statusStyle, statusColor);
+                    // 自分の進み具合は、右の色の面に。
+                    const float block = 150f;
+                    float face = height - HudPlate.Edge;
+                    b.Save();
+                    b.Move(HudPlate.Edge * 0.5f, HudPlate.Edge * 0.5f);
+                    Skin.ClipBlade(b, width - HudPlate.Edge - face * Skin.Lean, face, Skin.Lean, 0.18f);
+                    b.Slant((width - HudPlate.Edge - face * Skin.Lean - block) * 0.5f, 0f, block, face, Skin.Lean, statusColor == Color.white ? accent : statusColor);
+                    HudCanvas.Text(status, (width - HudPlate.Edge - face * Skin.Lean - block) * 0.5f, -10f, 20f, 0.5f, Skin.On(statusColor == Color.white ? accent : statusColor), block - 26f);
+                    b.Restore();
+                    room -= block;
                 }
+                HudCanvas.Text(title, LeftOf(width, height, titleY), titleY - 9f, 18f, 0f, line, room, 0.03f);
+                HudCanvas.Text(sub, LeftOf(width, height, subY), subY - 5.5f, 11f, 0f, new Color(1f, 1f, 1f, 0.72f), room, 0.04f);
             }
+            HudCanvas.End();
             return rect.yMax;
         }
+
+        // 札の真ん中から見た高さ y の行の、文字の左の端。
+        private static float LeftOf(float width, float height, float y) => -width * 0.5f + HudPlate.Edge + (height * 0.5f + y) * Skin.Lean + 14f;
 
         // 自分の進み具合（札の右）: クリア・失敗・脱落、数えるミッションは「2 / 3」、終わり方のミッションは今の状態の OK / NG。
         private string LocalStatus(in MatchState match, in MissionSpec spec, out Color color)
@@ -575,19 +584,24 @@ namespace Airerage.Runtime.Presentation
             return string.Empty;
         }
 
-        // 全員の札: プレイヤーの色の縁、中は結果の色（クリア 緑・失敗 赤・脱落 灰色と OUT・まだ 暗い色）。
+        // 全員の札: 左にプレイヤーの色の面、中は結果の色（クリア 緑・失敗 赤・脱落 灰色と OUT・まだ 墨）と、右に結果の印。
         private void DrawChips(float y, in MatchState match)
         {
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
             int count = _feed.CharacterCount;
-            const float chipWidth = 92f;
-            const float chipHeight = 24f;
-            const float gap = 6f;
+            const float chipWidth = 104f;
+            const float chipHeight = 27f;
+            const float step = chipWidth - chipHeight * Skin.Lean + 7f;
             int shown = 0;
             for (int i = 0; i < count; i++)
             {
                 shown += _feed.GetState(i).Combat.HasLeft ? 0 : 1;
             }
-            float x = Screen.width * 0.5f - (shown * chipWidth + (shown - 1) * gap) * 0.5f;
+            ShapeBrush b = HudCanvas.Begin(new Vector2(Screen.width * 0.5f, y + chipHeight * 0.5f));
+            float x = -(shown - 1) * step * 0.5f;
             for (int i = 0; i < count; i++)
             {
                 CharacterState state = _feed.GetState(i);
@@ -595,22 +609,32 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
-                var rect = new Rect(x, y, chipWidth, chipHeight);
-                Color player = _feed.ColorOf(i);
-                Color fill = state.Combat.Eliminated ? new Color(0.18f, 0.18f, 0.2f, 0.85f)
-                    : state.Mission.Result == MissionResult.Cleared ? new Color(0.12f, 0.45f, 0.18f, 0.9f)
-                    : state.Mission.Result == MissionResult.Failed ? new Color(0.55f, 0.1f, 0.1f, 0.9f)
-                    : new Color(0.03f, 0.04f, 0.08f, 0.8f);
-                GUI.color = HudFade.Apply(fill);
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                GUI.color = HudFade.Apply(state.Combat.Eliminated ? OutColor : player);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
-                string label = state.Combat.Eliminated ? $"{_feed.LabelOf(i)}  OUT" : _feed.LabelOf(i);
-                GuidePlate.DrawText(new Rect(rect.x + 8f, rect.y, rect.width - 10f, rect.height), label, _chipStyle,
-                    state.Combat.Eliminated ? OutColor : Color.white);
-                x += chipWidth + gap;
+                bool dropped = state.Combat.Eliminated;
+                bool cleared = !dropped && state.Mission.Result == MissionResult.Cleared;
+                bool failed = !dropped && state.Mission.Result == MissionResult.Failed;
+                Color player = dropped ? OutColor : _feed.ColorOf(i);
+                Color face = cleared ? ClearColor : failed ? FailColor : dropped ? Skin.InkLift : Skin.Ink;
+                const float blade = chipWidth - chipHeight * Skin.Lean;
+                b.Save();
+                b.Move(x, 0f);
+                Skin.Blade(b, blade, chipHeight, face);
+                b.Slant(-blade * 0.5f + 5f, 0f, 10f, chipHeight, Skin.Lean, player);
+                bool mark = cleared || failed || dropped;
+                float textLeft = -blade * 0.5f + 17f;
+                HudCanvas.Text(_feed.LabelOf(i), textLeft, -5.5f, 11f, 0f, dropped ? OutColor : Skin.On(face), blade - 24f - (mark ? 20f : 0f), 0.02f);
+                var at = new Vector2(blade * 0.5f - 15f, 0f);
+                if (cleared)
+                {
+                    HudGlyphs.Check(b, at.x, at.y, 15f, Skin.On(face));
+                }
+                else if (mark)
+                {
+                    HeadBlade.Times(b, at, 7f, 3.6f, dropped ? OutColor : Skin.On(face));
+                }
+                b.Restore();
+                x += step;
             }
+            HudCanvas.End();
         }
 
         // 自分の結果を大きく（決まった瞬間に大きく出てから縮み、薄くなって消える）。
@@ -624,7 +648,7 @@ namespace Airerage.Runtime.Presentation
             }
             float bottom = (ShapeGraphic.Height * 0.5f - VerdictAct.Y + VerdictAct.Height * 0.5f) * Screen.height / ShapeGraphic.Height;
             float alpha = UiEase.Span(age, 0.15f, 0.12f) * (1f - UiEase.Span(age, _feedbackSeconds - VerdictAct.Exit, VerdictAct.Exit * 0.5f));
-            GuidePlate.DrawText(new Rect(0f, bottom + 12f, Screen.width, 30f), Loc.T("BACK NEXT ROUND", "次のラウンドで復活"), _feedbackSubStyle, new Color(1f, 1f, 1f, alpha));
+            HudCanvas.Word(Loc.T("BACK NEXT ROUND", "次のラウンドで復活"), new Vector2(Screen.width * 0.5f, bottom + 27f * HudScale.Fit), 16f * HudScale.World, new Color(1f, 1f, 1f, alpha));
         }
 
         // 脱落している間の、下の真ん中の案内。
@@ -639,26 +663,7 @@ namespace Airerage.Runtime.Presentation
                 // 観戦の帯の札に OUT を出している（docs/23 T10-22）。
                 return;
             }
-            GuidePlate.DrawText(new Rect(0f, Screen.height - 120f, Screen.width, 30f),
-                Loc.T("OUT UNTIL THE NEXT ROUND", "脱落中。次のラウンドで復活"), _feedbackSubStyle, new Color(1f, 1f, 1f, 0.8f));
-        }
-
-        private void EnsureStyles()
-        {
-            if (_missionStyle != null)
-            {
-                return;
-            }
-            _missionStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _subStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _statusStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            _chipStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _feedbackSubStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            foreach (GUIStyle style in new[] { _missionStyle, _subStyle, _statusStyle, _chipStyle, _feedbackSubStyle })
-            {
-                style.normal.textColor = Color.white;
-                style.clipping = TextClipping.Overflow;
-            }
+            HudCanvas.Word(Loc.T("OUT UNTIL THE NEXT ROUND", "脱落中。次のラウンドで復活"), new Vector2(Screen.width * 0.5f, Screen.height - 105f * HudScale.Fit), 16f * HudScale.World, Color.white);
         }
     }
 }

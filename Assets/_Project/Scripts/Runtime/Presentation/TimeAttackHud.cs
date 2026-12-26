@@ -47,19 +47,11 @@ namespace Airerage.Runtime.Presentation
 
         private ISimulationFeed _feed;
         private ITimeAttackFeed _timeAttack;
-        private Texture2D _coinIcon;
+        private readonly HudSheet _plate = new HudSheet();
         private int _attempt = -1;
         private int _lastSplit = -1;
         private bool _savedSeen;
         private float _splitAt = float.NegativeInfinity;
-        private GUIStyle _bigStyle;
-        private GUIStyle _plateStyle;
-        private GUIStyle _smallStyle;
-        private GUIStyle _rightStyle;
-        private GUIStyle _rowStyle;
-        private GUIStyle _rowRightStyle;
-        private GUIStyle _rankStyle;
-        private GUIStyle _rankRightStyle;
         private ActLayer _acts;
         private Action<ShapeBrush, float> _paint;
         private readonly TimeResultAct _result = new TimeResultAct();
@@ -98,15 +90,11 @@ namespace Airerage.Runtime.Presentation
                 enabled = false;
                 return;
             }
-            _coinIcon = GuideIcons.Coin(64);
         }
 
         private void OnDestroy()
         {
-            if (_coinIcon != null)
-            {
-                Destroy(_coinIcon);
-            }
+            _plate.Dispose();
         }
 
         private TimeAttackRun Run => _timeAttack != null ? _timeAttack.TimeAttack : null;
@@ -176,7 +164,7 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 var world = new Vector3(coin.Position.X, coin.Position.Y, 0f);
-                if (_guides.Add(world, Gold, _coinIcon, remaining == 1 ? Loc.T("LAST", "ラスト") : "COIN", announce: "tacoin",
+                if (_guides.Add(world, Gold, GuideMark.Coin, remaining == 1 ? Loc.T("LAST", "ラスト") : "COIN", announce: "tacoin",
                     pulse: remaining == 1))
                 {
                     GuidesShown++;
@@ -244,7 +232,6 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            EnsureStyles();
             Color previous = GUI.color;
             if (ShowingResult)
             {
@@ -259,9 +246,8 @@ namespace Airerage.Runtime.Presentation
             }
             if (MatchFlow.PhaseAt(_feed.Rules, _feed.Match, _feed.CurrentTick) == MatchPhase.Countdown)
             {
-                GuidePlate.DrawText(new Rect(0f, Screen.height - 138f, Screen.width, 30f),
-                    Loc.T("BACKSPACE / PAUSE → RETRY: START OVER", "Backspace ／ 一時停止の RETRY: やり直す"), _smallStyle,
-                    new Color(1f, 1f, 1f, 0.85f));
+                HudCanvas.Word(Loc.T("BACKSPACE / PAUSE > RETRY: START OVER", "Backspace ／ 一時停止の RETRY: やり直す"),
+                    new Vector2(Screen.width * 0.5f, Screen.height - 123f * HudScale.Fit), 14f * HudScale.World, Color.white);
             }
             GUI.color = previous;
         }
@@ -269,34 +255,53 @@ namespace Airerage.Runtime.Presentation
         // タイマーの下の札: 左に集めた数と 4 つの区切りの目盛りのバー、右に自己ベスト。下の端の y を返す。
         private float DrawPlate(TimeAttackRun run, float y)
         {
-            const float width = 520f;
-            const float height = 58f;
+            const float width = 540f;
+            const float height = 62f;
             var rect = new Rect(Screen.width * 0.5f - width * 0.5f, y, width, height);
-            GUI.color = HudFade.Apply(new Color(0.02f, 0.03f, 0.07f, 0.78f));
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(Gold);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
-
-            GUI.color = HudFade.Apply(Color.white);
-            GUI.DrawTexture(new Rect(rect.x + 18f, rect.y + 13f, 26f, 26f), _coinIcon);
-            GuidePlate.DrawText(new Rect(rect.x + 52f, rect.y + 2f, 220f, 40f), CoinsText, _plateStyle, Color.white);
-            GuidePlate.DrawText(new Rect(rect.xMax - 236f, rect.y + 2f, 220f, 40f), BestText, _rightStyle,
-                run.Best != null ? Gold : new Color(1f, 1f, 1f, 0.5f));
-
-            // バー: 集めた割合。区切り（25%・50%・75%）に目盛り、届いた区切りは金色。
-            var bar = new Rect(rect.x + 18f, rect.yMax - 13f, rect.width - 36f, 5f);
-            GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, 0.18f));
-            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            if (!HudCanvas.Painting)
+            {
+                return rect.yMax;
+            }
             float fill = run.Total > 0 ? (float)run.Collected / run.Total : 0f;
-            GUI.color = HudFade.Apply(Gold);
-            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * fill, bar.height), Texture2D.whiteTexture);
+            HudKey key = new HudKey().Add(CoinsText).Add(BestText).Add(fill);
             for (int i = 0; i < TimeAttackRecord.SplitCount - 1; i++)
             {
-                float x = bar.x + bar.width * (i + 1) / TimeAttackRecord.SplitCount;
-                GUI.color = HudFade.Apply(run.SplitAt(i) >= 0 ? Gold : new Color(1f, 1f, 1f, 0.6f));
-                GUI.DrawTexture(new Rect(x - 1.5f, bar.y - 4f, 3f, bar.height + 8f), Texture2D.whiteTexture);
+                key = key.Add(run.SplitAt(i) >= 0);
             }
+            if (HudCanvas.Begin(_plate, key, rect.center, out ShapeBrush b))
+            {
+                PaintPlate(b, run, width, height, fill);
+            }
+            HudCanvas.End();
             return rect.yMax;
+        }
+
+        private void PaintPlate(ShapeBrush b, TimeAttackRun run, float width, float height, float fill)
+        {
+            HudPlate.Paint(b, width, height, Skin.Ink, Gold, 0.18f, HudPlate.Edge);
+            const float row = 12f;
+            float left = -width * 0.5f + HudPlate.Edge + (height * 0.5f + row) * Skin.Lean + 24f;
+            float right = width * 0.5f - (height * 0.5f - row) * Skin.Lean - 16f;
+            HudGlyphs.Coin(b, left, row, 26f);
+            b.Text(CoinsText, left + 22f, row - 10f, 20f, 0f, Color.white, 0.02f);
+            b.Text(BestText, right, row - 7.5f, 15f, 1f, run.Best != null ? Gold : new Color(1f, 1f, 1f, 0.55f), 0.02f);
+
+            // バー: 集めた割合。4 つの区切りごとに分け、届いた区切りは金色で埋まる。
+            const float line = -15f;
+            const float gap = 5f;
+            float from = -width * 0.5f + HudPlate.Edge + (height * 0.5f + line) * Skin.Lean + 12f;
+            float to = width * 0.5f - (height * 0.5f - line) * Skin.Lean - 14f;
+            float cell = (to - from - gap * (TimeAttackRecord.SplitCount - 1)) / TimeAttackRecord.SplitCount;
+            for (int i = 0; i < TimeAttackRecord.SplitCount; i++)
+            {
+                float x = from + i * (cell + gap);
+                b.Slant(x + cell * 0.5f, line, cell, 9f, Skin.Lean, Skin.InkLift);
+                float on = cell * Mathf.Clamp01(fill * TimeAttackRecord.SplitCount - i);
+                if (on > 0.5f)
+                {
+                    b.Slant(x + on * 0.5f, line, on, 9f, Skin.Lean, on >= cell - 0.01f ? Gold : Color.Lerp(Gold, Color.white, 0.35f));
+                }
+            }
         }
 
         // 区切りの差（届いてから _splitSeconds の間。出た瞬間に少し大きく）。
@@ -314,7 +319,7 @@ namespace Airerage.Runtime.Presentation
             Matrix4x4 matrix = GUI.matrix;
             GUI.matrix *= HudScale.Around(rect.center, pop);
             int quarter = (_lastSplit + 1) * 25;
-            GuidePlate.DrawText(rect, $"{quarter}%  {SplitText}", _bigStyle, HudFade.Apply(color));
+            HudCanvas.Word($"{quarter}%  {SplitText}", rect.center, 24f, color);
             GUI.matrix = matrix;
         }
 
@@ -323,74 +328,65 @@ namespace Airerage.Runtime.Presentation
         private void DrawResult(TimeAttackRun run)
         {
             float t = Time.time - _resultAt;
-            if (t < ResultAct.Covered)
+            if (t < ResultAct.Covered || !HudCanvas.Painting)
             {
                 return;
             }
-            Matrix4x4 matrix = GUI.matrix;
-            float unit = Screen.height / 1080f * HudScale.Factor;
-            // 画面の真ん中を軸に拡大して、画面の座標で置く（Band）。
-            GUI.matrix = matrix * HudScale.Around(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), unit);
+            // 画面の真ん中が原点、高さが 1080（TimeResultAct と同じ座標）。
+            ShapeBrush b = HudCanvas.Begin(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            b.Scale(Screen.height / ShapeGraphic.Height * HudScale.Option);
 
             GameFlow flow = FindFirstObjectByType<GameFlow>();
             string stage = flow != null && flow.TargetStage != null ? flow.TargetStage.DisplayName : string.Empty;
             string character = _feed.CharacterOf(0) != null ? _feed.CharacterOf(0).DisplayName : string.Empty;
             float show = Mathf.Clamp01((t - ResultAct.Impact) / 0.15f);
-            GuidePlate.DrawText(Band(0f, 372f, 900f, 30f), $"TIME ATTACK  ·  {stage}  ·  {character}", _smallStyle, new Color(1f, 1f, 1f, 0.8f * show));
+            HudCanvas.Text($"TIME ATTACK  //  {stage}  //  {character}", TimeResultAct.Shift(372f), 365f, 14f, 0.5f, new Color(1f, 1f, 1f, 0.85f * show), 760f, 0.05f);
             if (!run.NewRecord)
             {
-                GuidePlate.DrawText(Band(0f, TimeResultAct.HeadlineY, 900f, 48f), ResultHeadline, _bigStyle, new Color(Even.r, Even.g, Even.b, show));
+                HudCanvas.Text(ResultHeadline, TimeResultAct.Shift(TimeResultAct.HeadlineY), TimeResultAct.HeadlineY - 12f, 24f, 0.5f, new Color(1f, 1f, 1f, show), 760f, 0.04f);
             }
 
             // 区切りごと: 割合・時間・自己ベストとの差（自己ベストを更新したときは、更新する前の自己ベストと比べる）。
             for (int i = 0; i < TimeAttackRecord.SplitCount; i++)
             {
-                float dx = ResultAct.RowOffset(i, t);
+                const float width = 560f;
+                const float height = 46f;
+                const float block = 112f;
                 float y = TimeResultAct.RowY - i * TimeResultAct.RowStep;
-                Slanted(dx, y, 540f, 46f, new Color(1f, 1f, 1f, i % 2 == 0 ? 0.13f : 0.07f));
-                GuidePlate.DrawText(Band(dx - 196f, y, 100f, 46f), $"{(i + 1) * 25}%", _rowStyle, Gold);
-                GuidePlate.DrawText(Band(dx - 20f, y, 220f, 46f), TimeAttackRecord.Format(run.SplitAt(i)), _rowStyle, Color.white);
+                b.Save();
+                b.Move(ResultAct.RowOffset(i, t) + TimeResultAct.Shift(y), y);
+                TimeResultAct.Row(b, width, height, block, Gold);
+                float left = -(width - height * Skin.Lean) * 0.5f;
+                HudCanvas.Text($"{(i + 1) * 25}%", left + block * 0.5f, -7.5f, 15f, 0.5f, Skin.Ink, 0f, 0.02f);
+                HudCanvas.Text(TimeAttackRecord.Format(run.SplitAt(i)), left + block + 34f, -10f, 20f, 0f, Color.white, 0f, 0.03f);
                 if (run.TryDelta(i, out int delta))
                 {
-                    Color color = delta < 0 ? Faster : delta > 0 ? Slower : Even;
-                    GuidePlate.DrawText(Band(dx + 166f, y, 170f, 46f), TimeAttackRecord.FormatDelta(delta), _rowRightStyle, color);
+                    HudCanvas.Text(TimeAttackRecord.FormatDelta(delta), -left - 30f, -8.5f, 17f, 1f, delta < 0 ? Faster : delta > 0 ? Slower : Even, 0f, 0.03f);
                 }
+                b.Restore();
             }
             // ネットワークのランキング: 左に順位（1〜3 位は金・銀・銅）、右にすぐ上の順位までの差（docs/23 6.25）。
             if (RankingText.Length > 0)
             {
+                const float width = 660f;
+                const float height = 52f;
+                const float block = 26f;
                 int last = TimeAttackRecord.SplitCount;
-                float dx = ResultAct.RowOffset(last, t);
                 float y = TimeResultAct.RowY - last * TimeResultAct.RowStep - 12f;
                 Color color = _rankingRank > 0 ? RankColor(_rankingRank) : Even;
-                Slanted(dx, y, 640f, 52f, new Color(color.r, color.g, color.b, 0.24f));
-                Slanted(dx - 320f, y, 8f, 52f, color);
+                b.Save();
+                b.Move(ResultAct.RowOffset(last, t) + TimeResultAct.Shift(y), y);
+                TimeResultAct.Row(b, width, height, block, color);
+                float left = -(width - height * Skin.Lean) * 0.5f;
                 bool hasGap = _rankingGap.Length > 0;
-                GuidePlate.DrawText(Band(dx + (hasGap ? -128f : 0f), y, hasGap ? 330f : 590f, 52f), RankingText, _rankStyle, _rankingRank > 0 ? Color.white : Even);
+                HudCanvas.Text(RankingText, left + block + 24f, -7.5f, 15f, 0f, Color.white, hasGap ? 310f : 560f, 0.03f);
                 if (hasGap)
                 {
-                    GuidePlate.DrawText(Band(dx + 168f, y, 260f, 52f), _rankingGap, _rankRightStyle, color);
+                    HudCanvas.Text(_rankingGap, -left - 30f, -6.5f, 13f, 1f, color, 220f, 0.03f);
                 }
+                b.Restore();
             }
-            GUI.matrix = matrix;
-        }
-
-        // レーンの中の四角（画面の真ん中から、横へ x・上へ y の所が真ん中。レーンの傾きに合わせて横へずらす）。
-        private static Rect Band(float x, float y, float width, float height) =>
-            new Rect(Screen.width * 0.5f + x + TimeResultAct.Shift(y) - width * 0.5f, Screen.height * 0.5f - y - height * 0.5f, width, height);
-
-        // レーンと同じ傾きの帯。
-        private static void Slanted(float x, float y, float width, float height, Color color)
-        {
-            Rect rect = Band(x, y, width, height);
-            Matrix4x4 matrix = GUI.matrix;
-            Matrix4x4 shear = Matrix4x4.identity;
-            shear.m01 = -ScreenCuts.Slant;
-            Vector3 center = rect.center;
-            GUI.matrix = matrix * Matrix4x4.Translate(center) * shear * Matrix4x4.Translate(-center);
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.matrix = matrix;
+            HudCanvas.End();
         }
 
         // 結果の後ろの絵と、止まる瞬間の音。
@@ -433,8 +429,8 @@ namespace Airerage.Runtime.Presentation
             }
             float t = Time.time - _resultAt;
             brush.Save();
-            brush.Scale(HudScale.Factor);
-            _result.Paint(brush, width / HudScale.Factor, new TimeResultAct.Look
+            brush.Scale(HudScale.Option);
+            _result.Paint(brush, width / HudScale.Option, new TimeResultAct.Look
             {
                 Time = t,
                 // 数え上げの途中の値（最後は、保存した時間そのもの）。
@@ -459,28 +455,6 @@ namespace Airerage.Runtime.Presentation
                     return new Color(0.93f, 0.6f, 0.36f);
                 default:
                     return Faster;
-            }
-        }
-
-        private void EnsureStyles()
-        {
-            if (_bigStyle != null)
-            {
-                return;
-            }
-            _bigStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter });
-            _plateStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _rightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            _smallStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            _rowStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _rowRightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            _rankStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-            _rankRightStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            foreach (GUIStyle style in new[] { _bigStyle, _plateStyle, _rightStyle, _smallStyle, _rowStyle, _rowRightStyle, _rankStyle, _rankRightStyle })
-            {
-                style.normal.textColor = Color.white;
-                style.wordWrap = false;
-                style.clipping = TextClipping.Overflow;
             }
         }
     }

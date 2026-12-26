@@ -29,7 +29,6 @@ namespace Airerage.Runtime.Presentation
         private readonly SuperAct _act = new SuperAct();
         private ActLayer _layer;
         private System.Action<ShapeBrush, float> _paint;
-        private GUIStyle _name;
         private int _target = -1;
         private float _startedAt = -10f;
         private Vector2 _at;
@@ -146,14 +145,9 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             float unit = Screen.height / ShapeGraphic.Height;
-            if (_name == null)
-            {
-                _name = TextFlash.Style(24, FontStyle.Bold, TextAnchor.MiddleCenter);
-            }
-            _name.fontSize = Mathf.RoundToInt(24f * unit);
             float show = SuperAct.LabelAlpha(Time.time - _startedAt);
             float y = Screen.height * 0.5f - (SuperAct.BandY(_at) + 92f) * unit;
-            SlantLabel.Draw(new Vector2(Screen.width * 0.5f, y), 0.5f, 36f * unit, _feed.LabelOf(_target), _name, _feed.ColorOf(_target), show);
+            SlantLabel.Draw(new Vector2(Screen.width * 0.5f, y), 0.5f, 36f * unit, _feed.LabelOf(_target), _feed.ColorOf(_target), show);
         }
     }
 }

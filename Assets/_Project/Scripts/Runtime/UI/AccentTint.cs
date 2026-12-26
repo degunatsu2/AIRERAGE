@@ -79,6 +79,19 @@ namespace Airerage.Runtime.UI
                 panel.SetAccent(accent);
                 return;
             }
+            // 見出しの面は後ろの面の色を、操作の説明の帯は上の辺の線の色を変える（docs/15 6.84）。
+            HeadingSlab slab = GetComponent<HeadingSlab>();
+            if (slab != null)
+            {
+                slab.SetAccent(accent);
+                return;
+            }
+            HintBar hint = GetComponent<HintBar>();
+            if (hint != null)
+            {
+                hint.SetAccent(accent);
+                return;
+            }
             // 縁取りした見出し（D-92 の T2）は、文字は白のまま縁と影の色を変える（前の印もこの色に合わせる。2026-11-09）。
             TitleStroke stroke = GetComponent<TitleStroke>();
             if (stroke != null)
@@ -89,6 +102,12 @@ namespace Airerage.Runtime.UI
             Graphic graphic = GetComponent<Graphic>();
             if (graphic == null)
             {
+                return;
+            }
+            // 墨の札は、面はそのままで後ろの札の色を変える（docs/15 6.84）。
+            if (graphic is SlantedPlate plate && PlateInk.KindOf(plate.color) == PlateInk.Face.Dark)
+            {
+                plate.AccentColor = accent;
                 return;
             }
             Color color = _darken > 0f ? Color.Lerp(accent, Color.black, _darken) : accent;

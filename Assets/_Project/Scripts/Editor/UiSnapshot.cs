@@ -34,6 +34,64 @@ namespace Airerage.Editor
         // エディタはシェーダーを後ろで組み立てるので、起動して最初の 1 枚に、まだ組み立て中の材質（キャラクターの塗り）が黒く写る。撮る前に待つ。
         static UiSnapshot() => ShaderUtil.allowAsyncCompilation = false;
 
+        /// <summary>
+        /// 1 回の起動で、いくつかの撮影を続けて行う。環境変数 AIRERAGE_SNAPSHOT_SET に、この型のメソッドの名前をコンマで区切って並べる
+        /// （例: CaptureMain,CaptureStageSelect）。AIRERAGE_SNAPSHOT_FAST=1 なら 1920×1080 だけを撮る。
+        /// </summary>
+        public static void CaptureSet()
+        {
+            foreach (string name in (Environment.GetEnvironmentVariable("AIRERAGE_SNAPSHOT_SET") ?? string.Empty).Split(','))
+            {
+                MethodInfo method = typeof(UiSnapshot).GetMethod(name.Trim(), BindingFlags.Static | BindingFlags.Public);
+                if (method == null)
+                {
+                    throw new InvalidOperationException($"撮影のメソッド {name} がない");
+                }
+                method.Invoke(null, null);
+            }
+        }
+
+        /// <summary>メインメニュー（6 つの項目）・下のページ・CPU の強さ・終了の確認（docs/15 6.84）。</summary>
+        public static void CaptureMain()
+        {
+            MenuScreens screens = OpenMenu();
+            Transform main = screens.transform.Find("Main");
+            ShowOnly(screens, main);
+            MenuOption[] items = main.GetComponentsInChildren<MenuOption>(true);
+            for (int i = 0; i < items.Length; i++)
+            {
+                ShowItem(main, items, i);
+                CaptureAll(screens, $"Main_{i}");
+            }
+            foreach (string page in new[] { "SingleMenu", "NetworkMenu", "CpuLevel" })
+            {
+                Transform root = screens.transform.Find(page);
+                ShowOnly(screens, root);
+                ShowItem(root, root.GetComponentsInChildren<MenuOption>(true), 1);
+                CaptureAll(screens, page);
+            }
+            ShowOnly(screens, main);
+            Transform quit = screens.transform.Find("QuitConfirm");
+            quit.gameObject.SetActive(true);
+            MenuOption[] answers = quit.GetComponentsInChildren<MenuOption>(true);
+            ShowItem(quit, answers, 1);
+            CaptureAll(screens, "QuitConfirm");
+        }
+
+        // 画面 root の項目 items のうち、index 番目だけを選んでいる見た目にする。
+        private static void ShowItem(Transform root, MenuOption[] items, int index)
+        {
+            for (int i = 0; i < items.Length; i++)
+            {
+                items[i].ShowSelected(i == index);
+            }
+            MainMenuBackdrop backdrop = root.GetComponent<MainMenuBackdrop>();
+            if (backdrop != null)
+            {
+                backdrop.Show(index);
+            }
+        }
+
         /// <summary>メニューの画面をまとめて撮る（キャラクター選択: トレーニング、技の説明、ローカル対戦）。</summary>
         public static void CaptureMenus()
         {
@@ -1112,6 +1170,60 @@ namespace Airerage.Editor
             Shot("NoModel");
         }
 
+        /// <summary>メインメニューの主役のポーズの候補（動きの名前・コマ・向き）を、舞台のカメラで写す（HeroPose_*.png）。</summary>
+        public static void CaptureHeroPoses()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            MenuScreens screens = OpenMenu();
+            CharacterSelectScreen select = PrepareSelect(screens);
+            select.SetAccent(MenuAccents.Training);
+            int index = 0;
+            while (select.CharacterAt(index).DisplayName != "STORM RUNNER")
+            {
+                index++;
+            }
+            select.ShowSingle(index);
+            SelectModelStage stage = select.ModelStage;
+            foreach (string pose in (Environment.GetEnvironmentVariable("AIRERAGE_HERO_POSES") ?? "run:6:40,run:20:40,guard:12:50,aim:8:40,hang:8:40,cast:24:50,item:10:50,decided:60:90,idle:0:60,idle:0:-50,rest3:200:50,rest2:260:50").Split(','))
+            {
+                string[] part = pose.Split(':');
+                float turn = float.Parse(part[2], System.Globalization.CultureInfo.InvariantCulture);
+                stage.Hide();
+                stage.Pose(select.CharacterAt(index), 0, part[0], turn);
+                for (int i = 0; i <= int.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture); i++)
+                {
+                    stage.Advance(1f / 60f);
+                }
+                foreach (SkinnedMeshRenderer skin in stage.Current.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    skin.forceMatrixRecalculationPerRender = true;
+                }
+                stage.RenderNow();
+                SaveTexture(stage.Texture, $"{OutputFolder}/HeroPose_{part[0]}_{part[1]}_{part[2]}.png");
+            }
+        }
+
+        // 描き先の絵を、灰色の地に重ねて PNG に保存する。
+        private static void SaveTexture(RenderTexture source, string path)
+        {
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = source;
+            var texture = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
+            texture.ReadPixels(new Rect(0f, 0f, source.width, source.height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = before;
+            Color[] pixels = texture.GetPixels();
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                // 舞台の絵は、不透明度を掛け済み。
+                Color c = pixels[i];
+                pixels[i] = new Color(c.r + 0.6f * (1f - c.a), c.g + 0.64f * (1f - c.a), c.b + 0.7f * (1f - c.a), 1f);
+            }
+            texture.SetPixels(pixels);
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+        }
+
         /// <summary>STORM RUNNER の 20 色（全身と顔）を、試合用のプレハブで写す。</summary>
         public static void CaptureStormRunnerColors()
         {
@@ -1339,6 +1451,14 @@ namespace Airerage.Editor
                 rect.anchoredPosition = new Vector2(0f, -56f - p * 66f);
                 rect.sizeDelta = new Vector2(780f, 58f);
                 slot.Find("Name").GetComponent<UnityEngine.UI.Text>().text = names[p];
+                if (p >= 2)
+                {
+                    // 空いている席（実行中は OnlineMenu が塗る）。
+                    var plate = slot.GetComponent<SlantedPlate>();
+                    plate.color = Airerage.Runtime.UI.Shapes.Skin.PaperDim;
+                    plate.SpineColor = new Color(0.66f, 0.7f, 0.79f);
+                    slot.Find("Name").GetComponent<UnityEngine.UI.Text>().color = MenuUiBuilder.InkSoft;
+                }
                 slot.Find("State").GetComponent<UnityEngine.UI.Text>().text = states[p];
             }
             // 1P はホストで自分（名前の前に王冠と人の形の印。実行中は OnlineMenu が付ける）。
@@ -1454,7 +1574,8 @@ namespace Airerage.Editor
         private static void CaptureAll(MenuScreens screens, string name)
         {
             Directory.CreateDirectory(OutputFolder);
-            foreach (Vector2Int size in Sizes)
+            bool fast = Environment.GetEnvironmentVariable("AIRERAGE_SNAPSHOT_FAST") == "1";
+            foreach (Vector2Int size in fast ? Sizes.Take(1) : Sizes)
             {
                 string path = $"{OutputFolder}/{name}_{size.x}x{size.y}.png";
                 Capture(screens.GetComponent<Canvas>(), size, path);
@@ -1512,6 +1633,16 @@ namespace Airerage.Editor
                 foreach (DescriptionPlate plate in canvas.GetComponentsInChildren<DescriptionPlate>(true))
                 {
                     plate.Refit();
+                }
+                foreach (HintBar bar in canvas.GetComponentsInChildren<HintBar>())
+                {
+                    bar.Arrange();
+                }
+                // カーソルのワイヤーは、選んでいる札を指した形で写す。
+                foreach (WireCursor wire in canvas.GetComponentsInChildren<WireCursor>())
+                {
+                    MenuOption on = wire.transform.parent.GetComponentsInChildren<MenuOption>().FirstOrDefault(o => o.IsSelected && !o.External);
+                    wire.PointNow(wire.Target != null ? wire.Target : on != null ? (RectTransform)on.transform : null);
                 }
                 foreach (var group in canvas.GetComponentsInChildren<LayoutGroup>(true))
                 {

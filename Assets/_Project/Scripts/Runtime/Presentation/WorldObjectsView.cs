@@ -90,7 +90,8 @@ namespace Airerage.Runtime.Presentation
         private MaterialPropertyBlock _block;
         // 突風と風の帯（毎フレーム描き直す。StormWind）。
         private VfxPool _wind;
-        private GUIStyle _label;
+        // 重さ・金庫の残りの文字の高さ（高さ 1080 の画面で）。
+        private const float LabelSize = 13.5f;
         private bool _primed;
 
         private sealed class Shown
@@ -969,14 +970,11 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
-            if (_camera == null || _shown.Count == 0 || OffscreenView.Skips(_camera))
+            if (_camera == null || _shown.Count == 0 || !HudCanvas.Painting || OffscreenView.Skips(_camera))
             {
                 return;
             }
-            if (_label == null)
-            {
-                _label = TextFlash.Style(16, FontStyle.Bold, TextAnchor.MiddleCenter);
-            }
+            float scale = HudScale.World;
             foreach (Shown shown in _shown.Values)
             {
                 if (shown.Kind == WorldObjectKind.Scale)
@@ -987,7 +985,7 @@ namespace Airerage.Runtime.Presentation
                     {
                         Color gramsColor = shown.Heavy ? Color.Lerp(new Color(1f, 0.25f, 0.2f), Color.white, 0.3f + 0.3f * Mathf.Sin(Time.time * 20f))
                             : new Color(0.55f, 1f, 0.6f);
-                        GuidePlate.DrawText(new Rect(s.x - 60f, Screen.height - s.y - 14f, 120f, 28f), shown.Grams, _label, gramsColor);
+                        HudCanvas.Word(shown.Grams, new Vector2(s.x, Screen.height - s.y), LabelSize * scale, gramsColor);
                     }
                     continue;
                 }
@@ -996,27 +994,18 @@ namespace Airerage.Runtime.Presentation
                     continue;
                 }
                 Vector3 p = _camera.WorldToScreenPoint(shown.Anchor + new Vector3(0f, 1.3f, 0f));
-                var rect = new Rect(p.x - 60f, Screen.height - p.y - 14f, 120f, 28f);
-                if (p.z <= 0f || !HudFade.ShowsLabelAt(rect.center))
+                var at = new Vector2(p.x, Screen.height - p.y);
+                if (p.z <= 0f || !HudFade.ShowsLabelAt(at))
                 {
                     continue;
                 }
                 Color color = shown.Glow == SafeGlow.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time * 0.8f + 0.3f, 1f), 0.5f, 1f)
                     : shown.Glow == SafeGlow.Gold ? Gold : Color.white;
-                GuidePlate.DrawText(rect, shown.Label, _label, color);
-                DrawHealth(new Rect(p.x - 40f, rect.yMax + 1f, 80f, 8f), shown.Health);
+                HudCanvas.Word(shown.Label, at, LabelSize * scale, color);
+                // 耐久の HP バー（残りが減ると緑 → 黄 → 赤）。
+                Color left = shown.Health > 0.5f ? new Color(0.35f, 0.95f, 0.35f) : shown.Health > 0.25f ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.25f, 0.2f);
+                HudPlate.Bar(at + new Vector2(0f, 19f * scale), 80f * scale, 8f * scale, shown.Health, left);
             }
-        }
-
-        // 耐久の HP バー（残りが減ると緑 → 黄 → 赤）。
-        private static void DrawHealth(Rect rect, float health)
-        {
-            Color saved = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.DrawTexture(new Rect(rect.x - 1f, rect.y - 1f, rect.width + 2f, rect.height + 2f), Texture2D.whiteTexture);
-            GUI.color = health > 0.5f ? new Color(0.35f, 0.95f, 0.35f) : health > 0.25f ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.25f, 0.2f);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * health, rect.height), Texture2D.whiteTexture);
-            GUI.color = saved;
         }
     }
 }

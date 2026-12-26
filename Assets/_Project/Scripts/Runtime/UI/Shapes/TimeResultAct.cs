@@ -45,6 +45,16 @@ namespace Airerage.Runtime.UI.Shapes
             public float Flash;
         }
 
+        /// <summary>
+        /// 結果の行の面（原点は行の真ん中。width は両端の斜めの分を含む幅）: 墨の刃の左に、色 mark の面（幅 block。割合や順位を載せる）。
+        /// </summary>
+        public static void Row(ShapeBrush b, float width, float height, float block, Color mark)
+        {
+            float w = width - height * Skin.Lean;
+            Skin.Blade(b, w, height, Skin.Ink, 0.22f);
+            b.Slant(-w * 0.5f + block * 0.5f, 0f, block, height, Skin.Lean, mark);
+        }
+
         /// <summary>数え上げの進み（0〜1）。叩きつけられるときに 1。</summary>
         public static float Count(float t) => UiEase.OutCubic(UiEase.Span(t, ResultAct.Covered, ResultAct.Impact - ResultAct.Covered));
 

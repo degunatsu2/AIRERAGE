@@ -10,6 +10,7 @@ using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Profile;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -95,6 +96,10 @@ namespace Airerage.Runtime.UI
         /// <summary>右のハッシュタグの後ろの札の、左右の余白（ピクセル）。</summary>
         public const float TagsPadding = 20f;
 
+        /// <summary>右の名前の面が、名前の右の端から画面の外まで伸びる幅と、左の余白（傾きの分を含む。ピクセル）。</summary>
+        public const float NameBleed = 100f;
+        private const float NamePadding = 84f;
+
         /// <summary>モデルの決定の動きが終わってから、次の画面へ進むまでの余韻（秒）。</summary>
         public const float DecideTailSeconds = 0.25f;
 
@@ -140,6 +145,7 @@ namespace Airerage.Runtime.UI
         [SerializeField] private RawImage _showLogo;
         [SerializeField] private Text _showQuestion;
         [SerializeField] private Text _showName;
+        [SerializeField] private SlantedPlate _showNamePlate;
         [SerializeField] private Text _showTags;
         [Tooltip("ハッシュタグの後ろの暗い札（幅は文字に合わせる。後ろの帯や空の色が何色でも読めるように）")]
         [SerializeField] private SlantedPlate _showTagsPlate;
@@ -175,12 +181,12 @@ namespace Airerage.Runtime.UI
         [Tooltip("プレイヤーごとの色（1P〜4P）")]
         [SerializeField] private Color[] _colors = new Color[0];
 
-        private static readonly Color EmptyFill = new Color(0.03f, 0.05f, 0.09f, 0.45f);
-        private static readonly Color JoinedFill = new Color(0.03f, 0.05f, 0.09f, 0.85f);
-        private static readonly Color EmptyBorder = new Color(1f, 1f, 1f, 0.2f);
+        private static readonly Color EmptyFill = Skin.InkLift;
+        private static readonly Color JoinedFill = Skin.Ink;
+        private static readonly Color EmptyBorder = Color.clear;
         // 技の見本: 見せていない技の印と、技の説明の列の縁（CharacterSelectUiBuilder と同じ色）。
         private static readonly Color PreviewKeyIdle = new Color(1f, 1f, 1f, 0.18f);
-        public static readonly Color ColumnBorderIdle = new Color(1f, 1f, 1f, 0.25f);
+        public static readonly Color ColumnBorderIdle = Color.clear;
         /// <summary>技のキー（SkillSlots と同じ順）。</summary>
         public static readonly string[] SkillKeys = { "Q", "E", "R" };
 
@@ -1712,7 +1718,8 @@ namespace Airerage.Runtime.UI
                 // チーム対戦: 枠はチームの色、機器の名前の横にチームの名前（T9-6）。
                 color = Airerage.Runtime.Presentation.TeamColors.Of(slot.Team);
             }
-            _cornerPlates[i].BorderColor = slot.Ready ? color : new Color(color.r, color.g, color.b, 0.55f);
+            // 決めた人の札だけ、後ろにプレイヤーの色を出す。
+            _cornerPlates[i].BorderColor = slot.Ready ? color : Color.clear;
             _cornerDevices[i].text = Mode == SelectMode.Local && _teamMode
                 ? $"{slot.DeviceName}  {Airerage.Runtime.Presentation.TeamColors.NameOf(slot.Team)}"
                 : slot.DeviceName;
@@ -1771,7 +1778,7 @@ namespace Airerage.Runtime.UI
             if (badge != null)
             {
                 badge.color = color;
-                badge.BorderColor = slot.Ready ? Color.white : new Color(0f, 0f, 0f, 0.35f);
+                badge.BorderColor = slot.Ready ? Color.white : Skin.Ink;
             }
         }
 
@@ -1878,12 +1885,21 @@ namespace Airerage.Runtime.UI
                     row.SetAccent(theme, true);
                 }
             }
-            TitleStroke stroke = _showName.GetComponent<TitleStroke>();
-            if (stroke != null)
+            if (_showNamePlate != null)
             {
-                stroke.SetAccent(theme);
+                // 名前の面: 幅を名前に合わせ、後ろの面はキャラクターの色。
+                RectTransform plate = _showNamePlate.rectTransform;
+                float width = Mathf.Min(_showName.preferredWidth, _showName.rectTransform.rect.width);
+                plate.sizeDelta = new Vector2(Mathf.Ceil(width) + NameBleed + NamePadding, plate.sizeDelta.y);
+                _showNamePlate.AccentColor = theme;
+                _showNamePlate.Word = MenuOption.WordOf(_showName.text);
             }
             RefreshPaletteSwatch(focus, index, character);
+            if (!Application.isPlaying && _showNamePlate != null)
+            {
+                // 画面を撮る道具では、後ろの面を出した形で見せる。
+                _showNamePlate.SetBackNow(1f);
+            }
             if (index != _showIndex)
             {
                 // キャラクターが変わった: ロゴが伸び、名前が右から寄って 1 文字ずつはねる。
@@ -1895,6 +1911,11 @@ namespace Airerage.Runtime.UI
                 if (rise != null && isActiveAndEnabled)
                 {
                     rise.Play();
+                }
+                if (_showNamePlate != null && isActiveAndEnabled)
+                {
+                    _showNamePlate.SetBackNow(0f);
+                    _showNamePlate.BackTarget = 1f;
                 }
             }
         }

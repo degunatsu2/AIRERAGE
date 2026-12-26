@@ -148,7 +148,7 @@ namespace Airerage.Runtime.Tests
             });
             var dive = new DiveCut();
             yield return Case("DiveCut 広がる", 0f, DiveCut.Covered, (b, t) => dive.PaintGrow(b, Width, t, new Vector2(400f, 100f)));
-            yield return Case("DiveCut 紙が抜ける", DiveCut.Covered, 1.6f, (b, t) => dive.PaintSheet(b, Width, t, -500f, -150f, Color.white, Blue), true);
+            yield return Case("DiveCut 紙が抜ける", DiveCut.Covered, 1.6f, (b, t) => dive.PaintSheet(b, Width, t, -500f, -150f, Blue), true);
             var cascade = new CascadeCut();
             foreach (int dir in new[] { 1, -1 })
             {

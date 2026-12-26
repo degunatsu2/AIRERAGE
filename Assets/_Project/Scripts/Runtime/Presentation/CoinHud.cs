@@ -6,6 +6,7 @@ using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -45,25 +46,25 @@ namespace Airerage.Runtime.Presentation
         private const float ChainFallSeconds = 0.36f;
 
         // 番号の札の右に並ぶ所持コインの幅（金色の丸まで＋1 桁ごと）と、上に並ぶ連鎖の高さ（画素）。
-        private const float BesideTag = 28f;
+        // どれも高さ 1080 の画面の点。HudScale.World で大きくする。
+        private const float BesideTag = 32f;
         private const float DigitWidth = 15f;
-        private const float GainDigitWidth = 20f;
-        private const float GainGap = 7f;
+        private const float GainDigitWidth = 19f;
+        private const float GainGap = 9f;
         private const float ChainAbove = 35f;
+
+        // 所持コインの丸・数・「+n」・連鎖・案内の字（100 IN 9）の大きさ（英大文字の高さ）。
+        private const float CoinSize = 17f;
+        private const float HeldSize = 14f;
+        private const float GainSize = 18f;
+        private const float ChainSize = 12f;
+        private const float SignSize = 21f;
 
         private Shown[] _shown = new Shown[0];
         private ISimulationFeed _feed;
         private List<Cluster> _clusters = new List<Cluster>();
         private List<Cluster> _lastClusters = new List<Cluster>();
         private readonly HeadLabels.Sign _jackpotSign = new HeadLabels.Sign();
-        private readonly GUIContent _content = new GUIContent();
-        private Texture2D _dot;
-        private Texture2D _jackpotIcon;
-        private Texture2D _pileIcon;
-        private GUIStyle _count;
-        private GUIStyle _popup;
-        private GUIStyle _gain;
-        private GUIStyle _chain;
         private Vector3 _jackpotPosition;
         private int _secondsUntilJackpot;
 
@@ -135,6 +136,9 @@ namespace Airerage.Runtime.Presentation
             public int Chain;
             public int LostChain;
             public float LostAt;
+            // 図形（中身が変わったときだけ描き直す）。
+            public HudSheet Count;
+            public HudSheet Links;
         }
 
         /// <summary>連鎖の数 chain の色（2 で金、長くなるほど橙から赤みへ）。</summary>
@@ -168,23 +172,14 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: 誘導表示の層（EdgeGuideLayer）が設定されていません。画面の外のコインを示せません", this);
             }
-            _jackpotIcon = GuideIcons.RainbowCoin(64);
-            _pileIcon = GuideIcons.CoinPile(64);
         }
 
         private void OnDestroy()
         {
-            if (_dot != null)
+            foreach (Shown shown in _shown)
             {
-                Destroy(_dot);
-            }
-            if (_jackpotIcon != null)
-            {
-                Destroy(_jackpotIcon);
-            }
-            if (_pileIcon != null)
-            {
-                Destroy(_pileIcon);
+                shown.Count?.Dispose();
+                shown.Links?.Dispose();
             }
         }
 
@@ -193,6 +188,7 @@ namespace Airerage.Runtime.Presentation
             int count = _feed.CharacterCount;
             if (_shown.Length != count)
             {
+                OnDestroy();
                 _shown = new Shown[count];
                 for (int i = 0; i < count; i++)
                 {
@@ -205,6 +201,8 @@ namespace Airerage.Runtime.Presentation
                         ChainTick = state.CoinChainTick,
                         ChainedAt = float.NegativeInfinity,
                         LostAt = float.NegativeInfinity,
+                        Count = new HudSheet(),
+                        Links = new HudSheet(),
                     };
                 }
             }
@@ -216,7 +214,7 @@ namespace Airerage.Runtime.Presentation
                 if (_tags != null)
                 {
                     // 近い人の番号の札が、所持コインの数・拾った「+n」・連鎖に重ならないように。
-                    _tags.Reserve(i, BesideTag + CountWidth(i, state.Coins.Held), chain > 0 ? ChainAbove : 0f);
+                    _tags.Reserve(i, BesideTag * HudScale.World + CountWidth(i, state.Coins.Held), chain > 0 ? ChainAbove * HudScale.World : 0f);
                 }
             }
             UpdateJackpot();
@@ -287,7 +285,7 @@ namespace Airerage.Runtime.Presentation
                 Cluster last = _lastClusters.Find(c => Vector2.Distance(c.First, cluster.First) <= _clusterRadius);
                 cluster.Sign = last != null ? last.Sign : new HeadLabels.Sign();
                 // 撃破で新しく出たかたまりは、札を軽く目立たせる（EdgeGuideLayer の announce）。
-                cluster.Offscreen = _guides != null && _guides.Add(cluster.Center, _color, _pileIcon, $"COIN {cluster.Value}", announce: "ko");
+                cluster.Offscreen = _guides != null && _guides.Add(cluster.Center, _color, GuideMark.Pile, $"COIN {cluster.Value}", announce: "ko");
                 OffscreenKoDropClusters += cluster.Offscreen ? 1 : 0;
             }
         }
@@ -334,7 +332,7 @@ namespace Airerage.Runtime.Presentation
                 _jackpotPosition = new Vector3(position.X, position.Y, 0f);
             }
             // 重要な出来事なので、画面の中でもコインの上に札を出し、1 秒ごとに光らせる（ユーザーの要望、2026-11-02）。
-            JackpotOffscreen = _guides != null && _guides.Add(_jackpotPosition, Color.white, _jackpotIcon, "JACKPOT", JackpotIncoming ? 0.85f : 1f, rainbow: true,
+            JackpotOffscreen = _guides != null && _guides.Add(_jackpotPosition, Color.white, GuideMark.Jackpot, "JACKPOT", JackpotIncoming ? 0.85f : 1f, rainbow: true,
                 announce: "jackpot", pulse: true, onScreen: true, lift: 1.1f, seconds: JackpotIncoming ? _secondsUntilJackpot : -1);
         }
 
@@ -354,15 +352,11 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (_count == null)
+            if (!HudCanvas.Painting)
             {
-                _count = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-                _popup = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _gain = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-                _chain = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _dot = CreateDot(32);
+                return;
             }
-            Color previous = GUI.color;
+            float scale = HudScale.World;
             int count = Mathf.Min(_feed.CharacterCount, _shown.Length);
             bool taking = !HeadLabels.TagsShown;
             if (taking)
@@ -388,20 +382,18 @@ namespace Airerage.Runtime.Presentation
                     // 透明の間（THIEF の E）は、所持コインの数で居場所が分からないように出さない（札が分身の上に出ていれば、その隣に出す）。
                     continue;
                 }
-                Vector2 dot = tagged ? new Vector2(tag.xMax + 13f, tag.center.y) : new Vector2(screen.x - 18f, screen.y);
+                Vector2 dot = tagged ? new Vector2(tag.xMax + 13f * scale, tag.center.y - 2f * scale) : new Vector2(screen.x - 18f * scale, screen.y);
                 if (!HudFade.ShowsLabelAt(tagged ? tag.center : dot))
                 {
                     continue;
                 }
-                GUI.color = HudFade.Apply(_color);
-                GUI.DrawTexture(new Rect(dot.x - 8f, dot.y - 8f, 16f, 16f), _dot);
-                DrawHeld(i, state.Coins.Held, new Vector2(dot.x + 12f, dot.y));
-                DrawChain(i, new Vector2(screen.x, tagged ? tag.y - 2f : dot.y - 14f));
+                DrawHeld(i, state.Coins.Held, dot, scale);
+                DrawChain(i, new Vector2(screen.x, tagged ? tag.y - 2f * scale : dot.y - 14f * scale), scale);
                 if (taking)
                 {
                     // 頭の上の言葉（FATAL! など）や「BANK」の字が、所持コインと連鎖に重ならないように。
-                    float above = 14f + (ShownChainOf(i) > 0 ? ChainAbove : 0f);
-                    HeadLabels.Take(Rect.MinMaxRect(dot.x - 8f, dot.y - above, dot.x + 12f + CountWidth(i, state.Coins.Held), dot.y + 14f));
+                    float above = (14f + (ShownChainOf(i) > 0 ? ChainAbove : 0f)) * scale;
+                    HeadLabels.Take(Rect.MinMaxRect(dot.x - 10f * scale, dot.y - above, dot.x + 14f * scale + CountWidth(i, state.Coins.Held), dot.y + 14f * scale));
                 }
             }
             DrawJackpot();
@@ -412,75 +404,87 @@ namespace Airerage.Runtime.Presentation
                     DrawSign(cluster.Sign, above, $"{cluster.Value} COINS", _color);
                 }
             }
-            GUI.color = previous;
         }
 
         // 所持コインの数と、出している「+n」の、およその幅（画素）。
         private float CountWidth(int index, int held)
         {
             int gain = GainOf(index);
-            return DigitsOf(held) * DigitWidth + (gain > 0 ? GainGap + (1 + DigitsOf(gain)) * GainDigitWidth : 0f);
+            return (DigitsOf(held) * DigitWidth + (gain > 0 ? GainGap + (1 + DigitsOf(gain)) * GainDigitWidth : 0f)) * HudScale.World;
         }
 
         private static int DigitsOf(int count) => count < 10 ? 1 : count < 100 ? 2 : count < 1000 ? 3 : 4;
 
-        // 左の端が at の、所持コインの数（拾った瞬間に跳ねる）と、続けて拾った合計「+n」。
-        private void DrawHeld(int index, int held, Vector2 at)
+        // 真ん中が at の金色の丸と、その右の所持コインの数（拾った瞬間に跳ねる）と、続けて拾った合計「+n」。
+        private void DrawHeld(int index, int held, Vector2 at, float scale)
         {
             Shown shown = _shown[index];
             float since = Time.time - shown.GainedAt;
             float kick = Mathf.Exp(-14f * since);
-            string text = held.ToString();
-            Scaled(at, 1f + 0.4f * kick, new Rect(at.x, at.y - 14f, 100f, 28f), text, _count, Color.Lerp(Color.white, _color, kick));
+            kick = kick < 0.01f ? 0f : kick;
             int gain = GainOf(index);
-            if (gain <= 0)
+            if (HudCanvas.Begin(shown.Count, new HudKey().Add(held).Add(gain).Add(gain > 0 || kick > 0f ? Time.frameCount : -1).Add(scale), at, out ShapeBrush b))
             {
-                return;
+                b.Scale(scale);
+                HeadBlade.Coin(b, 0f, 0f, CoinSize);
+                string text = HudCanvas.Number(held);
+                float size = HeldSize * (1f + 0.4f * kick);
+                const float left = CoinSize * 0.5f + 5.5f;
+                HeadBlade.Word(b, text, left, -size * 0.5f, size, 0f, Color.Lerp(Color.white, _color, kick));
+                if (gain > 0)
+                {
+                    // 数が跳ねて大きくなった分も、右へ離す。消えるときは、上へ動きながら縮む。
+                    float leave = UiEase.InCubic(UiEase.Span(since, _gainHold, _gainLeave));
+                    float big = GainSize * (1f + 0.5f * kick) * (1f - leave);
+                    if (big > 1f)
+                    {
+                        HeadBlade.Word(b, "+" + HudCanvas.Number(gain), left + ShapeBrush.Width(text, size, 0.02f) + GainGap, 14f * leave - big * 0.5f, big, 0f,
+                            Color.Lerp(_color, Color.white, Mathf.Exp(-18f * since)));
+                    }
+                }
             }
-            float leave = UiEase.InCubic(UiEase.Span(since, _gainHold, _gainLeave));
-            _content.text = text;
-            // 数が跳ねて大きくなった分も、右へ離す。
-            var left = new Vector2(at.x + GameFonts.CalcSize(_count, _content).x * (1f + 0.4f * kick) + GainGap, at.y - 14f * leave);
-            Color color = Color.Lerp(_color, Color.white, Mathf.Exp(-18f * since));
-            color.a = 1f - leave;
-            Scaled(left, 1f + 0.6f * kick, new Rect(left.x, left.y - 17f, 140f, 34f), $"+{gain}", _gain, color);
+            HudCanvas.End();
         }
 
         // 連鎖が続いている間（2 枚目から）、所持コインの数と札の上（bottom の真上）に、「CHAIN ×k」と、次をつなげられる残りの時間の線
         // （短くなっていく）。体には重ねない。
-        private void DrawChain(int index, Vector2 bottom)
+        private void DrawChain(int index, Vector2 bottom, float scale)
         {
             Shown shown = _shown[index];
             int chain = ShownChainOf(index);
-            var word = new Rect(bottom.x - 90f, bottom.y - 33f, 180f, 28f);
-            if (!HudFade.ShowsLabelAt(word.center))
+            if (!HudFade.ShowsLabelAt(bottom - new Vector2(0f, 19f * scale)))
             {
                 // 札は帯の外でも、上に積んだ連鎖の文字が帯の題にかかる。
                 return;
             }
             if (chain <= 0)
             {
-                // つなげられずに切れた: 灰色になって、傾きながら落ちる。
+                // つなげられずに切れた: 灰色になって、傾きながら落ちて縮む。
                 float fall = (Time.time - shown.LostAt) / ChainFallSeconds;
                 if (fall < 1f)
                 {
-                    Matrix4x4 saved = GUI.matrix;
-                    GUIUtility.RotateAroundPivot(14f * fall, word.center);
-                    Shadowed(new Rect(word.x, word.y - 10f * fall + 44f * fall * fall, word.width, word.height), $"CHAIN \u00d7{shown.LostChain}", _chain, new Color(0.7f, 0.7f, 0.74f, 1f - fall * fall));
-                    GUI.matrix = saved;
+                    ShapeBrush lost = HudCanvas.Begin(bottom);
+                    lost.Scale(scale);
+                    lost.Move(0f, 10f * fall - 44f * fall * fall + 8f);
+                    lost.Rotate(-14f * fall);
+                    lost.Scale(1f - fall * fall * fall);
+                    HeadBlade.Chain(lost, HudCanvas.Number(shown.LostChain), ChainSize, 1f, -1f, new Color(0.7f, 0.7f, 0.74f), Color.clear);
+                    HudCanvas.End();
                 }
                 return;
             }
             Color color = ChainColor(chain);
             float left = 1f - (_feed.CurrentTick - _feed.GetState(index).CoinChainTick) / (float)_feed.Rules.CoinChainWindowTicks;
-            const float width = 72f;
-            GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.55f));
-            GUI.DrawTexture(new Rect(bottom.x - width * 0.5f, bottom.y - 5f, width, 4f), Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(color);
-            GUI.DrawTexture(new Rect(bottom.x - width * 0.5f, bottom.y - 5f, width * Mathf.Clamp01(left), 4f), Texture2D.whiteTexture);
-            // 拾った瞬間は 1.45 倍から元の大きさへ。
+            // 拾った瞬間は 1.45 倍から元の大きさへ。線は 1/60 ずつ短くなる（字を毎フレームは描き直さない）。
             float pop = Mathf.Exp(-13f * (Time.time - shown.ChainedAt));
-            Scaled(word.center, 1f + 0.45f * pop, word, $"CHAIN \u00d7{chain}", _chain, Color.Lerp(color, Color.white, pop));
+            pop = pop < 0.01f ? 0f : pop;
+            float shownLeft = Mathf.Ceil(Mathf.Clamp01(left) * 60f) / 60f;
+            if (HudCanvas.Begin(shown.Links, new HudKey().Add(chain).Add(shownLeft).Add(pop).Add(scale), bottom, out ShapeBrush b))
+            {
+                b.Scale(scale);
+                HeadBlade.Chain(b, HudCanvas.Number(chain), ChainSize, 1f + 0.45f * pop, shownLeft, Color.Lerp(color, Color.white, pop), color);
+            }
+            HudCanvas.End();
         }
 
         // 予告の間は、出る地点の下に「100 IN n」（画面の外の札は EdgeGuideLayer、画面のお知らせは NoticeHud が描く）。
@@ -494,7 +498,7 @@ namespace Airerage.Runtime.Presentation
             // 上には誘導表示の「▼」が出るので、下に。現れる前の枠が出ている間は、枠のすぐ下（枠が閉じるのと一緒に寄る）。
             if (ToScreen(_jackpotPosition, out Vector2 center) && ToScreen(_jackpotPosition - new Vector3(0f, 2.3f, 0f), out Vector2 below))
             {
-                below.y = Mathf.Max(below.y, center.y + _signal.Reach + _popup.fontSize * 0.7f);
+                below.y = Mathf.Max(below.y, center.y + _signal.Reach + SignSize * HudScale.World);
                 DrawSign(_jackpotSign, below, $"{CoinView.RainbowValue} IN {_secondsUntilJackpot}", rainbow);
             }
         }
@@ -502,14 +506,15 @@ namespace Airerage.Runtime.Presentation
         // ステージの物に付く大きな文字（真ん中が at）。近くの人の番号の札・所持コインの上へよける。
         private void DrawSign(HeadLabels.Sign sign, Vector2 at, string text, Color color)
         {
-            Vector2 size = HeadLabels.SizeOf(text, _popup.fontSize);
+            float letter = SignSize * HudScale.World;
+            var size = new Vector2(ShapeBrush.Width(text, letter, 0.02f) + letter * 0.5f, letter * 1.4f);
             at.y -= sign.Place(new Rect(at.x - size.x * 0.5f, at.y - size.y * 0.5f, size.x, size.y));
             if (sign.Shown <= 0f || !HudFade.ShowsLabelAt(at))
             {
                 return;
             }
             color.a *= sign.Shown;
-            Shadowed(new Rect(at.x - 110f, at.y - 18f, 220f, 36f), text, _popup, color);
+            HudCanvas.Word(text, at, letter, color);
         }
 
         private bool ToScreen(Vector3 world, out Vector2 screen)
@@ -517,40 +522,6 @@ namespace Airerage.Runtime.Presentation
             Vector3 p = _camera.WorldToScreenPoint(world);
             screen = new Vector2(p.x, Screen.height - p.y);
             return p.z > 0f;
-        }
-
-        // pivot を中心に scale 倍に拡大した、影つきの文字。
-        private static void Scaled(Vector2 pivot, float scale, Rect rect, string text, GUIStyle style, Color color)
-        {
-            Matrix4x4 saved = GUI.matrix;
-            GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), pivot);
-            Shadowed(rect, text, style, color);
-            GUI.matrix = saved;
-        }
-
-        private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
-        {
-            GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.75f * color.a));
-            GameFonts.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
-            GUI.color = HudFade.Apply(color);
-            GameFonts.Label(rect, text, style);
-        }
-
-        // 丸い点のテクスチャ（コインの印）。
-        private static Texture2D CreateDot(int size)
-        {
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "CoinDot", hideFlags = HideFlags.HideAndDontSave };
-            float r = size * 0.5f;
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r));
-                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(r - d)));
-                }
-            }
-            texture.Apply();
-            return texture;
         }
     }
 }

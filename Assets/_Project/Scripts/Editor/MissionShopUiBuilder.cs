@@ -1,5 +1,6 @@
 using Airerage.Runtime.Data;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,7 +17,6 @@ namespace Airerage.Editor
         private static readonly Vector2 RowSize = new Vector2(760f, 64f);
 
         // タブの字の大きさ（PROFILE と同じ）。
-        private const int TabFontSize = 19;
 
         // 右上のポイントの札。
         private static readonly Vector2 PointsSize = new Vector2(400f, 86f);
@@ -24,34 +24,13 @@ namespace Airerage.Editor
         public static MissionShopScreen Create(Transform canvas, CharacterRoster roster)
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "MissionShop");
-            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.49f, 1f), 0.5f, 0.43f, MenuAccents.Network);
+            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.56f, 1f), "MISSIONS", MenuAccents.Network);
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "MISSIONS & SHOP", 56, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -64f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
 
-            // タブ（押すと切り替える。← → ／ LB RB でも）。今のタブの下に線。
+            // タブ（押すと切り替える。← → ／ LB RB でも）。
             string[] tabNames = MissionShopScreen.TabNames;
-            var tabs = new Object[tabNames.Length];
-            float tabX = 96f;
-            float firstWidth = 0f;
-            for (int i = 0; i < tabNames.Length; i++)
-            {
-                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{tabNames[i]}", tabNames[i], TabFontSize, FontStyle.BoldAndItalic,
-                    TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(tabX, -160f), new Vector2(400f, 44f), MenuUiBuilder.Ink, false);
-                float width = Mathf.Ceil(tab.preferredWidth > 1f ? tab.preferredWidth : tabNames[i].Length * 16f) + 6f;
-                tab.rectTransform.sizeDelta = new Vector2(width, 44f);
-                firstWidth = i == 0 ? width : firstWidth;
-                tabX += width + 30f;
-                tab.raycastTarget = true;
-                Button button = tab.gameObject.AddComponent<Button>();
-                button.transition = Selectable.Transition.None;
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
-                tabs[i] = tab;
-            }
-            Image line = MenuUiBuilder.CreateFill(panel, "TabLine", MenuAccents.Network, new Vector2(0f, 1f), new Vector2(0f, 1f));
-            line.rectTransform.pivot = new Vector2(0f, 0.5f);
-            line.rectTransform.anchoredPosition = new Vector2(96f, -200f);
-            line.rectTransform.sizeDelta = new Vector2(firstWidth, 4f);
-            line.raycastTarget = false;
+            TabBlade line = MenuUiBuilder.CreateTabs(panel, tabNames, 20, MenuAccents.Network, out Object[] tabs);
 
             // 行のスクロール（PROFILE と同じ位置。札の左の縁を見出しの 1 文字目の線にそろえる）。
             RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, new Vector2(44f, -214f), new Vector2(900f, 700f), out ScrollRect scroll, 24f);
@@ -67,8 +46,7 @@ namespace Airerage.Editor
             template.Sub.fontSize = 22;
 
             // 右: 見出しの札と説明の札（PROFILE と同じ位置）。
-            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", new Vector2(1f, 0.8f), new Vector2(1f, 0.5f),
-                new Vector2(-80f, 0f), 112f, 64, 840f, 44f);
+            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", 0.8f, 0f, 116f, 64, 900f, 46f);
             DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(panel, "DescriptionPlate", new Vector2(1f, 0.7f), new Vector2(-80f, 0f),
                 840f, 22, false);
 
@@ -79,7 +57,7 @@ namespace Airerage.Editor
             points.anchoredPosition = new Vector2(-80f, -36f);
             points.sizeDelta = PointsSize;
             var plate = points.gameObject.AddComponent<SlantedPlate>();
-            plate.Configure(0.3f, 4f, new Color(0.09f, 0.1f, 0.16f, 1f), MenuAccents.Network);
+            plate.Configure(0.3f, 4f, Skin.Ink, MenuAccents.Network);
             plate.ConfigureBack(1f, new Vector2(-10f, -8f));
             plate.raycastTarget = false;
             Text caption = MenuUiBuilder.CreateText(points, "Caption", "POINTS", 18, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
@@ -102,7 +80,7 @@ namespace Airerage.Editor
             colors.anchoredPosition = new Vector2(-120f, 150f);
             colors.sizeDelta = new Vector2(600f, 190f);
             var colorsPlate = colors.gameObject.AddComponent<SlantedPlate>();
-            colorsPlate.Configure(0.26f, 4f, new Color(0.09f, 0.1f, 0.16f, 1f), MenuAccents.Network);
+            colorsPlate.Configure(0.26f, 4f, Skin.Ink, MenuAccents.Network);
             colorsPlate.ConfigureBack(1f, new Vector2(-12f, -10f));
             colorsPlate.raycastTarget = false;
             Text colorsCaption = MenuUiBuilder.CreateText(colors, "Caption", "COLORS", 20, FontStyle.BoldAndItalic, TextAnchor.LowerLeft,
@@ -139,13 +117,13 @@ namespace Airerage.Editor
         internal const float ChipsWidth = 266f;
         private const float ChipHeight = 56f;
         private const float ChipGap = 6f;
-        private const float ChipSlant = 0.3f;
+        private const float ChipSlant = Skin.Lean;
 
         // 名前を札の下に出すときの名前の高さ。
-        private const float StackedLabelHeight = 34f;
+        private const float StackedLabelHeight = 40f;
 
         // 名前を札の下に出すときの、後ろの暗い札の余白。
-        private const float StackedPadding = 10f;
+        private const float StackedPadding = 16f;
 
         /// <summary>
         /// 色違いの見本（斜めの小さな札と名前）を parent に作る（ショップの COLORS とキャラクター選択の右の表示）。
@@ -170,7 +148,7 @@ namespace Airerage.Editor
                 back.sizeDelta = new Vector2(ChipsWidth + StackedPadding * 2f + ChipSlant * (below + StackedPadding),
                     ChipHeight + StackedLabelHeight + StackedPadding * 2f);
                 var dark = back.gameObject.AddComponent<SlantedPlate>();
-                dark.Configure(ChipSlant, 0f, new Color(0.03f, 0.05f, 0.09f, 1f), Color.clear);
+                dark.Configure(ChipSlant, 0f, Skin.Ink, Color.clear);
                 dark.raycastTarget = false;
             }
             var chips = new SlantedPlate[ChipCount];
@@ -183,13 +161,13 @@ namespace Airerage.Editor
                 chip.anchoredPosition = new Vector2(i * (ChipWidth + ChipGap), 0f);
                 chip.sizeDelta = new Vector2(ChipWidth, ChipHeight);
                 var plate = chip.gameObject.AddComponent<SlantedPlate>();
-                plate.Configure(ChipSlant, 3f, Color.white, new Color(1f, 1f, 1f, 0.85f));
+                plate.Configure(ChipSlant, 0f, Color.white, Color.clear);
                 plate.raycastTarget = false;
                 chips[i] = plate;
             }
             Text label = stacked
                 ? MenuUiBuilder.CreateText(root, "Label", "DEFAULT", labelSize, FontStyle.BoldAndItalic, TextAnchor.MiddleRight,
-                    new Vector2(0f, 1f), new Vector2(-ChipSlant * StackedLabelHeight * 0.5f, -ChipHeight),
+                    new Vector2(0f, 1f), new Vector2(-ChipSlant * StackedLabelHeight * 0.5f, -ChipHeight - 6f),
                     new Vector2(ChipsWidth - ChipSlant * ChipHeight, StackedLabelHeight), Color.white, false)
                 : MenuUiBuilder.CreateText(root, "Label", "DEFAULT", labelSize, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
                     new Vector2(0f, 1f), new Vector2(ChipsWidth + 20f, 0f), new Vector2(250f, ChipHeight), Color.white);

@@ -8,6 +8,7 @@ using Airerage.Runtime.Data;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -84,8 +85,7 @@ namespace Airerage.Runtime.Presentation
         // チームの見出し（チームの番号 1〜4 ごと）の今の位置（-1 なら出していない）と、出す見出し（上から、チームの番号）。
         private readonly float[] _headerY = { -1f, -1f, -1f, -1f, -1f };
         private readonly List<int> _headers = new List<int>();
-        private GUIStyle _headerName;
-        private GUIStyle _headerBank;
+        private readonly HudSheet[] _headerSheets = { new HudSheet(), new HudSheet(), new HudSheet(), new HudSheet(), new HudSheet() };
         private ISimulationFeed _feed;
         private PlayerStatusPlate _plate;
         private int[] _order = new int[0];
@@ -222,6 +222,10 @@ namespace Airerage.Runtime.Presentation
         private void OnDestroy()
         {
             _plate?.Dispose();
+            foreach (HudSheet sheet in _headerSheets)
+            {
+                sheet.Dispose();
+            }
         }
 
         private void Update()
@@ -269,7 +273,7 @@ namespace Airerage.Runtime.Presentation
                 }
                 lastTeam = team;
                 _rowY[index] = _rowY[index] < 0f ? y : Mathf.Lerp(_rowY[index], y, blend);
-                y += PlayerStatusPlate.BaseHeight + _rowGap;
+                y += PlayerStatusPlate.BaseHeight + PlayerBlade.Edge + _rowGap;
                 crowns += IsLeader(_feed, index) ? 1 : 0;
             }
             for (int t = 0; t < _headerY.Length; t++)
@@ -701,21 +705,15 @@ namespace Airerage.Runtime.Presentation
             return look;
         }
 
-        // チームの見出し: チームの色の帯に、左にチームの名前、右にチームの BANK の合計（黄色）。
+        // チームの見出し: チームの色の刃に、左にチームの名前、右の墨の面にチームの BANK の合計（黄色）。
         private void DrawTeamHeaders(float x, float width)
         {
-            if (_headerName == null)
-            {
-                _headerName = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleLeft });
-                _headerBank = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight });
-            }
             int count = _feed.CharacterCount;
             var states = new CharacterState[count];
             for (int i = 0; i < count; i++)
             {
                 states[i] = _feed.GetState(i);
             }
-            Color previous = GUI.color;
             foreach (int team in _headers)
             {
                 int member = -1;
@@ -729,18 +727,14 @@ namespace Airerage.Runtime.Presentation
                 }
                 var rect = new Rect(x, _headerY[team], width, _teamHeaderHeight);
                 HudFade.Begin(_occlusion.AlphaFor(this, 100 + team, HudScale.ToScreen(rect)));
-                Color color = TeamColors.Of(team);
-                GUI.color = HudFade.Apply(new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 0.85f));
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                GUI.color = HudFade.Apply(color);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
-                GuidePlate.DrawText(new Rect(rect.x + 14f, rect.y, rect.width - 20f, rect.height), TeamColors.NameOf(team), _headerName,
-                    Color.white);
-                GuidePlate.DrawText(new Rect(rect.x + 14f, rect.y, rect.width - 24f, rect.height), Missions ? $"{TeamRules.ScoreOf(states, member, _feed.Rules)} PT" : $"BANK {TeamRules.ScoreOf(states, member)}",
-                    _headerBank, _bankColor);
+                int score = TeamRules.ScoreOf(states, member, _feed.Rules);
+                if (HudCanvas.Begin(_headerSheets[team], new HudKey().Add(team).Add(score).Add(width).Add(Missions), rect.center, out ShapeBrush b))
+                {
+                    HudSkin.TeamHeader(b, width, _teamHeaderHeight, TeamColors.NameOf(team), HudCanvas.Number(score), Missions, TeamColors.Of(team));
+                }
+                HudCanvas.End();
                 HudFade.End();
             }
-            GUI.color = previous;
         }
 
         private void OnGUI()
@@ -792,13 +786,13 @@ namespace Airerage.Runtime.Presentation
                 float arc = p > 0f && p < 0.45f ? _overtakeArc * Mathf.Sin(p / 0.45f * Mathf.PI) : 0f;
                 var rect = new Rect(x - arc, _rowY[index], width, _plate.Height);
                 // キャラクターと重なったら透かす（王冠の分を含めて調べる。HudOcclusion）。
-                var area = new Rect(rect.x - _plate.CrownWidth, rect.y, rect.width + _plate.CrownWidth, rect.height);
+                var area = new Rect(rect.x - _plate.CrownWidth, rect.y, rect.width + _plate.CrownWidth, rect.height + PlayerBlade.Edge);
                 Rect onScreen = HudScale.ToScreen(area);
                 EdgeGuideLayer.KeepClear(this, index, onScreen);
                 HudFade.Begin(_occlusion.AlphaFor(this, index, onScreen));
                 _plate.Draw(rect, _ranks[index], _scored[index], _feed.LabelOf(index), _feed.ColorOf(index), _feed.GetState(index),
                     IsLeader(_feed, index), CurrentLook(index), _bankColor, LogoOf(_feed, index), bag,
-                    pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index));
+                    pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index), slot: index);
                 HudFade.End();
             }
             GUI.matrix = matrix;

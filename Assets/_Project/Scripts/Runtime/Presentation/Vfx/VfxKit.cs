@@ -24,6 +24,8 @@ namespace Airerage.Runtime.Presentation.Vfx
         public Material Behind;
         [Tooltip("速く振った手足が残す絵（LimbSmear）")]
         public Material Smear;
+        [Tooltip("試合中の表示の図形（HudCanvas）")]
+        public Material Hud;
 
         [Header("風のメッシュ")]
         [Tooltip("太い三日月（半径 1。u = 弧に沿って 0 → 1、v = 内 → 外）")]

@@ -7,6 +7,7 @@ using Airerage.Core.Objects;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -49,8 +50,6 @@ namespace Airerage.Runtime.Presentation
         private const float Pad = 7f;
         private static readonly Vector2 Margin = new Vector2(22f, 22f);
 
-        private static readonly Color BackColor = new Color(0.03f, 0.045f, 0.08f, 0.86f);
-        private static readonly Color FrameColor = new Color(0.75f, 0.84f, 0.95f, 0.55f);
         private static readonly Color TerrainColor = new Color(0.33f, 0.39f, 0.49f, 1f);
         private static readonly Color TerrainEdge = new Color(0.52f, 0.6f, 0.72f, 1f);
         private static readonly Color TerrainTop = new Color(0.94f, 0.97f, 1f, 1f);
@@ -117,7 +116,7 @@ namespace Airerage.Runtime.Presentation
         private StageBounds _terrainBounds;
         private Vector2Int _terrainSize;
         private float _nextBoxScan;
-        private Texture2D _bankIcon;
+        private readonly HudSheet _panel = new HudSheet();
         private int[] _localTeams = new int[0];
         // 地図の端が撃破の線か（左・下・右・上。1 なら赤い線）。
         private Vector4 _killEdges;
@@ -322,7 +321,7 @@ namespace Airerage.Runtime.Presentation
         private void OnDestroy()
         {
             DestroyTexture(ref _terrain);
-            DestroyTexture(ref _bankIcon);
+            _panel.Dispose();
             _icons.Dispose();
         }
 
@@ -988,10 +987,6 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             _icons.Ensure();
-            if (_bankIcon == null)
-            {
-                _bankIcon = GuideIcons.Bank(64, BankColor);
-            }
             Color previous = GUI.color;
             Matrix4x4 matrix = HudScale.Begin(Vector2.zero);
             Rect map = MapRect;
@@ -1000,8 +995,7 @@ namespace Airerage.Runtime.Presentation
             EdgeGuideLayer.KeepClear(this, 0, onScreen);
             HudFade.Begin(_occlusion.AlphaFor(this, 0, onScreen));
 
-            Fill(frame, BackColor);
-            Outline(frame, FrameColor, 1.5f);
+            DrawPanel(frame);
             if (_terrain != null)
             {
                 GUI.color = HudFade.Apply(Color.white);
@@ -1058,8 +1052,12 @@ namespace Airerage.Runtime.Presentation
                     Corners(rect, mark.Color);
                     return;
                 case Shape.Bank:
-                    Draw(_icons.Disc, Grow(rect, 4f), new Color(0.03f, 0.1f, 0.16f));
-                    Draw(_bankIcon, Grow(rect, -3f), Color.white);
+                    ShapeBrush b = HudCanvas.Begin(rect);
+                    float radius = rect.width * 0.5f;
+                    b.Regular(Vector2.zero, radius + 4f, 6, 0f, Skin.Ink);
+                    b.Regular(Vector2.zero, radius + 1.5f, 6, 0f, BankColor);
+                    HudGlyphs.Bank(b, 0f, 0f, radius * 1.15f, Skin.Ink);
+                    HudCanvas.End();
                     return;
                 case Shape.Item:
                     Draw(_icons.Box, rect, Color.white);
@@ -1131,13 +1129,22 @@ namespace Airerage.Runtime.Presentation
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
         }
 
-        private static void Outline(Rect rect, Color color, float thickness)
+        // 画面の左上の角から下がる墨の面（タイマーと同じ作り）。右の辺は札と同じ向きに傾け、下に水色の太い縁。
+        private void DrawPanel(Rect frame)
         {
-            GUI.color = HudFade.Apply(color);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, thickness), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.x, rect.yMax - thickness, rect.width, thickness), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, thickness, rect.height), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.xMax - thickness, rect.y, thickness, rect.height), Texture2D.whiteTexture);
+            float w = frame.xMax;
+            float h = frame.yMax;
+            const float edge = 6f;
+            float side = h * HudPlate.LeanOf(h);
+            if (HudCanvas.Begin(_panel, new HudKey().Add(w).Add(h), Vector2.zero, out ShapeBrush b))
+            {
+                float low = edge * side / h;
+                b.Quad(new Vector2(-4f, -h), new Vector2(w, -h), new Vector2(w - low, -h - edge), new Vector2(-4f, -h - edge), TimerPlate.Accent);
+                b.Quad(new Vector2(-4f, 4f), new Vector2(w + side, 4f), new Vector2(w, -h), new Vector2(-4f, -h), Skin.Ink);
+                // 右の辺の外に、細い線をもう 1 本。
+                b.Line(new Vector2(w + side + 7f, 2f), new Vector2(w + 7f - low, -h - edge), 3f, TimerPlate.Accent);
+            }
+            HudCanvas.End();
         }
 
         private static System.Numerics.Vector2 Flat(System.Numerics.Vector3 v)

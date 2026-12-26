@@ -6,6 +6,7 @@ using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -197,7 +198,6 @@ namespace Airerage.Runtime.Presentation
         private int _alarmCountdown;
         [Tooltip("予告の間に画面の上に出す帯の文（{0} は残りの秒数。空なら出さない。吹雪は空でも出す）")]
         [SerializeField] private string _alarmText;
-        private GUIStyle _bannerStyle;
         private WarningOverlay _overlay;
         private readonly List<Rect> _warningAreas = new List<Rect>();
         private readonly List<Vector2> _warningIcons = new List<Vector2>();
@@ -1213,33 +1213,21 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (_bannerStyle == null)
+            if (!HudCanvas.Painting)
             {
-                _bannerStyle = GameFonts.Use(new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.MiddleCenter,
-                    fontSize = Mathf.RoundToInt(Screen.height * 0.04f),
-                    fontStyle = FontStyle.Bold,
-                });
+                return;
             }
             string text = string.Format(AlarmText, _alarmCountdown);
-            var rect = new Rect(0f, Screen.height * 0.2f, Screen.width, Screen.height * 0.08f);
-            Color color = GUI.color;
-            // 帯と、文字の左右に警告の記号（予告の表示と同じ黄色。ユーザーの要望、2026-10-20）。
-            GUI.color = new Color(0f, 0f, 0f, 0.55f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            float iconSize = rect.height * 0.9f;
-            Vector2 textSize = GameFonts.CalcSize(_bannerStyle, new GUIContent(text));
-            if (_overlay != null && _overlay.IconTexture != null)
-            {
-                GUI.color = Color.white;
-                float y = rect.y + (rect.height - iconSize) * 0.5f;
-                GUI.DrawTexture(new Rect(rect.center.x - textSize.x * 0.5f - iconSize * 1.2f, y, iconSize, iconSize), _overlay.IconTexture);
-                GUI.DrawTexture(new Rect(rect.center.x + textSize.x * 0.5f + iconSize * 0.2f, y, iconSize, iconSize), _overlay.IconTexture);
-            }
-            GUI.color = Blink() ? new Color(1f, 0.88f, 0.1f) : new Color(1f, 0.7f, 0.05f);
-            GameFonts.Label(rect, text, _bannerStyle);
-            GUI.color = color;
+            float unit = Screen.height / 1080f;
+            const float height = 86f;
+            const float size = 30f;
+            float width = HudCanvas.Width(text, size, 0.04f);
+            ShapeBrush b = HudCanvas.Begin(new Vector2(Screen.width * 0.5f, Screen.height * 0.24f));
+            b.Scale(unit);
+            // 帯と、文字の左右に警告の三角（予告の表示と同じ黄色。ユーザーの要望、2026-10-20）。
+            AlarmBlade.Paint(b, Screen.width / unit, height, width, Time.unscaledTime, Blink());
+            HudCanvas.Text(text, 0f, -size * 0.5f, size, 0.5f, AlarmBlade.Tone(Blink()), 0f, 0.04f);
+            HudCanvas.End();
         }
 
         // 表示する試合があり、ティックが進んでいるか（試合が終わって止まっている間は予告の文字と音を出さない）。

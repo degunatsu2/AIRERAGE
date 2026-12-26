@@ -69,14 +69,6 @@ namespace Airerage.Runtime.Presentation
         private string _stageName = string.Empty;
         private string _stageNameJa = string.Empty;
         private Color _stageColor = new Color(0.35f, 0.85f, 1f);
-        private GUIStyle _winner;
-        private GUIStyle _winnerSub;
-        private GUIStyle _stageTitle;
-        private GUIStyle _stageSub;
-        private GUIStyle _plateName;
-        private GUIStyle _plateSub;
-        private GUIStyle _plateTitle;
-        private GUIStyle _loading;
         private float _overtimeAt = -1f;
         private int _lastWarningSecond = -1;
         private readonly List<float> _bankMoves = new List<float>();
@@ -101,9 +93,6 @@ namespace Airerage.Runtime.Presentation
         // 大きな文字（OVERTIME・決着）を出してからの秒と、出す長さ。
         private float _centerAge;
         private float _centerSeconds;
-        private GUIStyle _timer;
-        private GUIStyle _plate;
-        private GUIStyle _small;
         private ResultsView _results;
 
         /// <summary>図形の演出の層（テスト用）。</summary>
@@ -174,7 +163,6 @@ namespace Airerage.Runtime.Presentation
         private void OnDestroy()
         {
             _results?.Dispose();
-            _timerPlate?.Dispose();
         }
 
         private void OnDisable()
@@ -730,12 +718,6 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
-            if (_timer == null)
-            {
-                _timer = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _plate = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft });
-                _small = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            }
             Color previous = GUI.color;
             Matrix4x4 matrix = GUI.matrix;
             if (ShowingIntro)
@@ -749,7 +731,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (CenterText.Length > 0)
             {
-                DrawDecisionText(matrix);
+                DrawDecisionText();
             }
             if (ShowingResults && (_rules == null || !_rules.IsTimeAttack))
             {
@@ -804,7 +786,7 @@ namespace Airerage.Runtime.Presentation
             Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));
             // キャラクターと重なったら、タイマーと流れのバーを透かす（HudOcclusion）。
             float wide = Mathf.Max(TimerPlate.Width, TimerPlate.TimelineWidth);
-            var area = new Rect(Screen.width * 0.5f - wide * 0.5f, 0f, wide, TimerPlate.Height + 22f);
+            var area = new Rect(Screen.width * 0.5f - wide * 0.5f, 0f, wide, TimerPlate.Height + 24f);
             Rect timerArea = HudScale.ToScreen(area);
             EdgeGuideLayer.KeepClear(this, 0, timerArea);
             HudFade.Begin(_occlusion.AlphaFor(this, 0, timerArea));
@@ -812,7 +794,7 @@ namespace Airerage.Runtime.Presentation
             HudFade.End();
             if (ChallengersText.Length > 0)
             {
-                Shadowed(new Rect(Screen.width * 0.5f - 300f, bottom + 4f, 600f, 30f), $"BANK = WIN:  {ChallengersText}", _small, new Color(1f, 0.85f, 0.4f));
+                SlantLabel.Draw(new Vector2(Screen.width * 0.5f, bottom + 24f), 0.5f, 34f, $"BANK = WIN:  {ChallengersText}", Skin.Gold, 1f);
             }
             GUI.matrix = matrix;
         }
@@ -821,131 +803,129 @@ namespace Airerage.Runtime.Presentation
         // 突進の終わりの白い光。帯はゲートが開いたときから付いていて、白い光で上下へ外れる。
         private void DrawIntro(float t)
         {
-            EnsureIntroStyles();
-            Matrix4x4 baseMatrix = GUI.matrix;
-            float width = Screen.width;
-            float height = Screen.height;
-            float bar = height * 0.13f;
             // 帯は、突進の終わりの白い光（IntroAct）の中で一度に外れる。光を弱める設定では、上下へ滑って外れる。
             float off = AccessibilitySettings.Current.Flash01 > 0.5f ? (t >= MatchIntroTimeline.Flash ? 1f : 0f) : Ease((t - MatchIntroTimeline.Flash) / 0.28f);
-            float labelsOut = Ease((t - MatchIntroTimeline.LabelsOut) / 0.3f);
-
-            // 突進の集中線・通り過ぎる名前・弾ける輪は、図形の演出（IntroAct。PaintActs）。
-            // 上下の黒い帯。
-            float barShift = off * bar * 1.4f;
-            GUI.color = Color.black;
-            GUI.DrawTexture(new Rect(0f, -barShift, width, bar), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(0f, height - bar + barShift, width, bar), Texture2D.whiteTexture);
-            // 帯の内側の縁にステージの色の細い線。
-            Color edge = _stageColor;
-            edge.a = 1f - off;
-            GUI.color = edge;
-            GUI.DrawTexture(new Rect(0f, bar - 3f - barShift, width, 3f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(0f, height - bar + barShift, width, 3f), Texture2D.whiteTexture);
-
-            // 上の帯: ステージの名前（左から滑り込み、去るときは上へ）。
-            float nameIn = Ease((t - MatchIntroTimeline.NameIn) / 0.45f);
-            if (nameIn > 0f && labelsOut < 1f)
+            if (off >= 1f || !HudCanvas.Painting)
             {
-                float x = Mathf.Lerp(-width * 0.5f, height * 0.06f, nameIn);
-                float y = bar * 0.12f - labelsOut * bar - barShift;
-                float alpha = 1f - labelsOut;
-                // ステージの色の菱形の印。
-                GUI.matrix *= HudScale.Around(new Vector2(x + bar * 0.12f, y + bar * 0.34f), 1f, 45f);
-                GUI.color = new Color(_stageColor.r, _stageColor.g, _stageColor.b, alpha);
-                GUI.DrawTexture(new Rect(x + bar * 0.04f, y + bar * 0.26f, bar * 0.16f, bar * 0.16f), Texture2D.whiteTexture);
-                GUI.matrix = baseMatrix;
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                GameFonts.Label(new Rect(x + bar * 0.32f, y, width, bar * 0.6f), _stageName, _stageTitle);
-                if (_stageNameJa.Length > 0)
-                {
-                    GUI.color = new Color(1f, 1f, 1f, 0.8f * alpha);
-                    GameFonts.Label(new Rect(x + bar * 0.34f, y + bar * 0.56f, width, bar * 0.3f), _stageNameJa, _stageSub);
-                }
+                return;
             }
-
-            // 上の帯の右: Loading のゲージ（グリッチ。100% で Complete を 2 回点滅。去るときは名前と一緒に上へ）。
-            DrawLoading(t, width - height * 0.06f, bar * 0.2f - labelsOut * bar - barShift, bar, 1f - labelsOut);
-
-            // 下の帯: プレイヤーの札（右から順に滑り込み、去るときは下へ）。
-            int count = _feed.CharacterCount;
-            if (count > 0 && labelsOut < 1f)
-            {
-                float gap = 14f;
-                float plateHeight = bar * 0.62f;
-                float plateWidth = Mathf.Min(340f, (width - 80f - gap * (count - 1)) / count);
-                float total = plateWidth * count + gap * (count - 1);
-                float left = (width - total) * 0.5f;
-                float y = height - bar + (bar - plateHeight) * 0.5f + labelsOut * bar + barShift;
-                for (int i = 0; i < count; i++)
-                {
-                    float k = Ease((t - (MatchIntroTimeline.PlatesStart + i * MatchIntroTimeline.PlateInterval)) / MatchIntroTimeline.PlateSlide);
-                    if (k <= 0f)
-                    {
-                        continue;
-                    }
-                    float target = left + i * (plateWidth + gap);
-                    float x = Mathf.Lerp(width + 40f + i * 60f, target, k);
-                    CharacterConfigAsset character = _feed.CharacterOf(i);
-                    DrawPlate(new Rect(x, y, plateWidth, plateHeight), _feed.ColorOf(i), _feed.LabelOf(i),
-                        character != null ? character.DisplayName : string.Empty, 1f - labelsOut, baseMatrix,
-                        Airerage.Runtime.Profile.PlayerCards.Of(_feed, i));
-                }
-            }
-
-            GUI.matrix = baseMatrix;
+            float unit = Screen.height / ShapeGraphic.Height;
+            float width = Screen.width / unit;
+            float shift = off * IntroBands.Height * 1.2f;
+            // 名前と札は、去るときに画面の外へ抜ける。
+            float leave = UiEase.InCubic(UiEase.Span(t, MatchIntroTimeline.LabelsOut, 0.26f)) * IntroBands.Height * 1.3f;
+            Color accent = Glowing(_stageColor);
+            // 試合の表示を隠している間なので、隠す度合い（HudFade.Reveal）に関わらず描く。
+            HudFade.BeginAlways();
+            DrawUpperBand(t, unit, width, shift, leave, accent);
+            DrawLowerBand(t, unit, width, shift, leave, accent);
+            HudFade.End();
         }
 
-        // 斜めの札（裏の札つき。メニューの札と同じ形）: プレイヤーの色の面に、名前とキャラクターの名前。プレイヤーの札（L-2。docs/23 6.27）が
-        // あれば、面に模様を薄く重ね、札の左上に称号の小さな札を出す。
-        private void DrawPlate(Rect rect, Color color, string label, string sub, float alpha, Matrix4x4 baseMatrix,
-            Airerage.Runtime.Profile.PlayerCard card = default)
+        // 上の帯: 左にステージの名前、右に Loading のゲージ（グリッチ。100% で Complete を 2 回点滅。2026-11-18 の要望）。
+        private void DrawUpperBand(float t, float unit, float width, float shift, float leave, Color accent)
         {
-            // 横へずらす斜め（下ほど左へ）。札の真ん中を中心に。
-            Matrix4x4 shear = Matrix4x4.identity;
-            shear.m01 = -0.32f;
-            Vector3 center = rect.center;
-            GUI.matrix = baseMatrix * Matrix4x4.Translate(center) * shear * Matrix4x4.Translate(-center);
-            GUI.color = new Color(1f, 1f, 1f, alpha);
-            GUI.DrawTexture(new Rect(rect.x + 6f, rect.y + 5f, rect.width, rect.height), Texture2D.whiteTexture);
-            GUI.color = new Color(color.r, color.g, color.b, alpha);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            ShapeBrush b = HudCanvas.Begin(new Vector2(Screen.width * 0.5f, -shift * unit));
+            b.Scale(unit);
+            float since = t - MatchIntroTimeline.NameIn;
+            float lap = (IntroBands.NameWidth(_stageName) + 140f) * UiEase.Expo(UiEase.Span(since, 0.06f, 0.42f));
+            IntroBands.Band(b, width, true, accent, _stageName, -60f - t * 30f, lap);
+            b.Move(0f, leave);
+            if (since > 0f)
+            {
+                Vector2 below = IntroBands.Name(b, width, _stageName, since, accent);
+                HudCanvas.Text(_stageNameJa, below.x, below.y, 15f, 0f, new Color(1f, 1f, 1f, 0.8f * UiEase.Span(since, 0.28f, 0.2f)), 0f, 0.06f);
+            }
+            float from = MatchIntroTimeline.LoadingStart - 0.15f;
+            if (t >= from)
+            {
+                int bucket = Mathf.FloorToInt(t * 24f);
+                bool complete = t >= MatchIntroTimeline.LoadingEnd;
+                bool glitch = complete ? t < MatchIntroTimeline.LoadingEnd + 0.08f : MatchIntroTimeline.LoadingJumped(t) || ActParts.Noise(bucket, 7) < 0.1f;
+                b.Alpha *= Mathf.Clamp01((t - from) / 0.15f);
+                IntroBands.Loading(b, width, MatchIntroTimeline.LoadingPercent(t), complete, MatchIntroTimeline.CompleteVisible(t),
+                    glitch && AccessibilitySettings.Current.Flash01 > 0.5f, bucket, accent);
+            }
+            HudCanvas.End();
+        }
+
+        // 下の帯: プレイヤーの札（右から順に滑り込み、着いた瞬間に白く光る）。
+        private void DrawLowerBand(float t, float unit, float width, float shift, float leave, Color accent)
+        {
+            ShapeBrush b = HudCanvas.Begin(new Vector2(Screen.width * 0.5f, Screen.height + shift * unit));
+            b.Scale(unit);
+            IntroBands.Band(b, width, false, accent, _stageName, -300f + t * 30f, 0f);
+            HudCanvas.End();
+            int count = _feed.CharacterCount;
+            const float gap = 10f;
+            float plate = Mathf.Min(380f, (width - 70f - gap * (count - 1)) / Mathf.Max(1, count));
+            float y = IntroBands.Height * 0.5f - 7f - leave - shift;
+            for (int i = 0; i < count; i++)
+            {
+                float start = MatchIntroTimeline.PlatesStart + i * MatchIntroTimeline.PlateInterval;
+                float slide = UiEase.Expo(UiEase.Span(t, start, MatchIntroTimeline.PlateSlide));
+                if (slide <= 0f)
+                {
+                    continue;
+                }
+                float x = Mathf.Lerp(width * 0.5f + plate, (i - (count - 1) * 0.5f) * (plate + gap), slide);
+                float flash = AccessibilitySettings.Current.Flash01 * (1f - UiEase.Span(t, start + MatchIntroTimeline.PlateSlide * 0.4f, 0.16f));
+                DrawIntroPlate(i, new Vector2(Screen.width * 0.5f + x * unit, Screen.height - y * unit), plate, unit, flash);
+            }
+        }
+
+        // 人の札 1 枚（at は札の真ん中）: 人の色の面に名前、墨の面にロゴとキャラクターの名前。プレイヤーの札（L-2。docs/23 6.27）があれば、色の面に
+        // 模様を重ね、左上に称号の小さな札を出す。
+        private void DrawIntroPlate(int index, Vector2 at, float width, float unit, float flash)
+        {
+            Color color = _feed.ColorOf(index);
+            Airerage.Runtime.Profile.PlayerCard card = Airerage.Runtime.Profile.PlayerCards.Of(_feed, index);
+            ShapeBrush b = HudCanvas.Begin(at);
+            b.Scale(unit);
+            IntroBands.Plate(b, width, color, flash);
+            HudCanvas.End();
+            const float face = IntroBands.StripHeight * 0.5f;
+            Vector2 span = IntroBands.TextSpan(width, face);
             if (card.Pattern != 0)
             {
-                // 模様は札の色の上で読めるように、模様の地の色（暗い色）で重ねる。
+                // 模様は、色の面の形に傾けて、模様の地の色（暗い色）で重ねる。名前が読める濃さで。
                 Airerage.Runtime.Profile.PatternDef pattern = card.PatternDef;
-                CardPatterns.DrawTiled(rect, pattern.Shape, CardPatterns.ToColor(pattern.Base, 0.32f * alpha), rect.height * 0.16f);
+                const float tall = IntroBands.PlateHeight - IntroBands.StripHeight;
+                var area = new Rect(at.x + (span.x - IntroBands.TextMargin) * unit, at.y - (face + tall * 0.5f) * unit, (span.y - span.x + IntroBands.TextMargin * 2f) * unit, tall * unit);
+                Matrix4x4 before = GUI.matrix;
+                Matrix4x4 shear = Matrix4x4.identity;
+                shear.m01 = -Skin.Lean;
+                Vector3 center = area.center;
+                GUI.matrix = before * Matrix4x4.Translate(center) * shear * Matrix4x4.Translate(-center);
+                CardPatterns.DrawTiled(area, pattern.Shape, CardPatterns.ToColor(pattern.Base, 0.32f), 14f * unit);
+                GUI.matrix = before;
             }
-            GUI.color = new Color(1f, 1f, 1f, 0.9f * alpha);
-            GUI.DrawTexture(new Rect(rect.x, rect.yMax - 3f, rect.width, 3f), Texture2D.whiteTexture);
-            string title = card.Title != 0
-                ? Airerage.Runtime.Profile.CardCatalog.TitleText(card.TitleDef, Airerage.Runtime.Settings.Loc.Japanese)
-                : string.Empty;
-            if (title.Length > 0)
+            Texture2D logo = ScoreboardHud.LogoOf(_feed, index);
+            if (logo != null)
             {
-                // 称号の小さな札（黒い面に白い文字。札の左上から上へはみ出す）。
-                bool japanese = Airerage.Runtime.Settings.Loc.Japanese;
-                GUIStyle style = _plateTitle;
-                style.font = GameFonts.For(FontStyle.Bold, japanese);
-                float tagHeight = rect.height * 0.34f;
-                float tagWidth = Mathf.Min(rect.width * 0.9f, GameFonts.CalcSize(style, new GUIContent(title)).x + tagHeight * 1.2f);
-                var tag = new Rect(rect.x + rect.height * 0.25f, rect.y - tagHeight * 0.62f, tagWidth, tagHeight);
-                GUI.color = new Color(0.05f, 0.06f, 0.09f, 0.92f * alpha);
-                GUI.DrawTexture(tag, Texture2D.whiteTexture);
-                GUI.color = new Color(color.r, color.g, color.b, alpha);
-                GUI.DrawTexture(new Rect(tag.x, tag.y, 3f, tag.height), Texture2D.whiteTexture);
-                GUI.matrix = baseMatrix;
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                GameFonts.Label(tag, title, style);
+                float size = IntroBands.LogoWidth(width) * 0.86f * unit;
+                Vector2 spot = IntroBands.LogoAt(width);
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(at.x + spot.x * unit - size * 0.5f, at.y - spot.y * unit - size * 0.5f, size, size), logo);
             }
-            GUI.matrix = baseMatrix;
-            GUI.color = new Color(1f, 1f, 1f, alpha);
-            GameFonts.Label(new Rect(rect.x, rect.y + rect.height * 0.04f, rect.width, rect.height * 0.62f), label, _plateName);
-            if (sub.Length > 0)
+            b = HudCanvas.Begin(at);
+            b.Scale(unit);
+            HudCanvas.Text(_feed.LabelOf(index), (span.x + span.y) * 0.5f, face - 11.5f, 23f, 0.5f, Skin.On(color), span.y - span.x, 0.03f);
+            CharacterConfigAsset character = _feed.CharacterOf(index);
+            if (character != null)
             {
-                GUI.color = new Color(1f, 1f, 1f, 0.85f * alpha);
-                GameFonts.Label(new Rect(rect.x, rect.y + rect.height * 0.6f, rect.width, rect.height * 0.36f), sub, _plateSub);
+                Vector2 low = IntroBands.TextSpan(width, -31f);
+                HudCanvas.Text(character.DisplayName, low.x, -36f, 10f, 0f, Color.white, low.y - low.x - 12f, 0.04f);
             }
+            if (card.Title != 0)
+            {
+                string title = Airerage.Runtime.Profile.CardCatalog.TitleText(card.TitleDef, Airerage.Runtime.Settings.Loc.Japanese);
+                float tag = Mathf.Min(width * 0.8f, HudCanvas.Width(title, 9.5f, 0.04f) + 40f);
+                b.Move(-width * 0.5f + 34f + tag * 0.5f, 47f);
+                IntroBands.Tag(b, tag, 24f, color);
+                HudCanvas.Text(title, 4f, -4.75f, 9.5f, 0.5f, Color.white, tag - 34f, 0.04f);
+            }
+            HudCanvas.End();
         }
 
         /// <summary>縁を光らせる色: ステージの色を明るく鮮やかに（暗い色のステージでも沈まないように。テスト用に公開）。
@@ -957,9 +937,8 @@ namespace Airerage.Runtime.Presentation
         }
 
         // 決着と OVERTIME の文字のうち、図形で描けない分（字の形のない名前と、下の説明の札）。
-        private void DrawDecisionText(Matrix4x4 baseMatrix)
+        private void DrawDecisionText()
         {
-            EnsureIntroStyles();
             float unit = Screen.height / ShapeGraphic.Height;
             float middle = Screen.height * 0.5f - DecisionAct.Middle * unit;
             bool overtime = _overtimeAt >= 0f && _finishAt < 0f;
@@ -967,18 +946,15 @@ namespace Airerage.Runtime.Presentation
             {
                 float land = UiEase.Expo(UiEase.Span(_centerAge, DecisionAct.Impact, 0.22f));
                 float alpha = DecisionAct.Hold(_centerAge, _centerSeconds);
-                if (alpha > 0f)
+                if (alpha > 0f && HudCanvas.Painting)
                 {
-                    var rect = new Rect(0f, middle - 110f * unit, Screen.width, 220f * unit);
-                    float width = GameFonts.CalcSize(_winner, new GUIContent(CenterText)).x;
-                    float scale = Mathf.Lerp(1.8f, 1f, land) * Mathf.Min(1f, Screen.width * 0.8f / Mathf.Max(1f, width));
-                    GUI.matrix *= HudScale.Around(new Vector2(Screen.width * 0.5f, middle), scale);
-                    float shift = 9f * unit;
-                    GUI.color = new Color(0.02f, 0.03f, 0.05f, alpha);
-                    GameFonts.Label(new Rect(rect.x + shift, rect.y + shift, rect.width, rect.height), CenterText, _winner);
-                    GUI.color = new Color(1f, 1f, 1f, alpha);
-                    GameFonts.Label(rect, CenterText, _winner);
-                    GUI.matrix = baseMatrix;
+                    const float size = 93f;
+                    float room = Screen.width * 0.8f / unit;
+                    ShapeBrush b = HudCanvas.Begin(new Vector2(Screen.width * 0.5f, middle));
+                    b.Scale(unit * Mathf.Lerp(1.8f, 1f, land));
+                    HudCanvas.Text(CenterText, 9f, -size * 0.5f - 9f, size, 0.5f, ActParts.Fade(Skin.Ink, alpha), room);
+                    HudCanvas.Text(CenterText, 0f, -size * 0.5f, size, 0.5f, new Color(1f, 1f, 1f, alpha), room);
+                    HudCanvas.End();
                 }
             }
             _caption = default;
@@ -995,128 +971,8 @@ namespace Airerage.Runtime.Presentation
             }
             float height = 52f * unit;
             var at = new Vector2(Screen.width * 0.5f + 60f * unit * (1f - show), middle + 165f * unit + 14f * unit + height * 0.5f);
-            float drawn = SlantLabel.Draw(at, 0.5f, height, _centerSub, _winnerSub, _centerColor, show);
+            float drawn = SlantLabel.Draw(at, 0.5f, height, _centerSub, _centerColor, show);
             _caption = new Rect(at.x - drawn * 0.5f, at.y - height * 0.5f, drawn, height);
-        }
-
-        // 上の帯の右の Loading（2026-11-18 の要望）: 「Loading……  37%」とゲージを右寄せで。数は少し止まっては跳び、跳んだ直後とときどき
-        // グリッチ（赤と水色のずれ・横にずれる切れ目・ノイズの小さな四角）。100% で「Complete」に替わり、2 回点滅する（ゲージは満ちたまま光る）。
-        private void DrawLoading(float t, float right, float top, float bar, float alpha)
-        {
-            float from = MatchIntroTimeline.LoadingStart - 0.15f;
-            if (t < from || alpha <= 0f)
-            {
-                return;
-            }
-            alpha *= Mathf.Clamp01((t - from) / 0.15f);
-            int percent = MatchIntroTimeline.LoadingPercent(t);
-            bool complete = t >= MatchIntroTimeline.LoadingEnd;
-            int bucket = Mathf.FloorToInt(t * 24f);
-            bool glitch = MatchIntroTimeline.LoadingJumped(t) || Noise(bucket, 7) < 0.1f;
-            float textHeight = bar * 0.36f;
-            var textRect = new Rect(right - Screen.width * 0.5f, top, Screen.width * 0.5f, textHeight);
-            string text = complete ? (MatchIntroTimeline.CompleteVisible(t) ? "Complete" : string.Empty) : $"Loading……  {percent}%";
-            Color main = complete ? Color.Lerp(_stageColor, Color.white, 0.45f) : Color.white;
-            if (text.Length > 0)
-            {
-                DrawGlitchText(textRect, text, main, alpha, glitch && !complete || (complete && t < MatchIntroTimeline.LoadingEnd + 0.08f), bucket);
-            }
-            float gaugeWidth = Mathf.Min(Screen.width * 0.24f, bar * 3.4f);
-            float gaugeHeight = Mathf.Max(5f, bar * 0.07f);
-            var track = new Rect(right - gaugeWidth, top + textHeight + bar * 0.05f, gaugeWidth, gaugeHeight);
-            GUI.color = new Color(1f, 1f, 1f, 0.18f * alpha);
-            GUI.DrawTexture(track, Texture2D.whiteTexture);
-            float fill = percent / 100f;
-            float jitter = glitch ? (Noise(bucket, 3) - 0.5f) * bar * 0.12f : 0f;
-            GUI.color = new Color(_stageColor.r, _stageColor.g, _stageColor.b, alpha);
-            GUI.DrawTexture(new Rect(track.x + jitter, track.y, track.width * fill, track.height), Texture2D.whiteTexture);
-            if (fill > 0f)
-            {
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                GUI.DrawTexture(new Rect(track.x + track.width * fill - 3f + jitter, track.y - 2f, 3f, track.height + 4f), Texture2D.whiteTexture);
-            }
-            if (complete)
-            {
-                // 満ちたゲージが Complete と一緒に光る。
-                GUI.color = new Color(1f, 1f, 1f, (MatchIntroTimeline.CompleteVisible(t) ? 0.55f : 0.1f) * alpha);
-                GUI.DrawTexture(track, Texture2D.whiteTexture);
-            }
-            if (glitch)
-            {
-                // ノイズの小さな四角（文字とゲージのまわり）。
-                for (int i = 0; i < 6; i++)
-                {
-                    float w = Mathf.Lerp(4f, bar * 0.6f, Noise(bucket, 20 + i));
-                    float h = Mathf.Lerp(2f, bar * 0.05f, Noise(bucket, 40 + i));
-                    float x = right - gaugeWidth * 1.15f + Noise(bucket, 60 + i) * gaugeWidth * 1.15f;
-                    float y = top + Noise(bucket, 80 + i) * (track.yMax - top);
-                    float pick = Noise(bucket, 100 + i);
-                    Color c = pick < 0.33f ? new Color(1f, 0.15f, 0.4f) : pick < 0.66f ? new Color(0.1f, 0.95f, 1f) : Color.white;
-                    GUI.color = new Color(c.r, c.g, c.b, 0.6f * alpha);
-                    GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture);
-                }
-            }
-        }
-
-        // グリッチの文字: 赤と水色を左右にずらして重ね、文字を横に 3 つに切ってそれぞれ横へずらす。glitch でなければふつうに描く。
-        private void DrawGlitchText(Rect rect, string text, Color color, float alpha, bool glitch, int bucket)
-        {
-            if (!glitch)
-            {
-                GUI.color = new Color(color.r, color.g, color.b, alpha);
-                GameFonts.Label(rect, text, _loading);
-                return;
-            }
-            float split = Mathf.Max(2f, rect.height * 0.07f);
-            GUI.color = new Color(1f, 0.15f, 0.4f, 0.75f * alpha);
-            GameFonts.Label(new Rect(rect.x + split, rect.y, rect.width, rect.height), text, _loading);
-            GUI.color = new Color(0.1f, 0.95f, 1f, 0.75f * alpha);
-            GameFonts.Label(new Rect(rect.x - split, rect.y, rect.width, rect.height), text, _loading);
-            GUI.color = new Color(color.r, color.g, color.b, alpha);
-            const int slices = 3;
-            for (int i = 0; i < slices; i++)
-            {
-                float y0 = rect.height * i / slices;
-                float dx = (Noise(bucket, 10 + i) - 0.5f) * rect.height * 0.7f;
-                GUI.BeginGroup(new Rect(rect.x, rect.y + y0, rect.width, rect.height / slices + 1f));
-                GameFonts.Label(new Rect(dx, -y0, rect.width, rect.height), text, _loading);
-                GUI.EndGroup();
-            }
-        }
-
-        // 0〜1 の決まった乱れ（表示だけ。グリッチの形）。
-        private static float Noise(int a, int b)
-        {
-            return Mathf.Repeat(Mathf.Sin(a * 12.9898f + b * 78.233f) * 43758.5453f, 1f);
-        }
-
-        private void EnsureIntroStyles()
-        {
-            int h = Screen.height;
-            if (_stageTitle != null && _stageTitle.fontSize == Mathf.RoundToInt(h * 0.058f))
-            {
-                return;
-            }
-            // 文字そのものの色は白にする（既定のラベルの色は灰色で、GUI.color と掛け合わさって文字の中が灰色になっていた。2026-11-26 の指摘）。
-            // 大きく拡大して入る文字もあるので、枠からはみ出しても切らない（Overflow・折り返しなし）。
-            _winner = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.12f), alignment = TextAnchor.MiddleCenter });
-            _winnerSub = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.For(FontStyle.Bold, Loc.Japanese), fontSize = Mathf.RoundToInt(h * 0.024f), alignment = TextAnchor.MiddleCenter });
-            _stageTitle = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.058f), alignment = TextAnchor.MiddleLeft });
-            _stageSub = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.JapaneseBold, fontSize = Mathf.RoundToInt(h * 0.024f), alignment = TextAnchor.UpperLeft });
-            _plateName = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBlack, fontSize = Mathf.RoundToInt(h * 0.03f), alignment = TextAnchor.MiddleCenter });
-            _plateSub = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBold, fontSize = Mathf.RoundToInt(h * 0.016f), alignment = TextAnchor.MiddleCenter });
-            _plateTitle = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBold, fontSize = Mathf.RoundToInt(h * 0.0135f), alignment = TextAnchor.MiddleCenter,
-                clipping = TextClipping.Overflow });
-            _loading = Plain(new GUIStyle(GUI.skin.label) { font = GameFonts.LatinBold, fontSize = Mathf.RoundToInt(h * 0.026f), alignment = TextAnchor.MiddleRight });
-        }
-
-        // 演出の文字の共通の設定: 色は白（GUI.color で塗る）、枠で切らない、折り返さない。
-        private static GUIStyle Plain(GUIStyle style)
-        {
-            style.normal.textColor = Color.white;
-            style.clipping = TextClipping.Overflow;
-            style.wordWrap = false;
-            return style;
         }
 
         // 結果（2 ページ。ResultsView）と、検証用のシーンだけのボタン（ふだんは結果のメニュー ResultsMenu）。
@@ -1145,14 +1001,6 @@ namespace Airerage.Runtime.Presentation
                 UiSounds.Find().Play(SoundId.UiConfirm);
                 _matchControls.Quit();
             }
-        }
-
-        private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
-        {
-            GUI.color = new Color(0f, 0f, 0f, 0.8f);
-            GameFonts.Label(new Rect(rect.x + 3f, rect.y + 3f, rect.width, rect.height), text, style);
-            GUI.color = color;
-            GameFonts.Label(rect, text, style);
         }
     }
 }

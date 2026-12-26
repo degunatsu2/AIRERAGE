@@ -1,5 +1,6 @@
 using Airerage.Runtime.Data;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -22,7 +23,6 @@ namespace Airerage.Editor
         private const float BarRowHeight = 50f;
 
         // タブの字の大きさ。
-        private const int TabFontSize = 19;
 
         // 札の見本の大きさと斜め。
         private static readonly Vector2 CardPreviewSize = new Vector2(600f, 150f);
@@ -31,36 +31,13 @@ namespace Airerage.Editor
         public static ProfileScreen Create(Transform canvas, CharacterRoster roster)
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "Profile");
-            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.49f, 1f), 0.5f, 0.43f, MenuAccents.Network);
+            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.56f, 1f), "PROFILE", MenuAccents.Network);
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "PROFILE", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
 
-            // タブ（押すと切り替える。← → ／ LB RB でも）。今のタブの下に線。いちばん右のタブが白い背景の外へ出ない幅。
-            // 字の幅に 22 の間をあける（2026-12-15 の画像で詰まっていた）。タブが 5 つになったので字を 21 → 19 に（T10-27）。
+            // タブ（押すと切り替える。← → ／ LB RB でも）。
             string[] tabNames = ProfileScreen.TabNames;
-            var tabs = new Object[tabNames.Length];
-            float tabX = 96f;
-            float firstWidth = 0f;
-            for (int i = 0; i < tabNames.Length; i++)
-            {
-                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{tabNames[i]}", tabNames[i], TabFontSize, FontStyle.BoldAndItalic,
-                    TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(tabX, -160f), new Vector2(400f, 44f), MenuUiBuilder.Ink, false);
-                // 字の幅（字体が読めないときは 1 文字 16 の見当）。
-                float width = Mathf.Ceil(tab.preferredWidth > 1f ? tab.preferredWidth : tabNames[i].Length * 16f) + 6f;
-                tab.rectTransform.sizeDelta = new Vector2(width, 44f);
-                firstWidth = i == 0 ? width : firstWidth;
-                tabX += width + 22f;
-                tab.raycastTarget = true;
-                Button button = tab.gameObject.AddComponent<Button>();
-                button.transition = Selectable.Transition.None;
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
-                tabs[i] = tab;
-            }
-            Image line = MenuUiBuilder.CreateFill(panel, "TabLine", MenuAccents.Network, new Vector2(0f, 1f), new Vector2(0f, 1f));
-            line.rectTransform.pivot = new Vector2(0f, 0.5f);
-            line.rectTransform.anchoredPosition = new Vector2(96f, -200f);
-            line.rectTransform.sizeDelta = new Vector2(firstWidth, 4f);
-            line.raycastTarget = false;
+            TabBlade line = MenuUiBuilder.CreateTabs(panel, tabNames, 20, MenuAccents.Network, out Object[] tabs);
 
             // 行のスクロール（札の左の縁を見出しの 1 文字目の線にそろえる）。
             var scrollPosition = new Vector2(44f, -214f);
@@ -77,8 +54,7 @@ namespace Airerage.Editor
             MenuUiBuilder.AddTextMotion(template, true, "0W / 0", "0戦0勝");
 
             // 右: 見出しの札と数字の説明の札（リプレイの一覧と同じ位置）。
-            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", new Vector2(1f, 0.8f), new Vector2(1f, 0.5f),
-                new Vector2(-80f, 0f), 112f, 64, 840f, 44f);
+            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", 0.8f, 0f, 116f, 64, 900f, 46f);
             DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(panel, "DescriptionPlate", new Vector2(1f, 0.7f), new Vector2(-80f, 0f),
                 840f, 22, false);
 
@@ -98,7 +74,7 @@ namespace Airerage.Editor
             back.offsetMin = new Vector2(-48f, -22f);
             back.offsetMax = new Vector2(28f, 14f);
             var plate = backGo.AddComponent<SlantedPlate>();
-            plate.Configure(0.12f, 4f, new Color(0.09f, 0.1f, 0.16f, 1f), MenuAccents.Network);
+            plate.Configure(0.12f, 4f, Skin.Ink, MenuAccents.Network);
             plate.ConfigureBack(1f, new Vector2(-12f, -10f));
             plate.raycastTarget = false;
             Text barsTitle = MenuUiBuilder.CreateText(bars, "BarsTitle", "MOST USED MOVES", 24, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
@@ -198,7 +174,7 @@ namespace Airerage.Editor
             cardRect.offsetMin = Vector2.zero;
             cardRect.offsetMax = Vector2.zero;
             var cardPlate = cardGo.AddComponent<SlantedPlate>();
-            cardPlate.Configure(CardPreviewSlant, 4f, new Color(0.09f, 0.1f, 0.16f, 1f), MenuAccents.Network);
+            cardPlate.Configure(CardPreviewSlant, 4f, Skin.Ink, MenuAccents.Network);
             cardPlate.ConfigureBack(1f, new Vector2(-12f, -10f));
             cardPlate.raycastTarget = false;
             var patternGo = new GameObject("Pattern", typeof(RectTransform));

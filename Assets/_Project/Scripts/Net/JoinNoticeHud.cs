@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Net
@@ -16,21 +17,16 @@ namespace Airerage.Net
 
         // 去る動きの長さ（残りの秒数）。
         private const float LeaveSeconds = 0.22f;
-        private static GUIStyle _style;
 
         /// <summary>知らせを、新しいものほど下に並べて描く（画面の下の端から bottom だけ上を下の端にする。観戦の帯の上に出すとき）。</summary>
         public static void Draw(IReadOnlyList<OnlineSession.JoinNotice> notices, float bottom = 0f)
         {
-            if (notices == null || notices.Count == 0)
+            if (notices == null || notices.Count == 0 || !HudCanvas.Painting)
             {
                 return;
             }
-            if (_style == null)
-            {
-                _style = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerLeft });
-                _style.normal.textColor = Yellow;
-            }
-            float y = Screen.height - 28f - Mathf.Max(0f, bottom);
+            float unit = HudScale.Factor;
+            float y = Screen.height - 40f * unit - Mathf.Max(0f, bottom);
             for (int i = notices.Count - 1; i >= 0; i--)
             {
                 OnlineSession.JoinNotice notice = notices[i];
@@ -38,14 +34,14 @@ namespace Airerage.Net
                 float leave = UiEase.InCubic(1f - left / LeaveSeconds);
                 float line = UiEase.Expo(notice.Age / 0.2f) * (1f - leave);
                 float shown = UiEase.Glide(UiEase.Span(notice.Age, 0.04f, 0.32f)) * (1f - leave);
-                Color previous = GUI.color;
-                GUI.color = Yellow;
-                GUI.DrawTexture(new Rect(18f, y - 11f - 10f * line, 4f, 20f * line), Texture2D.whiteTexture);
-                GUI.color = previous;
-                string text = Loc.T($"{notice.Name} JOINED", $"{notice.Name}が入室しました");
-                GuidePlate.DrawText(new Rect(30f - 90f * (1f - shown), y - 22f, 600f, 24f), text, _style,
-                    new Color(Yellow.r, Yellow.g, Yellow.b, UiEase.Clamp01(shown * 1.4f)));
-                y -= 24f;
+                ShapeBrush b = HudCanvas.Begin(new Vector2(24f * unit, y));
+                b.Scale(unit);
+                b.Slant(0f, 0f, 9f, 27f * line, Skin.Lean, Skin.Ink);
+                b.Slant(0f, 0f, 5f, 22f * line, Skin.Lean, Yellow);
+                HudCanvas.End();
+                HudCanvas.Word(Loc.T($"{notice.Name} JOINED", $"{notice.Name}が入室しました"), new Vector2((40f - 90f * (1f - shown)) * unit, y), 13f * unit,
+                    new Color(Yellow.r, Yellow.g, Yellow.b, UiEase.Clamp01(shown * 1.4f)), 0f);
+                y -= 28f * unit;
             }
         }
     }

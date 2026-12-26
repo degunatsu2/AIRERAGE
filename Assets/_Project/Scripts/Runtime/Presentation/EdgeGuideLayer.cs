@@ -1,14 +1,16 @@
 using System.Collections.Generic;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using Airerage.Runtime.Audio;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// 画面の外にある物の誘導表示（画面の端の矢印と札。GuidePlate）を、まとめて描く（ユーザーの要望、2026-10-14）。
+    /// 画面の外にある物の誘導表示（画面の端の矢印と札。絵は GuideBlade）を、まとめて描く（ユーザーの要望、2026-10-14）。
     /// 拠点、100 枚のコイン、撃破ドロップのかたまり、ほかのプレイヤーなど、表示ごとの部品が毎フレームの Update で Add を呼び、
     /// ここが OnGUI でまとめて描く。札が重なるときは、画面の端に沿ってずらす。
+    /// 札と矢印は、ほかの試合中の表示と同じ倍率（HudScale）で大きくする。
     /// 毎フレーム、ほかの部品の Update より先に（DefaultExecutionOrder）前のフレームの分を消す。
     /// 知らせたい誘導表示（撃破ドロップのかたまり、拠点の移動。Add の announce）は、出てきたときに軽く目立たせる（ユーザーの要望、2026-10-30）:
     /// 札が少し大きく出て縮み、白く光り、札の周りに縁の色の枠が広がって消える（AppearSeconds）。同じ種類の前のフレームの札と画面の上で近ければ
@@ -50,7 +52,7 @@ namespace Airerage.Runtime.Presentation
         // 1 枚の札の、よける前の矢印の場所と、よけた分（矢印と札）。次のフレームの同じ札へ引き継ぐ。
         private struct Shifted
         {
-            public Texture2D Icon;
+            public GuideMark Mark;
             public Vector2 Edge;
             public Vector2 Arrow;
             public Vector2 Plate;
@@ -79,18 +81,10 @@ namespace Airerage.Runtime.Presentation
         private List<Shifted> _shifts = new List<Shifted>();
         private List<Shifted> _lastShifts = new List<Shifted>();
         private int _laidOut = -1;
-        private GuidePlate _plate;
-        private Texture2D _arrow;
-        private GUIStyle _text;
-        private GUIStyle _title;
-        private GUIStyle _sub;
-        // 秒を数える札の、名前と残りの秒。
-        private GUIStyle _name;
-        private GUIStyle _seconds;
-
-        // 1 行の札の字の大きさと、長い名前を縮めるときのいちばん小さい字。
-        private const int TextSize = 18;
-        private const int SmallestText = 13;
+        // 札の図形（描く順の番号ごとに取っておき、中身が変わったときだけ描き直す）。
+        private readonly List<HudSheet> _sheets = new List<HudSheet>();
+        // 頭の上の言葉などが札をよけるための、札の持ち主（種類のない札は、印ごと）。
+        private static readonly object[] s_signs = { new object(), new object(), new object(), new object(), new object(), new object(), new object(), new object() };
 
         // 秒を数える札の、今の残りの秒と、その数字に替わった時刻（種類ごと）。
         private readonly Dictionary<string, Counted> _counted = new Dictionary<string, Counted>();
@@ -111,7 +105,7 @@ namespace Airerage.Runtime.Presentation
             public Vector2 Target;
             public Color Frame;
             public bool Rainbow;
-            public Texture2D Icon;
+            public GuideMark Mark;
             public string Text;
             public float Alpha;
 
@@ -220,20 +214,22 @@ namespace Airerage.Runtime.Presentation
         }
 
         /// <summary>
-        /// world が画面の外なら、このフレームに誘導表示（矢印と札。左に icon、右に text、縁と斜めの線は frame の色。rainbow なら虹色）
+        /// world が画面の外なら、このフレームに誘導表示（矢印と札。左の frame の色の面に印 mark、右の墨の面に text。rainbow なら虹色）
         /// を出し、true を返す。画面の中なら false（onScreen なら、world から lift（m）だけ上に下向きの矢印と札を出す）。
         /// announce を渡すと、その種類の札が新しく出てきたときに目立たせ、pulse なら出てきた後も PulseBeats 拍 ごとに光らせる。
         /// sub か accent を渡すと、札の文字を 2 行にして、下の行に sub（白）と accent（accentColor）を並べる。
         /// seconds（0 以上）を渡すと、小さい名前の下に、残りの秒を大きく出す（announce も渡す）。
         /// </summary>
-        public bool Add(Vector3 world, Color frame, Texture2D icon, string text, float alpha = 1f, bool rainbow = false, string announce = null,
+        public bool Add(Vector3 world, Color frame, GuideMark mark, string text, float alpha = 1f, bool rainbow = false, string announce = null,
             bool pulse = false, bool onScreen = false, float lift = 0f, string sub = null, string accent = null, Color accentColor = default, int seconds = -1)
         {
             if (_camera == null)
             {
                 return false;
             }
-            bool offscreen = ScreenEdgeMarker.Locate(_camera, world, _edgeMargin, out Vector2 edge, out float angle);
+            // 札・矢印・余白は、ほかの試合中の表示と同じ倍率で大きくする（HudScale）。
+            float scale = HudScale.Factor;
+            bool offscreen = ScreenEdgeMarker.Locate(_camera, world, _edgeMargin * scale, out Vector2 edge, out float angle);
             Vector2 target = edge;
             if (!offscreen)
             {
@@ -247,12 +243,12 @@ namespace Airerage.Runtime.Presentation
                 {
                     return false;
                 }
-                edge = new Vector2(p.x, Screen.height - p.y - _arrowSize * 0.5f);
+                edge = new Vector2(p.x, Screen.height - p.y - _arrowSize * scale * 0.5f);
                 angle = 90f;
             }
             _entries.Add(new Entry
             {
-                Edge = edge, From = edge, Angle = angle, Target = target, Frame = frame, Rainbow = rainbow, Icon = icon, Text = text, Alpha = alpha,
+                Edge = edge, From = edge, Angle = angle, Target = target, Frame = frame, Rainbow = rainbow, Mark = mark, Text = text, Alpha = alpha,
                 Announce = announce, AppearedAt = announce != null ? AppearedAt(announce, edge) : float.NegativeInfinity,
                 Pulse = pulse && announce != null, OnScreen = !offscreen, Sub = sub, Accent = accent, AccentColor = accentColor,
                 Seconds = seconds, SecondsAt = seconds >= 0 ? CountedAt(announce, seconds) : 0f,
@@ -345,11 +341,11 @@ namespace Airerage.Runtime.Presentation
 
         private void OnDestroy()
         {
-            _plate?.Dispose();
-            if (_arrow != null)
+            foreach (HudSheet sheet in _sheets)
             {
-                Destroy(_arrow);
+                sheet.Dispose();
             }
+            _sheets.Clear();
         }
 
         private void OnGUI()
@@ -363,143 +359,102 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (_arrow == null)
+            if (!HudCanvas.Painting)
             {
-                _arrow = ScreenEdgeMarker.CreateArrowTexture(64);
-                _text = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = TextSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip });
-                _title = GameFonts.Use(new GUIStyle(_text) { fontSize = 16 });
-                _sub = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Overflow });
-                _name = GameFonts.Use(new GUIStyle(_text) { fontSize = 14, wordWrap = false, clipping = TextClipping.Overflow });
-                _seconds = GameFonts.Use(new GUIStyle(_name) { fontSize = 25 });
+                return;
             }
             Place();
-            float pulse = 0.94f + 0.2f * MusicClock.Find().Pulse(3.5f);
+            float beat = 0.94f + 0.2f * MusicClock.Find().Pulse(3.5f);
             for (int i = 0; i < _entries.Count; i++)
             {
-                Entry entry = _entries[i];
                 if (!HudFade.ShowsLabelAt(_rects[i].center))
                 {
                     // 画面を横切る帯の題に重なる札は、帯が去るまで出さない。
                     continue;
                 }
-                Color arrowColor = entry.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f) : entry.Frame;
-                arrowColor.a *= entry.Alpha;
-                float appear = Appear(entry);
-                // 出てきたばかりの札は、矢印も少し大きく。
-                float pop = 1f + 0.35f * (1f - Ease(appear));
-                ScreenEdgeMarker.DrawArrow(_arrow, entry.Edge, entry.Angle, _arrowSize * pulse * pop, arrowColor);
-                Matrix4x4 matrix = GUI.matrix;
-                if (appear < 1f)
-                {
-                    // 少し大きく出て縮む（0.25 秒）。
-                    float scale = 1f + 0.25f * (1f - Ease(appear / 0.4f));
-                    GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), _rects[i].center);
-                }
-                bool twoLines = !string.IsNullOrEmpty(entry.Sub) || !string.IsNullOrEmpty(entry.Accent);
-                string single = twoLines || entry.Seconds >= 0 ? null : entry.Text;
-                if (single != null)
-                {
-                    Fit(single, _plate.RightRect(_rects[i]).width - 4f);
-                }
-                if (entry.Rainbow)
-                {
-                    _plate.DrawRainbow(_rects[i], Time.time, entry.Icon, single, _text, entry.Alpha);
-                }
-                else
-                {
-                    _plate.Draw(_rects[i], entry.Frame, entry.Icon, single, _text, entry.Alpha);
-                }
-                if (twoLines)
-                {
-                    DrawTwoLines(_plate.RightRect(_rects[i]), entry);
-                }
-                else if (entry.Seconds >= 0)
-                {
-                    DrawSeconds(_plate.RightRect(_rects[i]), entry, arrowColor);
-                }
-                float flash = Flash(entry);
-                if (flash < 1f)
-                {
-                    // 白く光ってから、本来の札に戻る（くり返しの光は少し弱く）。
-                    float strength = appear < 1f ? 0.75f : 0.55f;
-                    _plate.DrawFill(_rects[i], new Color(1f, 1f, 1f, strength * Mathf.Clamp01(1f - flash / 0.5f) * entry.Alpha));
-                }
-                GUI.matrix = matrix;
-                if (flash < 1f)
-                {
-                    DrawSpreadingFrame(_rects[i], entry.Rainbow ? Color.white : entry.Frame, flash, entry.Alpha);
-                }
+                Draw(i, _entries[i], beat);
             }
         }
 
-        // 1 行の文字の、字の大きさ。右の部分に収まらない名前は、折り返さずに縮める（いちばん小さい字でも収まらないときだけ折り返す）。
-        private void Fit(string text, float width)
+        // i 枚目の札と矢印。面と文字は取っておき（虹色の札だけは毎フレーム）、光と広がる枠を重ねる。
+        private void Draw(int i, Entry entry, float beat)
         {
-            _text.fontSize = TextSize;
-            _text.wordWrap = false;
-            float needed = GameFonts.CalcSize(_text, new GUIContent(text)).x;
-            if (needed > width)
+            while (_sheets.Count <= i)
             {
-                int size = Mathf.FloorToInt(TextSize * width / needed);
-                _text.wordWrap = size < SmallestText;
-                _text.fontSize = Mathf.Max(SmallestText, size);
+                _sheets.Add(new HudSheet());
             }
-        }
+            Rect rect = _rects[i];
+            float scale = rect.height / _plateHeight;
+            Color color = entry.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f) : entry.Frame;
+            float appear = Appear(entry);
+            float flash = Flash(entry);
+            // 出てきたばかりの札は、少し大きく出て縮む（矢印も）。
+            float pop = 1f + 0.35f * (1f - Ease(appear));
+            ShapeBrush b = HudCanvas.Begin(entry.Edge);
+            GuideBlade.Pointer(b, Vector2.zero, _arrowSize * 0.8f * scale * beat * pop, -entry.Angle, ActParts.Fade(color, entry.Alpha));
+            HudCanvas.End();
 
-        // 秒を数える札: 小さい名前の下に、残りの秒を大きく。数字が替わるたびに、色が付いて跳ねる（タイマーの右の知らせの札と同じ動き。NoticeHud）。
-        private void DrawSeconds(Rect right, Entry entry, Color color)
-        {
-            Color name = Color.Lerp(color, Color.white, 0.55f);
-            name.a = entry.Alpha;
-            GuidePlate.DrawText(new Rect(right.x, right.y + right.height * 0.29f - 12f, right.width, 24f), entry.Text, _name, name);
-            float pop = Mathf.Exp(-9f * Mathf.Max(0f, Time.time - entry.SecondsAt));
-            Color number = Color.Lerp(Color.white, Color.Lerp(color, Color.white, 0.35f), pop);
-            number.a = entry.Alpha;
-            var area = new Rect(right.x, right.y + right.height * 0.67f - 20f, right.width, 40f);
             Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.ScaleAroundPivot(Vector2.one * (1f + 0.3f * pop), area.center);
-            GuidePlate.DrawText(area, entry.Seconds.ToString(), _seconds, number);
+            if (appear < 1f)
+            {
+                GUI.matrix = matrix * HudScale.Around(rect.center, 1f + 0.22f * (1f - Ease(appear / 0.42f)));
+            }
+            float counted = entry.Seconds >= 0 ? Mathf.Exp(-9f * Mathf.Max(0f, Time.time - entry.SecondsAt)) : 0f;
+            HudKey key = new HudKey().Add((int)entry.Mark).Add(entry.Frame).Add(entry.Rainbow ? Time.frameCount : -1).Add(entry.Text).Add(entry.Sub).Add(entry.Accent).Add(entry.AccentColor)
+                .Add(entry.Seconds).Add(Mathf.Round(counted * 30f)).Add(entry.Alpha).Add(scale);
+            if (HudCanvas.Begin(_sheets[i], key, rect.center, out b))
+            {
+                b.Scale(scale);
+                b.Alpha *= entry.Alpha;
+                GuideBlade.Paint(b, entry.Mark, entry.Frame, entry.Rainbow, Time.time);
+                WriteText(b, entry, color, counted);
+            }
+            HudCanvas.End();
+            if (flash < 1f)
+            {
+                // 白く光ってから、本来の札に戻る（くり返しの光は少し弱く）。同時に、縁の色の枠が広がって消える。
+                b = HudCanvas.Begin(rect.center);
+                b.Scale(scale);
+                GuideBlade.Veil(b, new Color(1f, 1f, 1f, (appear < 1f ? 0.75f : 0.55f) * Mathf.Clamp01(1f - flash / 0.5f) * entry.Alpha));
+                GuideBlade.Ripple(b, entry.Rainbow ? Color.white : entry.Frame, flash, entry.Alpha);
+                HudCanvas.End();
+            }
             GUI.matrix = matrix;
         }
 
-        // 2 行の文字: 上に名前、下に sub（白）と accent（色つき）を真ん中にそろえて並べる。
-        private void DrawTwoLines(Rect right, Entry entry)
+        // 札の文字: 1 行の名前か、名前の下に sub（白）と accent（色つき）か、名前の下に残りの秒を大きく（数字が替わるたびに、色が付いて跳ねる）。
+        private static void WriteText(ShapeBrush b, Entry entry, Color color, float counted)
         {
-            var top = new Rect(right.x, right.y + 2f, right.width, right.height * 0.54f);
-            GuidePlate.DrawText(top, entry.Text, _title, new Color(1f, 1f, 1f, entry.Alpha));
-            float y = right.y + right.height * 0.5f;
-            float h = right.height * 0.44f;
-            string sub = entry.Sub ?? string.Empty;
-            string accent = entry.Accent ?? string.Empty;
-            float subWidth = sub.Length > 0 ? GameFonts.CalcSize(_sub, new GUIContent(sub)).x : 0f;
-            float accentWidth = accent.Length > 0 ? GameFonts.CalcSize(_sub, new GUIContent(accent)).x : 0f;
-            float gap = sub.Length > 0 && accent.Length > 0 ? 6f : 0f;
-            float x = right.center.x - (subWidth + gap + accentWidth) * 0.5f;
-            if (sub.Length > 0)
+            const float room = GuideBlade.TextWidth;
+            if (entry.Seconds >= 0)
             {
-                GuidePlate.DrawText(new Rect(x, y, subWidth + 4f, h), sub, _sub, new Color(0.92f, 0.95f, 1f, entry.Alpha));
+                HudCanvas.Text(entry.Text, GuideBlade.TextCenter(13f), 8.5f, 9f, 0.5f, Color.Lerp(color, Color.white, 0.55f), room, 0.03f);
+                float size = 21f * (1f + 0.3f * counted);
+                HudCanvas.Text(HudCanvas.Number(entry.Seconds), GuideBlade.TextCenter(-8f), -8f - size * 0.5f, size, 0.5f, Color.Lerp(Color.white, color, 0.65f * counted));
+                return;
             }
-            if (accent.Length > 0)
+            if (string.IsNullOrEmpty(entry.Sub) && string.IsNullOrEmpty(entry.Accent))
             {
-                Color color = entry.AccentColor;
-                color.a *= entry.Alpha;
-                GuidePlate.DrawText(new Rect(x + subWidth + gap, y, accentWidth + 4f, h), accent, _sub, color);
+                HudCanvas.Text(entry.Text, GuideBlade.TextCenter(0f), -6.5f, 13f, 0.5f, Color.white, room, 0.03f);
+                return;
             }
-        }
-
-        // 札の周りに広がって消える枠（縁の色）。
-        private static void DrawSpreadingFrame(Rect rect, Color color, float progress, float alpha)
-        {
-            float spread = 6f + 34f * Ease(progress);
-            float thickness = Mathf.Lerp(4f, 1f, progress);
-            var outer = new Rect(rect.x - spread, rect.y - spread, rect.width + spread * 2f, rect.height + spread * 2f);
-            Color previous = GUI.color;
-            GUI.color = HudFade.Apply(new Color(color.r, color.g, color.b, (1f - progress) * 0.9f * alpha));
-            GUI.DrawTexture(new Rect(outer.x, outer.y, outer.width, thickness), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(outer.x, outer.yMax - thickness, outer.width, thickness), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(outer.x, outer.y, thickness, outer.height), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(outer.xMax - thickness, outer.y, thickness, outer.height), Texture2D.whiteTexture);
-            GUI.color = previous;
+            const float line = 10.5f;
+            HudCanvas.Text(entry.Text, GuideBlade.TextCenter(10f), 3.5f, 12.5f, 0.5f, Color.white, room, 0.03f);
+            // 順位の前の「→」は、筆の字にないので矢印の印で描く。
+            bool arrow = !string.IsNullOrEmpty(entry.Accent) && entry.Accent[0] == '→';
+            string rank = arrow ? entry.Accent.Substring(1) : entry.Accent;
+            float lead = arrow ? line * 1.25f : 0f;
+            float sub = HudCanvas.Width(entry.Sub, line);
+            float accent = lead + HudCanvas.Width(rank, line);
+            float gap = sub > 0f && accent > 0f ? 7f : 0f;
+            float shrink = Mathf.Min(1f, room / Mathf.Max(1f, sub + gap + accent));
+            float x = GuideBlade.TextCenter(-11f) - (sub + gap + accent) * 0.5f * shrink;
+            HudCanvas.Text(entry.Sub, x, -16.5f, line * shrink, 0f, Color.white);
+            if (arrow)
+            {
+                HudGlyphs.Arrow(b, x + (sub + gap + lead * 0.42f) * shrink, -11.2f, line * shrink * 1.1f, entry.AccentColor);
+            }
+            HudCanvas.Text(rank, x + (sub + gap + lead) * shrink, -16.5f, line * shrink, 0f, entry.AccentColor);
         }
 
         private static float Ease(float t)
@@ -632,7 +587,11 @@ namespace Airerage.Runtime.Presentation
         // 札を矢印の内側に置き、重なるものは画面の端に沿ってずらす（左右の端なら上下へ、上下の端なら左右へ）。
         private void Layout()
         {
-            _plate ??= new GuidePlate(_plateWidth, _plateHeight);
+            float scale = HudScale.Factor;
+            var size = new Vector2(_plateWidth, _plateHeight) * scale;
+            float arrowSize = _arrowSize * scale;
+            float spacing = _gap * scale;
+            float margin = 8f * scale;
             (_shifts, _lastShifts) = (_lastShifts, _shifts);
             _shifts.Clear();
             _homes.Clear();
@@ -649,19 +608,19 @@ namespace Airerage.Runtime.Presentation
             for (int i = 0; i < _entries.Count; i++)
             {
                 Entry entry = _entries[i];
-                Rect rect = _plate.PlaceAtEdge(entry.Edge, entry.Angle, _arrowSize, 8f);
-                _shifts.Add(new Shifted { Icon = entry.Icon, Edge = entry.Edge });
+                Rect rect = PlaceAtEdge(size, entry.Edge, entry.Angle, arrowSize, margin);
+                _shifts.Add(new Shifted { Mark = entry.Mark, Edge = entry.Edge });
                 _homes.Add(rect.position);
                 if (entry.OnScreen)
                 {
                     // 物に集まった人の番号の札・所持コインの上へ（矢印ごと）。
                     Rect arrow = ArrowBox(entry.Edge);
                     Rect both = Rect.MinMaxRect(Mathf.Min(rect.x, arrow.x), Mathf.Min(rect.y, arrow.y), Mathf.Max(rect.xMax, arrow.xMax), Mathf.Max(rect.yMax, arrow.yMax));
-                    float rise = Mathf.Clamp(HeadLabels.ClearOfTags(both), 0f, Mathf.Max(0f, both.y - 8f));
+                    float rise = Mathf.Clamp(HeadLabels.ClearOfTags(both), 0f, Mathf.Max(0f, both.y - margin));
                     entry.Edge.y -= rise;
                     rect.y -= rise;
                 }
-                Avoid(s_huds, screen, entry.OnScreen, entry.Target, _arrowSize, _gap, ref entry.Edge, ref entry.Angle, ref rect);
+                Avoid(s_huds, screen, entry.OnScreen, entry.Target, arrowSize, spacing, ref entry.Edge, ref entry.Angle, ref rect);
                 _entries[i] = entry;
                 _rects.Add(rect);
             }
@@ -681,14 +640,14 @@ namespace Airerage.Runtime.Presentation
                         bool sideEdge = Mathf.Abs(Mathf.Cos(_entries[j].Angle * Mathf.Deg2Rad)) > 0.5f;
                         if (sideEdge)
                         {
-                            b.y = b.center.y >= a.center.y ? a.yMax + _gap : a.y - _gap - b.height;
+                            b.y = b.center.y >= a.center.y ? a.yMax + spacing : a.y - spacing - b.height;
                         }
                         else
                         {
-                            b.x = b.center.x >= a.center.x ? a.xMax + _gap : a.x - _gap - b.width;
+                            b.x = b.center.x >= a.center.x ? a.xMax + spacing : a.x - spacing - b.width;
                         }
-                        b.x = Mathf.Clamp(b.x, 8f, Screen.width - 8f - b.width);
-                        b.y = Mathf.Clamp(b.y, 8f, Screen.height - 8f - b.height);
+                        b.x = Mathf.Clamp(b.x, margin, Screen.width - margin - b.width);
+                        b.y = Mathf.Clamp(b.y, margin, Screen.height - margin - b.height);
                         _rects[j] = b;
                         moved = true;
                     }
@@ -704,14 +663,39 @@ namespace Airerage.Runtime.Presentation
                 if (_entries[i].OnScreen)
                 {
                     // 円形ゲージの名前（WIRE CANCEL など）と頭の上の言葉（CHARGE! など）が、札と矢印に重ならないように。
-                    object owner = (object)_entries[i].Announce ?? _entries[i].Icon;
+                    object owner = (object)_entries[i].Announce ?? s_signs[(int)_entries[i].Mark];
                     HeadLabels.TakeSign(owner, _rects[i], 0, true);
                     HeadLabels.TakeSign(owner, ArrowBox(_entries[i].Edge), 1, true);
                 }
             }
         }
 
-        private Rect ArrowBox(Vector2 edge) => new Rect(edge.x - _arrowSize * 0.5f, edge.y - _arrowSize * 0.5f, _arrowSize, _arrowSize);
+        private Rect ArrowBox(Vector2 edge)
+        {
+            float size = _arrowSize * HudScale.Factor;
+            return new Rect(edge.x - size * 0.5f, edge.y - size * 0.5f, size, size);
+        }
+
+        /// <summary>大きさ size の札を、画面の外の物の方向の端に置く（矢印の内側。画面からはみ出さない）。</summary>
+        public static Rect PlaceAtEdge(Vector2 size, Vector2 edge, float angle, float arrowSize, float margin)
+        {
+            Vector2 center = ScreenEdgeMarker.Inward(edge, angle, DistanceFrom(size, angle, arrowSize));
+            float x = Mathf.Clamp(center.x - size.x * 0.5f, margin, Screen.width - margin - size.x);
+            float y = Mathf.Clamp(center.y - size.y * 0.5f, margin, Screen.height - margin - size.y);
+            return new Rect(x, y, size.x, size.y);
+        }
+
+        /// <summary>
+        /// 大きさ size の札の真ん中を、angle を向く矢印（1 辺 arrowSize）の真ん中から離す距離。札は横に長いので、横向きの矢印なら幅、縦向きなら高さの
+        /// 分だけ離す（どの向きでも幅の分だけ離すと、上下の矢印から遠くなり、間に人の番号の札などが入り込む）。
+        /// </summary>
+        public static float DistanceFrom(Vector2 size, float angle, float arrowSize)
+        {
+            float x = Mathf.Abs(Mathf.Cos(angle * Mathf.Deg2Rad));
+            float y = Mathf.Abs(Mathf.Sin(angle * Mathf.Deg2Rad));
+            float arrow = arrowSize * 0.5f * (x + y);
+            return Mathf.Min((size.x * 0.5f + arrow) / Mathf.Max(1e-3f, x), (size.y * 0.5f + arrow) / Mathf.Max(1e-3f, y)) + 4f;
+        }
 
         // i 番の札を、よけた場所へなめらかに寄せる（前のフレームにも出ていた札だけ。出てきたばかりの札は、初めからよけた場所に）。
         private void Settle(int i)
@@ -726,7 +710,7 @@ namespace Airerage.Runtime.Presentation
             for (int k = 0; k < _lastShifts.Count; k++)
             {
                 float distance = Vector2.Distance(_lastShifts[k].Edge, now.Edge);
-                if (_lastShifts[k].Icon == now.Icon && distance <= bestDistance)
+                if (_lastShifts[k].Mark == now.Mark && distance <= bestDistance)
                 {
                     best = k;
                     bestDistance = distance;

@@ -4,6 +4,7 @@ using Airerage.Core.Skills;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.DebugTools
@@ -20,6 +21,7 @@ namespace Airerage.Runtime.DebugTools
         private const float RowHeight = 38f;
         private const float Padding = 14f;
         private const float HintHeight = 24f;
+        private static readonly Color Accent = new Color(0.35f, 0.85f, 1f);
         // 画面の右下からの余白。
         private const float RightMargin = 16f;
         private const float BottomMargin = 30f;
@@ -32,9 +34,7 @@ namespace Airerage.Runtime.DebugTools
         private readonly MotionStats _stats = new MotionStats();
         private readonly string[] _values = new string[6];
         private readonly HudOcclusion.Link _occlusion = new HudOcclusion.Link();
-        private GUIStyle _label;
-        private GUIStyle _value;
-        private GUIStyle _hint;
+        private readonly HudSheet _sheet = new HudSheet();
 
         // 最後に出した技（_hasLastAttack が false なら、まだ出していない）と、出したときの長押しの長さ。
         private bool _hasLastAttack;
@@ -62,6 +62,11 @@ namespace Airerage.Runtime.DebugTools
         public void Toggle()
         {
             Visible = !Visible;
+        }
+
+        private void OnDestroy()
+        {
+            _sheet.Dispose();
         }
 
         private void Awake()
@@ -204,15 +209,9 @@ namespace Airerage.Runtime.DebugTools
 
         private void OnGUI()
         {
-            if (!_runner.enabled || !Visible)
+            if (!_runner.enabled || !Visible || !HudCanvas.Painting)
             {
                 return;
-            }
-            if (_label == null)
-            {
-                _label = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft }, true);
-                _value = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }, true);
-                _hint = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleRight }, true);
             }
             UpdateValues();
             float height = Padding * 2f + RowHeight * Labels.Length + HintHeight;
@@ -220,18 +219,30 @@ namespace Airerage.Runtime.DebugTools
             // オプションの HUD SIZE で、右下の角を軸に大きくする（HudScale。docs/23 6.4）。
             Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width, Screen.height));
             HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(panel)));
-            GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.09f, 0.78f));
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
-            GUI.color = HudFade.Apply(new Color(1f, 1f, 1f, 0.35f));
-            GUI.DrawTexture(new Rect(panel.x, panel.y, 3f, panel.height), Texture2D.whiteTexture);
-            for (int i = 0; i < Labels.Length; i++)
+            var key = new HudKey();
+            foreach (string value in _values)
             {
-                var row = new Rect(panel.x + Padding, panel.y + Padding + RowHeight * i, Width - Padding * 2f, RowHeight);
-                GuidePlate.DrawText(row, Labels[i], _label, new Color(0.75f, 0.8f, 0.9f));
-                GuidePlate.DrawText(row, _values[i], _value, Color.white);
+                key = key.Add(value);
             }
-            var hint = new Rect(panel.x + Padding, panel.yMax - Padding - HintHeight, Width - Padding * 2f, HintHeight);
-            GuidePlate.DrawText(hint, "F4: 表示の切り替え", _hint, new Color(1f, 1f, 1f, 0.6f));
+            if (HudCanvas.Begin(_sheet, key, panel.center, out ShapeBrush b))
+            {
+                float lean = HudPlate.LeanOf(height);
+                HudPlate.Paint(b, Width, height, Skin.Ink, Accent, 0.07f, HudPlate.Edge);
+                for (int i = 0; i < Labels.Length; i++)
+                {
+                    float y = height * 0.5f - Padding - RowHeight * (i + 0.5f);
+                    float left = -Width * 0.5f + HudPlate.Edge + (y + height * 0.5f) * lean;
+                    float right = Width * 0.5f - (height * 0.5f - y) * lean;
+                    if (i % 2 == 0)
+                    {
+                        b.Slant((left + right) * 0.5f, y, right - left, RowHeight, lean, Skin.InkLift);
+                    }
+                    HudCanvas.Text(Labels[i], left + 16f, y - 8f, 17f, 0f, new Color(0.74f, 0.8f, 0.92f));
+                    HudCanvas.Text(_values[i], right - 16f, y - 9.5f, 19f, 1f, Color.white);
+                }
+                HudCanvas.Text("F4: 表示の切り替え", 0f, -height * 0.5f + Padding + 5f, 11f, 0.5f, new Color(0.6f, 0.68f, 0.82f));
+            }
+            HudCanvas.End();
             HudFade.End();
             GUI.matrix = matrix;
         }

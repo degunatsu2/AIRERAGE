@@ -84,6 +84,16 @@ namespace Airerage.Runtime.UI
         /// <summary>オプションの RANDOM STAGES（RANDOM で選ぶステージのチェックを付け外しする）で出しているか。</summary>
         public bool PoolMode { get; private set; }
 
+        // チェックの箱が札の左に並ぶ画面（RANDOM STAGES）では、カーソルのワイヤーを張らない（箱に重なる）。
+        private void ShowWire()
+        {
+            WireCursor wire = GetComponentInChildren<WireCursor>(true);
+            if (wire != null)
+            {
+                wire.gameObject.SetActive(!PoolMode);
+            }
+        }
+
         /// <summary>RANDOM STAGES を閉じた（戻る操作）。</summary>
         public event Action PoolClosed;
 
@@ -296,6 +306,7 @@ namespace Airerage.Runtime.UI
         {
             Open(false, false, 0);
             PoolMode = true;
+            ShowWire();
             Layout();
             RefreshChecks();
             SetNote(PoolNote);
@@ -444,6 +455,7 @@ namespace Airerage.Runtime.UI
             NetworkMode = network;
             ReadOnly = readOnly;
             PoolMode = false;
+            ShowWire();
             if (_random != null)
             {
                 _random.gameObject.SetActive(true);
@@ -469,6 +481,7 @@ namespace Airerage.Runtime.UI
             _selectAtFrame = -1;
             _rouletteStep = -1;
             PoolMode = false;
+            ShowWire();
             gameObject.SetActive(false);
         }
 

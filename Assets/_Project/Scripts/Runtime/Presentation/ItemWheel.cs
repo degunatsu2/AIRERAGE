@@ -2,7 +2,7 @@ using Airerage.Core.Common;
 using Airerage.Core.Items;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Simulation;
-using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -21,9 +21,8 @@ namespace Airerage.Runtime.Presentation
     /// </summary>
     public sealed class ItemWheel
     {
-        private const float CellSize = 46f;
-        private const float CellGap = 6f;
-        private const float HeadGap = 34f;
+        // 大きさは高さ 1080 の画面の点（HudScale.World で大きくする）。
+        private const float HeadGap = 40f;
         private const float FadeInSeconds = 0.12f;
         private const float FadeOutSeconds = 0.22f;
         private const float ConfirmSeconds = 0.55f;
@@ -53,7 +52,6 @@ namespace Airerage.Runtime.Presentation
         private ItemId _item;
         private float _choiceAt = -10f;
         private int _pickupsBefore;
-        private GUIStyle _seconds;
         private Sprite _glow;
 
         /// <summary>選んだ回数と、赤いバツ印を出した回数（テスト用）。</summary>
@@ -201,167 +199,94 @@ namespace Airerage.Runtime.Presentation
             }
             float now = Time.time;
             float since = now - _choiceAt;
-            float width = ItemCatalog.BagSlots * CellSize + (ItemCatalog.BagSlots - 1) * CellGap;
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
+            float scale = HudScale.World;
             float shake = _choice == Choice.Deny ? Mathf.Sin(since * 70f) * ShakeAmplitude * (1f - Mathf.Clamp01(since / DenySeconds)) : 0f;
-            float x = p.x - width * 0.5f + shake;
-            float y = Screen.height - p.y - HeadGap - CellSize;
+            var center = new Vector2(p.x + shake * scale, Screen.height - p.y - (HeadGap + BagBlade.Cell * 0.5f) * scale);
             Color previous = GUI.color;
             ItemBag bag = state.Items;
             if (_choice == Choice.Confirm)
             {
-                // ほかの枠は即座に消え、選んだアイテムは光って上昇しながら消える。
-                float t = Mathf.Clamp01(since / ConfirmSeconds);
-                float alpha = 1f - t * t;
-                float offset = -RiseHeight * (1f - (1f - t) * (1f - t));
-                var cell = new Rect(x + _slot * (CellSize + CellGap), y + offset, CellSize, CellSize);
-                Color accent = ItemIcons.Accent(_item);
-                float glow = 1f + 0.6f * (1f - t);
-                GUI.color = new Color(accent.r, accent.g, accent.b, 0.55f * alpha);
-                if (_glow == null)
-                {
-                    _glow = SoftSprites.CreateGlow("ItemWheelGlow");
-                }
-                Texture2D halo = _glow != null ? _glow.texture : null;
-                if (halo != null)
-                {
-                    float size = CellSize * 2.2f * glow;
-                    GUI.DrawTexture(new Rect(cell.center.x - size * 0.5f, cell.center.y - size * 0.5f, size, size), halo);
-                }
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                Texture2D icon = ItemIcons.Get(_item);
-                if (icon != null)
-                {
-                    GUI.DrawTexture(cell, icon, ScaleMode.ScaleToFit);
-                }
-                // 白く光る（はじめだけ）。
-                GUI.color = new Color(1f, 1f, 1f, 0.6f * (1f - Mathf.Clamp01(t * 3f)));
-                if (icon != null)
-                {
-                    GUI.DrawTexture(cell, icon, ScaleMode.ScaleToFit);
-                }
+                DrawChosen(center, since, scale);
                 GUI.color = previous;
                 return;
             }
             float a = _alpha;
-            // 背景の帯（斜めの区切りの 3 枠）。
-            GUI.color = new Color(0.03f, 0.05f, 0.09f, 0.82f * a);
-            GUI.DrawTexture(new Rect(x - 6f, y - 6f, width + 12f, CellSize + 12f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.35f, 0.85f, 1f, a);
-            GUI.DrawTexture(new Rect(x - 6f, y + CellSize + 4f, width + 12f, 2f), Texture2D.whiteTexture);
-            if (_dropHeld)
-            {
-                DrawTrash(new Rect(x - 12f - CellSize * 0.8f, y + CellSize * 0.1f, CellSize * 0.8f, CellSize * 0.8f), a);
-            }
+            ShapeBrush b = HudCanvas.Begin(center);
+            b.Scale(scale);
+            b.Alpha *= a;
+            BagBlade.Plate(b, _dropHeld);
+            HudCanvas.End();
             for (int i = 0; i < ItemCatalog.BagSlots; i++)
             {
-                var cell = new Rect(x + i * (CellSize + CellGap), y, CellSize, CellSize);
-                GUI.color = new Color(1f, 1f, 1f, 0.08f * a);
-                GUI.DrawTexture(cell, Texture2D.whiteTexture);
-                ItemId id = bag.Get(i);
-                Texture2D icon = ItemIcons.Get(id);
+                Texture2D icon = ItemIcons.Get(bag.Get(i));
                 if (icon != null)
                 {
-                    bool passive = ItemCatalog.IsPassive(id);
-                    GUI.color = new Color(1f, 1f, 1f, (passive ? 0.55f : 1f) * a);
-                    GUI.DrawTexture(cell, icon, ScaleMode.ScaleToFit);
-                    int cooldown = bag.GetCooldown(i);
-                    if (ItemCatalog.IsActive(id) && cooldown != 0 && ItemRules.ChargesLeft(bag, i, ItemValues) == 0)
-                    {
-                        int full = Mathf.Max(1, ItemValues.CooldownOf(id));
-                        float left = cooldown < 0 ? 1f : Mathf.Clamp01(cooldown / (float)full);
-                        GUI.color = new Color(0f, 0f, 0f, 0.62f * a);
-                        GUI.DrawTexture(new Rect(cell.x, cell.y, cell.width, cell.height * left), Texture2D.whiteTexture);
-                        if (cooldown > 0)
-                        {
-                            DrawSeconds(cell, cooldown, a);
-                        }
-                    }
+                    GUI.color = new Color(1f, 1f, 1f, (ItemCatalog.IsPassive(bag.Get(i)) ? 0.55f : 1f) * a);
+                    GUI.DrawTexture(CellAt(center, i, 1f, scale), icon, ScaleMode.ScaleToFit);
                 }
-                // 十字キーの向き（左・上・右）の小さな三角。
-                DrawArrow(new Vector2(cell.center.x, cell.y - 9f), i, a);
+            }
+            GUI.color = previous;
+            // 絵の上に、クールタイムの残りと、使えない枠の赤いバツ印。
+            b = HudCanvas.Begin(center);
+            b.Scale(scale);
+            b.Alpha *= a;
+            for (int i = 0; i < ItemCatalog.BagSlots; i++)
+            {
+                ItemId id = bag.Get(i);
+                int cooldown = bag.GetCooldown(i);
+                if (ItemCatalog.IsActive(id) && cooldown != 0 && ItemRules.ChargesLeft(bag, i, ItemValues) == 0)
+                {
+                    int full = Mathf.Max(1, ItemValues.CooldownOf(id));
+                    BagBlade.Cooldown(b, i, cooldown < 0 ? 1f : cooldown / (float)full,
+                        cooldown > 0 ? HudCanvas.Number(Mathf.CeilToInt(cooldown / (float)SimTime.TicksPerSecond)) : null);
+                }
                 if (_choice == Choice.Deny && i == _slot)
                 {
-                    DrawCross(cell, a * (1f - Mathf.Clamp01((since - DenySeconds * 0.6f) / (DenySeconds * 0.4f))));
+                    BagBlade.Cross(b, i, 1f - Mathf.Clamp01((since - DenySeconds * 0.6f) / (DenySeconds * 0.4f)));
                 }
             }
-            GUI.color = previous;
+            HudCanvas.End();
         }
 
-        private void DrawSeconds(Rect cell, int ticks, float alpha)
+        // ほかの枠は即座に消え、選んだアイテムは光って上昇しながら消える。
+        private void DrawChosen(Vector2 center, float since, float scale)
         {
-            if (_seconds == null)
+            float t = Mathf.Clamp01(since / ConfirmSeconds);
+            float alpha = 1f - t * t;
+            float offset = RiseHeight * (1f - (1f - t) * (1f - t)) * scale;
+            Rect cell = CellAt(center - new Vector2(0f, offset), _slot, 1f, scale);
+            Color accent = ItemIcons.Accent(_item);
+            if (_glow == null)
             {
-                _seconds = UI.GameFonts.Use(new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = 22 });
+                _glow = SoftSprites.CreateGlow("ItemWheelGlow");
             }
-            string text = Mathf.CeilToInt(ticks / (float)SimTime.TicksPerSecond).ToString();
-            GUI.color = Color.white;
-            _seconds.normal.textColor = new Color(0f, 0f, 0f, 0.9f * alpha);
-            GameFonts.Label(new Rect(cell.x + 1.5f, cell.y + 1.5f, cell.width, cell.height), text, _seconds);
-            _seconds.normal.textColor = new Color(1f, 1f, 1f, alpha);
-            GameFonts.Label(cell, text, _seconds);
-        }
-
-        // 枠 slot に対応する十字キーの向き（0 左 ◁・1 上 △・2 右 ▷）の三角（細い線を重ねて描く。先が細い）。
-        private static void DrawArrow(Vector2 center, int slot, float alpha)
-        {
-            GUI.color = new Color(1f, 1f, 1f, 0.75f * alpha);
-            for (int k = 0; k < 4; k++)
+            Texture2D halo = _glow != null ? _glow.texture : null;
+            if (halo != null)
             {
-                // k = 0 が三角の底（いちばん長い）、k = 3 が先。
-                float length = 8f - k * 2f;
-                switch (slot)
-                {
-                    case 0:
-                        GUI.DrawTexture(new Rect(center.x + 2f - k * 2f, center.y - length * 0.5f, 2f, length), Texture2D.whiteTexture);
-                        break;
-                    case 2:
-                        GUI.DrawTexture(new Rect(center.x - 4f + k * 2f, center.y - length * 0.5f, 2f, length), Texture2D.whiteTexture);
-                        break;
-                    default:
-                        GUI.DrawTexture(new Rect(center.x - length * 0.5f, center.y + 2f - k * 2f, length, 2f), Texture2D.whiteTexture);
-                        break;
-                }
+                GUI.color = new Color(accent.r, accent.g, accent.b, 0.55f * alpha);
+                float size = cell.width * 2.2f * (1f + 0.6f * (1f - t));
+                GUI.DrawTexture(new Rect(cell.center.x - size * 0.5f, cell.center.y - size * 0.5f, size, size), halo);
+            }
+            Texture2D icon = ItemIcons.Get(_item);
+            if (icon != null)
+            {
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.DrawTexture(cell, icon, ScaleMode.ScaleToFit);
+                // 白く光る（はじめだけ）。
+                GUI.color = new Color(1f, 1f, 1f, 0.6f * (1f - Mathf.Clamp01(t * 3f)));
+                GUI.DrawTexture(cell, icon, ScaleMode.ScaleToFit);
             }
         }
 
-        // ゴミ箱の印（ふたと持ち手、縦の筋の入った箱。赤い丸の上に白で描く）。
-        private static void DrawTrash(Rect area, float alpha)
+        // 枠 slot のアイテムの絵の場所。
+        private static Rect CellAt(Vector2 center, int slot, float size, float scale)
         {
-            Color previous = GUI.color;
-            GUI.color = new Color(0.85f, 0.15f, 0.12f, 0.9f * alpha);
-            GUI.DrawTexture(new Rect(area.x - 4f, area.y - 4f, area.width + 8f, area.height + 8f), Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 1f, 1f, alpha);
-            float w = area.width;
-            float h = area.height;
-            // 持ち手とふた。
-            GUI.DrawTexture(new Rect(area.x + w * 0.38f, area.y + h * 0.04f, w * 0.24f, h * 0.08f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(area.x + w * 0.12f, area.y + h * 0.14f, w * 0.76f, h * 0.1f), Texture2D.whiteTexture);
-            // 箱（縁と縦の筋）。
-            var box = new Rect(area.x + w * 0.2f, area.y + h * 0.3f, w * 0.6f, h * 0.64f);
-            GUI.DrawTexture(new Rect(box.x, box.y, box.width, 3f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(box.x, box.yMax - 3f, box.width, 3f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(box.x, box.y, 3f, box.height), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(box.xMax - 3f, box.y, 3f, box.height), Texture2D.whiteTexture);
-            for (int i = 1; i <= 2; i++)
-            {
-                GUI.DrawTexture(new Rect(box.x + box.width * i / 3f - 1f, box.y + 5f, 2f, box.height - 10f), Texture2D.whiteTexture);
-            }
-            GUI.color = previous;
-        }
-
-        // 赤いバツ印（2 本の斜めの太い線）。
-        private static void DrawCross(Rect cell, float alpha)
-        {
-            Matrix4x4 matrix = GUI.matrix;
-            Vector2 center = cell.center;
-            GUI.color = new Color(1f, 0.15f, 0.12f, alpha);
-            foreach (float angle in new[] { 45f, -45f })
-            {
-                GUI.matrix = matrix;
-                GUIUtility.RotateAroundPivot(angle, center);
-                GUI.DrawTexture(new Rect(center.x - cell.width * 0.5f, center.y - 3.5f, cell.width, 7f), Texture2D.whiteTexture);
-            }
-            GUI.matrix = matrix;
+            float side = BagBlade.Cell * size * scale;
+            return new Rect(center.x + BagBlade.CellX(slot) * scale - side * 0.5f, center.y - side * 0.5f, side, side);
         }
     }
 }

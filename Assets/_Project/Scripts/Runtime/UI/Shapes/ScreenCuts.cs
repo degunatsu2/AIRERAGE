@@ -75,7 +75,7 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>
         /// 白い紙が左へ戻る。band は白い背景の色の帯の左の端、edge は白い背景の右の端（どちらも真ん中の高さの x）。帯の色は、白い背景のもの。
         /// </summary>
-        public void PaintSheet(ShapeBrush b, float width, float t, float band, float edge, Color bandColor, Color accent)
+        public void PaintSheet(ShapeBrush b, float width, float t, float band, float edge, Color accent)
         {
             float s = t - Covered;
             // 最後は下から上へ拭き取って、本物の白い背景の細かい模様（細い帯・縫い目）を見せる。
@@ -91,9 +91,8 @@ namespace Airerage.Runtime.UI.Shapes
             }
             float from = width * 0.5f + ScreenCuts.Reach + 60f;
             float left = -width * 0.5f - ScreenCuts.Reach - 60f;
-            ScreenCuts.Column(b, left, Mathf.Lerp(from, edge - 8f, UiEase.Glide(UiEase.Span(s, 0.075f, 0.44f))), ScreenCuts.Navy);
-            ScreenCuts.Column(b, left, Mathf.Lerp(from, edge - 8f, UiEase.Glide(UiEase.Span(s, 0.045f, 0.44f))), accent);
-            ScreenCuts.Column(b, left, Mathf.Lerp(from, edge, UiEase.Glide(UiEase.Span(s, 0.02f, 0.44f))), bandColor);
+            ScreenCuts.Column(b, left, Mathf.Lerp(from, edge, UiEase.Glide(UiEase.Span(s, 0.07f, 0.44f))), Skin.Ink);
+            ScreenCuts.Column(b, left, Mathf.Lerp(from, edge - MenuField.InkWidth, UiEase.Glide(UiEase.Span(s, 0.035f, 0.44f))), accent);
             ScreenCuts.Column(b, left, Mathf.Lerp(from, band, UiEase.Glide(UiEase.Span(s, 0f, 0.44f))), ScreenCuts.Paper);
             b.Restore();
         }

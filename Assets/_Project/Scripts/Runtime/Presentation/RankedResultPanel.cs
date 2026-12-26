@@ -3,6 +3,7 @@ using Airerage.Runtime.Audio;
 using Airerage.Runtime.Profile;
 using Airerage.Runtime.Settings;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -33,14 +34,6 @@ namespace Airerage.Runtime.Presentation
         private RankStep _shown;
         private float _changedAt = -100f;
         private bool _raised;
-
-        private GUIStyle _name;
-        private GUIStyle _rating;
-        private GUIStyle _delta;
-        private GUIStyle _small;
-        private GUIStyle _smallRight;
-        private GUIStyle _rowDelta;
-        private GUIStyle _rowRating;
 
         /// <summary>自分の段位の名前（出していなければ空。テスト用）。</summary>
         public string StepText { get; private set; } = string.Empty;
@@ -76,7 +69,10 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            EnsureStyles();
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
             RankInfo rank = feed.RankOf(index);
             RankedOutcome outcome = feed.RankedOutcome;
             bool decided = outcome != null && outcome.Valid && index < outcome.Deltas.Length;
@@ -84,24 +80,22 @@ namespace Airerage.Runtime.Presentation
             const float icon = 60f;
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(left, y + (height - icon) * 0.5f, icon, icon), RankEmblems.Texture(RatingRules.StepOf(rating)));
-            var text = new Rect(left + icon + 4f, y + height * 0.5f - 25f, 90f, 28f);
+            ShapeBrush b = HudCanvas.Begin(new Vector2(left + icon + 6f, y + height * 0.5f));
             if (decided)
             {
-                int delta = outcome.Deltas[index];
-                GuidePlate.DrawText(text, Signed(delta), _rowDelta, ColorOf(delta));
+                HudCanvas.Text(Signed(outcome.Deltas[index]), 0f, 1f, 17f, 0f, ColorOf(outcome.Deltas[index]), 90f);
             }
-            GuidePlate.DrawText(new Rect(text.x, y + height * 0.5f + 2f, 90f, 20f), rating.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                _rowRating, Even);
+            HudCanvas.Text(HudCanvas.Number(rating), 0f, decided ? -19f : -6f, 12f, 0f, Even, 90f);
+            HudCanvas.End();
         }
 
         /// <summary>自分の表示を area（表の下の帯）に描く。</summary>
         public void DrawOwn(IRankedFeed feed, Rect area)
         {
-            if (!HasOwn(feed))
+            if (!HasOwn(feed) || !HudCanvas.Painting)
             {
                 return;
             }
-            EnsureStyles();
             int me = feed.RankedLocalPlayer;
             RankInfo rank = feed.RankOf(me);
             RankedOutcome outcome = feed.RankedOutcome;
@@ -139,14 +133,11 @@ namespace Airerage.Runtime.Presentation
             StepText = RankEmblems.NameOf(step, japanese);
             DeltaText = decided ? $"{Signed(delta)} RP" : string.Empty;
 
-            // 帯: 段位の色の薄い地と、上の縁の線。
-            GUI.color = new Color(tier.r, tier.g, tier.b, 0.13f);
-            GUI.DrawTexture(area, Texture2D.whiteTexture);
-            GUI.color = new Color(tier.r, tier.g, tier.b, 0.9f);
-            GUI.DrawTexture(new Rect(area.x, area.y, area.width, 3f), Texture2D.whiteTexture);
+            // 墨の刃に、段位の色の縁。
+            HudPlate.Ink(area, tier, 1f, 0.12f, 7f);
 
             float since = now - _changedAt;
-            var center = new Vector2(area.x + 96f, area.y + area.height * 0.5f + 2f);
+            var center = new Vector2(area.x + 112f, area.y + area.height * 0.5f - 2f);
             float pop = since < 0.45f ? 1f + (_raised ? 0.35f : 0.08f) * Mathf.Sin(Mathf.Clamp01(since / 0.45f) * Mathf.PI) : 1f;
             if (_raised && since < 0.9f)
             {
@@ -156,107 +147,87 @@ namespace Airerage.Runtime.Presentation
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size), RankEmblems.Texture(step));
 
-            float x = area.x + 190f;
-            GuidePlate.DrawText(new Rect(x, area.y + 14f, 460f, 42f), StepText, _name, Color.Lerp(tier, Color.white, 0.35f));
+            // 右の文字とゲージ（原点は、紋章の右の、札の真ん中の高さ）。
+            float x = area.x + 206f;
+            float room = area.xMax - 44f - x;
+            ShapeBrush b = HudCanvas.Begin(new Vector2(x, area.center.y));
+            HudCanvas.Text(StepText, 12f, 31f, 25f, 0f, Color.Lerp(tier, Color.white, 0.4f), room * 0.55f, 0.03f);
+            string note = null;
+            Color noteColor = Even;
             if (_raised && since < 6f)
             {
                 float flash = 0.65f + 0.35f * Mathf.Cos(since * 9f) * AccessibilitySettings.Current.Flash01;
-                GuidePlate.DrawText(new Rect(area.xMax - 470f, area.y + 16f, 440f, 36f), "RANK UP!", _smallRight, new Color(1f, 0.86f, 0.32f, flash));
+                note = "RANK UP!";
+                noteColor = new Color(1f, 0.86f, 0.32f, flash);
             }
             else if (rank.Matches < RatingRules.PlacementMatches)
             {
                 int match = Mathf.Min(RatingRules.PlacementMatches, rank.Matches + 1);
-                GuidePlate.DrawText(new Rect(area.xMax - 470f, area.y + 16f, 440f, 36f),
-                    Loc.T($"PLACEMENT {match} / {RatingRules.PlacementMatches}", $"認定戦 {match} / {RatingRules.PlacementMatches}"), _smallRight, Even);
+                note = Loc.T($"PLACEMENT {match} / {RatingRules.PlacementMatches}", $"認定戦 {match} / {RatingRules.PlacementMatches}");
             }
+            HudCanvas.Text(note, room, 35f, 17f, 1f, noteColor, room * 0.42f, 0.03f);
 
             // 次の段までのゲージ: 今の段の中の進み具合。増えた分は明るく、減った分は赤く残す。
-            var gauge = new Rect(x, area.y + 62f, area.xMax - 30f - x, 16f);
-            GUI.color = new Color(0f, 0f, 0f, 0.55f);
-            GUI.DrawTexture(gauge, Texture2D.whiteTexture);
             float progress = RatingRules.StepProgress(ShownRating);
             bool sameStep = RatingRules.StepOf(before).Equals(step);
             float from = sameStep ? RatingRules.StepProgress(before) : delta >= 0 ? 0f : 1f;
             float solid = Mathf.Min(progress, from);
-            GUI.color = tier;
-            GUI.DrawTexture(new Rect(gauge.x, gauge.y, gauge.width * solid, gauge.height), Texture2D.whiteTexture);
+            const float gauge = 18f;
+            b.Slant(room * 0.5f, 6f, room, gauge, Skin.Lean, Skin.InkLift);
+            b.Slant(room * solid * 0.5f, 6f, room * solid, gauge, Skin.Lean, tier);
             if (decided && Mathf.Abs(progress - from) > 0.001f)
             {
-                Color change = progress > from ? Color.Lerp(tier, Color.white, 0.65f) : new Color(Down.r, Down.g, Down.b, 0.5f);
-                GUI.color = change;
-                GUI.DrawTexture(new Rect(gauge.x + gauge.width * solid, gauge.y, gauge.width * Mathf.Abs(progress - from), gauge.height), Texture2D.whiteTexture);
+                Color change = progress > from ? Color.Lerp(tier, Color.white, 0.65f) : Color.Lerp(Down, Skin.Ink, 0.35f);
+                float part = room * Mathf.Abs(progress - from);
+                b.Slant(room * solid + part * 0.5f, 6f, part, gauge, Skin.Lean, change);
             }
 
             string rating = $"{ShownRating} RP";
-            GuidePlate.DrawText(new Rect(x, area.y + 86f, 260f, 44f), rating, _rating, Color.white);
-            float textX = x + GameFonts.CalcSize(_rating, new GUIContent(rating)).x + 22f;
+            const float low = -48f;
+            HudCanvas.Text(rating, -8f, low, 26f, 0f, Color.white, 0f, 0.01f);
+            float textX = -8f + HudCanvas.Width(rating, 26f, 0.01f) + 24f;
             if (decided)
             {
-                float appear = Mathf.Clamp01((now - _start - CountDelay * 0.4f) / 0.25f);
+                float appear = UiEase.Glide(UiEase.Span(now - _start, CountDelay * 0.4f, 0.25f));
                 Color color = ColorOf(delta);
                 color.a = appear;
-                GuidePlate.DrawText(new Rect(textX + (1f - appear) * 26f, area.y + 90f, 200f, 38f), Signed(delta), _delta, color);
+                HudCanvas.Text(Signed(delta), textX + (1f - appear) * 26f, low, 21f, 0f, color);
             }
             else
             {
-                GuidePlate.DrawText(new Rect(textX, area.y + 92f, 640f, 34f), outcome == null
+                HudCanvas.Text(outcome == null
                     ? Loc.T("CALCULATING...", "集計中……")
-                    : Loc.T("NO CONTEST (rating unchanged)", "無効試合（レート変動なし）"), _small, Even);
+                    : Loc.T("NO CONTEST (rating unchanged)", "無効試合（レート変動なし）"), textX, low, 14f, 0f, Even);
             }
             int next = RatingRules.NextStepAt(ShownRating);
             if (next > 0 && (decided || outcome == null))
             {
-                GuidePlate.DrawText(new Rect(area.xMax - 470f, area.y + 92f, 440f, 34f),
-                    Loc.T($"{next - ShownRating} RP TO {RankEmblems.NameOf(RatingRules.StepOf(next))}",
-                        $"{RankEmblems.NameOf(RatingRules.StepOf(next), true)} まであと{next - ShownRating} RP"), _smallRight, Even);
+                HudCanvas.Text(Loc.T($"{next - ShownRating} RP TO {RankEmblems.NameOf(RatingRules.StepOf(next))}",
+                        $"{RankEmblems.NameOf(RatingRules.StepOf(next), true)} まであと{next - ShownRating} RP"), room - 24f, low, 14f, 1f, Even, room * 0.45f, 0.03f);
             }
+            HudCanvas.End();
             GUI.color = Color.white;
         }
 
         // 段が上がった瞬間の光: 広がる光の筋（点滅を弱める設定では薄く）。
         private static void DrawBurst(Vector2 center, float t, Color color)
         {
-            Matrix4x4 matrix = GUI.matrix;
             float strength = Mathf.Lerp(0.35f, 1f, AccessibilitySettings.Current.Flash01) * (1f - t);
+            ShapeBrush b = HudCanvas.Begin(center);
+            Color line = Color.Lerp(new Color(1f, 1f, 1f, strength), new Color(color.r, color.g, color.b, strength), t);
+            float inner = 60f + 60f * UiEase.OutCubic(t);
             for (int i = 0; i < 16; i++)
             {
-                // GUI.matrix の拡大の中で回す（RotateAroundPivot は画面の座標で回すので使わない）。
-                GUI.matrix = matrix * HudScale.Around(center, 1f, i * 22.5f + t * 20f);
-                float inner = 40f + 70f * t;
+                Vector2 along = ShapeBrush.Direction(i * 22.5f + t * 20f);
                 float length = (i % 2 == 0 ? 60f : 34f) * (1f - t * 0.5f);
-                GUI.color = Color.Lerp(new Color(1f, 1f, 1f, strength), new Color(color.r, color.g, color.b, strength), t);
-                GUI.DrawTexture(new Rect(center.x - 2f, center.y + inner, 4f, length), Texture2D.whiteTexture);
+                b.Line(along * inner, along * (inner + length), Mathf.Lerp(6f, 2f, t), line);
             }
-            GUI.matrix = matrix;
+            HudCanvas.End();
         }
 
         private static Color ColorOf(int delta)
         {
             return delta > 0 ? Up : delta < 0 ? Down : Even;
-        }
-
-        private void EnsureStyles()
-        {
-            if (_name != null)
-            {
-                return;
-            }
-            _name = Style(34, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            _rating = Style(36, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _delta = Style(30, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            _small = Style(20, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _smallRight = Style(20, TextAnchor.MiddleRight, FontStyle.Bold);
-            _rowDelta = Style(24, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            _rowRating = Style(15, TextAnchor.MiddleLeft, FontStyle.Bold);
-        }
-
-        private static GUIStyle Style(int size, TextAnchor anchor, FontStyle font)
-        {
-            GUIStyle style = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = size, fontStyle = font, alignment = anchor });
-            style.normal.textColor = Color.white;
-            style.wordWrap = false;
-            style.clipping = TextClipping.Overflow;
-            return style;
         }
     }
 }

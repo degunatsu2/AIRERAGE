@@ -495,7 +495,7 @@ namespace Airerage.Runtime.Presentation
             Color text = _rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time * 2f, 1f), 0.8f, 1f) : _color;
             text.a = alpha;
             // 出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。
-            TextFlash.Draw(rect, _label, _style, TextFlash.Apply(text, age), 0.85f, 3f);
+            TextFlash.Draw(rect, _label, _style, TextFlash.Apply(text, age));
         }
 
         // J7: 赤・緑・青の 3 枚が左右から寄って重なる → 重なった瞬間に白く光る → 文字ごとに色相をずらした虹色が流れる。後ろに虹色の

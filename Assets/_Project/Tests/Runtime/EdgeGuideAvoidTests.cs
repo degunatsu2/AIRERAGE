@@ -124,11 +124,11 @@ namespace Airerage.Runtime.Tests
         {
             var size = new Vector2(180f, 48f);
             // 横向きの矢印は札の幅、縦向きは札の高さの分だけ離れる。
-            Assert.That(GuidePlate.DistanceFrom(size, 0f, Arrow), Is.EqualTo(90f + 20f + 4f).Within(0.01f));
-            Assert.That(GuidePlate.DistanceFrom(size, 90f, Arrow), Is.EqualTo(24f + 20f + 4f).Within(0.01f));
+            Assert.That(EdgeGuideLayer.DistanceFrom(size, 0f, Arrow), Is.EqualTo(90f + 20f + 4f).Within(0.01f));
+            Assert.That(EdgeGuideLayer.DistanceFrom(size, 90f, Arrow), Is.EqualTo(24f + 20f + 4f).Within(0.01f));
             for (int angle = 0; angle < 360; angle += 5)
             {
-                float d = GuidePlate.DistanceFrom(size, angle, Arrow);
+                float d = EdgeGuideLayer.DistanceFrom(size, angle, Arrow);
                 float c = Mathf.Cos(angle * Mathf.Deg2Rad);
                 float s = Mathf.Sin(angle * Mathf.Deg2Rad);
                 var plate = new Rect(-c * d - size.x * 0.5f, -s * d - size.y * 0.5f, size.x, size.y);

@@ -1,13 +1,14 @@
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.UI.Shapes;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace Airerage.Runtime.Tests
 {
     /// <summary>
-    /// 右上の札（2026-11-06 にユーザーが選んだ案 A + C + F + B と、追加の指定）: 数の短い書き方、順位の四角の上下の隙間、アイテムバッグの
-    /// 大きさ、区切りの斜め線が名前・バッグ・数にかからないこと、縁が右下の角まで欠けないこと、順位の数え方。
+    /// 右上の札（2026-11-06 にユーザーが選んだ案 A + C + F + B の中身を、演出と同じ図形で描く。docs/15 6.84）: 数の短い書き方、上の段と
+    /// 下の段の物が刃の中に収まって重ならないこと、図形がはみ出さないこと、順位の数え方。
     /// </summary>
     public class PlayerStatusPlateTests
     {
@@ -23,88 +24,76 @@ namespace Airerage.Runtime.Tests
             Assert.That(PlayerStatusPlate.FormatCount(12480, false), Is.EqualTo("12,480"), "結果の画面は正確な数");
         }
 
-        // 順位の四角の上（上の縁）と下（上の段と下の段の区切りの線）の隙間が同じ（ユーザーの指定）。
+        // アイテムバッグの枠とロゴは同じ大きさで、上の段に収まり、右の斜めの辺にかからない。バッグがなければ名前を広く使う。
         [Test]
-        public void RankBox_HasEqualGapsToTheTopEdgeAndTheDivider()
+        public void TopRow_KeepsTheLogoTheNameAndTheBagInsideTheBlade()
         {
-            foreach (bool bag in new[] { true, false })
+            PlayerBlade.Layout bag = PlayerBlade.LayoutOf(true);
+            Assert.That(bag.Slots.Length, Is.EqualTo(3));
+            foreach (Rect slot in bag.Slots)
             {
-                PlayerStatusPlate.Layout layout = PlayerStatusPlate.LayoutOf(bag);
-                float above = layout.Rank.yMin - PlayerStatusPlate.Border;
-                float below = PlayerStatusPlate.DividerY - layout.Rank.yMax;
-                Assert.That(above, Is.EqualTo(below).Within(0.01f));
-                Assert.That(above, Is.GreaterThan(1f));
+                Assert.That(slot.width, Is.EqualTo(bag.Logo.width).Within(0.01f));
+                Assert.That(slot.yMin, Is.GreaterThan(0f));
+                Assert.That(slot.yMax, Is.LessThan(PlayerBlade.DividerY));
+                Assert.That(slot.xMax, Is.LessThan(PlayerBlade.RightAt(slot.yMax)));
             }
+            Assert.That(bag.Name.xMax, Is.LessThan(bag.Slots[0].xMin), "名前がバッグにかかる");
+            Assert.That(bag.Logo.xMin, Is.GreaterThan(PlayerBlade.LeftAt(bag.Logo.yMin) + PlayerBlade.RankWidth + PlayerBlade.StripWidth), "ロゴが順位の面にかかる");
+            Assert.That(bag.Name.xMin, Is.GreaterThan(bag.Logo.xMax));
+
+            PlayerBlade.Layout plain = PlayerBlade.LayoutOf(false);
+            Assert.That(plain.Slots.Length, Is.Zero, "アイテムのモードでなければバッグを出さない");
+            Assert.That(plain.Name.width, Is.GreaterThan(bag.Name.width), "バッグがなければ名前を広く");
+            Assert.That(plain.Name.xMax, Is.LessThan(PlayerBlade.RightAt(plain.Name.yMax)));
         }
 
-        // アイテムバッグの 1 枠は順位の四角と同じ大きさで、右の斜めの辺にかからない。
+        // 下の段の 4 つの欄は、左から順に重ならずに並び、順位の面と、右下の落とした角にかからない。確定コインの欄がいちばん広い。
         [Test]
-        public void BagSlots_AreRankSized_AndStayInsideTheSlantedEdge()
+        public void BottomRow_KeepsTheFourValuesApart_AndInsideTheBlade()
         {
-            PlayerStatusPlate.Layout layout = PlayerStatusPlate.LayoutOf(true);
-            Assert.That(layout.Slots.Length, Is.EqualTo(3));
-            foreach (Rect slot in layout.Slots)
-            {
-                Assert.That(slot.width, Is.EqualTo(layout.Rank.width).Within(0.01f));
-                Assert.That(slot.height, Is.EqualTo(layout.Rank.height).Within(0.01f));
-                Assert.That(slot.xMax, Is.LessThan(PlayerStatusPlate.RightAt(slot.yMax) - PlayerStatusPlate.Border));
-            }
-            Assert.That(PlayerStatusPlate.LayoutOf(false).Slots.Length, Is.Zero, "アイテムのモードでなければバッグを出さない");
-            Assert.That(PlayerStatusPlate.LayoutOf(false).Name.width, Is.GreaterThan(layout.Name.width), "バッグがなければ名前を広く");
-        }
-
-        // 区切りの斜め線（縁と同じ角度）が、上の段の名前とバッグ、下の段の数の欄にかからない。
-        [Test]
-        public void Separators_DoNotTouchTheNameTheBagOrTheValues()
-        {
-            PlayerStatusPlate.Layout layout = PlayerStatusPlate.LayoutOf(true);
-            float topMid = (PlayerStatusPlate.Border + PlayerStatusPlate.DividerY) * 0.5f;
-            Assert.That(layout.TopSeparators.Length, Is.EqualTo(1));
-            foreach (float y in new[] { layout.Rank.yMin, layout.Rank.yMax })
-            {
-                float x = layout.TopSeparators[0] + PlayerStatusPlate.Slant * (topMid - y);
-                Assert.That(x, Is.GreaterThan(layout.Name.xMax), $"高さ {y} で名前にかかる");
-                Assert.That(x, Is.LessThan(layout.Slots[0].xMin), $"高さ {y} でバッグにかかる");
-            }
+            PlayerBlade.Layout layout = PlayerBlade.LayoutOf(true);
             Assert.That(layout.Cells.Length, Is.EqualTo(4));
-            Assert.That(layout.BottomSeparators.Length, Is.EqualTo(3));
-            float rowTop = PlayerStatusPlate.DividerY + PlayerStatusPlate.Border;
-            float rowBottom = PlayerStatusPlate.BaseHeight - PlayerStatusPlate.Border;
-            float bottomMid = (rowTop + rowBottom) * 0.5f;
-            for (int i = 0; i < layout.BottomSeparators.Length; i++)
+            float middle = layout.BottomRow.center.y;
+            for (int i = 0; i < layout.Cells.Length; i++)
             {
-                foreach (float y in new[] { rowTop, rowBottom })
+                Rect cell = layout.Cells[i];
+                Assert.That(cell.yMin, Is.GreaterThanOrEqualTo(PlayerBlade.DividerY));
+                Assert.That(cell.yMax, Is.LessThanOrEqualTo(PlayerBlade.Height));
+                if (i > 0)
                 {
-                    float x = layout.BottomSeparators[i] + PlayerStatusPlate.Slant * (bottomMid - y);
-                    Assert.That(x, Is.GreaterThan(layout.Cells[i].xMax), $"区切り {i} が欄 {i} にかかる");
-                    Assert.That(x, Is.LessThan(layout.Cells[i + 1].xMin), $"区切り {i} が欄 {i + 1} にかかる");
+                    Assert.That(cell.xMin, Is.GreaterThan(layout.Cells[i - 1].xMax), $"欄 {i} が前の欄にかかる");
+                    Assert.That(cell.width, Is.LessThan(layout.Cells[0].width), "確定コインの欄がいちばん広い");
                 }
             }
-            Assert.That(layout.Cells[0].xMin, Is.GreaterThan(PlayerStatusPlate.LeftAt(rowTop) + PlayerStatusPlate.Border - 4f));
-            Assert.That(layout.Cells[3].xMax, Is.LessThan(PlayerStatusPlate.RightAt(rowBottom) - PlayerStatusPlate.Border));
-            // BANK の欄がいちばん広く、ほかの 3 つは同じくらい（数の大きさは COIN・K・F が同じ）。
-            Assert.That(layout.Cells[0].width, Is.GreaterThan(layout.Cells[1].width));
+            // 数の高さは、段の真ん中から上下 10 ピクセルまで。
+            Assert.That(layout.Cells[0].xMin, Is.GreaterThan(PlayerBlade.LeftAt(middle - 10f) + PlayerBlade.RankWidth + PlayerBlade.StripWidth));
+            Assert.That(layout.Cells[3].xMax, Is.LessThan(PlayerBlade.RightAt(middle + 10f)));
         }
 
-        // 縁は斜めの辺・上下の辺・右下の角まで欠けずに出る（案の表示では右下が切れていた）。区切りの直線も縁と同じ太さ。
+        // 札の図形は、どの値でも札の大きさ（左と下の縁、左の王冠を含む）からはみ出さない。
         [Test]
-        public void Outline_IsCompleteAroundThePlate_IncludingTheBottomRightCorner()
+        public void Blade_StaysInsideItsArea()
         {
-            float h = PlayerStatusPlate.BaseHeight;
-            for (float y = 0.5f; y < h; y += 1f)
+            var brush = new ShapeBrush();
+            brush.Begin(1f, new Rect(-2000f, -2000f, 4000f, 4000f));
+            var face = new PlayerBlade.Face
             {
-                Assert.That(PlayerStatusPlate.FrameAlpha(PlayerStatusPlate.RightAt(y) - 0.6f, y, 1f), Is.GreaterThan(0.5f), $"右の辺が高さ {y} で欠ける");
-                Assert.That(PlayerStatusPlate.FrameAlpha(PlayerStatusPlate.LeftAt(y) + 0.6f, y, 1f), Is.GreaterThan(0.5f), $"左の辺が高さ {y} で欠ける");
-            }
-            for (float x = PlayerStatusPlate.LeftAt(h) + 2f; x < PlayerStatusPlate.RightAt(h) - 2f; x += 1f)
+                Rank = 8, Scored = true, Color = Color.red, BankColor = Color.yellow, Bank = "123.4K", Coins = "12,345", Kills = "123", Falls = "123", Bag = true, Crown = true,
+            };
+            PlayerBlade.PaintPlate(brush, face);
+            PlayerBlade.PaintContent(brush, face);
+            float half = PlayerBlade.Width * 0.5f;
+            for (int i = 0; i < brush.VertexCount; i++)
             {
-                Assert.That(PlayerStatusPlate.FrameAlpha(x, h - 0.5f, 1f), Is.GreaterThan(0.5f), $"下の辺が {x} で欠ける");
+                Vector3 p = brush.Vertices[i];
+                Assert.That(p.x, Is.InRange(-half - 44f, half + 1f));
+                Assert.That(p.y, Is.InRange(-PlayerBlade.Height * 0.5f - PlayerBlade.Edge - 1f, PlayerBlade.Height * 0.5f + 1f));
+                if (p.y > -20f && p.y < -6f)
+                {
+                    // 数の高さでは、右の辺の中（2 px は、ふちのぼかしの分）。
+                    Assert.That(p.x, Is.LessThan(PlayerBlade.X(PlayerBlade.RightAt(PlayerBlade.Height * 0.5f - p.y)) + 2f));
+                }
             }
-            Assert.That(PlayerStatusPlate.FrameAlpha(PlayerStatusPlate.RightAt(h - 1f) - 1f, h - 1f, 1f), Is.GreaterThan(0.5f), "右下の角が欠ける");
-            Assert.That(PlayerStatusPlate.FrameAlpha(160f, PlayerStatusPlate.DividerY + PlayerStatusPlate.Border * 0.5f, 1f), Is.GreaterThan(0.9f),
-                "上の段と下の段の区切りの線がない");
-            Assert.That(PlayerStatusPlate.FrameAlpha(160f, 15f, 1f), Is.EqualTo(0f), "中に縁がある");
-            Assert.That(PlayerStatusPlate.FillAlpha(PlayerStatusPlate.RightAt(h) + 3f, h - 1f, 1f), Is.EqualTo(0f), "札の外を塗る");
         }
 
         // 順位: 確定コインが多い人の数 + 1（同じ数は同じ順位）。チーム対戦はチームの順位。

@@ -1,4 +1,5 @@
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -8,8 +9,7 @@ namespace Airerage.Runtime.Presentation
     /// 光る先端とグラデーションの導火線。D-76、2026-10-29）。上（12 時）から時計回りに残りの分だけ光り、減っていく。
     /// ワイヤーキャンセルのクールタイム（キャラクターの周り。「WIRE CANCEL」）、ワイヤーの接続の残り時間（接続点の周り）、
     /// 撃破された後の復帰までの残り（出現位置の周りに大きく。「RESPAWN」。docs/12 T4-2）などに使う。
-    /// 名前は、ゲージの右上の斜めの札に出す（右上の札と同じ形）。札の後ろに、ゲージの色の裏の札を少し角度をずらして重ねる（メニューの札と
-    /// 同じ見た目。2026-11-08 のユーザーの要望。札の中は裏の札が透けないように不透明）。
+    /// 名前は、ゲージの右上の斜めの墨の札に出す（左と下にゲージの色の縁。ほかの試合中の札と同じ見た目。docs/15 6.84）。
     /// 呼ぶ側が毎フレーム Show（出すとき）か Hide を呼ぶ。同じキャラクターの周りのゲージは RingGaugeStack にまとめ、重ならないように
     /// 並べる（古いゲージほど外側、文字は上。その場合は Show で描かず、RingGaugeStack.Arrange で描く）。状態は読むだけ。
     /// 頭の上に番号の札が出る遊び方（1 台を何人かで使うとき）で混み合ったら、ほかの人の札に重なる名前だけを消す（輪は残る。HeadLabels.TryTake）。
@@ -19,8 +19,10 @@ namespace Airerage.Runtime.Presentation
         // キャラクターの手前に描く。
         private const float Z = -0.65f;
         // 札の斜め（高さに対する横のずれの割合）と、文字の周りの余白（画面の点）。
-        private const float PlateShear = 0.35f;
-        private const float PlatePadding = 6f;
+        private const float PlateShear = Skin.Lean;
+        private const float PlatePadding = 7f;
+        // 札の左と下の、ゲージの色の縁の太さ（画面の点）。
+        private const float PlateEdge = 3f;
         // 番号の札の下に積むときの、輪と札からの隙間（画面の点）。
         private const float LabelSide = 4f;
         // 並べ直したときに、輪の半径と文字の高さが目標へ寄る速さ（1/秒。0.15 秒ほどで寄る）。
@@ -40,13 +42,8 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private int _fontSize = 20;
         [SerializeField] private int _sortingOrder = 5;
 
-        private static readonly Color PlateColor = new Color(0.06f, 0.05f, 0.1f, 1f);
-        // 裏の札のずれ（画面の点。左下へ）と、端がはみ出す量（画面の点。この量になるように回す）。
-        private static readonly Vector2 BackOffset = new Vector2(-4f, 3.5f);
-        private const float BackPeek = 3.5f;
-
         private SlantedRingGauge _gauge;
-        private GUIStyle _style;
+        private readonly HudSheet _plate = new HudSheet();
         private Vector3 _center;
 
         // 並べ方（RingGaugeStack）。目標の半径・文字の高さと、今描いている値（滑らかに目標へ寄る。出た瞬間は目標から）。
@@ -90,7 +87,7 @@ namespace Airerage.Runtime.Presentation
         public bool HasLabel => !string.IsNullOrEmpty(_label);
 
         /// <summary>名前の札の高さ（画面の点。描く前は文字の大きさからの見積もり）。</summary>
-        public float LabelHeight => _labelHeight > 0f ? _labelHeight : _fontSize * 1.3f + PlatePadding * 0.6f;
+        public float LabelHeight => _labelHeight > 0f ? _labelHeight : (_fontSize * 1.3f + PlateEdge) * HudScale.World;
 
         /// <summary>名前の札を、起点からどれだけ上に積んでいるか（画面の点。目標。いちばん新しいゲージは 0）。</summary>
         public float LabelOffset => _targetLabelOffset;
@@ -150,6 +147,7 @@ namespace Airerage.Runtime.Presentation
         private void OnDestroy()
         {
             _gauge?.Destroy();
+            _plate.Dispose();
         }
 
         private void LateUpdate()
@@ -233,17 +231,14 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (_style == null)
+            if (!HudCanvas.Painting)
             {
-                _style = GameFonts.Use(new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = _fontSize, padding = new RectOffset(0, 0, 0, 0),
-                });
+                return;
             }
-            var content = new GUIContent(_label);
-            Vector2 size = GameFonts.CalcSize(_style, content);
-            float width = size.x + PlatePadding * 2f + size.y * PlateShear;
-            float height = size.y + PlatePadding * 0.6f;
+            float scale = HudScale.World;
+            float letter = _fontSize * TextFlash.CapHeight * 0.92f * scale;
+            float height = (_fontSize * 1.3f + PlateEdge) * scale;
+            float width = HudCanvas.Width(_label, letter, 0.03f) + PlatePadding * 2f * scale + height * PlateShear + PlateEdge * scale;
             _labelHeight = height;
             float x = screen.x;
             float offset = Mathf.Max(0f, _shownLabelOffset);
@@ -252,60 +247,32 @@ namespace Airerage.Runtime.Presentation
             {
                 // 頭の上に番号の札が出ている間は、そこに所持コインの数と連鎖も並ぶ。札の下の、いちばん外の輪の右から、下へ積む。
                 float outer = _anchorRadius > 0f ? _anchorRadius + _anchorWidth : Radius + _width;
-                x = _camera.WorldToScreenPoint(_center + Vector3.right * outer).x + LabelSide;
-                y = HeadLabels.TagBottomOf(_camera, _center) + LabelSide + offset;
+                x = _camera.WorldToScreenPoint(_center + Vector3.right * outer).x + LabelSide * scale;
+                y = HeadLabels.TagBottomOf(_camera, _center) + LabelSide * scale + offset;
             }
             var plate = new Rect(x, y, width, height);
             if (!HudFade.ShowsLabelAt(plate.center))
             {
                 return;
             }
-            if (Event.current.type == EventType.Repaint)
-            {
-                bool free = !HeadLabels.TagsShown || HeadLabels.TryTake(this, plate);
-                _labelShown = _labelShown < 0f ? (free ? 1f : 0f) : Mathf.MoveTowards(_labelShown, free ? 1f : 0f, Time.deltaTime / LabelFade);
-            }
+            bool free = !HeadLabels.TagsShown || HeadLabels.TryTake(this, plate);
+            _labelShown = _labelShown < 0f ? (free ? 1f : 0f) : Mathf.MoveTowards(_labelShown, free ? 1f : 0f, Time.deltaTime / LabelFade);
             if (_labelShown <= 0f)
             {
                 return;
             }
-            Color text = Color.Lerp(_color, Color.white, 0.35f);
-            text.a = 0.95f * _labelShown;
-            Color edge = _color;
-            edge.a = 0.95f * _labelShown;
-            Color fill = PlateColor;
-            fill.a *= _labelShown;
-            // 裏の札（ゲージの色。表の札から少し回して、左下へずらす）。
-            float back = -Mathf.Clamp(Mathf.Atan2(BackPeek, plate.width * 0.5f) * Mathf.Rad2Deg, 1.5f, 4f);
-            DrawSlanted(new Rect(plate.x + BackOffset.x, plate.y + BackOffset.y, plate.width, plate.height), edge, back);
-            DrawSlanted(new Rect(plate.x - 1.5f, plate.y - 1.5f, plate.width + 3f, plate.height + 3f), edge);
-            DrawSlanted(plate, fill);
-            Color previous = GUI.color;
-            GUI.color = text;
-            GameFonts.Label(plate, content, _style);
-            GUI.color = previous;
-        }
-
-        // 斜めの札（右上の札と同じ向き: 上の辺が右へずれた平行四辺形）。angle は札の真ん中を中心に回す角度（度。画面で時計回りが正）。
-        private static void DrawSlanted(Rect rect, Color color, float angle = 0f)
-        {
-            Matrix4x4 previousMatrix = GUI.matrix;
-            Color previousColor = GUI.color;
-            if (angle != 0f)
+            // 墨の札の左と下に、ゲージの色の縁（混み合って消える間は、縮める）。
+            Color solid = new Color(_color.r, _color.g, _color.b, 1f);
+            if (HudCanvas.Begin(_plate, new HudKey().Add(_label).Add(solid).Add(width).Add(_labelShown), plate.center, out ShapeBrush b))
             {
-                GUIUtility.RotateAroundPivot(angle, rect.center);
+                float edge = PlateEdge * scale;
+                float face = height - edge;
+                b.Scale(1f, UiEase.Glide(_labelShown));
+                b.Move(edge * 0.5f, edge * 0.5f);
+                HudSkin.EdgePlate(b, width - height * PlateShear - edge, face, Skin.Ink, solid, new Vector2(-edge, -edge));
+                HudCanvas.Text(_label, 0f, -letter * 0.5f, letter, 0.5f, Color.Lerp(solid, Color.white, 0.45f), 0f, 0.03f);
             }
-            Matrix4x4 rotated = GUI.matrix;
-            float centerY = rect.y + rect.height * 0.5f;
-            // x' = x − shear × (y − 中央の y)（上ほど右へ）。
-            Matrix4x4 shear = Matrix4x4.identity;
-            shear.m01 = -PlateShear;
-            shear.m03 = PlateShear * centerY;
-            GUI.matrix = rotated * shear;
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.matrix = previousMatrix;
-            GUI.color = previousColor;
+            HudCanvas.End();
         }
     }
 }

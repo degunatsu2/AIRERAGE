@@ -3,6 +3,7 @@ using Airerage.Core.Economy;
 using Airerage.Core.Match;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -47,7 +48,6 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private int _noticeSoundWindowTicks = 30;
 
         private ISimulationFeed _feed;
-        private Texture2D _icon;
         private int _shownTaken = -1;
         private MatchRules _rules;
         private int _shownFruitRound;
@@ -84,20 +84,11 @@ namespace Airerage.Runtime.Presentation
             _ring.positionCount = RingSegments;
             _ring.loop = true;
             _fruitScale = _fruit.localScale;
-            _icon = GuideIcons.Fruit(64);
             if (_guides == null)
             {
                 Debug.LogError($"{name}: 誘導表示の層（EdgeGuideLayer）が設定されていません。ホットエリアの場所を示せません", this);
             }
             Hide();
-        }
-
-        private void OnDestroy()
-        {
-            if (_icon != null)
-            {
-                Destroy(_icon);
-            }
         }
 
         private void Update()
@@ -168,7 +159,7 @@ namespace Airerage.Runtime.Presentation
                 _fruit.localScale = Vector3.Scale(_fruitScale, new Vector3(1f + squash, 1f - squash, 1f + squash)) * EaseOutBack(appear);
                 if (_guides != null)
                 {
-                    _guides.Add(_fruitCenter, _color, _icon, "HOT AREA", announce: "hot", pulse: true, onScreen: true, lift: 1.3f);
+                    _guides.Add(_fruitCenter, _color, GuideMark.Fruit, "HOT AREA", announce: "hot", pulse: true, onScreen: true, lift: 1.3f);
                 }
             }
             else
@@ -188,7 +179,7 @@ namespace Airerage.Runtime.Presentation
                 }
                 if (_guides != null)
                 {
-                    _guides.Add(center, _color, _icon, "HOT AREA", 0.85f, announce: "hotnext", pulse: true, onScreen: true,
+                    _guides.Add(center, _color, GuideMark.Fruit, "HOT AREA", 0.85f, announce: "hotnext", pulse: true, onScreen: true,
                         lift: rules.HotAreaOuterRadius + 0.6f, seconds: seconds);
                 }
             }

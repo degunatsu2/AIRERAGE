@@ -1,6 +1,7 @@
 using Airerage.Runtime.Data;
 using Airerage.Runtime.Simulation;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -28,14 +29,13 @@ namespace Airerage.Editor
         private const float PlateStep = 86f;
         // 1 枚目の札の真ん中の高さ（画面の下から。基準の画面で）。
         private const float FirstPlateY = 863f;
-        // 白い背景の幅（高さの真ん中で）。
-        private const float PanelWidth = 700f;
-        // 見出しの左（画面の左から）。札の左の縁は見出しの 1 文字目の線（見出しの左＋1。ステージ選択と同じ）。
-        private const float TitleLeft = 92f;
-        private const float PlateLeft = TitleLeft + 1f;
+        // 左の面の幅（高さの真ん中で）。
+        private const float PanelWidth = 770f;
+        // 札の左の縁は、真ん中の高さで見出しの 1 文字目の線（ステージ選択と同じ）。
+        private const float PlateLeft = MenuUiBuilder.TitleLeft - PlateHeight * Skin.Lean * 0.5f;
         // メインメニューの札と同じ、選んでいない札を下げた濃さ（白い背景の上）。
         private const float RecedeOnWhite = 0.82f;
-        private static readonly Vector2 CornerSize = new Vector2(430f, 290f);
+        private static readonly Vector2 CornerSize = new Vector2(430f, 250f);
         // 操作の説明（2 行まで）の後ろの黒い帯の高さ。
         private const float HintStripHeight = 72f;
         // 右の大きな表示の大きさ（右の真ん中を基準に置く）と、右寄せの縦の線（表示の左下からの x。画面の右から 40。プレイヤーの札と同じ）。
@@ -45,15 +45,20 @@ namespace Airerage.Editor
         private const float ModelCenterX = 268f;
         private static readonly Vector2 ModelSize = new Vector2(1140f, 1080f);
         // ロゴの菱形（対角線の半分）。菱形の右の角を縦の線に置く。ロゴは菱形の真ん中。
-        private const float DiamondHalf = 160f;
-        private static readonly Vector2 ArtCenter = new Vector2(RightAxis - DiamondHalf, 715f);
-        private const float LogoSize = 240f;
+        private const float DiamondHalf = 150f;
+        private static readonly Vector2 ArtCenter = new Vector2(RightAxis - DiamondHalf - 6f, 694f);
+        private const float LogoSize = 226f;
         // 技の札（縦の線に右寄せ。上から Q・E・R）。
         private const float SkillWidth = 520f;
         private const float SkillHeight = 58f;
         private const float SkillTopY = 520f;
         private const float SkillStep = 68f;
         private const float SkillShift = 14f;
+        // 技の札の左の、キーの字の色の所の幅。
+        private const float SkillKeyWidth = 82f;
+        // 右の表示の、名前とハッシュタグの高さ。
+        private const float NameY = 972f;
+        private const float TagsY = 868f;
         // 白い背景の上の注意の文の色（濃い赤）。
         private static readonly Color WarningOnWhite = new Color(0.78f, 0.1f, 0.16f, 1f);
 
@@ -75,22 +80,24 @@ namespace Airerage.Editor
             MenuUiBuilder.CreateFill(panel, "Dim", new Color(0f, 0f, 0f, 0.3f), Vector2.zero, Vector2.one);
             // 左の一覧の後ろの白い背景（画面の左から幅 PanelWidth。右の端が境目）。メインメニューと同じ見た目で、帯はカーソルのキャラクターの
             // 位置で左右へ動く（色は入ってきたモードの色。画面が決める。2026-11-14 のユーザーの要望）。
-            MainMenuPanel backdrop = MenuUiBuilder.CreateWhitePanel(panel, "Backdrop", new Vector2(0f, 0f), new Vector2(0f, 1f), 0.5f, 0.43f,
+            MainMenuPanel backdrop = MenuUiBuilder.CreateWhitePanel(panel, "Backdrop", new Vector2(0f, 0f), new Vector2(0f, 1f), "CHARACTER",
                 MenuUiBuilder.Accent);
             backdrop.rectTransform.offsetMin = Vector2.zero;
             backdrop.rectTransform.offsetMax = new Vector2(PanelWidth, 0f);
-            MenuUiBuilder.CreateHintStrip(panel, HintStripHeight);
+            HintBar hintBar = MenuUiBuilder.CreateHintStrip(panel, HintStripHeight);
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "CHARACTER SELECT", 50, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(TitleLeft, -30f), new Vector2(720f, 70f), MenuUiBuilder.Ink, false), MenuUiBuilder.Accent);
+                new Vector2(0f, 1f), Vector2.zero, new Vector2(720f, 70f), MenuUiBuilder.Ink, false), MenuUiBuilder.Accent);
+            // どの札を選んでいるかは、札の左の人ごとの印で示す（ワイヤーのカーソルは張らない。同じ所に重なる）。
+            Object.DestroyImmediate(panel.GetComponentInChildren<WireCursor>(true).gameObject);
             // 設定の行（ローカル対戦の時間の制限・モード・CPU の数）は、白い背景の幅に収まるように、長いときは縮める。
             Text timeLimit = AccentTint.MarkOnWhite(MenuUiBuilder.CreateText(panel, "TimeLimit", string.Empty, 24, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(PlateLeft, -104f), new Vector2(PanelWidth - PlateLeft - 40f, 40f), MenuUiBuilder.Accent));
-            FitInWidth(timeLimit, 24);
+                new Vector2(0f, 1f), new Vector2(MenuUiBuilder.TitleLeft, -146f), new Vector2(PanelWidth - PlateLeft - 40f, 34f), MenuUiBuilder.Accent, false));
+            FitInWidth(timeLimit, 22);
             // 知らせ（ローカル対戦のチーム対戦で、チームが 1 つしかないときの注意だけ。設定の行の下。だれが選んでいるかと操作の説明は
             // 下の札と下の帯にあるので、右には出さない。2026-11-16 のユーザーの要望）。
             Text message = MenuUiBuilder.CreateText(panel, "Message", string.Empty, 22, FontStyle.Bold, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(PlateLeft, -140f), new Vector2(PanelWidth - PlateLeft - 40f, 32f), WarningOnWhite, false);
-            FitInWidth(message, 22);
+                new Vector2(0f, 1f), new Vector2(MenuUiBuilder.TitleLeft, -174f), new Vector2(PanelWidth - PlateLeft - 40f, 28f), WarningOnWhite, false);
+            FitInWidth(message, 20);
 
             var colors = new Color[CharacterSelectScreen.MaxPlayers];
             for (int i = 0; i < colors.Length; i++)
@@ -151,8 +158,9 @@ namespace Airerage.Editor
                 states[p] = state;
             }
             // 操作の説明は 2 行まで（ローカル対戦の MODE・CPU・チームの操作。T9-6）。
-            Text hint = MenuUiBuilder.CreateText(panel, "Hint", string.Empty, 19, FontStyle.Bold, TextAnchor.LowerCenter,
-                new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(1500f, 56f), Color.white);
+            Text hint = MenuUiBuilder.CreateText(panel, "Hint", string.Empty, 19, FontStyle.Bold, TextAnchor.LowerRight,
+                new Vector2(1f, 0f), new Vector2(-48f, 10f), new Vector2(1700f, 56f), Color.white, false);
+            hintBar.Configure(hint, true);
 
             CharacterDetailsParts details = CreateDetails(panel);
 
@@ -185,6 +193,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(screen, "_showLogo", showcase.Logo);
             SandboxWireSceneBuilder.SetReference(screen, "_showQuestion", showcase.Question);
             SandboxWireSceneBuilder.SetReference(screen, "_showName", showcase.Name);
+            SandboxWireSceneBuilder.SetReference(screen, "_showNamePlate", showcase.NamePlate);
             SandboxWireSceneBuilder.SetReference(screen, "_showTags", showcase.Tags);
             SandboxWireSceneBuilder.SetReference(screen, "_showTagsPlate", showcase.TagsPlate);
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_showSkillKeys", showcase.SkillKeys);
@@ -228,18 +237,24 @@ namespace Airerage.Editor
             rect.anchoredPosition = center;
             rect.sizeDelta = new Vector2(PlateWidth, PlateHeight);
             var plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.35f, 3f, new Color(0.03f, 0.05f, 0.09f, 1f), new Color(1f, 1f, 1f, 0.35f));
-            plate.ConfigureBack(1f, new Vector2(-12f, -10f) * (PlateHeight / 96f));
+            plate.Configure(Skin.Lean, 0f, Color.white, Color.clear);
+            plate.ConfigureItem(0f, new Vector2(18f, 4f), MenuOption.WordOf(character != null ? character.DisplayName : "RANDOM"));
             // 左の絵: 3D モデルのあるキャラクターは顔（札の縁の内側に収めた、札と同じ傾きの形。動かさない。2026-12-25 のユーザーの要望）、
             // ほかはロゴ。どちらも同じ幅の所に置いて、名前の左の端をそろえる。
-            const float border = 3f;
-            float artLeft = SlantedPlate.InsetSide(0.35f, border);
+            const float artLeft = 0f;
             if (character != null && character.Face != null)
             {
-                CreateFace(go.transform, character, new Vector2(artLeft, 0f), new Vector2(ArtWidth, PlateHeight - border * 2f));
+                CreateFace(go.transform, character, Vector2.zero, new Vector2(ArtWidth, PlateHeight));
             }
             else
             {
+                // ロゴは墨の札の上に載せる（白いロゴも見えるように）。
+                RectTransform cell = MenuUiBuilder.CreateFull(go.transform, "Cell");
+                cell.anchorMax = new Vector2(0f, 1f);
+                cell.offsetMax = new Vector2(ArtWidth, 0f);
+                var cellPlate = cell.gameObject.AddComponent<SlantedPlate>();
+                cellPlate.Configure(Skin.Lean, 0f, Skin.Ink, Color.clear);
+                cellPlate.raycastTarget = false;
                 var logoGo = new GameObject("Logo", typeof(RectTransform));
                 logoGo.transform.SetParent(go.transform, false);
                 var logoRect = (RectTransform)logoGo.transform;
@@ -256,12 +271,12 @@ namespace Airerage.Editor
                 else
                 {
                     AccentTint.Mark(MenuUiBuilder.CreateText(logoGo.transform, "Question", "?", 52, FontStyle.Bold, TextAnchor.MiddleCenter,
-                        new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(logoSize, logoSize), MenuUiBuilder.Accent));
+                        new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(logoSize, logoSize), MenuUiBuilder.Accent, false));
                 }
             }
-            float nameLeft = artLeft + ArtWidth + 8f;
-            Text label = BestFit(MenuUiBuilder.CreateText(go.transform, "Name", character != null ? character.DisplayName : "RANDOM", 30, FontStyle.BoldAndItalic,
-                TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(nameLeft, 0f), new Vector2(PlateWidth - nameLeft - 24f, 44f), Color.white), 16);
+            float nameLeft = artLeft + ArtWidth;
+            Text label = BestFit(MenuUiBuilder.CreateText(go.transform, "Name", character != null ? character.DisplayName : "RANDOM", 26, FontStyle.BoldAndItalic,
+                TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(nameLeft, 0f), new Vector2(PlateWidth - nameLeft - 6f, 44f), Color.white, false), 16);
             var button = go.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.targetGraphic = plate;
@@ -274,7 +289,7 @@ namespace Airerage.Editor
             if (character != null)
             {
                 // 選んだ札にはキャラクターの色が流れ込む（C2）。縁は中より濃い色にして、境目を見せる（2026-11-16 のユーザーの要望）。
-                option.SetSelectedBorder(TitleStroke.Deep(theme));
+                option.SetSelectedBorder(Skin.Ink);
             }
             MenuUiBuilder.ApplyMainMenuEffects(option, RecedeOnWhite);
             // 選んだ札にはキャラクターの色が流れ込む（D-89 の C2）ので、「›››」は白にする。
@@ -305,14 +320,14 @@ namespace Airerage.Editor
             ground.offsetMin = Vector2.zero;
             ground.offsetMax = new Vector2(size.x * FaceGroundWidth, 0f);
             var fill = ground.gameObject.AddComponent<SlantedFill>();
-            fill.Configure(0.35f, false);
+            fill.Configure(Skin.Lean, false);
             fill.SetMelt(true);
             Color theme = character.ThemeColor;
             Color deep = TitleStroke.Deep(theme);
             fill.Set(0f, 1f, new Color(deep.r * 0.8f, deep.g * 0.8f, deep.b * 0.8f, 1f), new Color(theme.r, theme.g, theme.b, 1f));
             RectTransform picture = Box(root, "Picture");
             Stretch(picture);
-            picture.gameObject.AddComponent<SlantedPicture>().Configure(character.Face, 0.35f, 0.16f);
+            picture.gameObject.AddComponent<SlantedPicture>().Configure(character.Face, Skin.Lean, 0.16f);
         }
 
         // 顔の後ろの色が溶けきるまでの幅（顔の幅の何倍か）。
@@ -334,10 +349,10 @@ namespace Airerage.Editor
             cursor = (RectTransform)go.transform;
             cursor.sizeDelta = new Vector2(CharacterSelectScreen.BadgeWidth, CharacterSelectScreen.BadgeHeight);
             var badge = go.AddComponent<SlantedPlate>();
-            badge.Configure(0.35f, 2f, color, new Color(0f, 0f, 0f, 0.35f));
+            badge.Configure(Skin.Lean, 3f, color, Skin.Ink);
             badge.raycastTarget = false;
             tag = MenuUiBuilder.CreateText(go.transform, "Tag", $"{player + 1}P", 21, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), Vector2.zero, cursor.sizeDelta, Color.white);
+                new Vector2(0.5f, 0.5f), Vector2.zero, cursor.sizeDelta, Skin.On(color), false);
             go.SetActive(false);
         }
 
@@ -348,6 +363,7 @@ namespace Airerage.Editor
             public RawImage Logo;
             public Text Question;
             public Text Name;
+            public SlantedPlate NamePlate;
             public Text Tags;
             public SlantedPlate TagsPlate;
             public Object[] SkillKeys;
@@ -389,13 +405,21 @@ namespace Airerage.Editor
             parts.Model.raycastTarget = false;
             parts.Model.enabled = false;
 
-            // 名前（右寄せ。白にキャラクターの色の縁取り。名前が変わると 1 文字ずつはねる）とハッシュタグ。
-            Text name = MenuUiBuilder.CreateText(root, "Name", string.Empty, 80, FontStyle.BoldAndItalic, TextAnchor.MiddleRight,
-                Vector2.zero, new Vector2(RightAxis, 975f), new Vector2(900f, 104f), Color.white, false);
+            // 名前（右寄せ。画面の右の端からはみ出す墨の面に白い文字、後ろにキャラクターの色。名前が変わると 1 文字ずつはねる）とハッシュタグ。
+            RectTransform nameArea = MenuUiBuilder.CreateFull(root, "NamePlate");
+            nameArea.anchorMin = nameArea.anchorMax = Vector2.zero;
+            nameArea.pivot = new Vector2(1f, 0.5f);
+            nameArea.anchoredPosition = new Vector2(RightAxis + CharacterSelectScreen.NameBleed, NameY);
+            nameArea.sizeDelta = new Vector2(900f, 124f);
+            parts.NamePlate = nameArea.gameObject.AddComponent<SlantedPlate>();
+            parts.NamePlate.Configure(Skin.Lean, 0f, Skin.Ink, MenuUiBuilder.Accent);
+            parts.NamePlate.ConfigureBack(0.6f, new Vector2(-16f, -12f));
+            parts.NamePlate.SetBackNow(1f);
+            parts.NamePlate.raycastTarget = false;
+            Text name = MenuUiBuilder.CreateText(root, "Name", string.Empty, 76, FontStyle.BoldAndItalic, TextAnchor.MiddleRight,
+                Vector2.zero, new Vector2(RightAxis, NameY), new Vector2(900f, 104f), Color.white, false);
             name.rectTransform.pivot = new Vector2(1f, 0.5f);
             BestFit(name, 40);
-            var stroke = name.gameObject.AddComponent<TitleStroke>();
-            stroke.Configure(8f, 10f, MenuUiBuilder.Accent);
             name.gameObject.AddComponent<LetterRise>();
             parts.Name = name;
             // ハッシュタグは入ってきたモードのイメージカラー（下の札のハッシュタグと同じ。2026-11-16 のユーザーの要望）。後ろの帯や空の色に
@@ -405,13 +429,13 @@ namespace Airerage.Editor
             var tagsRect = (RectTransform)tagsPlate.transform;
             tagsRect.anchorMin = tagsRect.anchorMax = Vector2.zero;
             tagsRect.pivot = new Vector2(1f, 0.5f);
-            tagsRect.anchoredPosition = new Vector2(RightAxis, 899f);
+            tagsRect.anchoredPosition = new Vector2(RightAxis, TagsY);
             tagsRect.sizeDelta = new Vector2(400f, 40f);
             parts.TagsPlate = tagsPlate.AddComponent<SlantedPlate>();
-            parts.TagsPlate.Configure(0.35f, 0f, new Color(0.03f, 0.05f, 0.09f, 1f), Color.clear);
+            parts.TagsPlate.Configure(Skin.Lean, 0f, Skin.Ink, Color.clear);
             parts.TagsPlate.raycastTarget = false;
             parts.Tags = AccentTint.Mark(MenuUiBuilder.CreateText(root, "Tags", string.Empty, 28, FontStyle.Bold, TextAnchor.MiddleRight,
-                Vector2.zero, new Vector2(RightAxis - CharacterSelectScreen.TagsPadding, 899f), new Vector2(900f, 40f), MenuUiBuilder.Accent, false));
+                Vector2.zero, new Vector2(RightAxis - CharacterSelectScreen.TagsPadding, TagsY), new Vector2(900f, 40f), MenuUiBuilder.Accent, false));
             parts.Tags.rectTransform.pivot = new Vector2(1f, 0.5f);
 
             // ロゴの菱形（キャラクターの色）と、その内側の淡い菱形。
@@ -428,7 +452,7 @@ namespace Airerage.Editor
             parts.Logo = logoGo.AddComponent<RawImage>();
             parts.Logo.raycastTarget = false;
             parts.Question = MenuUiBuilder.CreateText(root, "Question", "?", 170, FontStyle.Bold, TextAnchor.MiddleCenter,
-                Vector2.zero, ArtCenter, new Vector2(LogoSize, LogoSize), Color.white);
+                Vector2.zero, ArtCenter, new Vector2(LogoSize, LogoSize), Color.white, false);
             parts.Question.rectTransform.pivot = new Vector2(0.5f, 0.5f);
 
             // Q・E・R の技の名前の札（縦の線に右寄せ。メインメニューの札と同じ演出。画面が選ぶ MenuOption で、いつも選んだ見た目にし、
@@ -458,22 +482,22 @@ namespace Airerage.Editor
                 rowRect.anchoredPosition = new Vector2(RightAxis + SkillShift, SkillTopY - k * SkillStep);
                 rowRect.sizeDelta = new Vector2(SkillWidth, SkillHeight);
                 var plate = row.AddComponent<SlantedPlate>();
-                plate.Configure(0.35f, 3f, new Color(0.03f, 0.05f, 0.09f, 1f), new Color(1f, 1f, 1f, 0.35f));
-                plate.ConfigureBack(1f, new Vector2(-12f, -10f) * (SkillHeight / 96f));
+                plate.Configure(Skin.Lean, 0f, Color.white, Color.clear);
+                plate.ConfigureItem(0f, Vector2.zero, string.Empty);
                 plate.raycastTarget = false;
                 // キーの四角（キャラクターの色）と文字。
                 var keyGo = new GameObject("Key", typeof(RectTransform));
                 keyGo.transform.SetParent(row.transform, false);
                 var keyRect = (RectTransform)keyGo.transform;
                 keyRect.anchorMin = keyRect.anchorMax = keyRect.pivot = new Vector2(0f, 0.5f);
-                keyRect.anchoredPosition = new Vector2(SkillHeight * 0.35f * 0.5f + 12f, 0f);
-                keyRect.sizeDelta = new Vector2(40f, 40f);
+                keyRect.anchoredPosition = Vector2.zero;
+                keyRect.sizeDelta = new Vector2(SkillKeyWidth, SkillHeight);
                 var keyBox = keyGo.AddComponent<SlantedPlate>();
-                keyBox.Configure(0.35f, 0f, Color.white, Color.clear);
+                keyBox.Configure(Skin.Lean, 0f, Color.white, Color.clear);
                 keyBox.raycastTarget = false;
-                MenuUiBuilder.CreateText(keyGo.transform, "Letter", keys[k], 26, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
+                MenuUiBuilder.CreateText(keyGo.transform, "Letter", keys[k], 30, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
                     new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40f, 40f), MenuUiBuilder.Ink, false);
-                float labelLeft = keyRect.anchoredPosition.x + 40f + 22f;
+                float labelLeft = SkillKeyWidth + 16f;
                 Text skill = BestFit(MenuUiBuilder.CreateText(row.transform, "Name", string.Empty, 26, FontStyle.Bold, TextAnchor.MiddleLeft,
                     new Vector2(0f, 0.5f), new Vector2(labelLeft, 0f), new Vector2(SkillWidth - labelLeft - 30f, 44f), Color.white), 16);
                 var button = row.AddComponent<Button>();
@@ -520,6 +544,9 @@ namespace Airerage.Editor
             return image;
         }
 
+        // プレイヤーの札の傾き（縦に長い札なので、ほかの札の半分）。
+        private const float CardLean = Skin.Lean * 0.5f;
+
         // 四隅の枠 1 つ（番号、機器か名前、ロゴ、名前、ハッシュタグ、状態）。
         private static GameObject CreateCorner(RectTransform panel, int player, Vector2 anchor, Vector2 position, Color color,
             out SlantedPlate plate, out Text device, out RawImage logo, out Text name, out Text tags, out Text state)
@@ -531,28 +558,36 @@ namespace Airerage.Editor
             rect.anchoredPosition = position;
             rect.sizeDelta = CornerSize;
             plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.06f, 3f, new Color(0.03f, 0.05f, 0.09f, 0.45f), new Color(1f, 1f, 1f, 0.2f));
+            plate.Configure(CardLean, 7f, Skin.InkLift, Color.clear);
             plate.raycastTarget = false;
-            MenuUiBuilder.CreateText(go.transform, "Number", $"{player + 1}P", 46, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(34f, -10f), new Vector2(120f, 56f), color);
-            device = MenuUiBuilder.CreateText(go.transform, "Device", string.Empty, 18, FontStyle.Bold, TextAnchor.UpperRight,
-                new Vector2(1f, 1f), new Vector2(-26f, -22f), new Vector2(240f, 30f), new Color(1f, 1f, 1f, 0.75f));
+            // 左上の角に、プレイヤーの色の札と番号。
+            RectTransform tab = MenuUiBuilder.CreateFull(go.transform, "Tab");
+            tab.anchorMin = tab.anchorMax = tab.pivot = new Vector2(0f, 1f);
+            tab.anchoredPosition = new Vector2(CornerSize.y * CardLean - 62f * CardLean, 0f);
+            tab.sizeDelta = new Vector2(132f, 62f);
+            var tabPlate = tab.gameObject.AddComponent<SlantedPlate>();
+            tabPlate.Configure(CardLean, 0f, color, Color.clear);
+            tabPlate.raycastTarget = false;
+            MenuUiBuilder.CreateText(tab, "Number", $"{player + 1}P", 42, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(120f, 56f), Skin.On(color), false);
+            device = MenuUiBuilder.CreateText(go.transform, "Device", string.Empty, 19, FontStyle.Bold, TextAnchor.UpperRight,
+                new Vector2(1f, 1f), new Vector2(-24f, -20f), new Vector2(240f, 30f), new Color(1f, 1f, 1f, 0.85f), false);
             var logoGo = new GameObject("Logo", typeof(RectTransform));
             logoGo.transform.SetParent(go.transform, false);
             var logoRect = (RectTransform)logoGo.transform;
             logoRect.anchorMin = logoRect.anchorMax = logoRect.pivot = new Vector2(0f, 1f);
-            logoRect.anchoredPosition = new Vector2(30f, -70f);
-            logoRect.sizeDelta = new Vector2(140f, 140f);
+            logoRect.anchoredPosition = new Vector2(38f, -74f);
+            logoRect.sizeDelta = new Vector2(122f, 122f);
             logo = logoGo.AddComponent<RawImage>();
             logo.raycastTarget = false;
             logo.enabled = false;
             name = BestFit(MenuUiBuilder.CreateText(go.transform, "Name", string.Empty, 28, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(184f, -84f), new Vector2(226f, 44f), Color.white), 16);
+                new Vector2(0f, 1f), new Vector2(180f, -78f), new Vector2(226f, 44f), Color.white, false), 16);
             tags = AccentTint.Mark(MenuUiBuilder.CreateText(go.transform, "Tags", string.Empty, 20, FontStyle.Bold, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(184f, -126f), new Vector2(226f, 80f), MenuUiBuilder.Accent));
+                new Vector2(0f, 1f), new Vector2(178f, -122f), new Vector2(222f, 76f), MenuUiBuilder.Accent, false));
             tags.horizontalOverflow = HorizontalWrapMode.Wrap;
-            state = MenuUiBuilder.CreateText(go.transform, "State", string.Empty, 26, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                new Vector2(0f, 0f), new Vector2(34f, 18f), new Vector2(380f, 40f), Color.white);
+            state = MenuUiBuilder.CreateText(go.transform, "State", string.Empty, 28, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
+                new Vector2(0f, 0f), new Vector2(26f, 8f), new Vector2(370f, 40f), Color.white, false);
             return go;
         }
 
@@ -587,9 +622,9 @@ namespace Airerage.Editor
             info.pivot = new Vector2(0.5f, 0f);
             info.offsetMin = new Vector2(0f, 0f);
             info.offsetMax = new Vector2(0f, 450f);
-            MenuUiBuilder.CreateFill(info, "Band", new Color(0.01f, 0.02f, 0.04f, 0.92f), Vector2.zero, Vector2.one);
-            AccentTint.Mark(MenuUiBuilder.CreateFill(info, "Edge", MenuUiBuilder.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f))).rectTransform.offsetMin =
-                new Vector2(0f, -3f);
+            MenuUiBuilder.CreateFill(info, "Band", Skin.Ink, Vector2.zero, Vector2.one);
+            Image top = AccentTint.Mark(MenuUiBuilder.CreateFill(info, "Edge", MenuUiBuilder.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f)));
+            top.rectTransform.offsetMax = new Vector2(0f, 10f);
 
             var logoGo = new GameObject("Logo", typeof(RectTransform));
             logoGo.transform.SetParent(info, false);
@@ -615,12 +650,12 @@ namespace Airerage.Editor
             row.childForceExpandWidth = false;
             row.childForceExpandHeight = false;
             Text name = MenuUiBuilder.CreateText(header.transform, "Name", string.Empty, 60, FontStyle.BoldAndItalic,
-                TextAnchor.LowerLeft, new Vector2(0f, 0f), Vector2.zero, new Vector2(500f, 84f), Color.white);
+                TextAnchor.LowerLeft, new Vector2(0f, 0f), Vector2.zero, new Vector2(500f, 84f), Color.white, false);
             Text tags = AccentTint.Mark(MenuUiBuilder.CreateText(header.transform, "Tags", string.Empty, 30, FontStyle.Bold,
-                TextAnchor.LowerLeft, new Vector2(0f, 0f), Vector2.zero, new Vector2(500f, 52f), MenuUiBuilder.Accent));
+                TextAnchor.LowerLeft, new Vector2(0f, 0f), Vector2.zero, new Vector2(500f, 52f), MenuUiBuilder.Accent, false));
             // 閉じ方は、右上の見本の画面の左に出す（docs/23 T10-13）。
             MenuUiBuilder.Prompt(MenuUiBuilder.Localize(MenuUiBuilder.CreateText(info, "Close", "F1 / SELECT: CLOSE", 18, FontStyle.Bold, TextAnchor.UpperRight,
-                new Vector2(1f, 1f), new Vector2(-PreviewRight - PreviewSize.x - 28f, -16f), new Vector2(400f, 28f), new Color(1f, 1f, 1f, 0.6f)),
+                new Vector2(1f, 1f), new Vector2(-PreviewRight - PreviewSize.x - 28f, -16f), new Vector2(400f, 28f), new Color(1f, 1f, 1f, 0.8f), false),
                 "F1 ／ SELECT: 閉じる"));
 
             var skills = new GameObject("Skills", typeof(RectTransform));
@@ -647,19 +682,28 @@ namespace Airerage.Editor
                 column.offsetMin = Vector2.zero;
                 column.offsetMax = new Vector2(-30f, 0f);
                 var plate = column.gameObject.AddComponent<SlantedPlate>();
-                plate.Configure(0.06f, 2f, new Color(0.03f, 0.05f, 0.09f, 0.7f), CharacterSelectScreen.ColumnBorderIdle);
+                plate.Configure(0.06f, 5f, Skin.InkLift, CharacterSelectScreen.ColumnBorderIdle);
                 // クリックすると、この技から見本を見せ直す（SkillPreviewColumn。docs/23 T10-13）。
                 plate.raycastTarget = true;
                 parts.Columns[i] = plate;
-                AccentTint.Mark(MenuUiBuilder.CreateText(column, "Key", keys[i], 36, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                    new Vector2(0f, 1f), new Vector2(26f, -12f), new Vector2(50f, 48f), MenuUiBuilder.Accent));
+                // 左上の角に、画面の色の札とキーの字。
+                RectTransform keyArea = MenuUiBuilder.CreateFull(column, "Key");
+                keyArea.anchorMin = keyArea.anchorMax = keyArea.pivot = new Vector2(0f, 1f);
+                keyArea.anchoredPosition = new Vector2(16f, -12f);
+                keyArea.sizeDelta = new Vector2(64f, 46f);
+                var keyPlate = keyArea.gameObject.AddComponent<SlantedPlate>();
+                keyPlate.Configure(Skin.Lean, 0f, MenuUiBuilder.Accent, Color.clear);
+                keyPlate.raycastTarget = false;
+                AccentTint.Mark(keyPlate);
+                MenuUiBuilder.CreateText(keyArea, "Letter", keys[i], 30, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter,
+                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 46f), Skin.Ink, false);
                 Text skillName = MenuUiBuilder.CreateText(column, "Name", string.Empty, 32, FontStyle.Bold, TextAnchor.MiddleLeft,
-                    new Vector2(0f, 1f), Vector2.zero, Vector2.zero, Color.white);
-                StretchTop(skillName, 80f, 20f, 12f, 48f);
+                    new Vector2(0f, 1f), Vector2.zero, Vector2.zero, Color.white, false);
+                StretchTop(skillName, 96f, 20f, 11f, 48f);
                 // 説明は 4 行まで（細い字。クールタイムの行は列の下に固定する）。文なので、英語でも読みやすい日本語の字体（M PLUS 1。
                 // 英字も入っている）で書き、行の間を少し詰める（字体の行の高さが大きいので。D-77）。
                 Text description = MenuUiBuilder.CreateText(column, "Description", string.Empty, 21, FontStyle.Normal,
-                    TextAnchor.UpperLeft, new Vector2(0f, 1f), Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.92f));
+                    TextAnchor.UpperLeft, new Vector2(0f, 1f), Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.95f), false);
                 StretchTop(description, 26f, 30f, 68f, 120f);
                 description.horizontalOverflow = HorizontalWrapMode.Wrap;
                 description.font = GameFonts.Japanese;
@@ -667,7 +711,7 @@ namespace Airerage.Editor
                 // 句読点を行の頭に置かずに折り返す（枠の幅が変わったら入れ直す）。
                 description.gameObject.AddComponent<LineBreakText>();
                 Text cooldown = MenuUiBuilder.CreateText(column, "Cooldown", string.Empty, 22, FontStyle.Bold, TextAnchor.MiddleLeft,
-                    new Vector2(0f, 1f), Vector2.zero, Vector2.zero, new Color(1f, 0.85f, 0.3f));
+                    new Vector2(0f, 1f), Vector2.zero, Vector2.zero, Skin.Gold, false);
                 StretchTop(cooldown, 26f, 20f, 196f, 34f);
                 parts.SkillNames[i] = skillName;
                 parts.Descriptions[i] = description;
@@ -686,22 +730,22 @@ namespace Airerage.Editor
             frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(1f, 0f);
             frame.anchoredPosition = new Vector2(-PreviewRight, PreviewBottom);
             frame.sizeDelta = PreviewSize;
-            Image border = MenuUiBuilder.CreateFill(frame, "Border", new Color(1f, 1f, 1f, 0.3f), Vector2.zero, Vector2.one);
-            border.rectTransform.offsetMin = new Vector2(-3f, -3f);
-            border.rectTransform.offsetMax = new Vector2(3f, 3f);
+            Image border = MenuUiBuilder.CreateFill(frame, "Border", Skin.Ink, Vector2.zero, Vector2.one);
+            border.rectTransform.offsetMin = new Vector2(-10f, -10f);
+            border.rectTransform.offsetMax = new Vector2(10f, 10f);
             MenuUiBuilder.CreateFill(frame, "Back", new Color(0.035f, 0.045f, 0.07f, 1f), Vector2.zero, Vector2.one);
             RectTransform imageRect = MenuUiBuilder.CreateFull(frame, "Image");
             var image = imageRect.gameObject.AddComponent<RawImage>();
             image.raycastTarget = false;
             // 上の辺の線（画面のイメージカラー。説明の上の線と同じ）。
             Image edge = AccentTint.Mark(MenuUiBuilder.CreateFill(frame, "Edge", MenuUiBuilder.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f)));
-            edge.rectTransform.offsetMin = new Vector2(-3f, 0f);
-            edge.rectTransform.offsetMax = new Vector2(3f, 4f);
+            edge.rectTransform.offsetMin = new Vector2(-10f, 10f);
+            edge.rectTransform.offsetMax = new Vector2(10f, 20f);
 
-            Image band = MenuUiBuilder.CreateFill(frame, "CaptionBand", new Color(0f, 0f, 0f, 0.55f), new Vector2(0f, 1f), new Vector2(1f, 1f));
+            Image band = MenuUiBuilder.CreateFill(frame, "CaptionBand", Skin.Ink, new Vector2(0f, 1f), new Vector2(1f, 1f));
             band.rectTransform.offsetMin = new Vector2(0f, -40f);
             Text caption = MenuUiBuilder.CreateText(frame, "Caption", string.Empty, 22, FontStyle.Bold, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(16f, -6f), new Vector2(PreviewSize.x - 150f, 30f), Color.white);
+                new Vector2(0f, 1f), new Vector2(16f, -6f), new Vector2(PreviewSize.x - 150f, 30f), Color.white, false);
             caption.horizontalOverflow = HorizontalWrapMode.Wrap;
             caption.resizeTextForBestFit = true;
             caption.resizeTextMinSize = 14;
@@ -722,8 +766,8 @@ namespace Airerage.Editor
                     new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 28f), MenuUiBuilder.Ink, false);
                 parts.PreviewKeys[i] = keyBox;
             }
-            Image track = MenuUiBuilder.CreateFill(frame, "Track", new Color(1f, 1f, 1f, 0.15f), Vector2.zero, new Vector2(1f, 0f));
-            track.rectTransform.offsetMax = new Vector2(0f, 5f);
+            Image track = MenuUiBuilder.CreateFill(frame, "Track", Skin.InkLift, Vector2.zero, new Vector2(1f, 0f));
+            track.rectTransform.offsetMax = new Vector2(0f, 8f);
             Image bar = AccentTint.Mark(MenuUiBuilder.CreateFill(track.rectTransform, "Bar", MenuUiBuilder.Accent, Vector2.zero, new Vector2(0f, 1f)));
             parts.PreviewFrame = frame;
             parts.PreviewImage = image;

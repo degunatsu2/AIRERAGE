@@ -66,8 +66,6 @@ namespace Airerage.Runtime.Presentation
         private ActLayer _layer;
         private readonly ReplayAct _act = new ReplayAct();
         private System.Action<ShapeBrush, float> _paint;
-        private GUIStyle _sub;
-        private GUIStyle _hint;
 
         /// <summary>カメラを動かしているか（テスト用）。</summary>
         public bool Directing => _directing;
@@ -389,15 +387,11 @@ namespace Airerage.Runtime.Presentation
                 DrawFlash();
                 return;
             }
-            EnsureStyles();
-            Color previous = GUI.color;
-            Matrix4x4 matrix = GUI.matrix;
-            float width = Screen.width;
-            float height = Screen.height;
-            float unit = height / 1080f;
+            float unit = Screen.height / 1080f;
+            float half = Screen.width * 0.5f;
             float since = Time.unscaledTime - _shownSince;
             float shown = ReplayAct.TextIn(since);
-            if (shown > 0f)
+            if (shown > 0f && HudCanvas.Painting)
             {
                 // 帯の中の文字（帯・札・場面の名前は ReplayAct）。どれも、帯の中ですべり込む。
                 float bar = ReplayAct.Band * unit;
@@ -405,24 +399,25 @@ namespace Airerage.Runtime.Presentation
                 float slide = 60f * unit * (1f - shown);
                 float push = (ReplayAct.Height(SinceImpact) - ReplayAct.Band) * unit;
                 // 上の帯の右: 場面の名前の下に、その人（名前とキャラクター）。
-                GUI.color = new Color(1f, 1f, 1f, 0.85f * shown);
-                GameFonts.Label(new Rect(width * 0.4f + slide, bar * 0.6f, width * 0.6f - pad, bar * 0.36f), Who(_replay.Focus), _sub);
+                HudCanvas.Begin(new Vector2(Screen.width - pad + slide, bar * 0.8f));
+                HudCanvas.Text(Who(_replay.Focus), 0f, -8f * unit, 16f * unit, 1f, new Color(1f, 1f, 1f, 0.85f * shown), Screen.width * 0.55f, 0.03f);
+                HudCanvas.End();
                 // 下の帯: 決め手の数字（真ん中。決め手の瞬間に大きく跳ねる）と、飛ばす操作（右）。
                 float pop = _hasImpact ? 0.35f * Mathf.Exp(-9f * SinceImpact) : 0f;
-                var stats = new Rect(-slide, height - bar - push * 0.5f, width, bar);
-                GUI.matrix = matrix * HudScale.Around(stats.center, 1f + pop);
-                GUI.color = new Color(1f, 1f, 1f, shown);
-                GameFonts.Label(stats, Stats, _statsStyle);
-                GUI.matrix = matrix;
+                float size = 22f * unit * (1f + pop);
+                HudCanvas.Begin(new Vector2(half - slide, Screen.height - (bar + push) * 0.5f));
+                HudCanvas.Text(Stats, 0f, -size * 0.5f, size, 0.5f, new Color(1f, 1f, 1f, shown), Screen.width * 0.6f, 0.03f);
+                HudCanvas.End();
                 if (since >= SkipLockSeconds)
                 {
-                    GUI.color = new Color(1f, 1f, 1f, 0.7f * UiEase.OutCubic((since - SkipLockSeconds) / 0.2f));
-                    GameFonts.Label(new Rect(width * 0.6f, height - bar, width * 0.4f - pad, bar), Loc.T("SKIP  ▶▶  Enter / Ⓐ", "スキップ  ▶▶  Enter / Ⓐ"), _hint);
+                    HudCanvas.Begin(new Vector2(Screen.width - pad, Screen.height - bar * 0.5f));
+                    HudCanvas.Text(Loc.T("SKIP  >>  ", "スキップ  >>  ") + "Enter / Ⓐ", 0f, -7f * unit, 14f * unit, 1f,
+                        new Color(1f, 1f, 1f, 0.7f * UiEase.OutCubic((since - SkipLockSeconds) / 0.2f)), Screen.width * 0.3f, 0.03f);
+                    HudCanvas.End();
                 }
             }
 
             DrawFlash();
-            GUI.color = previous;
         }
 
         // 切り替えと決め手の瞬間の白い光（A-6 の光の強さで弱める）。
@@ -445,26 +440,6 @@ namespace Airerage.Runtime.Presentation
             CharacterConfigAsset character = _feed.CharacterOf(index);
             string label = _feed.LabelOf(index);
             return character != null ? $"{label}  ·  {character.DisplayName}" : label;
-        }
-
-        private GUIStyle _statsStyle;
-
-        private void EnsureStyles()
-        {
-            if (_sub != null)
-            {
-                return;
-            }
-            float scale = Mathf.Max(0.6f, Screen.height / 1080f);
-            _sub = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(22 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight });
-            _statsStyle = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(30 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-            _hint = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }, Loc.Japanese);
-            foreach (GUIStyle style in new[] { _sub, _statsStyle, _hint })
-            {
-                style.normal.textColor = Color.white;
-                style.clipping = TextClipping.Overflow;
-                style.wordWrap = false;
-            }
         }
     }
 }

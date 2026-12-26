@@ -1,6 +1,7 @@
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,7 +18,6 @@ namespace Airerage.Editor
         private static readonly Vector2 RowSize = new Vector2(760f, 64f);
 
         // タブの字の大きさ（ショップと同じ）。
-        private const int TabFontSize = 19;
 
         // 右下の再生中の札。
         private static readonly Vector2 NowSize = new Vector2(780f, 318f);
@@ -26,34 +26,13 @@ namespace Airerage.Editor
         {
             Color accent = MenuUiBuilder.OptionsAccent;
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "SoundTest");
-            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.49f, 1f), 0.5f, 0.43f, accent);
+            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.56f, 1f), "SOUND TEST", accent);
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "SOUND TEST", 56, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -64f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), accent);
 
-            // タブ（押すと切り替える。← → ／ LB RB でも）。今のタブの下に線。
+            // タブ（押すと切り替える。← → ／ LB RB でも）。
             string[] tabNames = SoundTestScreen.TabNames;
-            var tabs = new Object[tabNames.Length];
-            float tabX = 96f;
-            float firstWidth = 0f;
-            for (int i = 0; i < tabNames.Length; i++)
-            {
-                Text tab = MenuUiBuilder.CreateText(panel, $"Tab{tabNames[i]}", tabNames[i], TabFontSize, FontStyle.BoldAndItalic,
-                    TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(tabX, -160f), new Vector2(400f, 44f), MenuUiBuilder.Ink, false);
-                float width = Mathf.Ceil(tab.preferredWidth > 1f ? tab.preferredWidth : tabNames[i].Length * 16f) + 6f;
-                tab.rectTransform.sizeDelta = new Vector2(width, 44f);
-                firstWidth = i == 0 ? width : firstWidth;
-                tabX += width + 30f;
-                tab.raycastTarget = true;
-                Button button = tab.gameObject.AddComponent<Button>();
-                button.transition = Selectable.Transition.None;
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
-                tabs[i] = tab;
-            }
-            Image line = MenuUiBuilder.CreateFill(panel, "TabLine", accent, new Vector2(0f, 1f), new Vector2(0f, 1f));
-            line.rectTransform.pivot = new Vector2(0f, 0.5f);
-            line.rectTransform.anchoredPosition = new Vector2(96f, -200f);
-            line.rectTransform.sizeDelta = new Vector2(firstWidth, 4f);
-            line.raycastTarget = false;
+            TabBlade line = MenuUiBuilder.CreateTabs(panel, tabNames, 20, accent, out Object[] tabs);
 
             // 行のスクロール（ショップと同じ位置）。
             RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, new Vector2(44f, -214f), new Vector2(900f, 700f), out ScrollRect scroll, 24f);
@@ -67,8 +46,7 @@ namespace Airerage.Editor
             MenuUiBuilder.AddTextMotion(template, true, "0:00", "0:00");
 
             // 右: 見出しの札と説明の札（ショップと同じ位置）。
-            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", new Vector2(1f, 0.8f), new Vector2(1f, 0.5f),
-                new Vector2(-80f, 0f), 112f, 64, 840f, 44f);
+            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", 0.8f, 0f, 116f, 64, 900f, 46f);
             DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(panel, "DescriptionPlate", new Vector2(1f, 0.7f), new Vector2(-80f, 0f),
                 840f, 22, false);
 
@@ -79,7 +57,7 @@ namespace Airerage.Editor
             now.anchoredPosition = new Vector2(-110f, 140f);
             now.sizeDelta = NowSize;
             var plate = now.gameObject.AddComponent<SlantedPlate>();
-            plate.Configure(0.16f, 4f, new Color(0.09f, 0.1f, 0.16f, 1f), accent);
+            plate.Configure(0.16f, 4f, Skin.Ink, accent);
             plate.ConfigureBack(1f, new Vector2(-12f, -10f));
             plate.raycastTarget = false;
             const float inner = 64f;

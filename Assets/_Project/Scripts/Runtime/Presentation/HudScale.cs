@@ -4,15 +4,31 @@ using UnityEngine;
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// オプションの HUD SIZE（AccessibilitySettings.HudScale）で、試合中の決まった場所の表示（右上の札・下の技の札・タイマーと告知・
-    /// コンボ・トレーニングの表示）を、それぞれの画面の端を軸に大きくする（docs/23_quality_up_plan.md 6.4。A-7）。
+    /// 試合中の決まった場所の表示（右上の札・下の技の札・タイマーと告知・ミニマップ・トレーニングの表示など）の大きさ。画面の高さに合わせて
+    /// （高さ 1080 で 1 倍。演出 ActLayer と同じ数え方なので、ウインドウの大きさが変わっても重なり方が同じ。docs/15 6.84）、オプションの
+    /// HUD SIZE（AccessibilitySettings.HudScale。docs/23_quality_up_plan.md 6.4。A-7）を掛け、それぞれの画面の端を軸に大きくする。
     /// OnGUI の初めに Begin で GUI.matrix に拡大を重ね、描き終えたら返した行列へ戻す。HudOcclusion へ渡す四角は、
-    /// 拡大の後の画面の座標に ToScreen で直す（キャラクターの体の四角は画面の座標）。100% のときは何もしない（今までと同じ見た目）。
+    /// 拡大の後の画面の座標に ToScreen で直す（キャラクターの体の四角は画面の座標）。
     /// </summary>
     public static class HudScale
     {
-        /// <summary>今の倍率（1 = 100%）。</summary>
-        public static float Factor => AccessibilitySettings.Current.HudScale;
+        // 画面の高さに合わせた倍率の下限（とても小さいウインドウでも、文字がつぶれないように）。
+        private const float SmallestFit = 0.6f;
+
+        /// <summary>オプションの HUD SIZE の倍率（1 = 100%）。高さ 1080 を単位にする座標（演出）に掛ける。</summary>
+        public static float Option => AccessibilitySettings.Current.HudScale;
+
+        /// <summary>画面の高さに合わせた倍率（高さ 1080 で 1）。</summary>
+        public static float Fit => Mathf.Max(SmallestFit, Screen.height / 1080f);
+
+        /// <summary>
+        /// ステージの中の物に付く文字と札（頭上の番号・所持コイン・ゲージの名前・BANK など）の倍率。画面の高さに合わせるが、小さいウインドウでも
+        /// 読めるように、下限を高くする。HUD SIZE は掛けない（近くの人の札と重なりやすくなるため）。
+        /// </summary>
+        public static float World => Mathf.Max(0.8f, Screen.height / 1080f);
+
+        /// <summary>画面の点（ピクセル）で並べる表示の倍率。</summary>
+        public static float Factor => Option * Fit;
 
         /// <summary>画面の点 pivot（OnGUI の座標）を軸に、今の倍率で大きくする。戻り値は前の GUI.matrix。</summary>
         public static Matrix4x4 Begin(Vector2 pivot)

@@ -13,10 +13,6 @@ namespace Airerage.Editor
     /// </summary>
     internal static class RoomListUiBuilder
     {
-        // ネットワーク対戦の接続の画面と同じ（白い背景の帯の位置）。
-        private const float FullBandLeft = 0.88f;
-        private const float FullStripLeft = 0.83f;
-
         /// <summary>部屋の札の数（一覧に出す部屋の数の上限）。</summary>
         public const int RowCount = 6;
 
@@ -28,7 +24,7 @@ namespace Airerage.Editor
         {
             var top = new Vector2(0f, 1f);
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "RoomList");
-            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, Vector2.one, FullBandLeft, FullStripLeft, MenuAccents.Network));
+            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, Vector2.one, "ROOM LIST", MenuAccents.Network));
             Text title = MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "ROOM LIST", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 top, new Vector2(90f, -60f), new Vector2(900f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
 

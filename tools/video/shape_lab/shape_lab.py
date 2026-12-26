@@ -37,8 +37,12 @@ def main():
         print('\n'.join(sorted({line for line in build.stdout.split('\n') if 'error' in line})[:20]))
         sys.exit(1)
     raw = args.out if args.out == 'time' else os.path.join(args.work, f'{os.path.basename(args.out)}.rgb')
-    print(subprocess.run(['dotnet', os.path.join(args.work, 'bin', 'shape_lab.dll'), args.scene, str(args.start), str(args.end), str(args.fps * args.beat), str(width), str(height), FONTS, raw],
-                         check=True, capture_output=True, text=True).stdout.strip())
+    drawn = subprocess.run(['dotnet', os.path.join(args.work, 'bin', 'shape_lab.dll'), args.scene, str(args.start), str(args.end), str(args.fps * args.beat), str(width), str(height), FONTS, raw],
+                           capture_output=True, text=True)
+    if drawn.returncode != 0:
+        print('\n'.join(f'error: {line}' for line in drawn.stderr.strip().split('\n')[:8]))
+        sys.exit(1)
+    print(drawn.stdout.strip())
     if args.out == 'time':
         return
     command = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', str(args.fps), '-i', raw]

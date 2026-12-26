@@ -111,7 +111,7 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(menu.Single.LabelOffset.magnitude, Is.LessThan(0.5f), "選んでいない項目の名前が戻らない");
                 Assert.That(LetterRise.Rise(LetterRise.RiseSeconds * 0.4f), Is.EqualTo(1f).Within(0.01f), "文字がはね上がりきらない（W2）");
                 Assert.That(LetterRise.Rise(LetterRise.RiseSeconds), Is.Zero, "文字が元の位置に戻らない（W2）");
-                // 左の背景（D-91 の M2 を白地に）: 白地に、選んだ項目の色の斜めの帯。ロゴは黒。
+                // 左の面（docs/15 6.84）: 紙の地に選んだ項目の名前を敷き、右の縁に項目の色の帯。
                 MainMenuPanel panel = backdrop.Panel;
                 Assert.That(panel, Is.Not.Null, "左の背景がない（M2）");
                 Assert.That(panel.Paper.r + panel.Paper.g + panel.Paper.b, Is.GreaterThan(2.7f), "左の背景が白地でない");
@@ -119,29 +119,27 @@ namespace Airerage.PlayMode.Tests
                 Color bandColor = panel.BandColor;
                 Assert.That(new Vector3(bandColor.r, bandColor.g, bandColor.b),
                     Is.EqualTo(new Vector3(menu.Training.Accent.r, menu.Training.Accent.g, menu.Training.Accent.b)), "左の背景の帯が項目の色でない");
-                // 白い背景と試合の画面の境目は傾ける（D-92。2026-11-09）。
-                Assert.That(panel.Edges, Is.EqualTo(MainMenuPanel.EdgeSides.Right), "メインメニューの白い背景の右の端が境目になっていない");
-                // 境目の模様は D-94 の H19「ぬいめ」の手直し（2026-11-14）: 白い背景の内側に縫い目を 1 列だけ。光る粒と外の 2 列はなくした。
-                Assert.That(MainMenuPanel.OuterStitchCount, Is.EqualTo(0), "境目の外に縫い目がある");
-                Assert.That(MainMenuPanel.InnerStitchCount, Is.EqualTo(1), "白い背景の内側の縫い目が 1 列でない");
-                // 縫い目の線は境目と同じ向き（線の両端の丸みの分で傾きがずれていた。2026-11-14 の指摘）。
-                MainMenuPanel.StitchEnds(0f, 1f, 0f, 16f, 10f, 26f, 5f, out Vector2 dashA, out Vector2 dashB);
-                Assert.That((dashB.x - dashA.x) / (dashB.y - dashA.y), Is.EqualTo(MainMenuPanel.EdgeLean).Within(0.0001f), "縫い目の傾きが境目と違う");
-                // 境目はぼかす（くっきりしすぎて浮いて見えないように。縫い目はぼかさない。2026-11-14）。
-                Assert.That(MainMenuPanel.EdgeFeather, Is.InRange(2f, 6f), "境目のぼかしがないか、強すぎる（16・10 では強すぎた。2026-11-16）");
-                // ロゴは白に項目の色の縁取りと前の菱形（D-92 の T2・T7）。縁の色は選んだ項目の色へ移る。
+                // 紙の面と試合の画面の境目は傾ける（D-92。2026-11-09）。
+                Assert.That(panel.Edges, Is.EqualTo(MainMenuPanel.EdgeSides.Right), "メインメニューの左の面の右の端が境目になっていない");
+                Assert.That(panel.Word, Is.EqualTo("TRAINING"), "左の面に敷く文字が選んだ項目の名前でない");
+                // 見出しは墨の面に白い文字。後ろの面の色は、選んだ項目の色へ移る。
                 UnityEngine.UI.Text logo = backdrop.transform.Find("Logo").GetComponent<UnityEngine.UI.Text>();
                 Assert.That(logo.color.r + logo.color.g + logo.color.b, Is.GreaterThan(2.9f), "左のロゴが白でない");
                 Assert.That(logo.text, Is.EqualTo("MAIN MENU"), "メインメニューの見出しが MAIN MENU でない（2026-11-12）");
-                Assert.That(backdrop.Logo, Is.Not.Null, "左のロゴに縁取りがない");
-                yield return new WaitForSecondsRealtime(TitleStroke.AccentSeconds + 0.05f);
+                Assert.That(backdrop.Logo, Is.Not.Null, "左の見出しに面がない");
                 Color logoAccent = backdrop.Logo.Accent;
                 Assert.That(new Vector3(logoAccent.r, logoAccent.g, logoAccent.b),
-                    Is.EqualTo(new Vector3(menu.Training.Accent.r, menu.Training.Accent.g, menu.Training.Accent.b)), "ロゴの縁が選んだ項目の色に移らない");
-                TitleMark logoMark = logo.GetComponentInChildren<TitleMark>();
-                Assert.That(logoMark != null && logoMark.Kind == TitleMark.Shape.Diamond, Is.True, "ロゴの前に菱形の印がない");
-                Assert.That(logoMark.TryGetTextStart(out float logoLeft, out _), Is.True);
-                Assert.That(logoLeft, Is.EqualTo(logo.rectTransform.rect.xMin).Within(12f), "菱形の印の基準がロゴの左端にない（文字が動いた）");
+                    Is.EqualTo(new Vector3(menu.Training.Accent.r, menu.Training.Accent.g, menu.Training.Accent.b)), "見出しの後ろの面が選んだ項目の色に移らない");
+                // カーソルのワイヤー: 見出しのアンカーから、選んだ項目の左へ張る。
+                WireCursor wire = backdrop.GetComponentInChildren<WireCursor>();
+                Assert.That(wire != null && wire.Shown, Is.True, "カーソルのワイヤーが出ない");
+                Assert.That(wire.Aimed, Is.EqualTo((RectTransform)menu.Training.transform), "ワイヤーが選んだ項目を指していない");
+                float trainingY = wire.rectTransform.InverseTransformPoint(menu.Training.transform.TransformPoint(((RectTransform)menu.Training.transform).rect.center)).y;
+                Assert.That(wire.Hook.y, Is.EqualTo(trainingY).Within(2f), "ワイヤーの先が選んだ項目の高さにない");
+                // 札の面: 選んだ札は墨・選んでいない札は白で、文字の色は面に合わせて反対になる。
+                Assert.That(PlateInk.KindOf(menu.Training.Plate.color), Is.EqualTo(PlateInk.Face.Dark), "選んだ札が墨でない");
+                Assert.That(PlateInk.KindOf(menu.Single.Plate.color), Is.EqualTo(PlateInk.Face.Paper), "選んでいない札が白でない");
+                Assert.That(menu.Single.LabelText.GetComponent<PlateInk>(), Is.Not.Null, "札の名前に、面に合わせて色を直す部品がない");
                 Assert.That(menu.Single.Plate.Back, Is.LessThan(0.1f), "選んでいない項目の裏の札が残っている");
                 Assert.That(backdrop.Word, Is.EqualTo("TRAINING"), "背景の名前が変わらない（B7）");
                 Assert.That(backdrop.Description, Is.Not.Empty, "背景に説明を出さない（B7）");
@@ -401,17 +399,18 @@ namespace Airerage.PlayMode.Tests
                 foreach (AccentTint tint in characters.GetComponentsInChildren<AccentTint>(true))
                 {
                     // 白い背景は帯の色、白い背景の上の文字はモードの色を黒に寄せた色（2026-11-08）。
-                    // 縁取りした見出し（D-92 の T2）は、縁の色がモードの色（文字は白のまま）。
+                    // 見出しは後ろの面の色、操作の説明の帯は上の辺の線の色がモードの色（文字は白のまま）。
                     MainMenuPanel white = tint.GetComponent<MainMenuPanel>();
+                    HeadingSlab slab = tint.GetComponent<HeadingSlab>();
+                    HintBar hint = tint.GetComponent<HintBar>();
                     TitleStroke stroke = tint.GetComponent<TitleStroke>();
-                    Color actual = white != null ? white.BandColor : stroke != null ? stroke.TargetAccent : tint.GetComponent<UnityEngine.UI.Graphic>().color;
+                    Color actual = white != null ? white.BandColor : slab != null ? slab.Accent : hint != null ? hint.Accent : stroke != null ? stroke.TargetAccent
+                        : tint.GetComponent<UnityEngine.UI.Graphic>().color;
                     Assert.That(SameHue(actual, tint.Expected(training)), Is.True, $"{tint.name} がモードの色でない");
                     tinted++;
                 }
                 Assert.That(tinted, Is.GreaterThan(3), "キャラクター選択に色を変える文字がない");
-                Assert.That(characters.GetComponentInChildren<TitleStroke>(true), Is.Not.Null, "キャラクター選択の見出しに縁取りがない");
-                // 縁と影は文字の写しを周りにずらして重ねて作る。写しが少ないと斜めの辺で段（ギザギザ）になる（2026-11-12 の指摘）。
-                Assert.That(TitleStroke.CopiesPerLayer, Is.GreaterThanOrEqualTo(40), "縁と影の写しが少ない（斜めの辺がギザギザになる）");
+                Assert.That(characters.GetComponentInChildren<HeadingSlab>(true), Is.Not.Null, "キャラクター選択の見出しに面がない");
                 // 配置は D-95 の L3 × G1（2026-11-14）: 左の白い背景（右の端だけが境目）にキャラクターの名前の札を縦に並べ、白い背景の境目と
                 // 同じ向きに傾けて上の札ほど右へずらす。右にカーソルのキャラクターを大きく出す。
                 MainMenuPanel backdrop = characters.GetComponentInChildren<MainMenuPanel>(true);

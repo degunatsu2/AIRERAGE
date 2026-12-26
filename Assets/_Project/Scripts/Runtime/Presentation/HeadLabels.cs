@@ -15,14 +15,19 @@ namespace Airerage.Runtime.Presentation
     {
         // 体の真ん中から、番号の札の下の端までの高さ（m。大きいキャラクターも入る高さ）と、札の高さ（画素）。
         private const float TagBottom = 1.5f;
-        private const float TagHeight = 30f;
+        private const float TagHeightAt1080 = 30f;
 
         // 番号の札がないときの、所持コインの数の真ん中の高さ（m）と、その高さの半分（画素）。
         private const float CountCenter = 1.6f;
-        private const float CountHalf = 14f;
+        private const float CountHalfAt1080 = 14f;
 
         // 連鎖の「CHAIN ×k」と残りの時間の線の高さ（画素）。
-        private const float ChainHeight = 34f;
+        private const float ChainHeightAt1080 = 34f;
+
+        // どれも、画面の高さに合わせた倍率（HudScale.World）で大きくなる。
+        private static float TagHeight => TagHeightAt1080 * HudScale.World;
+        private static float CountHalf => CountHalfAt1080 * HudScale.World;
+        private static float ChainHeight => ChainHeightAt1080 * HudScale.World;
 
         // 言葉の 1 文字の幅（文字の大きさに対する割合。字体は Orbitron の太字）。
         private const float LetterWidth = 0.72f;

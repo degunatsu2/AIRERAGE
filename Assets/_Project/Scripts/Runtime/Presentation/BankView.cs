@@ -77,9 +77,10 @@ namespace Airerage.Runtime.Presentation
         private int[] _shownBanked = new int[0];
         private int[] _shownChainCoins = new int[0];
         private ISimulationFeed _feed;
-        private Texture2D _bankIcon;
-        private GUIStyle _label;
-        private GUIStyle _small;
+        // 輪の上の字（BANK・枚数）と、下の順位の字の大きさ（英大文字の高さ。高さ 1080 の画面の点）。
+        private const float TitleSize = 15f;
+        private const float RankSize = 12f;
+
         private ILocalAimSource _local;
         private CharacterState[] _states = new CharacterState[0];
         private string _bankSub;
@@ -175,19 +176,10 @@ namespace Airerage.Runtime.Presentation
             _next.loop = true;
             _sweep.positionCount = SweepSegments;
             _beam.positionCount = 2;
-            _bankIcon = GuideIcons.Bank(64, _color);
             _paint = PaintBankings;
             if (_guides == null)
             {
                 Debug.LogError($"{name}: 誘導表示の層（EdgeGuideLayer）が設定されていません。画面の外の拠点を示せません", this);
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (_bankIcon != null)
-            {
-                Destroy(_bankIcon);
             }
         }
 
@@ -299,9 +291,9 @@ namespace Airerage.Runtime.Presentation
             // ユーザーの指摘、2026-11-02）。
             // U-6: 2 行目に距離と、確定したら何位か。
             UpdateGuideInfo(rules);
-            BankOffscreen = _guides != null && _guides.Add(_bankCenter, _color, _bankIcon, "BANK", announce: "bank",
+            BankOffscreen = _guides != null && _guides.Add(_bankCenter, _color, GuideMark.Bank, "BANK", announce: "bank",
                 sub: _bankSub, accent: _rankLine, accentColor: _rankColor);
-            _nextOffscreen = NextSpot >= 0 && _guides != null && _guides.Add(_nextCenter, _color, _bankIcon, "NEXT", 0.7f, announce: "next", pulse: true,
+            _nextOffscreen = NextSpot >= 0 && _guides != null && _guides.Add(_nextCenter, _color, GuideMark.Bank, "NEXT", 0.7f, announce: "next", pulse: true,
                 sub: _nextSub);
         }
 
@@ -440,12 +432,10 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (_label == null)
+            if (!HudCanvas.Painting)
             {
-                _label = GameFonts.Use(new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
-                _small = GameFonts.Use(new GUIStyle(_label) { fontSize = 16 });
+                return;
             }
-            Color previous = GUI.color;
             // 確定の演出の間は、同じ所に出る枚数の札にゆずる。
             if (!IsBankingAt(_bankCenter))
             {
@@ -457,7 +447,6 @@ namespace Airerage.Runtime.Presentation
             {
                 DrawMarker(_nextCenter, _nextOffscreen, $"NEXT {_secondsUntilMove}", null, null, 0.7f, 1);
             }
-            GUI.color = previous;
         }
 
         // 確定の演出（CoinAct）。拠点の輪の場所と大きさは、今のカメラで画面に写す。
@@ -515,13 +504,14 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
+            float scale = HudScale.World;
             if (mark == 1)
             {
                 // 移る前の枠が出ている間は、枠のすぐ上（枠が閉じるのと一緒に寄る）。
-                screen.y = Mathf.Min(screen.y, middle.y - _signal.Reach - _label.fontSize * 0.7f);
+                screen.y = Mathf.Min(screen.y, middle.y - _signal.Reach - TitleSize * scale);
             }
-            float half = HeadLabels.SizeOf(sub != null && sub.Length > title.Length ? sub : title, _label.fontSize).x * 0.5f;
-            var box = Rect.MinMaxRect(screen.x - half, screen.y - (sub != null ? 40f : 14f), screen.x + half, screen.y + (rank != null ? 34f : 12f));
+            float half = (HudCanvas.Width(sub != null && sub.Length > title.Length ? sub : title, TitleSize) * 0.5f + 4f) * scale;
+            var box = Rect.MinMaxRect(screen.x - half, screen.y - (sub != null ? 38f : 13f) * scale, screen.x + half, screen.y + (rank != null ? 32f : 12f) * scale);
             screen.y -= _marks[mark].Place(box);
             float shown = _marks[mark].Shown;
             if (shown <= 0f)
@@ -530,16 +520,16 @@ namespace Airerage.Runtime.Presentation
             }
             Color color = _color;
             color.a = alpha * shown;
-            Shadowed(new Rect(screen.x - 90f, screen.y - 16f, 180f, 30f), title, _label, color);
+            Word(title, screen, TitleSize * scale, color);
             if (sub != null)
             {
-                Shadowed(new Rect(screen.x - 90f, screen.y - 42f, 180f, 26f), sub, _label, color);
+                Word(sub, screen - new Vector2(0f, 25f * scale), TitleSize * scale, color);
             }
             if (rank != null)
             {
                 Color line = _rankColor;
                 line.a *= shown;
-                Shadowed(new Rect(screen.x - 90f, screen.y + 12f, 180f, 24f), rank, _small, line);
+                Word(rank, screen + new Vector2(0f, 22f * scale), RankSize * scale, line);
             }
         }
 
@@ -612,16 +602,13 @@ namespace Airerage.Runtime.Presentation
             return p.z > 0f;
         }
 
-        private static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
+        // 輪の上と下の字（墨の縁）。画面を横切る帯に重なる間は出さない。
+        private static void Word(string text, Vector2 at, float size, Color color)
         {
-            if (!HudFade.ShowsLabelAt(rect.center))
+            if (HudFade.ShowsLabelAt(at))
             {
-                return;
+                HudCanvas.Word(text, at, size, color);
             }
-            GUI.color = HudFade.Apply(new Color(0f, 0f, 0f, 0.75f * color.a));
-            GameFonts.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
-            GUI.color = HudFade.Apply(color);
-            GameFonts.Label(rect, text, style);
         }
 
         private static Vector3 ToWorld(System.Numerics.Vector2 point)

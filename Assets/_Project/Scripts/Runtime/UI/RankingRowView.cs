@@ -1,4 +1,5 @@
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,8 +16,7 @@ namespace Airerage.Runtime.UI
         public const float SlideSeconds = 0.24f;
         public const float StaggerSeconds = 0.035f;
 
-        [SerializeField] private Image _back;
-        [SerializeField] private Image _edge;
+        [SerializeField] private SlantedPlate _back;
         [SerializeField] private SlantedPlate _tile;
         [SerializeField] private Text _rank;
         [SerializeField] private RawImage _icon;
@@ -24,6 +24,10 @@ namespace Airerage.Runtime.UI
         [SerializeField] private Text _detail;
         [SerializeField] private Text _value;
         [SerializeField] private Text _side;
+
+        // 順位の札と小さな文字の色。
+        private static readonly Color TileIdle = new Color(0.2f, 0.235f, 0.34f, 1f);
+        private static readonly Color Soft = new Color(0.78f, 0.83f, 0.92f);
 
         private CanvasGroup _group;
         private Vector2 _home;
@@ -39,10 +43,9 @@ namespace Airerage.Runtime.UI
         public bool Highlighted { get; private set; }
 
         /// <summary>設定する（シーンのビルダー用）。</summary>
-        public void Configure(Image back, Image edge, SlantedPlate tile, Text rank, RawImage icon, Text title, Text detail, Text value, Text side)
+        public void Configure(SlantedPlate back, SlantedPlate tile, Text rank, RawImage icon, Text title, Text detail, Text value, Text side)
         {
             _back = back;
-            _edge = edge;
             _tile = tile;
             _rank = rank;
             _icon = icon;
@@ -61,23 +64,29 @@ namespace Airerage.Runtime.UI
             Highlighted = highlight;
             _rank.text = rank;
             _tile.gameObject.SetActive(rank.Length > 0);
-            _tile.color = new Color(rankColor.r * 0.3f, rankColor.g * 0.3f, rankColor.b * 0.3f, 1f);
-            _tile.BorderColor = rankColor;
-            _rank.color = Color.Lerp(rankColor, Color.white, 0.4f);
+            // 1〜3 位は金・銀・銅、自分の行は墨、ほかは台より明るい墨。
+            bool metal = rankColor != Color.white;
+            Color face = metal ? rankColor : highlight ? Skin.Ink : TileIdle;
+            _tile.color = face;
+            _rank.color = metal ? Skin.On(face) : Color.white;
             _icon.enabled = icon != null;
             _icon.texture = icon;
             _icon.color = iconColor;
             _name.text = title;
-            _name.color = highlight ? Color.Lerp(accent, Color.white, 0.6f) : Color.white;
+            // 自分の行は画面の色の札に、明るさに合った文字。
+            Color ink = highlight ? Skin.On(accent) : Color.white;
+            _name.color = ink;
+            _value.color = ink;
+            Color soft = highlight ? ink : Soft;
+            _detail.color = soft;
+            _side.color = soft;
             _detail.text = detail;
             // 小さな行がなければ、名前を行の真ん中に。
             Vector2 at = _name.rectTransform.anchoredPosition;
             _name.rectTransform.anchoredPosition = new Vector2(at.x, detail.Length > 0 ? 8f : 0f);
             _value.text = value;
             _side.text = side;
-            _back.color = highlight ? new Color(accent.r, accent.g, accent.b, 0.26f) : new Color(1f, 1f, 1f, order % 2 == 0 ? 0.07f : 0.03f);
-            _edge.enabled = highlight;
-            _edge.color = accent;
+            _back.color = highlight ? new Color(accent.r, accent.g, accent.b, 1f) : Skin.InkLift;
             _startAt = animate ? Time.unscaledTime + order * StaggerSeconds : -10f;
             Pose();
         }
