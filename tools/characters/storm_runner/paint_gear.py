@@ -598,6 +598,9 @@ def main():
         save(os.path.join(folder, f'T_SR_Gear_{suffix}.png'), np.clip(a[s.near], 0, 1).reshape(n, n, 3))
     z = np.clip(zone[s.near], 0, 1).reshape(n, n, 4)
     save(os.path.join(folder, 'T_SR_Gear_Zones.png'), z[..., :3], z[..., 3])
+    # 光る線の材質（Airerage/CharacterLit）に渡す、1 色だけの絵: 全部が塗装で、全部が光る
+    for suffix, rgb, a in (('Base', (.737, .737, .737), 1), ('Paint', (1, 0, 0), 0), ('Mask', (0, 1, 1), .5)):
+        save(os.path.join(folder, f'T_SR_GearLight_{suffix}.png'), np.full((4, 4, 3), rgb, np.float32), np.full((4, 4), a, np.float32))
     print('塗った点', round(float((s.part >= 0).mean()), 3), '1mm の画素', round(float(np.median(s.fine)), 2))
 
 

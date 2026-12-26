@@ -29,6 +29,9 @@ namespace Airerage.Editor.Characters
             /// <summary>元へ戻る力・重さ・抵抗・束の太さ（m）・風の受けやすさ（HairSway.Strand）。</summary>
             public float Stiffness, Gravity, Drag, Radius, Wind;
 
+            /// <summary>はためき（吹き流し）。</summary>
+            public float Flutter;
+
             /// <summary>後ろ髪か（頭と首の前へ回り込まない）。</summary>
             public bool Behind;
         }
@@ -60,7 +63,8 @@ namespace Airerage.Editor.Characters
             public Vector3 Grip;
 
             /// <summary>アニメ調の動きで、速く振った脚と腕が残す絵の色の帯（付け根から先へ）。</summary>
-            public LimbSmear.Band[] LegBands = Array.Empty<LimbSmear.Band>();
+            public LimbSmear.Band[] LeftLegBands = Array.Empty<LimbSmear.Band>();
+            public LimbSmear.Band[] RightLegBands = Array.Empty<LimbSmear.Band>();
             public LimbSmear.Band[] ArmBands = Array.Empty<LimbSmear.Band>();
         }
 
@@ -144,7 +148,7 @@ namespace Airerage.Editor.Characters
                     {
                         Limb(model, Find, "Leg", "Foot", "Toes", ".L", ToeTip, HeelEnd), Limb(model, Find, "Leg", "Foot", "Toes", ".R", ToeTip, HeelEnd),
                         Limb(model, Find, "Arm", "Hand", "Hand", ".L", FingerTip, ThumbRoot), Limb(model, Find, "Arm", "Hand", "Hand", ".R", FingerTip, ThumbRoot),
-                    }, spec.LegBands, spec.ArmBands);
+                    }, spec.LeftLegBands, spec.RightLegBands, spec.ArmBands);
                 HairSway.Strand[] strands = spec.Hairs.Select(hair => Strand(model, hair, bones)).ToArray();
                 view.Hair.Configure(strands, spec.Bodies.Select(body => Collider(model, body, Find(body.Bone), strands)).ToArray(),
                     new[] { Wall(model, Find("Head"), Find("Head")), Wall(model, Find("UpperChest"), Find("Neck")) });
@@ -238,7 +242,7 @@ namespace Airerage.Editor.Characters
                 Axis = chain.Select((bone, i) => (Quaternion.Inverse(bone.rotation) * (tails[i] - bone.position)).normalized).ToArray(),
                 Length = chain.Select((bone, i) => Vector3.Distance(tails[i], bone.position)).ToArray(),
                 Stiffness = hair.Stiffness, Gravity = hair.Gravity, Drag = hair.Drag, Radius = hair.Radius * scale, Wind = hair.Wind,
-                Behind = hair.Behind,
+                Flutter = hair.Flutter, Behind = hair.Behind,
             };
         }
 

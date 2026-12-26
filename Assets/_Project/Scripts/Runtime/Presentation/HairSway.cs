@@ -41,6 +41,9 @@ namespace Airerage.Runtime.Presentation
             [Tooltip("風の受けやすさ")]
             public float Wind = 1f;
 
+            [Tooltip("はためき（吹き流し。向かい風が強いほど、根もとから先へ波が走る）")]
+            public float Flutter;
+
             [Tooltip("後ろ髪か（頭と首の前へ回り込まない）")]
             public bool Behind;
         }
@@ -83,6 +86,11 @@ namespace Airerage.Runtime.Presentation
         private const float RootBend = 60f;
         private const float LinkBend = 34f;
 
+        // 吹き流しを走る波: 1 秒の回数（止まっているときと、速さ 1 m/s ごとの上乗せ）と、骨 1 本ごとの遅れ（波 1 つを 1 として）。
+        private const float WaveRate = 1.6f;
+        private const float WaveRateBySpeed = 0.16f;
+        private const float WaveLag = 0.24f;
+
         [SerializeField] private Strand[] _strands = Array.Empty<Strand>();
         [SerializeField] private Body[] _bodies = Array.Empty<Body>();
         [SerializeField] private Wall[] _walls = Array.Empty<Wall>();
@@ -91,6 +99,11 @@ namespace Airerage.Runtime.Presentation
         [NonSerialized] private Vector3[][] _before;
         [NonSerialized] private float _left;
         [NonSerialized] private float _time;
+        [NonSerialized] private float _wave;
+
+        // 当たりの今の位置（center から。1 コマの間は動かないので、骨ごとに求め直さない）。
+        [NonSerialized] private Vector3[] _bodyFrom;
+        [NonSerialized] private Vector3[] _bodyAxis;
 
         public Strand[] Strands => _strands;
         public Body[] Bodies => _bodies;
@@ -121,9 +134,14 @@ namespace Airerage.Runtime.Presentation
             _left += frames;
             _time += frames * Unit;
             float speed = velocity.magnitude;
+            if (_left >= 1f)
+            {
+                PlaceBodies(center);
+            }
             while (_left >= 1f)
             {
                 _left -= 1f;
+                _wave = Mathf.Repeat(_wave + Unit * (WaveRate + WaveRateBySpeed * speed), 1f);
                 Vector3 wind = speed > 0.01f ? velocity / -speed * (WindMax * (1f - Mathf.Exp(-speed / WindSpeed))) : Vector3.zero;
                 // 風のむら: 速いほど細かくはためく。立っているときは、ときどきそよぐ。
                 float flutter = Mathf.PerlinNoise(_time * 5.3f, 0.37f) - 0.5f;
@@ -150,6 +168,11 @@ namespace Airerage.Runtime.Presentation
                 _now = new Vector3[_strands.Length][];
                 _before = new Vector3[_strands.Length][];
             }
+            if (_bodyFrom == null || _bodyFrom.Length != _bodies.Length)
+            {
+                _bodyFrom = new Vector3[_bodies.Length];
+                _bodyAxis = new Vector3[_bodies.Length];
+            }
             for (int i = 0; i < _strands.Length; i++)
             {
                 Strand strand = _strands[i];
@@ -164,10 +187,27 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        private void PlaceBodies(Vector3 center)
+        {
+            for (int i = 0; i < _bodies.Length; i++)
+            {
+                Body body = _bodies[i];
+                _bodyFrom[i] = body.Bone.TransformPoint(body.From) - center;
+                _bodyAxis[i] = body.Bone.TransformPoint(body.To) - center - _bodyFrom[i];
+            }
+        }
+
         private void StepStrand(Strand strand, Vector3[] now, Vector3[] before, Vector3 center, Vector3 wind)
         {
+            Vector3 blown = wind * strand.Wind;
             for (int k = 0; k < strand.Bones.Length; k++)
             {
+                if (strand.Flutter > 0f)
+                {
+                    // 布を波が走る: 先の骨ほど遅れて、風に直角の向き（画面の上下と奥行き）へ振れる。
+                    float turn = (_wave - k * WaveLag) * 2f * Mathf.PI;
+                    blown = wind * strand.Wind + (new Vector3(-wind.y, wind.x, 0f) * Mathf.Sin(turn) + new Vector3(0f, 0f, 0.6f * wind.magnitude) * Mathf.Cos(turn)) * strand.Flutter;
+                }
                 Transform bone = strand.Bones[k];
                 Quaternion rest = bone.parent.rotation * strand.Rest[k];
                 Vector3 head = bone.position - center;
@@ -175,13 +215,13 @@ namespace Airerage.Runtime.Presentation
                 // 先の骨ほど軽くしなう。
                 float stiffness = strand.Stiffness * (1f - 0.1f * Mathf.Min(k, 3));
                 Vector3 next = now[k] + (now[k] - before[k]) * (1f - strand.Drag)
-                    + (along * stiffness + Vector3.down * strand.Gravity + wind * strand.Wind) * Unit;
+                    + (along * stiffness + Vector3.down * strand.Gravity + blown) * Unit;
                 next = head + (next - head).normalized * strand.Length[k];
                 if (strand.Behind)
                 {
                     next = KeepBehind(next, center);
                 }
-                next = PushOut(next, center, strand.Radius);
+                next = PushOut(next, strand.Radius);
                 next = head + Vector3.RotateTowards(along, next - head, (k == 0 ? RootBend : LinkBend) * Mathf.Deg2Rad, 0f) * strand.Length[k];
                 before[k] = now[k];
                 now[k] = next;
@@ -212,18 +252,17 @@ namespace Airerage.Runtime.Presentation
             return point;
         }
 
-        private Vector3 PushOut(Vector3 point, Vector3 center, float radius)
+        private Vector3 PushOut(Vector3 point, float radius)
         {
             for (int i = 0; i < _bodies.Length; i++)
             {
-                Body body = _bodies[i];
-                Vector3 from = body.Bone.TransformPoint(body.From) - center;
-                Vector3 axis = body.Bone.TransformPoint(body.To) - center - from;
+                Vector3 from = _bodyFrom[i];
+                Vector3 axis = _bodyAxis[i];
                 float length = axis.sqrMagnitude;
                 float t = length > 1e-10f ? Mathf.Clamp01(Vector3.Dot(point - from, axis) / length) : 0f;
                 Vector3 nearest = from + axis * t;
                 Vector3 away = point - nearest;
-                float gap = body.Radius + radius;
+                float gap = _bodies[i].Radius + radius;
                 float distance = away.magnitude;
                 if (distance < gap && distance > 1e-6f)
                 {

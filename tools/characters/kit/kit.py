@@ -15,7 +15,9 @@ bash tools/characters/kit/model.sh キャラクターのフォルダ 命令 [引
   measure [measure.pyの引数]  書き出した VRM の比率を目安と比べる
   poke [姿勢…]               服の中の物が布の外へ出ていないかを、姿勢ごとに測る（poke.py）
   export                     .blend・FBX・VRM を書き出し、絵を Unity のフォルダへ写す（約 2 分）
-  viewer 出力                VRM ビューワーで、V サイン・手を振る・あいさつの動きをさせて撮る
+  gear                       小物（gear.py があるキャラクターだけ）を作り直し、Unity と Art へ書き出す（約 2 分）
+  gear look 出力 [向き…]      小物を付けて撮る（向きの名前は gear.py の VIEWS。姿勢:向き とも書ける）。形を変えたら先に gear bake
+  viewer 出力 [ファイル.vrm]  VRM ビューワーで、V サイン・手を振る・あいさつの動きをさせて撮る
   motion strip 出力 [動き…]  動き（motions.py）を、試合と同じ横から見たコマに並べる。 --turn 角度  --every コマ  --wide
   motion check [動き…]       動きを数で調べる（届かない足・曲げすぎ・飛び・床と壁へのめり込み）
   motion palm 動き [コマ]    手のひらを壁に付ける腕の値を探す
@@ -281,6 +283,37 @@ def motion(k, a):
     sys.exit(m.main(k, a))
 
 
+def gear(k, a):
+    """小物（gear.py・paint_gear.py）: 形と焼き込み → 絵 → FBX・.blend・VRM。身体を先に export しておく。"""
+    step, work = a[0] if a else 'all', k.out('gear')
+    tex, log = os.path.join(work, 'tex'), lambda n: os.path.join(work, n + '.txt')
+    os.makedirs(tex, exist_ok=True)
+    art, uni, n = os.path.join(REPO, k.c['art']), os.path.join(REPO, k.c['unity']), k.c['name'] + 'Gear'
+    if step in ('all', 'bake'):
+        for f in ('P.pkl', 'gear.pkl', 'gear_maps.npz'):                         # 前の身体・前の形の控えを使わない
+            if os.path.exists(os.path.join(work, f)):
+                os.remove(os.path.join(work, f))
+        k.blender('gear.py', ['bake', work], log('bake'))
+        r = subprocess.run([sys.executable, 'paint_gear.py', work, tex], cwd=k.dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(r.stdout[-600:].strip())
+        if r.returncode:
+            raise SystemExit('小物の絵を描けなかった')
+    if step == 'look':
+        o = k.blender('gear.py', ['look', work, tex, *a[2:]], log('look'))
+        f = [q.split(' ', 1)[1] for q in o.splitlines() if q.startswith('撮った ')]
+        for q in f:
+            shutil.copy2(q, k.out(a[1]))
+        sheet(os.path.join(k.work, a[1] + '.png'), [f[i:i + 5] for i in range(0, len(f), 5)], 620)
+    if step == 'all':
+        jobs = (['fbx', work, os.path.join(uni, n + '.fbx')],
+                ['wear', work, tex, os.path.join(art, k.c['name'] + '.blend'), os.path.join(art, n + '.blend'), os.path.join(art, n + '.vrm')])
+        for q in jobs:
+            o = k.blender('gear.py', q, log(q[0]))
+            print('\n'.join(x for x in o.splitlines() if x.startswith(('   SR_', 'VRM', 'EXPORT'))))
+        for f in sorted(os.listdir(tex)):
+            shutil.copy2(os.path.join(tex, f), os.path.join(uni, 'Textures', f))
+
+
 def viewer(k, a):
     vrm = ([q for q in a[1:] if q.endswith('.vrm')] or [k.vrm])[0]
     d = k.out(a[0])
@@ -310,7 +343,7 @@ def check(k, a):
     print(f'{time.time() - t:.0f} 秒。docs/27 の「仕上げの確認」の表を、この絵で上から見ていく')
 
 
-COMMANDS = dict(paint=paint, face=face, mouth=mouth, faces=faces, turn=turn, poses=poses, hands=hands, parts=parts, measure=measure, poke=poke, export=export, viewer=viewer, motion=motion, check=check,
+COMMANDS = dict(paint=paint, face=face, mouth=mouth, faces=faces, turn=turn, poses=poses, hands=hands, parts=parts, measure=measure, poke=poke, export=export, gear=gear, viewer=viewer, motion=motion, check=check,
                 shot=lambda k, a: k.build(a[0], a[1:]))
 
 if __name__ == '__main__':

@@ -110,14 +110,14 @@ def upright(arm, objs):
     bpy.context.view_layer.update()
 
 
-def fbx(path, arm, objs):
+def fbx(path, arm, objs, mark=SOCKET):
     for o in objs:
         for md in [m for m in o.modifiers if m.type != 'ARMATURE']:
             o.modifiers.remove(md)
         w = {m.name for m in o.material_slots if m.material}
         print('  ', o.name, len(o.data.vertices), sorted(w), 'keys', len(o.data.shape_keys.key_blocks) - 1 if o.data.shape_keys else 0)
     bpy.ops.object.select_all(action='DESELECT')
-    for o in [arm, *objs, bpy.data.objects[SOCKET]]:
+    for o in [arm, *objs, bpy.data.objects[mark]]:
         o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'MESH', 'ARMATURE', 'EMPTY'}, mesh_smooth_type='OFF', use_mesh_modifiers=False, add_leaf_bones=False,

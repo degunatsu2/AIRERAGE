@@ -4,7 +4,8 @@
     blender -b --factory-startup -P gear.py -- bake 作業フォルダ                  絵の置き場所を決め、塗るための情報を焼く
     python3 paint_gear.py 作業フォルダ 絵のフォルダ                                絵を描く
     blender -b --factory-startup -P gear.py -- look 作業フォルダ 絵のフォルダ [見る向き…]
-    blender -b --factory-startup -P gear.py -- export 作業フォルダ 絵のフォルダ FBX .blend VRM
+    blender -b --factory-startup -P gear.py -- fbx 作業フォルダ FBX の保存先                                             Unity 用（小物と骨と、ストックホルダーを付ける所の目印）
+    blender -b --factory-startup -P gear.py -- wear 作業フォルダ 絵のフォルダ 身体の.blend .blend の保存先 VRM の保存先    確認用（身体に付けた物）
 
 長さは m。向きは x = 本人の左、y = 後ろ、z = 上。平らに作る部品は u = 右、v = 上、w = 外（外から見た向き）。
 """
@@ -665,6 +666,7 @@ def shots(S, out, names, prefix='', light=None):
         if light is not None:
             S.key_dir(light, 16 - a, 38)
         S.render(os.path.join(out, f'{prefix}{n}.png'), S.turn_camera(a, z, ppm, res, cz=cz, cx=cx, cy=cy), res, 6)
+        print('撮った', os.path.join(out, f'{prefix}{n}.png'), flush=True)
 
 
 def parts_of(work):
@@ -678,7 +680,11 @@ def parts_of(work):
         with open(p, 'wb') as f:
             pickle.dump(P, f)
     with open(p, 'rb') as f:
-        return pickle.load(f)
+        P = pickle.load(f)
+    import balance
+    import rig
+    balance.settle(P, rig.BONES)            # 部品は仕上げ済み。骨だけを、仕上げの比率（頭・靴）に合わせる
+    return P
 
 
 HOLDER = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'Art', 'StockHolder', 'StockHolder.blend'))
@@ -794,12 +800,242 @@ def finish(S, name, tex):
     return m
 
 
+# ---------------------------------------------------------------- 書き出す
+
+SOCKET = 'SOCKET_StockHolder'
+# 揺れ: かたさ, 重力, 抵抗, 当たりの半径, 基準の骨。試合での値（StormRunnerModelBuilder の Match.Hairs）と同じ
+SWAY = dict(StreamerA=(.25, .55, .35, .006, 'Hips'), StreamerB=(.30, .50, .35, .006, 'Hips'), TagCord=(.30, .60, .35, .006, 'Hips'), Charm=(.45, .45, .35, .012, 'Hips'))
+# 吹き流しと札が入り込まない所（骨, 骨の付け根からの両端（m）, 半径）: 腰・もも・ふくらはぎ・かばん
+BODIES = [('Hips', (.050, 0, .020), (-.050, 0, .020), .118)] \
+    + [('UpperLeg' + s, (0, 0, -.020), (0, -.010, -.290), .082) for s in ('.L', '.R')] + [('LowerLeg' + s, (0, 0, 0), (0, .040, -.330), .056) for s in ('.L', '.R')] \
+    + [('Spine', (.060, .148, .062), (-.060, .148, .062), .052)]
+
+
+def triangulate(o):
+    """三角の網に作り直す（角ごとの法線と絵の座標はそのまま）。"""
+    me = o.data
+    me.calc_loop_triangles()
+    n = len(me.loop_triangles)
+    pick, vert = np.empty(n * 3, np.int32), np.empty(len(me.loops), np.int32)
+    me.loop_triangles.foreach_get('loops', pick)
+    me.loops.foreach_get('vertex_index', vert)
+    co, nn, uv = np.empty(len(me.vertices) * 3, np.float32), np.empty(len(me.loops) * 3, np.float32), np.empty(len(me.loops) * 2, np.float32)
+    me.vertices.foreach_get('co', co)
+    me.corner_normals.foreach_get('vector', nn)
+    me.uv_layers['UVMap'].data.foreach_get('uv', uv)
+    t = bpy.data.meshes.new(me.name)
+    t.from_pydata(co.reshape(-1, 3).tolist(), [], vert[pick].reshape(-1, 3).tolist())
+    t.uv_layers.new(name='UVMap').data.foreach_set('uv', uv.reshape(-1, 2)[pick].ravel())
+    t.polygons.foreach_set('use_smooth', np.ones(n, bool))
+    t.update()
+    t.normals_split_custom_set(nn.reshape(-1, 3)[pick].tolist())
+    name = me.name
+    o.data = t
+    bpy.data.meshes.remove(me)
+    t.name = name
+    return n
+
+
+def thickness(p):
+    """輪郭線の太さの割合。小さな部品ほど細くする（離れて見たときに、線だけで黒くつぶれないように）。"""
+    return float(np.clip(.30 + .70 * np.sort(np.ptp(p.local, axis=0))[1] / .040, .30, 1))
+
+
+def worn(g, P, arm, col):
+    """小物の網 2 つ（本体と、光る線）を作り、骨組みにつなぐ。頂点の色は、赤 = 輪郭線の太さ、緑 = 影の出にくさ（身体の部品と同じ）。"""
+    objs = []
+    for name in ('SR_Gear', 'SR_GearLight'):
+        parts = [p for p in g.parts if is_light(p, g) == (name == 'SR_GearLight')]
+        o = g.to_object(parts, name)
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        col.objects.link(o)
+        n = triangulate(o)
+        me = o.data
+        me.materials.append(bpy.data.materials.get('M_' + name) or bpy.data.materials.new('M_' + name))
+        thick = np.concatenate([np.full(len(p.co), 0 if name == 'SR_GearLight' else thickness(p)) for p in parts])
+        vert = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get('vertex_index', vert)
+        vc = np.stack([thick, np.zeros_like(thick), np.zeros_like(thick), np.ones_like(thick)], 1).astype(np.float32)
+        me.color_attributes.new('SR_Mask', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', vc[vert].ravel())
+        attach(o, g, parts, P, arm)
+        print('  ', name, '部品', len(parts), '頂点', len(me.vertices), '三角', n)
+        objs.append(o)
+    return objs
+
+
+def mark(socket):
+    """ストックホルダーを付ける所の目印（Z = 表、Y = 上）。"""
+    from mathutils import Matrix
+    e = bpy.data.objects.new(SOCKET, None)
+    e.empty_display_type, e.empty_display_size = 'ARROWS', .04
+    bpy.context.scene.collection.objects.link(e)
+    e.matrix_world = Matrix(np.asarray(socket).tolist())
+    return e
+
+
+def export_fbx(work, P, path):
+    """Unity 用: 身体と同じ骨組みに小物だけを付けた FBX。"""
+    import export as X
+    import scene as S
+    S.reset()
+    g, info = load(work)
+    arm = S.armature(S.collection('05_RIG'), [])
+    objs = worn(g, P, arm, S.collection('05_GEAR'))
+    for pb in arm.pose.bones:
+        for c in list(pb.constraints):
+            pb.constraints.remove(c)
+        pb.matrix_basis.identity()
+    mark(info['socket'])
+    X.upright(arm, objs)
+    X.fbx(path, arm, objs, SOCKET)
+
+
+def toon_holder(socket, col, arm, tex):
+    """VRM 用のストックホルダー: 1 つの網にまとめ、金属も塗り分けの絵にする（ビューワーには金属が映す景色がなく、黒く見えるため）。"""
+    from mathutils import Matrix
+    with bpy.data.libraries.load(HOLDER) as (src, dst):
+        dst.objects = [n for n in src.objects if n.startswith('SH_') and n != 'SH_Core_Glass']
+    for q in dst.objects:
+        col.objects.link(q)
+    bpy.context.view_layer.update()
+    world = Matrix(np.asarray(socket).tolist()) @ Matrix.Scale(HOLDER_SCALE / 1000, 4) @ Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+    deps = bpy.context.evaluated_depsgraph_get()
+    co, nn, uv, tri, at = [], [], [], [], 0
+    for q in dst.objects:
+        me = bpy.data.meshes.new_from_object(q.evaluated_get(deps), depsgraph=deps)
+        me.transform(world @ q.matrix_world)
+        me.calc_loop_triangles()
+        n = len(me.loop_triangles)
+        pick, vert = np.empty(n * 3, np.int32), np.empty(len(me.loops), np.int32)
+        me.loop_triangles.foreach_get('loops', pick)
+        me.loops.foreach_get('vertex_index', vert)
+        a, b, c = np.empty(len(me.vertices) * 3, np.float32), np.empty(len(me.loops) * 3, np.float32), np.empty(len(me.loops) * 2, np.float32)
+        me.vertices.foreach_get('co', a)
+        me.corner_normals.foreach_get('vector', b)
+        me.uv_layers[0].data.foreach_get('uv', c)
+        co.append(a.reshape(-1, 3))
+        nn.append(b.reshape(-1, 3)[pick])
+        uv.append(c.reshape(-1, 2)[pick])
+        tri.append(vert[pick] + at)
+        at += len(co[-1])
+        bpy.data.meshes.remove(me)
+    for q in dst.objects:
+        bpy.data.objects.remove(q)
+    me = bpy.data.meshes.new('SR_Holder')
+    me.from_pydata(np.concatenate(co).tolist(), [], np.concatenate(tri).reshape(-1, 3).tolist())
+    me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.concatenate(uv).ravel())
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
+    me.update()
+    me.normals_split_custom_set(np.concatenate(nn).tolist())
+    me.materials.append(bpy.data.materials.new('M_SR_Holder'))
+    o = bpy.data.objects.new('SR_Holder', me)
+    col.objects.link(o)
+    o.vertex_groups.new(name='LowerLeg.L').add(range(len(me.vertices)), 1.0, 'REPLACE')
+    md = o.modifiers.new('Armature', 'ARMATURE')
+    md.object, o.parent = arm, arm
+    return o
+
+
+def holder_paint(size=1024):
+    """ストックホルダーの塗り分けの絵（明るい面・影の面・光る所）。元の絵は Unity の物と同じ。"""
+    folder = os.path.abspath(os.path.join(TEX, '..', '..', '..', 'Equipment', 'StockHolder'))
+
+    def read(kind):
+        im = bpy.data.images.load(os.path.join(folder, f'StockHolder_{kind}.png'))
+        im.colorspace_settings.name = 'Non-Color'
+        im.scale(size, size)
+        px = np.empty(size * size * 4, np.float32)
+        im.pixels.foreach_get(px)
+        bpy.data.images.remove(im)
+        return px.reshape(size, size, 4)
+    base, paint, mask = read('Base')[..., :3], read('Paint')[..., :1], read('Mask')
+    core = np.array([int('14D8C6'[q:q + 2], 16) for q in (0, 2, 4)]) / 255
+    lit = base * (1 - paint) + core * paint
+    lit = np.clip(lit * (1.18 + .10 * mask[..., :1]) + .04, 0, 1)
+    out = dict(BaseColor=lit, ShadeColor=lit * np.array((.58, .61, .74)), Glow=lit * mask[..., 2:3])
+    made = {}
+    for kind, rgb in out.items():
+        im = bpy.data.images.new('T_SR_Holder_' + kind, size, size)
+        im.pixels.foreach_set(np.concatenate([rgb, np.ones((size, size, 1))], 2).astype(np.float32).ravel())
+        im.pack()
+        made[kind] = im
+    return made
+
+
+def wear(work, P, tex, source, blend, vrm_out):
+    """確認用: 身体の .blend に小物とストックホルダーを付けて、.blend と VRM を書き出す。"""
+    import rig
+    import scene as S
+    import vrm
+    from mathutils import Vector as V
+    g, info = load(work)
+    vrm.enable()
+    bpy.ops.wm.open_mainfile(filepath=source)
+    arm = bpy.data.objects['SR_Armature']
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    chains = []
+    for name, (parent, points) in info['chains'].items():
+        bones = [f'{name}{i + 1}' for i in range(len(points) - 1)]
+        for n in bones:
+            pr, h, t, up = rig.BONES[n]
+            b = eb.new(n)
+            b.head, b.tail = V(h), V(t)
+            b.align_roll(V(up))
+            b.parent, b.use_connect = eb[pr], pr in bones
+        e = eb.new(name + '_End')
+        last = eb[bones[-1]]
+        e.head, e.tail = last.tail, last.tail + (last.tail - last.head).normalized() * .02
+        e.parent, e.use_connect, e.use_deform = last, True, False
+        chains.append((bones + [name + '_End'], SWAY[name]))
+    bpy.ops.object.mode_set(mode='OBJECT')
+    col = S.collection('05_GEAR')
+    gear, light = worn(g, P, arm, col)
+    vrm.materials([gear], tex)
+    case = toon_holder(info['socket'], col, arm, tex)
+    paint = holder_paint()
+    for o, glow in ((light, None), (case, paint['Glow'])):
+        m = o.data.materials[0]
+        t = m.vrm_addon_extension.mtoon1
+        t.enabled = True
+        x = t.extensions.vrmc_materials_mtoon
+        x.shading_toony_factor, x.shading_shift_factor, x.gi_equalization_factor, x.parametric_rim_color_factor = .95, -.25, .9, (0, 0, 0)
+        x.outline_width_mode = 'none'
+        if glow is None:
+            t.pbr_metallic_roughness.base_color_factor = S.lin('66FFF0')
+            x.shade_color_factor, t.emissive_factor = S.lin('30D8C8')[:3], S.lin('30B8AC')[:3]
+        else:
+            t.pbr_metallic_roughness.base_color_texture.index.source = paint['BaseColor']
+            x.shade_color_factor = (1, 1, 1)
+            x.shade_multiply_texture.index.source = paint['ShadeColor']
+            t.emissive_texture.index.source, t.emissive_factor = glow, (1, 1, 1)
+    vrm.sway(arm, chains, BODIES)
+    for im in bpy.data.images:
+        if im.filepath and not im.packed_file:
+            im.pack()
+    bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=False, do_recursive=True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
+    vrm.export(vrm_out, arm, 3 + len(chains))
+    for f in (blend, vrm_out):
+        print('EXPORT', os.path.basename(f), os.path.getsize(f) // 1024, 'KB')
+
+
 def main():
     args = sys.argv[sys.argv.index('--') + 1:]
     step, work = args[0], os.path.abspath(args[1])
     P = parts_of(work)
     if step == 'bake':
         bake(work, P)
+    if step in ('fbx', 'wear'):
+        add_bones(load(work)[1]['chains'])
+        if step == 'fbx':
+            export_fbx(work, P, os.path.abspath(args[2]))
+        else:
+            wear(work, P, *(os.path.abspath(q) for q in args[2:6]))
     if step in ('shape', 'look'):
         S, cols, objs, light = body(P, TEX)
         if step == 'shape':

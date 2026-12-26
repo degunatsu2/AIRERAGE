@@ -15,7 +15,7 @@ namespace Airerage.Editor.Characters
 {
     /// <summary>
     /// STORM RUNNER の 3D モデルのプレハブを作る（docs/26）: FBX の材質（M_SR_*）を、同じ名前の材質（Airerage/CharacterToon。目の角膜だけ
-    /// Airerage/CharacterCornea）につなぎ、補助の骨（上着のすそ・二の腕の振り）を付ける。正面は +Z、足もとが原点、背の高さは約 1.6 m。
+    /// Airerage/CharacterCornea）につなぎ、補助の骨（上着のすそ・二の腕の振り）と小物・ストックホルダーを付ける。正面は +Z、足もとが原点、背の高さは約 1.6 m。
     /// そのプレハブを写して、試合用のプレハブ（動き・揺れる髪・色違い。HumanoidModelBuilder）も作る。シーンのビルダー（CostumeBuilder）が、
     /// キャラクターの箱の子に試合用のプレハブを置く。
     /// </summary>
@@ -32,7 +32,7 @@ namespace Airerage.Editor.Characters
             ("Face", 0.04f, 0.022f, 0.0013f, "#9C5448"), ("Skin", 0.24f, 0.022f, 0.0013f, "#9C5448"), ("Eyes", -1f, 0.022f, 0f, null), ("Hair", 0.30f, 0.022f, 0.0011f, "#1F171C"),
             ("Jacket", 0.34f, 0.07f, 0.0019f, "#07525E"), ("Shirt", 0.30f, 0.06f, 0.0012f, "#6A7192"), ("Shorts", 0.32f, 0.05f, 0.0017f, "#0D1430"),
             ("Compression", 0.46f, 0.022f, 0.0015f, "#08090D"), ("Socks", 0.30f, 0.04f, 0.0015f, "#6A7192"), ("Shoes", 0.32f, 0.022f, 0.0017f, "#33550C"),
-            ("Anklet", 0.30f, 0.03f, 0.0009f, "#0B0D18"),
+            ("Gear", 0.30f, 0.03f, 0.0010f, "#14161F"),
         };
 
         // 色違いの塗り分け: 材質ごとの役（塗り分けの絵 T_SR_*_Zones の R・G・B・A の順）と、絵の中の元の色（明るい面・影の面）。
@@ -48,7 +48,11 @@ namespace Airerage.Editor.Characters
             ["Hair"] = new[] { (ColorRole.Hair, "#453839", "#2C232E"), (ColorRole.Main, "#15CDBE", "#067F94") },
             ["Face"] = new[] { (ColorRole.Skin, "#FFDCC5", "#F0AE9C") },
             ["Skin"] = new[] { (ColorRole.Skin, "#FFDCC5", "#F0AE9C") },
-            ["Anklet"] = new[] { (ColorRole.Core, "#14D8C6", "#0591A0") },
+            // 小物の金属・真ちゅう・紙・反射材は、どの役でもない（色違いでも変えない）。
+            ["Gear"] = new[]
+            {
+                (ColorRole.Light, "#F3F5FB", "#B9C1DC"), (ColorRole.Dark, "#2B3040", "#171A25"), (ColorRole.Accent, "#C6F20A", "#82C200"), (ColorRole.Core, "#14D8C6", "#0591A0"),
+            },
             // 目の絵は影を付けないので、影の色も同じ。まつげと眉は髪、まぶたの裏と目頭は肌の色。
             ["Eyes"] = new[]
             {
@@ -59,11 +63,14 @@ namespace Airerage.Editor.Characters
         // 塗り分けの絵のない材質。
         private static readonly string[] OneZone = { "Compression", "Face", "Skin" };
 
-        // 左の足首の帯（tools/characters/storm_runner/anklet.py）と、そこに付けるストックホルダー（docs/25）。
-        private const string AnkletPath = Folder + "StormRunnerAnklet.fbx";
-        private const string AnkletBone = "LowerLeg.L";
-        private const string AnkletSocket = "SOCKET_StockHolder";
-        private const float HolderScale = 0.86f;            // anklet.py の SCALE と同じ
+        // 小物（tools/characters/storm_runner/gear.py）と、左のすねの装着具に付けるストックホルダー（docs/25）。
+        private const string GearPath = Folder + "StormRunnerGear.fbx";
+        private const string GearLight = "SR_GearLight";
+        private const string GearLightMaterial = "M_SR_GearLight";
+        private const string HolderBone = "LowerLeg.L";
+        private const string HolderSocket = "SOCKET_StockHolder";
+        private const float HolderScale = 1.15f;            // gear.py の HOLDER_SCALE と同じ
+        private const float LineGlow = 1.1f;                // 小物の光る線の明るさ（ストックホルダーの線と同じ）
 
         // 目の角膜（透明な光沢の面。絵は使わない）。
         private const string CorneaMaterial = "M_SR_Cornea";
@@ -105,6 +112,11 @@ namespace Airerage.Editor.Characters
                     Behind = true,
                 },
                 SideLock(".L", 0.0066f), SideLock(".R", -0.0066f),
+                // 小物: 腰の後ろの吹き流し 2 本・大会の参加証・お守り（値は gear.py の SWAY と同じ。風とはためきは試合だけ）。
+                Cloth("StreamerA", new Vector3(0.004f, -0.094f, -0.004f), 0.25f, 0.55f, 0.006f, 1.35f, 0.55f),
+                Cloth("StreamerB", new Vector3(-0.005f, -0.0788f, -0.0036f), 0.30f, 0.50f, 0.006f, 1.25f, 0.50f),
+                Cloth("TagCord", new Vector3(0.0007f, -0.056f, 0.0006f), 0.30f, 0.60f, 0.006f, 0.55f, 0f),
+                Cloth("Charm", new Vector3(0f, -0.050f, -0.001f), 0.45f, 0.45f, 0.012f, 0.50f, 0f),
             },
             Bodies = new[]
             {
@@ -115,10 +127,19 @@ namespace Airerage.Editor.Characters
                 Capsule("Chest", new Vector3(-0.045f, 0.010f, 0f), new Vector3(0.045f, 0.010f, 0f), 0.108f),
                 Capsule("UpperArm.L", Vector3.zero, new Vector3(-0.050f, -0.0965f, -0.0045f), 0.056f),
                 Capsule("UpperArm.R", Vector3.zero, new Vector3(0.050f, -0.0965f, -0.0045f), 0.056f),
+                // 吹き流しと札が入り込まない所: 腰・もも・ふくらはぎ・かばん（gear.py の BODIES と同じ）。
+                Capsule("Hips", new Vector3(-0.050f, 0.020f, 0f), new Vector3(0.050f, 0.020f, 0f), 0.118f),
+                Capsule("UpperLeg.L", new Vector3(0f, -0.020f, 0f), new Vector3(0f, -0.290f, 0.010f), 0.082f),
+                Capsule("UpperLeg.R", new Vector3(0f, -0.020f, 0f), new Vector3(0f, -0.290f, 0.010f), 0.082f),
+                Capsule("LowerLeg.L", Vector3.zero, new Vector3(0f, -0.330f, -0.040f), 0.056f),
+                Capsule("LowerLeg.R", Vector3.zero, new Vector3(0f, -0.330f, -0.040f), 0.056f),
+                Capsule("Spine", new Vector3(-0.060f, 0.062f, -0.148f), new Vector3(0.060f, 0.062f, -0.148f), 0.052f),
             },
             Grip = new Vector3(0.0247f, -0.0429f, 0f),
             // 速く振った脚と腕が残す絵の、色の境目（靴下は足首の少し上から、靴は足首から。腕は袖と手）。
-            LegBands = new[] { Band(ColorRole.Skin, 0.36f, 0.84f), Band(ColorRole.Light, 0.82f, 0.97f), Band(ColorRole.Accent, 0.95f, 0f) },
+            // 左すねはストックホルダーの装着具（濃い色と白い殻）、右ひざはサポーター。
+            LeftLegBands = new[] { Band(ColorRole.Skin, 0.36f, 0.66f), Band(ColorRole.Dark, 0.64f, 0.90f), Band(ColorRole.Light, 0.88f, 0.97f), Band(ColorRole.Accent, 0.95f, 0f) },
+            RightLegBands = new[] { Band(ColorRole.Dark, 0.36f, 0.53f), Band(ColorRole.Skin, 0.51f, 0.84f), Band(ColorRole.Light, 0.82f, 0.97f), Band(ColorRole.Accent, 0.95f, 0f) },
             ArmBands = new[] { Band(ColorRole.Main, 0.30f, 0.95f), Band(ColorRole.Skin, 0.93f, 0f) },
         };
 
@@ -140,6 +161,14 @@ namespace Airerage.Editor.Characters
             return new HumanoidModelBuilder.Hair
             {
                 Prefix = "HairSide", Suffix = side, Tip = new Vector3(tipX, -0.0416f, 0.0109f), Stiffness = 1.3f, Gravity = 0.05f, Drag = 0.5f, Radius = 0.010f, Wind = 0.55f,
+            };
+        }
+
+        private static HumanoidModelBuilder.Hair Cloth(string prefix, Vector3 tip, float stiffness, float gravity, float radius, float wind, float flutter)
+        {
+            return new HumanoidModelBuilder.Hair
+            {
+                Prefix = prefix, Tip = tip, Stiffness = stiffness, Gravity = gravity, Drag = 0.35f, Radius = radius, Wind = wind, Flutter = flutter,
             };
         }
 
@@ -234,7 +263,7 @@ namespace Airerage.Editor.Characters
                     };
                 }).ToArray();
                 root.AddComponent<HelperBoneFollow>().Configure(hems, arms);
-                WearStockHolder(root.transform, bones[AnkletBone], materials["M_SR_Anklet"]);
+                WearGear(root.transform, bones, materials);
                 return PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
             finally
@@ -243,29 +272,65 @@ namespace Airerage.Editor.Characters
             }
         }
 
-        // 左の足首に帯を巻き、ストックホルダーを付ける。帯の FBX は体と同じ原点で書き出してあるので、原点に置いてから、すねの骨の子にする。
-        private static void WearStockHolder(Transform root, Transform bone, Material material)
+        // 小物とストックホルダーを身に付ける。小物の FBX は身体と同じ骨組みで書き出してあるので、網を身体の骨へつなぎ直し、身体にない骨（揺れる骨）は
+        // 身体の骨の子へ移す。光る線は、ストックホルダーのコアと同じ色で光る。
+        private static void WearGear(Transform root, Dictionary<string, Transform> bones, Dictionary<string, Material> materials)
         {
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(AnkletPath);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(GearPath);
             var holder = AssetDatabase.LoadAssetAtPath<GameObject>(StockHolderBuilder.PrefabPath);
             if (model == null || holder == null)
             {
-                throw new InvalidOperationException($"足首の帯 {AnkletPath} か、ストックホルダー {StockHolderBuilder.PrefabPath} が読み込めない");
+                throw new InvalidOperationException($"小物 {GearPath} か、ストックホルダー {StockHolderBuilder.PrefabPath} が読み込めない（Git LFS を取り込んだか確かめる）");
             }
-            GameObject strap = Object.Instantiate(model, root);
-            strap.name = "Anklet";
-            foreach (Renderer part in strap.GetComponentsInChildren<Renderer>())
+            GameObject gear = Object.Instantiate(model, root);
+            Dictionary<string, Transform> own = gear.GetComponentsInChildren<Transform>().Where(t => t != gear.transform).ToDictionary(t => t.name);
+            SkinnedMeshRenderer[] parts = gear.GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (parts.Length == 0)
             {
-                part.sharedMaterials = part.sharedMaterials.Select(_ => material).ToArray();
+                throw new InvalidOperationException($"小物 {GearPath} に、骨の付いた網がない");
             }
-            Transform socket = strap.GetComponentsInChildren<Transform>().First(t => t.name == AnkletSocket);
-            strap.transform.SetParent(bone, true);
+            foreach (Transform bone in parts.SelectMany(part => part.bones).Distinct().ToArray())
+            {
+                if (bones.TryGetValue(bone.name, out Transform mine))
+                {
+                    if (Vector3.Distance(bone.position, mine.position) > SamePosition * 10f || Quaternion.Angle(bone.rotation, mine.rotation) > 0.1f)
+                    {
+                        throw new InvalidOperationException($"小物の骨 {bone.name} の位置が、身体の骨と違う（gear.py の fbx をやり直す）");
+                    }
+                    continue;
+                }
+                Transform top = bone;
+                while (!bones.ContainsKey(top.parent.name))
+                {
+                    top = top.parent;
+                }
+                if (own.TryGetValue(top.parent.name, out Transform from) && from == top.parent)
+                {
+                    top.SetParent(bones[top.parent.name], true);
+                }
+            }
+            Transform Bone(Transform bone) => bones.TryGetValue(bone.name, out Transform mine) ? mine : bone;
+            SkinnedMeshRenderer light = null;
+            foreach (SkinnedMeshRenderer part in parts)
+            {
+                bool glows = part.name == GearLight;
+                part.sharedMaterials = new[] { materials[glows ? GearLightMaterial : "M_SR_Gear"] };
+                part.shadowCastingMode = glows ? ShadowCastingMode.Off : ShadowCastingMode.On;
+                part.bones = part.bones.Select(Bone).ToArray();
+                part.rootBone = Bone(part.rootBone);
+                part.transform.SetParent(root, true);
+                light = glows ? part : light;
+            }
+            Transform socket = own[HolderSocket];
             Transform worn = Object.Instantiate(holder).transform;
             worn.name = "StockHolder";
             worn.SetPositionAndRotation(socket.position, socket.rotation);
             worn.localScale = Vector3.one * HolderScale;
-            worn.SetParent(bone, true);
-            worn.GetComponent<StockHolderView>().Resonance = CharacterLooks.Of(0)[ColorRole.Core];
+            worn.SetParent(bones[HolderBone], true);
+            var view = worn.GetComponent<StockHolderView>();
+            view.Share(light != null ? light : throw new InvalidOperationException($"小物に、光る線 {GearLight} がない"));
+            view.Resonance = CharacterLooks.Of(0)[ColorRole.Core];
+            Object.DestroyImmediate(gear);
         }
 
         /// <summary>
@@ -361,6 +426,13 @@ namespace Airerage.Editor.Characters
                 EditorUtility.SetDirty(material);
                 made[material.name] = material;
             }
+            Material glow = LoadOrCreate(folder, GearLightMaterial, "Airerage/CharacterLit");
+            glow.SetTexture("_BaseMap", Texture("GearLight", "Base"));
+            glow.SetTexture("_PaintMap", Texture("GearLight", "Paint"));
+            glow.SetTexture("_MaskMap", Texture("GearLight", "Mask"));
+            glow.SetFloat("_GlowBoost", LineGlow);
+            EditorUtility.SetDirty(glow);
+            made[glow.name] = glow;
             AssetDatabase.SaveAssets();
             return made;
         }

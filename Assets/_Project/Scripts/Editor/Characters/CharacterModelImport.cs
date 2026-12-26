@@ -9,6 +9,7 @@ namespace Airerage.Editor.Characters
     /// - 形: 材質は FBX から作らない（装置は、同じ名前の材質をビルダーが割り当てる）。法線は書き出したもの、接線は絵を焼いた道具と同じ MikkTSpace。履帯の動きの UV（2〜4 組目）を残す。
     ///   遠くで粗い形に替わる段（Mesh LOD）を作る。
     /// - 人のモデル（HumanModels。docs/26）は、骨を Humanoid として、表情（ブレンドシェイプ）も取り込む。表情で法線は変えない（塗り分けの影が動かないように）。
+    /// - 人の小物（GearModels）は、骨の重みだけを取り込む（人の骨へつなぎ直すので、アバターは作らない）。
     /// - 絵: 名前の終わりで見分ける（_Base・Color は色、_Normal は法線、ほかは数値の絵）。どれも縮小の段を作る。
     /// </summary>
     public sealed class CharacterModelImport : AssetPostprocessor
@@ -16,10 +17,13 @@ namespace Airerage.Editor.Characters
         public const string ModelFolder = "Assets/_Project/Models/Characters/";
         public const string EquipmentFolder = "Assets/_Project/Models/Equipment/";
 
-        // 骨と表情のある、人のモデル（ファイルの名前）。
+        // 骨と表情のある、人のモデル（ファイルの名前）と、同じ骨に付ける小物（ビルダーが人の骨へつなぎ直す）。
         private static readonly string[] HumanModels = { "StormRunner" };
+        private static readonly string[] GearModels = { "StormRunnerGear" };
 
         private bool IsHuman => System.Array.IndexOf(HumanModels, System.IO.Path.GetFileNameWithoutExtension(assetPath)) >= 0;
+
+        private bool IsGear => System.Array.IndexOf(GearModels, System.IO.Path.GetFileNameWithoutExtension(assetPath)) >= 0;
 
         private bool IsEquipment => assetPath.StartsWith(EquipmentFolder);
 
@@ -34,7 +38,11 @@ namespace Airerage.Editor.Characters
             var importer = (ModelImporter)assetImporter;
             importer.materialImportMode = IsEquipment || IsHuman ? ModelImporterMaterialImportMode.ImportViaMaterialDescription : ModelImporterMaterialImportMode.None;
             importer.importAnimation = false;
-            importer.animationType = IsHuman ? ModelImporterAnimationType.Human : ModelImporterAnimationType.None;
+            importer.animationType = IsHuman ? ModelImporterAnimationType.Human : IsGear ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+            if (IsGear)
+            {
+                importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+            }
             importer.importCameras = false;
             importer.importLights = false;
             importer.importBlendShapes = IsHuman;

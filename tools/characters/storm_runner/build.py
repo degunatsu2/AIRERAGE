@@ -94,7 +94,7 @@ COLLECTIONS = [('00_REFERENCE', []), ('01_BODY', ['SR_Body', 'SR_Eyes', 'SR_Teet
                ('02_HAIR', ['SR_Hair_Base', 'SR_Hair_Bangs', 'SR_Hair_Ponytail', 'SR_Hair_Strands']),
                ('03_CLOTHING', ['SR_Jacket', 'SR_Shirt', 'SR_Shorts', 'SR_CompressionShorts', 'SR_Socks']),
                ('04_FOOTWEAR', ['SR_Shoe_L', 'SR_Shoe_R']), ('05_RIG', []), ('06_ATTACH_POINTS', []), ('07_LIGHTS_CAMERAS', [])]
-LINE = dict(SR_Eyes=0, SR_Teeth=0, SR_Body=.0013, SR_Jacket=.0019, SR_Shorts=.0017, SR_CompressionShorts=.0015, SR_Shoe_L=.0017, SR_Shoe_R=.0017, SR_Socks=.0015, SR_Shirt=.0012)
+LINE = dict(SR_Eyes=0, SR_Teeth=0, SR_Body=.0013, SR_Jacket=.0019, SR_Shorts=.0017, SR_CompressionShorts=.0015, SR_Shoe_L=.0017, SR_Shoe_R=.0017, SR_Socks=.0015, SR_Shirt=.0012, SR_Gear=.0010)
 
 
 def all_parts(only=None):

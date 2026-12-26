@@ -12,7 +12,7 @@ SHADE = dict(M_SR_Face='F0B09C', M_SR_Skin='F0B09C', M_SR_Eyes='C9CDE4', M_SR_Ha
              M_SR_Compression='101218', M_SR_Socks='C6CAE6', M_SR_Shoes='66B40C')
 # 輪郭線の色。黒 1 色にせず、その部分の色を深くした色にする（docs/26 の 2.6）
 LINES = dict(M_SR_Face='9C5448', M_SR_Skin='9C5448', M_SR_Hair='1F171C', M_SR_Jacket='07525E', M_SR_Shirt='6A7192', M_SR_Shorts='0D1430',
-             M_SR_Compression='08090D', M_SR_Socks='6A7192', M_SR_Shoes='33550C')
+             M_SR_Compression='08090D', M_SR_Socks='6A7192', M_SR_Shoes='33550C', M_SR_Gear='14161F')
 
 
 # 両面を描く材質。面が縮んで裏返る所（腕を前で組んだときのわきの前、口を閉じたときの口の角、折り込んだ親指の付け根）は、片面だと裏の輪郭線が見える
@@ -22,10 +22,10 @@ NO_SHADOW = ('SR_Hair_Bangs', 'SR_Hair_Strands', 'SR_Eyes', 'SR_Shorts')
 # 自分の影のざらつきを防ぐために、影を調べる点を面から離す距離（m）
 SHADOW_OFFSET = dict(SR_Body=.012, SR_Jacket=.03)
 # 明るい面と影の面の境目（光の当たり方 0〜1）。目と口は塗り分けない
-EDGE = dict(M_SR_Face=.04, M_SR_Skin=.24, M_SR_Eyes=-1.0, M_SR_Hair=.30, M_SR_Jacket=.34, M_SR_Shirt=.30, M_SR_Shorts=.32, M_SR_Socks=.30, M_SR_Shoes=.32)
+EDGE = dict(M_SR_Face=.04, M_SR_Skin=.24, M_SR_Eyes=-1.0, M_SR_Hair=.30, M_SR_Jacket=.34, M_SR_Shirt=.30, M_SR_Shorts=.32, M_SR_Socks=.30, M_SR_Shoes=.32, M_SR_Gear=.30)
 
 # 境目のぼかしの幅。肌と髪ははっきり、布はやわらかく（手本の袖も、しわの片側だけがはっきりして、ほかはなだらかに消える）
-SOFT = dict(M_SR_Jacket=.07, M_SR_Shirt=.06, M_SR_Shorts=.05, M_SR_Socks=.04)
+SOFT = dict(M_SR_Jacket=.07, M_SR_Shirt=.06, M_SR_Shorts=.05, M_SR_Socks=.04, M_SR_Gear=.03)
 SOFT_ELSE = .022
 
 

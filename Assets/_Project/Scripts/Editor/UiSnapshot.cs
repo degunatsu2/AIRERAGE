@@ -31,6 +31,9 @@ namespace Airerage.Editor
 
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+        // エディタはシェーダーを後ろで組み立てるので、起動して最初の 1 枚に、まだ組み立て中の材質（キャラクターの塗り）が黒く写る。撮る前に待つ。
+        static UiSnapshot() => ShaderUtil.allowAsyncCompilation = false;
+
         /// <summary>メニューの画面をまとめて撮る（キャラクター選択: トレーニング、技の説明、ローカル対戦）。</summary>
         public static void CaptureMenus()
         {

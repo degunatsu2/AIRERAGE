@@ -395,12 +395,12 @@ namespace Airerage.Runtime.Presentation
                     break;
                 }
             }
-            // ストックホルダーは、自分の色の決め方（StockHolderView）を持つので、ここでは塗らない。
+            // ストックホルダーと、それに合わせて光る線は、色の決め方（StockHolderView）が別なので、ここでは塗らない。
             var renderers = new List<Renderer>();
             var surfaces = new List<Surface>();
             foreach (Renderer renderer in _model.GetComponentsInChildren<Renderer>(true))
             {
-                if (_holder != null && renderer.transform.IsChildOf(_holder.transform))
+                if (_holder != null && (renderer.transform.IsChildOf(_holder.transform) || _holder.Paints(renderer)))
                 {
                     continue;
                 }

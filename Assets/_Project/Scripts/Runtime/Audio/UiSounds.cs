@@ -69,6 +69,10 @@ namespace Airerage.Runtime.Audio
         /// <summary>効果音を、大きさ volume（1 でそのまま）・高さ semitones（半音。五音音階の音の間を動かす）で鳴らす。</summary>
         public void Play(SoundId id, float volume, float semitones = 0f)
         {
+            if (_picker == null)
+            {
+                return;                 // 再生していないエディタで画面だけを撮るとき（UiSnapshot）は、Awake を通らないので鳴らさない。
+            }
             AudioClip clip = _picker.Next(id, out float pitch);
             _voices.Play(clip, _volume * _scale * volume, pitch * Mathf.Pow(2f, semitones / 12f));
             Remember(id);

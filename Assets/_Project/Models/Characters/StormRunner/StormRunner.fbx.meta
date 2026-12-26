@@ -32,6 +32,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_SR_Gear
+    second: {fileID: 2100000, guid: cafb44dd7c8e400d9811a1854c65ff6e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_SR_GearLight
+    second: {fileID: 2100000, guid: 873de066d6e9277968000059380767cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_SR_Hair
     second: {fileID: 2100000, guid: 024072ba7558b13e385f445162fc8d9f, type: 2}
   - first:

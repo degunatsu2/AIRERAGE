@@ -42,7 +42,9 @@ namespace Airerage.Runtime.Presentation.Vfx
         [SerializeField] private MeshFilter _filter;
         [Tooltip("左脚・右脚・左腕・右腕（SmearSweep.Limb の順）")]
         [SerializeField] private Limb[] _limbs = Array.Empty<Limb>();
+        [Tooltip("左脚の色の帯（装具などで左右の色が違うので、脚は 1 本ずつ持つ）")]
         [SerializeField] private Band[] _leg = Array.Empty<Band>();
+        [SerializeField] private Band[] _legRight = Array.Empty<Band>();
         [SerializeField] private Band[] _arm = Array.Empty<Band>();
 
         [NonSerialized] private SmearShape _shape;
@@ -52,6 +54,7 @@ namespace Airerage.Runtime.Presentation.Vfx
         [NonSerialized] private SmearLimb[] _before;
         [NonSerialized] private float[] _depth;
         [NonSerialized] private SmearBand[] _legColors;
+        [NonSerialized] private SmearBand[] _legRightColors;
         [NonSerialized] private SmearBand[] _armColors;
         [NonSerialized] private int _palette = -1;
 
@@ -60,11 +63,12 @@ namespace Airerage.Runtime.Presentation.Vfx
 
         public MeshFilter Filter => _filter;
 
-        public void Configure(MeshFilter filter, Limb[] limbs, Band[] leg, Band[] arm)
+        public void Configure(MeshFilter filter, Limb[] limbs, Band[] leg, Band[] legRight, Band[] arm)
         {
             _filter = filter;
             _limbs = limbs;
             _leg = leg;
+            _legRight = legRight;
             _arm = arm;
         }
 
@@ -95,7 +99,7 @@ namespace Airerage.Runtime.Presentation.Vfx
                 SmearSweep sweep = data;
                 int limb = facing > 0 ? data.Limb : data.Limb ^ 1;
                 sweep.Degrees = data.Degrees * facing;
-                _shape.Add(sweep, _now[limb], _before[limb], limb < 2 ? _legColors : _armColors, Color.white, _depth[limb]);
+                _shape.Add(sweep, _now[limb], _before[limb], limb == 0 ? _legColors : limb == 1 ? _legRightColors : _armColors, Color.white, _depth[limb]);
             }
             Upload();
         }
@@ -147,6 +151,7 @@ namespace Airerage.Runtime.Presentation.Vfx
                 _before = new SmearLimb[_limbs.Length];
                 _depth = new float[_limbs.Length];
                 _legColors = new SmearBand[_leg.Length];
+                _legRightColors = new SmearBand[_legRight.Length];
                 _armColors = new SmearBand[_arm.Length];
                 // 網へ写す処理は、初めて呼んだときに引っかかりやすい。ここで一度、空のまま写しておく。
                 Upload();
@@ -156,6 +161,7 @@ namespace Airerage.Runtime.Presentation.Vfx
                 _palette = palette;
                 CharacterLook look = CharacterLooks.Of(palette);
                 Paint(_leg, _legColors, look);
+                Paint(_legRight, _legRightColors, look);
                 Paint(_arm, _armColors, look);
             }
         }

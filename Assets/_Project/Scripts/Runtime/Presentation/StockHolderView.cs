@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -93,6 +94,17 @@ namespace Airerage.Runtime.Presentation
             _tinted = tinted;
             Apply();
         }
+
+        /// <summary>本体の外の部品（装着具と小物の光る線）を足す。コアと同じ色で、コアと一緒に光る。</summary>
+        public void Share(Renderer part)
+        {
+            Array.Resize(ref _tinted, _tinted.Length + 1);
+            _tinted[_tinted.Length - 1] = part;
+            Apply();
+        }
+
+        /// <summary>この部品の色を、ここで決めているか。</summary>
+        public bool Paints(Renderer part) => _tinted != null && Array.IndexOf(_tinted, part) >= 0;
 
         private void OnEnable()
         {

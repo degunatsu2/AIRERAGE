@@ -16,7 +16,7 @@ namespace Airerage.Runtime.Tests
         private static readonly string[] Parts =
         {
             "SR_Body", "SR_Eyes", "SR_Teeth", "SR_Hair_Base", "SR_Hair_Bangs", "SR_Hair_Ponytail", "SR_Hair_Strands", "SR_Jacket", "SR_Shirt", "SR_Shorts",
-            "SR_CompressionShorts", "SR_Socks", "SR_Shoe_L", "SR_Shoe_R",
+            "SR_CompressionShorts", "SR_Socks", "SR_Shoe_L", "SR_Shoe_R", "SR_Gear", "SR_GearLight",
         };
 
         private GameObject _model;
@@ -43,9 +43,9 @@ namespace Airerage.Runtime.Tests
             foreach (Material material in renderers.SelectMany(r => r.sharedMaterials))
             {
                 Assert.That(material.name, Does.StartWith("M_SR_"));
-                if (material.name == "M_SR_Cornea")
+                if (material.name == "M_SR_Cornea" || material.name == "M_SR_GearLight")
                 {
-                    Assert.That(material.shader.name, Is.EqualTo("Airerage/CharacterCornea"));
+                    Assert.That(material.shader.name, Is.EqualTo(material.name == "M_SR_Cornea" ? "Airerage/CharacterCornea" : "Airerage/CharacterLit"));
                     continue;
                 }
                 Assert.That(material.shader.name, Is.EqualTo("Airerage/CharacterToon"));
@@ -157,6 +157,43 @@ namespace Airerage.Runtime.Tests
                 Assert.That(Vector3.Distance(at, bone.position), Is.LessThan(1e-4f), bone.name);
             }
             Assert.That(animator.GetBoneTransform(HumanBodyBones.Jaw), Is.Null, "横髪の骨があごに割り当てられていない");
+        }
+
+        [Test]
+        public void Gear_IsBoundToTheBodysOwnBones()
+        {
+            // 小物は別の FBX から来る。身体の骨へつなぎ直してあり、揺れる骨だけが足されている（骨の名前は 1 つずつ）。
+            Dictionary<string, Transform> bones = _model.GetComponentsInChildren<Transform>().Where(t => t.GetComponentInParent<StockHolderView>(true) == null)
+                .ToDictionary(t => t.name);
+            SkinnedMeshRenderer gear = _model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "SR_Gear");
+            SkinnedMeshRenderer body = _model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "SR_Body");
+            Assert.That(gear.bones.All(b => b != null && bones[b.name] == b), Is.True, "身体の骨");
+            Assert.That(gear.bones, Does.Contain(bones["LowerLeg.L"]));
+            Assert.That(body.bones, Does.Contain(bones["LowerLeg.L"]), "装着具と、すねの肌が同じ骨に付いていく");
+            foreach ((string chain, int count, string parent) in new[] { ("StreamerA", 5, "Spine"), ("StreamerB", 4, "Spine"), ("TagCord", 2, "Hips"), ("Charm", 2, "Spine") })
+            {
+                Assert.That(bones[chain + "1"].parent, Is.EqualTo(bones[parent]), chain);
+                for (int i = 2; i <= count; i++)
+                {
+                    Assert.That(bones[chain + i].parent, Is.EqualTo(bones[chain + (i - 1)]), chain + i);
+                }
+            }
+        }
+
+        [Test]
+        public void StockHolder_SitsOnTheDockAndLightsTheLines()
+        {
+            var holder = _model.GetComponentInChildren<StockHolderView>();
+            SkinnedMeshRenderer light = _model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "SR_GearLight");
+            Assert.That(holder.transform.parent, Is.EqualTo(Bone("LowerLeg.L")));
+            Assert.That(holder.transform.lossyScale.x, Is.EqualTo(1.15f).Within(0.001f));
+            Assert.That(holder.transform.position.x, Is.LessThan(-0.10f), "左のすねの外側（正面は +Z なので、本人の左は −X）");
+            Assert.That(holder.transform.position.y, Is.InRange(0.20f, 0.30f));
+            Assert.That(holder.Paints(light), Is.True, "小物の光る線は、コアと同じ色で光る");
+            holder.Resonance = Color.red;
+            var block = new MaterialPropertyBlock();
+            light.GetPropertyBlock(block);
+            Assert.That(block.GetColor("_PaintColor"), Is.EqualTo(Color.red));
         }
 
         [Test]

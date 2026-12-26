@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_SR_GearLight
+  m_Shader: {fileID: 4800000, guid: c22a741c800f4912b1359c30e12be41a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 1871b8a043286f91ba6a3c2fc05b708f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 292826aa8c2582708bc5738e76b3d5d2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PaintMap:
+        m_Texture: {fileID: 2800000, guid: c4a559394e4ee66dd80bee484f52ca04, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _EnvStrength: 0.9
+    - _Flash: 0
+    - _Gear: 0
+    - _GlowBoost: 1.1
+    - _Lift: 0.22
+    - _RimPower: 3.2
+    - _RimStrength: 0.45
+    - _Roll: 0
+    - _TrackPitch: 0.08784
+    m_Colors:
+    - _FlashColor: {r: 1, g: 1, b: 1, a: 1}
+    - _IdentColor: {r: 0.24999997, g: 0.75, b: 1, a: 1}
+    - _MarkColor: {r: 0.94, g: 0.88, b: 0.7, a: 1}
+    - _PaintColor: {r: 0.36999997, g: 0.4699999, b: 0.22999996, a: 1}
+    - _PaintColor2: {r: 0.21999997, g: 0.28999996, b: 0.15499997, a: 1}
+    - _RimColor: {r: 0.85, g: 0.92, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

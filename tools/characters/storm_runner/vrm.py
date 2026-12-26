@@ -332,6 +332,29 @@ def springs(arm, P):
         s.collider_groups.add().collider_group_uuid = group.uuid
 
 
+def sway(arm, chains, bodies):
+    """小物の揺れを足す（gear.py）。chains = [(骨の並び, (かたさ, 重力, 抵抗, 半径, 基準の骨))]、bodies は COLLIDERS と同じ書き方。"""
+    sb = arm.data.vrm_addon_extension.spring_bone1
+    group = sb.add_collider_group()
+    group.vrm_name = '腰と脚'
+    for bone, a, b, r in bodies:
+        h = np.array(arm.matrix_world @ arm.data.bones[bone].head_local)
+        c = sb.add_collider(bpy.context, arm)
+        c.node.bone_name, c.shape_type = bone, 'Capsule'
+        inv = (arm.matrix_world @ arm.data.bones[bone].matrix_local).inverted()
+        c.shape.capsule.offset, c.shape.capsule.tail, c.shape.capsule.radius = inv @ Vector(h + np.array(a)), inv @ Vector(h + np.array(b)), r
+        group.colliders.add().collider_uuid = c.uuid
+    for bones, (stiff, grav, drag, rad, center) in chains:
+        s = sb.add_spring()
+        s.center.bone_name = center
+        s.vrm_name = bones[0].rstrip('1')
+        for i, n in enumerate(bones):
+            j = s.joints.add()
+            j.node.bone_name = n
+            j.stiffness, j.gravity_power, j.gravity_dir, j.drag_force, j.hit_radius = stiff * (1 - .10 * min(i, 3)), grav, (0, 0, -1), drag, rad
+        s.collider_groups.add().collider_group_uuid = group.uuid
+
+
 def hem(arm):
     """上着のすそ: もも（上げる回転だけ）を写す。Blender の「回転をコピー」の X だけが、VRM の roll になる。"""
     for sd in ('.L', '.R'):
@@ -373,15 +396,15 @@ def setup(arm, objs, tex, thumbnail=None):
     meta(e.vrm1, thumbnail)
 
 
-def export(path, arm):
+def export(path, arm, springs=3):
     bpy.ops.object.select_all(action='DESELECT')
     r = bpy.ops.export_scene.vrm(filepath=path, armature_object_name=arm.name, ignore_warning=True)
     if r != {'FINISHED'}:
         raise RuntimeError(f'VRM の書き出しに失敗: {r}')
-    verify(path)
+    verify(path, springs)
 
 
-def verify(path):
+def verify(path, springs=3):
     """書き出した VRM を読み直して、目・表情・揺れの設定が入っているかを確かめる（どれかが欠けたら止める）。"""
     with open(path, 'rb') as f:
         magic, _, _, n, _ = struct.unpack('<4sIIII', f.read(20))
@@ -398,7 +421,7 @@ def verify(path):
     for e in [*EXPRESSIONS, 'blinkLeft', 'blinkRight', *CUSTOM]:
         ok(ex[e].get('morphTargetBinds'), '表情に形が割り当てられていない: ' + e)
     ok(v['lookAt']['type'] == 'bone' and {'leftEye', 'rightEye'} <= set(v['humanoid']['humanBones']), '視線')
-    ok(len(sp['springs']) == 3 and all(len(s['joints']) >= 4 for s in sp['springs']), '揺れ')
+    ok(len(sp['springs']) == springs and all(len(s['joints']) >= 3 for s in sp['springs']), '揺れ')
     kind = sorted(k for n in g['nodes'] for k in n.get('extensions', {}).get('VRMC_node_constraint', {}).get('constraint', {}))
     ok(kind == ['aim', 'aim', 'roll', 'roll'], f'補助の骨の連動（二の腕の振りとすそ）: {kind}')
     tri = sum(g['accessors'][p['indices']]['count'] // 3 for m in g['meshes'] for p in m['primitives'])
