@@ -109,7 +109,7 @@ def view(p, turn):
     return np.stack([-p[:, 1] * np.cos(t) + p[:, 0] * np.sin(t), p[:, 2], p[:, 1] * np.sin(t) + p[:, 0] * np.cos(t)], 1)
 
 
-def picture(cloud, M, turn=20, size=(300, 340), ppm=165, at=(0, .80), up=2, spin=0.0):
+def picture(cloud, M, turn=20, size=(300, 340), ppm=165, at=(0, .80), up=2, spin=0.0, back=None):
     """1 コマの絵（BGR）。at は絵の真ん中に来る所（画面の右・上の m）、ppm は 1 m あたりの画素、spin は画面の上での回転（度。反時計回り）。"""
     p, n = cloud.place(M)
     p, n = view(p, turn), view(n, turn)
@@ -129,7 +129,7 @@ def picture(cloud, M, turn=20, size=(300, 340), ppm=165, at=(0, .80), up=2, spin
     col = np.where(lit[:, None], cloud.lit[on], cloud.shade[on])
     o = np.argsort(-z, kind='stable')
     im = np.empty((H, W, 3), np.uint8)
-    im[:] = BACK
+    im[:] = BACK if back is None else back                                       # back は、体の後ろに置く絵（up 倍の大きさ）
     far = np.full((H, W), 9.0, np.float32)
     x, y, z, col = x[o], y[o], z[o], col[o]
     # 点の間の穴をふさぐため、2×2 画素に置く（奥から順に書くので、手前が残る）

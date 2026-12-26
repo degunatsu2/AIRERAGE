@@ -1,5 +1,9 @@
 // 見本にできる場面の一覧（ゲームの中の、時刻だけから描く演出を、そのまま呼ぶ）。
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using Airerage.Runtime.Presentation.Vfx;
 using Airerage.Runtime.UI;
 using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
@@ -105,9 +109,71 @@ public static class Scenes
                 return Decision((act, b, w, t) => act.PaintFinish(b, w, t, 2f, "CLEAR!", new Color(1f, 0.85f, 0.3f), true));
             case "overtime":
                 return Decision((act, b, w, t) => act.PaintOvertime(b, w, t, 2f, new Color(1f, 0.6f, 0.15f), t * 2.1));
+            case "smear":
+                return Smear(Environment.GetEnvironmentVariable("SHAPE_LAB_SMEAR"));
             default:
                 throw new ArgumentException($"場面がない: {name}");
         }
+    }
+
+    // 手足のオバケ（SmearShape）: 動きの道具（tools/characters/kit/motion.py）が書いた関節の位置から、絵 1 枚を 1/60 秒ずつ。
+    // ファイルの view は、画面の真ん中に来る所（m）と、画面の高さ（m）。
+    private static Action<ShapeBrush, float, float> Smear(string path)
+    {
+        JsonElement file = JsonDocument.Parse(File.ReadAllText(path)).RootElement;
+        JsonElement cells = file.GetProperty("cells");
+        JsonElement view = file.GetProperty("view");
+        float unit = 1080f / view[2].GetSingle();
+        var middle = new Vector2(view[0].GetSingle(), view[1].GetSingle());
+        var skin = new SmearBand { From = 0.36f, To = 0.84f, Lit = Rgb(0xFFDCC5), Shade = Rgb(0xF0A98C), Line = Rgb(0x8A4A3C) };
+        var sock = new SmearBand { From = 0.82f, To = 0.97f, Lit = Rgb(0xF7F8FC), Shade = Rgb(0xBCC6DE), Line = Rgb(0x5C6684) };
+        var shoe = new SmearBand { From = 0.95f, To = 0f, Lit = Rgb(0xBDEB12), Shade = Rgb(0x7FB000), Line = Rgb(0x36500A) };
+        var sleeve = new SmearBand { From = 0.30f, To = 0.95f, Lit = Rgb(0x14D8C6), Shade = Rgb(0x0E9AA0), Line = Rgb(0x0A4A56) };
+        var hand = new SmearBand { From = 0.93f, To = 0f, Lit = skin.Lit, Shade = skin.Shade, Line = skin.Line };
+        SmearBand[] leg = { skin, sock, shoe };
+        SmearBand[] arm = { sleeve, hand };
+        string[] names = { "L", "R", "LA", "RA" };
+        var shape = new SmearShape();
+        return (b, width, t) =>
+        {
+            int index = Math.Clamp((int)MathF.Round(t * 60f), 0, cells.GetArrayLength() - 1);
+            JsonElement cell = cells[index];
+            shape.Clear();
+            foreach (JsonElement sweep in cell.GetProperty("sweep").EnumerateArray())
+            {
+                int limb = Array.IndexOf(names, sweep.GetProperty("limb").GetString());
+                shape.Add(new SmearSweep
+                {
+                    Limb = (byte)limb, Kind = Enum.Parse<SmearKind>(sweep.GetProperty("kind").GetString(), true), Degrees = sweep.GetProperty("degrees").GetSingle(),
+                    Gone = sweep.GetProperty("gone").GetSingle(), Reach = sweep.GetProperty("reach").GetSingle(), Seed = (byte)sweep.GetProperty("seed").GetInt32(),
+                }, Limb(cell, names[limb]), Limb(cells[Math.Max(0, index - 1)], names[limb]), limb < 2 ? leg : arm, new Color(1f, 1f, 1f), 0f);
+            }
+            b.Scale(unit);
+            b.Move(-middle.x, -middle.y);
+            for (int layer = 0; layer < 4; layer++)
+            {
+                for (int i = 0; i < shape.Triangles.Count; i += 3)
+                {
+                    int first = shape.Triangles[i];
+                    if ((int)MathF.Round(-shape.Vertices[first].z / SmearShape.LayerGap) == layer)
+                    {
+                        Color32 c = shape.Colors[first];
+                        b.Triangle(Pushed(shape, first), Pushed(shape, shape.Triangles[i + 1]), Pushed(shape, shape.Triangles[i + 2]), new Color(c.r / 255f, c.g / 255f, c.b / 255f));
+                    }
+                }
+            }
+        };
+    }
+
+    private static Vector2 Pushed(SmearShape shape, int i) => (Vector2)shape.Vertices[i] + shape.Push[i] * 0.007f;
+
+    private static Color Rgb(int hex) => new Color(((hex >> 16) & 255) / 255f, ((hex >> 8) & 255) / 255f, (hex & 255) / 255f);
+
+    private static SmearLimb Limb(JsonElement cell, string name)
+    {
+        JsonElement at = cell.GetProperty("limbs").GetProperty(name);
+        Vector2 P(int i) => new Vector2(at[i][0].GetSingle(), at[i][1].GetSingle());
+        return new SmearLimb { Root = P(0), Joint = P(1), End = P(2), Tip = P(3), Heel = P(4) };
     }
 
     // 一時停止: 0 秒で開き、0.8 秒で閉じる。

@@ -5,6 +5,7 @@ using Airerage.Core.Items;
 using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Core.Wire;
+using Airerage.Runtime.Settings;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -42,6 +43,9 @@ namespace Airerage.Runtime.Presentation
 
         [Tooltip("続きの動き。Dash なら繰り返す走り、ほかの技なら出している間に着地したときの動き（なければ空）")]
         public string Follow;
+
+        [Tooltip("アニメ調（コマ打ち）の動き。Full の技だけ（なければ空。docs/26 8.8）")]
+        public string Anime;
     }
 
     /// <summary>状態だけでは分からない、まわりの様子（表示する側が渡す）。</summary>
@@ -113,6 +117,8 @@ namespace Airerage.Runtime.Presentation
         private Over _over;
         private int _facing = 1;
         private int _serial, _overSerial;
+        private bool _anime;             // 今の攻撃をアニメ調の動きで見せるか（攻撃の途中では切り替えない）
+        private float _heldStep;         // コマ打ちの同じ絵を見せている間にたまった、髪を進めるコマ
         private float _time;             // 今の動きを始めてからのコマ
         private float _overTime;
         private bool _overFull;
@@ -193,6 +199,15 @@ namespace Airerage.Runtime.Presentation
         /// <summary>この更新で進んだコマ（1 コマ = 1/60 秒。止まっていれば 0）。</summary>
         public float Step { get; private set; }
 
+        /// <summary>髪を進めるコマ。コマ打ちの動きでは、絵が変わったときにまとめて進む（1 枚の絵の中で、髪だけが動かないようにする）。</summary>
+        public float HairStep { get; private set; }
+
+        /// <summary>コマ打ちの動きの、今見せている絵（なめらかな動きを見せている間は null）。</summary>
+        public HumanoidMotion.Cell Cell { get; private set; }
+
+        /// <summary>この更新で、コマ打ちの絵が変わったか（コマ打ちの動きが始まったとき・終わったときも true）。</summary>
+        public bool CellChanged { get; private set; }
+
         /// <summary>今の動きの名前と、上半身に重ねている動きの名前（なければ空。テストとデバッグに使う）。</summary>
         public string Clip { get; private set; } = string.Empty;
         public string OverClip { get; private set; } = string.Empty;
@@ -219,7 +234,9 @@ namespace Airerage.Runtime.Presentation
             HoldsWire = false;
             WireDirection = Vector2.zero;
             OverClip = string.Empty;
+            HumanoidMotion.Cell shown = Cell;
             Play(clip, frame);
+            Hold(shown, starts);
             Ease(yaw, step, Snapped, starts, easeFrames);
             _primed = true;
         }
@@ -242,7 +259,8 @@ namespace Airerage.Runtime.Presentation
             if (c.IsFrozen && !Snapped && current.Action.Kind != ActionKind.Hitstun)
             {
                 // 凍っている: 凍ったときの姿勢のまま。
-                Step = 0f;
+                Step = HairStep = 0f;
+                CellChanged = false;
                 Shake = Vector2.zero;
                 _last = current;
                 _tick = tick;
@@ -278,7 +296,12 @@ namespace Airerage.Runtime.Presentation
             bool changed = starts || overStarts || full != _overFull || facing != _facing;
             _overTime = overStarts ? 0f : _overTime + step;
             _time = starts ? 0f : _time + step;
-            float ease = changed ? EaseFrames(act, over, facing != _facing, Mathf.Abs(current.Velocity.X - around.Drift) < RunFrom) : 0f;
+            if (starts)
+            {
+                _anime = act == Act.Attack && !string.IsNullOrEmpty(move.Anime) && MotionSettings.Anime;
+            }
+            // コマ打ちの動きは、前の姿勢とつながずに、1 枚目の絵へ切り替える。
+            float ease = changed && !_anime ? EaseFrames(act, over, facing != _facing, Mathf.Abs(current.Velocity.X - around.Drift) < RunFrom) : 0f;
             _overFull = full;
 
             // 作る
@@ -286,7 +309,9 @@ namespace Airerage.Runtime.Presentation
             float climbed = Snapped ? 0f : y - _lastY;
             _lastY = y;
             float ticks = ActionTicks(previous, current, alpha);
+            HumanoidMotion.Cell shown = Cell;
             Pose(act, previous, current, alpha, step, climbed, ticks, move, combat, skills, around, facing);
+            Hold(shown, starts || facing != _facing);
             OverClip = string.Empty;
             HoldsWire = act == Act.Hang || over == Over.Wire;
             WireDirection = act == Act.Hang ? ToWire(current).normalized : over == Over.Wire ? aim.normalized : Vector2.zero;
@@ -725,7 +750,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     AttackData attack = combat.Get(s.Action.Attack);
                     _struck = ticks >= (attack.Hits.Length > 0 ? attack.FirstHitTick : attack.EffectTick);
-                    HumanoidMotion.Clip clip = _motion[move.Clip];
+                    HumanoidMotion.Clip clip = _motion[_anime ? move.Anime : move.Clip];
                     Play(clip, FrameOfMove(clip, attack, s.Action, ticks, skills));
                     break;
                 }
@@ -751,7 +776,7 @@ namespace Airerage.Runtime.Presentation
                     break;
             }
             // 体を倒す角度は、速さが急に変わっても遅れてついていく。
-            _lean = Snapped ? lean : Mathf.LerpAngle(_lean, lean, 1f - Mathf.Exp(-step / 5f));
+            _lean = Snapped || Cell != null ? lean : Mathf.LerpAngle(_lean, lean, 1f - Mathf.Exp(-step / 5f));
             _target.Roll += _lean;
         }
 
@@ -786,6 +811,16 @@ namespace Airerage.Runtime.Presentation
             Clip = clip.Name;
             Frame = frame;
             Face = clip.FaceAt(frame);
+            Cell = clip.CellAt(frame);
+        }
+
+        // コマ打ちの絵が変わったかを見て、髪を進めるコマを決める。shown は、この更新の前に見せていた絵、again なら同じ絵でも描き直す。
+        private void Hold(HumanoidMotion.Cell shown, bool again)
+        {
+            CellChanged = Cell != shown || (again && Cell != null);
+            _heldStep = Snapped ? 0f : Mathf.Min(_heldStep + Step, MaxStep);
+            HairStep = Cell == null || CellChanged ? _heldStep : 0f;
+            _heldStep -= HairStep;
         }
 
         // 走りのコマの進む速さ。作った速さより速いときは、足が回りすぎて見えないように、速さの平方根で上げる（歩幅が伸びたことにする）。

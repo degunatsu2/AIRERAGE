@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Airerage.Runtime.Presentation.Vfx;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -13,7 +14,38 @@ namespace Airerage.Runtime.Presentation
     /// </summary>
     public sealed class HumanoidMotion
     {
-        private const int Version = 2;
+        private const int Version = 3;
+
+        /// <summary>骨 1 本の、伸び縮み（Along は先の骨の向き、Thick は太さ。足の骨は同じ値で全体の大きさ）。</summary>
+        public struct Size
+        {
+            public int Bone;
+            public float Along;
+            public float Thick;
+        }
+
+        /// <summary>コマ打ちの動きの絵 1 枚（docs/26 8.8）。次の絵の Start まで、止めたまま見せる。</summary>
+        public sealed class Cell
+        {
+            internal Cell(float start, Vector2 squash, Size[] sizes, SmearSweep[] sweeps)
+            {
+                Start = start;
+                Squash = squash;
+                Sizes = sizes;
+                Sweeps = sweeps;
+            }
+
+            /// <summary>見せ始めるコマ。</summary>
+            public float Start { get; }
+
+            /// <summary>体全体を画面の中でつぶす・伸ばす倍率（横、縦）。</summary>
+            public Vector2 Squash { get; }
+
+            public Size[] Sizes { get; }
+
+            /// <summary>この絵に添えるオバケ。</summary>
+            public SmearSweep[] Sweeps { get; }
+        }
 
         /// <summary>表情 1 つ（形の名前と強さの組）。</summary>
         public sealed class Face
@@ -36,13 +68,15 @@ namespace Airerage.Runtime.Presentation
             private readonly Quaternion[][] _tracks;
             private readonly KeyValuePair<string, float>[] _marks;
             private readonly KeyValuePair<float, Face>[] _faces;
+            private readonly Cell[] _cells;
 
             internal Clip(string name, int step, bool loop, float turn, float stride, Vector2 param, KeyValuePair<string, float>[] marks,
-                KeyValuePair<float, Face>[] faces, Vector3[] hips, Quaternion[][] tracks)
+                KeyValuePair<float, Face>[] faces, Vector3[] hips, Quaternion[][] tracks, Cell[] cells, int length)
             {
                 Name = name;
                 _step = step;
-                Frames = loop ? hips.Length * step : (hips.Length - 1) * step + 1;
+                _cells = cells;
+                Frames = cells.Length > 0 ? length + 1 : loop ? hips.Length * step : (hips.Length - 1) * step + 1;
                 Loop = loop;
                 Turn = turn;
                 Stride = stride;
@@ -71,6 +105,22 @@ namespace Airerage.Runtime.Presentation
 
             /// <summary>最後のコマの番号（繰り返す動きでは、次の周の始まり）。</summary>
             public float Length => Loop ? Frames : Frames - 1;
+
+            /// <summary>コマ打ちの動きの絵（なめらかに動く動きは空）。</summary>
+            public IReadOnlyList<Cell> Cells => _cells;
+
+            /// <summary>frame コマ目に見せる絵（なめらかに動く動きは null）。</summary>
+            public Cell CellAt(float frame) => _cells.Length > 0 ? _cells[IndexOfCell(Wrap(frame))] : null;
+
+            private int IndexOfCell(float frame)
+            {
+                int found = 0;
+                for (int i = 1; i < _cells.Length && _cells[i].Start <= frame + 1e-4f; i++)
+                {
+                    found = i;
+                }
+                return found;
+            }
 
             /// <summary>印（攻撃の判定が出るコマなど）のコマ。なければ false。</summary>
             public bool TryGetMark(string name, out float frame)
@@ -108,10 +158,10 @@ namespace Airerage.Runtime.Presentation
                 return shown;
             }
 
-            /// <summary>frame コマ目（端数は前後のコマの間）の姿勢を pose に書く。</summary>
+            /// <summary>frame コマ目（端数は前後のコマの間。コマ打ちなら、そのとき見せる絵）の姿勢を pose に書く。</summary>
             public void Sample(float frame, HumanoidPose pose)
             {
-                frame = Wrap(frame) / _step;
+                frame = _cells.Length > 0 ? IndexOfCell(Wrap(frame)) : Wrap(frame) / _step;
                 int from = Mathf.Min((int)frame, _hips.Length - 1);
                 int to = from + 1 < _hips.Length ? from + 1 : Loop ? 0 : from;
                 float t = frame - from;
@@ -256,6 +306,8 @@ namespace Airerage.Runtime.Presentation
             float turn = reader.ReadSingle();
             float stride = reader.ReadSingle();
             var param = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+            int length = reader.ReadUInt16();       // 0 でなければ、コマ打ちの動き（長さはコマ、frames は絵の数）
+            Cell[] cells = length > 0 ? ReadCells(reader, frames, name) : Array.Empty<Cell>();
             var marks = new KeyValuePair<string, float>[reader.ReadByte()];
             for (int i = 0; i < marks.Length; i++)
             {
@@ -297,7 +349,42 @@ namespace Airerage.Runtime.Presentation
                         .normalized;
                 }
             }
-            return new Clip(name, step, loop, turn, stride, param, marks, faces, hips, tracks);
+            return new Clip(name, step, loop, turn, stride, param, marks, faces, hips, tracks, cells, length);
+        }
+
+        private Cell[] ReadCells(BinaryReader reader, int count, string clip)
+        {
+            var cells = new Cell[count];
+            for (int i = 0; i < count; i++)
+            {
+                float start = reader.ReadSingle();
+                var squash = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                var sizes = new Size[reader.ReadByte()];
+                var sweeps = new SmearSweep[reader.ReadByte()];
+                for (int k = 0; k < sizes.Length; k++)
+                {
+                    sizes[k] = new Size { Bone = reader.ReadByte(), Along = reader.ReadSingle(), Thick = reader.ReadSingle() };
+                    if (sizes[k].Bone >= Bones.Length)
+                    {
+                        throw new InvalidDataException($"動き {clip} の {i} 枚目の骨の番号 {sizes[k].Bone} が読めない");
+                    }
+                }
+                for (int k = 0; k < sweeps.Length; k++)
+                {
+                    byte limb = reader.ReadByte();
+                    byte kind = reader.ReadByte();
+                    if (limb > 3 || kind > (byte)SmearKind.Ghost)
+                    {
+                        throw new InvalidDataException($"動き {clip} の {i} 枚目のオバケ（手足 {limb}・種類 {kind}）が読めない");
+                    }
+                    sweeps[k] = new SmearSweep
+                    {
+                        Limb = limb, Kind = (SmearKind)kind, Degrees = reader.ReadSingle(), Gone = reader.ReadSingle(), Reach = reader.ReadSingle(), Seed = reader.ReadByte(),
+                    };
+                }
+                cells[i] = new Cell(start, squash, sizes, sweeps);
+            }
+            return cells;
         }
 
         private static string Text(BinaryReader reader)

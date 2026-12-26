@@ -24,8 +24,10 @@ namespace Airerage.Runtime.DebugTools
     ///   （スマブラ SP の「ふっとび予測」。撃破されるなら赤く、端に KO）。予測は今の状態を預けて計算し、必ず元に戻す。
     /// - 当たり判定（6 ／ SELECT + RB）: 体の当たり（黄。無敵は緑、ガード中は水色）、出ている攻撃の判定（赤）、置かれた物（オレンジ）を
     ///   線で出す（TrainingOverlay）。
-    /// 予測線と当たり判定の ON/OFF は覚える（PlayerPrefs）。ゲームパッドは SELECT を押している間、キャラクターの操作を止めて
-    /// 十字キーと LB ／ RB をこの機能に使う。F4（トレーニングの表示）を出している間は、左下に操作の一覧を出す。
+    /// - 技の動きの見せ方（7 ／ SELECT + Y）: アニメ調の動きを持つ技（STORM RUNNER の空中横。docs/26 8.8）を、アニメ調となめらかな動きの
+    ///   どちらで見せるか。ほかの遊び方の試合でも同じ（MotionSettings）。
+    /// 予測線・当たり判定・動きの見せ方は覚える（PlayerPrefs）。ゲームパッドは SELECT を押している間、キャラクターの操作を止めて
+    /// 十字キーと LB ／ RB ／ Y をこの機能に使う。F4（トレーニングの表示）を出している間は、左下に操作の一覧を出す。
     /// 状態は SimulationRunner を通して変えるだけで、試合の規則には触れない（トレーニングだけ。ロールバックへの影響なし）。
     /// </summary>
     public sealed class TrainingTools : MonoBehaviour, IDummyInputSource
@@ -466,6 +468,11 @@ namespace Airerage.Runtime.DebugTools
                 HitboxesEnabled = !HitboxesEnabled;
                 Notify(HitboxesEnabled ? Loc.T("HITBOXES ON", "当たり判定: ON") : Loc.T("HITBOXES OFF", "当たり判定: OFF"));
             }
+            if (Pressed(keyboard, Key.Digit7) || (select && pad.buttonNorth.wasPressedThisFrame))
+            {
+                MotionSettings.Anime = !MotionSettings.Anime;
+                Notify(MotionSettings.Anime ? Loc.T("AIR SIDE: ANIME", "空中横の動き: アニメ調") : Loc.T("AIR SIDE: SMOOTH", "空中横の動き: なめらか"));
+            }
         }
 
         private static bool Pressed(Keyboard keyboard, Key key)
@@ -512,8 +519,8 @@ namespace Airerage.Runtime.DebugTools
         {
             bool pad = InputPrompts.Active == PromptDevice.Gamepad;
             string[] keys = pad
-                ? new[] { "SELECT+↑", "SELECT+↓", "SELECT+←", "SELECT+→", "SELECT+LB", "SELECT+RB" }
-                : new[] { "1", "2", "3", "4", "5", "6" };
+                ? new[] { "SELECT+↑", "SELECT+↓", "SELECT+←", "SELECT+→", "SELECT+LB", "SELECT+RB", "SELECT+Y" }
+                : new[] { "1", "2", "3", "4", "5", "6", "7" };
             string[] labels =
             {
                 Loc.T("Save state", "状態の保存"),
@@ -522,6 +529,7 @@ namespace Airerage.Runtime.DebugTools
                 Loc.T("Play recording", "録画の再生"),
                 Loc.T("Launch trajectory", "吹き飛びの予測線"),
                 Loc.T("Hitboxes", "当たり判定"),
+                Loc.T("STORM RUNNER air side", "STORM RUNNER 空中横"),
             };
             string[] states =
             {
@@ -531,8 +539,10 @@ namespace Airerage.Runtime.DebugTools
                 _playing ? "ON" : "OFF",
                 TrajectoryEnabled ? "ON" : "OFF",
                 HitboxesEnabled ? "ON" : "OFF",
+                MotionSettings.Anime ? Loc.T("ANIME", "アニメ調") : Loc.T("SMOOTH", "なめらか"),
             };
-            const float width = 330f;
+            const float width = 356f;
+            const float stateWidth = 72f;
             const float rowHeight = 24f;
             float keyWidth = pad ? 92f : 28f;
             float height = 14f + 26f + rowHeight * labels.Length + 10f;
@@ -547,11 +557,11 @@ namespace Airerage.Runtime.DebugTools
             {
                 float y = panel.y + 36f + rowHeight * i;
                 GuidePlate.DrawText(new Rect(panel.x + 14f, y, keyWidth, rowHeight), keys[i], _row, new Color(1f, 0.85f, 0.4f));
-                GuidePlate.DrawText(new Rect(panel.x + 20f + keyWidth, y, width - keyWidth - 90f, rowHeight), labels[i], _row, Color.white);
+                GuidePlate.DrawText(new Rect(panel.x + 20f + keyWidth, y, width - keyWidth - 34f - stateWidth, rowHeight), labels[i], _row, Color.white);
                 Color stateColor = states[i] == "ON" || states[i] == "✓" ? new Color(0.45f, 1f, 0.6f)
                     : states[i] == "REC" ? new Color(1f, 0.35f, 0.3f)
                     : new Color(1f, 1f, 1f, 0.5f);
-                GuidePlate.DrawText(new Rect(panel.xMax - 70f, y, 56f, rowHeight), states[i], _row, stateColor);
+                GuidePlate.DrawText(new Rect(panel.xMax - 14f - stateWidth, y, stateWidth, rowHeight), states[i], _row, stateColor);
             }
             HudFade.End();
             return panel.y;

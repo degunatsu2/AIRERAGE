@@ -5,6 +5,7 @@ using System.Linq;
 using Airerage.Core.Combat;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Presentation.Vfx;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -88,7 +89,7 @@ namespace Airerage.Editor.Characters
             {
                 Move(AttackSlot.Ground, HumanoidMoveStyle.Dash, "dash0", "dash"),
                 Move(AttackSlot.AirNeutral, HumanoidMoveStyle.Full, "whirl"),
-                Move(AttackSlot.AirSide, HumanoidMoveStyle.Full, "gale"),
+                Move(AttackSlot.AirSide, HumanoidMoveStyle.Full, "gale", anime: "gale_anime"),
                 Move(AttackSlot.AirUp, HumanoidMoveStyle.Full, "rise"),
                 Move(AttackSlot.AirDown, HumanoidMoveStyle.Full, "burst", "slam"),
                 Move(AttackSlot.Special1, HumanoidMoveStyle.Upper, "cloak"),
@@ -116,14 +117,22 @@ namespace Airerage.Editor.Characters
                 Capsule("UpperArm.R", Vector3.zero, new Vector3(0.050f, -0.0965f, -0.0045f), 0.056f),
             },
             Grip = new Vector3(0.0247f, -0.0429f, 0f),
+            // 速く振った脚と腕が残す絵の、色の境目（靴下は足首の少し上から、靴は足首から。腕は袖と手）。
+            LegBands = new[] { Band(ColorRole.Skin, 0.36f, 0.84f), Band(ColorRole.Light, 0.82f, 0.97f), Band(ColorRole.Accent, 0.95f, 0f) },
+            ArmBands = new[] { Band(ColorRole.Main, 0.30f, 0.95f), Band(ColorRole.Skin, 0.93f, 0f) },
         };
 
         /// <summary>試合用のプレハブ。</summary>
         public static string MatchPrefabPath => HumanoidModelBuilder.PrefabPath(Match);
 
-        private static HumanoidMove Move(AttackSlot slot, HumanoidMoveStyle style, string clip, string follow = "", bool recast = false)
+        private static HumanoidMove Move(AttackSlot slot, HumanoidMoveStyle style, string clip, string follow = "", bool recast = false, string anime = "")
         {
-            return new HumanoidMove { Slot = slot, Recast = recast, Style = style, Clip = clip, Follow = follow };
+            return new HumanoidMove { Slot = slot, Recast = recast, Style = style, Clip = clip, Follow = follow, Anime = anime };
+        }
+
+        private static LimbSmear.Band Band(ColorRole role, float from, float to)
+        {
+            return new LimbSmear.Band { Role = role, From = from, To = to };
         }
 
         private static HumanoidModelBuilder.Hair SideLock(string side, float tipX)

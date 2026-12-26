@@ -13,7 +13,7 @@
     any（タイトルで何か押す）／ title ／ select 物の名前 ／ submit ／ cancel ／ move up・down・left・right ／ key キーの名前 ／ hold キーの名前 秒
     match ステージのシーン 人数（CPU だけの試合）／ play ステージのシーン 人数 キャラクターの番号（1 人目をキーボードで動かす）／ timeattack ステージのシーン キャラクターの番号 ／ tutorial
     until 部品 メンバー 値 [秒] ／ set 部品 メンバー 値 ／ call 部品 関数 値…
-    試合の中: state 番号 名前=値…（状態を変える）／ coin 枚数 ／ sweep [残す枚数] ／ tobank 枚数 [連鎖] ／ skip 秒 ／ ends 秒 ／ click [キー] ／ camera x y 距離 ／ rules 番号
+    試合の中: state 番号 名前=値…（状態を変える）／ coin 枚数 ／ sweep [残す枚数] ／ tobank 枚数 [連鎖] ／ skip 秒 ／ ends 秒 ／ click [キー] ／ camera x y 距離 ／ rules 番号 ／ anime on・off（アニメ調の動き）
     知らせ: toast 種類 数 名前 ／ social emote・ping・vote 人 番号 [x y]（ネットワークにつながずに、描くところだけ）
 絵は、エディタの Game ビューと同じ描き方（カメラ → 画面に重ねる uGUI → OnGUI）で撮るので、遊んでいるときの見え方と同じになる。
 """

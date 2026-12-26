@@ -273,6 +273,10 @@ namespace Airerage.PlayMode.Tests
                         Camera.main.transform.position = new Vector3(v[0], v[1], -v[2]);
                         break;
                     }
+                    case "anime":
+                        // anime on|off: アニメ調の動き（docs/26 8.8）を見せるか。
+                        Airerage.Runtime.Settings.MotionSettings.Anime = a[1] == "on";
+                        break;
                     case "rules":
                         // rules 番号: オプションの RULES のプリセット（1 がミッション）。
                         PlayerPrefs.SetInt("Rules.Preset2", int.Parse(a[1]));
@@ -546,6 +550,11 @@ namespace Airerage.PlayMode.Tests
                 _image = new Texture2D(_width, _height, TextureFormat.RGB24, false);
                 _render = typeof(EditorGUIUtility).GetMethod("RenderPlayModeViewCamerasInternal", Any);
                 Assert.That(_render, Is.Not.Null, "Game ビューの描画の口がない（Unity の版が変わった）");
+            }
+            // 骨で動く網は、描く前に今の骨の位置で計算し直させる（しないと、画面のないバッチモードでは、体だけが古い姿勢のまま写る）。
+            foreach (SkinnedMeshRenderer skin in Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
+            {
+                skin.forceMatrixRecalculationPerRender = true;
             }
             _render.Invoke(null, new object[] { _target, 0, new Vector2(-1000f, -1000f), false, _hud });
             RenderTexture previous = RenderTexture.active;

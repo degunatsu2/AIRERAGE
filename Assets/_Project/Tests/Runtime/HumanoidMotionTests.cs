@@ -10,6 +10,7 @@ using Airerage.Core.Simulation;
 using Airerage.Core.Skills;
 using Airerage.Core.Wire;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Settings;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -108,6 +109,131 @@ namespace Airerage.Runtime.Tests
                 {
                     Assert.That(shapes, Does.Contain(shape.Key), face.Name);
                 }
+            }
+        }
+
+        // ---------------------------------------------------------------- アニメ調（コマ打ち。docs/26 8.8）
+
+        // 足首の位置（m。画面の右・上・奥、身長 1.60 m の寸法）。道具（kit の motion joints）が、骨の伸び縮みと体のつぶしを入れて計算した値。
+        private static readonly (int Tick, Vector3 Left, Vector3 Right)[] Kicks =
+        {
+            (4, new Vector3(0.1052f, 0.6399f, 0.0239f), new Vector3(0.9986f, 0.6527f, -0.3846f)),
+            (5, new Vector3(0.3109f, 0.7236f, -0.0935f), new Vector3(0.8721f, 1.1591f, -0.7173f)),
+            (12, new Vector3(1.0312f, 1.1133f, -0.7906f), new Vector3(0.2322f, 0.7086f, -0.1583f)),
+            (13, new Vector3(1.3419f, 0.5993f, -0.5547f), new Vector3(0.3975f, 0.6544f, -0.2196f)),
+        };
+
+        private static void Render(HumanoidModelView view, CharacterState state, int tick)
+        {
+            view.SetMoment(new CharacterMoment { Previous = state, Alpha = 1f, Tick = tick });
+            view.Render(state, Config.Combat, Config.Skills, 0f, Color.clear);
+        }
+
+        [Test]
+        public void TheAnimeKick_StretchesTheLeg_LikeTheTool_AndLeavesASmear([Values(1, -1)] int facing)
+        {
+            GameObject model = Object.Instantiate(Prefab());
+            try
+            {
+                var view = model.GetComponent<HumanoidModelView>();
+                Dictionary<string, Transform> bones = BonesOf(view.Model);
+                float scale = view.Model.localScale.x;
+                int tick = 0;
+                foreach ((int at, Vector3 left, Vector3 right) in Kicks)
+                {
+                    CharacterState state = Attacking(AttackSlot.AirSide, at);
+                    state.Facing = facing;
+                    Render(view, state, ++tick);
+                    foreach ((string bone, Vector3 expected) in new[] { ("Foot.L", left), ("Foot.R", right) })
+                    {
+                        string name = facing > 0 ? bone : bone == "Foot.L" ? "Foot.R" : "Foot.L";
+                        Vector3 foot = model.transform.InverseTransformPoint(bones[name].position);
+                        var wanted = new Vector3(expected.x * facing, expected.y - 0.8f, expected.z) * scale;
+                        Assert.That(Vector3.Distance(foot, wanted), Is.LessThan(0.006f), $"{at} {name}: {foot:F4}（{wanted:F4} のはず）");
+                    }
+                    Assert.That(view.Smear.TriangleCount, Is.GreaterThan(100), $"{at}: オバケが出る");
+                    Bounds smear = view.Smear.Filter.sharedMesh.bounds;
+                    Assert.That(facing > 0 ? smear.max.x : -smear.min.x, Is.GreaterThan(0.8f), $"{at}: 蹴った側に出る（{smear}）");
+                }
+                Render(view, Airborne(0f, 0f), ++tick);
+                Assert.That(view.Smear.TriangleCount, Is.Zero, "技が終わったら消える");
+                foreach (HumanoidModelView.Bone bone in Bones(view))
+                {
+                    Assert.That(bone.Transform.localScale, Is.EqualTo(Vector3.one), bone.Transform.name + " の大きさが元に戻る");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(model);
+            }
+        }
+
+        private static HumanoidModelView.Bone[] Bones(HumanoidModelView view)
+        {
+            var serialized = new SerializedObject(view);
+            SerializedProperty list = serialized.FindProperty("_bones");
+            var bones = new HumanoidModelView.Bone[list.arraySize];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bones[i].Transform = (Transform)list.GetArrayElementAtIndex(i).FindPropertyRelative("Transform").objectReferenceValue;
+            }
+            return bones;
+        }
+
+        [Test]
+        public void TheAnimeKick_HoldsEachDrawing_AndCutsToTheNext()
+        {
+            HumanoidMotion.Clip clip = Load()["gale_anime"];
+            HumanoidAnimator animator = NewAnimator();
+            int tick = 0;
+            Hold(animator, Airborne(0f, 0f), 10, ref tick);
+            var last = new HumanoidPose(animator.Shown.Rotations.Length);
+            float hair = 0f, passed = 0f;
+            int drawings = 0;
+            CharacterState before = Attacking(AttackSlot.AirSide, 0);
+            for (int ticks = 1; ticks <= 27; ticks++)
+            {
+                CharacterState now = Attacking(AttackSlot.AirSide, ticks);
+                foreach (float alpha in new[] { 0.25f, 0.5f, 0.75f, 1f })
+                {
+                    last.CopyFrom(animator.Shown);
+                    animator.Update(before, now, alpha, (tick + alpha) / 60.0, tick + 1, Config.Combat, Config.Skills, default);
+                    float turned = 0f;
+                    for (int i = 0; i < last.Rotations.Length; i++)
+                    {
+                        turned = Mathf.Max(turned, Quaternion.Angle(last.Rotations[i], animator.Shown.Rotations[i]));
+                    }
+                    HumanoidMotion.Cell cell = clip.CellAt(ticks - 1 + alpha);
+                    Assert.That(animator.Cell, Is.SameAs(cell), $"{ticks - 1 + alpha}");
+                    Assert.That(turned > 1f, Is.EqualTo(animator.CellChanged), $"{ticks - 1 + alpha}: 絵が変わったコマだけ、姿勢が変わる（{turned:0.0} 度）");
+                    drawings += animator.CellChanged ? 1 : 0;
+                    hair += animator.HairStep;
+                    passed += animator.Step;
+                }
+                tick++;
+                before = now;
+            }
+            Assert.That(drawings, Is.EqualTo(clip.Cells.Count), "どの絵も 1 回ずつ見せる");
+            Assert.That(hair, Is.EqualTo(passed).Within(6f), "髪は、絵が変わったときにまとめて進む");
+        }
+
+        [Test]
+        public void TheSmoothMotion_CanStillBeChosen()
+        {
+            bool saved = MotionSettings.Anime;
+            try
+            {
+                MotionSettings.Anime = true;
+                Assert.That(Shown(Attacking(AttackSlot.AirSide, 6)).Clip, Is.EqualTo("gale_anime"));
+                MotionSettings.Anime = false;
+                HumanoidAnimator animator = Shown(Attacking(AttackSlot.AirSide, 6));
+                Assert.That(animator.Clip, Is.EqualTo("gale"));
+                Assert.That(animator.Cell, Is.Null);
+                Assert.That(Shown(Attacking(AttackSlot.AirUp, 6)).Clip, Is.EqualTo("rise"), "ほかの技は変わらない");
+            }
+            finally
+            {
+                MotionSettings.Anime = saved;
             }
         }
 
@@ -453,7 +579,7 @@ namespace Airerage.Runtime.Tests
                     }
                 }
             }
-            foreach (string clip in new[] { "run", "air", "gale", "whirl", "dash", "hang", "hit", "guard" })
+            foreach (string clip in new[] { "run", "air", "gale_anime", "whirl", "dash", "hang", "hit", "guard" })
             {
                 Assert.That(seen, Does.Contain(clip), "一度も出ていない動きがある（台本を見直す）");
             }
@@ -517,6 +643,10 @@ namespace Airerage.Runtime.Tests
                     memory.enabled = false;
                     if (frame >= 60)                // 始めのうちは、使い回す物を作る
                     {
+                        if (memory.sampleBlockCount > 0)
+                        {
+                            TestContext.WriteLine($"{frame} フレーム目に {memory.sampleBlockCount} 回: {string.Join("・", Array.ConvertAll(models, model => $"{model.Animator.Clip} {model.Animator.Frame:0.0}"))}");
+                        }
                         allocated += memory.sampleBlockCount;
                         worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds - start);
                     }

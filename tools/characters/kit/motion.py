@@ -5,6 +5,7 @@
     bash tools/characters/kit/model.sh storm_runner motion strip 出力 [動き…]     横から見たコマを並べる（--turn 角度 で見る向きを変える）
     bash tools/characters/kit/model.sh storm_runner motion check [動き…]          関節・接地・なめらかさ・床と壁へのめり込みを数で調べる
     bash tools/characters/kit/model.sh storm_runner motion palm wall [コマ]       手のひらを壁に付ける腕 reach(…) の値を探す（20 秒ほど）
+    bash tools/characters/kit/model.sh storm_runner motion joints 出力.json 動き  コマ打ちの動きの関節の位置（オバケの下見 shape_lab の smear に渡す）
     bash tools/characters/kit/model.sh storm_runner motion export                 Unity が読むファイル（<名前>Motion.bytes）を書く
     bash tools/characters/kit/model.sh storm_runner motion blend                  .blend にアクションとして入れ直す（actions.py）
 
@@ -19,6 +20,13 @@
   reach(前, 上, 外, ひじを外へ上げる, …) は、手首の位置（前後は腰の真上から、上は地面から）。grip(…) は、同じことを胸に対して（胸が動けば付いていく）。
   aim(角度, 長さ, 外, …) は、肩から見て、前を 0・上を 90・後ろを 180 度とした方へ、手首を長さだけ離して置く。
 - LH・RH: 手の形の名前（HANDS）。
+
+アニメの絵のように、姿勢を 1 枚ずつ決めて、枚ごとに違う長さだけ見せる動き（コマ打ち。Clip(…, cells=True)。docs/26 8.8）では、キーポーズ 1 つが絵 1 枚で、
+次のキーのコマまで止まったまま見せる（間は作らない）。絵には、次の 3 つを足せる:
+
+- size={'LowerLeg.R': (長さの倍率, 太さの倍率), …}: 骨を伸ばす・太らせる（足の骨は全体の大きさ）。
+- squash=(横の倍率, 縦の倍率): 体全体を、画面の中でつぶす・伸ばす。
+- sweep=[sweep('R', 度, …), …]: 手足が通った跡のオバケ（SmearShape が描く）。度は、今の手足から見た尾の側の角度（上が正）。
 """
 import argparse
 import json
@@ -38,6 +46,8 @@ AIM = dict(theta=0, r=.43, s=0, swing=15, twist=0, wrist=0, dev=0)
 BODY = ('hip', 'tilt', 'spine', 'look', 'head')
 SPINE = (('Spine', .30), ('Chest', .35), ('UpperChest', .35))
 REACH_LIMIT = .999
+MIDDLE = .80                                                                     # 体の真ん中の高さ（m。試合の当たりの箱の真ん中）
+SWEEPS = ('sheet', 'lines', 'ghost')                                              # オバケの種類の番号（Unity の SmearKind と同じ順）
 FAST = ('cloak', 'castle', 'walljump')                                          # 一瞬で姿勢が変わる技（コマの間の飛びを大目に見る）
 
 
@@ -77,9 +87,16 @@ def aim(*a, **k):
     return _spec('aim', ('theta', 'r', 's', 'swing', 'twist', 'wrist', 'dev'), AIM, a, k)
 
 
+def sweep(limb, degrees, kind='sheet', gone=0.0, reach=1.0, seed=0):
+    """手足 limb（L・R・LA・RA）が通った跡。gone は消えた割合（0〜1）、reach は太さと届く長さの倍率、seed は毛羽立ちの並び。"""
+    if limb not in ('L', 'R', 'LA', 'RA') or kind not in SWEEPS:
+        raise ValueError(f'sweep {limb} {kind} はない')
+    return dict(limb=limb, degrees=float(degrees), kind=kind, gone=float(gone), reach=float(reach), seed=int(seed))
+
+
 def K(frame, **parts):
     """キーポーズ。書かなかった部分は、前後のキーの間をそのまま通る。"""
-    known = BODY + ('L', 'R', 'LA', 'RA', 'LH', 'RH')
+    known = BODY + ('L', 'R', 'LA', 'RA', 'LH', 'RH', 'size', 'squash', 'sweep')
     for k in parts:
         if k not in known:
             raise TypeError(f'キーポーズに {k} はない')
@@ -109,12 +126,17 @@ class Clip:
     face: [(コマ, 表情の名前)…]。lag: 腕・頭・手首を、胴より何コマ遅らせるか。curve: 'pchip'（行きすぎない）か 'cubic'（なめらかに通り抜ける。くり返す動き）。
     life: 止まって見える動きに足す、呼吸と体の揺らぎの強さ（1 で、ふつうに立っている人くらい）。step: 書き出すときに、何コマごとに持つか（ゆっくりした
     長い動きは 3〜4。間は Unity がつなぐ）。
+    cells: キーポーズ 1 つを絵 1 枚として、次のキーまで止めて見せる（コマ打ち）。くり返す動きと、step・life・lag には使えない。
     ground: 足が地面にある動き（床へのめり込みを調べる）。wall: 背中の側の壁に触れる動き。体の中心から壁の面までの長さ（m。手足が壁に付いているかを調べる）。
     """
 
-    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note='', life=0.0, step=1):
+    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note='', life=0.0, step=1, cells=False):
         s.name, s.n, s.loop, s.turn, s.marks, s.speed, s.param, s.face, s.ground, s.wall, s.note = name, n, loop, turn, dict(marks or {}), speed, param, list(face or []), ground, wall, note
-        s.life, s.step = life, step
+        s.life, s.step, s.cells = life, step, cells
+        if cells and (loop or half or life or step != 1 or lag):
+            raise ValueError(f'{name}: コマ打ちの動きには、loop・half・life・step・lag を使えない')
+        if not cells and any(k in p for _, p in keys for k in ('size', 'squash', 'sweep')):
+            raise ValueError(f'{name}: size・squash・sweep は、コマ打ちの動き（cells=True）だけ')
         if step > 1 and n % step:
             raise ValueError(f'{name}: 長さ {n} が step {step} で割り切れない')
         s.lag = dict(arm=0.0, head=0.0, hand=0.0)
@@ -127,6 +149,10 @@ class Clip:
     @property
     def frames(s):
         return s.n if s.loop else s.n + 1
+
+    def cell(s, t):
+        """コマ打ちの動きで、コマ t に見せる絵（キーポーズ）。"""
+        return s.keys[max([i for i, k in enumerate(s.keys) if k[0] <= t + 1e-6], default=0)]
 
 
 # ---------------------------------------------------------------- 回転の計算
@@ -234,6 +260,15 @@ class Body:
         s.names = [n for n in rig.BONES if not n.startswith(rig.HELPERS)]
         s.moving = [n for n in s.names if not n.startswith(('Hair', 'Ponytail', 'Eye'))]
         s.hands = {k: s._hand(f('.L')) for k, f in hands(rig).items()}
+
+    def stretch(s, bone, along, thick):
+        """骨を、先の骨の向きへ along 倍に伸ばし、太さを thick 倍にする行列（元の姿勢の座標）。先の骨がない足は、全体の大きさ。"""
+        name, sd = bone.split('.')
+        end = dict(UpperLeg='LowerLeg', LowerLeg='Foot', UpperArm='LowerArm', LowerArm='Hand').get(name)
+        if end is None:
+            return np.eye(3) * along
+        d = unit(s.head[f'{end}.{sd}'] - s.head[bone])
+        return np.eye(3) * thick + (along - thick) * np.outer(d, d)
 
     def _hand(s, pose):
         o = {}
@@ -531,6 +566,7 @@ class Player:
     def pose(s, t):
         """コマ t の (骨 → 親に対する回転, 腰のずれ)。"""
         b, c = s.b, s.c
+        t = c.cell(t)[0] if c.cells else t
         v = s._values(s._wrap(t), c.lag['head'])
         R, G, _ = s._spine(v)
         if s.relative:
@@ -595,13 +631,22 @@ class Player:
         """コマ t の、骨ごとの行列（元の位置 → 動いた位置）。補助の骨も入る。"""
         R, off = s.pose(t)
         R.update(s.b.rig.follow(R))
+        size = s.c.cell(t)[1].get('size', {}) if s.c.cells else {}
         M = {}
         for n, (pr, h, _, _) in s.b.B.items():
             a = np.eye(4)
-            a[:3, :3] = R.get(n, np.eye(3))
+            a[:3, :3] = R.get(n, np.eye(3)) @ s.b.stretch(n, *size[n]) if n in size else R.get(n, np.eye(3))
             h = np.asarray(h, float)
             a[:3, 3] = h - a[:3, :3] @ h + (off if pr is None else 0)
             M[n] = (M[pr] if pr else np.eye(4)) @ a
+        squash = s.c.cell(t)[1].get('squash') if s.c.cells else None
+        if squash:                                                               # 画面の中で、体の真ん中を中心につぶす（Unity の _pose.localScale）
+            import film
+            V = film.view(np.eye(3), s.c.turn).T
+            S, mid = np.linalg.inv(V) @ np.diag((*squash, 1.0)) @ V, np.array([0, 0, MIDDLE])
+            Q = np.eye(4)
+            Q[:3, :3], Q[:3, 3] = S, mid - S @ mid
+            M = {n: Q @ m for n, m in M.items()}
         return M
 
 
@@ -624,26 +669,55 @@ def strip(kit, body, clips, out, turn=None, every=None, wide=False, span=None):
     import film
     cloud = film.Cloud.load(kit)
     d = kit.out(out)
+    size, ppm, mid = ((420, 400), 150, (0, .78)) if wide else ((290, 330), 165, (.02, .80))
     for c in clips:
         p = Player(body, c)
         n = c.frames
+        under = _smears(kit, body, c, size, ppm, mid) if c.cells else {}
         step = every or max(1, int(np.ceil(n / 14)))
         at = sorted(set(range(0, n, step)) | {int(round(m)) for m in c.marks.values() if m < n} | ({n - 1} if not c.loop else set()))
+        if c.cells:                                                              # コマ打ち: 絵を 1 枚ずつ。数字は「始まりのコマ×見せる長さ」
+            at = [k[0] for k in c.keys]
+            held = dict(zip(at, np.diff(at + [c.n])))
         if span:
             at = [t for t in range(span[0], min(span[1], n - 1) + 1, every or 1)]
         ims = []
         for t in at:
-            size, ppm, mid = ((420, 400), 150, (0, .78)) if wide else ((290, 330), 165, (.02, .80))
-            im = film.picture(cloud, p.matrices(t), c.turn if turn is None else turn, size, ppm, mid)
+            im = film.picture(cloud, p.matrices(t), c.turn if turn is None else turn, size, ppm, mid, back=under.get(t))
             y = int(size[1] / 2 + mid[1] * ppm)
             cv2.line(im, (0, y), (size[0], y), (110, 120, 118), 1)
             x = int(size[0] / 2 - mid[0] * ppm)
             cv2.line(im, (x, y - 4), (x, y + 6), (60, 60, 200), 1)
-            film.text(im, f'{t}' + ''.join(f' {k}' for k, m in c.marks.items() if int(round(m)) == t), (6, 16))
+            film.text(im, (f'{t} x{held[t]}' if c.cells and t in held else f'{t}') + ''.join(f' {k}' for k, m in c.marks.items() if int(round(m)) == t), (6, 16))
             ims.append(im)
         im = film.rows(ims, 7 if not wide else 5)
         cv2.imwrite(os.path.join(d, c.name + '.png'), im)
         print('並べた', c.name, im.shape[1], 'x', im.shape[0])
+
+
+def _smears(kit, body, clip, size, ppm, mid, up=2):
+    """コマ打ちの動きのオバケの絵（絵の始まりのコマ → 画像）。ゲームの中の描く処理（SmearShape）を、shape_lab で動かして描く。"""
+    import subprocess
+    if not any(p.get('sweep') for _, p in clip.keys):
+        return {}
+    lab = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'video', 'shape_lab')
+    work = os.path.join(kit.work, 'shape_lab')
+    os.makedirs(work, exist_ok=True)
+    path, raw = os.path.join(work, 'joints.json'), os.path.join(work, 'smear.rgb')
+    joints(body, clip, path, (*mid, size[1] / ppm))
+    built = subprocess.run(['dotnet', 'build', os.path.join(lab, 'shape_lab.csproj'), '-c', 'Release', '-v', 'q', '--nologo', '-o', os.path.join(work, 'bin'),
+                            f'-p:BaseIntermediateOutputPath={os.path.join(work, "obj")}/'], capture_output=True, text=True)
+    if built.returncode:
+        raise SystemExit('\n'.join(sorted({q for q in built.stdout.split('\n') if 'error' in q})[:20]))
+    n, W, H = len(clip.keys), size[0] * up, size[1] * up
+    fonts = os.path.join(lab, '..', '..', '..', 'Assets', '_Project', 'Resources')
+    subprocess.run(['dotnet', os.path.join(work, 'bin', 'shape_lab.dll'), 'smear', '0', str(n / 60), '60', str(W), str(H), fonts, raw],
+                   check=True, capture_output=True, env={**os.environ, 'SHAPE_LAB_SMEAR': path})
+    im = np.fromfile(raw, np.uint8).reshape(n, H, W, 3)[..., ::-1].copy()
+    ground = np.array([148, 115, 92])                                            # shape_lab の何も描いていない所の色（BGR）
+    import film
+    im[(np.abs(im.astype(int) - ground).max(-1) <= 1)] = film.BACK
+    return {k[0]: q for k, q in zip(clip.keys, im)}
 
 
 # ---------------------------------------------------------------- 確認
@@ -677,7 +751,7 @@ def check(body, clips, cloud=None):
             for q in ('Hips', 'UpperChest', 'Head', 'UpperArm.L', 'UpperArm.R', 'LowerArm.L', 'LowerArm.R', 'UpperLeg.L', 'UpperLeg.R', 'LowerLeg.L', 'LowerLeg.R'):
                 jump.append((np.degrees(np.linalg.norm(rotvec(A[q].T @ B[q]))), q, t))
         a, q, t = max(jump)
-        if a > (130 if c.param else 115 if 'a' in c.marks or c.name in FAST else 70):        # param のコマは時間ではなく向き（22.5 度ごと）
+        if not c.cells and a > (130 if c.param else 115 if 'a' in c.marks or c.name in FAST else 70):        # param のコマは時間ではなく向き（22.5 度ごと）
             note.append(f'{q} が 1 コマで {a:.0f} 度回る（コマ {t}）')
         if cloud is not None and c.ground:
             low = (0.0, 0, 0)
@@ -771,7 +845,7 @@ def export(kit, body, module, path):
     o = bytearray(b'AMOT')
     s = lambda t: struct.pack('<B', len(t.encode())) + t.encode()
     names = body.moving
-    o += struct.pack('<HH', 2, len(names))
+    o += struct.pack('<HH', 3, len(names))
     for n in names:
         o += s(n)
     o += struct.pack('<fff', *(body.head['Hips'] * (-1, 1, 1))[[0, 2, 1]] * (1, 1, -1))
@@ -785,8 +859,9 @@ def export(kit, body, module, path):
     for c in clips:
         p = Player(body, c)
         n = c.frames
-        P = [p.pose(t) for t in range(0, n, c.step)]
+        P = [p.pose(t) for t in ([k[0] for k in c.keys] if c.cells else range(0, n, c.step))]
         o += s(c.name) + struct.pack('<HBBffff', len(P), c.step, 1 if c.loop else 0, c.turn, c.speed, *(c.param or (0, 0)))
+        o += struct.pack('<H', c.n if c.cells else 0) + (_cells(c, names, s) if c.cells else b'')
         o += struct.pack('<B', len(c.marks))
         for k, m in c.marks.items():
             o += s(k) + struct.pack('<f', m)
@@ -812,6 +887,39 @@ def export(kit, body, module, path):
     with open(path, 'wb') as f:
         f.write(o)
     print(f'書いた {os.path.relpath(path)}  動き {len(clips)}、{sum(c.frames for c in clips)} コマ（持つのは {sum((c.frames + c.step - 1) // c.step for c in clips)} コマ）、{len(o) // 1024} KB')
+
+
+def _cells(c, names, text):
+    """コマ打ちの動きの、絵ごとの始まりのコマ・体のつぶし・骨の大きさ・オバケ。"""
+    o = bytearray()
+    for f, p in c.keys:
+        size, sweeps = p.get('size', {}), p.get('sweep', [])
+        o += struct.pack('<fffBB', f, *p.get('squash', (1, 1)), len(size), len(sweeps))
+        for b, (along, thick) in size.items():
+            o += struct.pack('<Bff', names.index(b), along, thick)
+        for w in sweeps:
+            o += struct.pack('<BBfffB', ('L', 'R', 'LA', 'RA').index(w['limb']), SWEEPS.index(w['kind']), w['degrees'], w['gone'], w['reach'], w['seed'])
+    return bytes(o)
+
+
+def joints(body, clip, out, view=(0, .78, 2.667)):
+    """コマ打ちの動きの、絵ごとの手足の関節の位置を、画面の（右, 上）で JSON に書く（オバケの形を Unity なしで試す shape_lab の smear のため）。"""
+    import film
+    p = Player(body, clip)
+    ends = {}
+    for sd in 'LR':
+        side = np.array([1 if sd == 'L' else -1, 1, 1])
+        ends[sd] = [(f'UpperLeg.{sd}', body.head[f'UpperLeg.{sd}']), (f'LowerLeg.{sd}', body.head[f'LowerLeg.{sd}']), (f'Foot.{sd}', body.head[f'Foot.{sd}']),
+                    (f'Toes.{sd}', (body.sole + [0, -.075, .02]) * side), (f'Foot.{sd}', (body.sole + [0, .155, .02]) * side)]
+        ends[sd + 'A'] = [(f'UpperArm.{sd}', body.head[f'UpperArm.{sd}']), (f'LowerArm.{sd}', body.head[f'LowerArm.{sd}']), (f'Hand.{sd}', body.head[f'Hand.{sd}']),
+                          (f'Hand.{sd}', body.head[f'MiddleDistal.{sd}']), (f'Hand.{sd}', body.head[f'ThumbProximal.{sd}'])]
+    cells = []
+    for (f, parts), after in zip(clip.keys, [k[0] for k in clip.keys[1:]] + [clip.n]):
+        M = p.matrices(f)
+        at = {k: [[round(float(x), 4) for x in film.view((M[b] @ np.r_[q, 1])[None, :3], clip.turn)[0]] for b, q in v] for k, v in ends.items()}
+        cells.append(dict(at=f, hold=after - f, limbs=at, sweep=parts.get('sweep', [])))
+    with open(out, 'w') as f:
+        json.dump(dict(name=clip.name, view=view, cells=cells), f)
 
 
 def samples(body, module, path):
@@ -849,7 +957,7 @@ def load(kit):
 
 def main(kit, a):
     p = argparse.ArgumentParser(prog='motion')
-    p.add_argument('what', choices=('strip', 'check', 'palm', 'export', 'blend'))
+    p.add_argument('what', choices=('strip', 'check', 'palm', 'joints', 'export', 'blend'))
     p.add_argument('names', nargs='*')
     p.add_argument('--turn', type=float)
     p.add_argument('--every', type=int)
@@ -863,6 +971,8 @@ def main(kit, a):
     if a.what == 'palm':
         import film
         return palm(body, next(c for c in motions.CLIPS if c.name == a.names[0]), film.Cloud.load(kit), int(a.names[1]) if len(a.names) > 1 else 0)
+    if a.what == 'joints':
+        return joints(body, next(c for c in motions.CLIPS if c.name == a.names[1]), a.names[0])
     out = a.names.pop(0) if a.what == 'strip' else None
     clips = [c for c in motions.CLIPS if not a.names or any(c.name == n or (n.endswith('*') and c.name.startswith(n[:-1])) for n in a.names)]
     if not clips:

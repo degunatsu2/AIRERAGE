@@ -66,6 +66,8 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private float _hipsScale = 1f;
         [SerializeField] private HelperBoneFollow _helpers;
         [SerializeField] private HairSway _hair = new HairSway();
+        [Tooltip("アニメ調の動きで、速く振った手足が残す絵")]
+        [SerializeField] private LimbSmear _smear = new LimbSmear();
         [Tooltip("身に付けたストックホルダー（なければ空）")]
         [SerializeField] private StockHolderView _holder;
         [Tooltip("ワイヤーを握る所（手の骨と、手のひらまでのずれ。[0] = 左手、[1] = 右手）")]
@@ -77,6 +79,8 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Vector3[] _heelwards = Array.Empty<Vector3>();
 
         private HumanoidAnimator _animator;
+        private Vector3[] _along;           // 骨の先の向き（骨の軸で、いちばん近い軸。先の骨がなければ 0）
+        private bool _resized;
         private Renderer[] _renderers;
         private Surface[] _surfaces;
         private MaterialPropertyBlock _block;
@@ -124,6 +128,7 @@ namespace Airerage.Runtime.Presentation
         }
 
         public HairSway Hair => _hair;
+        public LimbSmear Smear => _smear;
         public Transform Model => _model;
         public HumanoidMove[] Moves => _moves;
         public StockHolderView Holder => _holder;
@@ -274,9 +279,48 @@ namespace Airerage.Runtime.Presentation
             _pose.localRotation = Quaternion.Euler(0f, spin, 0f) * Quaternion.Euler(0f, 0f, pose.Roll);
             _model.localRotation = Quaternion.Euler(0f, _animator.Yaw, 0f);
             Apply(pose);
-            _hair.Apply(transform.position, velocity, _animator.Step, _animator.Snapped);
-            RenderFace(_animator.Face, _animator.Step, _animator.Snapped);
+            HumanoidMotion.Cell cell = _animator.Cell;
+            if (_animator.CellChanged)
+            {
+                Resize(cell);
+                if (cell != null)
+                {
+                    _smear.Draw(cell, _animator.Facing, _palette);
+                }
+                else
+                {
+                    _smear.Clear();
+                }
+            }
+            _hair.Apply(transform.position, velocity, _animator.HairStep, _animator.Snapped);
+            RenderFace(_animator.Face, _animator.Step, _animator.Snapped || cell != null);
             RenderColors(flash);
+        }
+
+        // コマ打ちの絵 cell の、体のつぶしと骨の伸び縮み（null なら元に戻す）。伸ばした骨の先の骨も、一緒に伸びる（kit/motion.py の matrices と同じ）。
+        private void Resize(HumanoidMotion.Cell cell)
+        {
+            if (_resized)
+            {
+                foreach (Bone bone in _bones)
+                {
+                    bone.Transform.localScale = Vector3.one;
+                }
+                _pose.localScale = Vector3.one;
+                _resized = false;
+            }
+            if (cell == null)
+            {
+                return;
+            }
+            _resized = true;
+            _pose.localScale = new Vector3(cell.Squash.x, cell.Squash.y, 1f);
+            foreach (HumanoidMotion.Size size in cell.Sizes)
+            {
+                int i = _animator.Facing > 0 ? size.Bone : _motion.Motion.Opposite[size.Bone];
+                Vector3 along = _along[i];
+                _bones[i].Transform.localScale = along == Vector3.zero ? Vector3.one * size.Along : Vector3.one * size.Thick + along * (size.Along - size.Thick);
+            }
         }
 
         /// <summary>姿勢を骨に当てる（髪は HairSway が動かす）。</summary>
@@ -321,6 +365,11 @@ namespace Airerage.Runtime.Presentation
             _colorsChanged = true;
         }
 
+        private void OnDestroy()
+        {
+            _smear.Destroy();
+        }
+
         private void Prepare()
         {
             if (_animator != null)
@@ -333,6 +382,19 @@ namespace Airerage.Runtime.Presentation
                 throw new InvalidOperationException($"{name}: 骨の数 {_bones.Length} が、動きのデータの {motion.Bones.Length} と違う（プレハブを作り直す）");
             }
             _animator = new HumanoidAnimator(motion, _moves, _model.localScale.x);
+            _along = new Vector3[_bones.Length];
+            for (int i = 0; i < _along.Length; i++)
+            {
+                _along[i] = AlongOf(motion.Bones, i);
+            }
+            foreach (HumanoidMove move in _moves)
+            {
+                if (!string.IsNullOrEmpty(move.Anime))
+                {
+                    _smear.Prepare(_palette);
+                    break;
+                }
+            }
             // ストックホルダーは、自分の色の決め方（StockHolderView）を持つので、ここでは塗らない。
             var renderers = new List<Renderer>();
             var surfaces = new List<Surface>();
@@ -379,6 +441,25 @@ namespace Airerage.Runtime.Presentation
             shapes.Values.CopyTo(_shapes, 0);
             // 同じキャラクターが並んでも、まばたきがそろわないようにする。
             _random ^= (uint)GetInstanceID() * 2654435761u;
+        }
+
+        // 腕と脚の骨の、先の骨への向き（骨の軸のうち、いちばん近いもの）。ほかの骨は 0（伸ばすときは全体の大きさ）。
+        private Vector3 AlongOf(string[] names, int bone)
+        {
+            string name = names[bone];
+            string side = name.Substring(Mathf.Max(0, name.Length - 2));
+            string next = name.StartsWith("UpperLeg", StringComparison.Ordinal) ? "LowerLeg" + side
+                : name.StartsWith("LowerLeg", StringComparison.Ordinal) ? "Foot" + side
+                : name.StartsWith("UpperArm", StringComparison.Ordinal) ? "LowerArm" + side
+                : name.StartsWith("LowerArm", StringComparison.Ordinal) ? "Hand" + side : null;
+            int found = next == null ? -1 : Array.IndexOf(names, next);
+            if (found < 0)
+            {
+                return Vector3.zero;
+            }
+            Vector3 to = _bones[found].Transform.localPosition;
+            var size = new Vector3(Mathf.Abs(to.x), Mathf.Abs(to.y), Mathf.Abs(to.z));
+            return size.x > size.y && size.x > size.z ? Vector3.right : size.y > size.z ? Vector3.up : Vector3.forward;
         }
 
         // ---------------------------------------------------------------- 表情

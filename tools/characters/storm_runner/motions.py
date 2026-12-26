@@ -5,7 +5,7 @@
 """
 from math import cos, pi, radians, sin
 
-from motion import Clip, K, aim, arm, foot, grip, leg, mirrored, reach
+from motion import Clip, K, aim, arm, foot, grip, leg, mirrored, reach, sweep
 
 # 表情の組み合わせ（形の名前は rig.py の FACES と同じ）。
 FACES = {
@@ -325,6 +325,31 @@ ATTACK = [
         K(25, hip=(.08, .0, 0), tilt=(-10, -20, -4), spine=(8, -4, 0), look=(6, -8, 0), R=leg(34, 104, 28), L=leg(66, 92, 20), RA=arm(40, 62, 42), LA=arm(-6, 60, 50), LH='claw', RH='claw'),
         K(34, look=(2, -10, 0), **AIR_FALL),
     ], turn=20, marks=dict(a=5, b=19, c=30), face=[(0, 'focus'), (4, 'shout'), (9, 'grit'), (12, 'shout'), (22, 'plain')]),
+
+    # 空中・横のアニメ調（docs/26 8.8）: 同じ 2 段蹴りを、絵 13 枚のコマ打ちで。ためは長く、振りは 1 コマのオバケ、当たる絵は伸ばした脚で止める。
+    # 判定の出るコマ（5 と 13）で、いちばん伸びた絵に切り替わる。
+    Clip('gale_anime', 28, [
+        K(0, hip=(-.06, -.05, 0), tilt=(18, 14, 0), spine=(34, 16, 0), look=(6, -6, 0), R=leg(96, 138, 10), L=leg(86, 130, 24), RA=arm(66, 112, 6, 30), LA=arm(48, 116, 6, 30), LH='fist', RH='fist'),
+        K(2, hip=(-.10, .05, 0), tilt=(26, 30, 6), spine=(16, 34, 0), look=(-4, -10, 0), R=leg(-44, 104, 40, 4, 0), L=leg(78, 128, 30), RA=arm(-86, 40, 40), LA=arm(92, 40, 20, 10), LH='open', RH='fist'),
+        K(4, hip=(.06, .05, 0), tilt=(-34, 4, 4), spine=(2, -8, 0), look=(4, -6, 0), R=leg(48, 6, 46, -2, 0), L=leg(58, 136, 36), RA=arm(-52, 30, 40), LA=arm(30, 34, 46), LH='blade', RH='blade',
+          size={'UpperLeg.R': (1.16, .95), 'LowerLeg.R': (1.26, .92), 'Foot.R': (1.16, 1.16)}, squash=(1.08, .95), sweep=[sweep('R', -112, seed=1)]),
+        K(5, hip=(.20, .06, 0), tilt=(-60, -14, 10), spine=(-6, -34, 0), look=(8, -4, 0), R=leg(50, 0, 46, -2, 0), L=leg(64, 146, 42), RA=arm(-112, 12, 40), LA=arm(74, 14, 60), LH='open', RH='open',
+          size={'UpperLeg.R': (1.12, .97), 'LowerLeg.R': (1.26, .96), 'Foot.R': (1.36, 1.36)}, squash=(1.05, .97), sweep=[sweep('R', -128, 'lines', .25, seed=1)]),
+        K(7, hip=(.19, .05, 0), tilt=(-54, -12, 8), spine=(-2, -30, 0), look=(6, -4, 0), R=leg(46, 3, 42, -2, 0), L=leg(60, 140, 38), RA=arm(-124, 16, 36), LA=arm(86, 18, 54),
+          size={'LowerLeg.R': (1.06, 1.0), 'Foot.R': (1.14, 1.14)}, sweep=[sweep('R', -132, 'lines', .75, seed=1)]),
+        K(10, hip=(.08, .05, 0), tilt=(-8, -52, -8), spine=(34, -12, 0), look=(8, -6, 0), R=leg(86, 132, 26), L=leg(112, 146, 20), RA=arm(40, 108, 8, 30), LA=arm(30, 110, 8, 30), LH='fist', RH='fist',
+          sweep=[sweep('R', 0, 'ghost', .3, seed=2)]),
+        K(11, hip=(-.02, .12, 0), tilt=(-40, -16, -6), spine=(26, -20, 0), look=(2, -4, 0), R=leg(34, 126, 34), L=leg(148, 34, 24, 2, 0), RA=arm(-88, 34, 40), LA=arm(70, 60, 24, 12), LH='claw', RH='claw'),
+        K(12, hip=(.22, .05, 0), tilt=(-48, -52, -18), spine=(2, 18, 4), look=(12, 0, 0), R=leg(72, 148, 40), L=leg(58, 5, 46, 12, 2), RA=arm(60, 24, 40), LA=arm(-30, 20, 40), LH='blade', RH='blade',
+          size={'UpperLeg.L': (1.20, .95), 'LowerLeg.L': (1.32, .92), 'Foot.L': (1.24, 1.24)}, squash=(1.10, .93), sweep=[sweep('L', 118, seed=3)]),
+        K(13, hip=(.36, -.03, 0), tilt=(-60, -46, -22), spine=(-6, 26, 6), look=(14, -2, 0), R=leg(70, 150, 44, 8), L=leg(14, 0, 46, 14, 4), RA=arm(136, 10, 34, 10), LA=arm(-82, 10, 30), LH='open', RH='open',
+          size={'UpperLeg.L': (1.16, .97), 'LowerLeg.L': (1.32, .96), 'Foot.L': (1.46, 1.46)}, squash=(1.07, .96), sweep=[sweep('L', 138, 'lines', .2, seed=3)]),
+        K(15, hip=(.35, -.04, 0), tilt=(-54, -42, -18), spine=(-2, 22, 6), look=(12, -2, 0), R=leg(66, 142, 40, 8), L=leg(15, 3, 42, 14, 4), RA=arm(148, 16, 30, 10), LA=arm(-94, 14, 28),
+          size={'LowerLeg.L': (1.08, 1.0), 'Foot.L': (1.18, 1.18)}, sweep=[sweep('L', 142, 'lines', .72, seed=3)]),
+        K(19, hip=(.22, -.03, 0), tilt=(-34, -32, -10), spine=(8, 10, 2), look=(8, -6, 0), R=leg(52, 122, 32, 6), L=leg(34, 30, 36, 10), RA=arm(96, 48, 40), LA=arm(-52, 48, 40), LH='claw', RH='claw'),
+        K(22, hip=(.10, -.03, 0), tilt=(-6, -18, -4), spine=(16, -4, 0), look=(6, -8, 0), R=leg(36, 104, 28), L=leg(70, 96, 22), RA=arm(48, 66, 40), LA=arm(6, 66, 46)),
+        K(25, hip=(.03, .0, 0), tilt=(6, -4, 0), spine=(8, -10, 0), look=(4, -10, 0), R=leg(22, 90, 30), L=leg(64, 92, 18), RA=arm(108, 40, 48), LA=arm(36, 48, 52)),
+    ], turn=20, cells=True, marks=dict(a=5, b=19, c=28), face=[(0, 'focus'), (4, 'shout'), (10, 'grit'), (12, 'shout'), (19, 'grit'), (22, 'plain')]),
 
     # 空中・上: 後ろへ回りながら、脚で頭の上をけり上げる（サマーソルト）
     Clip('rise', 26, [

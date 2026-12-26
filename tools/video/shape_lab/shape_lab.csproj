@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="UnityStub.cs;Program.cs;Scenes.cs" />
     <Compile Include="$(Runtime)/UI/UiEase.cs" />
+    <Compile Include="$(Runtime)/Presentation/Vfx/SmearShape.cs" />
     <Compile Include="$(Runtime)/UI/Shapes/*.cs" Exclude="$(Runtime)/UI/Shapes/*Graphic.cs;$(Runtime)/UI/Shapes/*View.cs;$(Runtime)/UI/Shapes/ShapeStage.cs" />
   </ItemGroup>
 </Project>

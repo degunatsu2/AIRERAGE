@@ -14,6 +14,7 @@ using Airerage.Runtime.Data;
 using Airerage.Runtime.DebugTools;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Settings;
 using Airerage.Runtime.Simulation;
 using NUnit.Framework;
 using UnityEngine;
@@ -31,7 +32,7 @@ namespace Airerage.PlayMode.Tests
     /// 選んだときだけ動く）。1 フレームを 1/60 秒に決めて進めるので、描くのが遅い PC で撮っても動きの速さは変わらない。
     /// 環境変数: AIRERAGE_FILM_TAKES = 撮る場面（カンマ区切り。なければ全部）、AIRERAGE_FILM_SIZE = 幅x高さ（なければ 640x480）、
     /// AIRERAGE_FILM_ZOOM = 寄り具合（なければ 1）、AIRERAGE_FILM_EVERY = 何ティックごとに撮るか（なければ 1）、AIRERAGE_FILM_FULL = 1 なら試合と同じ画質（影・画面の効果）で描く、
-    /// AIRERAGE_FILM_CLEAN = 1 なら検証用の枠と線を写さない。
+    /// AIRERAGE_FILM_CLEAN = 1 なら検証用の枠と線を写さない、AIRERAGE_FILM_SMOOTH = 1 ならアニメ調の動き（docs/26 8.8）を使わない。
     /// 絵は Logs/Film/場面/0000.png（番号はティック）。xvfb-run と -force-glcore で動かす。
     /// </summary>
     [Explicit("動きを撮るときだけ")]
@@ -110,6 +111,7 @@ namespace Airerage.PlayMode.Tests
             new Take { Name = "dash", Start = new NVector3(-10f, 0.9f, 0f), Beats = new[] { new Beat(20), new Beat(50, 1f, InputButtons.Attack), new Beat(30, -1f, InputButtons.Attack), new Beat(40) } },
             new Take { Name = "neutral", Start = new NVector3(0f, 6f, 0f), Beats = new[] { new Beat(4), new Beat(40, 0f, InputButtons.Attack), new Beat(30) } },
             new Take { Name = "side", Start = new NVector3(-4f, 6f, 0f), Beats = new[] { new Beat(4, 1f), new Beat(36, 1f, InputButtons.Attack), new Beat(30) } },
+            new Take { Name = "sideleft", Start = new NVector3(4f, 6f, 0f), Beats = new[] { new Beat(4, -1f), new Beat(36, -1f, InputButtons.Attack), new Beat(30) } },
             new Take { Name = "up", Start = new NVector3(0f, 6f, 0f), Beats = new[] { new Beat(4), new Beat(36, 0f, InputButtons.Attack, 1f), new Beat(30) } },
             new Take { Name = "down", Start = new NVector3(-4f, 9f, 0f), Height = 5f, Beats = new[] { new Beat(4), new Beat(4, 0f, InputButtons.Attack, -1f), new Beat(70) } },
             new Take { Name = "downhold", Start = new NVector3(-4f, 11f, 0f), Height = 5f, Beats = new[] { new Beat(4), new Beat(28, 0f, InputButtons.Attack, -1f), new Beat(60) } },
@@ -252,6 +254,12 @@ namespace Airerage.PlayMode.Tests
             /// <summary>center を画面の真ん中に、画面の高さを height（m）にして撮る。</summary>
             public void Shoot(Camera camera, Vector3 center, float height, string path)
             {
+                // 骨で動く網は、ふつうはフレームの終わりに 1 回だけ計算される。Render で描く前に、今の骨の位置で計算し直させる
+                // （しないと、体だけが 1 コマ前の姿勢で写る）。
+                foreach (SkinnedMeshRenderer skin in Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
+                {
+                    skin.forceMatrixRecalculationPerRender = true;
+                }
                 float distance = height / _zoom * 0.5f / Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
                 camera.transform.SetPositionAndRotation(center + Vector3.back * distance, Quaternion.identity);
                 RenderTexture previous = camera.targetTexture;
@@ -315,6 +323,8 @@ namespace Airerage.PlayMode.Tests
             }
             var studio = new Studio("640x480");
             Time.captureDeltaTime = 1f / SimTime.TicksPerSecond;
+            bool anime = MotionSettings.Anime;
+            MotionSettings.Anime = Setting("SMOOTH", "0") != "1";
             var log = new List<string>();
             try
             {
@@ -383,6 +393,7 @@ namespace Airerage.PlayMode.Tests
             finally
             {
                 Time.captureDeltaTime = 0f;
+                MotionSettings.Anime = anime;
                 QualitySettings.SetQualityLevel(quality, true);
                 File.WriteAllLines($"{Folder}/log.txt", log);
             }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Airerage.Runtime.Presentation;
+using Airerage.Runtime.Presentation.Vfx;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -57,7 +58,18 @@ namespace Airerage.Editor.Characters
 
             /// <summary>右手の、ワイヤーを握る所（手の骨の付け根から。Unity でのモデルの軸で、モデルの寸法の m）。左手は左右を反対にする。</summary>
             public Vector3 Grip;
+
+            /// <summary>アニメ調の動きで、速く振った脚と腕が残す絵の色の帯（付け根から先へ）。</summary>
+            public LimbSmear.Band[] LegBands = Array.Empty<LimbSmear.Band>();
+            public LimbSmear.Band[] ArmBands = Array.Empty<LimbSmear.Band>();
         }
+
+        // つま先（つま先の骨から）・かかと（足の骨から）・中指の先と親指の付け根（手の骨から）。左の手足の、Unity でのモデルの軸（m）。
+        // 動きの道具（tools/characters/kit/motion.py の joints）と同じ所。
+        private static readonly Vector3 ToeTip = new Vector3(0f, 0f, 0.075f);
+        private static readonly Vector3 HeelEnd = new Vector3(-0.022f, -0.068f, -0.051f);
+        private static readonly Vector3 FingerTip = new Vector3(-0.094f, -0.065f, 0.007f);
+        private static readonly Vector3 ThumbRoot = new Vector3(-0.004f, -0.010f, 0.012f);
 
         // 足首の骨から、かかとの後ろ（足に付ける光の翼の付け根）まで（Unity でのモデルの軸、m）。
         private static readonly Vector3 Heel = new Vector3(0f, 0.035f, -0.10f);
@@ -127,6 +139,12 @@ namespace Airerage.Editor.Characters
                     new[] { Find("Foot.L"), Find("Foot.R") },
                     new[] { Local(model, Find("Foot.L"), Heel), Local(model, Find("Foot.R"), Heel) },
                     new[] { Heelward(model, Find("Foot.L")), Heelward(model, Find("Foot.R")) });
+                view.Smear.Configure(SmearPart(root.transform),
+                    new[]
+                    {
+                        Limb(model, Find, "Leg", "Foot", "Toes", ".L", ToeTip, HeelEnd), Limb(model, Find, "Leg", "Foot", "Toes", ".R", ToeTip, HeelEnd),
+                        Limb(model, Find, "Arm", "Hand", "Hand", ".L", FingerTip, ThumbRoot), Limb(model, Find, "Arm", "Hand", "Hand", ".R", FingerTip, ThumbRoot),
+                    }, spec.LegBands, spec.ArmBands);
                 HairSway.Strand[] strands = spec.Hairs.Select(hair => Strand(model, hair, bones)).ToArray();
                 view.Hair.Configure(strands, spec.Bodies.Select(body => Collider(model, body, Find(body.Bone), strands)).ToArray(),
                     new[] { Wall(model, Find("Head"), Find("Head")), Wall(model, Find("UpperChest"), Find("Neck")) });
@@ -136,6 +154,31 @@ namespace Airerage.Editor.Characters
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        // 速く振った手足が残す絵の部品（形は LimbSmear が試合の中で作る）。
+        private static MeshFilter SmearPart(Transform root)
+        {
+            var part = new GameObject("Smear");
+            part.transform.SetParent(root, false);
+            var renderer = part.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = VfxKit.Load().Smear;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            return part.AddComponent<MeshFilter>();
+        }
+
+        // 手足 1 本の骨と先の位置（tip と heel は左の手足の値。右は左右を反対にする）。
+        private static LimbSmear.Limb Limb(Transform model, Func<string, Transform> find, string kind, string end, string tipBone, string side, Vector3 tip, Vector3 heel)
+        {
+            var mirror = new Vector3(side == ".L" ? 1f : -1f, 1f, 1f);
+            return new LimbSmear.Limb
+            {
+                Root = find("Upper" + kind + side), Joint = find("Lower" + kind + side), End = find(end + side), TipBone = find(tipBone + side),
+                Tip = Local(model, find(tipBone + side), Vector3.Scale(tip, mirror)), Heel = Local(model, find(end + side), Vector3.Scale(heel, mirror)),
+            };
         }
 
         // 動きのデータ（バイト列）を読む小さなアセット。
