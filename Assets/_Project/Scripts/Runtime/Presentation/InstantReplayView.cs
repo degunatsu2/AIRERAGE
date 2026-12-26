@@ -168,6 +168,12 @@ namespace Airerage.Runtime.Presentation
             _lastTick = tick;
             Frame(cut);
             _layer.Draw(_paint);
+            // 上下の帯の中の文字に、キャラクターのそばの文字（CHARGE! など）を重ねない。円形ゲージの名前の札も、見せている間は付けない。
+            float unit = Screen.height / ShapeGraphic.Height;
+            float half = ReplayAct.Height(SinceImpact) * 0.5f * unit;
+            HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, half), Screen.width, half);
+            HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height - half), Screen.width, half);
+            HudFade.SetGaugeNames(false);
         }
 
         private void Paint(ShapeBrush b, float width)
@@ -258,6 +264,7 @@ namespace Airerage.Runtime.Presentation
 
         private void Release()
         {
+            HudFade.SetGaugeNames(true);
             if (!_directing)
             {
                 return;

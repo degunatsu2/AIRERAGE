@@ -104,8 +104,15 @@ namespace Airerage.Runtime.UI
             {
                 title.gameObject.SetActive(false);
             }
+            // 暗い面は、後ろの絵（棒・帯・題）の下に敷く。上に重なると、白い題が灰色に沈む。
             Transform dim = _panel.transform.Find("Dim");
-            _dim = dim != null ? dim.GetComponent<Graphic>() : null;
+            if (dim != null)
+            {
+                _dim = dim.GetComponent<Graphic>();
+                dim.SetParent(_panel.transform.parent, false);
+                dim.SetSiblingIndex(_back.transform.GetSiblingIndex());
+                dim.gameObject.SetActive(false);
+            }
             Transform hint = _panel.transform.Find("Hint");
             _hint = hint != null ? hint.GetComponent<Graphic>() : null;
         }
@@ -125,20 +132,24 @@ namespace Airerage.Runtime.UI
             if (_back.enabled != show)
             {
                 _back.enabled = show;
+                if (_dim != null)
+                {
+                    _dim.gameObject.SetActive(show);
+                }
             }
             if (!show)
             {
                 return;
             }
             _back.Repaint();
-            if (!IsOpen)
-            {
-                return;
-            }
             float since = Time.unscaledTime - _openedAt;
             if (_dim != null)
             {
-                _dim.canvasRenderer.SetAlpha(PauseAct.Dim(since));
+                _dim.canvasRenderer.SetAlpha(IsOpen ? PauseAct.Dim(since) : 1f - UiEase.Clamp01((Time.unscaledTime - _closedAt) / 0.1f));
+            }
+            if (!IsOpen)
+            {
+                return;
             }
             if (_hint != null)
             {

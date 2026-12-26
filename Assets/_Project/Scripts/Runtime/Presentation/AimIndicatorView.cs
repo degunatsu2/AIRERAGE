@@ -411,6 +411,11 @@ namespace Airerage.Runtime.Presentation
                 x = screen.x - (ReticleRadiusPx + 16f) * scale - size.x;
             }
             var box = new Rect(x - 8f * scale, y - 15f * scale, size.x + 16f * scale, 30f * scale);
+            if (!HudFade.ShowsLabelAt(box.center))
+            {
+                // 画面を横切る帯や、決着の札の題に重なる。
+                return;
+            }
             Color previous = GUI.color;
             GUI.color = HudFade.Apply(new Color(0.03f, 0.05f, 0.08f, 0.78f * _labelColor.a));
             GUI.DrawTexture(box, Texture2D.whiteTexture);

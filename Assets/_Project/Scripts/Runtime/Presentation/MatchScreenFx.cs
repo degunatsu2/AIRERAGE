@@ -258,7 +258,13 @@ namespace Airerage.Runtime.Presentation
             {
                 return true;
             }
-            MatchPhase phase = MatchFlow.PhaseAt(rules, _feed.Match, _feed.CurrentTick);
+            MatchState match = _feed.Match;
+            if (rules.IsTimeAttack && match.ClearTick >= 0)
+            {
+                // 最後のコインを取った後（クリアの札の間）は、落ちても撃破の演出を出さない。
+                return false;
+            }
+            MatchPhase phase = MatchFlow.PhaseAt(rules, match, _feed.CurrentTick);
             return phase == MatchPhase.Playing || phase == MatchPhase.Overtime;
         }
 

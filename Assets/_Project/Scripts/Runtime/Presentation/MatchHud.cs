@@ -254,7 +254,8 @@ namespace Airerage.Runtime.Presentation
             MatchState match = _feed.Match;
             MatchPhase phase = MatchFlow.PhaseAt(rules, match, tick);
             int left = MatchFlow.TicksLeftAt(rules, match, tick);
-            if (phase != MatchPhase.Finished)
+            bool cleared = rules.IsTimeAttack && match.ClearTick >= 0;
+            if (phase != MatchPhase.Finished && !cleared)
             {
                 // ネットワーク対戦の予測で終わったように見えて、巻き戻しで戻ったときも、札を初めから出し直す。
                 _finishAt = -1f;
@@ -318,6 +319,13 @@ namespace Airerage.Runtime.Presentation
                     else if (rules.IsTimeAttack)
                     {
                         UpdateTimeAttackTimer(rules, match, tick);
+                        if (cleared)
+                        {
+                            // 最後のコインを取った瞬間に、クリアの札を出す（試合の終わりは、その 2 秒後。待たせない）。
+                            StartFinish();
+                            ShowTimeAttackClear(rules, match, tick);
+                            reveal = 1f - Mathf.Clamp01(_centerAge / DecisionAct.Impact);
+                        }
                     }
                     else if (rules.HasTimeLimit)
                     {
@@ -362,12 +370,7 @@ namespace Airerage.Runtime.Presentation
                         // 決着の場面（終わりの直前の撃破・拠点への到達）をスローで見せ終わるまで、FINISH の札は出さない（docs/23 T10-11）。
                         break;
                     }
-                    if (_finishAt < 0f)
-                    {
-                        _finishAt = Time.time;
-                        // 2 枚の刃がぶつかる瞬間に鳴らす。
-                        _audio?.PlayIn(SoundId.Finish, DecisionAct.Impact);
-                    }
+                    StartFinish();
                     if (rules.IsTimeAttack)
                     {
                         // タイムアタック: クリアの時間のまま止める。結果は TimeAttackHud が出す（札の結果は出さない）。
@@ -375,11 +378,7 @@ namespace Airerage.Runtime.Presentation
                     }
                     if (rules.IsTimeAttack && Time.time - _finishAt < _finishSeconds)
                     {
-                        CenterText = "CLEAR!";
-                        _centerSub = Airerage.Runtime.Profile.TimeAttackRecord.Format(TimeAttackRules.ElapsedTicks(rules, match, tick));
-                        _centerColor = new Color(1f, 0.85f, 0.3f);
-                        _centerAge = Time.time - _finishAt;
-                        _centerSeconds = _finishSeconds;
+                        ShowTimeAttackClear(rules, match, tick);
                     }
                     else if (Time.time - _finishAt < _finishSeconds)
                     {
@@ -417,11 +416,38 @@ namespace Airerage.Runtime.Presentation
             }
             _lastPhase = phase;
             HudFade.SetReveal(reveal);
-            HudFade.SetWorldLabels(phase != MatchPhase.Finished || (CenterText.Length == 0 && !ShowingResults));
+            HudFade.SetWorldLabels(_finishAt < 0f || (CenterText.Length == 0 && !ShowingResults));
             if (_introTime >= MatchIntroTimeline.AerialEnd || RoundCall.Length > 0 || CenterText.Length > 0)
             {
                 _acts.Draw(_paint);
             }
+            if (ShowsCall && RoundCallAct.TryGetCover(ActLayer.ScreenWidth, CallTime, _marks, _ready, out float callMiddle, out Vector2 callHalf, out float callTilt))
+            {
+                // 合図の文字に、番号の札・所持コイン・照準の距離が重ならないように。
+                float unit = Screen.height / ShapeGraphic.Height;
+                HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - callMiddle * unit), callHalf.x * unit,
+                    (callHalf.y + 14f) * unit, callTilt);
+            }
+        }
+
+        // 決着の札を出し始める（1 回だけ）。
+        private void StartFinish()
+        {
+            if (_finishAt < 0f)
+            {
+                _finishAt = Time.time;
+                // 2 枚の刃がぶつかる瞬間に鳴らす。
+                _audio?.PlayIn(SoundId.Finish, DecisionAct.Impact);
+            }
+        }
+
+        private void ShowTimeAttackClear(MatchRules rules, in MatchState match, int tick)
+        {
+            CenterText = "CLEAR!";
+            _centerSub = Airerage.Runtime.Profile.TimeAttackRecord.Format(TimeAttackRules.ElapsedTicks(rules, match, tick));
+            _centerColor = new Color(1f, 0.85f, 0.3f);
+            _centerAge = Time.time - _finishAt;
+            _centerSeconds = _finishSeconds;
         }
 
         // 結果の札が着く瞬間に、音の山を合わせる（ResultAct の時刻。タイムアタックの結果は TimeAttackHud）。
@@ -520,6 +546,12 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        // 合図（ON YOUR MARKS → GET READY…… → ROLL!）を出しているか。
+        private bool ShowsCall => RoundCall.Length > 0 || (ShowingIntro && _before <= _marks + RoundCallAct.Lead);
+
+        // 合図の時刻（ROLL! の何秒前か。始まった後は負）。
+        private float CallTime => ShowingIntro ? Mathf.Max(0.0001f, _before) : -(Time.time - _goAt);
+
         // 図形の演出（飛び込み・ラウンドコール・OVERTIME・決着）を描く。
         private void PaintActs(ShapeBrush b, float width)
         {
@@ -529,12 +561,12 @@ namespace Airerage.Runtime.Presentation
                 IntroAct.Paint(b, width, _introTime - MatchIntroTimeline.AerialEnd, MatchIntroTimeline.Flash - MatchIntroTimeline.AerialEnd, _stageName,
                     Glowing(_stageColor), flash);
             }
-            if (RoundCall.Length > 0 || (ShowingIntro && _before <= _marks + RoundCallAct.Lead))
+            if (ShowsCall)
             {
                 _callAct.Accent = Glowing(_stageColor);
                 _callAct.Flash = flash;
                 _callAct.Shake = AccessibilitySettings.Current.Shake01;
-                _callAct.Paint(b, width, ShowingIntro ? Mathf.Max(0.0001f, _before) : -(Time.time - _goAt), _marks, _ready);
+                _callAct.Paint(b, width, CallTime, _marks, _ready);
             }
             if (CenterText.Length == 0)
             {
@@ -760,7 +792,9 @@ namespace Airerage.Runtime.Presentation
             // キャラクターと重なったら、タイマーと流れのバーを透かす（HudOcclusion）。
             float wide = Mathf.Max(TimerPlate.Width, TimerPlate.TimelineWidth);
             var area = new Rect(Screen.width * 0.5f - wide * 0.5f, 0f, wide, TimerPlate.Height + 22f);
-            HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(area)));
+            Rect timerArea = HudScale.ToScreen(area);
+            EdgeGuideLayer.KeepClear(this, 0, timerArea);
+            HudFade.Begin(_occlusion.AlphaFor(this, 0, timerArea));
             float bottom = _timerPlate.Draw(Screen.width * 0.5f, TimerLabel, TimerDigits, color, remaining, scale, timeline);
             HudFade.End();
             if (ChallengersText.Length > 0)

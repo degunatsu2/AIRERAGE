@@ -60,6 +60,14 @@ python3 -I tools/video/listen.py sync clip.mp4 out.png --list
 動き、遊んでいるときの見え方と同じになる。前は自分で 3 つを重ねていたので、OnGUI の切り取る範囲が本物と違い、本物では出ている文字が動画でだけ欠けていた（2026-12-26。
 **撮った絵がおかしいときは、ゲームを直す前に、撮り方が本物と同じかを確かめる**）。
 
+撮らないコマは描かない（`OnDemandRendering.renderFrameInterval`。1 コマ 0.5〜0.9 秒 → 約 0.01 秒）。1 試合の 3 分を早送りしても 2〜3 分で済むので、**試合の終わりや
+ハイライトは、状態を書き換えずに本物の試合を最後まで動かして撮る**（書き換えると、リプレイは入力の記録と合わなくなって出ない）。撮るコマは 1080p で約 0.8 秒。
+
+コマを撮るのは `Update` の後・`LateUpdate` の前なので、`LateUpdate` で決める物（帯の下の札を隠すなど）は、動画では 1 コマ遅れて見える（本物では遅れない）。
+
+台本の命令は `FilmUi.cs` の初めの説明にある。よく使う物: `match`（CPU だけの試合）・`play`（自分＋CPU）・`timeattack`・`tutorial`・`state`（位置・所持・ゲージなどを決める）・
+`coin`・`tobank`・`toast`・`social`（ピン・エモート）・`until 部品 項目 値`（その状態になるまで待つ）・`rec 名前` 〜 `stop`（撮る）。
+
 ```bash
 python3 -I tools/video/film_ui/film_ui.py prepare 写しのフォルダ   # プロジェクトを写して時計を差し替える
 python3 -I tools/video/film_ui/film_ui.py film 写しのフォルダ 台本.txt 出力

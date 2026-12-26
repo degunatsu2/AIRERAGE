@@ -793,7 +793,9 @@ namespace Airerage.Runtime.Presentation
                 var rect = new Rect(x - arc, _rowY[index], width, _plate.Height);
                 // キャラクターと重なったら透かす（王冠の分を含めて調べる。HudOcclusion）。
                 var area = new Rect(rect.x - _plate.CrownWidth, rect.y, rect.width + _plate.CrownWidth, rect.height);
-                HudFade.Begin(_occlusion.AlphaFor(this, index, HudScale.ToScreen(area)));
+                Rect onScreen = HudScale.ToScreen(area);
+                EdgeGuideLayer.KeepClear(this, index, onScreen);
+                HudFade.Begin(_occlusion.AlphaFor(this, index, onScreen));
                 _plate.Draw(rect, _ranks[index], _scored[index], _feed.LabelOf(index), _feed.ColorOf(index), _feed.GetState(index),
                     IsLeader(_feed, index), CurrentLook(index), _bankColor, LogoOf(_feed, index), bag,
                     pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index));

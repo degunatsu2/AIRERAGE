@@ -95,8 +95,9 @@ namespace Airerage.Runtime.Tutorial
 
         // 手順を終えた瞬間の「CLEAR!」と、全部終えたときの「COMPLETE!」（図形の演出。docs/15 6.80）。
         private const float ClearSeconds = 1.1f;
-        private const float FinishSeconds = 1.7f;
-        private const float CardDelay = 1.3f;
+        private const float FinishSeconds = 1.45f;
+        // 終えた後の札は、「COMPLETE!」の帯が閉じて 1 本の線になった所から開く。
+        private const float CardDelay = FinishSeconds - 0.08f;
         private readonly VerdictAct _verdict = new VerdictAct();
         private readonly DecisionAct _decision = new DecisionAct();
         private ActLayer _layer;
@@ -423,13 +424,30 @@ namespace Airerage.Runtime.Tutorial
                 return;
             }
             UpdateMarkers();
-            if (Time.unscaledTime - _clearAt < ClearSeconds)
+            // 札や帯の中に入った、照準の距離・所持コイン・拠点の案内は隠す（題の文字に重なる）。
+            float clear = Time.unscaledTime - _clearAt;
+            if (clear < ClearSeconds)
             {
                 _layer.Draw(_paintClear);
+                if (clear > 0.03f)
+                {
+                    HudFade.CoverVerdict("CLEAR!", 52f);
+                }
             }
-            if (_progress.Finished && Time.unscaledTime - _finishedAt < FinishSeconds)
+            float finish = Time.unscaledTime - _finishedAt;
+            if (_progress.Finished && finish < FinishSeconds)
             {
                 _layer.Draw(_paintFinish);
+                if (DecisionAct.TryGetBand(finish, FinishSeconds, out float middle, out float half))
+                {
+                    float unit = Screen.height / ShapeGraphic.Height;
+                    HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - middle * unit), Screen.width, half * unit);
+                }
+            }
+            if (ShowingCompletion && finish > CardDelay)
+            {
+                HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), (CardWidth * 0.5f + 40f) * HudScale.Factor,
+                    (CardHeight * 0.5f + 20f) * HudScale.Factor);
             }
         }
 
@@ -857,15 +875,21 @@ namespace Airerage.Runtime.Tutorial
         // 右下: 「Tab ／ SELECT 長押し: スキップ」と、押している間に満ちていく線。
         private void DrawSkip()
         {
-            const float width = 420f;
-            var rect = new Rect(Screen.width - width - 24f, Screen.height - 64f, width, 30f);
+            // 明るい空の上でも読めるように、暗い札に載せる。押している間は、札の中を左から色が満ちる。
             string text = InputPrompts.Resolve(Loc.T("Hold Tab / SELECT: skip", "Tab ／ SELECT 長押し: スキップ"));
-            GuidePlate.DrawText(rect, text, _smallStyle, new Color(1f, 1f, 1f, 0.6f));
-            if (_skipHeld > 0f)
+            float width = GameFonts.CalcSize(_smallStyle, new GUIContent(text)).x + 36f;
+            var rect = new Rect(Screen.width - width - 28f, Screen.height - 66f, width, 38f);
+            GUI.color = WithAlpha(Panel, 0.8f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            float held = Mathf.Clamp01(_skipHeld / _skipHoldSeconds);
+            if (held > 0f)
             {
+                GUI.color = WithAlpha(Accent, 0.4f);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * held, rect.height), Texture2D.whiteTexture);
                 GUI.color = Accent;
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax + 2f, rect.width * Mathf.Clamp01(_skipHeld / _skipHoldSeconds), 3f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.yMax - 3f, rect.width * held, 3f), Texture2D.whiteTexture);
             }
+            GuidePlate.DrawText(rect, text, _smallStyle, new Color(1f, 1f, 1f, 0.92f));
         }
 
         // 手順を終えた瞬間: 「CLEAR!」の札（VerdictAct）の下に、終えた手順の見出しがすべり込む。
@@ -883,11 +907,15 @@ namespace Airerage.Runtime.Tutorial
             GuidePlate.DrawText(rect, _clearTitle, _bigStyle, WithAlpha(Color.white, UiEase.Clamp01(shown * 1.4f) * (1f - leave)));
         }
 
+        // 終えた後の札の大きさ。
+        private const float CardWidth = 760f;
+        private const float CardHeight = 400f;
+
         // 終えた後の札: 見出し、かかった時間、試合のルールと次にやること、ボタン。
         private void DrawCompletion()
         {
-            const float width = 760f;
-            const float height = 400f;
+            const float width = CardWidth;
+            const float height = CardHeight;
             float t = Time.unscaledTime - _finishedAt - CardDelay;
             if (t < 0f)
             {
@@ -897,12 +925,15 @@ namespace Airerage.Runtime.Tutorial
             var rect = new Rect(Screen.width * 0.5f - width * 0.5f, Screen.height * 0.5f - height * 0.5f, width, height);
             // 真ん中の線が左右へ伸び、上下へ開く。文字は上から順に出る。
             float wide = width * UiEase.Expo(UiEase.Span(t, 0f, 0.2f));
-            float tall = height * UiEase.Glide(UiEase.Span(t, 0.1f, 0.34f));
+            float opened = UiEase.Glide(UiEase.Span(t, 0.1f, 0.34f));
+            float tall = height * opened;
+            // 線は帯が閉じた高さに出て、開きながら真ん中へ下りる。
+            float middle = rect.center.y - DecisionAct.Middle * Screen.height / ShapeGraphic.Height / HudScale.Factor * (1f - opened);
             GUI.color = WithAlpha(Panel, 0.9f);
-            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, rect.center.y - tall * 0.5f, wide, tall), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, middle - tall * 0.5f, wide, tall), Texture2D.whiteTexture);
             GUI.color = Accent;
-            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, rect.center.y - tall * 0.5f, wide, 4f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, rect.center.y + tall * 0.5f - 4f, wide, 4f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, middle - tall * 0.5f, wide, 4f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.center.x - wide * 0.5f, middle + tall * 0.5f - 4f, wide, 4f), Texture2D.whiteTexture);
 
             float left = Row(t, 0.2f, out float appear);
             GuidePlate.DrawText(new Rect(rect.x + left, rect.y + 22f, width, 56f), Loc.T("TUTORIAL COMPLETE", "チュートリアル完了"), _bigStyle,

@@ -141,6 +141,9 @@ namespace Airerage.PlayMode.Tests
                     yield return WaitFor(() => runner.World.Tick > tick, 5f, "試合が進まない");
                 }
                 Assert.That(runner.World.Match.ClearTick, Is.GreaterThan(rules.CountdownTicks), "クリアのティックがない");
+                // クリアの札は、試合の終わり（2 秒後）を待たず、最後のコインを取ったところから出す。
+                yield return WaitFor(() => matchHud.CenterText == "CLEAR!", 1f, "最後のコインを取ってすぐに、クリアの札が出ない");
+                Assert.That(MatchFlow.PhaseAt(rules, runner.World.Match, runner.World.Tick), Is.EqualTo(MatchPhase.Playing), "クリアの札が、試合が終わってから出た");
                 Assert.That(run.Cleared, Is.True);
                 Assert.That(run.Saved, Is.True, "記録を保存しない");
                 Assert.That(run.NewRecord, Is.True, "初めての記録が自己ベストにならない");

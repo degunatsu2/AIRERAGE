@@ -333,6 +333,25 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void RoundCall_CoversLabelsWhileTheWordsAreRead()
+        {
+            const float Marks = 1.6f;
+            const float Ready = 0.8f;
+            // 線が走っている間と、文字が走り去った後は隠さない。
+            Assert.That(RoundCallAct.TryGetCover(Width, Marks + 0.05f, Marks, Ready, out _, out _, out _), Is.False, "帯が開く前");
+            Assert.That(RoundCallAct.TryGetCover(Width, -0.7f, Marks, Ready, out _, out _, out _), Is.False, "ROLL! が去った後");
+            foreach (float before in new[] { 1.2f, 0.9f, 0.6f, 0.3f })
+            {
+                Assert.That(RoundCallAct.TryGetCover(Width, before, Marks, Ready, out _, out Vector2 half, out float tilt), Is.True, $"始まりの {before} 秒前");
+                Assert.That(half.x, Is.GreaterThanOrEqualTo(Width * 0.5f), "帯は画面の幅いっぱい");
+                Assert.That(half.y, Is.InRange(110f, 160f), $"始まりの {before} 秒前の帯の高さ");
+                Assert.That(Mathf.Abs(tilt), Is.LessThan(8f));
+            }
+            Assert.That(RoundCallAct.TryGetCover(Width, -0.2f, Marks, Ready, out _, out Vector2 roll, out _), Is.True, "ROLL! が出ている間");
+            Assert.That(roll.y, Is.GreaterThan(150f), "ROLL! の文字の高さ");
+        }
+
+        [Test]
         public void Alert_WordsLandOnTheAlarm()
         {
             Assert.That(AlertAct.LandAt(0, 0.29f), Is.EqualTo(0.31f).Within(0.001f), "1 つ目の単語が警報の 2 打目に合わない");

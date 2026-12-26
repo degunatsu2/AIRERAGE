@@ -44,6 +44,17 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>帯が出ていて、文字を読める間の濃さ（0〜1。帯の外の説明の文字の出し入れにも使う）。</summary>
         public static float Hold(float t, float seconds) => UiEase.Clamp01((t - Impact - 0.08f) / 0.1f) * UiEase.Clamp01((seconds - Exit - t) / 0.08f + 1f);
 
+        /// <summary>
+        /// 決着の帯の、真ん中の高さ（画面の真ん中から上へ）と半分の高さ。1080 の画面で数える。出ていなければ false。帯に重なる札を隠すのに使う。
+        /// </summary>
+        public static bool TryGetBand(float t, float seconds, out float middle, out float half)
+        {
+            float shrink = UiEase.Expo(UiEase.Span(t, Impact + 0.05f, 0.3f));
+            middle = Middle * shrink;
+            half = Mathf.Lerp(1200f, BandHeight, shrink) * 0.5f;
+            return t > Impact * 0.5f && t < seconds - 0.06f;
+        }
+
         /// <summary>決着。t は出してからの秒、seconds は全体の長さ。confetti は紙吹雪を舞わせるか（タイムアタックのクリア）。</summary>
         public void PaintFinish(ShapeBrush b, float width, float t, float seconds, string text, Color accent, bool confetti)
         {

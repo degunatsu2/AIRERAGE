@@ -19,6 +19,7 @@ namespace Airerage.Runtime.Presentation
     /// そのまま出し続ける形）。
     /// 札の文字は 2 行にもできる（Add の sub と accent。docs/23 T10-17 の U-6）: 上に名前、下に小さく sub（白）と accent（色つき）。
     /// 拠点の札の「BANK」と「42m  →2ND」（拠点までの距離と、今の所持を確定したら何位か）。
+    /// 札と矢印は、いつも出ている表示（タイマー・右上の札・ミニマップ・技の札。<see cref="KeepClear"/> で知らせる）に重ならない所へよける。
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class EdgeGuideLayer : MonoBehaviour
@@ -41,6 +42,22 @@ namespace Airerage.Runtime.Presentation
 
         // 前のフレームの同じ種類の札と同じとみなす、画面の上の距離（ピクセル）。
         private const float SameGuideDistance = 160f;
+
+        // いつも出ている表示の場所（画面の四角と、知らせてきたフレーム）。
+        private struct Kept
+        {
+            public Rect Rect;
+            public int Frame;
+        }
+
+        private static readonly Dictionary<(int, int), Kept> s_kept = new Dictionary<(int, int), Kept>();
+        private static readonly List<Rect> s_huds = new List<Rect>();
+
+        /// <summary>owner の part 番目の表示が、画面の四角 rect に出ている（描く側が毎フレーム知らせる）。誘導表示の札は、ここをよける。</summary>
+        public static void KeepClear(Object owner, int part, Rect rect)
+        {
+            s_kept[(owner.GetInstanceID(), part)] = new Kept { Rect = rect, Frame = Time.frameCount };
+        }
 
         private readonly List<Entry> _entries = new List<Entry>();
         private readonly List<Entry> _previous = new List<Entry>();
@@ -282,6 +299,11 @@ namespace Airerage.Runtime.Presentation
             for (int i = 0; i < _entries.Count; i++)
             {
                 Entry entry = _entries[i];
+                if (!HudFade.ShowsLabelAt(_rects[i].center))
+                {
+                    // 画面を横切る帯の題に重なる札は、帯が去るまで出さない。
+                    continue;
+                }
                 Color arrowColor = entry.Rainbow ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f) : entry.Frame;
                 arrowColor.a *= entry.Alpha;
                 float appear = Appear(entry);
@@ -370,13 +392,73 @@ namespace Airerage.Runtime.Presentation
             return 1f - (1f - t) * (1f - t) * (1f - t);
         }
 
+        /// <summary>
+        /// 矢印（真ん中が edge）と札 rect を、いつも出ている表示 huds からよける。画面の外の物の札は、矢印ごと、上の表示なら下へ・下の表示なら上へ
+        /// ずらす。画面の中の物の札（onScreen）は、矢印を物の上に残したまま、札だけを矢印の横へ移す。
+        /// </summary>
+        public static void Avoid(List<Rect> huds, Vector2 screen, bool onScreen, float arrow, float gap, ref Vector2 edge, ref Rect rect)
+        {
+            // 右上の札は 1 人 1 枚なので、下の札へ順によけていく。
+            for (int pass = 0; pass <= huds.Count; pass++)
+            {
+                bool moved = false;
+                foreach (Rect hud in huds)
+                {
+                    bool upper = hud.center.y < screen.y * 0.5f;
+                    if (onScreen)
+                    {
+                        if (!rect.Overlaps(hud))
+                        {
+                            continue;
+                        }
+                        // 画面の真ん中から見て、外へ出にくい側（右半分の物なら左）。真ん中の物は右。
+                        bool right = edge.x <= screen.x * 0.5f + 1f;
+                        rect.x = right ? edge.x + arrow * 0.5f + gap : edge.x - arrow * 0.5f - gap - rect.width;
+                        rect.y = edge.y - rect.height * 0.5f;
+                        if (rect.Overlaps(hud))
+                        {
+                            rect.y = upper ? hud.yMax + gap : hud.yMin - gap - rect.height;
+                        }
+                        moved = true;
+                        continue;
+                    }
+                    var mark = new Rect(edge.x - arrow * 0.5f, edge.y - arrow * 0.5f, arrow, arrow);
+                    if (!rect.Overlaps(hud) && !mark.Overlaps(hud))
+                    {
+                        continue;
+                    }
+                    float shift = upper ? hud.yMax + gap - Mathf.Min(mark.yMin, rect.yMin) : hud.yMin - gap - Mathf.Max(mark.yMax, rect.yMax);
+                    edge.y += shift;
+                    rect.y += shift;
+                    moved = true;
+                }
+                if (!moved)
+                {
+                    return;
+                }
+            }
+        }
+
         // 札を矢印の内側に置き、重なるものは画面の端に沿ってずらす（左右の端なら上下へ、上下の端なら左右へ）。
         private void Layout()
         {
             _rects.Clear();
-            foreach (Entry entry in _entries)
+            s_huds.Clear();
+            foreach (Kept kept in s_kept.Values)
             {
-                _rects.Add(_plate.PlaceAtEdge(entry.Edge, entry.Angle, _arrowSize, 8f));
+                if (Time.frameCount - kept.Frame <= 1)
+                {
+                    s_huds.Add(kept.Rect);
+                }
+            }
+            var screen = new Vector2(Screen.width, Screen.height);
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                Entry entry = _entries[i];
+                Rect rect = _plate.PlaceAtEdge(entry.Edge, entry.Angle, _arrowSize, 8f);
+                Avoid(s_huds, screen, entry.OnScreen, _arrowSize, _gap, ref entry.Edge, ref rect);
+                _entries[i] = entry;
+                _rects.Add(rect);
             }
             for (int pass = 0; pass < 4; pass++)
             {

@@ -197,7 +197,7 @@ namespace Airerage.Runtime.UI.Shapes
             string text = look.Title;
             // 両側の宝石か矢じりまで入れて、右上の順位の札にかからない幅に収める。
             float free = Mathf.Min(width * 0.6f, (look.Free > 0f ? look.Free : width) - (look.Rainbow ? 220f : 380f));
-            float size = Mathf.Min(58f, Mathf.Max(280f, free) / Mathf.Max(0.01f, ShapeBrush.Width(text, 1f, 0.05f)));
+            float size = Mathf.Min(54f, Mathf.Max(280f, free) / Mathf.Max(0.01f, ShapeBrush.Width(text, 1f, 0.05f)));
             ShapeBrush.Layout(text, size, 0.5f, 0.05f, _lefts);
             if (_title != text)
             {
@@ -217,7 +217,7 @@ namespace Airerage.Runtime.UI.Shapes
             float drift = -14f * Mathf.Max(0f, t - LandAt(last, look.HitEvery));
             // 題は帯の上寄り（下に説明の文字）。
             b.Save();
-            b.Move(drift, 14f);
+            b.Move(drift, 16f);
             b.Lean(0.18f);
             for (int i = 0; i < text.Length; i++)
             {

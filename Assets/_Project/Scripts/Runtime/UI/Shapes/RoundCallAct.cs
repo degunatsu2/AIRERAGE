@@ -57,20 +57,49 @@ namespace Airerage.Runtime.UI.Shapes
             }
         }
 
+        /// <summary>
+        /// 合図の帯（ROLL! の後は、大きな文字）が隠す範囲。真ん中の高さ（画面の真ん中から上へ）・半分の幅と高さ・傾き（度。右が上がる）。1080 の画面で
+        /// 数える。出ていなければ false。題の文字に重なる札（番号・所持コイン・照準の距離）を隠すのに使う。
+        /// </summary>
+        public static bool TryGetCover(float width, float before, float marks, float ready, out float middle, out Vector2 half, out float tilt)
+        {
+            middle = Middle;
+            half = new Vector2(width * 0.5f + 90f, 0f);
+            tilt = 0f;
+            if (before > 0f)
+            {
+                Band(before, marks, ready, out float height, out tilt, out _, out _);
+                half.y = height * 0.5f;
+                return before < marks;
+            }
+            // 文字は、右から順に走り去る（0.46 秒から）。
+            half = new Vector2(width * 0.35f, GoSize(width) * 0.62f);
+            return before > -(GoSeconds - 0.2f);
+        }
+
+        private static float GoSize(float width) => Mathf.Min(330f, width * 0.66f / ShapeBrush.Width(Go, 1f, 0.03f));
+
+        // 帯の高さと傾き。crush は最後の 0.12 秒で線まで潰れる進み、wait は GET READY の間のためる進み。
+        private static void Band(float before, float marks, float ready, out float height, out float tilt, out float crush, out float wait)
+        {
+            float t = marks - before;
+            float u = ready - before;
+            crush = UiEase.InQuint(1f - UiEase.Clamp01(before / 0.12f));
+            float open = UiEase.Expo(UiEase.Span(t, 0f, 0.2f));
+            float second = UiEase.Expo(UiEase.Span(u, 0f, 0.16f));
+            wait = UiEase.Span(u, 0.12f, Mathf.Max(0.1f, ready - 0.12f));
+            height = 236f * open + 74f * second - 66f * UiEase.InCubic(wait);
+            height = Mathf.Lerp(height, 7f, crush);
+            tilt = Mathf.Lerp(-7f, -3.2f, open);
+            tilt = Mathf.Lerp(tilt, 2.6f, UiEase.Spring(UiEase.Span(u, 0f, 0.3f), 1.5f, 6f));
+            tilt = Mathf.Lerp(tilt, 0f, crush);
+        }
+
         private void PaintBand(ShapeBrush b, float width, float before, float marks, float ready)
         {
             float t = marks - before;
             float u = ready - before;
-            // 最後の 0.12 秒で、線まで潰れる。
-            float crush = UiEase.InQuint(1f - UiEase.Clamp01(before / 0.12f));
-            float open = UiEase.Expo(UiEase.Span(t, 0f, 0.2f));
-            float second = UiEase.Expo(UiEase.Span(u, 0f, 0.16f));
-            float wait = UiEase.Span(u, 0.12f, Mathf.Max(0.1f, ready - 0.12f));
-            float height = 236f * open + 74f * second - 66f * UiEase.InCubic(wait);
-            height = Mathf.Lerp(height, 7f, crush);
-            float tilt = Mathf.Lerp(-7f, -3.2f, open);
-            tilt = Mathf.Lerp(tilt, 2.6f, UiEase.Spring(UiEase.Span(u, 0f, 0.3f), 1.5f, 6f));
-            tilt = Mathf.Lerp(tilt, 0f, crush);
+            Band(before, marks, ready, out float height, out float tilt, out float crush, out float wait);
             float reach = width * 0.5f + 90f;
 
             b.Save();
@@ -331,7 +360,7 @@ namespace Airerage.Runtime.UI.Shapes
 
         private void PaintRoll(ShapeBrush b, float width, float s, bool white)
         {
-            float size = Mathf.Min(330f, width * 0.66f / ShapeBrush.Width(Go, 1f, 0.03f));
+            float size = GoSize(width);
             float land = UiEase.Expo(UiEase.Span(s, 0f, 0.2f));
             float drift = 0.05f * UiEase.Span(s, 0.12f, 0.4f);
             float scale = Mathf.Lerp(1.42f, 1f, land) + drift;

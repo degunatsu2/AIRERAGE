@@ -329,6 +329,7 @@ namespace Airerage.Runtime.Presentation
             }
 
             CharacterState state = _states[index];
+            EdgeGuideLayer.KeepClear(this, index, _cards[index]);
             HudFade.Begin(_occlusion.AlphaFor(this, index, _cards[index]));
             Color previous = GUI.color;
             Color color = _feed.ColorOf(index);

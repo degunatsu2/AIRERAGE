@@ -209,7 +209,7 @@ namespace Airerage.Runtime.Presentation
 
         private void OnGUI()
         {
-            if (!IsShowing || string.IsNullOrEmpty(_label) || !HudFade.WorldLabels || OffscreenView.Skips(_camera))
+            if (!IsShowing || string.IsNullOrEmpty(_label) || !HudFade.WorldLabels || !HudFade.GaugeNames || OffscreenView.Skips(_camera))
             {
                 return;
             }

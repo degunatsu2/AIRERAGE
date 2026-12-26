@@ -107,6 +107,10 @@ namespace Airerage.Runtime.Presentation
             {
                 _queue.Enqueue(fresh[i]);
             }
+            if (_queue.Count > 0)
+            {
+                _readyAt = Time.unscaledTime + SettleSeconds;
+            }
             int extra = fresh.Count - direct;
             if (extra > 0)
             {
@@ -138,7 +142,7 @@ namespace Airerage.Runtime.Presentation
                     _current = null;
                 }
             }
-            if (_current == null && _queue.Count > 0)
+            if (_current == null && _queue.Count > 0 && !Waits())
             {
                 _current = _queue.Dequeue();
                 _age = 0f;
@@ -147,7 +151,25 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        // 知らせを足してから出し始めるまでの間（秒）。同じ瞬間に始まる帯や決着の札を先に見つけるため。
+        private const float SettleSeconds = 0.15f;
+        private float _readyAt;
         private MatchHud _matchHud;
+
+        // 次の知らせを、まだ出さないか。決着の札・リプレイ・試合の始まりの演出の間と、画面を横切る帯の間は待つ（目を奪い合わないように）。
+        private bool Waits()
+        {
+            return Time.unscaledTime < _readyAt || HudFade.BandOpen || (!HudFade.Revealed && !AtResults());
+        }
+
+        private bool AtResults()
+        {
+            if (_matchHud == null)
+            {
+                _matchHud = FindFirstObjectByType<MatchHud>();
+            }
+            return _matchHud != null && _matchHud.ShowingResults;
+        }
 
         /// <summary>左上に出しているか（結果の画面。テスト用）。</summary>
         public bool AtTop { get; private set; }
@@ -165,6 +187,8 @@ namespace Airerage.Runtime.Presentation
             float scale = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
             Matrix4x4 baseMatrix = GUI.matrix;
             Color previous = GUI.color;
+            // 決着の札やリプレイの間も、札と文字を一緒に残す。
+            HudFade.BeginAlways();
             float t = _age;
             float left = t - InSeconds - HoldSeconds;
             float run = UiEase.Expo(UiEase.Span(t, 0f, 0.1f));
@@ -174,11 +198,7 @@ namespace Airerage.Runtime.Presentation
             float gone = UiEase.InCubic(UiEase.Span(left, OutSeconds * 0.45f, OutSeconds * 0.55f));
             bool inside = t >= Third && cover < 1f;
             // 結果の画面では、下の項目（REMATCH など）に重ならないよう、左上の見出し（RESULT）の上に出す（上から下りてくる）。
-            if (_matchHud == null)
-            {
-                _matchHud = FindFirstObjectByType<MatchHud>();
-            }
-            AtTop = _matchHud != null && _matchHud.ShowingResults;
+            AtTop = AtResults();
             var pivot = AtTop ? Vector2.zero : new Vector2(Screen.width * 0.5f, Screen.height);
             GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), pivot);
             Rect rect = AtTop
@@ -239,6 +259,7 @@ namespace Airerage.Runtime.Presentation
             {
                 Stamp(rect, scaled, t - Third, accent, flash);
             }
+            HudFade.End();
             GUI.matrix = baseMatrix;
             GUI.color = previous;
         }

@@ -1,3 +1,5 @@
+using Airerage.Runtime.UI;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
@@ -39,6 +41,15 @@ namespace Airerage.Runtime.Presentation
             WorldLabels = shown;
         }
 
+        /// <summary>体の周りの円形ゲージに、名前の札を付けるか。試合の後のリプレイの間は、場面を見せるために付けない（InstantReplayView が決める）。</summary>
+        public static bool GaugeNames { get; private set; } = true;
+
+        /// <summary>円形ゲージに名前の札を付けるかを決める（InstantReplayView）。</summary>
+        public static void SetGaugeNames(bool shown)
+        {
+            GaugeNames = shown;
+        }
+
         // 画面を横切る帯（真ん中・半分の幅と高さ・傾き・出したフレーム）。同時に出るのは 2 つまで（ミッションの帯と CLEAR! の札）。
         private struct Cover
         {
@@ -64,6 +75,31 @@ namespace Airerage.Runtime.Presentation
             };
         }
 
+        /// <summary>画面の幅いっぱいの帯（お知らせ・決着）が出ているか（このフレームか、直前のフレーム）。</summary>
+        public static bool BandOpen
+        {
+            get
+            {
+                foreach (Cover cover in s_covers)
+                {
+                    if (Time.frameCount - cover.Frame <= 1 && cover.HalfWidth >= Screen.width * 0.5f)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        /// <summary>このフレームに、結果の札（VerdictAct。CLEAR! など）が出ている。below は札の下に添える文の高さ（1080 の画面で）。</summary>
+        public static void CoverVerdict(string text, float below = 0f)
+        {
+            float unit = Screen.height / ShapeGraphic.Height;
+            float half = ShapeBrush.Width(text, VerdictAct.Size, 0.02f) * 0.5f + 190f;
+            CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f + (below * 0.5f - VerdictAct.Y) * unit), half * unit,
+                ((VerdictAct.Height + below) * 0.5f + 16f) * unit);
+        }
+
         /// <summary>at（OnGUI の座標）にある、キャラクターのそばの札・数・文字を出してよいか（WorldLabels と、画面を横切る帯）。</summary>
         public static bool ShowsLabelAt(Vector2 at)
         {
@@ -74,7 +110,7 @@ namespace Airerage.Runtime.Presentation
             foreach (Cover cover in s_covers)
             {
                 float dx = at.x - cover.Center.x;
-                if (cover.Frame == Time.frameCount && Mathf.Abs(dx) < cover.HalfWidth
+                if (Time.frameCount - cover.Frame <= 1 && Mathf.Abs(dx) < cover.HalfWidth
                     && Mathf.Abs(at.y - cover.Center.y + cover.Slope * dx) < cover.HalfHeight)
                 {
                     return false;
@@ -108,6 +144,16 @@ namespace Airerage.Runtime.Presentation
             s_alpha = Mathf.Clamp01(alpha) * Reveal;
             s_inRange = true;
             GUI.color = new Color(1f, 1f, 1f, s_alpha);
+        }
+
+        /// <summary>
+        /// 全体の出し具合 Reveal に関係なく、いつもの濃さで描く範囲を始める（End で終える）。決着の札やリプレイの間にも残す知らせ（実績）に使う。
+        /// </summary>
+        public static void BeginAlways()
+        {
+            s_savedColor = GUI.color;
+            s_alpha = 1f;
+            s_inRange = true;
         }
 
         /// <summary>範囲を終え、GUI.color を始める前に戻す。</summary>

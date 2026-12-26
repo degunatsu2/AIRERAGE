@@ -801,6 +801,9 @@ namespace Airerage.Runtime.Presentation
             GUIStyle style = StyleOf(size, FontStyle.Bold, TextAnchor.MiddleLeft, false);
             _content.text = ResultsTable.Format(ResultRow.Score, score) + suffix;
             float textWidth = GameFonts.CalcSize(style, _content).x;
+            // 数え上げる途中の数は、最後の数より広いことがある（1 と 7 は細い）。せり上がる間に切る枠は、いちばん広い 0 で決める。
+            _content.text = WithZeros(_content.text);
+            float widest = Mathf.Max(textWidth, GameFonts.CalcSize(style, _content).x);
             float iconSize = size * 0.82f * _u;
             Rect rect = R(area.x, area.y, area.width, area.height);
             float gap = 16f * _u;
@@ -808,8 +811,22 @@ namespace Airerage.Runtime.Presentation
             float pop = iconSize * UiEase.OutBack(UiEase.Clamp01(age / 0.24f), 2.2f);
             DrawTexture(new Rect(x + (iconSize - pop) * 0.5f, rect.center.y - pop * 0.5f, pop, pop), icon, Color.white);
             Color color = Color.Lerp(Color.white, new Color(1f, 0.85f, 0.2f), UiEase.Span(age, 0.05f, 0.3f));
-            Rising(new Rect(x + iconSize + gap, rect.y, textWidth + 12f * _u, rect.height), UiEase.Clamp01(age / 0.26f),
+            Rising(new Rect(x + iconSize + gap, rect.y, widest + 12f * _u, rect.height), UiEase.Clamp01(age / 0.26f),
                 at => Shadowed(at, ResultsTable.Format(ResultRow.Score, Counted(score, age)) + suffix, style, color, true));
+        }
+
+        // 数字をすべて 0 に替えた文字（いちばん広いときの幅を測る）。
+        private static string WithZeros(string text)
+        {
+            char[] letters = text.ToCharArray();
+            for (int i = 0; i < letters.Length; i++)
+            {
+                if (char.IsDigit(letters[i]))
+                {
+                    letters[i] = '0';
+                }
+            }
+            return new string(letters);
         }
 
         // 確定コインを 0 から数え上げる時間（秒）と、age 秒の数。

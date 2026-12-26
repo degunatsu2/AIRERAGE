@@ -24,6 +24,7 @@ namespace Airerage.Runtime.Audio
         [SerializeField] private GameAudio _audio;
 
         private CharacterState[] _previous = new CharacterState[0];
+        private bool _cleared;
         private ISimulationFeed _feed;
 
         private void Awake()
@@ -65,6 +66,8 @@ namespace Airerage.Runtime.Audio
                 }
                 return;
             }
+            // タイムアタックで最後のコインを取った後は、落ちても撃破の音を鳴らさない（クリアの札の間）。
+            _cleared = _feed.Rules != null && _feed.Rules.IsTimeAttack && _feed.Match.ClearTick >= 0;
             for (int i = 0; i < count; i++)
             {
                 CharacterState current = _feed.GetState(i);
@@ -114,7 +117,10 @@ namespace Airerage.Runtime.Audio
             CombatState n = now.Combat;
             if (n.Falls > b.Falls)
             {
-                _audio.Play(SoundId.Knockout);
+                if (!_cleared)
+                {
+                    _audio.Play(SoundId.Knockout);
+                }
                 return;
             }
             if (n.HeistPayoutCount > b.HeistPayoutCount)

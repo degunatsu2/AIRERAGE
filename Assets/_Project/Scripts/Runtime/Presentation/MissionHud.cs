@@ -214,12 +214,8 @@ namespace Airerage.Runtime.Presentation
             float age = Time.time - _feedbackAt;
             if (age > 0.03f && age < _feedbackSeconds - 0.1f)
             {
-                float unit = Screen.height / ShapeGraphic.Height;
-                float half = ShapeBrush.Width(_feedbackText, VerdictAct.Size, 0.02f) * 0.5f + 190f;
                 // 脱落の札は、下に添える文の所まで。
-                float below = _feedbackText == "OUT" ? 44f : 0f;
-                HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f + (below * 0.5f - VerdictAct.Y) * unit), half * unit,
-                    ((VerdictAct.Height + below) * 0.5f + 16f) * unit);
+                HudFade.CoverVerdict(_feedbackText, _feedbackText == "OUT" ? 44f : 0f);
             }
         }
 

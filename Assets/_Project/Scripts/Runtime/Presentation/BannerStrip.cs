@@ -89,7 +89,7 @@ namespace Airerage.Runtime.Presentation
             if (!string.IsNullOrEmpty(sub))
             {
                 _sub.fontSize = Mathf.RoundToInt(22f * unit);
-                GuidePlate.DrawText(new Rect(slide * 0.4f, center.y + 14f * unit, Screen.width, 28f * unit), sub, _sub, new Color(1f, 1f, 1f, alpha));
+                GuidePlate.DrawText(new Rect(slide * 0.4f, center.y + 17f * unit, Screen.width, 28f * unit), sub, _sub, new Color(1f, 1f, 1f, alpha));
             }
             GUI.matrix = matrix;
             GUI.color = previous;

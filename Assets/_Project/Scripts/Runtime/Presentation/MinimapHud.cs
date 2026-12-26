@@ -996,7 +996,9 @@ namespace Airerage.Runtime.Presentation
             Matrix4x4 matrix = HudScale.Begin(Vector2.zero);
             Rect map = MapRect;
             var frame = new Rect(map.x - Pad, map.y - Pad, map.width + Pad * 2f, map.height + Pad * 2f);
-            HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(frame)));
+            Rect onScreen = HudScale.ToScreen(frame);
+            EdgeGuideLayer.KeepClear(this, 0, onScreen);
+            HudFade.Begin(_occlusion.AlphaFor(this, 0, onScreen));
 
             Fill(frame, BackColor);
             Outline(frame, FrameColor, 1.5f);

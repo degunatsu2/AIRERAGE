@@ -668,7 +668,9 @@ namespace Airerage.Runtime.Presentation
             // キャラクターと重なったら、札を透かす（HudOcclusion。名前とスタックのゲージを含めた範囲を、画面の座標で調べる）。
             float side = StackSpacing + StackWidth;
             var area = new Rect(x - side, y - above, total + side * 2f, SlotHeight + above);
-            HudFade.Begin(_occlusion.AlphaFor(this, 0, HudScale.ToScreen(area)));
+            Rect onScreen = HudScale.ToScreen(area);
+            EdgeGuideLayer.KeepClear(this, 0, onScreen);
+            HudFade.Begin(_occlusion.AlphaFor(this, 0, onScreen));
             for (int i = 0; i < SlotCount; i++)
             {
                 DrawSlot(_slots[i], i, new Rect(x + i * (SlotWidth + SlotGap), y, SlotWidth, SlotHeight));
@@ -893,18 +895,61 @@ namespace Airerage.Runtime.Presentation
             else
             {
                 bool bold = slot.Ready && !super;
-                GuidePlate.DrawText(center, slot.Text, bold ? _name : _number, slot.Ready ? Color.white : new Color(1f, 1f, 1f, 0.85f));
+                GUIStyle style = bold ? _name : _number;
+                int size = style.fontSize;
+                style.fontSize = FitSize(slot.Text, style);
+                GuidePlate.DrawText(center, slot.Text, style, slot.Ready ? Color.white : new Color(1f, 1f, 1f, 0.85f));
+                style.fontSize = size;
             }
             if (!string.IsNullOrEmpty(slot.Label))
             {
                 Color labelColor = super && slot.Ready
                     ? Color.HSVToRGB(Mathf.Repeat(Time.time / 1.2f + 0.3f, 1f), 0.45f, 1f)
                     : new Color(1f, 1f, 1f, 0.55f);
-                GuidePlate.DrawText(new Rect(rect.x + 2f + lift * Slant / SlotHeight, rect.y + rect.height - 17f - lift, rect.width - Slant - 8f, 14f),
+                GuidePlate.DrawText(new Rect(rect.x + 6f + lift * Slant / SlotHeight, rect.y + rect.height - 17f - lift, rect.width - Slant - 8f, 14f),
                     slot.Label, _key, labelColor);
             }
             GUI.matrix = matrix;
         }
+
+        // 札の真ん中の文字の大きさ。斜めの縁の内側に収まらない長い名前（SKY ROCKET など）は縮める。
+        private int FitSize(string text, GUIStyle style)
+        {
+            int full = style.fontSize;
+            if (string.IsNullOrEmpty(text) || text.Length <= 5)
+            {
+                return full;
+            }
+            var key = new FitKey(text, full);
+            if (!_fitted.TryGetValue(key, out int size))
+            {
+                float room = SlotWidth - Slant - 14f;
+                float width = GameFonts.CalcSize(style, new GUIContent(text)).x;
+                size = width <= room ? full : Mathf.Max(11, Mathf.FloorToInt(full * room / width));
+                _fitted[key] = size;
+            }
+            return size;
+        }
+
+        private readonly struct FitKey : System.IEquatable<FitKey>
+        {
+            private readonly string _text;
+            private readonly int _size;
+
+            public FitKey(string text, int size)
+            {
+                _text = text;
+                _size = size;
+            }
+
+            public bool Equals(FitKey other) => _size == other._size && _text == other._text;
+
+            public override bool Equals(object obj) => obj is FitKey other && Equals(other);
+
+            public override int GetHashCode() => _text.GetHashCode() * 31 + _size;
+        }
+
+        private readonly Dictionary<FitKey, int> _fitted = new Dictionary<FitKey, int>();
 
         // 札の中を、縁と同じ傾きの光の帯が左から右へ走る（age は走り始めてからの秒）。
         private void DrawSweep(Rect rect, float age, Color color, float strength)
