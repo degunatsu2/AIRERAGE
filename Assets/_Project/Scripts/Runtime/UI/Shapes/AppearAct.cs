@@ -20,6 +20,33 @@ namespace Airerage.Runtime.UI.Shapes
 
         // 芯が細い線になって止まる長さ（秒）。
         private const float Still = 0.05f;
+        // 物がこれより小さく映るとき（ステージ全体を映すカメラ）も、この半径で描く。
+        private const float SmallestRadius = 34f;
+
+        /// <summary>
+        /// 現れる前の枠が、真ん中から上下にどこまで届くか（描く座標。枠が出ていなければ 0）。枠のすぐ外に字を置くのに使う（枠が閉じるのと一緒に
+        /// 字も寄る。真ん中へ吸い込まれる間は、縮まない）。
+        /// </summary>
+        public static float FrameReach(float radius, float t)
+        {
+            if (t < -Lead || t >= 0f)
+            {
+                return 0f;
+            }
+            FrameAt(t, out int step, out _, out float snap, out float size, out float turn);
+            float up = Mathf.Max(Mathf.Abs(Mathf.Cos(turn * Mathf.Deg2Rad)), Mathf.Abs(Mathf.Sin(turn * Mathf.Deg2Rad)));
+            return Mathf.Max(radius, SmallestRadius) * (size * up + 0.06f) * (step == 0 ? snap : 1f);
+        }
+
+        // 照準の枠: 残りの秒が減るたびに、45 度回りながら 1 段閉じる（閉じた後は、止まって待つ）。size は物の半径の何倍か、turn は度。
+        private static void FrameAt(float t, out int step, out float inStep, out float snap, out float size, out float turn)
+        {
+            step = Mathf.Clamp(Mathf.FloorToInt(Lead + t), 0, 2);
+            inStep = Lead + t - step;
+            snap = UiEase.Expo(UiEase.Span(inStep, 0f, 0.26f));
+            size = Mathf.Lerp(step == 0 ? 3.4f : ScaleOf(step - 1), ScaleOf(step), snap);
+            turn = 45f * (step - 1 + snap);
+        }
 
         /// <summary>
         /// 1 枚を描く。at は現れる場所（描く座標）、radius は物の大きさ（描く座標の半径）、t は現れてからの秒（前は負）、rainbow なら虹色（100 枚のコイン）。
@@ -27,8 +54,7 @@ namespace Airerage.Runtime.UI.Shapes
         /// </summary>
         public void Paint(ShapeBrush b, Vector2 at, float radius, float t, int seed, Color color, bool rainbow, float flash)
         {
-            // ステージ全体を映すカメラでも見える大きさに。
-            float r = Mathf.Max(radius, 34f);
+            float r = Mathf.Max(radius, SmallestRadius);
             if (t < -Lead || t >= Seconds)
             {
                 return;
@@ -48,7 +74,7 @@ namespace Airerage.Runtime.UI.Shapes
             {
                 return;
             }
-            float r = Mathf.Max(radius, 34f);
+            float r = Mathf.Max(radius, SmallestRadius);
             float shut = UiEase.InCubic(UiEase.Span(t, 0f, 0.24f));
             if (shut < 1f)
             {
@@ -70,17 +96,12 @@ namespace Airerage.Runtime.UI.Shapes
 
         private static void Before(ShapeBrush b, Vector2 at, float r, float t, int seed, Color color, bool rainbow)
         {
-            float left = -t;
-            // 照準の枠: 残りの秒が減るたびに、45 度回りながら 1 段閉じる（閉じた後は、止まって待つ）。
-            int step = Mathf.Clamp(Mathf.FloorToInt(Lead - left), 0, 2);
-            float inStep = Lead - left - step;
-            float snap = UiEase.Expo(UiEase.Span(inStep, 0f, 0.26f));
-            float before = step == 0 ? 3.4f : ScaleOf(step - 1);
+            FrameAt(t, out int step, out float inStep, out float snap, out float size, out float turn);
             float gather = UiEase.InCubic(UiEase.Span(t, -Rush, Rush - Still));
-            float frame = r * Mathf.Lerp(before, ScaleOf(step), snap) * (1f - 0.72f * gather);
-            float turn = 45f * (step - 1 + snap) + 60f * gather;
+            float frame = r * size * (1f - 0.72f * gather);
+            turn += 60f * gather;
             float alpha = step == 0 ? UiEase.Clamp01(snap * 1.4f) : 1f;
-            Color tone = rainbow ? Rainbow(left * 0.5f, 0.1f) : color;
+            Color tone = rainbow ? Rainbow(-t * 0.5f, 0.1f) : color;
             if (gather < 1f)
             {
                 for (int i = 0; i < 4; i++)

@@ -106,10 +106,10 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>
         /// 確定の瞬間の 1 枚を描く。from は確定した人の場所、ring は拠点の輪の真ん中、radius は輪の半径、metre は 1m の大きさ（どれも描く座標）、
         /// amount は確定した枚数、color はその人の色。chain と bonus は、コインの連鎖の数とボーナスの枚数（amount に含まれている。なければ 0）、
-        /// chainColor はその色。clear は、枚数の札を出してはいけない高さ（輪の真ん中から。中に立つ人の番号の札など）。
+        /// chainColor はその色。clear は、枚数の札を出してはいけない高さ（輪の真ん中から。中に立つ人の番号の札など）。plate は、枚数の札を描くか。
         /// </summary>
         public void PaintBank(ShapeBrush b, float width, Vector2 from, Vector2 ring, float radius, float metre, float t, int amount, int seed, Color color,
-            int chain = 0, int bonus = 0, Color chainColor = default, float clear = 0f)
+            int chain = 0, int bonus = 0, Color chainColor = default, float clear = 0f, bool plate = true)
         {
             if (t < 0f || t >= BankSeconds)
             {
@@ -135,7 +135,10 @@ namespace Airerage.Runtime.UI.Shapes
                 Burst(b, ring, radius, m, t - Bank, seed, color, big);
             }
             Fly(b, from, ring, m, t, coins, seed);
-            Amount(b, width, ring, AmountBottom(radius, metre, clear), m, t, amount, color, big, chain, bonus, chainColor);
+            if (plate)
+            {
+                Amount(b, width, ring, AmountBottom(radius, metre, clear), m, t, amount, color, big, chain, bonus, chainColor);
+            }
         }
 
         /// <summary>確定の枚数の札の、下の端の高さ（輪の真ん中から。描く座標）。引数は <see cref="PaintBank"/> と同じ。</summary>

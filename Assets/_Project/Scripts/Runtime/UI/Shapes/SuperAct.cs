@@ -38,6 +38,9 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>技の名前を収める幅（描く座標。帯の真ん中から左右に同じだけ。右上の順位の札に隠れない幅。0 なら画面の幅から決める）。</summary>
         public float Free { get; set; }
 
+        /// <summary>技の名前の帯を描くか（同じ高さにお知らせの帯が出ているときは描かない）。</summary>
+        public bool ShowsName { get; set; } = true;
+
         /// <summary>技の名前の帯の真ん中の高さ（出した人と重ならない側）。</summary>
         public static float BandY(Vector2 at) => at.y < -40f ? 270f : -270f;
 
@@ -97,7 +100,10 @@ namespace Airerage.Runtime.UI.Shapes
                 ActParts.Shards(b, at, seed + 3, 18, 0f, 180f, 130f, 620f, 46f, UiEase.Span(t, Open, 0.46f), theme, Color.white, ActParts.Ink);
             }
             Frame(b, at, radius, turn, t);
-            Name(b, width, BandY(at), t, name, theme);
+            if (ShowsName)
+            {
+                Name(b, width, BandY(at), t, name, theme);
+            }
         }
 
         // 窓の縁（虹色の太い線と、少し遅れて来る白い細い線）。

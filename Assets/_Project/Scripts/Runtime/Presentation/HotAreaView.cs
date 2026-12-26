@@ -188,8 +188,8 @@ namespace Airerage.Runtime.Presentation
                 }
                 if (_guides != null)
                 {
-                    _guides.Add(center, _color, _icon, $"HOT AREA {seconds}", 0.85f, announce: "hotnext", pulse: true, onScreen: true,
-                        lift: rules.HotAreaOuterRadius + 0.6f);
+                    _guides.Add(center, _color, _icon, "HOT AREA", 0.85f, announce: "hotnext", pulse: true, onScreen: true,
+                        lift: rules.HotAreaOuterRadius + 0.6f, seconds: seconds);
                 }
             }
             _ring.enabled = ringUsed;

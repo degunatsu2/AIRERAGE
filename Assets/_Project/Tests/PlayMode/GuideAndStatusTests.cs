@@ -53,6 +53,34 @@ namespace Airerage.PlayMode.Tests
         }
 
         [UnityTest]
+        public IEnumerator AGuideMovedOutFromBehindTheHud_FlashesOnlyWhenItAppears()
+        {
+            SceneManager.LoadScene("Sandbox_Combat");
+            yield return null;
+            var layer = Object.FindFirstObjectByType<EdgeGuideLayer>();
+            var camera = Object.FindFirstObjectByType<Camera>();
+            // 画面の真ん中の物に、大きな表示が重なっている。矢印と札は、表示の外へ出る。
+            Vector3 world = camera.transform.position + camera.transform.forward * 20f;
+            var hud = new Rect(Screen.width * 0.5f - 230f, -100f, 460f, Screen.height + 200f);
+            float until = Time.time + EdgeGuideLayer.AppearSeconds + 0.2f;
+            bool flashed = false;
+            float moved = 0f;
+            while (Time.time < until)
+            {
+                EdgeGuideLayer.KeepClear(layer, 99, hud);
+                layer.Add(world, Color.white, null, "GUIDE", announce: "test", onScreen: true);
+                flashed |= layer.AppearingCount > 0;
+                layer.Place();
+                moved = Mathf.Abs(layer.Arrows.Last().x - Screen.width * 0.5f);
+                yield return null;
+            }
+            layer.Add(world, Color.white, null, "GUIDE", announce: "test", onScreen: true);
+            Assert.That(flashed, Is.True, "出てきたときに光らない");
+            Assert.That(moved, Is.GreaterThan(160f), "表示の後ろの物の札が、横へ出ていない");
+            Assert.That(layer.AppearingCount, Is.Zero, "横へ出した札が、毎フレーム新しく出た札と数えられて、光り続ける");
+        }
+
+        [UnityTest]
         public IEnumerator BeingKnockedOut_DropsACluster_AndCracksThenGraysTheStatus_ThenFlashes()
         {
             SceneManager.LoadScene("Sandbox_Combat");

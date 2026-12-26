@@ -404,7 +404,7 @@ namespace Airerage.Runtime.Presentation
             if (_resultAt < 0f)
             {
                 _resultAt = Time.time;
-                _acts ??= ActLayer.Create(this, "TimeResultActs", -1);
+                _acts ??= ActLayer.Create(this, "TimeResultActs", ActOrder.TimeResult);
                 _paint ??= PaintResult;
                 if (_audio != null)
                 {

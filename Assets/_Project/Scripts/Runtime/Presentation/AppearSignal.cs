@@ -2,6 +2,7 @@ using System;
 using Airerage.Core.Common;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Settings;
+using Airerage.Runtime.UI;
 using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
@@ -47,6 +48,11 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>現れてからの秒（前は負。出していなければ意味がない。テスト用）。</summary>
         public float Clock => _clock;
+
+        /// <summary>現れる前の枠が、真ん中から上下にどこまで届くか（画素。出ていなければ 0）。場所の字を、枠のすぐ外に置くのに使う。</summary>
+        public float Reach => _running && _camera != null && Locate(_world, out _, out float metre)
+            ? AppearAct.FrameReach(_radius * metre, _clock) * Mathf.Max(1f, Screen.height) / ShapeGraphic.Height
+            : 0f;
 
         /// <summary>
         /// 現れてからのティック ticks（前は負）で、world に半径 radius（m）の演出を出す。演出の範囲（前 3 秒〜後 0.8 秒）の外なら何もしない。
@@ -98,7 +104,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (_layer == null)
             {
-                _layer = ActLayer.Create(_owner, "Appearing", -2);
+                _layer = ActLayer.Create(_owner, "Appearing", ActOrder.Appearing);
             }
             _layer.Draw(_paint);
         }

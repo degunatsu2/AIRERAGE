@@ -14,10 +14,18 @@ namespace Airerage.Runtime.UI.Shapes
         public const float Seconds = 0.95f;
 
         private const string Word = "KO!";
+        private const float Size = 128f;
+        private const float Tilt = 9f;
+        // 文字が叩きつけられ始める秒と、2 つに切れ始める秒。
+        private const float Land = 0.06f;
+        private const float Cut = 0.62f;
         private readonly List<float> _lefts = new List<float>(4);
 
         /// <summary>画面全体の平らな絵の強さ（オプションの「光の点滅を弱める」。0〜1）。</summary>
         public float Flash { get; set; } = 1f;
+
+        /// <summary>画面の上下にかかっている帯（試合の後のリプレイ）の高さ。「KO!」はその内側に収める。</summary>
+        public float Bars { get; set; }
 
         /// <summary>
         /// 1 枚を描く。at は出た所（画面の端の点。描く座標）、inward は画面の内側への向き、t は出てからの秒、seed は形の乱れ、color は撃破された人の色、
@@ -121,21 +129,39 @@ namespace Airerage.Runtime.UI.Shapes
             }
         }
 
+        /// <summary>「KO!」の文字が読める間（切れ始めるまで）の、文字の場所（描く座標）。円形ゲージの名前が、ここをよける。</summary>
+        public bool TryGetWord(float width, Vector2 at, Vector2 inward, float t, out Rect word)
+        {
+            word = default;
+            if (t < Land || t >= Cut)
+            {
+                return false;
+            }
+            Vector2 center = MiddleOfWord(width, at, inward.normalized, out float w);
+            // 傾いている分と、少しずつ大きくなる分を含む。
+            var size = new Vector2(w * 1.06f + Size * 0.36f, Size * 1.08f + w * 0.17f);
+            word = new Rect(center - size * 0.5f, size);
+            return true;
+        }
+
+        // 文字の真ん中（画面に収まる所）と幅。
+        private Vector2 MiddleOfWord(float width, Vector2 at, Vector2 along, out float w)
+        {
+            w = ShapeBrush.Width(Word, Size, 0.02f);
+            float limitX = width * 0.5f - w * 0.5f - 60f;
+            return new Vector2(Mathf.Clamp(at.x + along.x * 270f, -limitX, limitX), Mathf.Clamp(at.y + along.y * 210f, Bars - 400f, 400f - Bars));
+        }
+
         // 「KO!」。端から内側へ叩きつけられ、少し大きくなり続けて、斜めに 2 つに切れて離れる。
         private void Letters(ShapeBrush b, float width, Vector2 at, Vector2 along, float t, Color color)
         {
-            const float Land = 0.06f;
             if (t < Land)
             {
                 return;
             }
-            const float Size = 128f;
-            float w = ShapeBrush.Width(Word, Size, 0.02f);
-            // 文字の真ん中（画面に収まる所）。
-            float limitX = width * 0.5f - w * 0.5f - 60f;
-            var center = new Vector2(Mathf.Clamp(at.x + along.x * 270f, -limitX, limitX), Mathf.Clamp(at.y + along.y * 210f, -400f, 400f));
-            float tilt = at.x > 0f ? 9f : -9f;
-            float split = UiEase.InQuint(UiEase.Span(t, 0.62f, 0.3f));
+            Vector2 center = MiddleOfWord(width, at, along, out _);
+            float tilt = at.x > 0f ? Tilt : -Tilt;
+            float split = UiEase.InQuint(UiEase.Span(t, Cut, 0.3f));
             ShapeBrush.Layout(Word, Size, 0.5f, 0.02f, _lefts);
             for (int half = -1; half <= 1; half += 2)
             {

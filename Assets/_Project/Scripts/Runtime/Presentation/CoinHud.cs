@@ -47,11 +47,15 @@ namespace Airerage.Runtime.Presentation
         // 番号の札の右に並ぶ所持コインの幅（金色の丸まで＋1 桁ごと）と、上に並ぶ連鎖の高さ（画素）。
         private const float BesideTag = 28f;
         private const float DigitWidth = 15f;
+        private const float GainDigitWidth = 20f;
+        private const float GainGap = 7f;
         private const float ChainAbove = 35f;
 
         private Shown[] _shown = new Shown[0];
         private ISimulationFeed _feed;
-        private readonly List<Cluster> _clusters = new List<Cluster>();
+        private List<Cluster> _clusters = new List<Cluster>();
+        private List<Cluster> _lastClusters = new List<Cluster>();
+        private readonly HeadLabels.Sign _jackpotSign = new HeadLabels.Sign();
         private readonly GUIContent _content = new GUIContent();
         private Texture2D _dot;
         private Texture2D _jackpotIcon;
@@ -112,6 +116,7 @@ namespace Airerage.Runtime.Presentation
             public int Coins;
             public int Value;
             public bool Offscreen;
+            public HeadLabels.Sign Sign;
 
             public Vector3 Center => new Vector3(Sum.x / Coins, Sum.y / Coins, 0f);
         }
@@ -210,9 +215,8 @@ namespace Airerage.Runtime.Presentation
                 Watch(ref _shown[i], state, chain);
                 if (_tags != null)
                 {
-                    // 近い人の番号の札が、所持コインの数と連鎖に重ならないように。
-                    int digits = state.Coins.Held < 10 ? 1 : state.Coins.Held < 100 ? 2 : state.Coins.Held < 1000 ? 3 : 4;
-                    _tags.Reserve(i, BesideTag + digits * DigitWidth, chain > 0 ? ChainAbove : 0f);
+                    // 近い人の番号の札が、所持コインの数・拾った「+n」・連鎖に重ならないように。
+                    _tags.Reserve(i, BesideTag + CountWidth(i, state.Coins.Held), chain > 0 ? ChainAbove : 0f);
                 }
             }
             UpdateJackpot();
@@ -252,6 +256,7 @@ namespace Airerage.Runtime.Presentation
         // 撃破ドロップのコインを、近いもの同士でかたまりにまとめ、画面の外のかたまりは誘導表示を出す。
         private void UpdateKoDrops()
         {
+            (_clusters, _lastClusters) = (_lastClusters, _clusters);
             _clusters.Clear();
             OffscreenKoDropClusters = 0;
             CoinField field = _feed.Coins;
@@ -278,6 +283,9 @@ namespace Airerage.Runtime.Presentation
             }
             foreach (Cluster cluster in _clusters)
             {
+                // 前のフレームからあるかたまりは、文字のよけ方を引き継ぐ。
+                Cluster last = _lastClusters.Find(c => Vector2.Distance(c.First, cluster.First) <= _clusterRadius);
+                cluster.Sign = last != null ? last.Sign : new HeadLabels.Sign();
                 // 撃破で新しく出たかたまりは、札を軽く目立たせる（EdgeGuideLayer の announce）。
                 cluster.Offscreen = _guides != null && _guides.Add(cluster.Center, _color, _pileIcon, $"COIN {cluster.Value}", announce: "ko");
                 OffscreenKoDropClusters += cluster.Offscreen ? 1 : 0;
@@ -325,10 +333,9 @@ namespace Airerage.Runtime.Presentation
                 System.Numerics.Vector2 position = _feed.CoinSpawns[spot].Position;
                 _jackpotPosition = new Vector3(position.X, position.Y, 0f);
             }
-            string text = JackpotIncoming ? $"JACKPOT {_secondsUntilJackpot}" : "JACKPOT";
             // 重要な出来事なので、画面の中でもコインの上に札を出し、1 秒ごとに光らせる（ユーザーの要望、2026-11-02）。
-            JackpotOffscreen = _guides != null && _guides.Add(_jackpotPosition, Color.white, _jackpotIcon, text, JackpotIncoming ? 0.85f : 1f, rainbow: true,
-                announce: "jackpot", pulse: true, onScreen: true, lift: 1.1f);
+            JackpotOffscreen = _guides != null && _guides.Add(_jackpotPosition, Color.white, _jackpotIcon, "JACKPOT", JackpotIncoming ? 0.85f : 1f, rainbow: true,
+                announce: "jackpot", pulse: true, onScreen: true, lift: 1.1f, seconds: JackpotIncoming ? _secondsUntilJackpot : -1);
         }
 
         // 100 枚のコインが現れる前後の演出と音（AppearSignal。現れるティックと場所は、ルールから決まる）。
@@ -394,7 +401,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     // 頭の上の言葉（FATAL! など）や「BANK」の字が、所持コインと連鎖に重ならないように。
                     float above = 14f + (ShownChainOf(i) > 0 ? ChainAbove : 0f);
-                    HeadLabels.Take(Rect.MinMaxRect(dot.x - 8f, dot.y - above, dot.x + 12f + state.Coins.Held.ToString().Length * DigitWidth, dot.y + 14f));
+                    HeadLabels.Take(Rect.MinMaxRect(dot.x - 8f, dot.y - above, dot.x + 12f + CountWidth(i, state.Coins.Held), dot.y + 14f));
                 }
             }
             DrawJackpot();
@@ -402,11 +409,20 @@ namespace Airerage.Runtime.Presentation
             {
                 if (!cluster.Offscreen && ToScreen(cluster.Center + new Vector3(0f, 2.3f, 0f), out Vector2 above))
                 {
-                    Shadowed(new Rect(above.x - 90f, above.y - 16f, 180f, 32f), $"{cluster.Value} COINS", _popup, _color);
+                    DrawSign(cluster.Sign, above, $"{cluster.Value} COINS", _color);
                 }
             }
             GUI.color = previous;
         }
+
+        // 所持コインの数と、出している「+n」の、およその幅（画素）。
+        private float CountWidth(int index, int held)
+        {
+            int gain = GainOf(index);
+            return DigitsOf(held) * DigitWidth + (gain > 0 ? GainGap + (1 + DigitsOf(gain)) * GainDigitWidth : 0f);
+        }
+
+        private static int DigitsOf(int count) => count < 10 ? 1 : count < 100 ? 2 : count < 1000 ? 3 : 4;
 
         // 左の端が at の、所持コインの数（拾った瞬間に跳ねる）と、続けて拾った合計「+n」。
         private void DrawHeld(int index, int held, Vector2 at)
@@ -424,7 +440,7 @@ namespace Airerage.Runtime.Presentation
             float leave = UiEase.InCubic(UiEase.Span(since, _gainHold, _gainLeave));
             _content.text = text;
             // 数が跳ねて大きくなった分も、右へ離す。
-            var left = new Vector2(at.x + GameFonts.CalcSize(_count, _content).x * (1f + 0.4f * kick) + 7f, at.y - 14f * leave);
+            var left = new Vector2(at.x + GameFonts.CalcSize(_count, _content).x * (1f + 0.4f * kick) + GainGap, at.y - 14f * leave);
             Color color = Color.Lerp(_color, Color.white, Mathf.Exp(-18f * since));
             color.a = 1f - leave;
             Scaled(left, 1f + 0.6f * kick, new Rect(left.x, left.y - 17f, 140f, 34f), $"+{gain}", _gain, color);
@@ -475,11 +491,25 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             Color rainbow = Color.HSVToRGB(Mathf.Repeat(Time.time / 1.6f, 1f), 0.65f, 1f);
-            // 上には誘導表示の「▼」が、まわりには現れる前の枠が出るので、枠の下に。
-            if (ToScreen(_jackpotPosition - new Vector3(0f, 2.3f, 0f), out Vector2 below) && HudFade.ShowsLabelAt(below))
+            // 上には誘導表示の「▼」が出るので、下に。現れる前の枠が出ている間は、枠のすぐ下（枠が閉じるのと一緒に寄る）。
+            if (ToScreen(_jackpotPosition, out Vector2 center) && ToScreen(_jackpotPosition - new Vector3(0f, 2.3f, 0f), out Vector2 below))
             {
-                Shadowed(new Rect(below.x - 100f, below.y - 18f, 200f, 36f), $"{CoinView.RainbowValue} IN {_secondsUntilJackpot}", _popup, rainbow);
+                below.y = Mathf.Max(below.y, center.y + _signal.Reach + _popup.fontSize * 0.7f);
+                DrawSign(_jackpotSign, below, $"{CoinView.RainbowValue} IN {_secondsUntilJackpot}", rainbow);
             }
+        }
+
+        // ステージの物に付く大きな文字（真ん中が at）。近くの人の番号の札・所持コインの上へよける。
+        private void DrawSign(HeadLabels.Sign sign, Vector2 at, string text, Color color)
+        {
+            Vector2 size = HeadLabels.SizeOf(text, _popup.fontSize);
+            at.y -= sign.Place(new Rect(at.x - size.x * 0.5f, at.y - size.y * 0.5f, size.x, size.y));
+            if (sign.Shown <= 0f || !HudFade.ShowsLabelAt(at))
+            {
+                return;
+            }
+            color.a *= sign.Shown;
+            Shadowed(new Rect(at.x - 110f, at.y - 18f, 220f, 36f), text, _popup, color);
         }
 
         private bool ToScreen(Vector3 world, out Vector2 screen)

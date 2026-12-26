@@ -204,7 +204,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (_verdictLayer == null)
             {
-                _verdictLayer = ActLayer.Create(this, "Verdict", 1);
+                _verdictLayer = ActLayer.Create(this, "Verdict", ActOrder.Verdict);
                 _paintVerdict = (b, width) => _verdict.Paint(b, width, Time.time - _feedbackAt, _feedbackSeconds, new VerdictAct.Look
                 {
                     Text = _feedbackText, Color = _feedbackColor, Clear = _feedbackText != "OUT" && _feedbackText != "FAILED", Flash = AccessibilitySettings.Current.Flash01,

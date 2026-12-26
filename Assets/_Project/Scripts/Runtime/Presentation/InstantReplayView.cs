@@ -41,6 +41,12 @@ namespace Airerage.Runtime.Presentation
         [Tooltip("2 人を一緒に映す距離の上限（m。離れたら決め手の人だけを映す）")]
         [SerializeField] private float _pairRange = 22f;
 
+        // 上下の黒い帯の間は、画面の高さの 8 割。人の真ん中から帯と画面の端までは、これだけ（m）空けておく。
+        private const float ClearHeight = 0.8f;
+        private const float Room = 1.6f;
+        // 2 人を収めるために引く距離の上限（ふつうの距離の倍数）。
+        private const float WidestPair = 1.9f;
+
         private ISimulationFeed _feed;
         private IInstantReplaySource _replays;
         private IPauseTarget _pause;
@@ -90,7 +96,7 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             // 試合の図形の演出（撃破の柱など）より手前。
-            _layer = ActLayer.Create(this, "ReplayActs", 2);
+            _layer = ActLayer.Create(this, "ReplayActs", ActOrder.Replay);
             _paint = Paint;
         }
 
@@ -283,6 +289,24 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        /// <summary>画面の真ん中から offset（m）離れた人が、上下の帯の間と画面の左右に収まる、カメラの距離（m）。</summary>
+        public static float DistanceToFit(Vector2 offset, float fieldOfView, float aspect)
+        {
+            float slope = Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad);
+            return Mathf.Max((Mathf.Abs(offset.y) + Room) / (slope * ClearHeight), (Mathf.Abs(offset.x) + Room) / (slope * aspect));
+        }
+
+        /// <summary>距離 distance（m）のカメラの狙い target を、at にいる人が帯の下や画面の外に入らない所まで寄せる。</summary>
+        public static Vector3 KeepInside(Vector3 target, Vector3 at, float distance, float fieldOfView, float aspect)
+        {
+            float slope = Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float high = Mathf.Max(0f, distance * slope * ClearHeight - Room);
+            float wide = Mathf.Max(0f, distance * slope * aspect - Room);
+            target.x = Mathf.Clamp(target.x, at.x - wide, at.x + wide);
+            target.y = Mathf.Clamp(target.y, at.y - high, at.y + high);
+            return target;
+        }
+
         // 決め手の人（と近くにいる相手）に寄る。cut なら滑らかにせずにその位置へ。
         private void Frame(bool cut)
         {
@@ -295,14 +319,18 @@ namespace Airerage.Runtime.Presentation
             Vector3 focusPosition = Displayed(focus);
             Vector3 target = focusPosition;
             float distance = _distance;
+            float fit = 0f;
             if (other >= 0 && other < _replay.World.CharacterCount && !_replay.World.GetState(other).Combat.IsWaitingToRespawn)
             {
                 Vector3 otherPosition = Displayed(other);
                 float spread = Vector3.Distance(focusPosition, otherPosition);
-                if (spread < _pairRange)
+                // 2 人とも入るように、決め手の人寄りの間を映す（上下に離れていると、横に離れているときより遠くへ引く）。
+                Vector3 between = Vector3.Lerp(focusPosition, otherPosition, 0.4f);
+                float needed = DistanceToFit(otherPosition - between - Vector3.up, _homeFov, _camera.aspect);
+                if (spread < _pairRange && needed <= _distance * WidestPair)
                 {
-                    // 2 人とも入るように、決め手の人寄りの間を映す。
-                    target = Vector3.Lerp(focusPosition, otherPosition, 0.4f);
+                    target = between;
+                    fit = needed;
                     distance = Mathf.Clamp(spread * 0.9f + 11f, _distance * 0.8f, _distance * 1.45f);
                 }
             }
@@ -310,7 +338,7 @@ namespace Airerage.Runtime.Presentation
             target.y += 1f;
             // スローの間は寄る。場面が進むにつれて少しずつ寄る。
             float slow = _replay.Speed < 1f ? _slowZoom : 1f;
-            distance *= slow * Mathf.Lerp(1.04f, 0.96f, _replay.Progress);
+            distance = Mathf.Max(distance * slow * Mathf.Lerp(1.04f, 0.96f, _replay.Progress), fit);
             float dt = Time.unscaledDeltaTime;
             if (cut)
             {
@@ -322,6 +350,8 @@ namespace Airerage.Runtime.Presentation
                 _target = Vector3.Lerp(_target, target, 1f - Mathf.Exp(-7f * dt));
                 _currentDistance = Mathf.Lerp(_currentDistance, distance, 1f - Mathf.Exp(-4f * dt));
             }
+            // 速く動いた人にカメラが遅れても、黒い帯の下へは入れない。
+            _target = KeepInside(_target, focusPosition, _currentDistance, _homeFov, _camera.aspect);
             Vector3 forward = _homeRotation * Vector3.forward;
             _camera.transform.SetPositionAndRotation(_target - forward * _currentDistance, _homeRotation);
             _camera.fieldOfView = _homeFov;

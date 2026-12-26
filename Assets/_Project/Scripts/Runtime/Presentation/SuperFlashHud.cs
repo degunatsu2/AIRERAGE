@@ -33,6 +33,8 @@ namespace Airerage.Runtime.Presentation
         private int _target = -1;
         private float _startedAt = -10f;
         private Vector2 _at;
+        // 技の名前の帯を出しているか（同じ高さにお知らせの帯が出たら false。次の必殺技でまた true）。
+        private bool _named = true;
         private string _move = string.Empty;
 
         /// <summary>暗転した回数（テスト用）。</summary>
@@ -56,7 +58,7 @@ namespace Airerage.Runtime.Presentation
                 enabled = false;
                 return;
             }
-            _layer = ActLayer.Create(this, "SuperActs", -2);
+            _layer = ActLayer.Create(this, "SuperActs", ActOrder.Super);
             _paint = Paint;
         }
 
@@ -73,12 +75,18 @@ namespace Airerage.Runtime.Presentation
             {
                 _at = ActLayer.FromScreen(p);
                 _layer.Draw(_paint);
-                if (SuperAct.TryGetBand(Time.time - _startedAt, out float half))
+                if (_named && SuperAct.TryGetBand(Time.time - _startedAt, out float half))
                 {
-                    // 名前の帯と、その上の出した人の札に重なる、頭上の札・ゲージの名前を隠す。
                     float unit = Screen.height / ShapeGraphic.Height;
-                    HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - (SuperAct.BandY(_at) + 16f) * unit), Screen.width * 0.499f,
-                        (half + 28f) * unit, SuperAct.BandTilt);
+                    var band = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - SuperAct.BandY(_at) * unit);
+                    var edge = new Vector2(0f, half * unit);
+                    // 同じ高さにお知らせの帯（100 枚のコインなど）が出ていたら、名前の帯は出さない（お知らせが先。途中から出し直しもしない）。
+                    _named = !HudFade.InNotice(band) && !HudFade.InNotice(band - edge) && !HudFade.InNotice(band + edge);
+                    if (_named)
+                    {
+                        // 名前の帯と、その上の出した人の札に重なる、頭上の札・ゲージの名前を隠す。
+                        HudFade.CoverLabels(band - new Vector2(0f, 16f * unit), Screen.width * 0.499f, (half + 28f) * unit, SuperAct.BandTilt);
+                    }
                 }
             }
         }
@@ -107,6 +115,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     _target = i;
                     _startedAt = Time.time;
+                    _named = true;
                     FlashCount++;
                     CharacterConfigAsset character = _feed.CharacterOf(i);
                     SkillText text = character != null ? character.TextOf(AttackSlot.Super) : null;
@@ -123,6 +132,7 @@ namespace Airerage.Runtime.Presentation
             // 暗転の強さ（A-6。docs/23 T10-4。光の点滅を弱めても、だれが必殺技を出したかは分かる濃さを残す）。
             float flash = AccessibilitySettings.Current.Flash01;
             _act.Flash = flash;
+            _act.ShowsName = _named;
             // 帯が上に出るときは、名前の終わりが右上の順位の札に隠れない幅に収める。
             _act.Free = SuperAct.BandY(_at) > 0f ? BannerStrip.FreeWidth : 0f;
             _act.Paint(b, width, _at, Time.time - _startedAt, _move, character != null ? character.ThemeColor : _feed.ColorOf(_target), _darkness * Mathf.Lerp(0.55f, 1f, flash), FlashCount * 13);
@@ -131,7 +141,7 @@ namespace Airerage.Runtime.Presentation
         // 出した人の名前（帯の上の小さな札。日本語も出るので字体で描く）。
         private void OnGUI()
         {
-            if (!IsFlashing || _target >= _feed.CharacterCount)
+            if (!IsFlashing || !_named || _target >= _feed.CharacterCount)
             {
                 return;
             }

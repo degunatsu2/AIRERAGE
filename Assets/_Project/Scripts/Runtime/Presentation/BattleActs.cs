@@ -127,7 +127,7 @@ namespace Airerage.Runtime.Presentation
             _feed = feed;
             _local = local;
             _audio = audio;
-            _layer = ActLayer.Create(owner, "BattleActs", -1);
+            _layer = ActLayer.Create(owner, "BattleActs", ActOrder.Battle);
             _paint = Paint;
         }
 
@@ -186,6 +186,17 @@ namespace Airerage.Runtime.Presentation
             {
                 _camera = camera;
                 _act.Flash = AccessibilitySettings.Current.Flash01;
+                _act.Bars = HudFade.InBand(new Vector2(Screen.width * 0.5f, Screen.height - 2f)) ? ReplayAct.Band : 0f;
+                foreach (Item item in _items)
+                {
+                    // 「KO!」が読める間は、円形ゲージの名前（WIRE CANCEL など）を重ねない。
+                    if (_act.TryGetWord(ActLayer.ScreenWidth, item.At, item.Inward, now - item.Born, out Rect word))
+                    {
+                        float unit = Screen.height / ShapeGraphic.Height;
+                        var corner = new Vector2(Screen.width * 0.5f + word.x * unit, Screen.height * 0.5f - word.yMax * unit);
+                        HeadLabels.TakeSign(this, new Rect(corner, word.size * unit), item.Seed);
+                    }
+                }
                 _layer.Draw(_paint);
             }
         }

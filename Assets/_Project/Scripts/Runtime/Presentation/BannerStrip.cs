@@ -42,7 +42,7 @@ namespace Airerage.Runtime.Presentation
         {
             if (_layer == null)
             {
-                _layer = ActLayer.Create(owner, "NoticeBand", -1);
+                _layer = ActLayer.Create(owner, "NoticeBand", ActOrder.NoticeBand);
             }
             _look = new AlertAct.Look
             {

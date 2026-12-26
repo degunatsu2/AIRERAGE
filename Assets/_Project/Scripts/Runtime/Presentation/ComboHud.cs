@@ -85,7 +85,7 @@ namespace Airerage.Runtime.Presentation
                 enabled = false;
                 return;
             }
-            _layer = ActLayer.Create(this, "ComboActs", -1);
+            _layer = ActLayer.Create(this, "ComboActs", ActOrder.Combo);
             _paint = Paint;
         }
 

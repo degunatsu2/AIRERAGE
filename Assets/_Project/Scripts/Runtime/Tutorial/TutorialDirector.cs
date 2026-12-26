@@ -153,7 +153,7 @@ namespace Airerage.Runtime.Tutorial
             SetEnabled(_coinHuds, false);
             SetEnabled(_bankHuds, false);
             _runner.AimHidden = true;
-            _layer = ActLayer.Create(this, "TutorialActs", 1);
+            _layer = ActLayer.Create(this, "TutorialActs", ActOrder.Tutorial);
             _paintClear = (b, width) => _verdict.Paint(b, width, Time.unscaledTime - _clearAt, ClearSeconds, new VerdictAct.Look
             {
                 Text = "CLEAR!", Color = Done, Clear = true, Flash = AccessibilitySettings.Current.Flash01,

@@ -170,10 +170,22 @@ namespace Airerage.Runtime.Presentation
         /// <summary>札を、画面の外の物の方向の端に置く（矢印の内側。画面からはみ出さない）。</summary>
         public Rect PlaceAtEdge(Vector2 edge, float angle, float arrowSize, float margin)
         {
-            Vector2 center = ScreenEdgeMarker.Inward(edge, angle, arrowSize * 0.5f + Mathf.Max(_width, _height) * 0.5f + 4f);
+            Vector2 center = ScreenEdgeMarker.Inward(edge, angle, DistanceFrom(new Vector2(_width, _height), angle, arrowSize));
             float x = Mathf.Clamp(center.x - _width * 0.5f, margin, Screen.width - margin - _width);
             float y = Mathf.Clamp(center.y - _height * 0.5f, margin, Screen.height - margin - _height);
             return new Rect(x, y, _width, _height);
+        }
+
+        /// <summary>
+        /// 大きさ size の札の真ん中を、angle を向く矢印（1 辺 arrowSize）の真ん中から離す距離。札は横に長いので、横向きの矢印なら幅、縦向きなら高さの
+        /// 分だけ離す（どの向きでも幅の分だけ離すと、上下の矢印から遠くなり、間に人の番号の札などが入り込む）。
+        /// </summary>
+        public static float DistanceFrom(Vector2 size, float angle, float arrowSize)
+        {
+            float x = Mathf.Abs(Mathf.Cos(angle * Mathf.Deg2Rad));
+            float y = Mathf.Abs(Mathf.Sin(angle * Mathf.Deg2Rad));
+            float arrow = arrowSize * 0.5f * (x + y);
+            return Mathf.Min((size.x * 0.5f + arrow) / Mathf.Max(1e-3f, x), (size.y * 0.5f + arrow) / Mathf.Max(1e-3f, y)) + 4f;
         }
 
         private Texture2D RainbowFrame(float time)

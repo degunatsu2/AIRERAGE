@@ -105,22 +105,29 @@ namespace Airerage.Runtime.Presentation
         }
 
         /// <summary>at（OnGUI の座標）にある、キャラクターのそばの札・数・文字を出してよいか（WorldLabels と、画面を横切る帯）。</summary>
-        public static bool ShowsLabelAt(Vector2 at)
+        public static bool ShowsLabelAt(Vector2 at) => WorldLabels && !InBand(at);
+
+        /// <summary>at（OnGUI の座標）が、画面を横切る帯の中か。</summary>
+        public static bool InBand(Vector2 at) => Covered(at, 0f);
+
+        /// <summary>box（OnGUI の座標）の真ん中の、上・中・下のどこかに、画面を横切る帯がかかっているか。</summary>
+        public static bool InBand(Rect box) => InBand(new Vector2(box.center.x, box.yMin)) || InBand(box.center) || InBand(new Vector2(box.center.x, box.yMax));
+
+        /// <summary>at（OnGUI の座標）に、画面の幅いっぱいの帯（お知らせ・決着）がかかっているか。必殺技の名前の帯は含めない。</summary>
+        public static bool InNotice(Vector2 at) => Covered(at, Screen.width * 0.5f);
+
+        private static bool Covered(Vector2 at, float widerThan)
         {
-            if (!WorldLabels)
-            {
-                return false;
-            }
             foreach (Cover cover in s_covers)
             {
                 float dx = at.x - cover.Center.x;
-                if (Time.frameCount - cover.Frame <= 1 && Mathf.Abs(dx) < cover.HalfWidth
+                if (Time.frameCount - cover.Frame <= 1 && cover.HalfWidth >= widerThan && Mathf.Abs(dx) < cover.HalfWidth
                     && Mathf.Abs(at.y - cover.Center.y + cover.Slope * dx) < cover.HalfHeight)
                 {
-                    return false;
+                    return true;
                 }
             }
-            return true;
+            return false;
         }
 
         /// <summary>今の不透明さ（範囲の外は Reveal）。</summary>

@@ -499,11 +499,36 @@ namespace Airerage.PlayMode.Tests
         private IEnumerator Frame()
         {
             yield return null;
-            if (_folder == null || _step++ % _every != 0)
+            if (_folder == null)
             {
                 yield break;
             }
+            if (_step++ % _every != 0)
+            {
+                PassHud();
+                yield break;
+            }
             Shoot(Path.Combine(_folder, $"{_shot++:00000}.jpg"));
+        }
+
+        // 残さないコマも、OnGUI だけは描く。札の場所の取り合いや、OnGUI の中で進む動きは、毎コマ描かれる前提で書いてあるため
+        // （描かないと、札がほかの表示をよけなかったり、動きが半分の速さになったりする）。3D の絵は描かない。
+        private void PassHud()
+        {
+            if (!_hud || _target == null)
+            {
+                return;
+            }
+            Camera[] cameras = Camera.allCameras;
+            foreach (Camera camera in cameras)
+            {
+                camera.enabled = false;
+            }
+            _render.Invoke(null, new object[] { _target, 0, new Vector2(-1000f, -1000f), false, true });
+            foreach (Camera camera in cameras)
+            {
+                camera.enabled = true;
+            }
         }
 
         // 遊んでいるときと同じ描き方で撮る: エディタの Game ビューの描画（カメラ → 画面に重ねる uGUI → OnGUI）を、画面のないバッチモードで呼ぶ。

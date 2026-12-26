@@ -197,7 +197,7 @@ namespace Airerage.Runtime.Presentation
             {
                 Debug.LogError($"{name}: 結果の画面のボタンの相手が IMatchControls ではありません（{_controls.GetType().Name}）", this);
             }
-            _acts = ActLayer.Create(this, "MatchActs");
+            _acts = ActLayer.Create(this, "MatchActs", ActOrder.Match);
             _paint = PaintActs;
             if (_audio != null)
             {

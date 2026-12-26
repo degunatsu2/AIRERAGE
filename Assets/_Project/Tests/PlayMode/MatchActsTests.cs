@@ -320,6 +320,10 @@ namespace Airerage.PlayMode.Tests
                 HeadLabels.Take(neighbour);
                 Assert.That(HeadLabels.TryPlace(camera, Vector3.zero, 1.2f, size, new object(), out Vector2 raised), Is.True);
                 Assert.That(raised.y + 20f, Is.LessThanOrEqualTo(neighbour.y + 0.01f), "近くの人の番号の札に重なる");
+                // 真ん中は帯の外でも、下の端が帯にかかる言葉は出さない。
+                HudFade.CoverLabels(new Vector2(tagged.x, tagged.y + 16f), 400f, 10f);
+                Assert.That(HudFade.ShowsLabelAt(tagged), Is.True, "前提: 真ん中は帯の外");
+                Assert.That(HeadLabels.TryPlace(camera, Vector3.zero, 1.2f, size, word, out _), Is.False, "帯の題に、言葉の下の端がかかる");
             }
             finally
             {

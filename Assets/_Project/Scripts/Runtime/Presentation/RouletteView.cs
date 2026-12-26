@@ -21,6 +21,10 @@ namespace Airerage.Runtime.Presentation
         private const float StopSeconds = 0.18f;
         private const float LingerSeconds = 0.7f;
         private const float WheelSize = 104f;
+        // 盤の上の針と、盤の下に出る目の文字の高さ、最大の目の文字（「×3 JACKPOT!」）の幅。
+        private const float PointerHeight = 22f;
+        private const float ResultHeight = 36f;
+        private const float JackpotWidth = 230f;
         private const int TextureSize = 128;
 
         // 目の色（×0.5、×0.8、×1、×1.2、×1.5、×2）。最大は金色。
@@ -209,10 +213,14 @@ namespace Airerage.Runtime.Presentation
 
         private void DrawWheel(Wheel wheel)
         {
-            if (!HeadLabels.TryPlace(_camera, wheel.Anchor, wheel.Lift, new Vector2(WheelSize, WheelSize), wheel, out Vector2 center))
+            // 上の針と、下に出る目の文字の分も場所を取る（番号の札・所持コインに重ねない）。
+            var box = new Vector2(wheel.Stopped && IsJackpot(wheel.Roll) ? JackpotWidth : WheelSize, PointerHeight + WheelSize + ResultHeight);
+            // FATAL! などの言葉より下、頭のすぐ上に置く（言葉の上へ積むと、画面の上のお知らせまで上がっていた）。
+            if (!HeadLabels.TryPlace(_camera, wheel.Anchor, wheel.Lift, box, wheel, out Vector2 center, 0, true))
             {
                 return;
             }
+            center.y = Mathf.Max(center.y + (PointerHeight - ResultHeight) * 0.5f, WheelSize * 0.5f + PointerHeight);
             float size = WheelSize;
             float pop = wheel.Stopped ? 1f + 0.12f * Mathf.Clamp01(1f - (Time.time - wheel.StoppedAt - StopSeconds) / 0.25f) : 1f;
             size *= pop;
@@ -236,7 +244,7 @@ namespace Airerage.Runtime.Presentation
 
             // 針（上）。
             GUI.color = Color.white;
-            GameFonts.Label(new Rect(center.x - 15f, rect.y - 22f, 30f, 26f), "▼", _pointerStyle);
+            GameFonts.Label(new Rect(center.x - 15f, rect.y - PointerHeight, 30f, 26f), "▼", _pointerStyle);
 
             if (!wheel.Stopped || Time.time - wheel.StoppedAt < StopSeconds)
             {
@@ -245,7 +253,7 @@ namespace Airerage.Runtime.Presentation
             // 止まった目を大きく。最大は虹色の JACKPOT!。
             bool jackpot = IsJackpot(wheel.Roll);
             Color color = jackpot ? Color.HSVToRGB(Mathf.Repeat(Time.time * 1.2f, 1f), 0.6f, 1f) : new Color(1f, 0.92f, 0.45f);
-            var result = new Rect(center.x - 120f, rect.yMax + 2f, 240f, 40f);
+            var result = new Rect(center.x - 120f, center.y + WheelSize * 0.5f + 2f, 240f, ResultHeight - 2f);
             // 出た瞬間は白く光り、すぐに本来の色へ（TextFlash）。
             GuidePlate.DrawText(result, jackpot ? LabelOf(wheel.Roll) + " JACKPOT!" : LabelOf(wheel.Roll), _resultStyle,
                 TextFlash.Apply(color, Time.time - wheel.StoppedAt - StopSeconds));

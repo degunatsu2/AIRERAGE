@@ -228,6 +228,23 @@ namespace Airerage.Runtime.Tests
             }
         }
 
+        [Test]
+        public void Bank_WithoutThePlate_DrawsOnlyTheRing()
+        {
+            // 帯がかかる間は、枚数の札だけを描かない（輪とコインは描く）。
+            int full = CountBank(true);
+            int ring = CountBank(false);
+            Assert.That(ring, Is.GreaterThan(0), "輪まで消えた");
+            Assert.That(ring, Is.LessThan(full), "札が消えない");
+        }
+
+        private static int CountBank(bool plate)
+        {
+            ShapeBrush b = Begin();
+            new CoinAct().PaintBank(b, Width, new Vector2(60f, -20f), new Vector2(120f, 40f), 72f, 42f, 0.6f, 64, 4, Blue, plate: plate);
+            return b.VertexCount;
+        }
+
         private static GateAct.Look Door(float close, float open) => new GateAct.Look { Close = close, Open = open, Time = close, Name = "LAVA CORE", Accent = Color.red, Door = Color.black, Flash = 1f };
 
         private static TestCaseData Case(string name, float from, float to, Action<ShapeBrush, float> paint, bool endsEmpty = false)
@@ -377,6 +394,20 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void Super_WithoutTheName_StillDrawsTheWindow()
+        {
+            // 同じ高さにお知らせの帯が出ている間は、技の名前の帯だけを描かない。
+            int CountOf(bool name)
+            {
+                ShapeBrush b = Begin();
+                new SuperAct { ShowsName = name }.Paint(b, Width, new Vector2(100f, -200f), 0.24f, "BURST", Blue, 0.6f, 3);
+                return b.VertexCount;
+            }
+            Assert.That(CountOf(false), Is.GreaterThan(0), "窓まで消えた");
+            Assert.That(CountOf(false), Is.LessThan(CountOf(true)), "名前の帯が消えない");
+        }
+
+        [Test]
         public void Super_FitsLongNamesInTheFreeWidth()
         {
             const string Long = "CASTLE IN THE AIR";
@@ -387,6 +418,56 @@ namespace Airerage.Runtime.Tests
             Assert.That(size, Is.LessThan(normal), "右上の札に隠れる幅のまま");
             Assert.That(size, Is.GreaterThan(normal * 0.6f), "小さくしすぎ");
             Assert.That(ShapeBrush.Width(Long, size, 0.04f), Is.LessThanOrEqualTo(1030f), "名前が、空けた幅に収まらない");
+        }
+
+        [Test]
+        public void Knockout_KeepsTheWordInsideTheReplayBars()
+        {
+            // 下へ落ちた人の「KO!」（最後に描く形）は、リプレイの下の帯の分だけ上がる。
+            float LastY(float bars)
+            {
+                ShapeBrush b = Begin();
+                new KnockoutAct { Bars = bars }.Paint(b, Width, new Vector2(0f, -700f), Vector2.up, 0.5f, 3, Blue, false);
+                return b.Vertices[b.VertexCount - 1].y;
+            }
+            Assert.That(LastY(ReplayAct.Band) - LastY(0f), Is.EqualTo(ReplayAct.Band).Within(0.01f));
+        }
+
+        [Test]
+        public void Appear_TellsHowFarTheFrameReaches()
+        {
+            // 「100 IN 1」と「NEXT 1」を、枠のすぐ外に置くための長さ（枠と字が重なっていた）。1 段ずつ閉じて、細い輪も消えた時刻で、描いた形と比べる。
+            var act = new AppearAct();
+            float last = float.MaxValue;
+            foreach (float t in new[] { -2.4f, -1.45f, -0.46f })
+            {
+                foreach (float radius in new[] { 10f, 60f })
+                {
+                    ShapeBrush b = Begin();
+                    act.Paint(b, Vector2.zero, radius, t, 1, Blue, false, 1f);
+                    Assert.That(AppearAct.FrameReach(radius, t), Is.EqualTo(Bounds(b).yMax).Within(3f), $"{t} 秒、半径 {radius}");
+                }
+                Assert.That(AppearAct.FrameReach(60f, t), Is.LessThan(last + 10f), "段が進んだのに、枠が開いている");
+                last = AppearAct.FrameReach(60f, t);
+            }
+            Assert.That(AppearAct.FrameReach(60f, -AppearAct.Lead - 0.01f), Is.EqualTo(0f));
+            Assert.That(AppearAct.FrameReach(60f, 0.01f), Is.EqualTo(0f), "現れた後も、枠がある");
+        }
+
+        [Test]
+        public void Knockout_TellsWhereTheWordCanBeRead()
+        {
+            var act = new KnockoutAct();
+            var at = new Vector2(Width * 0.5f, 120f);
+            var inward = new Vector2(-1f, -0.1f);
+            Assert.That(act.TryGetWord(Width, at, inward, 0.02f, out _), Is.False, "文字が出る前");
+            Assert.That(act.TryGetWord(Width, at, inward, 0.7f, out _), Is.False, "切れて離れ始めた後も、場所を取っている");
+            Assert.That(act.TryGetWord(Width, at, inward, 0.5f, out Rect word), Is.True);
+            // 描いた文字（最後に描く形）は、その場所の中にある。
+            ShapeBrush b = Begin();
+            act.Paint(b, Width, at, inward, 0.5f, 3, Blue, false);
+            Assert.That(word.Contains(b.Vertices[b.VertexCount - 1]), Is.True);
+            Assert.That(word.xMax, Is.LessThan(Width * 0.5f), "画面の外に出ている");
         }
 
         [Test]

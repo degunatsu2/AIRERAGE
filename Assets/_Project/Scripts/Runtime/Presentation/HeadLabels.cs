@@ -29,6 +29,10 @@ namespace Airerage.Runtime.Presentation
 
         // 言葉を上げ下げする速さ（1 秒あたり。大きいほど速い。札を積む LabelStack と同じ）。
         private const float RiseRate = 16f;
+        // 言葉の下に入れるのに要るすき間（自分の高さの何倍か。自分の高さとは別に）。
+        private const float WordGap = 0.6f;
+        // 案内の字が、消えずに追いかける差（画素）。
+        private const float SignFollow = 12f;
 
         private static int s_tagsFrame = -10;
         private static int s_headsFrame = -10;
@@ -41,9 +45,44 @@ namespace Airerage.Runtime.Presentation
         // 頭の上に出ている言葉（出た順）。Box は上げた後の四角、Rise は上げた画素。
         private static readonly List<Word> s_words = new List<Word>();
 
+        /// <summary>
+        /// いつも同じ所に出ている案内の字（「BANK」「57 COINS」など）1 つ分の、よけ方と濃さ。近くの人の番号の札・所持コインに重なるなら、薄くして
+        /// 消してから、その上に出し直す（札の間を通り抜けて動かさない）。頭の上の言葉（FATAL! など）か、画面を横切る帯が重なっている間は、消しておく。
+        /// 出ている間は場所を取るので、ゲージの名前がよける。
+        /// </summary>
+        public sealed class Sign
+        {
+            private const float Fade = 0.12f;
+            private float _rise;
+
+            /// <summary>今の濃さ（0〜1。出てきたばかりの字は 0 から、よけた場所で濃くなる）。</summary>
+            public float Shown { get; private set; }
+
+            /// <summary>box（GUI の座標）に出したい字を、上げる画素。描くたびに呼び、Shown の濃さで描く。</summary>
+            public float Place(Rect box)
+            {
+                if (Event.current != null && Event.current.type != EventType.Repaint)
+                {
+                    return _rise;
+                }
+                bool settled = RiseOverTags(ref _rise, box, Shown <= 0f);
+                box.y -= _rise;
+                bool show = settled && !WordsOver(box) && !HudFade.InBand(box);
+                Shown = Mathf.MoveTowards(Shown, show ? 1f : 0f, Time.deltaTime / Fade);
+                if (Shown > 0f)
+                {
+                    TakeSign(this, box);
+                }
+                return _rise;
+            }
+        }
+
         private struct Name
         {
             public object Owner;
+            public int Part;
+            // 画面の中の物の案内の札か（頭の上の言葉と、ステージの物に付く字も、この上へよける）。
+            public bool Plate;
             public Rect Box;
             public int Frame;
         }
@@ -52,6 +91,8 @@ namespace Airerage.Runtime.Presentation
         {
             public object Owner;
             public int Part;
+            // 番号の札のすぐ上に置く物か（ほかの言葉が、この上へ積まれる）。
+            public bool Close;
             public Rect Box;
             public float Rise;
             public int Frame;
@@ -111,6 +152,25 @@ namespace Airerage.Runtime.Presentation
             return free;
         }
 
+        /// <summary>
+        /// owner の part 番目（いつも同じ所に出ている案内の字。「BANK」など）の場所を、ほかの名前に重なっていても取る。ゲージの名前が、ここをよける。
+        /// plate（画面の中の物の案内の札。EdgeGuideLayer）なら、頭の上の言葉と案内の字も、その上へよける。描くたびに呼ぶ。
+        /// </summary>
+        public static void TakeSign(object owner, Rect label, int part = 0, bool plate = false)
+        {
+            for (int i = s_names.Count - 1; i >= 0; i--)
+            {
+                if (Time.frameCount - s_names[i].Frame > 1 || (ReferenceEquals(s_names[i].Owner, owner) && s_names[i].Part == part))
+                {
+                    s_names.RemoveAt(i);
+                }
+            }
+            s_names.Add(new Name { Owner = owner, Part = part, Plate = plate, Box = label, Frame = Time.frameCount });
+        }
+
+        /// <summary>box（GUI の座標）を、近くの人の番号の札・所持コインに重ならない所まで上げる画素。</summary>
+        public static float ClearOfTags(Rect box) => ClearOf(box, 0, false);
+
         /// <summary>今、番号の札が出ているか。</summary>
         public static bool TagsShown => Time.frameCount - s_tagsFrame <= 1;
 
@@ -119,10 +179,10 @@ namespace Airerage.Runtime.Presentation
 
         /// <summary>
         /// 体の真ん中 center の lift m 上に出す言葉の、画面の真ん中（GUI の座標）。size は言葉の大きさ（画素。<see cref="SizeOf"/>）、owner と part は
-        /// 言葉の持ち主（同じ言葉を出し続けている間は同じ値にする）。カメラの後ろか、画面を横切る帯の中（<see cref="HudFade.ShowsLabelAt"/>）なら
-        /// false（出さない）。
+        /// 言葉の持ち主（同じ言葉を出し続けている間は同じ値にする）。close なら、先に出ているほかの言葉の下、番号の札のすぐ上に置く（大きくて長く
+        /// 出る物。ルーレットの盤）。カメラの後ろか、画面を横切る帯の中（<see cref="HudFade.ShowsLabelAt"/>）なら false（出さない）。
         /// </summary>
-        public static bool TryPlace(Camera camera, Vector3 center, float lift, Vector2 size, object owner, out Vector2 at, int part = 0)
+        public static bool TryPlace(Camera camera, Vector3 center, float lift, Vector2 size, object owner, out Vector2 at, int part = 0, bool close = false)
         {
             at = default;
             Vector3 wanted = camera.WorldToScreenPoint(center + Vector3.up * lift);
@@ -132,15 +192,17 @@ namespace Airerage.Runtime.Presentation
             }
             float half = size.y * 0.5f;
             at = new Vector2(wanted.x, Screen.height - Mathf.Max(wanted.y, TopOf(camera, center) + ChainHeight + half));
-            at.y -= RiseOver(owner, part, new Rect(at.x - size.x * 0.5f, at.y - half, size.x, size.y));
-            return HudFade.ShowsLabelAt(at);
+            at.y -= RiseOver(owner, part, new Rect(at.x - size.x * 0.5f, at.y - half, size.x, size.y), close);
+            // 大きい物（ルーレットの盤など）は、真ん中が帯の外でも、上か下が帯の題にかかる。
+            var reach = new Vector2(0f, half * 0.6f);
+            return HudFade.ShowsLabelAt(at) && !HudFade.InBand(at - reach) && !HudFade.InBand(at + reach);
         }
 
         /// <summary>
         /// owner の part 番目の言葉を box（GUI の座標）に出すとき、番号の札と、先に出ているほかの言葉に重ならない所まで上げる画素。後から出た言葉が、
         /// 先に出ている言葉の上に積まれる。出ている間は、描くたびに呼ぶ（上げ下げはなめらかに動く）。
         /// </summary>
-        public static float RiseOver(object owner, int part, Rect box)
+        public static float RiseOver(object owner, int part, Rect box, bool close = false)
         {
             int mine = -1;
             for (int i = 0; i < s_words.Count; i++)
@@ -158,9 +220,13 @@ namespace Airerage.Runtime.Presentation
             if (added)
             {
                 mine = s_words.Count;
-                s_words.Add(new Word { Owner = owner, Part = part, Frame = -10 });
+                while (close && mine > 0 && !s_words[mine - 1].Close)
+                {
+                    mine--;
+                }
+                s_words.Insert(mine, new Word { Owner = owner, Part = part, Close = close, Frame = -10 });
             }
-            float needed = ClearOf(box, mine);
+            float needed = ClearOf(box, mine, true);
             Word word = s_words[mine];
             if (word.Frame != Time.frameCount)
             {
@@ -173,10 +239,25 @@ namespace Airerage.Runtime.Presentation
         }
 
         /// <summary>
-        /// いつも同じ所に出ている案内の字（「BANK」など）を、近くの人の番号の札・所持コインに重ならない所まで上げる画素。rise は前のフレームの値で、
-        /// なめらかに動かす（1 フレームに 1 回呼ぶ）。
+        /// いつも同じ所に出ている案内の字（「BANK」など）を、近くの人の番号の札・所持コインに重ならない所まで上げるために、rise（今の上げ幅。画素）を
+        /// 動かす。少しの差はなめらかに追う。離れた所へ移るときは false を返すので、薄くして消してから、hidden = true で呼ぶ（移った先に出直す。
+        /// 札の間を通り抜けて動かさない）。1 フレームに 1 回呼ぶ。
         /// </summary>
-        public static float RiseOverTags(float rise, Rect box) => Mathf.Lerp(ClearOf(box, 0), rise, Mathf.Exp(-RiseRate * Time.deltaTime));
+        public static bool RiseOverTags(ref float rise, Rect box, bool hidden)
+        {
+            float needed = ClearOf(box, 0, true);
+            if (hidden)
+            {
+                rise = needed;
+                return true;
+            }
+            if (Mathf.Abs(needed - rise) > SignFollow)
+            {
+                return false;
+            }
+            rise = Mathf.Lerp(needed, rise, Mathf.Exp(-RiseRate * Time.deltaTime));
+            return true;
+        }
 
         /// <summary>box（GUI の座標）に、頭の上の言葉が重なっているか。</summary>
         public static bool WordsOver(Rect box)
@@ -191,22 +272,30 @@ namespace Airerage.Runtime.Presentation
             return false;
         }
 
-        // box が、番号の札と、先頭から words 個の言葉に重ならなくなるまで上げる画素。
-        private static float ClearOf(Rect box, int words)
+        // box が、番号の札と、先頭から words 個の言葉と、plates なら画面の中の物の案内の札に重ならなくなるまで上げる画素。言葉のすぐ下の狭い
+        // すき間には入れずに、上へ出す（人が動いてすき間が狭くなるたびに、言葉を飛び越えて上下に動かないように）。
+        private static float ClearOf(Rect box, int words, bool plates)
         {
             Rect free = box;
             int heads = Time.frameCount - s_headsFrame <= 1 ? s_heads.Count : 0;
+            int names = plates ? s_names.Count : 0;
             // 上げた先でまた別の物に重なることがあるので、重ならなくなるまで見直す（1 回で少なくとも 1 つの上に出る）。
-            for (int pass = 0; pass <= heads + words; pass++)
+            for (int pass = 0; pass <= heads + words + names; pass++)
             {
                 float before = free.y;
+                for (int i = 0; i < names; i++)
+                {
+                    bool up = s_names[i].Plate && Time.frameCount - s_names[i].Frame <= 1 && free.Overlaps(s_names[i].Box);
+                    free.y = up ? s_names[i].Box.y - free.height : free.y;
+                }
                 for (int i = 0; i < heads; i++)
                 {
                     free.y = free.Overlaps(s_heads[i]) ? s_heads[i].y - free.height : free.y;
                 }
                 for (int i = 0; i < words; i++)
                 {
-                    free.y = free.Overlaps(s_words[i].Box) ? s_words[i].Box.y - free.height : free.y;
+                    var reach = new Rect(free.x, free.y - free.height * WordGap, free.width, free.height * (1f + WordGap));
+                    free.y = reach.Overlaps(s_words[i].Box) ? s_words[i].Box.y - free.height : free.y;
                 }
                 if (free.y == before)
                 {
