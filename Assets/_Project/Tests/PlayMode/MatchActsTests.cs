@@ -306,13 +306,20 @@ namespace Airerage.PlayMode.Tests
                 yield return null;
                 yield return null;
                 Assert.That(HeadLabels.TagsShown, Is.False, "前提: 番号の札が出ていない");
-                Assert.That(HeadLabels.TryPlace(camera, Vector3.zero, 1.2f, 20f, out Vector2 plain), Is.True);
+                var word = new object();
+                var size = new Vector2(120f, 40f);
+                Assert.That(HeadLabels.TryPlace(camera, Vector3.zero, 1.2f, size, word, out Vector2 plain), Is.True);
                 HeadLabels.MarkTags();
                 Assert.That(HeadLabels.TagsShown, Is.True);
-                Assert.That(HeadLabels.TryPlace(camera, Vector3.zero, 1.2f, 20f, out Vector2 tagged), Is.True);
+                Assert.That(HeadLabels.TryPlace(camera, Vector3.zero, 1.2f, size, word, out Vector2 tagged), Is.True);
                 Assert.That(tagged.y, Is.LessThanOrEqualTo(plain.y), "番号の札が出ているのに、言葉を上へ逃がさない");
                 Assert.That(Screen.height - tagged.y - 20f, Is.GreaterThanOrEqualTo(HeadLabels.TopOf(camera, Vector3.zero)), "言葉が番号の札に重なる");
-                Assert.That(HeadLabels.TryPlace(camera, new Vector3(0f, 0f, -80f), 1f, 20f, out _), Is.False, "カメラの後ろの人にも出した");
+                Assert.That(HeadLabels.TryPlace(camera, new Vector3(0f, 0f, -80f), 1f, size, word, out _), Is.False, "カメラの後ろの人にも出した");
+                // すぐ上に積まれた近くの人の番号の札も越える（新しく出た言葉は、出た瞬間から）。
+                var neighbour = new Rect(tagged.x - 40f, tagged.y - 10f, 90f, 30f);
+                HeadLabels.Take(neighbour);
+                Assert.That(HeadLabels.TryPlace(camera, Vector3.zero, 1.2f, size, new object(), out Vector2 raised), Is.True);
+                Assert.That(raised.y + 20f, Is.LessThanOrEqualTo(neighbour.y + 0.01f), "近くの人の番号の札に重なる");
             }
             finally
             {

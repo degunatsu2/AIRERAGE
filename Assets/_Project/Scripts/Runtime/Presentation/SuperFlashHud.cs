@@ -73,6 +73,13 @@ namespace Airerage.Runtime.Presentation
             {
                 _at = ActLayer.FromScreen(p);
                 _layer.Draw(_paint);
+                if (SuperAct.TryGetBand(Time.time - _startedAt, out float half))
+                {
+                    // 名前の帯と、その上の出した人の札に重なる、頭上の札・ゲージの名前を隠す。
+                    float unit = Screen.height / ShapeGraphic.Height;
+                    HudFade.CoverLabels(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - (SuperAct.BandY(_at) + 16f) * unit), Screen.width * 0.499f,
+                        (half + 28f) * unit, SuperAct.BandTilt);
+                }
             }
         }
 
@@ -116,6 +123,8 @@ namespace Airerage.Runtime.Presentation
             // 暗転の強さ（A-6。docs/23 T10-4。光の点滅を弱めても、だれが必殺技を出したかは分かる濃さを残す）。
             float flash = AccessibilitySettings.Current.Flash01;
             _act.Flash = flash;
+            // 帯が上に出るときは、名前の終わりが右上の順位の札に隠れない幅に収める。
+            _act.Free = SuperAct.BandY(_at) > 0f ? BannerStrip.FreeWidth : 0f;
             _act.Paint(b, width, _at, Time.time - _startedAt, _move, character != null ? character.ThemeColor : _feed.ColorOf(_target), _darkness * Mathf.Lerp(0.55f, 1f, flash), FlashCount * 13);
         }
 

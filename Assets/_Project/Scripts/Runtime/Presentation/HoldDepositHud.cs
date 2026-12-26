@@ -76,7 +76,8 @@ namespace Airerage.Runtime.Presentation
                     _style.normal.textColor = Color.white;
                 }
                 CharacterState state = _feed.GetState(i);
-                if (!HeadLabels.TryPlace(_camera, new Vector3(state.Position.X, state.Position.Y, 0f), _feed.GetConfig(i).Movement.HalfHeight + 1.2f, 14f, out Vector2 at))
+                if (!HeadLabels.TryPlace(_camera, new Vector3(state.Position.X, state.Position.Y, 0f), _feed.GetConfig(i).Movement.HalfHeight + 1.2f, new Vector2(60f, 28f), this,
+                    out Vector2 at, i))
                 {
                     continue;
                 }

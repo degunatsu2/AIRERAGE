@@ -262,7 +262,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (Event.current.type == EventType.Repaint)
             {
-                bool free = _stack == null || !HeadLabels.TagsShown || HeadLabels.TryTake(this, plate);
+                bool free = !HeadLabels.TagsShown || HeadLabels.TryTake(this, plate);
                 _labelShown = _labelShown < 0f ? (free ? 1f : 0f) : Mathf.MoveTowards(_labelShown, free ? 1f : 0f, Time.deltaTime / LabelFade);
             }
             if (_labelShown <= 0f)

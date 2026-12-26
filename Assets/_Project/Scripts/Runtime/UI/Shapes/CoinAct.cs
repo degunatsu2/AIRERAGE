@@ -117,7 +117,7 @@ namespace Airerage.Runtime.UI.Shapes
             }
             float m = Mathf.Max(metre, 24f);
             radius = Mathf.Max(radius, m * 1.2f);
-            float big = Mathf.Lerp(0.8f, 1.35f, UiEase.Clamp01(amount / 120f));
+            float big = BigOf(amount);
             int coins = CoinsOf(amount);
             // 輪: 1 枚入るたびに小さく締まり、最後に弾ける。
             float pulse = 0f;
@@ -135,8 +135,31 @@ namespace Airerage.Runtime.UI.Shapes
                 Burst(b, ring, radius, m, t - Bank, seed, color, big);
             }
             Fly(b, from, ring, m, t, coins, seed);
-            Amount(b, width, ring, Mathf.Max(radius + m * 0.8f, clear), m, t, amount, color, big, chain, bonus, chainColor);
+            Amount(b, width, ring, AmountBottom(radius, metre, clear), m, t, amount, color, big, chain, bonus, chainColor);
         }
+
+        /// <summary>確定の枚数の札の、下の端の高さ（輪の真ん中から。描く座標）。引数は <see cref="PaintBank"/> と同じ。</summary>
+        public static float AmountBottom(float radius, float metre, float clear)
+        {
+            float m = Mathf.Max(metre, 24f);
+            return Mathf.Max(Mathf.Max(radius, m * 1.2f) + m * 0.8f, clear);
+        }
+
+        /// <summary>確定の枚数の札（上の「BANKED」と、下の連鎖のボーナスを含む）の幅と高さ（描く座標）。bonus は連鎖のボーナスがあるか。</summary>
+        public static Vector2 AmountBox(float metre, int amount, bool bonus)
+        {
+            float size = AmountSize(Mathf.Max(metre, 24f), BigOf(amount));
+            float tag = TagSize(size);
+            return new Vector2(ShapeBrush.Width("+" + amount, size, 0.04f) + size * 1.2f, size * 1.5f + (bonus ? tag : 6f) + tag * 0.92f);
+        }
+
+        // 枚数が多いほど大きい（120 枚で最大）。
+        private static float BigOf(int amount) => Mathf.Lerp(0.8f, 1.35f, UiEase.Clamp01(amount / 120f));
+
+        // 枚数の数字の大きさと、札に付く小さな札の高さ。
+        private static float AmountSize(float m, float big) => Mathf.Clamp(m * 1.6f, 44f, 92f) * big;
+
+        private static float TagSize(float size) => Mathf.Max(26f, size * 0.36f);
 
         // 弧を描いて飛び込むコイン（回る菱形。尾を引く）。
         private static void Fly(ShapeBrush b, Vector2 from, Vector2 ring, float m, float t, int coins, int seed)
@@ -299,14 +322,14 @@ namespace Airerage.Runtime.UI.Shapes
             }
             string text = "+" + shown;
             float s = t - Bank;
-            float size = Mathf.Clamp(m * 1.6f, 44f, 92f) * big;
+            float size = AmountSize(m, big);
             float grow = s < 0f ? 0.62f + 0.06f * Mathf.Sin(t * 90f) : 1f + 0.5f * Mathf.Exp(-16f * s);
             float leave = UiEase.InCubic(UiEase.Span(t, BankSeconds - 0.24f, 0.24f));
             float w = ShapeBrush.Width(text, size, 0.04f);
             // 画面の外へはみ出さない。
             float x = Mathf.Clamp(ring.x, -width * 0.5f + w * 0.5f + 60f, width * 0.5f - w * 0.5f - 60f);
             // 札の下の端（連鎖のボーナスの札を含む）が、輪と、中に立つ人の札にかからない高さ。
-            float below = size * 0.75f + (bonus > 0 ? Mathf.Max(26f, size * 0.36f) : 6f);
+            float below = size * 0.75f + (bonus > 0 ? TagSize(size) : 6f);
             float y = Mathf.Min(ring.y + above + below, 430f);
             float rise = s > 0f ? m * 0.35f * UiEase.Expo(UiEase.Span(s, 0f, 0.8f)) : 0f;
             b.Save();
@@ -326,7 +349,7 @@ namespace Airerage.Runtime.UI.Shapes
                     b.Slant((left + right) * 0.5f, 0f, right - left - 10f, size * 1.5f - 10f, ScreenCuts.Slant, ActParts.Ink);
                 }
                 // 札の上に重ねる小さな札: 「BANKED」と、連鎖のボーナス。
-                float tag = Mathf.Max(26f, size * 0.36f);
+                float tag = TagSize(size);
                 Tag(b, -half + size * 0.1f, size * 0.75f + tag * 0.42f, tag, "BANKED", color, UiEase.Span(s, 0.07f, 0.14f), leave);
                 if (bonus > 0)
                 {

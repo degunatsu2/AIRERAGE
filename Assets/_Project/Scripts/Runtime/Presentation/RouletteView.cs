@@ -209,7 +209,7 @@ namespace Airerage.Runtime.Presentation
 
         private void DrawWheel(Wheel wheel)
         {
-            if (!HeadLabels.TryPlace(_camera, wheel.Anchor, wheel.Lift, WheelSize * 0.5f, out Vector2 center))
+            if (!HeadLabels.TryPlace(_camera, wheel.Anchor, wheel.Lift, new Vector2(WheelSize, WheelSize), wheel, out Vector2 center))
             {
                 return;
             }

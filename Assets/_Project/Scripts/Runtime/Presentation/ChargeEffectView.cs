@@ -136,7 +136,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (!HeadLabels.TryPlace(_camera, _center, 1.9f, _fontSize * 0.5f, out Vector2 screen))
+            if (!HeadLabels.TryPlace(_camera, _center, 1.9f, HeadLabels.SizeOf(Label, _fontSize), this, out Vector2 screen))
             {
                 return;
             }

@@ -156,7 +156,8 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            if (!HeadLabels.TryPlace(_camera, _center, 2.3f, _fontSize * 0.5f, out Vector2 screen))
+            string label = parry ? ParryLabel : GuardLabel;
+            if (!HeadLabels.TryPlace(_camera, _center, 2.3f, HeadLabels.SizeOf(label, _fontSize), this, out Vector2 screen))
             {
                 return;
             }
@@ -164,7 +165,6 @@ namespace Airerage.Runtime.Presentation
             {
                 _style = TextFlash.Style(_fontSize, FontStyle.Bold, TextAnchor.MiddleCenter);
             }
-            string label = parry ? ParryLabel : GuardLabel;
             float scale = parry ? 1.4f - 0.3f * Mathf.Clamp01((Time.time - _parryAt) / _parryDuration) : 1f;
             _style.fontSize = Mathf.RoundToInt(_fontSize * scale);
             Color color = parry ? _parryColor : Color.Lerp(_color, Color.white, 0.3f);

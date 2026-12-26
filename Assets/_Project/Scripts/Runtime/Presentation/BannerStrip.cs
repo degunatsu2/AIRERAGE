@@ -13,8 +13,11 @@ namespace Airerage.Runtime.Presentation
     /// </summary>
     public sealed class BannerStrip
     {
-        // 右上の順位の札と王冠が使う幅（画素。HUD SIZE が 100% のとき）。題は、左右とも同じだけ空けた真ん中に収める。
+        // 右上の順位の札と王冠が使う幅（画素。HUD SIZE が 100% のとき）。
         private const float ScoreboardWidth = 374f;
+
+        /// <summary>画面を横切る帯の題が、右上の順位の札に隠れない幅（描く座標）。左右とも同じだけ空けた真ん中。必殺技の帯（SuperFlashHud）と共通。</summary>
+        public static float FreeWidth => (Screen.width - 2f * ScoreboardWidth * HudScale.Factor) * ShapeGraphic.Height / Screen.height;
 
         private readonly AlertAct _act = new AlertAct();
         private readonly Action<ShapeBrush, float> _paint;
@@ -45,7 +48,7 @@ namespace Airerage.Runtime.Presentation
             {
                 Title = title, Accent = color, Rainbow = rainbow, Y = (0.5f - height) * 1080f, HitEvery = hitEvery, Hits = hits,
                 Flash = AccessibilitySettings.Current.Flash01,
-                Free = (Screen.width - 2f * ScoreboardWidth * HudScale.Factor) * 1080f / Screen.height,
+                Free = FreeWidth,
             };
             _age = age;
             _seconds = seconds;

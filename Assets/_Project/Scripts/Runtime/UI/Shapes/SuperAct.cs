@@ -21,18 +21,42 @@ namespace Airerage.Runtime.UI.Shapes
         private const float NameSize = 78f;
         private const float NameFrom = 0.05f;
         private const float NameSpread = 0.09f;
+        private const float NameTracking = 0.04f;
+        private const float NameGrow = 0.05f;
+        private const float Run = 0.01f;
         private const float Leave = 0.5f;
+        private const float LeaveFor = 0.16f;
+
+        /// <summary>帯の傾き（右が上がる向きが正。度）。</summary>
+        public const float BandTilt = -3f;
 
         private readonly List<float> _lefts = new List<float>(32);
 
         /// <summary>画面全体の光の強さ（オプションの「光の点滅を弱める」。0〜1）。</summary>
         public float Flash { get; set; } = 1f;
 
+        /// <summary>技の名前を収める幅（描く座標。帯の真ん中から左右に同じだけ。右上の順位の札に隠れない幅。0 なら画面の幅から決める）。</summary>
+        public float Free { get; set; }
+
         /// <summary>技の名前の帯の真ん中の高さ（出した人と重ならない側）。</summary>
         public static float BandY(Vector2 at) => at.y < -40f ? 270f : -270f;
 
         /// <summary>帯の上の小さな文字（出した人の名前）の濃さと、横のずれ（描く座標）。</summary>
         public static float LabelAlpha(float t) => UiEase.Span(t, NameFrom + 0.06f, 0.08f) * (1f - UiEase.Span(t, Leave, 0.08f));
+
+        /// <summary>技の名前の帯の半分の高さ（真ん中は <see cref="BandY"/>）。帯が出ていなければ false。帯に重なる札を隠すのに使う。</summary>
+        public static bool TryGetBand(float t, out float half)
+        {
+            half = BandHeight * 0.5f * (1f - UiEase.InQuint(UiEase.Span(t, Leave, LeaveFor)));
+            return t > Run && t < Leave + LeaveFor;
+        }
+
+        /// <summary>技の名前の文字の大きさ。長い名前は、free（0 なら画面の幅から）に収まるまで小さくする。width は画面の幅（描く座標）。</summary>
+        public static float NameSizeFor(string name, float width, float free)
+        {
+            float room = Mathf.Min(width * 0.8f, free > 0f ? free / (1f + NameGrow) : width);
+            return NameSize * Mathf.Min(1f, room / Mathf.Max(1f, ShapeBrush.Width(name, NameSize, NameTracking)));
+        }
 
         /// <summary>
         /// 1 枚を描く。at は出した人の位置（描く座標）、t は出してからの秒、name は技の名前、theme はキャラクターの色、darkness は暗さ（0〜1）。
@@ -121,10 +145,10 @@ namespace Airerage.Runtime.UI.Shapes
             {
                 return;
             }
-            float run = UiEase.Expo(UiEase.Span(t, 0.01f, 0.2f));
-            float shut = UiEase.InQuint(UiEase.Span(t, Leave, 0.16f));
-            float height = BandHeight * (1f - shut);
-            if (run <= 0f || height < 1f)
+            float run = UiEase.Expo(UiEase.Span(t, Run, 0.2f));
+            bool open = TryGetBand(t, out float bandHalf);
+            float height = bandHalf * 2f;
+            if (!open || run <= 0f || height < 1f)
             {
                 return;
             }
@@ -133,7 +157,7 @@ namespace Airerage.Runtime.UI.Shapes
             float slant = ScreenCuts.Slant;
             b.Save();
             b.Move(0f, y);
-            b.Rotate(-3f);
+            b.Rotate(BandTilt);
             Slab(b, -half, right, height + 26f, 0f, slant, theme);
             // 技が開いた後は、後ろの試合が見えるように薄くする。
             Slab(b, -half, right - 30f, height, 0f, slant, ActParts.Fade(ActParts.Ink, Mathf.Lerp(0.94f, 0.62f, UiEase.Span(t, Open, 0.12f))));
@@ -156,22 +180,21 @@ namespace Airerage.Runtime.UI.Shapes
             {
                 b.Save();
                 b.ClipRect(0f, 0f, width + 400f, Mathf.Max(1f, height - 14f));
-                float w = ShapeBrush.Width(name, NameSize, 0.04f);
-                float size = NameSize * Mathf.Min(1f, width * 0.8f / Mathf.Max(1f, w));
+                float size = NameSizeFor(name, width, Free);
                 // 後ろを流れる、縁だけの大きな名前。
                 b.Save();
                 b.Lean(0.16f);
                 float ghost = size * 1.5f;
-                float period = ShapeBrush.Width(name, ghost, 0.04f) + 110f;
+                float period = ShapeBrush.Width(name, ghost, NameTracking) + 110f;
                 float drift = -240f * t;
                 for (float x = -half + drift; x < half; x += period)
                 {
-                    b.TextOutline(name, x, -ghost * 0.5f, ghost, 0f, 3f, ActParts.Fade(theme, 0.42f * run), 0.04f);
+                    b.TextOutline(name, x, -ghost * 0.5f, ghost, 0f, 3f, ActParts.Fade(theme, 0.42f * run), NameTracking);
                 }
                 b.Restore();
                 b.Lean(0.16f);
-                b.Scale(1f + 0.05f * UiEase.Span(t, 0.2f, 0.5f));
-                ShapeBrush.Layout(name, size, 0.5f, 0.04f, _lefts);
+                b.Scale(1f + NameGrow * UiEase.Span(t, 0.2f, 0.5f));
+                ShapeBrush.Layout(name, size, 0.5f, NameTracking, _lefts);
                 // 名前が長くても、同じ時間で並び終わる。
                 float step = Mathf.Min(0.014f, NameSpread / name.Length);
                 for (int pass = 0; pass < 2; pass++)

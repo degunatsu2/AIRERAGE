@@ -1002,7 +1002,12 @@ namespace Airerage.Runtime.Presentation
                 return;
             }
             const float height = 24f;
-            if (!HeadLabels.TryPlace(_camera, new Vector3(state.Position.X, state.Position.Y, 0f), _feed.GetConfig(local).Movement.HalfHeight + 0.5f, height * 0.5f, out Vector2 at))
+            const float gap = 4f;
+            // 札が浮き上がる画素も、場所に含める。
+            const float drift = 14f;
+            float tall = _notices.Count * (height + gap) - gap + drift;
+            if (!HeadLabels.TryPlace(_camera, new Vector3(state.Position.X, state.Position.Y, 0f), _feed.GetConfig(local).Movement.HalfHeight + 0.5f,
+                new Vector2(110f, tall), this, out Vector2 at))
             {
                 return;
             }
@@ -1015,9 +1020,9 @@ namespace Airerage.Runtime.Presentation
                 float open = UiEase.Expo(UiEase.Span(age, 0f, 0.16f)) * (1f - UiEase.InCubic(UiEase.Span(age, HeadNoticeSeconds - 0.14f, 0.14f)));
                 float cover = Mathf.Exp(-13f * age);
                 float alpha = open > 0.85f ? 1f - cover : 0f;
-                float rise = UiEase.Expo(UiEase.Span(age, 0f, 0.4f)) * 14f;
+                float rise = UiEase.Expo(UiEase.Span(age, 0f, 0.4f)) * drift;
                 float width = (notice.Icon != null ? 30f : 16f + notice.Text.Length * 9f) * open;
-                float y = at.y - height * 0.5f - rise - (_notices.Count - 1 - i) * (height + 4f);
+                float y = at.y + tall * 0.5f - height - rise - (_notices.Count - 1 - i) * (height + gap);
                 var rect = new Rect(at.x - width * 0.5f, y, width, height);
                 GUI.color = HudFade.Apply(Color.Lerp(new Color(0.03f, 0.05f, 0.09f, 0.8f), Color.Lerp(notice.Color, Color.white, cover), cover));
                 GUI.DrawTexture(rect, Texture2D.whiteTexture);

@@ -131,6 +131,53 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void Words_RiseOverTheTags_AndOverWordsAlreadyShown()
+        {
+            var first = new object();
+            var second = new object();
+            var box = new Rect(3000f, 100f, 200f, 50f);
+            HeadLabels.MarkTags();
+            Assert.That(HeadLabels.RiseOver(first, 0, box), Is.EqualTo(0f), "何もない所で動いた");
+            Assert.That(HeadLabels.RiseOver(second, 0, new Rect(3050f, 120f, 200f, 50f)), Is.EqualTo(70f).Within(0.01f), "先に出ている言葉の上に積まれない");
+            Assert.That(HeadLabels.RiseOver(first, 0, box), Is.EqualTo(0f), "後から出た言葉が、先に出ている言葉を動かした");
+            // 2 枚積まれた番号の札の、下の札に重なる所に出る言葉は、2 枚とも越える。
+            HeadLabels.MarkTags();
+            HeadLabels.Take(new Rect(4000f, 200f, 120f, 30f));
+            HeadLabels.Take(new Rect(4010f, 166f, 120f, 30f));
+            float rise = HeadLabels.RiseOver(new object(), 0, new Rect(3980f, 190f, 200f, 50f));
+            Assert.That(190f + 50f - rise, Is.EqualTo(166f).Within(0.01f), "積まれた番号の札に重なった");
+            Assert.That(HeadLabels.RiseOver(first, 1, new Rect(4400f, 200f, 200f, 50f)), Is.EqualTo(0f), "離れた所の札をよけた");
+        }
+
+        [Test]
+        public void StandingSigns_RiseOverTheTags_AndKnowWhenAWordIsOver()
+        {
+            var sign = new Rect(6000f, 100f, 80f, 40f);
+            HeadLabels.MarkTags();
+            Assert.That(HeadLabels.WordsOver(sign), Is.False);
+            Assert.That(HeadLabels.RiseOver(new object(), 0, new Rect(5960f, 110f, 200f, 50f)), Is.EqualTo(0f), "いつも出ている案内の字が、言葉を押し上げた");
+            Assert.That(HeadLabels.WordsOver(sign), Is.True, "言葉が重なっているのに、案内の字が消えない");
+            Assert.That(HeadLabels.WordsOver(new Rect(6000f, 40f, 80f, 40f)), Is.False);
+            // 番号の札の上の端まで上がったら、そこで止まる。
+            HeadLabels.Take(new Rect(6100f, 120f, 90f, 30f));
+            Assert.That(HeadLabels.RiseOverTags(20f, new Rect(6090f, 100f, 80f, 40f)), Is.EqualTo(20f).Within(0.01f));
+            // 番号の札がない遊び方の所持コインも、同じようによける。
+            HeadLabels.MarkCounts();
+            HeadLabels.Take(new Rect(7000f, 200f, 60f, 28f));
+            Assert.That(HeadLabels.RiseOver(new object(), 0, new Rect(6980f, 200f, 200f, 50f)), Is.EqualTo(50f).Within(0.01f), "所持コインに重なった");
+        }
+
+        [Test]
+        public void GaugeNames_YieldToWords()
+        {
+            var gauge = new object();
+            HeadLabels.MarkTags();
+            Assert.That(HeadLabels.TryTake(gauge, new Rect(5000f, 100f, 120f, 26f)), Is.True);
+            HeadLabels.RiseOver(new object(), 0, new Rect(4900f, 90f, 200f, 50f));
+            Assert.That(HeadLabels.TryTake(gauge, new Rect(5000f, 100f, 120f, 26f)), Is.False, "ゲージの名前が、言葉に重なったまま");
+        }
+
+        [Test]
         public void ShownAt_ReturnsTheLiftedBoxes()
         {
             var stack = new LabelStack();

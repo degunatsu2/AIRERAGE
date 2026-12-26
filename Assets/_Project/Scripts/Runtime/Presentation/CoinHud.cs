@@ -357,6 +357,11 @@ namespace Airerage.Runtime.Presentation
             }
             Color previous = GUI.color;
             int count = Mathf.Min(_feed.CharacterCount, _shown.Length);
+            bool taking = !HeadLabels.TagsShown;
+            if (taking)
+            {
+                HeadLabels.MarkCounts();
+            }
             for (int i = 0; i < count; i++)
             {
                 CharacterState state = _feed.GetState(i);
@@ -385,6 +390,12 @@ namespace Airerage.Runtime.Presentation
                 GUI.DrawTexture(new Rect(dot.x - 8f, dot.y - 8f, 16f, 16f), _dot);
                 DrawHeld(i, state.Coins.Held, new Vector2(dot.x + 12f, dot.y));
                 DrawChain(i, new Vector2(screen.x, tagged ? tag.y - 2f : dot.y - 14f));
+                if (taking)
+                {
+                    // 頭の上の言葉（FATAL! など）や「BANK」の字が、所持コインと連鎖に重ならないように。
+                    float above = 14f + (ShownChainOf(i) > 0 ? ChainAbove : 0f);
+                    HeadLabels.Take(Rect.MinMaxRect(dot.x - 8f, dot.y - above, dot.x + 12f + state.Coins.Held.ToString().Length * DigitWidth, dot.y + 14f));
+                }
             }
             DrawJackpot();
             foreach (Cluster cluster in _clusters)
@@ -426,6 +437,11 @@ namespace Airerage.Runtime.Presentation
             Shown shown = _shown[index];
             int chain = ShownChainOf(index);
             var word = new Rect(bottom.x - 90f, bottom.y - 33f, 180f, 28f);
+            if (!HudFade.ShowsLabelAt(word.center))
+            {
+                // 札は帯の外でも、上に積んだ連鎖の文字が帯の題にかかる。
+                return;
+            }
             if (chain <= 0)
             {
                 // つなげられずに切れた: 灰色になって、傾きながら落ちる。

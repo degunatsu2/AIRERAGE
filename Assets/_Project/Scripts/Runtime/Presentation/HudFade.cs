@@ -50,7 +50,7 @@ namespace Airerage.Runtime.Presentation
             GaugeNames = shown;
         }
 
-        // 画面を横切る帯（真ん中・半分の幅と高さ・傾き・出したフレーム）。同時に出るのは 3 つまで（OVERTIME の帯・その説明の札・知らせの帯）。
+        // 画面を横切る帯（真ん中・半分の幅と高さ・傾き・出したフレーム）。同時に出るのは 4 つまで（OVERTIME の帯・その説明の札・知らせの帯・必殺技の帯）。
         private struct Cover
         {
             public Vector2 Center;
@@ -60,7 +60,7 @@ namespace Airerage.Runtime.Presentation
             public int Frame;
         }
 
-        private static readonly Cover[] s_covers = { new Cover { Frame = -10 }, new Cover { Frame = -10 }, new Cover { Frame = -10 } };
+        private static readonly Cover[] s_covers = { new Cover { Frame = -10 }, new Cover { Frame = -10 }, new Cover { Frame = -10 }, new Cover { Frame = -10 } };
 
         /// <summary>
         /// このフレームに、画面を横切る帯（uGUI の図形）が center（OnGUI の座標）を真ん中に出ている。OnGUI の頭上の札と数は帯の手前に描かれて

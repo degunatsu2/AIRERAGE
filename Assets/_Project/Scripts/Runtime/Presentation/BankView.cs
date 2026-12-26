@@ -67,6 +67,11 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private Color _riseColor = new Color(0.36f, 1f, 0.55f);
 
         private readonly List<Popup> _popups = new List<Popup>();
+
+        // 輪の上の字（0 が今の拠点、1 が次）の、番号の札をよけて上げた画素と、出し具合（言葉が重なる間は 0 へ）と、その秒数。
+        private const float MarkFade = 0.12f;
+        private readonly float[] _markRise = new float[2];
+        private readonly float[] _markShown = { 1f, 1f };
         private readonly CoinAct _act = new CoinAct();
         private System.Action<ShapeBrush, float> _paint;
         private ActLayer _layer;
@@ -447,16 +452,12 @@ namespace Airerage.Runtime.Presentation
             if (!IsBankingAt(_bankCenter))
             {
                 string move = NextSpot >= 0 ? $"MOVE {_secondsUntilMove}" : null;
-                DrawMarker(_bankCenter, BankOffscreen, "BANK", move, 1f);
-                if (!BankOffscreen && _rankLine != null && ToScreen(_bankCenter + new Vector3(0f, _radius + 0.7f, 0f), out Vector2 under))
-                {
-                    // U-6: 画面の中の拠点は、「BANK」の下に確定したら何位かだけ。
-                    Shadowed(new Rect(under.x - 90f, under.y + 12f, 180f, 24f), _rankLine, _small, _rankColor);
-                }
+                // U-6: 画面の中の拠点は、「BANK」の下に確定したら何位かだけ。
+                DrawMarker(_bankCenter, BankOffscreen, "BANK", move, _rankLine, 1f, 0);
             }
             if (NextSpot >= 0)
             {
-                DrawMarker(_nextCenter, _nextOffscreen, $"NEXT {_secondsUntilMove}", null, 0.7f);
+                DrawMarker(_nextCenter, _nextOffscreen, $"NEXT {_secondsUntilMove}", null, null, 0.7f, 1);
             }
             GUI.color = previous;
         }
@@ -474,8 +475,12 @@ namespace Airerage.Runtime.Presentation
                 }
                 Vector2 at = ActLayer.FromScreen(ring);
                 float metre = Mathf.Abs(ActLayer.FromScreen(_camera.WorldToScreenPoint(popup.Ring + _camera.transform.up)).y - at.y);
-                // 輪の中に立つ人の、番号の札か所持コインの数までの高さ（枚数の札をその上に出す）。
-                float clear = (HeadLabels.TopOf(_camera, popup.Ring) - ring.y) * ShapeGraphic.Height / Screen.height;
+                // 枚数の札は、輪の中に立つ人の番号の札か所持コインの数の上に出す。近くの人の札や、先に出ている言葉（FATAL! など）に重なるなら、
+                // さらにその上へ上げる。
+                float unit = Screen.height / ShapeGraphic.Height;
+                float clear = CoinAct.AmountBottom(_radius * metre, metre, (HeadLabels.TopOf(_camera, popup.Ring) - ring.y) / unit);
+                Vector2 plate = CoinAct.AmountBox(metre, popup.Amount, popup.ChainBonus > 0) * unit;
+                clear += HeadLabels.RiseOver(this, popup.Seed, new Rect(ring.x - plate.x * 0.5f, Screen.height - ring.y - clear * unit - plate.y, plate.x, plate.y)) / unit;
                 // 連鎖のボーナス（S-3。枚数に含まれている）: 連鎖の数 × MatchRules.CoinChainBankBonus。
                 int per = Mathf.Max(1, _feed.Rules != null ? _feed.Rules.CoinChainBankBonus : 1);
                 int chain = popup.ChainBonus / per;
@@ -497,11 +502,10 @@ namespace Airerage.Runtime.Presentation
             return false;
         }
 
-        // 画面の中なら輪の上に文字（外のときは EdgeGuideLayer が札を描く）。
-        private void DrawMarker(Vector3 center, bool offscreen, string title, string sub, float alpha)
+        // 画面の中なら輪の上に文字（外のときは EdgeGuideLayer が札を描く）。sub は上の行、rank は下の行。近くの人の番号の札・所持コインに
+        // 重なるなら、その上へ上げる。頭の上の言葉（FATAL! など）が重なっている間は、薄くして消す。mark は輪の番号（0 が今の拠点、1 が次）。
+        private void DrawMarker(Vector3 center, bool offscreen, string title, string sub, string rank, float alpha, int mark)
         {
-            Color color = _color;
-            color.a = alpha;
             if (offscreen)
             {
                 return;
@@ -510,10 +514,31 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
+            float half = HeadLabels.SizeOf(sub != null && sub.Length > title.Length ? sub : title, _label.fontSize).x * 0.5f;
+            var box = Rect.MinMaxRect(screen.x - half, screen.y - (sub != null ? 40f : 14f), screen.x + half, screen.y + (rank != null ? 34f : 12f));
+            if (Event.current.type == EventType.Repaint)
+            {
+                _markRise[mark] = HeadLabels.RiseOverTags(_markRise[mark], box);
+                box.y -= _markRise[mark];
+                _markShown[mark] = Mathf.MoveTowards(_markShown[mark], HeadLabels.WordsOver(box) ? 0f : 1f, Time.deltaTime / MarkFade);
+            }
+            if (_markShown[mark] <= 0f)
+            {
+                return;
+            }
+            screen.y -= _markRise[mark];
+            Color color = _color;
+            color.a = alpha * _markShown[mark];
             Shadowed(new Rect(screen.x - 90f, screen.y - 16f, 180f, 30f), title, _label, color);
             if (sub != null)
             {
                 Shadowed(new Rect(screen.x - 90f, screen.y - 42f, 180f, 26f), sub, _label, color);
+            }
+            if (rank != null)
+            {
+                Color line = _rankColor;
+                line.a *= _markShown[mark];
+                Shadowed(new Rect(screen.x - 90f, screen.y + 12f, 180f, 24f), rank, _small, line);
             }
         }
 

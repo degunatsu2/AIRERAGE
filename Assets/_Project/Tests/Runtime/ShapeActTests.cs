@@ -366,6 +366,30 @@ namespace Airerage.Runtime.Tests
         }
 
         [Test]
+        public void Super_CoversLabelsWhileTheBandIsOpen()
+        {
+            Assert.That(SuperAct.TryGetBand(-0.01f, out _), Is.False, "帯が出る前");
+            Assert.That(SuperAct.TryGetBand(0.03f, out float open), Is.True, "帯が走り込む途中");
+            Assert.That(open, Is.InRange(50f, 80f), "帯の半分の高さ");
+            Assert.That(SuperAct.TryGetBand(0.64f, out float closing), Is.True, "帯が閉じる途中");
+            Assert.That(closing, Is.LessThan(open), "閉じる途中は、残っている分だけ隠す");
+            Assert.That(SuperAct.TryGetBand(0.7f, out _), Is.False, "帯が閉じた後");
+        }
+
+        [Test]
+        public void Super_FitsLongNamesInTheFreeWidth()
+        {
+            const string Long = "CASTLE IN THE AIR";
+            float normal = SuperAct.NameSizeFor("BURST", Width, 0f);
+            Assert.That(SuperAct.NameSizeFor("BURST", Width, 1030f), Is.EqualTo(normal).Within(0.001f), "短い名前まで小さくなる");
+            Assert.That(SuperAct.NameSizeFor(Long, Width, 0f), Is.EqualTo(normal).Within(0.001f), "札がない側では、小さくしない");
+            float size = SuperAct.NameSizeFor(Long, Width, 1030f);
+            Assert.That(size, Is.LessThan(normal), "右上の札に隠れる幅のまま");
+            Assert.That(size, Is.GreaterThan(normal * 0.6f), "小さくしすぎ");
+            Assert.That(ShapeBrush.Width(Long, size, 0.04f), Is.LessThanOrEqualTo(1030f), "名前が、空けた幅に収まらない");
+        }
+
+        [Test]
         public void Alert_WordsLandOnTheAlarm()
         {
             Assert.That(AlertAct.LandAt(0, 0.29f), Is.EqualTo(0.31f).Within(0.001f), "1 つ目の単語が警報の 2 打目に合わない");
