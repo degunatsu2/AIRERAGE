@@ -13,7 +13,10 @@ import numpy as np
 
 
 def unwrap(kit, margin=0.0016, angle=62.0):
-    """絵を持つ部品（写しでない部品）をまとめて切り開き、部品ごとの細かさ（density）を掛けて詰める。"""
+    """絵を持つ部品（写しでない部品）をまとめて切り開き、部品ごとの細かさ（density）を掛けて詰める。
+
+    部品が flat（頂点ごとの、まっすぐ伸ばした座標。m）を持つなら、切り開かずにその形で置く（輪の帯。turn は 1 周の長さ）。
+    """
     owners = [p for p in kit.parts if p.share is None]
     obj = kit.to_object(owners, "Unwrap", uv=False)
     view = bpy.context.view_layer
@@ -32,8 +35,19 @@ def unwrap(kit, margin=0.0016, angle=62.0):
     layer.data.foreach_get("uv", uv)
     uv = uv.reshape(-1, 2)
     at = 0
+    world = tex = 0.0
     for p in owners:
         n = len(p.loop_vert)
+        p.uv = uv[at:at + n]
+        if getattr(p, "flat", None) is None:
+            a, b = _areas(p)
+            world, tex = world + a, tex + b
+        at += n
+    at = 0
+    for p in owners:
+        n = len(p.loop_vert)
+        if getattr(p, "flat", None) is not None:
+            uv[at:at + n] = _strip(p) * math.sqrt(tex / world)
         uv[at:at + n] *= p.density
         at += n
     layer.data.foreach_set("uv", uv.ravel())
@@ -64,6 +78,17 @@ def unwrap(kit, margin=0.0016, angle=62.0):
     scale = ratios[len(ratios) // 2][0]
     print(f"UV: 部品 {len(owners)}、絵の使用率 {used:.2f}、1m = 絵の幅の {scale:.3f}", flush=True)
     return scale
+
+
+def _strip(p):
+    """輪の帯をまっすぐ伸ばした座標（面の角ごと）。輪をまたぐ面は、始まりの側の角を 1 周ぶん先へ送る。"""
+    q = p.flat[p.loop_vert].copy()
+    if getattr(p, "turn", None):
+        face = np.repeat(np.arange(len(p.poly_total)), p.poly_total)
+        top = np.full(len(p.poly_total), -np.inf, np.float32)
+        np.maximum.at(top, face, q[:, 0])
+        q[:, 0] += np.where(top[face] - q[:, 0] > p.turn / 2, p.turn, 0)
+    return q
 
 
 def _areas(p):

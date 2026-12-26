@@ -251,6 +251,9 @@ class Kit:
             loops = np.concatenate([np.arange(s, s + t) for s, t in zip(p.poly_start[ok], p.poly_total[ok])] or [np.zeros(0, np.int64)])
             used, index = np.unique(p.loop_vert[loops], return_inverse=True)
             p.co, p.loop_vert, p.normal = p.co[used], index.astype(np.int32), p.normal[loops]
+            for key in ("local", "flat"):                             # 曲げる前の座標と、まっすぐ伸ばした絵の座標（gearkit.py）
+                if getattr(p, key, None) is not None:
+                    setattr(p, key, getattr(p, key)[used])
             p.poly_total, p.mi = p.poly_total[ok], p.mi[ok]
             p.poly_start = np.concatenate([[0], np.cumsum(p.poly_total)[:-1]]).astype(np.int32) if len(p.poly_total) else p.poly_start[:0]
         self.parts = [p for p in self.parts if len(p.poly_total)]
