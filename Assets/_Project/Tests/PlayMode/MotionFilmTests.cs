@@ -32,7 +32,7 @@ namespace Airerage.PlayMode.Tests
     /// 選んだときだけ動く）。1 フレームを 1/60 秒に決めて進めるので、描くのが遅い PC で撮っても動きの速さは変わらない。
     /// 環境変数: AIRERAGE_FILM_TAKES = 撮る場面（カンマ区切り。なければ全部）、AIRERAGE_FILM_SIZE = 幅x高さ（なければ 640x480）、
     /// AIRERAGE_FILM_ZOOM = 寄り具合（なければ 1）、AIRERAGE_FILM_EVERY = 何ティックごとに撮るか（なければ 1）、AIRERAGE_FILM_FULL = 1 なら試合と同じ画質（影・画面の効果）で描く、
-    /// AIRERAGE_FILM_AA = 縁をなめらかにする倍数（なければ 4。1 にすると、GPU のない PC では数倍速い）、
+    /// AIRERAGE_FILM_AA = 縁をなめらかにする倍数（なければ 4。1 にすると、GPU のない PC では数倍速い。2 は、GPU のないクラウドでは真っ黒に写る）、
     /// AIRERAGE_FILM_CLEAN = 1 なら検証用の枠と線を写さない、AIRERAGE_FILM_SMOOTH = 1 ならアニメ調の動き（docs/26 8.8）を使わない。
     /// 絵は Logs/Film/場面/0000.png（番号はティック）。xvfb-run と -force-glcore で動かす。
     /// </summary>

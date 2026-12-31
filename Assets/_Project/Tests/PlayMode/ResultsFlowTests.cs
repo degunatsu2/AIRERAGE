@@ -94,7 +94,8 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(pages.ModelOf(1), Is.Null, "2 位の人の 3D モデルまで用意している");
                 // 動き始める合図は、絵が画面を覆ったときに OnGUI で出す。画面を描かないテストでは OnGUI が来ないので、ここで出す。
                 winner.Hold = false;
-                yield return WaitFor(() => winner.Clip == SelectModelStage.DecidedClip, 5f, "決めの姿勢まで動かない");
+                // 動きは 1 コマで 0.1 秒までしか進めないので、PC が重いときは実際の時間より遅れる。待つ長さは、それより十分に長く取る。
+                yield return WaitFor(() => winner.Clip == SelectModelStage.DecidedClip, 20f, "決めの姿勢まで動かない");
                 yield return Press(gamepad, GamepadButton.RightShoulder);
                 Assert.That(pages.Page, Is.EqualTo(1), "RB でデータの表へ移らない");
                 yield return Press(gamepad, GamepadButton.LeftShoulder);
