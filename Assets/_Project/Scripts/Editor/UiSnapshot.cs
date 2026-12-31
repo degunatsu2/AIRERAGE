@@ -637,7 +637,9 @@ namespace Airerage.Editor
                     Point(row);
                     CaptureAll(screens, $"Shop_Colors_List{row + 1}");
                 }
-                for (int row = 0; row < shop.RowCount; row++)
+                // 色の一覧へ入ると行の数が替わるので、キャラクターの数を先に覚える。
+                int characters = shop.RowCount;
+                for (int row = 0; row < characters; row++)
                 {
                     // 3D モデルのあるキャラクターの、色の一覧（カーソルは後ろの方の色）。
                     shop.Show();

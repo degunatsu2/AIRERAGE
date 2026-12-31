@@ -108,8 +108,10 @@ namespace Airerage.Editor
             const float swatchScale = 0.76f;
             const float swatchTop = 24f;
             const float swatchStep = 56f;
-            PaletteSwatch before = CreatePaletteSwatch(colors, "Before", new Vector2(0f, 1f), new Vector2(66f, -swatchTop), 19, scale: swatchScale);
-            PaletteSwatch after = CreatePaletteSwatch(colors, "After", new Vector2(0f, 1f), new Vector2(66f - swatchStep * Skin.Lean, -swatchTop - swatchStep), 19,
+            // 左の余白。右には、いちばん長い色の名前（ULTRAVIOLET の日本語）が札の縁に触れない余白を残す。
+            const float swatchLeft = 50f;
+            PaletteSwatch before = CreatePaletteSwatch(colors, "Before", new Vector2(0f, 1f), new Vector2(swatchLeft, -swatchTop), 19, scale: swatchScale);
+            PaletteSwatch after = CreatePaletteSwatch(colors, "After", new Vector2(0f, 1f), new Vector2(swatchLeft - swatchStep * Skin.Lean, -swatchTop - swatchStep), 19,
                 scale: swatchScale);
             colors.gameObject.SetActive(false);
             DescriptionPlate colorDescription = MenuUiBuilder.CreateDescriptionPlate(panel, "ColorDescription", new Vector2(1f, 0f),

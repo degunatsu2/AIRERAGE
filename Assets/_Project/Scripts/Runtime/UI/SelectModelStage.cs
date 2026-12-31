@@ -67,7 +67,10 @@ namespace Airerage.Runtime.UI
         // 試合の仮の見た目（_look）を見せているときの番号と、その向き（度。正面から少し横へ回して、奥行きを見せる）。
         private const int LookIndex = 1000;
         private const float LookTurn = 28f;
-        private const float LookScale = 0.86f;
+        private const float LookScale = 0.72f;
+
+        // 箱の体は人の形より幅が広いので、左の説明の札に掛からない分だけ右へ寄せる（m）。
+        private const float LookSide = 0.12f;
 
         // 決めたときのカメラの寄り引き（1 = いつもの大きさ）。回るときは少し引き、ピースでは少し寄る。
         private const float FlipZoom = 0.84f;
@@ -156,6 +159,9 @@ namespace Airerage.Runtime.UI
 
         /// <summary>横へ回した角度（度。ショップで、後ろや横も見るため）。</summary>
         public float Spin { get; set; }
+
+        /// <summary>人型でない 3D モデル（戦車）の寄り方（1 がいつもの大きさ。小さいほど引く。ショップで、札と画面の端に掛からないようにする）。</summary>
+        public float MachineZoom { get; set; } = 1f;
 
         /// <summary>動きを止めておく（結果の札が着くまで、始めの姿のまま待つ）。</summary>
         public bool Hold { get; set; }
@@ -428,7 +434,7 @@ namespace Airerage.Runtime.UI
                 System.Numerics.Vector3 size = _character.Config.Movement.HalfExtents * 2f * LookScale;
                 Transform body = _look.transform;
                 body.localScale = new Vector3(size.X, size.Y, size.Z);
-                body.localPosition = new Vector3(0f, size.Y * 0.5f, 0f);
+                body.localPosition = new Vector3(LookSide, size.Y * 0.5f, 0f);
                 _look.gameObject.SetActive(true);
                 Turn();
                 return;
@@ -683,6 +689,10 @@ namespace Airerage.Runtime.UI
                 float top = human.TopOfHands + HandRoom - _rig.transform.position.y;
                 target = Mathf.Min(1f, _viewHeight * (1f - _footLine) / Mathf.Max(0.1f, top));
                 rate = 5f;
+            }
+            else if (Current != null)
+            {
+                target = MachineZoom;
             }
             _zoom = Mathf.Lerp(_zoom, target, 1f - Mathf.Exp(-rate * seconds));
             ApplyCamera();

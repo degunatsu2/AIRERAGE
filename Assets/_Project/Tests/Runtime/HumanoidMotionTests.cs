@@ -27,6 +27,22 @@ namespace Airerage.Runtime.Tests
     /// </summary>
     public sealed class HumanoidMotionTests
     {
+        private bool _anime;
+
+        /// <summary>動きの切り替え（トレーニングの「7」）は PC に保存されるので、保存された値に左右されないように、初めの値で試す。</summary>
+        [SetUp]
+        public void ChooseTheAnimeMoves()
+        {
+            _anime = MotionSettings.Anime;
+            MotionSettings.Anime = true;
+        }
+
+        [TearDown]
+        public void RestoreTheChoice()
+        {
+            MotionSettings.Anime = _anime;
+        }
+
         private const string Folder = "Assets/_Project/Models/Characters/StormRunner/";
 
         // Blender の側（tools/characters/kit/motion.py の Player.matrices）で計算した関節の位置（m。Unity の軸、身長 1.60 m の寸法）。
@@ -242,24 +258,16 @@ namespace Airerage.Runtime.Tests
         [Test]
         public void EveryMove_HasBothVersions_AndTheSmoothOneCanBeChosen([ValueSource(nameof(Slots))] AttackSlot slot, [Values(false, true)] bool grounded)
         {
-            bool saved = MotionSettings.Anime;
-            try
-            {
-                CharacterState state = Attacking(slot, 3);
-                state.Grounded = grounded;
-                MotionSettings.Anime = false;
-                HumanoidAnimator smooth = Shown(state, 1);
-                MotionSettings.Anime = true;
-                HumanoidAnimator anime = Shown(state, 1);
-                string name = smooth.OverClip.Length > 0 ? smooth.OverClip : smooth.Clip;
-                Assert.That(anime.OverClip.Length > 0 ? anime.OverClip : anime.Clip, Is.EqualTo(name + HumanoidMotion.AnimeTail));
-                Assert.That(smooth.Cell, Is.Null);
-                Assert.That(anime.Cell, Is.Not.Null);
-            }
-            finally
-            {
-                MotionSettings.Anime = saved;
-            }
+            CharacterState state = Attacking(slot, 3);
+            state.Grounded = grounded;
+            MotionSettings.Anime = false;
+            HumanoidAnimator smooth = Shown(state, 1);
+            MotionSettings.Anime = true;
+            HumanoidAnimator anime = Shown(state, 1);
+            string name = smooth.OverClip.Length > 0 ? smooth.OverClip : smooth.Clip;
+            Assert.That(anime.OverClip.Length > 0 ? anime.OverClip : anime.Clip, Is.EqualTo(name + HumanoidMotion.AnimeTail));
+            Assert.That(smooth.Cell, Is.Null);
+            Assert.That(anime.Cell, Is.Not.Null);
         }
 
         /// <summary>つむじ風のアニメ調: 向きは絵が決めるので、体の箱の回転を打ち消す（判定のコマでは、いつも同じ向きで蹴る）。</summary>

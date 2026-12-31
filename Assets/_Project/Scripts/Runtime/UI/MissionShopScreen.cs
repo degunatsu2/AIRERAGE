@@ -863,8 +863,12 @@ namespace Airerage.Runtime.UI
                 _modelOf = character;
                 _model.Spin = 0f;
             }
+            _model.MachineZoom = MachineZoom;
             _model.Show(character, palette, false);
         }
+
+        // 戦車は横に長いので、左の説明の札と画面の右端に掛からない大きさまで引く。
+        private const float MachineZoom = 0.74f;
 
         private CharacterConfigAsset _modelOf;
 
