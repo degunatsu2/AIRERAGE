@@ -500,9 +500,35 @@ namespace Airerage.PlayMode.Tests
             ExecuteEvents.Execute(EventSystem.current.currentSelectedGameObject, data, ExecuteEvents.moveHandler);
         }
 
+        // 絵に写すカメラ（メニューに立つ本人・技の見本）は、描く間隔の設定が効かず毎コマ描かれる。撮るとき（Shoot）だけ中身を描かせる。
+        private readonly Dictionary<Camera, int> _offscreen = new Dictionary<Camera, int>();
+
+        private void DrawOffscreen(bool draw)
+        {
+            foreach (Camera camera in Camera.allCameras)
+            {
+                if (camera.targetTexture == null)
+                {
+                    continue;
+                }
+                if (camera.cullingMask != 0)
+                {
+                    _offscreen[camera] = camera.cullingMask;
+                }
+                if (draw && _offscreen.TryGetValue(camera, out int mask))
+                {
+                    // Game ビューの描画の口は、絵に写すカメラを描かない。
+                    camera.cullingMask = mask;
+                    camera.Render();
+                }
+                camera.cullingMask = 0;
+            }
+        }
+
         // 1 コマ進めて、撮っている間なら保存する。
         private IEnumerator Frame()
         {
+            DrawOffscreen(false);
             yield return null;
             if (_folder == null)
             {
@@ -556,6 +582,7 @@ namespace Airerage.PlayMode.Tests
             {
                 skin.forceMatrixRecalculationPerRender = true;
             }
+            DrawOffscreen(true);
             _render.Invoke(null, new object[] { _target, 0, new Vector2(-1000f, -1000f), false, _hud });
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = _target;

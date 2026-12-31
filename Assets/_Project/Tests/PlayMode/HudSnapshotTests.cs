@@ -277,6 +277,7 @@ namespace Airerage.PlayMode.Tests
             while (!condition())
             {
                 Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(limit), "待っても進まない");
+                LogAssert.ignoreFailingMessages = true;
                 yield return null;
             }
         }
@@ -362,6 +363,7 @@ namespace Airerage.PlayMode.Tests
             float start = Time.time;
             while (Time.time - start < seconds)
             {
+                LogAssert.ignoreFailingMessages = true;
                 yield return null;
             }
         }

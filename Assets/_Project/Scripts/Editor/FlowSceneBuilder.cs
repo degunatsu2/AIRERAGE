@@ -836,17 +836,17 @@ namespace Airerage.Editor
                 "ステージ上のコインをすべて集めるまでの時間を競う。"),
             new SubMenuEntry(SubMenuScreen.Replays, "REPLAYS", MenuIcon.Shape.Film, PoseProud, "WATCH / CLIP", "再生・編集",
                 "Watch recent matches and best runs, and save clips.",
-                "最近の試合とタイムアタックの自己ベストを再生する。クリップの保存もできる。"),
+                "最近の試合と自己ベストの再生、クリップの保存。"),
         };
 
         private static readonly SubMenuEntry[] NetworkEntries =
         {
             new SubMenuEntry(SubMenuScreen.QuickMatch, "QUICK MATCH", MenuIcon.Shape.Bolt, PoseFight, "AUTO MATCH", "自動マッチング",
                 "Join a public room automatically, or open one if none is available.",
-                "公開ルームに自動で参加する。空きがなければ新しく作成する。"),
+                "公開ルームに自動で参加する。なければ作成する。"),
             new SubMenuEntry(SubMenuScreen.RoomList, "ROOM LIST", MenuIcon.Shape.List, PosePoint, "PUBLIC ROOMS", "公開ルーム",
                 "Browse and join public rooms, or open your own.",
-                "公開ルームを一覧から選んで参加する。ルームの作成もできる。"),
+                "公開ルームを一覧から選んで参加する。作成もできる。"),
             new SubMenuEntry(SubMenuScreen.OnlineMatch, "ONLINE MATCH", MenuIcon.Shape.Signal, PosePeace, "JOIN CODE / LAN", "参加コード・LAN",
                 "Play with friends using a join code or LAN. Up to 8 players.", "参加コードかLANでフレンドと対戦する。最大8人。"),
             new SubMenuEntry(SubMenuScreen.Ranking, "RANKING", MenuIcon.Shape.Podium, PoseWin, "TIMES / RANKED", "記録・ランク",
@@ -860,7 +860,7 @@ namespace Airerage.Editor
                 "戦績と実績の確認、プレイヤーカードの設定。"),
             new SubMenuEntry(SubMenuScreen.Shop, "MISSIONS & SHOP", MenuIcon.Shape.Bag, PosePeace, "DAILY / SHOP", "デイリー・交換",
                 "Earn points from daily missions and spend them on card designs, titles, colors and music.",
-                "デイリーミッションのポイントを、カードの背景・称号・カラー・曲と交換する。"),
+                "ミッションのポイントを、カードの背景や曲と交換する。"),
         };
 
         // メインメニューの下のページ（docs/23 T10-2）: メインメニューと同じ白い背景・左上の見出し・斜めの札（››› と札の右の小さな説明・左の絵・
