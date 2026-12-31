@@ -17,11 +17,17 @@ namespace Airerage.Runtime.UI
 
         // 明るさ（人の目の感じ方の割合）と、画面の色に掛ける倍率。
         private static readonly Vector3 Luma = new Vector3(0.2126f, 0.7152f, 0.0722f);
-        private const float Gain = 2f;
+        private const float Gain = 1.7f;
+
+        // 明るい所の色の濃さ（0.5 = そのまま）。画面の色のまま明るくすると、NETWORK の空と街が目に痛い水色（赤が 0）になる。明るい所だけを淡くする。
+        private const float DeepUntil = 0.35f;
+        private const float PaleAt = 0.9f;
+        private const float Pale = 0.36f;
 
         private Volume _volume;
         private VolumeProfile _profile;
         private ChannelMixer _mixer;
+        private TextureCurve _paleness;
         private Color _from = MenuAccents.Default;
         private Color _to = MenuAccents.Default;
         private float _weightFrom;
@@ -73,6 +79,9 @@ namespace Airerage.Runtime.UI
                 _profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 _profile.hideFlags = HideFlags.HideAndDontSave;
                 _mixer = _profile.Add<ChannelMixer>(true);
+                _paleness = new TextureCurve(new[] { new Keyframe(0f, 0.5f), new Keyframe(DeepUntil, 0.5f), new Keyframe(PaleAt, 0.5f) }, 0.5f, false,
+                    new Vector2(0f, 1f));
+                _profile.Add<ColorCurves>(true).lumVsSat.Override(_paleness);
                 _volume.sharedProfile = _profile;
             }
             float t = Progress();
@@ -87,6 +96,8 @@ namespace Airerage.Runtime.UI
             _mixer.blueOutGreenIn.value = tone.b * Luma.y;
             _mixer.blueOutBlueIn.value = tone.b * Luma.z;
             _volume.weight = Mathf.Lerp(_weightFrom, _weightTo, t);
+            // 曲線は Volume の濃さで混ざらない（濃さが 0 より大きければ、そのまま効く）ので、曲線の方を濃さに合わせる。
+            _paleness.MoveKey(2, new Keyframe(PaleAt, Mathf.Lerp(0.5f, Pale, _volume.weight)));
         }
 
         private void OnDestroy()
