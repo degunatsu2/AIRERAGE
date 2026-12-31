@@ -47,7 +47,7 @@ BODY = ('hip', 'tilt', 'spine', 'look', 'head')
 SPINE = (('Spine', .30), ('Chest', .35), ('UpperChest', .35))
 REACH_LIMIT = .999
 MIDDLE = .80                                                                     # 体の真ん中の高さ（m。試合の当たりの箱の真ん中）
-SWEEPS = ('sheet', 'lines', 'ghost')                                              # オバケの種類の番号（Unity の SmearKind と同じ順）
+SWEEPS = ('sheet', 'lines', 'ghost', 'rush')                                              # オバケの種類の番号（Unity の SmearKind と同じ順）
 FAST = ('cloak', 'castle', 'walljump')                                          # 一瞬で姿勢が変わる技（コマの間の飛びを大目に見る）
 
 
@@ -87,11 +87,14 @@ def aim(*a, **k):
     return _spec('aim', ('theta', 'r', 's', 'swing', 'twist', 'wrist', 'dev'), AIM, a, k)
 
 
-def sweep(limb, degrees, kind='sheet', gone=0.0, reach=1.0, seed=0):
-    """手足 limb（L・R・LA・RA）が通った跡。gone は消えた割合（0〜1）、reach は太さと届く長さの倍率、seed は毛羽立ちの並び。"""
+def sweep(limb, degrees, kind='sheet', gone=0.0, reach=1.0, seed=0, flat=1.0):
+    """手足 limb（L・R・LA・RA）が通った跡。gone は消えた割合（0〜1）、reach は太さと届く長さの倍率、seed は毛羽立ちの並び。
+
+    kind: 'sheet' 振り抜いた 1 枚の面、'lines' 通った跡の弧、'ghost' 前の絵の手足から引き戻した跡、'rush' まっすぐな筋（度は、手足の向きから見た尾の向き。
+    180 で手足をさかのぼる、0 で付け根から先の方へ）。flat: 弧の面の縦の割合（1 = 画面の面、0.2 くらい = 地面と平行に回る輪）。"""
     if limb not in ('L', 'R', 'LA', 'RA') or kind not in SWEEPS:
         raise ValueError(f'sweep {limb} {kind} はない')
-    return dict(limb=limb, degrees=float(degrees), kind=kind, gone=float(gone), reach=float(reach), seed=int(seed))
+    return dict(limb=limb, degrees=float(degrees), kind=kind, gone=float(gone), reach=float(reach), seed=int(seed), flat=float(flat))
 
 
 def K(frame, **parts):
@@ -112,6 +115,12 @@ def mirrored(key, shift=0):
             q[k] = (v[0], v[1], -v[2])
         elif k in BODY:
             q[k] = (v[0], -v[1], -v[2])
+        elif k == 'size':
+            q[k] = {b[:-1] + {'L': 'R', 'R': 'L'}[b[-1]] if b[-2:] in ('.L', '.R') else b: e for b, e in v.items()}
+        elif k == 'sweep':
+            q[k] = [dict(w, limb=w['limb'].translate(str.maketrans('LR', 'RL'))) for w in v]
+        elif k == 'squash':
+            q[k] = v
         else:
             q[{'L': 'R', 'R': 'L', 'LA': 'RA', 'RA': 'LA', 'LH': 'RH', 'RH': 'LH'}[k]] = v
     return f + shift, q
@@ -126,15 +135,16 @@ class Clip:
     face: [(コマ, 表情の名前)…]。lag: 腕・頭・手首を、胴より何コマ遅らせるか。curve: 'pchip'（行きすぎない）か 'cubic'（なめらかに通り抜ける。くり返す動き）。
     life: 止まって見える動きに足す、呼吸と体の揺らぎの強さ（1 で、ふつうに立っている人くらい）。step: 書き出すときに、何コマごとに持つか（ゆっくりした
     長い動きは 3〜4。間は Unity がつなぐ）。
-    cells: キーポーズ 1 つを絵 1 枚として、次のキーまで止めて見せる（コマ打ち）。くり返す動きと、step・life・lag には使えない。
+    cells: キーポーズ 1 つを絵 1 枚として、次のキーまで止めて見せる（コマ打ち）。step・life・lag には使えない。
+        ground も付けたら、つぶし・伸ばしは床を中心にする（足が浮いたり、めり込んだりしない）。
     ground: 足が地面にある動き（床へのめり込みを調べる）。wall: 背中の側の壁に触れる動き。体の中心から壁の面までの長さ（m。手足が壁に付いているかを調べる）。
     """
 
     def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note='', life=0.0, step=1, cells=False):
         s.name, s.n, s.loop, s.turn, s.marks, s.speed, s.param, s.face, s.ground, s.wall, s.note = name, n, loop, turn, dict(marks or {}), speed, param, list(face or []), ground, wall, note
         s.life, s.step, s.cells = life, step, cells
-        if cells and (loop or half or life or step != 1 or lag):
-            raise ValueError(f'{name}: コマ打ちの動きには、loop・half・life・step・lag を使えない')
+        if cells and (life or step != 1 or lag):
+            raise ValueError(f'{name}: コマ打ちの動きには、life・step・lag を使えない')
         if not cells and any(k in p for _, p in keys for k in ('size', 'squash', 'sweep')):
             raise ValueError(f'{name}: size・squash・sweep は、コマ打ちの動き（cells=True）だけ')
         if step > 1 and n % step:
@@ -607,7 +617,11 @@ class Player:
                 m = mix(A.get(n, np.eye(3)), B.get(n, np.eye(3)), w)
                 R[f'{n}.{sd}'] = m if sd == 'L' else FLIP @ m @ FLIP
         h = v['hip']
-        return R, np.array([h[2], -h[0], h[1]])
+        up = h[1]
+        squash = c.cell(t)[1].get('squash') if c.cells and c.ground else None
+        if squash:                                                               # 体の真ん中を中心につぶすので、床が動かないように腰をずらしておく
+            up += MIDDLE - MIDDLE / squash[1]
+        return R, np.array([h[2], -h[0], up])
 
     def _put(s, R, sd, names, q):
         for n, m in zip(names, q):
@@ -845,7 +859,7 @@ def export(kit, body, module, path):
     o = bytearray(b'AMOT')
     s = lambda t: struct.pack('<B', len(t.encode())) + t.encode()
     names = body.moving
-    o += struct.pack('<HH', 3, len(names))
+    o += struct.pack('<HH', 4, len(names))
     for n in names:
         o += s(n)
     o += struct.pack('<fff', *(body.head['Hips'] * (-1, 1, 1))[[0, 2, 1]] * (1, 1, -1))
@@ -898,7 +912,7 @@ def _cells(c, names, text):
         for b, (along, thick) in size.items():
             o += struct.pack('<Bff', names.index(b), along, thick)
         for w in sweeps:
-            o += struct.pack('<BBfffB', ('L', 'R', 'LA', 'RA').index(w['limb']), SWEEPS.index(w['kind']), w['degrees'], w['gone'], w['reach'], w['seed'])
+            o += struct.pack('<BBffffB', ('L', 'R', 'LA', 'RA').index(w['limb']), SWEEPS.index(w['kind']), w['degrees'], w['gone'], w['reach'], w['flat'], w['seed'])
     return bytes(o)
 
 

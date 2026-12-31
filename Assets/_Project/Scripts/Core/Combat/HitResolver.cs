@@ -367,9 +367,10 @@ namespace Airerage.Core.Combat
             AttackHit data = hit.Data;
             WireController.Interrupt(ref victim, wire);
             // コンボは当てた人ごと。のけぞっている間に同じ人が当てるとつながり、別の人が当てるとその人の新しいコンボになる
-            // （コンボが切れるのは、のけぞりが終わったときだけ。ユーザーの指示、2026-10-13）。
+            // （コンボが切れるのは、のけぞりが終わったときだけ。ユーザーの指示、2026-10-13）。ステージの危険によるのけぞり
+            // （StageZones.Strike。コンボの数を 0 に戻す）からは、つながらない。
             bool comboContinues = victim.Action.Kind == ActionKind.Hitstun && victim.Combat.HasLastAttacker
-                && victim.Combat.LastAttacker == hit.Attacker;
+                && victim.Combat.LastAttacker == hit.Attacker && victim.Combat.ComboCount > 0;
             victim.Action = new ActionState
             {
                 Kind = ActionKind.Hitstun,

@@ -406,6 +406,10 @@ namespace Airerage.Runtime.Presentation
                     break;
             }
             _lastPhase = phase;
+            if (wasShowing && !ShowingResults)
+            {
+                Results.Close();
+            }
             HudFade.SetReveal(reveal);
             HudFade.SetWorldLabels(_finishAt < 0f || (CenterText.Length == 0 && !ShowingResults));
             if (_introTime >= MatchIntroTimeline.AerialEnd || RoundCall.Length > 0 || CenterText.Length > 0)

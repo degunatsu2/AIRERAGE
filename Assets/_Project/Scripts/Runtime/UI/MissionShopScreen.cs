@@ -21,7 +21,9 @@ namespace Airerage.Runtime.UI
     /// - PATTERNS・TITLES・MUSIC・COLORS: ショップ（品ぞろえはいつも同じ）。値段は札の右にいつも出し、買った物は同じ所に「購入済」（ユーザーの要望、
     ///   2026-12-25）。買っていない物は決定で「購入しますか？」の確認（ConfirmDialog）を出し、はいで買ってそのまま付ける。ポイントが足りなければ
     ///   失敗演出（MenuOption.Refuses）。持っている物は決定で付ける
-    ///   （模様・称号は札に、曲はタイトルとメニューの曲に、色違い〈V-14〉はそのキャラクターの次の試合の色に）。右下に札の見本（模様・称号）か色の見本（色違い）。
+    ///   （模様・称号は札に、曲はタイトルとメニューの曲に、色違い〈V-14〉はそのキャラクターの次の試合の色に）。右下に札の見本（模様・称号）。
+    /// - COLORS のタブは、右に選んでいる色のキャラクターの 3D モデル（SelectModelStage。ドラッグ ／ 右スティックで回せる。2026-12-31 のユーザーの要望）。
+    ///   説明と色の見本は、その左下にまとめる。
     /// 手本: Apex Legends の日替わり（易・中・難が 1 つずつ・1 日 1 回の無料の引き直し）、Marvel Snap（やり残しをためておける）、
     /// スマブラ SP のショップ（遊んで得たお金で、曲や見た目と交換）。プロフィールを書くのはこの画面と DailyMissions・ShopCatalog だけ。
     /// </summary>
@@ -41,6 +43,8 @@ namespace Airerage.Runtime.UI
 
         public const string HintEnglish = "↑↓: select     Enter / A: buy · equip · reroll     ← → / LB RB: tab     Esc / B: back";
         public const string HintJapanese = "↑↓:選択　　Enter ／ A: 購入・設定・変更　　← → ／ LB RB: タブ　　Esc ／ B: 戻る";
+        private const string TurnHintEnglish = "Drag / RS: turn     ";
+        private const string TurnHintJapanese = "ドラッグ ／ RS: 回転　　";
 
         // 札の見本に出す名前（OnlineConnection.PlayerNameKey と同じ）。
         private const string PlayerNameKey = "Airerage.PlayerName";
@@ -73,6 +77,11 @@ namespace Airerage.Runtime.UI
         [SerializeField] private GameObject _colorPreview;
         [SerializeField] private PaletteSwatch _colorBefore;
         [SerializeField] private PaletteSwatch _colorAfter;
+        [Tooltip("COLORS のタブの説明の札（3D モデルの左下）と、色を着たキャラクターの 3D モデル")]
+        [SerializeField] private DescriptionPlate _colorDescription;
+        [SerializeField] private SelectModelStage _model;
+        [Tooltip("操作の説明（COLORS のタブだけ、モデルの回し方を足す）")]
+        [SerializeField] private LocalizedText _hint;
         [Tooltip("購入とミッションの変更の前の確認")]
         [SerializeField] private ConfirmDialog _dialog;
 
@@ -124,6 +133,9 @@ namespace Airerage.Runtime.UI
         /// <summary>購入とミッションの変更の前の確認（テスト用）。</summary>
         public ConfirmDialog Dialog => _dialog;
 
+        /// <summary>COLORS のタブの 3D モデルの舞台（テストと撮影用）。</summary>
+        public SelectModelStage Model => _model;
+
         private void Awake()
         {
             if (_template == null || _content == null || _dialog == null)
@@ -172,6 +184,7 @@ namespace Airerage.Runtime.UI
                 _dialog.Hide();
             }
             StopPreview();
+            ShowModel(null);
             gameObject.SetActive(false);
         }
 
@@ -303,6 +316,7 @@ namespace Airerage.Runtime.UI
             _content.anchoredPosition = new Vector2(_content.anchoredPosition.x, 0f);
             LinkRows(count);
             RefreshTabs();
+            RefreshColorLayout();
             RefreshPoints();
             if (count > 0)
             {
@@ -701,6 +715,7 @@ namespace Airerage.Runtime.UI
             bool cardTab = _tab == PatternsTab || _tab == TitlesTab;
             ShowCardPreview(cardTab && index >= 0 ? _items[index] : null);
             ShowColorPreview(_tab == ColorsTab && index >= 0 ? _items[index] : null);
+            ShowModel(_tab == ColorsTab && index >= 0 ? _items[index] : null);
             if (_tab == MusicTab)
             {
                 PreviewMusic(index >= 0 ? _items[index] : string.Empty);
@@ -785,8 +800,8 @@ namespace Airerage.Runtime.UI
                 case ColorsTab when IsCharacterRow(key):
                     return Loc.T("Choose a character to see the colors.", "決定するとカラーの一覧を表示");
                 case ColorsTab:
-                    return Loc.T("Character color. Switch with Z / X (LT / RT) in character select.",
-                        "キャラクターのカラー。キャラクター選択の Z ／ X（LT ／ RT）で切り替える。");
+                    string keys = InputPrompts.Pick("Z / X", "LT / RT");
+                    return Loc.T($"Switch colors with {keys} in character select.", $"キャラクター選択の {keys} で切り替える。");
                 default:
                     return string.Empty;
             }
@@ -801,8 +816,57 @@ namespace Airerage.Runtime.UI
         private void SetDescription(string text, Color accent)
         {
             DescriptionText = text;
-            _description?.Show(text, accent);
+            (_tab == ColorsTab && _colorDescription != null ? _colorDescription : _description)?.Show(text, accent);
         }
+
+        // COLORS のタブは、右に 3D モデルを立たせるので、説明の札を左下の細い札に替え、操作の説明に回し方を足す。
+        private void RefreshColorLayout()
+        {
+            bool colors = _tab == ColorsTab;
+            if (_colorDescription == null || _colorDescription.gameObject.activeSelf == colors)
+            {
+                return;
+            }
+            _colorDescription.gameObject.SetActive(colors);
+            _description.gameObject.SetActive(!colors);
+            _hint?.Set(colors ? TurnHintEnglish + HintEnglish : HintEnglish, colors ? TurnHintJapanese + HintJapanese : HintJapanese);
+        }
+
+        // 選んでいる行の色（キャラクターの一覧の行では、今設定している色）を着たキャラクターを立たせる。
+        private void ShowModel(string key)
+        {
+            if (_model == null)
+            {
+                return;
+            }
+            string name = string.Empty;
+            int palette = 0;
+            if (IsCharacterRow(key))
+            {
+                name = key.Substring(CharacterRow.Length);
+                palette = _profile.ColorOf(name);
+            }
+            else if (key != null)
+            {
+                CharacterPalettes.TryParseKey(key, out name, out palette);
+            }
+            CharacterConfigAsset character = CharacterAsset(name);
+            if (character == null)
+            {
+                _model.Hide();
+                _modelOf = null;
+                return;
+            }
+            if (character != _modelOf)
+            {
+                // 別のキャラクターは、正面から見せ直す。
+                _modelOf = character;
+                _model.Spin = 0f;
+            }
+            _model.Show(character, palette, false);
+        }
+
+        private CharacterConfigAsset _modelOf;
 
         private void ShowCardPreview(string key)
         {

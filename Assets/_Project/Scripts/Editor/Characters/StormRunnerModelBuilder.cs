@@ -96,7 +96,7 @@ namespace Airerage.Editor.Characters
             {
                 Move(AttackSlot.Ground, HumanoidMoveStyle.Dash, "dash0", "dash"),
                 Move(AttackSlot.AirNeutral, HumanoidMoveStyle.Full, "whirl"),
-                Move(AttackSlot.AirSide, HumanoidMoveStyle.Full, "gale", anime: "gale_anime"),
+                Move(AttackSlot.AirSide, HumanoidMoveStyle.Full, "gale"),
                 Move(AttackSlot.AirUp, HumanoidMoveStyle.Full, "rise"),
                 Move(AttackSlot.AirDown, HumanoidMoveStyle.Full, "burst", "slam"),
                 Move(AttackSlot.Special1, HumanoidMoveStyle.Upper, "cloak"),
@@ -140,15 +140,15 @@ namespace Airerage.Editor.Characters
             // 左すねはストックホルダーの装着具（濃い色と白い殻）、右ひざはサポーター。
             LeftLegBands = new[] { Band(ColorRole.Skin, 0.36f, 0.66f), Band(ColorRole.Dark, 0.64f, 0.90f), Band(ColorRole.Light, 0.88f, 0.97f), Band(ColorRole.Accent, 0.95f, 0f) },
             RightLegBands = new[] { Band(ColorRole.Dark, 0.36f, 0.53f), Band(ColorRole.Skin, 0.51f, 0.84f), Band(ColorRole.Light, 0.82f, 0.97f), Band(ColorRole.Accent, 0.95f, 0f) },
-            ArmBands = new[] { Band(ColorRole.Main, 0.30f, 0.95f), Band(ColorRole.Skin, 0.93f, 0f) },
+            ArmBands = new[] { Band(ColorRole.Main, 0.30f, 1.14f), Band(ColorRole.Skin, 1.12f, 0f) },
         };
 
         /// <summary>試合用のプレハブ。</summary>
         public static string MatchPrefabPath => HumanoidModelBuilder.PrefabPath(Match);
 
-        private static HumanoidMove Move(AttackSlot slot, HumanoidMoveStyle style, string clip, string follow = "", bool recast = false, string anime = "")
+        private static HumanoidMove Move(AttackSlot slot, HumanoidMoveStyle style, string clip, string follow = "", bool recast = false)
         {
-            return new HumanoidMove { Slot = slot, Recast = recast, Style = style, Clip = clip, Follow = follow, Anime = anime };
+            return new HumanoidMove { Slot = slot, Recast = recast, Style = style, Clip = clip, Follow = follow };
         }
 
         private static LimbSmear.Band Band(ColorRole role, float from, float to)

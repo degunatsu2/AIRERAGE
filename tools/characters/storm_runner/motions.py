@@ -177,6 +177,29 @@ GROUND = [
         K(10, hip=(.02, -.080, 0), tilt=(22, 0, 0), spine=(14, 0, 0), look=(4, -4, 0), L=foot(.30, 0, 14, -.06, -8, 2), R=leg(26, 130, 28, 3, 5), LA=arm(-20, 78, 14, 12), RA=arm(-2, 92, 14, 16)),
     ], turn=16, marks=dict(a=4, next=0), face=[(0, 'focus')]),
 
+    # 走り出しのアニメ調（docs/26 8.8）: 地面すれすれまで沈み、後ろの脚を伸ばしきって飛び出す（4 で、いちばん大きな一歩）
+    Clip('dash0_anime', 10, [
+        K(0, hip=(-.10, -.290, 0), tilt=(66, -4, 0), spine=(20, 8, 0), look=(8, -4, 0), L=foot(.15, 0, 24, -.03, -4, 6), R=foot(-.42, 0, 58, -.02, -4, 6),
+          LA=arm(-30, 24, 22, 8), RA=arm(44, 30, 14, 24), LH='claw', RH='claw', squash=(1.07, .92)),
+        K(2, hip=(.10, -.130, 0), tilt=(58, -14, 0), spine=(-2, 34, 0), look=(8, -4, 0), L=leg(120, 128, 4, 2, 3), R=foot(-.560, .010, 76, -.04, -6, 2),
+          LA=arm(-104, 24, 22, 6), RA=arm(120, 60, 6, 28), LH='blade', RH='blade', squash=(1.10, .93), sweep=[sweep('R', -53, 'rush', 0, 1.0, seed=11)]),
+        K(4, hip=(.16, -.020, 0), tilt=(46, -12, 0), spine=(2, 30, 0), look=(6, -4, 0), L=leg(132, 92, -6, 2, 3), R=leg(-46, 6, 50, 3, 5), LA=arm(-112, 14, 24, 6), RA=arm(112, 74, 4, 28),
+          size={'UpperLeg.R': (1.12, .96), 'LowerLeg.R': (1.26, .94), 'Foot.R': (1.18, 1.18)}, squash=(1.07, .95), sweep=[sweep('R', 2, 'rush', .1, 1.35, seed=12)]),
+        K(7, hip=(.08, -.040, 0), tilt=(38, -4, 0), spine=(10, 10, 0), look=(5, -4, 0), L=leg(96, 34, 4, 2, 2), R=leg(-10, 96, 44, 3, 5), LA=arm(-50, 66, 18, 8), RA=arm(44, 90, 10, 24),
+          sweep=[sweep('R', 60, 'lines', .45, .95, seed=13)]),
+    ], turn=16, cells=True, marks=dict(a=4, next=0), face=[(0, 'focus'), (3, 'shout')]),
+
+    # STORM DASH のアニメ調: 絵 8 枚で 1 周。着く・けり切る・飛ぶ・入れ替わるの 4 枚ずつ。脚は、通った角度の絵を重ねる
+    Clip('dash_anime', 22, [
+        K(0, hip=(.02, -.110, 0), tilt=(36, 0, 0), spine=(14, -2, 0), look=(5, -4, 0), L=foot(.36, 0, 10, -.06, -8, 2), R=leg(16, 142, 36, 3, 5),
+          LA=arm(-34, 74, 14, 12), RA=arm(10, 96, 12, 18), LH='blade', RH='blade', squash=(1.04, .95), sweep=[sweep('R', 74, 'lines', .55, .95, seed=14)]),
+        K(3, hip=(.06, -.085, 0), tilt=(38, 14, 0), spine=(10, -38, 0), look=(5, -4, 0), L=foot(-.525, .008, 74, -.06, -8, 2), R=leg(126, 112, -4, 2, 3), LA=arm(96, 92, 2, 30), RA=arm(-104, 46, 20, 6), squash=(1.06, .95)),
+        K(6, hip=(.06, .0, 0), tilt=(36, 12, 0), spine=(10, -32, 0), look=(5, -4, 0), L=leg(-40, 40, 52, 3, 5), R=leg(116, 58, 0, 2, 2), LA=arm(80, 88, 4, 28), RA=arm(-92, 54, 18, 8),
+          size={'LowerLeg.L': (1.10, .97), 'Foot.L': (1.10, 1.10)}, sweep=[sweep('L', 40, 'lines', .35, .92, seed=15)]),
+        K(9, hip=(.03, -.020, 0), tilt=(35, 4, 0), spine=(12, -12, 0), look=(5, -4, 0), L=leg(-6, 104, 46, 3, 5), R=leg(78, 18, 2, 2, 2), LA=arm(30, 88, 8, 22), RA=arm(-40, 76, 14, 10),
+          sweep=[sweep('L', 66, 'lines', .45, .95, seed=16)]),
+    ], loop=True, half=True, turn=16, speed=6.3, cells=True, ground=True, face=[(0, 'focus')]),
+
     # 逆へ向き直って、すべりながら止まる（新しい向きを前にして書く。体は後ろへすべっている）
     Clip('skid', 12, [
         K(0, hip=(-.04, -.150, 0), tilt=(26, 0, 0), spine=(14, -14, 0), look=(4, -8, 0), L=foot(.32, 0, 0, .0, 0, 10), R=foot(-.40, 0, 26, .03, 24, 12),
@@ -186,6 +209,15 @@ GROUND = [
         K(12, hip=(.03, -.190, 0), tilt=(36, 0, 0), spine=(16, -10, 0), look=(4, -6, 0), L=foot(.32, 0, 8, .0, 0, 10), R=foot(-.46, 0, 44, .02, 16, 8),
           LA=reach(.36, .52, .12, 24), RA=arm(-70, 40, 30)),
     ], turn=26, ground=True, face=[(0, 'grit')]),
+
+    # 向き直りのアニメ調: 腰を落として滑り、いちばん低い絵で止まって、次の一歩へ
+    Clip('skid_anime', 12, [
+        K(0, hip=(-.08, -.200, 0), tilt=(14, 10, 0), spine=(10, -34, 0), look=(4, -8, 0), L=foot(.40, 0, -4, .0, 0, 10), R=foot(-.36, 0, 30, .03, 24, 12),
+          LA=arm(96, 20, 50), RA=arm(-96, 18, 44), LH='claw', RH='claw', squash=(1.05, .95)),
+        K(3, hip=(-.04, -.300, 0), tilt=(40, 0, 0), spine=(22, -18, 0), look=(2, -8, 0), L=foot(.42, 0, 4, .0, 0, 14), R=foot(-.50, 0, 42, .03, 24, 14),
+          LA=reach(.46, .10, .10, 26, wrist=-40), RA=arm(-124, 12, 40), squash=(1.08, .92)),
+        K(8, hip=(.02, -.260, 0), tilt=(52, -4, 0), spine=(18, 6, 0), look=(4, -6, 0), L=foot(.30, 0, 18, .0, 0, 8), R=foot(-.52, 0, 56, .02, 12, 8), LA=arm(-40, 40, 26), RA=arm(40, 50, 16, 20)),
+    ], turn=22, ground=True, cells=True, face=[(0, 'grit')]),
 
     # 走りから止まる: 前の足で踏ん張って、上体を起こす
     Clip('stop', 18, [
@@ -363,6 +395,23 @@ ATTACK = [
         K(26, head=(-8, 0, 0), **but(AIR_FALL, tilt=(-354, 0, 0))),
     ], turn=16, marks=dict(a=6, b=10, c=24), face=[(0, 'focus'), (4, 'shout'), (14, 'plain')]),
 
+    # 空中・上のアニメ調: 縮む → 反って伸びる → 1 コマのオバケ → 真上へ伸ばしきった脚で止まる → 丸まって回る
+    Clip('rise_anime', 24, [
+        K(0, hip=(0, -.05, 0), tilt=(36, 8, 0), spine=(32, -8, 0), head=(2, 0, 0), L=leg(96, 134, 22), R=leg(74, 138, 26), LA=arm(-70, 30, 28), RA=arm(-82, 26, 28), LH='fist', RH='fist', squash=(1.06, .93)),
+        K(2, hip=(0, .04, 0), tilt=(-14, -10, 0), spine=(-14, -14, 0), head=(-18, 0, 0), L=leg(66, 112, 34), R=leg(-38, 34, 50, 2, 2), LA=arm(150, 18, 22), RA=arm(164, 14, 26), LH='open', RH='open', squash=(.94, 1.07)),
+        K(5, hip=(0, .05, 0), tilt=(-60, 4, 0), spine=(-10, -6, 0), head=(-6, 0, 0), L=leg(58, 138, 38), R=leg(50, 4, 48, -2, 0), LA=arm(110, 24, 52), RA=arm(-40, 30, 46), LH='blade', RH='blade',
+          size={'UpperLeg.R': (1.16, .95), 'LowerLeg.R': (1.26, .92), 'Foot.R': (1.20, 1.20)}, squash=(1.06, .96), sweep=[sweep('R', -124, seed=21)]),
+        K(6, hip=(0, .08, 0), tilt=(-94, -10, 6), spine=(-16, -20, 0), head=(-14, 0, 0), L=leg(46, 146, 44), R=leg(92, 0, 48, -3, 0), LA=arm(150, 10, 56), RA=arm(-84, 10, 46), LH='open', RH='open',
+          size={'UpperLeg.R': (1.14, .97), 'LowerLeg.R': (1.30, .95), 'Foot.R': (1.42, 1.42)}, squash=(.96, 1.06), sweep=[sweep('R', -150, 'lines', .12, seed=21)]),
+        K(9, hip=(0, .07, 0), tilt=(-110, -8, 4), spine=(-12, -18, 0), head=(-10, 0, 0), L=leg(52, 140, 40), R=leg(96, 4, 44, -3, 0), LA=arm(162, 16, 50), RA=arm(-96, 16, 42),
+          size={'LowerLeg.R': (1.10, 1.0), 'Foot.R': (1.18, 1.18)}, sweep=[sweep('R', -156, 'lines', .6, seed=21)]),
+        K(12, hip=(0, .05, 0), tilt=(-196, 0, 0), spine=(30, -4, 0), head=(18, 0, 0), L=leg(112, 142, 24), R=leg(104, 138, 24), LA=arm(62, 104, 6, 20), RA=arm(56, 108, 6, 20), LH='fist', RH='fist', squash=(1.05, .95),
+          sweep=[sweep('R', 0, 'ghost', .25, seed=22)]),
+        K(15, hip=(0, .03, 0), tilt=(-272, 0, 0), spine=(28, -6, 0), head=(14, 0, 0), L=leg(106, 134, 24), R=leg(92, 128, 28), LA=arm(50, 90, 14, 14), RA=arm(40, 92, 16, 14)),
+        K(18, hip=(0, .0, 0), tilt=(-334, 0, 0), spine=(12, -10, 0), head=(-2, 0, 0), L=leg(82, 104, 22), R=leg(26, 78, 34), LA=arm(16, 40, 52), RA=arm(92, 34, 48), LH='claw', RH='claw'),
+        K(21, head=(-8, 0, 0), **but(AIR_FALL, tilt=(-356, 0, 0))),
+    ], turn=16, cells=True, marks=dict(a=6, b=12, c=24), face=[(0, 'focus'), (5, 'shout'), (12, 'grit'), (18, 'plain')]),
+
     # 空中・下 DOWNBURST（撃破技）: 浮き上がって体をたたみ（ためは hold で止まる）、斜め下へ一直線にけり落とす
     Clip('burst', 38, [
         K(0, hip=(0, .0, 0), tilt=(6, 0, 0), spine=(10, -10, 0), look=(8, -8, 0), L=leg(78, 104, 20), R=leg(60, 104, 22), LA=arm(60, 60, 34), RA=arm(20, 70, 36), LH='claw', RH='claw'),
@@ -374,6 +423,26 @@ ATTACK = [
         K(38, look=(4, -10, 0), **AIR_FALL),
     ], turn=22, marks=dict(hold=11, a=12.6, b=22, c=36), face=[(0, 'focus'), (11, 'shout'), (24, 'plain')]),
 
+    # DOWNBURST のアニメ調: 伸び上がって → 小さく丸まり（ためはこの絵で止まる）→ 1 コマで伸ばしきって落ちる
+    Clip('burst_anime', 36, [
+        K(0, hip=(0, .05, 0), tilt=(-14, 0, 0), spine=(-14, -14, 0), look=(-6, -10, 0), L=leg(40, 62, 44), R=leg(-16, 18, 52), LA=arm(166, 18, 18), RA=arm(150, 18, 28), LH='open', RH='open', squash=(.93, 1.08)),
+        K(2, hip=(-.04, .11, 0), tilt=(20, -14, 0), spine=(22, -22, 0), look=(22, -10, 0), L=leg(104, 122, 30), R=leg(96, 130, 26), LA=arm(110, 84, 10, 20), RA=arm(84, 90, 12, 20), LH='claw', RH='claw'),
+        K(4, hip=(-.07, .13, 0), tilt=(34, -20, 0), spine=(36, -24, 0), look=(32, -10, 0), L=leg(122, 148, 30), R=leg(134, 152, 20), LA=arm(58, 118, -8, 36), RA=arm(66, 124, -12, 36), LH='fist', RH='fist', squash=(1.07, .92)),
+        K(11, hip=(.02, .0, 0), tilt=(-18, 0, 0), spine=(4, -18, 0), look=(30, -10, 0), L=leg(96, 146, 38), R=leg(30, 8, 46, -2, 0), LA=arm(140, 30, 30), RA=arm(-70, 30, 40), LH='blade', RH='blade',
+          size={'UpperLeg.R': (1.14, .95), 'LowerLeg.R': (1.24, .92), 'Foot.R': (1.18, 1.18)}, squash=(.95, 1.06), sweep=[sweep('R', 104, seed=23)]),
+        K(12, hip=(.10, -.08, 0), tilt=(-36, -8, 6), spine=(-10, -22, 0), look=(30, -8, 0), L=leg(96, 154, 46), R=leg(8, 0, 50, -3, 0), LA=arm(172, 10, 30), RA=arm(-118, 10, 40), LH='open', RH='open',
+          size={'UpperLeg.R': (1.14, .97), 'LowerLeg.R': (1.32, .95), 'Foot.R': (1.46, 1.46)}, squash=(.96, 1.07), sweep=[sweep('R', 180, 'rush', 0, 1.25, seed=24), sweep('R', 118, 'lines', .3, seed=23)]),
+        K(16, hip=(.09, -.07, 0), tilt=(-34, -6, 5), spine=(-8, -20, 0), look=(30, -8, 0), L=leg(92, 148, 42), R=leg(8, 2, 48, -3, 0), LA=arm(158, 18, 38), RA=arm(-130, 18, 34),
+          size={'UpperLeg.R': (1.06, 1.0), 'LowerLeg.R': (1.18, .98), 'Foot.R': (1.28, 1.28)}, squash=(.97, 1.04), sweep=[sweep('R', 180, 'rush', .2, 1.25, seed=25)]),
+        K(19, hip=(.09, -.07, 0), tilt=(-34, -6, 5), spine=(-9, -22, 0), look=(30, -8, 0), L=leg(94, 152, 44), R=leg(8, 1, 48, -3, 0), LA=arm(168, 12, 32), RA=arm(-120, 12, 42),
+          size={'UpperLeg.R': (1.06, 1.0), 'LowerLeg.R': (1.16, .98), 'Foot.R': (1.26, 1.26)}, squash=(.97, 1.04), sweep=[sweep('R', 180, 'rush', .3, 1.2, seed=26)]),
+        K(22, hip=(.0, .03, 0), tilt=(24, -10, 0), spine=(26, -18, 0), look=(18, -10, 0), L=leg(108, 138, 26), R=leg(92, 140, 30), LA=arm(70, 96, 8, 24), RA=arm(40, 100, 14, 20), LH='fist', RH='fist', squash=(1.04, .96),
+          sweep=[sweep('R', 0, 'ghost', .3, seed=27)]),
+        K(25, hip=(.0, .02, 0), tilt=(12, -4, 0), spine=(16, -14, 0), look=(12, -10, 0), L=leg(92, 118, 24), R=leg(58, 112, 30), LA=arm(60, 60, 40), RA=arm(20, 60, 48), LH='claw', RH='claw'),
+        K(29, hip=(.0, .0, 0), tilt=(2, 0, 0), spine=(4, -14, 0), look=(8, -10, 0), L=leg(66, 96, 22), R=leg(20, 78, 34), LA=arm(76, 32, 58), RA=arm(120, 28, 54)),
+        K(33, look=(4, -10, 0), **AIR_FALL),
+    ], turn=22, cells=True, marks=dict(hold=10.9, a=12, b=22, c=36), face=[(0, 'focus'), (4, 'grit'), (11, 'shout'), (22, 'grit'), (29, 'plain')]),
+
     # DOWNBURST のまま地面に着いたとき: 片ひざと片手をついて止まり、起き上がる
     Clip('slam', 26, [
         K(0, hip=(-.02, -.330, 0), tilt=(30, 0, 0), spine=(22, -16, 0), look=(14, -10, 0), L=foot(.20, 0, 0, .04, 4, 22), R=foot(-.30, .0, 58, .05, 10, 20), LA=reach(.38, .28, .06, 34), RA=arm(-84, 14, 44), LH='open', RH='blade'),
@@ -381,6 +450,17 @@ ATTACK = [
         K(12, hip=(-.02, -.375, 0), tilt=(35, 0, 0), spine=(24, -16, 0), look=(4, -10, 0), L=foot(.20, 0, 0, .04, 4, 24), R=foot(-.31, .012, 60, .05, 10, 22), LA=reach(.38, .10, .06, 30, wrist=-58), RA=arm(-84, 16, 46)),
         K(26, **READY),
     ], turn=32, ground=True, marks=dict(c=14), lag=dict(arm=1, head=1, hand=1), face=[(0, 'shout'), (6, 'focus'), (18, 'smile')]),
+
+    # 着地のアニメ調: つぶれる → はね返る → 低い姿勢で止まる → 立つ
+    Clip('slam_anime', 26, [
+        K(0, hip=(-.02, -.420, 0), tilt=(46, 0, 0), spine=(30, -18, 0), look=(14, -10, 0), L=foot(.24, 0, 0, .05, 4, 30), R=foot(-.40, .004, 64, .06, 10, 26), LA=reach(.42, .10, .08, 30, wrist=-58), RA=arm(-124, 10, 46),
+          LH='open', RH='blade', size={'Hand.L': (1.25, 1.25)}, squash=(1.12, .87)),
+        K(2, hip=(-.02, -.350, 0), tilt=(34, 0, 0), spine=(22, -18, 0), look=(8, -10, 0), L=foot(.22, 0, 0, .04, 4, 26), R=foot(-.36, .008, 58, .05, 10, 24), LA=reach(.40, .10, .06, 30, wrist=-58), RA=arm(-104, 10, 50), squash=(.97, 1.04)),
+        K(4, hip=(-.02, -.390, 0), tilt=(38, 0, 0), spine=(26, -18, 0), look=(0, -10, 0), L=foot(.22, 0, 0, .04, 4, 26), R=foot(-.36, .010, 62, .05, 10, 24), LA=reach(.40, .10, .06, 30, wrist=-58), RA=arm(-114, 12, 48)),
+        K(12, hip=(-.02, -.260, 0), tilt=(26, 0, 0), spine=(18, -14, 0), look=(2, -10, 0), L=foot(.18, 0, 0, .03, 3, 16), R=foot(-.26, .004, 40, .04, 12, 16), LA=arm(20, 40, 30), RA=arm(-60, 40, 40), LH='claw', RH='claw'),
+        K(16, hip=(-.01, -.110, 0), tilt=(10, 0, 0), spine=(10, -11, 0), look=(1, -10, 0), L=foot(.15, 0, 0, .02, 1, 9), R=foot(-.19, 0, 18, .03, 15, 11), LA=arm(26, 74, 22, 14), RA=arm(-24, 66, 28, 10), LH='run', RH='run'),
+        K(20, **READY),
+    ], turn=32, ground=True, cells=True, marks=dict(c=14), face=[(0, 'shout'), (4, 'focus'), (16, 'smile')]),
 
     # 空中・ニュートラル WHIRLWIND: 片脚を水平に伸ばして回る（回転は試合の側が、判定 1 つにつき 1 回転させる）
     Clip('whirl', 28, [
@@ -390,6 +470,26 @@ ATTACK = [
         K(24, hip=(0, .0, 0), tilt=(2, 0, 0), spine=(6, -12, 0), look=(4, -10, 0), R=leg(50, 78, 26), L=leg(36, 92, 28), RA=arm(40, 50, 54), LA=arm(20, 50, 58)),
         K(28, look=(2, -10, 0), **AIR_FALL),
     ], turn=14, marks=dict(a=4, b=20, c=26), face=[(0, 'focus'), (4, 'shout'), (22, 'plain')]),
+
+    # WHIRLWIND のアニメ調: 回転も絵で描く（試合の側は回さない）。判定の 4・10・16 で脚が前へ来る。間の絵は脚をたたむ
+    Clip('whirl_anime', 26, [
+        K(0, hip=(0, -.02, 0), tilt=(20, 50, 0), spine=(20, 36, 0), head=(-6, -50, 0), R=leg(70, 128, 22), L=leg(54, 124, 28), RA=arm(74, 110, -4, 40), LA=arm(56, 116, -4, 40), LH='fist', RH='fist', squash=(1.05, .94)),
+        K(2, hip=(0, .02, 0), tilt=(-4, 104, 0), spine=(2, 20, 0), head=(0, -60, 0), R=leg(60, 60, 40, 4), L=leg(20, 100, 40), RA=arm(56, 60, 36), LA=arm(-40, 24, 66), LH='blade', RH='blade'),
+        K(4, hip=(.04, .03, 0), tilt=(-34, 6, 8), spine=(-2, -34, 0), head=(18, 20, 0), R=leg(78, 0, 48, 0, 0), L=leg(38, 138, 44), RA=arm(-96, 12, 48), LA=arm(64, 14, 70), LH='open', RH='open',
+          size={'UpperLeg.R': (1.14, .96), 'LowerLeg.R': (1.30, .94), 'Foot.R': (1.36, 1.36)}, squash=(1.08, .95), sweep=[sweep('R', 178, 'sheet', flat=.20, seed=31)]),
+        K(6, hip=(0, .03, 0), tilt=(4, -112, 0), spine=(8, -20, 0), head=(4, -40, 0), R=leg(74, 116, 30), L=leg(46, 126, 34), RA=arm(16, 20, 84), LA=arm(20, 20, 84), LH='blade', RH='blade'),
+        K(8, hip=(0, .03, 0), tilt=(-10, -236, 8), spine=(6, -30, 0), head=(4, -50, 0), R=leg(40, 120, 36), L=leg(64, 88, 36, 6), RA=arm(120, 40, 40), LA=arm(-30, 26, 70)),
+        K(10, hip=(.04, .02, 0), tilt=(-22, -350, -8), spine=(2, 34, 0), head=(12, -16, 0), L=leg(58, 0, 48, 0, 0), R=leg(52, 142, 42), LA=arm(-88, 12, 52), RA=arm(76, 14, 66), LH='open', RH='open',
+          size={'UpperLeg.L': (1.14, .96), 'LowerLeg.L': (1.30, .94), 'Foot.L': (1.36, 1.36)}, squash=(1.08, .95), sweep=[sweep('L', 178, 'sheet', flat=.18, seed=32)]),
+        K(12, hip=(0, .03, 0), tilt=(6, -478, 0), spine=(10, -14, 0), head=(4, -40, 0), R=leg(80, 122, 28), L=leg(52, 128, 32), RA=arm(20, 24, 80), LA=arm(14, 24, 82), LH='blade', RH='blade'),
+        K(14, hip=(0, .04, 0), tilt=(8, -600, -10), spine=(18, 30, 0), head=(4, -50, 0), R=leg(74, 118, 38, 4), L=leg(34, 124, 38), RA=arm(66, 84, 20, 20), LA=arm(-30, 60, 46)),
+        K(16, hip=(.06, .06, 0), tilt=(-56, -714, 12), spine=(-8, -40, 0), head=(26, 24, 0), R=leg(80, 0, 50, 0, 0), L=leg(50, 148, 46), RA=arm(-116, 10, 46), LA=arm(82, 12, 70), LH='open', RH='open',
+          size={'UpperLeg.R': (1.18, .96), 'LowerLeg.R': (1.34, .94), 'Foot.R': (1.50, 1.50)}, squash=(1.09, .94), sweep=[sweep('R', 184, 'sheet', reach=1.03, flat=.24, seed=33)]),
+        K(18, hip=(.05, .05, 0), tilt=(-50, -716, 10), spine=(-4, -34, 0), head=(22, 22, 0), R=leg(78, 3, 46, 0, 0), L=leg(48, 142, 42), RA=arm(-126, 16, 40), LA=arm(94, 18, 62),
+          size={'LowerLeg.R': (1.10, 1.0), 'Foot.R': (1.18, 1.18)}, sweep=[sweep('R', 196, 'lines', .5, flat=.24, seed=33)]),
+        K(20, hip=(.0, .02, 0), tilt=(10, -742, 0), spine=(16, -10, 0), head=(6, 10, 0), R=leg(84, 128, 26), L=leg(60, 120, 30), RA=arm(30, 70, 34), LA=arm(40, 70, 34), LH='claw', RH='claw', sweep=[sweep('R', 0, 'ghost', .35, seed=34)]),
+        K(23, head=(0, -4, 0), **but(AIR_FALL, tilt=(6, -720, 0))),
+    ], turn=20, cells=True, marks=dict(a=4, b=20, c=26), face=[(0, 'focus'), (4, 'shout'), (12, 'grit'), (16, 'shout'), (20, 'plain')]),
 ]
 
 SKILL = [
@@ -402,6 +502,17 @@ SKILL = [
         K(24, **READY),
     ], turn=36, marks=dict(c=10), lag=dict(head=1, hand=1), face=[(0, 'focus'), (4, 'happy'), (16, 'smile')]),
 
+    # Q のアニメ調（10 コマ）: 小さく縮む → 1 コマで振り開く → 開ききった絵で止まる
+    Clip('cloak_anime', 12, [
+        K(0, hip=(0, -.120, 0), tilt=(14, 6, 0), spine=(28, 14, 0), look=(18, -6, 0), L=foot(.10, 0, 0, .02, 2, 10), R=foot(-.12, 0, 6, .03, 14, 10), LA=reach(.16, .96, -.14, 30), RA=reach(.20, 1.02, -.16, 30), LH='fist', RH='fist', squash=(1.05, .94)),
+        K(2, hip=(0, -.010, 0), tilt=(2, 0, 0), spine=(-6, -20, 0), look=(-4, -12, 0), L=foot(.13, 0, 14, .03, 2, 4), R=foot(-.15, 0, 22, .04, 14, 4), LA=arm(96, 10, 40), RA=arm(-30, 10, 50), LH='blade', RH='blade',
+          size={'UpperArm.L': (1.12, .96), 'LowerArm.L': (1.18, .95), 'UpperArm.R': (1.12, .96), 'LowerArm.R': (1.18, .95)}, sweep=[sweep('LA', -96, seed=41), sweep('RA', 96, seed=42)]),
+        K(3, hip=(0, .020, 0), tilt=(-6, 0, 0), spine=(-18, -30, 0), look=(-10, -14, 0), L=foot(.14, 0, 20, .03, 2, 4), R=foot(-.17, 0, 30, .04, 14, 4), LA=arm(136, 6, 36), RA=arm(-66, 6, 46), LH='open', RH='open',
+          size={'UpperArm.L': (1.10, 1.0), 'LowerArm.L': (1.12, 1.0), 'Hand.L': (1.18, 1.18), 'UpperArm.R': (1.10, 1.0), 'LowerArm.R': (1.12, 1.0), 'Hand.R': (1.22, 1.22)}, squash=(1.03, 1.03),
+          sweep=[sweep('LA', -116, 'lines', .25, seed=41), sweep('RA', 116, 'lines', .25, seed=42)]),
+        K(7, hip=(0, .005, 0), tilt=(-3, 0, 0), spine=(-12, -26, 0), look=(-6, -12, 0), L=foot(.12, 0, 12, .02, 2, 4), R=foot(-.14, 0, 20, .03, 14, 4), LA=arm(122, 16, 34), RA=arm(-56, 14, 44)),
+    ], turn=36, cells=True, marks=dict(c=10), ground=True, face=[(0, 'focus'), (2, 'happy')]),
+
     # Q をもう一度 GUST: 両手を腰の横に引いて溜め（10 で撃つ）、手のひらで突き出し、反動で下がる。手前の手は低くして、顔を隠さない
     Clip('gust', 26, [
         K(0, hip=(-.02, -.070, 0), tilt=(6, -10, 0), spine=(8, -20, 0), look=(2, -6, 0), L=foot(.20, 0, 0, .0, 0, 8), R=foot(-.22, 0, 6, .02, 20, 10), LA=reach(.12, 1.00, -.02, 24), RA=reach(-.02, .96, .16, 24), LH='claw', RH='claw'),
@@ -412,6 +523,20 @@ SKILL = [
         K(26, **READY),
     ], turn=20, marks=dict(hold=10, a=11.4, c=24), face=[(0, 'focus'), (10, 'shout'), (18, 'smile')]),
 
+    # GUST のアニメ調: 深く引いて溜める（絵 3 枚）→ 1 コマ → 手を大きく突き出して止まる → 反動
+    Clip('gust_anime', 24, [
+        K(0, hip=(-.05, -.090, 0), tilt=(4, -16, 0), spine=(10, -26, 0), look=(2, -6, 0), L=foot(.22, 0, 0, .0, 0, 8), R=foot(-.24, 0, 4, .02, 20, 12), LA=reach(.06, .98, -.06, 26), RA=reach(-.08, .94, .16, 26), LH='claw', RH='claw'),
+        K(3, hip=(-.13, -.180, 0), tilt=(-4, -30, 0), spine=(16, -40, 0), look=(4, -8, 0), L=foot(.24, 0, 0, .0, 0, 12), R=foot(-.24, 0, 0, .02, 24, 18), LA=reach(-.10, .84, -.10, 26), RA=reach(-.28, .80, .14, 26), squash=(1.04, .95)),
+        K(6, hip=(-.15, -.200, 0), tilt=(-6, -32, 0), spine=(18, -44, 0), look=(5, -8, 0), L=foot(.24, 0, 0, .0, 0, 12), R=foot(-.24, 0, 0, .02, 24, 20), LA=reach(-.12, .82, -.10, 26), RA=reach(-.30, .78, .14, 26), squash=(1.05, .94)),
+        K(9, hip=(.06, -.170, 0), tilt=(16, -6, 0), spine=(10, 0, 0), look=(2, -8, 0), L=foot(.24, 0, 0, .0, 0, 10), R=foot(-.28, 0, 30, .02, 12, 8), LA=aim(6, .47, .0, 40), RA=aim(-6, .47, .0, 30), LH='blade', RH='blade',
+          size={'UpperArm.L': (1.16, .95), 'LowerArm.L': (1.30, .92), 'UpperArm.R': (1.16, .95), 'LowerArm.R': (1.30, .92)}, squash=(1.08, .95), sweep=[sweep('RA', 180, 'rush', 0, 1.0, seed=43)]),
+        K(10, hip=(.16, -.190, 0), tilt=(26, 6, 0), spine=(8, 4, 0), look=(2, -8, 0), L=foot(.24, 0, 0, .0, 0, 10), R=foot(-.34, 0, 50, .02, 10, 6), LA=aim(10, .47, .02, 40, wrist=-64), RA=aim(-10, .47, .02, 30, wrist=-60), LH='open', RH='open',
+          size={'UpperArm.L': (1.12, 1.0), 'LowerArm.L': (1.20, 1.0), 'Hand.L': (1.45, 1.45), 'UpperArm.R': (1.12, 1.0), 'LowerArm.R': (1.20, 1.0), 'Hand.R': (1.40, 1.40)}, squash=(1.07, .96), sweep=[sweep('RA', 180, 'rush', .25, 1.1, seed=44)]),
+        K(14, hip=(-.10, -.060, 0), tilt=(-14, -4, 0), spine=(-10, -12, 0), look=(2, -8, 0), L=foot(.22, .030, -16, .0, 0, 6), R=foot(-.22, 0, 6, .02, 14, 8), LA=aim(34, .40, .06, 40, wrist=-54), RA=aim(14, .38, .08, 30, wrist=-54), squash=(.98, 1.03)),
+        K(17, hip=(-.07, -.100, 0), tilt=(-4, -2, 0), spine=(0, -12, 0), look=(2, -8, 0), L=foot(.20, 0, -4, .0, 0, 6), R=foot(-.20, 0, 8, .02, 14, 10), LA=arm(70, 60, 24, 10), RA=arm(48, 66, 28, 10), LH='relax', RH='relax'),
+        K(21, **READY),
+    ], turn=20, cells=True, marks=dict(hold=9, a=10, c=24), ground=True, face=[(0, 'focus'), (3, 'grit'), (9, 'shout'), (17, 'smile')]),
+
     # E SKY ROCKET: 指していた奥の手を一度引いて、手のひらで風の帯を押し出す（2 で出る。前へ押す形で書き、試合の側が照準の向きへ回す）
     Clip('rocket', 20, [
         K(0, hip=(-.02, -.060, 0), tilt=(2, -2, 0), spine=(2, -4, 0), look=(2, -6, 0), L=foot(.18, 0, 0, .0, 0, 6), R=foot(-.20, 0, 6, .02, 18, 8), LA=aim(8, .27, .0, 54), RA=arm(-26, 74, 30), LH='open', RH='claw'),
@@ -419,6 +544,17 @@ SKILL = [
         K(7, hip=(.04, -.075, 0), tilt=(8, -4, 0), spine=(6, -34, 0), look=(2, -8, 0), LA=aim(10, .42, .0, 56, wrist=-46), RA=arm(-60, 48, 32)),
         K(20, **READY),
     ], turn=20, marks=dict(a=2, c=14), face=[(0, 'focus'), (2, 'shout'), (12, 'smile')]),
+
+    # E のアニメ調（14 コマ）: 奥の手を引く → 伸びた腕で押し出して止まる → 戻る
+    Clip('rocket_anime', 14, [
+        K(0, hip=(-.08, -.090, 0), tilt=(-6, -20, 0), spine=(4, -34, 0), look=(2, -6, 0), L=foot(.20, 0, 0, .0, 0, 8), R=foot(-.22, 0, 2, .02, 20, 12), LA=aim(30, .20, .06, 60), RA=arm(20, 90, 20), LH='claw', RH='claw', squash=(1.03, .97)),
+        K(2, hip=(.12, -.110, 0), tilt=(20, 6, 0), spine=(8, -44, 0), look=(2, -8, 0), L=foot(.22, 0, 0, .0, 0, 8), R=foot(-.30, 0, 46, .02, 10, 6), LA=aim(2, .47, .0, 50, wrist=-62), RA=arm(-96, 20, 34), LH='open', RH='blade',
+          size={'UpperArm.L': (1.16, .98), 'LowerArm.L': (1.30, .97), 'Hand.L': (1.50, 1.50)}, squash=(1.07, .96), sweep=[sweep('LA', 180, 'rush', 0, 1.2, seed=45)]),
+        K(5, hip=(.10, -.105, 0), tilt=(17, 4, 0), spine=(8, -40, 0), look=(2, -8, 0), L=foot(.22, 0, 0, .0, 0, 8), R=foot(-.29, 0, 42, .02, 10, 6), LA=aim(4, .46, .0, 50, wrist=-56), RA=arm(-104, 24, 30),
+          size={'UpperArm.L': (1.06, 1.0), 'LowerArm.L': (1.14, 1.0), 'Hand.L': (1.28, 1.28)}, squash=(1.03, .98), sweep=[sweep('LA', 180, 'rush', .4, 1.2, seed=46)]),
+        K(9, hip=(-.02, -.070, 0), tilt=(2, 0, 0), spine=(2, -18, 0), look=(2, -8, 0), L=foot(.18, 0, 0, .0, 0, 6), R=foot(-.20, 0, 14, .02, 14, 8), LA=arm(76, 44, 14), RA=arm(-40, 54, 34), LH='relax', RH='relax'),
+        K(12, **READY),
+    ], turn=20, cells=True, marks=dict(a=2, c=14), ground=True, face=[(0, 'focus'), (2, 'shout'), (9, 'smile')]),
 
     # R CASTLE: 体を縮めて力をため、一気に開いて風を爆発させる
     Clip('castle', 38, [
@@ -430,6 +566,19 @@ SKILL = [
         K(30, hip=(0, -.030, 0), tilt=(0, 0, 0), spine=(-6, -10, 0), look=(-10, -12, 0), LA=arm(64, 44, 46), RA=arm(-30, 40, 56), LH='relax', RH='relax'),
         K(38, **READY),
     ], turn=38, marks=dict(c=20), lag=dict(head=1, hand=1), face=[(0, 'calm'), (7, 'shout'), (24, 'happy')]),
+
+    # CASTLE のアニメ調（20 コマ）: 2 段に縮む → 1 コマで伸び上がる → 大の字で止まる
+    Clip('castle_anime', 22, [
+        K(0, hip=(0, -.140, 0), tilt=(16, 0, 0), spine=(28, -4, 0), look=(28, -6, 0), L=foot(.10, 0, 0, .04, 6, 16), R=foot(-.12, 0, 4, .05, 14, 16), LA=reach(.20, .98, -.10, 26), RA=reach(.17, .94, -.10, 26), LH='fist', RH='fist'),
+        K(3, hip=(0, -.260, 0), tilt=(26, 0, 0), spine=(38, -4, 0), look=(38, -6, 0), L=foot(.10, 0, 2, .05, 6, 24), R=foot(-.12, 0, 12, .06, 14, 24), LA=reach(.24, .72, -.10, 26), RA=reach(.20, .68, -.10, 26), squash=(1.08, .91)),
+        K(7, hip=(0, .020, 0), tilt=(-2, 0, 0), spine=(-6, -8, 0), look=(-10, -10, 0), L=foot(.12, .02, 40, .03, 6, 4), R=foot(-.14, .02, 46, .04, 14, 4), LA=arm(150, 10, 14, -10), RA=arm(160, 10, 14, -10), LH='blade', RH='blade',
+          size={'UpperArm.L': (1.12, .96), 'LowerArm.L': (1.20, .94), 'UpperArm.R': (1.12, .96), 'LowerArm.R': (1.20, .94)}, squash=(.92, 1.09), sweep=[sweep('LA', -120, seed=47), sweep('RA', 120, seed=48)]),
+        K(8, hip=(0, .040, 0), tilt=(-10, 0, 0), spine=(-22, -12, 0), look=(-28, -12, 0), L=foot(.26, .03, 34, .05, 6, 6), R=foot(-.30, .03, 44, .06, 14, 6), LA=arm(128, 0, 58, -10), RA=arm(150, 0, 60, -10), LH='open', RH='open',
+          size={'UpperArm.L': (1.12, 1.0), 'LowerArm.L': (1.18, 1.0), 'Hand.L': (1.30, 1.30), 'UpperArm.R': (1.12, 1.0), 'LowerArm.R': (1.18, 1.0), 'Hand.R': (1.34, 1.34)}, squash=(1.02, 1.06),
+          sweep=[sweep('LA', -96, 'lines', .3, seed=47), sweep('RA', 96, 'lines', .3, seed=48)]),
+        K(14, hip=(0, .0, 0), tilt=(-6, 0, 0), spine=(-18, -10, 0), look=(-22, -12, 0), L=foot(.20, 0, 14, .04, 6, 6), R=foot(-.23, 0, 22, .05, 14, 6), LA=arm(124, 10, 54, -10), RA=arm(146, 10, 54, -10)),
+        K(18, hip=(0, -.030, 0), tilt=(0, 0, 0), spine=(-4, -10, 0), look=(-8, -12, 0), L=foot(.15, 0, 4, .02, 3, 6), R=foot(-.18, 0, 14, .03, 15, 8), LA=arm(64, 44, 46), RA=arm(-20, 40, 56), LH='relax', RH='relax'),
+    ], turn=38, cells=True, marks=dict(c=20), ground=True, face=[(0, 'calm'), (7, 'shout'), (14, 'happy')]),
 
     # 自分に使うアイテムを、奥の手で掲げる
     Clip('item', 20, [

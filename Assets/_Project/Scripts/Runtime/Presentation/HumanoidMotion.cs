@@ -14,7 +14,10 @@ namespace Airerage.Runtime.Presentation
     /// </summary>
     public sealed class HumanoidMotion
     {
-        private const int Version = 3;
+        private const int Version = 4;
+
+        /// <summary>アニメ調（コマ打ち）の動きの名前の終わり。「rise」の代わりに見せる「rise_anime」のように付ける（docs/26 8.8）。</summary>
+        public const string AnimeTail = "_anime";
 
         /// <summary>骨 1 本の、伸び縮み（Along は先の骨の向き、Thick は太さ。足の骨は同じ値で全体の大きさ）。</summary>
         public struct Size
@@ -76,7 +79,7 @@ namespace Airerage.Runtime.Presentation
                 Name = name;
                 _step = step;
                 _cells = cells;
-                Frames = cells.Length > 0 ? length + 1 : loop ? hips.Length * step : (hips.Length - 1) * step + 1;
+                Frames = cells.Length > 0 ? (loop ? length : length + 1) : loop ? hips.Length * step : (hips.Length - 1) * step + 1;
                 Loop = loop;
                 Turn = turn;
                 Stride = stride;
@@ -88,6 +91,9 @@ namespace Airerage.Runtime.Presentation
             }
 
             public string Name { get; }
+
+            /// <summary>この動きの代わりに見せる、アニメ調の動き（名前の終わりが AnimeTail の動き。なければ null）。</summary>
+            public Clip Anime { get; internal set; }
 
             /// <summary>コマの数。繰り返す動きは 1 周の長さ（Frames コマ目は 0 コマ目と同じ）。</summary>
             public int Frames { get; }
@@ -219,6 +225,9 @@ namespace Airerage.Runtime.Presentation
 
         public IEnumerable<Face> Faces => _faces.Values;
 
+        /// <summary>アニメ調の動きを 1 つでも持っているか。</summary>
+        public bool HasAnime { get; private set; }
+
         public int IndexOf(string bone)
         {
             return Array.IndexOf(Bones, bone);
@@ -289,6 +298,14 @@ namespace Airerage.Runtime.Presentation
             {
                 Clip clip = motion.ReadClip(reader);
                 motion._clips.Add(clip.Name, clip);
+            }
+            foreach (Clip clip in motion._clips.Values)
+            {
+                if (motion._clips.TryGetValue(clip.Name + AnimeTail, out Clip anime))
+                {
+                    clip.Anime = anime;
+                    motion.HasAnime = true;
+                }
             }
             if (reader.BaseStream.Position != reader.BaseStream.Length)
             {
@@ -373,13 +390,14 @@ namespace Airerage.Runtime.Presentation
                 {
                     byte limb = reader.ReadByte();
                     byte kind = reader.ReadByte();
-                    if (limb > 3 || kind > (byte)SmearKind.Ghost)
+                    if (limb > 3 || kind > (byte)SmearKind.Rush)
                     {
                         throw new InvalidDataException($"動き {clip} の {i} 枚目のオバケ（手足 {limb}・種類 {kind}）が読めない");
                     }
                     sweeps[k] = new SmearSweep
                     {
-                        Limb = limb, Kind = (SmearKind)kind, Degrees = reader.ReadSingle(), Gone = reader.ReadSingle(), Reach = reader.ReadSingle(), Seed = reader.ReadByte(),
+                        Limb = limb, Kind = (SmearKind)kind, Degrees = reader.ReadSingle(), Gone = reader.ReadSingle(), Reach = reader.ReadSingle(),
+                        Flat = reader.ReadSingle(), Seed = reader.ReadByte(),
                     };
                 }
                 cells[i] = new Cell(start, squash, sizes, sweeps);

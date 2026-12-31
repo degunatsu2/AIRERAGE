@@ -98,6 +98,8 @@ namespace Airerage.Runtime.Presentation
         private static float s_fade = 1f;
         private static Rect s_clip;
         private static int s_next;
+        private static readonly int[] QuadIndices = { 0, 1, 2, 0, 2, 3 };
+        private static Mesh s_quad;
 
         /// <summary>これまでに描き直した図形の三角形の番号の数（重さの確認用）。</summary>
         public static long PaintedIndices { get; private set; }
@@ -174,6 +176,37 @@ namespace Airerage.Runtime.Presentation
             s_sheet.Labels.Clear();
             Brush.Begin(1f / PixelScale(), Everywhere);
             Brush.Alpha = 1f;
+        }
+
+        /// <summary>
+        /// 舞台の絵 texture（SelectModelStage の RenderTexture）を、四角形 corners（OnGUI の座標。左上・右上・右下・左下。辺は斜めでもよい）の中に出す。
+        /// uv は同じ順の、絵の中の場所。Begin と End の外で呼ぶ。
+        /// </summary>
+        public static void Picture(Material material, Texture texture, Vector3[] corners, Vector2[] uv)
+        {
+            float fade = HudFade.Alpha;
+            if (!Painting || material == null || texture == null || fade <= 0.001f)
+            {
+                return;
+            }
+            if (s_quad == null)
+            {
+                s_quad = new Mesh { name = "HudPicture", hideFlags = HideFlags.HideAndDontSave };
+                s_quad.MarkDynamic();
+            }
+            s_quad.Clear();
+            s_quad.vertices = corners;
+            s_quad.uv = uv;
+            s_quad.triangles = QuadIndices;
+            material.mainTexture = texture;
+            material.SetFloat(FadeId, fade);
+            if (material.SetPass(0))
+            {
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
+                Graphics.DrawMeshNow(s_quad, GUI.matrix);
+                GL.PopMatrix();
+            }
         }
 
         /// <summary>描いた図形（と文字）を画面に出す。</summary>

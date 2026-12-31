@@ -9,7 +9,8 @@ namespace Airerage.Editor
     /// <summary>
     /// 日替わりのミッションとショップ（docs/23 T10-28。NETWORK の下の MISSIONS &amp; SHOP）の画面を作る。PROFILE と同じ並び:
     /// 左にメインメニューと同じ白い背景と見出し、タブ（MISSIONS・PATTERNS・TITLES・MUSIC・COLORS）と行のスクロール。右に見出しの札と説明の札、
-    /// 右下に札の見本（PATTERNS・TITLES のタブ。PROFILE と同じ部品）か色違いの見本（COLORS）。右上に持っているポイントの札（ショップの画面の決まりの場所）。
+    /// 右下に札の見本（PATTERNS・TITLES のタブ。PROFILE と同じ部品）。COLORS のタブは、右に色を着たキャラクターの 3D モデル、その左下に説明と色違いの見本
+    /// （docs/15 6.85）。右上に持っているポイントの札（ショップの画面の決まりの場所）。
     /// </summary>
     internal static class MissionShopUiBuilder
     {
@@ -20,6 +21,16 @@ namespace Airerage.Editor
 
         // 右上のポイントの札。
         private static readonly Vector2 PointsSize = new Vector2(400f, 86f);
+
+        // COLORS のタブの 3D モデルの絵: 真ん中（画面の右の端から）・大きさ・下の端（操作の説明の帯の上）。
+        private const float ModelCenter = 276f;
+        private static readonly Vector2 ModelSize = new Vector2(660f, 872f);
+
+        // その左下にまとめる札（説明と色違いの見本）の右の端（画面の右の端から）と幅、いちばん下の高さ。
+        private const float ColorsRight = 474f;
+        private const float ColorsWidth = 476f;
+        private const float ColorsBottom = 96f;
+        private const float SwatchHeight = 146f;
 
         public static MissionShopScreen Create(Transform canvas, CharacterRoster roster)
         {
@@ -44,6 +55,17 @@ namespace Airerage.Editor
             MenuUiBuilder.AddTextMotion(template, true, "0 / 3", "0 / 3");
             template.SetSubAlways(true);
             template.Sub.fontSize = 22;
+
+            // 右: COLORS のタブの 3D モデル（見出しの札の後ろに立つ）。
+            RectTransform modelRect = MenuUiBuilder.CreateFull(panel, "ColorModel");
+            modelRect.anchorMin = modelRect.anchorMax = new Vector2(1f, 0f);
+            modelRect.pivot = new Vector2(0.5f, 0f);
+            modelRect.anchoredPosition = new Vector2(-ModelCenter, MenuUiBuilder.HintStripHeight);
+            modelRect.sizeDelta = ModelSize;
+            var picture = modelRect.gameObject.AddComponent<RawImage>();
+            picture.enabled = false;
+            SelectModelStage model = SelectModelStageBuilder.CreateShop(picture);
+            modelRect.gameObject.AddComponent<ModelSpin>().Configure(model);
 
             // 右: 見出しの札と説明の札（PROFILE と同じ位置）。
             HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", 0.8f, 0f, 116f, 64, 900f, 46f);
@@ -73,24 +95,29 @@ namespace Airerage.Editor
             // 右下: 札の見本（PATTERNS・TITLES のタブ。PROFILE の CARD と同じ部品）。
             ProfileUiBuilder.CardPreviewParts card = ProfileUiBuilder.CreateCardPreview(panel);
 
-            // 右下: 色違いの見本（COLORS のタブ。札の見本と同じ場所。上がいつもの色、下がこの品の色）。
+            // COLORS のタブ: 色違いの見本（上がいつもの色、下がこの品の色）と、その上の説明の札（下の端をそろえて上へ伸びる）。
             RectTransform colors = MenuUiBuilder.CreateFull(panel, "ColorPreview");
             colors.anchorMin = colors.anchorMax = new Vector2(1f, 0f);
             colors.pivot = new Vector2(1f, 0f);
-            colors.anchoredPosition = new Vector2(-120f, 150f);
-            colors.sizeDelta = new Vector2(600f, 190f);
+            colors.anchoredPosition = new Vector2(-ColorsRight, ColorsBottom);
+            colors.sizeDelta = new Vector2(ColorsWidth, SwatchHeight);
             var colorsPlate = colors.gameObject.AddComponent<SlantedPlate>();
-            colorsPlate.Configure(0.26f, 4f, Skin.Ink, MenuAccents.Network);
-            colorsPlate.ConfigureBack(1f, new Vector2(-12f, -10f));
+            colorsPlate.Configure(Skin.Lean, 0f, Skin.Ink, MenuAccents.Network);
+            colorsPlate.ConfigureBack(1f, new Vector2(-10f, -9f));
             colorsPlate.raycastTarget = false;
-            Text colorsCaption = MenuUiBuilder.CreateText(colors, "Caption", "COLORS", 20, FontStyle.BoldAndItalic, TextAnchor.LowerLeft,
-                new Vector2(0f, 1f), new Vector2(24f, 34f), new Vector2(400f, 30f), Color.white);
-            MenuUiBuilder.Localize(colorsCaption, "カラー");
-            PaletteSwatch before = CreatePaletteSwatch(colors, "Before", new Vector2(0f, 1f), new Vector2(70f, -30f), 22);
-            PaletteSwatch after = CreatePaletteSwatch(colors, "After", new Vector2(0f, 1f), new Vector2(54f, -104f), 22);
+            const float swatchScale = 0.76f;
+            const float swatchTop = 24f;
+            const float swatchStep = 56f;
+            PaletteSwatch before = CreatePaletteSwatch(colors, "Before", new Vector2(0f, 1f), new Vector2(66f, -swatchTop), 19, scale: swatchScale);
+            PaletteSwatch after = CreatePaletteSwatch(colors, "After", new Vector2(0f, 1f), new Vector2(66f - swatchStep * Skin.Lean, -swatchTop - swatchStep), 19,
+                scale: swatchScale);
             colors.gameObject.SetActive(false);
+            DescriptionPlate colorDescription = MenuUiBuilder.CreateDescriptionPlate(panel, "ColorDescription", new Vector2(1f, 0f),
+                new Vector2(-ColorsRight + (SwatchHeight + 26f) * Skin.Lean, ColorsBottom + SwatchHeight + 26f), ColorsWidth, 20, false);
+            colorDescription.Plate.rectTransform.pivot = new Vector2(1f, 0f);
+            colorDescription.gameObject.SetActive(false);
 
-            MenuUiBuilder.CreateHint(panel, MissionShopScreen.HintEnglish, MissionShopScreen.HintJapanese);
+            Text hint = MenuUiBuilder.CreateHint(panel, MissionShopScreen.HintEnglish, MissionShopScreen.HintJapanese);
 
             var screen = panel.gameObject.AddComponent<MissionShopScreen>();
             SandboxWireSceneBuilder.SetReference(screen, "_template", template);
@@ -106,6 +133,9 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(screen, "_colorPreview", colors.gameObject);
             SandboxWireSceneBuilder.SetReference(screen, "_colorBefore", before);
             SandboxWireSceneBuilder.SetReference(screen, "_colorAfter", after);
+            SandboxWireSceneBuilder.SetReference(screen, "_colorDescription", colorDescription);
+            SandboxWireSceneBuilder.SetReference(screen, "_model", model);
+            SandboxWireSceneBuilder.SetReference(screen, "_hint", hint.GetComponent<LocalizedText>());
             // 購入の前の確認（ゲームの終了の確認と同じ作り。この画面のいちばん手前）。
             SandboxWireSceneBuilder.SetReference(screen, "_dialog", MenuUiBuilder.CreateConfirmDialog(panel, "BuyConfirm", MenuAccents.Network));
             panel.gameObject.SetActive(false);
@@ -127,16 +157,19 @@ namespace Airerage.Editor
 
         /// <summary>
         /// 色違いの見本（斜めの小さな札と名前）を parent に作る（ショップの COLORS とキャラクター選択の右の表示）。
-        /// position は左上の位置。stacked なら名前を札の下に右寄せで出し（キャラクター選択。技の札の左の狭い所に収める）、そうでなければ右に出す。
+        /// position は左上の位置。scale は札と名前の場所の大きさ。stacked なら名前を札の下に右寄せで出し（キャラクター選択。技の札の左の狭い所に収める）、そうでなければ右に出す。
         /// </summary>
         internal static PaletteSwatch CreatePaletteSwatch(Transform parent, string name, Vector2 anchor, Vector2 position, int labelSize,
-            bool stacked = false)
+            bool stacked = false, float scale = 1f)
         {
+            float chipsWidth = ChipsWidth * scale;
+            float chipHeight = ChipHeight * scale;
+            float chipGap = ChipGap * scale;
             RectTransform root = MenuUiBuilder.CreateFull(parent, name);
             root.anchorMin = root.anchorMax = anchor;
             root.pivot = new Vector2(0f, 1f);
             root.anchoredPosition = position;
-            root.sizeDelta = stacked ? new Vector2(ChipsWidth, ChipHeight + StackedLabelHeight) : new Vector2(ChipsWidth + 266f, ChipHeight);
+            root.sizeDelta = stacked ? new Vector2(chipsWidth, chipHeight + StackedLabelHeight) : new Vector2(chipsWidth + 266f * scale, chipHeight);
             if (stacked)
             {
                 // キャラクター選択では、後ろに 3D モデルと色の帯と空が来るので、技の札と同じ暗い札に載せる（白い名前が読めるように）。
@@ -145,21 +178,21 @@ namespace Airerage.Editor
                 back.anchorMin = back.anchorMax = back.pivot = new Vector2(0f, 1f);
                 float below = StackedLabelHeight + StackedPadding;
                 back.anchoredPosition = new Vector2(-StackedPadding - ChipSlant * below, StackedPadding);
-                back.sizeDelta = new Vector2(ChipsWidth + StackedPadding * 2f + ChipSlant * (below + StackedPadding),
-                    ChipHeight + StackedLabelHeight + StackedPadding * 2f);
+                back.sizeDelta = new Vector2(chipsWidth + StackedPadding * 2f + ChipSlant * (below + StackedPadding),
+                    chipHeight + StackedLabelHeight + StackedPadding * 2f);
                 var dark = back.gameObject.AddComponent<SlantedPlate>();
                 dark.Configure(ChipSlant, 0f, Skin.Ink, Color.clear);
                 dark.raycastTarget = false;
             }
             var chips = new SlantedPlate[ChipCount];
-            const float ChipWidth = (ChipsWidth - ChipGap * (ChipCount - 1)) / ChipCount;
+            float chipWidth = (chipsWidth - chipGap * (ChipCount - 1)) / ChipCount;
             for (int i = 0; i < chips.Length; i++)
             {
                 RectTransform chip = MenuUiBuilder.CreateFull(root, $"Chip{i + 1}");
                 chip.anchorMin = chip.anchorMax = new Vector2(0f, 1f);
                 chip.pivot = new Vector2(0f, 1f);
-                chip.anchoredPosition = new Vector2(i * (ChipWidth + ChipGap), 0f);
-                chip.sizeDelta = new Vector2(ChipWidth, ChipHeight);
+                chip.anchoredPosition = new Vector2(i * (chipWidth + chipGap), 0f);
+                chip.sizeDelta = new Vector2(chipWidth, chipHeight);
                 var plate = chip.gameObject.AddComponent<SlantedPlate>();
                 plate.Configure(ChipSlant, 0f, Color.white, Color.clear);
                 plate.raycastTarget = false;
@@ -167,15 +200,15 @@ namespace Airerage.Editor
             }
             Text label = stacked
                 ? MenuUiBuilder.CreateText(root, "Label", "DEFAULT", labelSize, FontStyle.BoldAndItalic, TextAnchor.MiddleRight,
-                    new Vector2(0f, 1f), new Vector2(-ChipSlant * StackedLabelHeight * 0.5f, -ChipHeight - 6f),
-                    new Vector2(ChipsWidth - ChipSlant * ChipHeight, StackedLabelHeight), Color.white, false)
+                    new Vector2(0f, 1f), new Vector2(-ChipSlant * StackedLabelHeight * 0.5f, -chipHeight - 6f),
+                    new Vector2(chipsWidth - ChipSlant * chipHeight, StackedLabelHeight), Color.white, false)
                 : MenuUiBuilder.CreateText(root, "Label", "DEFAULT", labelSize, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
-                    new Vector2(0f, 1f), new Vector2(ChipsWidth + 20f, 0f), new Vector2(250f, ChipHeight), Color.white);
+                    new Vector2(0f, 1f), new Vector2(chipsWidth + 20f * scale, 0f), new Vector2(250f * scale, chipHeight), Color.white);
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 12;
             label.resizeTextMaxSize = labelSize;
             var swatch = root.gameObject.AddComponent<PaletteSwatch>();
-            swatch.Configure(chips, label, ChipsWidth, ChipGap);
+            swatch.Configure(chips, label, chipsWidth, chipGap);
             return swatch;
         }
     }

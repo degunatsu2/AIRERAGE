@@ -14,6 +14,9 @@ namespace Airerage.Runtime.Presentation.Vfx
 
         /// <summary>前の絵の手足から今の手足へ引き戻した跡。</summary>
         Ghost = 2,
+
+        /// <summary>まっすぐな筋（体ごと突っ込む・突き出す・落ちる）。Degrees は、手足の向きから見て尾がどちらへ伸びるか（180 = 手足をさかのぼる、0 = 付け根から先の方へ）。</summary>
+        Rush = 3,
     }
 
     /// <summary>手足 1 本の、画面の中での関節の位置（体の真ん中から。m）。</summary>
@@ -41,6 +44,9 @@ namespace Airerage.Runtime.Presentation.Vfx
 
         /// <summary>届く長さの倍率。</summary>
         public float Reach;
+
+        /// <summary>弧の面の縦の割合（1 = 画面の面で振る、0.2 くらい = 地面と平行に回る輪）。</summary>
+        public float Flat;
         public byte Seed;
     }
 
@@ -85,6 +91,8 @@ namespace Airerage.Runtime.Presentation.Vfx
         private float _head;
         private float _degrees;
         private float _shrink;
+        private float _flat;
+        private float _rise;
 
         /// <param name="capacity">初めに確保しておく頂点の数。</param>
         public SmearShape(int capacity = 0)
@@ -127,6 +135,18 @@ namespace Airerage.Runtime.Presentation.Vfx
             _head = Mathf.Atan2(toEnd.y, toEnd.x) * Mathf.Rad2Deg;
             _degrees = sweep.Degrees;
             _shrink = Whip;
+            _flat = 1f;
+            _rise = 0f;
+            if (sweep.Flat < 1f && Mathf.Abs(toEnd.x) > 0.1f)
+            {
+                // 地面と平行に回る輪: 手足は輪の横の端にある。足の高さを通るように、付け根からの傾きのぶん持ち上げる。
+                _flat = sweep.Flat;
+                _rise = toEnd.y / Mathf.Abs(toEnd.x);
+                _head = toEnd.x > 0f ? 0f : 180f;
+                _shrink = 1f;
+                tip *= Mathf.Abs(toEnd.x) / end;
+                end = Mathf.Abs(toEnd.x);
+            }
             var random = new Noise(sweep.Seed);
             switch (sweep.Kind)
             {
@@ -135,6 +155,9 @@ namespace Airerage.Runtime.Presentation.Vfx
                     break;
                 case SmearKind.Lines:
                     Lines(bands, end, tip * sweep.Reach, sweep.Gone, glint, z, ref random);
+                    break;
+                case SmearKind.Rush:
+                    Rush(limb, bands, end * sweep.Reach, sweep.Gone, glint, z, ref random);
                     break;
                 default:
                     Ghost(limb, before, bands, sweep.Gone, z, ref random);
@@ -227,6 +250,40 @@ namespace Airerage.Runtime.Presentation.Vfx
             }
         }
 
+        // まっすぐな筋: 手足の先の幅の中から、尾の向きへ。出だしは手足の後ろに隠れるので、手足が後ろへ流れたように見える。
+        // 真ん中の数本は手足の色、そのあいだと外側は細い白い線（体から離れた太い筋は、浮いた棒に見える）。
+        private void Rush(in SmearLimb limb, IReadOnlyList<SmearBand> bands, float length, float gone, Color glint, float z, ref Noise random)
+        {
+            const int Count = 11;
+            float angle = (_head + _degrees) * Mathf.Deg2Rad;
+            var along = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            var side = new Vector2(-along.y, along.x);
+            // 手のひらを立てた手や、つま先を上げた足でも、筋は手首・足首の太さから出す。
+            Vector2 front = Vector2.Lerp(limb.End, limb.Tip, 0.35f);
+            float left = 1f - gone;
+            for (int i = 0; i < Count; i++)
+            {
+                float across = (i + 0.5f) / Count * 2f - 1f;                        // -1（片側）〜 1（反対側）
+                float middle = 1f - Mathf.Abs(across);
+                bool colored = i % 2 == 1;
+                // 手足の色の筋は手足の幅の中、白い線はその外まで広がる。
+                float wide = length * across * (colored ? 0.10f : 0.19f + 0.05f * random.Next());
+                Vector2 from = front + side * wide + along * (length * ((colored ? -0.10f : 0.02f + 0.22f * random.Next()) + 0.30f * gone));
+                Vector2 to = from + along * (length * (0.50f + 0.80f * middle + 0.40f * random.Next()) * (1f - 0.35f * gone));
+                if (colored)
+                {
+                    SmearBand band = bands[bands.Count - 1 - i / 2 % bands.Count];
+                    float half = length * (0.011f + 0.013f * middle) * left;
+                    Straight(from, to, half, band.Shade, z, ShadeLayer, false);
+                    Straight(from, Vector2.Lerp(from, to, 0.7f), half * 0.72f, band.Lit, z, LitLayer, false);
+                }
+                else
+                {
+                    Straight(from, to, length * (0.004f + 0.005f * random.Next()) * left, glint, z, GlintLayer, false);
+                }
+            }
+        }
+
         private static Vector2 Along(in SmearLimb limb, float at)
         {
             return at < 0.5f ? Vector2.Lerp(limb.Root, limb.Joint, at * 2f) : Vector2.Lerp(limb.Joint, limb.End, at * 2f - 1f);
@@ -265,7 +322,12 @@ namespace Airerage.Runtime.Presentation.Vfx
                 float shrink = Mathf.Lerp(1f, _shrink, Mathf.Pow(at, 1.25f));
                 var outward = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 Vector2 back = new Vector2(-outward.y, outward.x) * Mathf.Sign(_degrees);
-                Vector2 middle = _root + outward * (radius * shrink);
+                if (_flat < 1f)
+                {
+                    outward.y *= _flat;
+                    back.y *= _flat;
+                }
+                Vector2 middle = _root + outward * (radius * shrink) + Vector2.up * (_rise * radius);
                 float w = half * shrink * body;
                 // 輪郭線は、尾の先へも伸ばす。
                 Vector2 tail = back * (u * u);

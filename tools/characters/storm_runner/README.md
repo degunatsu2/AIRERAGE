@@ -20,7 +20,6 @@
 | `export.py` | FBX・`.blend`・VRM を書き出す |
 | `vrm.py` | VRM の設定（MToon の材質・表情の割り当て・視線・揺れ・すその連動・使い方の決まり）と、書き出した VRM の検査 |
 | `gear.py`・`gearkit.py`・`paint_gear.py` | 小物 180 部品（`docs/26` 9 章）: 形と場所 ／ 体の面に沿わせる道具 ／ 絵（`T_SR_Gear_*`）。体とは別の FBX `StormRunnerGear.fbx` |
-| `anklet.py` | **使っていない**（2026-12-26 から、左脚のストックホルダーは `gear.py` の装着具が持つ）。左足首の帯（ストックホルダーを付ける。網・絵・取り付けの目印 `SOCKET_StockHolder`）。`blender -b -P anklet.py -- 出力 [確認の絵の出力]` |
 | `zones.py` | 色違いの塗り分けの絵 `T_SR_*_Zones.png`（絵を変えたら作り直す。`docs/26` 8.6） |
 | `motions.py` | 動き 48 個（うち、メニューの主役の姿勢 7 個と、アニメ調の空中横 1 個。キーポーズを言葉と数字で書く。`docs/26` 8 章、書き方は `docs/27` 12.3） |
 | `kit.json` | 共通の道具 `../kit` に渡す設定（体格・撮る点・確認の姿勢・突き抜けを調べる布） |

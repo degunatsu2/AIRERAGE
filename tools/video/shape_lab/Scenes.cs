@@ -128,8 +128,8 @@ public static class Scenes
         var skin = new SmearBand { From = 0.36f, To = 0.84f, Lit = Rgb(0xFFDCC5), Shade = Rgb(0xF0A98C), Line = Rgb(0x8A4A3C) };
         var sock = new SmearBand { From = 0.82f, To = 0.97f, Lit = Rgb(0xF7F8FC), Shade = Rgb(0xBCC6DE), Line = Rgb(0x5C6684) };
         var shoe = new SmearBand { From = 0.95f, To = 0f, Lit = Rgb(0xBDEB12), Shade = Rgb(0x7FB000), Line = Rgb(0x36500A) };
-        var sleeve = new SmearBand { From = 0.30f, To = 0.95f, Lit = Rgb(0x14D8C6), Shade = Rgb(0x0E9AA0), Line = Rgb(0x0A4A56) };
-        var hand = new SmearBand { From = 0.93f, To = 0f, Lit = skin.Lit, Shade = skin.Shade, Line = skin.Line };
+        var sleeve = new SmearBand { From = 0.30f, To = 1.14f, Lit = Rgb(0x14D8C6), Shade = Rgb(0x0E9AA0), Line = Rgb(0x0A4A56) };
+        var hand = new SmearBand { From = 1.12f, To = 0f, Lit = skin.Lit, Shade = skin.Shade, Line = skin.Line };
         SmearBand[] leg = { skin, sock, shoe };
         SmearBand[] arm = { sleeve, hand };
         string[] names = { "L", "R", "LA", "RA" };
@@ -146,6 +146,7 @@ public static class Scenes
                 {
                     Limb = (byte)limb, Kind = Enum.Parse<SmearKind>(sweep.GetProperty("kind").GetString(), true), Degrees = sweep.GetProperty("degrees").GetSingle(),
                     Gone = sweep.GetProperty("gone").GetSingle(), Reach = sweep.GetProperty("reach").GetSingle(), Seed = (byte)sweep.GetProperty("seed").GetInt32(),
+                    Flat = sweep.GetProperty("flat").GetSingle(),
                 }, Limb(cell, names[limb]), Limb(cells[Math.Max(0, index - 1)], names[limb]), limb < 2 ? leg : arm, new Color(1f, 1f, 1f), 0f);
             }
             b.Scale(unit);

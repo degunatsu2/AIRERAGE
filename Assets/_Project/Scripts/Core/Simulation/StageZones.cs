@@ -906,12 +906,16 @@ namespace Airerage.Core.Simulation
         /// ステージの危険に当たる（溶岩流・つらら・研究所のミサイル・競技場のボール）: ワイヤーが外れ、velocity で吹き飛んでのけぞり
         /// （HazardHitstunTicks。ヒットストップ HazardHitstopTicks）、power の枚数のコインを落とす（SimWorld が CoinDropRules.DropOnHazards
         /// で落とす。ユーザーの要望、2026-10-20・21）。immunityTicks の間は、ほかのステージの危険に当たらない。
+        /// 受けていたコンボは、別の人が当てたときと同じように、ここで終わる（コンボの数を残すと、こののけぞりが前のコンボの続きに見えてしまう。
+        /// ユーザーの指摘、2026-12-31）。ダメージ報酬の元（RewardDamage）と手柄（LastAttacker）は残す。
         /// </summary>
         public static void Strike(ref CharacterState state, Vector3 velocity, int power, int immunityTicks, WireTuning wire)
         {
             WireController.Interrupt(ref state, wire);
             state.Velocity = velocity;
             state.Action = new ActionState { Kind = ActionKind.Hitstun, Duration = HazardHitstunTicks };
+            state.Combat.ComboCount = 0;
+            state.Combat.ComboDamage = 0;
             state.Combat.Holding = false;
             state.Combat.HoldTicks = 0;
             state.Combat.FrozenTicksLeft = 0;

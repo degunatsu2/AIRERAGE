@@ -43,9 +43,6 @@ namespace Airerage.Runtime.Presentation
 
         [Tooltip("続きの動き。Dash なら繰り返す走り、ほかの技なら出している間に着地したときの動き（なければ空）")]
         public string Follow;
-
-        [Tooltip("アニメ調（コマ打ち）の動き。Full の技だけ（なければ空。docs/26 8.8）")]
-        public string Anime;
     }
 
     /// <summary>状態だけでは分からない、まわりの様子（表示する側が渡す）。</summary>
@@ -63,6 +60,7 @@ namespace Airerage.Runtime.Presentation
     /// 1. 状態から動きとコマを選ぶ。攻撃のコマは技のデータの発生・持続・全体の長さに合わせて伸び縮みさせるので、判定が出る瞬間に蹴りが伸びきる。
     /// 2. 投げる・狙う・使うは、走りや空中の姿勢の上半身だけに重ねる。
     /// 3. 動きが切り替わったら、直前に見せていた姿勢との差を数コマで 0 にする。新しい動きは初めから本来の速さで進むので、反応が遅れない。
+    /// 4. 技にアニメ調（コマ打ち）の動きがあれば（名前の終わりが HumanoidMotion.AnimeTail）、それを見せる。絵は 1 枚ずつ、つながずに切り替える（docs/26 8.8）。
     /// 時計は試合のティック。一時停止・スロー再生・リプレイの早送りに合わせて、動きも同じ速さになる。
     /// </summary>
     public sealed class HumanoidAnimator
@@ -117,7 +115,8 @@ namespace Airerage.Runtime.Presentation
         private Over _over;
         private int _facing = 1;
         private int _serial, _overSerial;
-        private bool _anime;             // 今の攻撃をアニメ調の動きで見せるか（攻撃の途中では切り替えない）
+        private bool _anime;             // 今の技をアニメ調の動きで見せるか（技の途中では切り替えない）
+        private bool _overAnime;         // 上半身に重ねている技を、アニメ調の動きで見せるか
         private float _heldStep;         // コマ打ちの同じ絵を見せている間にたまった、髪を進めるコマ
         private float _time;             // 今の動きを始めてからのコマ
         private float _overTime;
@@ -293,15 +292,19 @@ namespace Airerage.Runtime.Presentation
             // 立ち止まって始めたら、地面にいる間は体全体で（反動で滑っても、足は踏ん張ったまま）。走りながら・空中で始めたら上半身だけ。
             bool full = overStarts ? over > Over.Hold && act < Act.Air && Mathf.Abs(current.Velocity.X - around.Drift) < 3f : _overFull && current.Grounded;
             bool starts = Snapped || act != _act || serial != _serial;
-            bool changed = starts || overStarts || full != _overFull || facing != _facing;
+            bool turned = facing != _facing;
+            bool changed = starts || overStarts || full != _overFull || turned;
             _overTime = overStarts ? 0f : _overTime + step;
             _time = starts ? 0f : _time + step;
             if (starts)
             {
-                _anime = act == Act.Attack && !string.IsNullOrEmpty(move.Anime) && MotionSettings.Anime;
+                _anime = current.Action.Kind == ActionKind.Attack && MotionSettings.Anime;
             }
-            // コマ打ちの動きは、前の姿勢とつながずに、1 枚目の絵へ切り替える。
-            float ease = changed && !_anime ? EaseFrames(act, over, facing != _facing, Mathf.Abs(current.Velocity.X - around.Drift) < RunFrom) : 0f;
+            if (overStarts)
+            {
+                _overAnime = over == Over.Skill && MotionSettings.Anime;
+            }
+            float ease = changed ? EaseFrames(act, over, turned, Mathf.Abs(current.Velocity.X - around.Drift) < RunFrom) : 0f;
             _overFull = full;
 
             // 作る
@@ -311,13 +314,17 @@ namespace Airerage.Runtime.Presentation
             float ticks = ActionTicks(previous, current, alpha);
             HumanoidMotion.Cell shown = Cell;
             Pose(act, previous, current, alpha, step, climbed, ticks, move, combat, skills, around, facing);
-            Hold(shown, starts || facing != _facing);
             OverClip = string.Empty;
             HoldsWire = act == Act.Hang || over == Over.Wire;
             WireDirection = act == Act.Hang ? ToWire(current).normalized : over == Over.Wire ? aim.normalized : Vector2.zero;
             if (over != Over.None)
             {
                 AddUpper(over, current, ticks, move, combat, skills, aim, facing);
+            }
+            Hold(shown, starts || overStarts || turned);
+            if (Cell != null)
+            {
+                ease = 0f;                      // コマ打ちの動きは、前の姿勢とつながずに、1 枚目の絵へ切り替える
             }
             if (facing < 0)
             {
@@ -690,9 +697,12 @@ namespace Airerage.Runtime.Presentation
                     break;
                 }
                 case Act.Skid:
-                    Play("skid", s.Action.Kind == ActionKind.Attack ? _time * _motion["skid"].Length / Mathf.Max(1, skills.Run.TurnTicks) : _time);
+                {
+                    HumanoidMotion.Clip skid = Version("skid", _anime);
+                    Play(skid, s.Action.Kind == ActionKind.Attack ? _time * skid.Length / Mathf.Max(1, skills.Run.TurnTicks) : _time);
                     _runPhase = 0f;
                     break;
+                }
                 case Act.Rest:
                 case Act.Stop:
                 case Act.Land:
@@ -744,13 +754,13 @@ namespace Airerage.Runtime.Presentation
                     Dash(move, s, step, ticks, speed);
                     break;
                 case Act.Slam:
-                    Play(move.Follow, _time);
+                    Play(Version(move.Follow, _anime), _time);
                     break;
                 case Act.Attack:
                 {
                     AttackData attack = combat.Get(s.Action.Attack);
                     _struck = ticks >= (attack.Hits.Length > 0 ? attack.FirstHitTick : attack.EffectTick);
-                    HumanoidMotion.Clip clip = _motion[_anime ? move.Anime : move.Clip];
+                    HumanoidMotion.Clip clip = Version(move.Clip, _anime);
                     Play(clip, FrameOfMove(clip, attack, s.Action, ticks, skills));
                     break;
                 }
@@ -799,6 +809,13 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        // 名前の動き。anime なら、アニメ調の動きがあればそれ。
+        private HumanoidMotion.Clip Version(string name, bool anime)
+        {
+            HumanoidMotion.Clip clip = _motion[name];
+            return anime && clip.Anime != null ? clip.Anime : clip;
+        }
+
         private void Play(string name, float frame)
         {
             Play(_motion[name], frame);
@@ -845,8 +862,8 @@ namespace Airerage.Runtime.Presentation
 
         private void Dash(HumanoidMove move, in CharacterState s, float step, float ticks, float speed)
         {
-            HumanoidMotion.Clip start = _motion[move.Clip];
-            HumanoidMotion.Clip run = _motion[move.Follow];
+            HumanoidMotion.Clip start = Version(move.Clip, _anime);
+            HumanoidMotion.Clip run = Version(move.Follow, _anime);
             if (ticks < start.Length && s.Action.TurnTicksLeft == 0 && _dashSerial != s.Combat.AttackSerial)
             {
                 Play(start, ticks);
@@ -965,7 +982,7 @@ namespace Airerage.Runtime.Presentation
                     frame = FrameOfAngle(clip, angle - _target.Roll);
                     break;
                 case Over.Skill:
-                    clip = _motion[move.Clip];
+                    clip = Version(move.Clip, _overAnime);
                     frame = FrameOfMove(clip, combat.Get(s.Action.Attack), s.Action, ticks, skills);
                     turn = move.Style == HumanoidMoveStyle.Aimed ? Mathf.Clamp(angle, -100f, 100f) - _target.Roll : 0f;
                     break;
@@ -990,6 +1007,7 @@ namespace Airerage.Runtime.Presentation
             OverClip = clip.Name;
             OverFrame = frame;
             Face = clip.FaceAt(frame) ?? Face;
+            Cell = clip.CellAt(frame) ?? Cell;
 
             Quaternion[] from = _scratch.Rotations;
             Quaternion[] to = _target.Rotations;

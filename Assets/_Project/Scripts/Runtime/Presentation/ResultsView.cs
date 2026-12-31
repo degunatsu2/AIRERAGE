@@ -15,7 +15,7 @@ namespace Airerage.Runtime.Presentation
     /// <summary>
     /// 試合の結果の画面（docs/23 6.30。2026-12-22 のユーザーの要望: 1 枚に詰めた表は見づらいので 2 ページに分ける）。MatchHud が持ち、
     /// OnGUI の中で描く。
-    /// - 1 ページ目 RANKING: 左に 1 位を大きく（キャラクターのロゴ・名前・BANK）、右に 2 位以降を小さく（右上の表と同じ札）。チーム対戦は、
+    /// - 1 ページ目 RANKING: 左に 1 位を大きく（キャラクターの 3D モデル〈ResultModels。モデルがまだなければロゴ〉・名前・BANK）、右に 2 位以降を小さく（右上の表と同じ札）。チーム対戦は、
     ///   左に勝ったチーム（合計と全員の札）、右にほかのチーム。称号（MVP など）はアイコンにして、それぞれの札の右上に付ける。
     /// - 2 ページ目 STATS: 行が各データ、列がプレイヤーの表（ResultsTable）。いちばんよい数字はオレンジ色の太字。いちばん下の行に称号の
     ///   アイコンと名前（1 ページ目のアイコンが何の印かをここで覚えられる）。
@@ -48,6 +48,9 @@ namespace Airerage.Runtime.Presentation
         public static readonly Color BestColor = new Color(1f, 0.6f, 0.14f);
 
         private readonly Dictionary<int, PlayerStatusPlate> _plates = new Dictionary<int, PlayerStatusPlate>();
+        private readonly ResultModels _models = new ResultModels();
+        private readonly Vector3[] _corners = new Vector3[4];
+        private readonly Vector2[] _uv = new Vector2[4];
         private RankedResultPanel _ranked;
         private float _shownAt = -100f;
         private float _pageAt = -100f;
@@ -104,7 +107,47 @@ namespace Airerage.Runtime.Presentation
             _pageAt = _shownAt;
             _pageStep = 1;
             Arrange(feed, states, ranking);
+            PrepareModels(feed, states, ranking);
         }
+
+        /// <summary>結果をしまった（再戦など）。3D モデルの舞台を止める。</summary>
+        public void Close()
+        {
+            _models.Clear();
+        }
+
+        /// <summary>勝った人 player の 3D モデルの舞台（モデルがなければ null。テスト用）。</summary>
+        public SelectModelStage ModelOf(int player) => _models.StageOf(player);
+
+        // 1 位の札（チーム対戦は、3 人までの勝ったチーム）に立つ 3D モデル。
+        private void PrepareModels(ISimulationFeed feed, CharacterState[] states, IReadOnlyList<int> ranking)
+        {
+            _models.Clear();
+            if (ranking.Count == 0)
+            {
+                return;
+            }
+            bool teams = TeamRules.IsTeamMatch(states);
+            int winners = Winners(states, ranking, teams);
+            if (LogoSize(winners) <= 0f && teams)
+            {
+                return;
+            }
+            for (int i = 0; i < winners; i++)
+            {
+                if (teams)
+                {
+                    _models.Add(feed, ranking[i], new SelectModelStage.Framing(2.5f, 0.06f), new SelectModelStage.Framing(1.12f, -0.76f));
+                }
+                else
+                {
+                    _models.Add(feed, ranking[i], new SelectModelStage.Framing(2.62f, 0.13f), new SelectModelStage.Framing(1.5f, -0.4f));
+                }
+            }
+        }
+
+        // 勝ったチームの、ロゴ（3D モデル）の大きさ。人数が多いと出さない（全員の札だけにする）。
+        private static float LogoSize(int count) => count == 1 ? 260f : count == 2 ? 220f : count == 3 ? 160f : 0f;
 
         /// <summary>1 位の札の外に並ぶ札の数（2 位以降。チーム対戦は、ほかのチームの人）。</summary>
         public int RowCount => _rows.Count;
@@ -147,6 +190,10 @@ namespace Airerage.Runtime.Presentation
             _x = (Screen.width - BaseWidth * _u) * 0.5f;
             _y = Mathf.Max(0f, (Screen.height - (ContentHeight + MenuHeight) * _u) * 0.5f);
             Arrange(feed, states, ranking);
+            if (Age >= ResultAct.Impact)
+            {
+                _models.Play();
+            }
             if (!ShadeByMenu)
             {
                 Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(Shade.r, Shade.g, Shade.b, Shade.a * ShadeAmount));
@@ -176,6 +223,7 @@ namespace Airerage.Runtime.Presentation
                 plate.Dispose();
             }
             _plates.Clear();
+            _models.Dispose();
         }
 
         // ---------------------------------------------------------------- 見出しとページの札
@@ -365,12 +413,20 @@ namespace Airerage.Runtime.Presentation
             DrawHeroPlate(area, color, new Vector2(cx, logoY), area.y + 440f * k, s, "BANK", PlayerCards.PatternOf(feed, index));
             float pop = s > 0f ? 1f + 0.2f * Mathf.Exp(-s * 8f) * Mathf.Cos(s * 25f) : 1.2f;
             Texture2D logo = ScoreboardHud.LogoOf(feed, index);
-            if (logo != null)
+            float crownX = cx;
+            float crownY = logoY - logoSize * 0.5f - 24f * k;
+            if (_models.StageOf(index) != null)
+            {
+                DrawHeroModel(area, index, color, area.y + 440f * k, k);
+                crownX = area.x + 296f;
+                crownY = area.y + 66f;
+            }
+            else if (logo != null)
             {
                 float breathe = 5f * Mathf.Sin(Time.unscaledTime * 1.7f) * UiEase.Span(s, 0.5f, 0.6f);
                 DrawTexture(R(cx - logoSize * 0.5f * pop, logoY - logoSize * 0.5f * pop + breathe, logoSize * pop, logoSize * pop), logo, Color.white);
             }
-            DrawCrown(cx, logoY - logoSize * 0.5f - 24f * k, 112f * k, s);
+            DrawCrown(crownX, crownY, 112f * k, s);
             DrawStampedPlace(area.x + 164f, area.y + 74f, 96f, 1, UiEase.Span(s, 0.03f, 0.1f));
             DrawSocialMarks(feed, index, area.x + 60f, area.y + 6f, 92f);
 
@@ -415,7 +471,42 @@ namespace Airerage.Runtime.Presentation
             DrawAwards(awards, area.xMax - 96f, area.y + 66f, 96f, true);
         }
 
-        // 勝ったチームの大きな札: チームの名前と合計、人数が少なければロゴ、全員の札（称号はそれぞれの札の右上）。
+        // 1 位の人の 3D モデル: 色の面に立ち、足もとは境目の線と墨の面の後ろに隠れる。頭は札の上の辺から少しはみ出してよい。field は色の面の下の端。
+        private void DrawHeroModel(Rect area, int index, Color color, float field, float k)
+        {
+            float reach = area.width * 0.5f * ResultBlade.Slope;
+            var rect = new Rect(area.x, area.y - 22f, area.width, field + reach - area.y + 22f);
+            DrawModel(index, rect, field + reach, field - reach);
+            if (HudCanvas.Painting)
+            {
+                Vector2 center = area.center;
+                ResultBlade.HeroEdge(Open(center.x, center.y), area.width, area.height, color, center.y - field);
+                HudCanvas.End();
+            }
+        }
+
+        // 舞台の絵を rect（基準の座標）に出す。下の辺は、左の端が left、右の端が right の高さの斜めの線で切る。
+        private void DrawModel(int index, Rect rect, float left, float right)
+        {
+            SelectModelStage stage = _models.StageOf(index);
+            Rect at = R(rect.x, rect.y, rect.width, rect.height);
+            stage.FixedSize = new Vector2Int(Mathf.RoundToInt(at.width), Mathf.RoundToInt(at.height));
+            if (!HudCanvas.Painting || stage.Texture == null)
+            {
+                return;
+            }
+            _corners[0] = new Vector3(at.xMin, at.yMin);
+            _corners[1] = new Vector3(at.xMax, at.yMin);
+            _corners[2] = new Vector3(at.xMax, R(0f, right, 0f, 0f).y);
+            _corners[3] = new Vector3(at.xMin, R(0f, left, 0f, 0f).y);
+            for (int i = 0; i < _corners.Length; i++)
+            {
+                _uv[i] = new Vector2((_corners[i].x - at.xMin) / at.width, 1f - (_corners[i].y - at.yMin) / at.height);
+            }
+            HudCanvas.Picture(CharacterModelSet.Load().HudPicture, stage.Texture, _corners, _uv);
+        }
+
+        // 勝ったチームの大きな札: チームの名前と合計、人数が少なければ 3D モデル（なければロゴ）、全員の札（称号はそれぞれの札の右上）。
         private void DrawHeroTeam(Rect area, ISimulationFeed feed, MatchRules rules, CharacterState[] states, IReadOnlyList<int> ranking, int count,
             IReadOnlyList<MatchAward[]> awards)
         {
@@ -431,12 +522,23 @@ namespace Airerage.Runtime.Presentation
 
             float top = area.y + 214f;
             float room = area.yMax - 34f - top;
-            float logos = count == 1 ? 260f : count == 2 ? 220f : count == 3 ? 160f : 0f;
+            float logos = LogoSize(count);
             if (logos > 0f)
             {
                 float step = Mathf.Min(logos + 30f, (area.width - 200f) / count);
+                bool modelled = false;
                 for (int i = 0; i < count; i++)
                 {
+                    if (_models.StageOf(ranking[i]) != null)
+                    {
+                        // 3D モデル（腰から上。足もとの線は、全員を描いた後に引く）。
+                        float wide = Mathf.Min(step + 60f, 420f);
+                        float floor = top + logos + 12f;
+                        float tall = logos + 62f;
+                        DrawModel(ranking[i], new Rect(area.center.x + (i - (count - 1) * 0.5f) * step - wide * 0.5f, floor - tall, wide, tall), floor, floor);
+                        modelled = true;
+                        continue;
+                    }
                     Texture2D logo = ScoreboardHud.LogoOf(feed, ranking[i]);
                     float pop = UiEase.OutBack(UiEase.Span(s, 0.06f + i * 0.05f, 0.24f), 2f) * logos;
                     if (logo != null && pop > 0f)
@@ -444,6 +546,11 @@ namespace Airerage.Runtime.Presentation
                         float x = area.center.x + (i - (count - 1) * 0.5f) * step;
                         DrawTexture(R(x - pop * 0.5f, top + (logos - pop) * 0.5f, pop, pop), logo, Color.white);
                     }
+                }
+                if (modelled && HudCanvas.Painting)
+                {
+                    Open(area.center.x, top + logos + 12f).Slant(0f, 0f, (area.width - 170f) * UiEase.Expo(UiEase.Span(s, 0.04f, 0.3f)), 6f, Skin.Lean, color);
+                    HudCanvas.End();
                 }
                 top += logos + 26f;
                 room -= logos + 26f;

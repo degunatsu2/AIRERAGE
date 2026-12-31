@@ -47,6 +47,11 @@ namespace Airerage.PlayMode.Tests
                 CharacterSelectScreen join = menu.CharacterSelect;
                 yield return Tap(keyboard, Key.Enter);
                 yield return Press(gamepad, GamepadButton.South);
+                // P1 は、3D モデルのある STORM RUNNER にする（結果の画面で、本人が立つのを確かめる。docs/15 6.85）。
+                for (int i = 0; i < join.Count && CharacterModelSet.Load().IndexOf(join.CharacterAt(join.CharacterOf(0)).Costume) < 0; i++)
+                {
+                    yield return Tap(keyboard, Key.DownArrow);
+                }
                 yield return Tap(keyboard, Key.Enter);
                 yield return Press(gamepad, GamepadButton.DpadDown);
                 int p1 = join.CharacterOf(0);
@@ -82,6 +87,11 @@ namespace Airerage.PlayMode.Tests
                 // ページ（順位・データの表。docs/23 6.30）: RB・Tab で次、LB・Q で前。項目の選択は動かない。
                 ResultsView pages = UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results;
                 Assert.That(pages.Page, Is.EqualTo(0), "結果は順位のページから始まる");
+                SelectModelStage winner = pages.ModelOf(0);
+                Assert.That(winner, Is.Not.Null, "1 位の人の 3D モデルを用意しない");
+                Assert.That(winner.Shown && winner.Current != null && winner.Texture != null, Is.True, "1 位の札に 3D モデルが立たない");
+                Assert.That(pages.ModelOf(1), Is.Null, "2 位の人の 3D モデルまで用意している");
+                yield return WaitFor(() => winner.Clip == SelectModelStage.DecidedClip, 5f, "決めの姿勢まで動かない");
                 yield return Press(gamepad, GamepadButton.RightShoulder);
                 Assert.That(pages.Page, Is.EqualTo(1), "RB でデータの表へ移らない");
                 yield return Press(gamepad, GamepadButton.LeftShoulder);
@@ -99,6 +109,7 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(runner.CurrentTick, Is.LessThan(10), "REMATCH で始め直さない");
                 yield return null;
                 Assert.That(results.IsOpen, Is.False, "始め直したのに結果の項目が残っている");
+                Assert.That(pages.ModelOf(0), Is.Null, "始め直したのに 3D モデルの舞台が残っている");
                 Assert.That(runner.CharacterCount, Is.EqualTo(2));
                 Assert.That(runner.Players[1].Character, Is.EqualTo(p2), "再戦でキャラクターが変わった");
 

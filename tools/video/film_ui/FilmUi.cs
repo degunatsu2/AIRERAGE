@@ -291,11 +291,17 @@ namespace Airerage.PlayMode.Tests
                     }
                     case "play":
                     {
-                        // play ステージのシーン 人数 キャラクターの番号: 1 人目はキーボード（key で動かす）、ほかは CPU（弱い）。
+                        // play ステージのシーン 人数 キャラクターの番号 [チームの数]: 1 人目はキーボード（key で動かす）、ほかは CPU（弱い）。
                         StageDefinition stage = Flow.Stages.Stages.First(s => s.SceneName == a[1]);
                         int own = a.Length > 3 ? int.Parse(a[3]) : 0;
-                        Flow.StartLocal(stage, Enumerable.Range(0, int.Parse(a[2])).Select(i => i == 0
-                            ? new LocalPlayerSetup(new InputDevice[] { _keyboard, _mouse }, "KEYBOARD", own) : LocalPlayerSetup.Cpu((own + i) % 9, (CpuLevel)0)).ToArray(), timed: true, single: true);
+                        int teams = a.Length > 4 ? int.Parse(a[4]) : 0;
+                        Flow.StartLocal(stage, Enumerable.Range(0, int.Parse(a[2])).Select(i =>
+                        {
+                            LocalPlayerSetup one = i == 0
+                                ? new LocalPlayerSetup(new InputDevice[] { _keyboard, _mouse }, "KEYBOARD", own) : LocalPlayerSetup.Cpu((own + i) % 8, (CpuLevel)0);
+                            one.Team = (byte)(teams > 0 ? 1 + i % teams : 0);
+                            return one;
+                        }).ToArray(), timed: true, single: true);
                         break;
                     }
                     case "timeattack":

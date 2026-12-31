@@ -459,6 +459,65 @@ namespace Airerage.Core.Tests.Simulation
             Assert.That(world.Stage.TrapTickOf(0), Is.Zero, "待つ時間が過ぎても戻らない");
         }
 
+        // 2026-12-31 の指摘: トレーニングで、研究所のミサイルがダミーに当たると、前に当てたコンボの続きに数えられた。
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AMissile_DoesNotCountTowardsAnyonesCombo(bool duringHitstun)
+        {
+            var world = new SimWorld(Floor(), null, null, null, null, null, null, new[] { Tripwire() });
+            world.AddCharacter(new CharacterConfig(), new Vector3(30f, Movement.HalfHeight, 0f), 1);
+            world.AddCharacter(new CharacterConfig(), new Vector3(4f, Movement.HalfHeight, 0f), -1);
+            // 0 が 1 に 3 回つないだところ（のけぞりが続いている間か、終わった後）。
+            CharacterState victim = world.GetState(1);
+            victim.Combat.HasLastAttacker = true;
+            victim.Combat.LastAttacker = 0;
+            victim.Combat.ComboCount = 3;
+            victim.Combat.ComboDamage = 30;
+            victim.Combat.RewardAttacker = 0;
+            victim.Combat.RewardDamage = duringHitstun ? 30 : 0;
+            if (duringHitstun)
+            {
+                victim.Action = new ActionState { Kind = ActionKind.Hitstun, Duration = 200 };
+            }
+            world.SetState(1, victim);
+            for (int t = 0; t < 120 && world.GetState(1).Combat.HazardHitCount == 0; t++)
+            {
+                Step(world, 1);
+            }
+            victim = world.GetState(1);
+            Assert.That(victim.Combat.HazardHitCount, Is.EqualTo(1), "前提: ミサイルが当たった");
+            Assert.That(victim.Action.Kind, Is.EqualTo(ActionKind.Hitstun));
+            Assert.That(victim.Combat.ComboCount, Is.Zero, "ミサイルで、前のコンボが続いていることになる");
+            Assert.That(victim.Combat.ComboDamage, Is.Zero);
+            Assert.That(victim.Combat.RewardDamage, Is.EqualTo(duringHitstun ? 30 : 0), "つないだ分の報酬が消えた");
+            Assert.That(victim.Combat.LastAttacker, Is.Zero, "撃破の手柄が消えた");
+
+            // ミサイルでのけぞっている間に当てたら、1 回目から数える。
+            while (world.GetState(1).Combat.HitstopTicksLeft > 0)
+            {
+                Step(world, 1);
+            }
+            victim = world.GetState(1);
+            victim.Position = new Vector3(1.6f, 20f, 0f);
+            victim.Velocity = Vector3.Zero;
+            world.SetState(1, victim);
+            CharacterState attacker = world.GetState(0);
+            attacker.Position = new Vector3(0f, 20f, 0f);
+            attacker.Velocity = Vector3.Zero;
+            attacker.Facing = 1;
+            attacker.Grounded = false;
+            world.SetState(0, attacker);
+            int before = world.GetState(1).Combat.LastDamagedTick;
+            world.Step(new[] { PlayerInput.FromAxes(1f, 0f, InputButtons.Attack), default });
+            for (int t = 0; t < 40 && world.GetState(1).Combat.LastDamagedTick == before; t++)
+            {
+                Step(world, 1);
+            }
+            victim = world.GetState(1);
+            Assert.That(victim.Combat.LastDamagedTick, Is.Not.EqualTo(before), "前提: 攻撃が当たった");
+            Assert.That(victim.Combat.ComboCount, Is.EqualTo(1), "ミサイルのあとの攻撃が、前のコンボに加算された");
+        }
+
         [Test]
         public void ThePitchedBall_BouncesRolls_StopsAndBlinks_ThenVanishes()
         {

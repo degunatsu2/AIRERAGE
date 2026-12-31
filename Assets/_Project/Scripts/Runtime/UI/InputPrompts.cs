@@ -27,7 +27,7 @@ namespace Airerage.Runtime.UI
         };
 
         // キーボードの側（1 つ以上の語。英字 1 文字・名前・矢印と < > ）とゲームパッドの側（1 つ以上の語）の組。区切りは「 / 」か「 ／ 」。
-        private const string KeyWord = @"(?:Enter|ENTER|Esc|ESC|Tab|TAB|Space|SPACE|Shift|SHIFT|Backspace|BACKSPACE|Del|DEL|F[0-9]{1,2}|[A-Z]|[←→↑↓<>])";
+        private const string KeyWord = @"(?:Enter|ENTER|Esc|ESC|Tab|TAB|Space|SPACE|Shift|SHIFT|Backspace|BACKSPACE|Del|DEL|F[0-9]{1,2}|Drag|ドラッグ|[A-Z]|[←→↑↓<>])";
         private const string PadWord = @"(?:[A-Za-z0-9\-]+|十字キー)";
         private static readonly Regex Pair = new Regex(
             @"(?<![A-Za-z0-9])(?<key>" + KeyWord + @"(?: " + KeyWord + @")*)\s*[/／]\s*(?<pad>" + PadWord + @"(?: " + PadWord + @")*)(?![A-Za-z0-9])",

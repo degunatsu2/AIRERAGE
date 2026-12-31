@@ -17,6 +17,7 @@ namespace Airerage.Runtime.UI.Shapes
 
         internal static readonly Color Navy = new Color(0.043f, 0.055f, 0.16f);
         internal static readonly Color Cyan = new Color(0.22f, 0.784f, 1f);
+        internal static readonly Color Sea = new Color(0.08f, 0.6f, 0.94f);         // 題字の演出（TitleOpening）の濃い水色
         internal static readonly Color Paper = new Color(0.95f, 0.96f, 0.975f);
 
         /// <summary>左の端が x0、右の端が x1（真ん中の高さで）の、画面の上から下までの斜めの帯。</summary>
@@ -33,7 +34,7 @@ namespace Airerage.Runtime.UI.Shapes
     }
 
     /// <summary>
-    /// タイトル → メインメニュー（スカイダイブ）: ロゴのアンカーの菱形が画面いっぱいに広がり（水色 → 紺 → 白の 3 枚）、最後の白が、そのまま
+    /// タイトル → メインメニュー（スカイダイブ）: ロゴのアンカーの菱形が画面いっぱいに広がり（水色 → 濃い水色 → 白の 3 枚）、最後の白が、そのまま
     /// メインメニューの左の白い背景になる（右の縁が 18° の線になって、右から戻ってくる）。
     /// </summary>
     public sealed class DiveCut
@@ -60,7 +61,7 @@ namespace Airerage.Runtime.UI.Shapes
             }
             float full = (Mathf.Abs(from.x) + width * 0.5f + Mathf.Abs(from.y) + 540f) * 1.02f;
             Grow(b, from, full, UiEase.Span(t, 0f, 0.215f), ScreenCuts.Cyan);
-            Grow(b, from, full, UiEase.Span(t, 0.04f, 0.215f), ScreenCuts.Navy);
+            Grow(b, from, full, UiEase.Span(t, 0.04f, 0.215f), ScreenCuts.Sea);
             Grow(b, from, full, UiEase.Span(t, 0.08f, 0.2f), ScreenCuts.Paper);
         }
 

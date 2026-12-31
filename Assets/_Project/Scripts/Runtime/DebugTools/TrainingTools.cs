@@ -25,7 +25,7 @@ namespace Airerage.Runtime.DebugTools
     ///   （スマブラ SP の「ふっとび予測」。撃破されるなら赤く、端に KO）。予測は今の状態を預けて計算し、必ず元に戻す。
     /// - 当たり判定（6 ／ SELECT + RB）: 体の当たり（黄。無敵は緑、ガード中は水色）、出ている攻撃の判定（赤）、置かれた物（オレンジ）を
     ///   線で出す（TrainingOverlay）。
-    /// - 技の動きの見せ方（7 ／ SELECT + Y）: アニメ調の動きを持つ技（STORM RUNNER の空中横。docs/26 8.8）を、アニメ調となめらかな動きの
+    /// - 技の動きの見せ方（7 ／ SELECT + Y）: アニメ調の動きを持つ技（STORM RUNNER。docs/26 8.8）を、アニメ調となめらかな動きの
     ///   どちらで見せるか。ほかの遊び方の試合でも同じ（MotionSettings）。
     /// 予測線・当たり判定・動きの見せ方は覚える（PlayerPrefs）。ゲームパッドは SELECT を押している間、キャラクターの操作を止めて
     /// 十字キーと LB ／ RB ／ Y をこの機能に使う。F4（トレーニングの表示）を出している間は、左下に操作の一覧を出す。
@@ -471,7 +471,7 @@ namespace Airerage.Runtime.DebugTools
             if (Pressed(keyboard, Key.Digit7) || (select && pad.buttonNorth.wasPressedThisFrame))
             {
                 MotionSettings.Anime = !MotionSettings.Anime;
-                Notify(MotionSettings.Anime ? Loc.T("AIR SIDE: ANIME", "空中横の動き: アニメ調") : Loc.T("AIR SIDE: SMOOTH", "空中横の動き: なめらか"));
+                Notify(MotionSettings.Anime ? Loc.T("ATTACK MOTION: ANIME", "技の動き: アニメ調") : Loc.T("ATTACK MOTION: SMOOTH", "技の動き: なめらか"));
             }
         }
 
@@ -528,7 +528,7 @@ namespace Airerage.Runtime.DebugTools
                 Loc.T("Play recording", "録画の再生"),
                 Loc.T("Launch trajectory", "吹き飛びの予測線"),
                 Loc.T("Hitboxes", "当たり判定"),
-                Loc.T("STORM RUNNER air side", "STORM RUNNER 空中横"),
+                Loc.T("STORM RUNNER moves", "STORM RUNNER の技"),
             };
             string[] states =
             {

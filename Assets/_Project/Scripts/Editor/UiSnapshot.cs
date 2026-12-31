@@ -619,9 +619,43 @@ namespace Airerage.Editor
                 shop.Store = store;
                 shop.Show();
                 shop.SwitchTab(MissionShopScreen.ColorsTab);
-                CaptureAll(screens, "Shop_Colors");
+                // 編集モードでは選択の知らせが届かないので、行に直接伝える。舞台のモデルは、出てくる動きが終わった所を写す。
+                void Point(int row)
+                {
+                    if (shop.SelectedIndex >= 0)
+                    {
+                        shop.Rows[shop.SelectedIndex].OnDeselect(null);
+                    }
+                    shop.Rows[row].OnSelect(null);
+                    for (int i = 0; i < 90; i++)
+                    {
+                        shop.Model.Advance(1f / 60f);
+                    }
+                }
+                for (int row = 0; row < shop.RowCount; row++)
+                {
+                    Point(row);
+                    CaptureAll(screens, $"Shop_Colors_List{row + 1}");
+                }
+                for (int row = 0; row < shop.RowCount; row++)
+                {
+                    // 3D モデルのあるキャラクターの、色の一覧（カーソルは後ろの方の色）。
+                    shop.Show();
+                    shop.SwitchTab(MissionShopScreen.ColorsTab);
+                    Point(row);
+                    if (shop.Model.ShowsLook)
+                    {
+                        continue;
+                    }
+                    shop.ActivateRow(row);
+                    Point(3);
+                    shop.Model.Spin = 60f;
+                    CaptureAll(screens, $"Shop_Colors_Model{row + 1}");
+                }
+                shop.Show();
+                shop.SwitchTab(MissionShopScreen.ColorsTab);
                 shop.ActivateRow(1);
-                shop.Rows[5].Button.Select();
+                Point(5);
                 CaptureAll(screens, "Shop_Colors_One");
                 shop.ActivateRow(5);
                 shop.Dialog.Hide();
@@ -1208,7 +1242,8 @@ namespace Airerage.Editor
         // 舞台のモデルを今すぐ写す。続けて写すときは、体の網の骨を写すたびに計算し直さないと、前の姿勢の体に今の小物が付く（実行中のカメラでは起きない）。
         private static void RenderStage(SelectModelStage stage)
         {
-            foreach (SkinnedMeshRenderer skin in stage.Current.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            Transform shown = stage.ShowsLook ? stage.Look.transform : stage.Current.transform;
+            foreach (SkinnedMeshRenderer skin in shown.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 skin.forceMatrixRecalculationPerRender = true;
             }

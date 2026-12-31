@@ -4,7 +4,8 @@ namespace Airerage.Runtime.UI.Shapes
 {
     /// <summary>
     /// タイトルの画面の、ロゴの後ろの帯と「PRESS ANY BUTTON」（docs/15 6.80）。帯はアンカーから左右へ走る線が上下に開いてでき、縁の目盛りが拍ごとに
-    /// 1 目盛りずつ進む。案内は、暗い板と一緒に真ん中から左右へ開いて出て、両脇の菱形が拍ごとに外へ跳ねる。
+    /// 1 目盛りずつ進む。案内は、水色の板と一緒に真ん中から左右へ開いて出て、両脇の菱形が拍ごとに外へ跳ねる。
+    /// 色は、ロゴと同じ水色と白だけ（帯の地も、黒ではなく深い水色を薄く敷く。2026-12-31）。
     /// 座標は、画面の真ん中が原点、高さが 1080（上が正）。
     /// </summary>
     public sealed class TitleIdle
@@ -18,9 +19,9 @@ namespace Airerage.Runtime.UI.Shapes
         private const float PlateHeight = 60f;
         private const float Lean = 0.325f;
 
-        private static readonly Color Shade = new Color(0f, 0f, 0f, 0.45f);
-        /// <summary>案内の後ろの板。後ろは明るい空やビルなので、小さな白い字が溶けない濃さにする。</summary>
-        private static readonly Color Plate = new Color(0.03f, 0.05f, 0.13f, 0.88f);
+        private static readonly Color Shade = new Color(0.02f, 0.36f, 0.72f, 0.5f);
+        /// <summary>案内の後ろの板。後ろは明るい空やビルなので、小さな白い字が溶けない濃さの水色にする。</summary>
+        private static readonly Color Plate = new Color(0.02f, 0.48f, 0.86f);
         private static readonly Color Cyan = new Color(0.22f, 0.78f, 1f);
 
         /// <summary>

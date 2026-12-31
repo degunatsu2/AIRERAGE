@@ -31,12 +31,28 @@ namespace Airerage.Editor
 
         public static void Add(CharacterView view, Transform facing)
         {
+            SandboxWireSceneBuilder.SetReference(view, "_costume", Create(view.gameObject, facing, true));
+        }
+
+        /// <summary>
+        /// 試合の仮の見た目（箱・向きの印・衣装）だけを作る（ショップの色のページ。docs/15 6.85）。3D モデルのあるキャラクターの分は作らない。
+        /// </summary>
+        public static CostumeView CreateLook(Transform parent)
+        {
+            GameObject body = SandboxWireSceneBuilder.CreateVisual(PrimitiveType.Cube, "Look", Lit("LookBody", new Color(0.95f, 0.8f, 0.68f)), Vector3.one);
+            body.transform.SetParent(parent, false);
+            CostumeView costume = Create(body, SandboxWireSceneBuilder.CreateFacing(body.transform), false);
+            body.SetActive(false);
+            return costume;
+        }
+
+        // 箱 body に、衣装ごとの部品と CostumeView を付ける。models が false なら、3D モデルの衣装は空にする。
+        private static CostumeView Create(GameObject view, Transform facing, bool models)
+        {
             int count = Enum.GetValues(typeof(CharacterCostume)).Length;
             var bodySets = new GameObject[count];
             var facingSets = new GameObject[count];
             Renderer[] facingMarks = facing.GetComponentsInChildren<Renderer>(true);
-            GameObject tankModel = LoadOrBuild(Characters.JuggernautModelBuilder.PrefabPath, () => Characters.JuggernautModelBuilder.Build());
-            GameObject stormModel = LoadOrBuild(Characters.StormRunnerModelBuilder.MatchPrefabPath, () => Characters.StormRunnerModelBuilder.Build());
             Material black = Lit("CostumeBlack", new Color(0.04f, 0.04f, 0.05f));
 
             // RISK TAKER: アフロ、金色の服、サングラス。
@@ -53,7 +69,11 @@ namespace Airerage.Editor
             Part(riskFacing, PrimitiveType.Cube, "Bridge", new Vector3(0.16f, 0.53f, -0.435f), new Vector3(0.08f, 0.03f, 0.03f), black);
 
             // STORM RUNNER: 人型の 3D モデル（docs/26）。
-            bodySets[(int)CharacterCostume.StormRunner] = ModelSet(view.transform, "CostumeStormRunner", stormModel, Body);
+            if (models)
+            {
+                GameObject stormModel = LoadOrBuild(Characters.StormRunnerModelBuilder.MatchPrefabPath, () => Characters.StormRunnerModelBuilder.Build());
+                bodySets[(int)CharacterCostume.StormRunner] = ModelSet(view.transform, "CostumeStormRunner", stormModel, Body);
+            }
 
             // SPACE TRAVELER: 宇宙服と宇宙帽。
             Transform space = Set(view.transform, "CostumeSpaceTraveler");
@@ -126,15 +146,19 @@ namespace Airerage.Editor
             PartRotated(thiefFacing, PrimitiveType.Cube, "ScarfTail", new Vector3(-0.56f, 0.24f, 0f), new Vector3(0.42f, 0.08f, 0.2f), new Vector3(0f, 0f, 18f), scarf);
 
             // JUGGERNAUT: 戦車の 3D モデル（docs/13 3.37）。
-            bodySets[(int)CharacterCostume.Juggernaut] = ModelSet(view.transform, "CostumeJuggernaut", tankModel, TankBox);
+            if (models)
+            {
+                GameObject tankModel = LoadOrBuild(Characters.JuggernautModelBuilder.PrefabPath, () => Characters.JuggernautModelBuilder.Build());
+                bodySets[(int)CharacterCostume.Juggernaut] = ModelSet(view.transform, "CostumeJuggernaut", tankModel, TankBox);
+            }
 
             var hides = new bool[count];
             hides[(int)CharacterCostume.StormRunner] = true;
             hides[(int)CharacterCostume.Juggernaut] = true;
-            var costume = view.gameObject.AddComponent<CostumeView>();
+            var costume = view.AddComponent<CostumeView>();
             // 向きの印（衣装の部品より前に作った、facing のすぐ下の表示）。
             costume.Configure(bodySets, facingSets, view.GetComponent<Renderer>(), hides, facingMarks);
-            SandboxWireSceneBuilder.SetReference(view, "_costume", costume);
+            return costume;
         }
 
         private static Material Lit(string name, Color color)

@@ -190,6 +190,18 @@ namespace Airerage.PlayMode.Tests
             string key = screen.ItemAt(0);
             Assert.That(CharacterPalettes.TryParseKey(key, out string characterName, out int palette), Is.True, "COLORS の品が色の鍵でない");
             Assert.That(palette, Is.EqualTo(CharacterPalettes.FreeCount));
+
+            // 右に、選んでいる色を着たそのキャラクターが立つ（docs/15 6.85）。
+            yield return null;
+            Assert.That(screen.Model, Is.Not.Null, "3D モデルの舞台がない");
+            Assert.That(screen.Model.Shown, Is.True, "色の一覧で、キャラクターを見せない");
+            Assert.That(screen.Model.Palette, Is.EqualTo(palette), "選んでいる色を着ていない");
+            EventSystem.current.SetSelectedGameObject(screen.Rows[1].gameObject);
+            yield return null;
+            Assert.That(CharacterPalettes.TryParseKey(screen.ItemAt(1), out _, out int next), Is.True);
+            Assert.That(screen.Model.Palette, Is.EqualTo(next), "行を替えても、モデルの色が替わらない");
+            EventSystem.current.SetSelectedGameObject(screen.Rows[0].gameObject);
+            yield return null;
             screen.ActivateRow(0);
             yield return Wait(0.25f);
             screen.Dialog.Yes.Button.onClick.Invoke();
@@ -207,6 +219,7 @@ namespace Airerage.PlayMode.Tests
             menu.Transition.Complete();
             yield return null;
             Assert.That(menu.ShowingMain, Is.True, "メインメニューに戻らない");
+            Assert.That(screen.Model.Shown, Is.False, "ショップを出ても、3D モデルの舞台が動いている");
 
             // トレーニングのキャラクター選択: そのキャラクターから始めると、交換した色から始まる。
             CharacterSelectScreen characters = menu.CharacterSelect;

@@ -410,18 +410,25 @@ namespace Airerage.Editor
         /// </summary>
         internal static void AddFacingMarker(CharacterView view)
         {
+            Transform root = CreateFacing(view.transform);
+            SetReference(view, "_facingMarker", root);
+            // キャラクターごとの仮の見た目（衣装。ユーザーの要望、2026-10-20）。
+            CostumeBuilder.Add(view, root);
+        }
+
+        /// <summary>箱 body の子に、向きの印（目の帯と、横へ突き出た印）を作る。</summary>
+        internal static Transform CreateFacing(Transform body)
+        {
             Material material = LoadOrCreateMaterial("FacingMarker", Color.white, unlit: true);
             var root = new GameObject("Facing").transform;
-            root.SetParent(view.transform, false);
+            root.SetParent(body, false);
             GameObject visor = CreateVisual(PrimitiveType.Cube, "Visor", material, new Vector3(0.62f, 0.09f, 0.04f));
             visor.transform.SetParent(root, false);
             visor.transform.localPosition = new Vector3(0.19f, 0.28f, -0.52f);
             GameObject nose = CreateVisual(PrimitiveType.Cube, "Nose", material, new Vector3(0.28f, 0.1f, 0.5f));
             nose.transform.SetParent(root, false);
             nose.transform.localPosition = new Vector3(0.64f, 0.28f, 0f);
-            SetReference(view, "_facingMarker", root);
-            // キャラクターごとの仮の見た目（衣装。ユーザーの要望、2026-10-20）。
-            CostumeBuilder.Add(view, root);
+            return root;
         }
 
         // ガードのクールタイムのゲージの色（ワイヤーキャンセルの紫と区別する）。

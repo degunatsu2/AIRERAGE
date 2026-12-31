@@ -4,8 +4,6 @@ using Airerage.Runtime.Presentation;
 using Airerage.Runtime.UI;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace Airerage.Editor
@@ -17,6 +15,12 @@ namespace Airerage.Editor
     internal static class SelectModelStageBuilder
     {
         private const string MaterialPath = "Assets/_Project/Materials/UiPremultiplied.mat";
+        // ショップの色のページ: 頭が右上の見出しの札の下に収まる大きさ。
+        private const float ShopViewHeight = 2.36f;
+        private const float ShopFootLine = 0.05f;
+
+        private const string HudPath = "Assets/_Project/Materials/HudPicture.mat";
+        private const string SetPath = "Assets/_Project/Resources/" + CharacterModelSet.ResourcePath + ".asset";
         private const string SilhouettePath = "Assets/_Project/Materials/UiSilhouette.mat";
 
         // 絵の高さに写す長さ（m）と、足もとの高さ（絵の下から）。試合の大きさの人（1.8 m）が、画面の高さの 8 割になる。
@@ -34,16 +38,21 @@ namespace Airerage.Editor
         public static SelectModelStage CreateHero(RawImage picture, RawImage shadow) =>
             Create(picture, shadow, "MenuHeroStage", new Vector3(60f, 0f, 0f), 420f, false);
 
-        private static SelectModelStage Create(RawImage picture, RawImage shadow, string name, Vector3 offset, float enterTravel, bool fadesIn)
+        /// <summary>
+        /// ショップの色のページの舞台を作る（docs/15 6.85）。3D モデルのないキャラクターも、色を確かめられるように試合の仮の見た目で出す。
+        /// </summary>
+        public static SelectModelStage CreateShop(RawImage picture) =>
+            Create(picture, null, "ShopModelStage", new Vector3(120f, 0f, 0f), 90f, true, true, ShopViewHeight, ShopFootLine);
+
+        private static SelectModelStage Create(RawImage picture, RawImage shadow, string name, Vector3 offset, float enterTravel, bool fadesIn, bool look = false,
+            float viewHeight = ViewHeight, float footLine = FootLine)
         {
             var root = new GameObject(name);
             root.transform.position = SelectModelStage.Origin + offset;
-            var rig = new GameObject("Rig");
-            rig.transform.SetParent(root.transform, false);
-            Camera camera = CreateCamera(rig.transform);
-            Light key = CreateLight(rig.transform);
+            GameObject rig = SelectModelStage.CreateRig(root.transform, out Camera camera, out Light key);
             var stage = root.AddComponent<SelectModelStage>();
-            stage.Configure(Models(), rig, camera, key, picture, ViewHeight, FootLine, shadow, enterTravel, fadesIn);
+            stage.Configure(BuildSet(), rig, camera, key, picture, viewHeight, footLine, shadow, enterTravel, fadesIn,
+                look ? CostumeBuilder.CreateLook(rig.transform) : null);
             rig.SetActive(false);
             picture.material = LoadOrCreateMaterial(MaterialPath, 0f);
             if (shadow != null)
@@ -53,9 +62,31 @@ namespace Airerage.Editor
             return stage;
         }
 
-        private static SelectModelStage.Entry[] Models()
+        /// <summary>3D モデルの一覧（Resources/CharacterModels）を作り直す。</summary>
+        [MenuItem("Airerage/Characters/Build Model Set")]
+        public static CharacterModelSet BuildSet()
         {
-            var models = new List<SelectModelStage.Entry>();
+            var set = AssetDatabase.LoadAssetAtPath<CharacterModelSet>(SetPath);
+            if (set == null)
+            {
+                set = ScriptableObject.CreateInstance<CharacterModelSet>();
+                AssetDatabase.CreateAsset(set, SetPath);
+            }
+            var hud = AssetDatabase.LoadAssetAtPath<Material>(HudPath);
+            if (hud == null)
+            {
+                hud = new Material(Shader.Find("Airerage/HudPicture"));
+                AssetDatabase.CreateAsset(hud, HudPath);
+            }
+            set.Configure(Models(), hud);
+            EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssetIfDirty(set);
+            return set;
+        }
+
+        private static CharacterModelSet.Entry[] Models()
+        {
+            var models = new List<CharacterModelSet.Entry>();
             void Add(CharacterCostume costume, string path, float turn, float scale)
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<CharacterModelView>(path);
@@ -64,48 +95,11 @@ namespace Airerage.Editor
                     Debug.LogError($"[SelectModelStage] {costume} の 3D モデルのプレハブがない: {path}");
                     return;
                 }
-                models.Add(new SelectModelStage.Entry { Costume = costume, Prefab = prefab, Turn = turn, Scale = scale });
+                models.Add(new CharacterModelSet.Entry { Costume = costume, Prefab = prefab, Turn = turn, Scale = scale });
             }
             Add(CharacterCostume.StormRunner, Characters.StormRunnerModelBuilder.MatchPrefabPath, 60f, 1f);
             Add(CharacterCostume.Juggernaut, Characters.JuggernautModelBuilder.PrefabPath, 34f, 0.76f);
             return models.ToArray();
-        }
-
-        private static Camera CreateCamera(Transform parent)
-        {
-            var go = new GameObject("ModelCamera");
-            go.transform.SetParent(parent, false);
-            var camera = go.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Color.clear;
-            camera.fieldOfView = 20f;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 30f;
-            camera.depth = -11f;
-            // 透明な背景（不透明度）を絵に残すため、HDR と画面処理は使わない。
-            camera.allowHDR = false;
-            camera.allowMSAA = true;
-            camera.enabled = false;
-            UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
-            data.renderPostProcessing = false;
-            data.renderShadows = false;
-            data.antialiasing = AntialiasingMode.None;
-            return camera;
-        }
-
-        // 左上の手前からの光（顔の正面が影にならない向き）。舞台を写す間だけ SelectModelStage が点ける。
-        private static Light CreateLight(Transform parent)
-        {
-            var go = new GameObject("ModelLight");
-            go.transform.SetParent(parent, false);
-            go.transform.localRotation = Quaternion.Euler(34f, 24f, 0f);
-            var light = go.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.color = new Color(1f, 0.985f, 0.96f);
-            light.intensity = 1.1f;
-            light.shadows = LightShadows.None;
-            light.enabled = false;
-            return light;
         }
 
         private static Material LoadOrCreateMaterial(string path, float flat)

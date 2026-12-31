@@ -5,9 +5,11 @@ namespace Airerage.Runtime.UI.Shapes
 {
     /// <summary>
     /// ゲームを始めたときのタイトルの演出（docs/15 6.82）。約 1 秒で終わる 1 つの流れ:
-    /// 1. 色の柱が上と下から交互に差し込み、AIRERAGE の 8 文字が 1 本に 1 文字ずつ、画面の幅いっぱいに並ぶ（A の横棒と E の縦線はまだない）。
+    /// 1. 水色と白の柱が上と下から交互に差し込み、AIRERAGE の 8 文字が 1 本に 1 文字ずつ、画面の幅いっぱいに並ぶ（A の横棒と E の縦線はまだない）。
+    ///    文字とワイヤーは、水色の柱の上では白、白い柱の上では水色（1 本ごとに反転する）。
     /// 2. ワイヤーが左の外から一息で走り抜け、足りない線を埋めて文字を完成させ、アンカーに刺さる（<see cref="ConnectAt"/>）。
     /// 3. 刺さった瞬間に色が反転し、柱が上下に割れて後ろの空が開く。ロゴは縮んで、いつもの場所に落ち着く（<see cref="HandOffAt"/>）。
+    /// - 色は、ロゴと同じ水色と白だけ（紺・青・オレンジが混ざると散らかって見えた。2026-12-31 のユーザーの要望）。
     /// - 曲には合わせない（2026-12-26 のユーザーの要望）。時刻は始まりからの秒。
     /// - 状態を持たず、時刻だけから 1 枚を描く。座標は、画面の真ん中が原点、高さが 1080（上が正）。
     /// </summary>
@@ -51,13 +53,12 @@ namespace Airerage.Runtime.UI.Shapes
         // 反転を見せる長さ（秒。2 コマ）。
         private const float Invert = 0.034f;
 
-        private static readonly Color Navy = new Color(0.035f, 0.062f, 0.165f);
-        private static readonly Color Blue = new Color(0.075f, 0.22f, 0.66f);
-        private static readonly Color Cyan = new Color(0.12f, 0.66f, 0.98f);
-        private static readonly Color Orange = new Color(1f, 0.44f, 0.08f);
+        // 色: 白と、明るさの違う水色（海・水色・空）。
         private static readonly Color White = new Color(0.97f, 0.985f, 1f);
+        private static readonly Color Sea = new Color(0.08f, 0.6f, 0.94f);
+        private static readonly Color Cyan = new Color(0.14f, 0.7f, 1f);
+        private static readonly Color Sky = new Color(0.36f, 0.81f, 1f);
         private static readonly Color Accent = new Color(0.22f, 0.78f, 1f);
-        private static readonly Color[] Colors = { Cyan, Navy, Blue, Orange, Cyan, Navy, Blue, Orange, Navy };
 
         private readonly List<Vector2> _wire = new List<Vector2>(16);
         private ShapeBrush _b;
@@ -87,7 +88,7 @@ namespace Airerage.Runtime.UI.Shapes
             _big = Mathf.Min(width / (TitleLogoShape.Bounds.width * 1.03f), 3.1f);
             if (t < ConnectAt)
             {
-                _b.Rect(0f, 0f, width + 40f, Half * 2f + 40f, Navy);
+                _b.Rect(0f, 0f, width + 40f, Half * 2f + 40f, Sea);
                 _b.Save();
                 _b.Scale(Push(t));
                 Row(t);
@@ -112,6 +113,12 @@ namespace Airerage.Runtime.UI.Shapes
         private static float Push(float t) => 1f + 0.045f * UiEase.Span(t, RowAt, ConnectAt - RowAt);
 
         // ---- 柱 ----
+
+        // 柱 i の色（水色と白が交互。水色は 1 本おきに明るさを変える）と、その上に描く文字・ワイヤーの色。
+        private static bool IsWhite(int i) => (i & 1) == 1;
+        private static Color Tone(int i) => (i & 2) == 0 ? Cyan : Sky;
+        private static Color FaceOf(int i) => IsWhite(i) ? White : Tone(i);
+        private static Color InkOf(int i) => IsWhite(i) ? Cyan : White;
 
         // 柱 i の左の縁（真ん中の高さの x。ロゴの座標）。0 番は画面の左の外、最後の次は右の外。
         private float Edge(int i)
@@ -146,7 +153,7 @@ namespace Airerage.Runtime.UI.Shapes
                 float dir = (i & 1) == 0 ? 1f : -1f;
                 float kick = Pass(t, i);
                 float y = dir * (Half * 2f + 60f) * (1f - UiEase.Expo(p)) + dir * 16f * kick;
-                Color color = Color.Lerp(Colors[i], White, 0.55f * kick);
+                Color color = Color.Lerp(FaceOf(i), IsWhite(i) ? Sky : White, 0.32f * kick);
                 Column(i, y, -Half - 60f, Half + 60f, color);
                 Ghost(t, i, y, dir, color);
                 Letter(t, i, y, kick);
@@ -174,6 +181,13 @@ namespace Airerage.Runtime.UI.Shapes
             _b.Quad(new Vector2(l + from * Lean, from + y), new Vector2(r + from * Lean, from + y), new Vector2(r + to * Lean, to + y), new Vector2(l + to * Lean, to + y), color);
         }
 
+        // 柱 i の中だけを残す（真ん中の高さの傾いた縁で）。
+        private void ClipColumn(int i)
+        {
+            _b.ClipHalf(new Vector2(ToScreen(Edge(i)), 0f), new Vector2(1f, -Lean));
+            _b.ClipHalf(new Vector2(ToScreen(Edge(i + 1)), 0f), new Vector2(-1f, Lean));
+        }
+
         // 柱の中の、はみ出すほど大きい同じ文字（柱の色と少しだけ違う色。柱と逆へゆっくり流れる）。
         private void Ghost(float t, int i, float y, float dir, Color color)
         {
@@ -182,14 +196,12 @@ namespace Airerage.Runtime.UI.Shapes
                 return;
             }
             float p = Arrive(t, i, 0f);
-            float l = ToScreen(Edge(i));
-            float r = ToScreen(Edge(i + 1));
             float middle = ToScreen(TitleLogoShape.Left(i) + TitleLogoShape.Width(i) * 0.5f);
             _b.Save();
-            _b.ClipHalf(new Vector2(l, 0f), new Vector2(1f, -Lean));
-            _b.ClipHalf(new Vector2(r, 0f), new Vector2(-1f, Lean));
-            // 出てきた瞬間は白、すぐに柱の色へ沈む。
-            Color tint = Color.Lerp(White, Color.Lerp(color, White, 0.13f), UiEase.Glide(UiEase.Span(p, 0.12f, 0.5f)));
+            ClipColumn(i);
+            // 出てきた瞬間は文字の色（白か水色）、すぐに柱の色へ沈む。
+            Color ink = InkOf(i);
+            Color tint = Color.Lerp(ink, Color.Lerp(color, ink, 0.13f), UiEase.Glide(UiEase.Span(p, 0.12f, 0.5f)));
             float drift = -dir * (260f * (1f - UiEase.Expo(p)) + 26f * (t - RowAt));
             _letters.At(i, new Vector2(middle + dir * 40f, y + drift + dir * 60f), 1180f, TitleLogoShape.StrokeWidth * 1.25f, 1f, tint);
             _b.Restore();
@@ -206,11 +218,11 @@ namespace Airerage.Runtime.UI.Shapes
             float size = Mathf.LerpUnclamped(1.7f, 1f, UiEase.OutBack(p, 1.3f)) * (1f + 0.1f * kick);
             if (i >= TitleLogoShape.LetterCount)
             {
-                Frame(new Vector2(ToScreen(TitleLogoShape.AnchorCenter.x), Y(TitleLogoShape.AnchorCenter.y) + y), size, 90f * (1f - UiEase.Expo(p)), White);
+                Frame(new Vector2(ToScreen(TitleLogoShape.AnchorCenter.x), Y(TitleLogoShape.AnchorCenter.y) + y), size, 90f * (1f - UiEase.Expo(p)), InkOf(i));
                 return;
             }
             var at = new Vector2(ToScreen(TitleLogoShape.Left(i) + TitleLogoShape.Width(i) * 0.5f), Y(TitleLogoShape.Cap * 0.5f) + y);
-            _letters.At(i, at, TitleLogoShape.Cap * _big * size, TitleLogoShape.StrokeWidth, 1f, White);
+            _letters.At(i, at, TitleLogoShape.Cap * _big * size, TitleLogoShape.StrokeWidth, 1f, InkOf(i));
         }
 
         private float Y(float y) => (TitleLogoShape.Bounds.center.y - y) * _big;
@@ -235,9 +247,6 @@ namespace Airerage.Runtime.UI.Shapes
             Vector2 back = (first - TitleLogoShape.WirePoint(1)).normalized;
             float lead = Mathf.Max(0f, (first.x - ToLogo(-_width * 0.5f - 60f)) / Mathf.Max(0.1f, -back.x));
             float head = (lead + TitleLogoShape.WireTotal) * TitleLogoTimeline.Run(p);
-            _b.Save();
-            _b.Scale(_big, -_big);
-            _b.Move(-TitleLogoShape.Bounds.center);
             _wire.Clear();
             Vector2 tail = first + back * lead;
             if (head < lead)
@@ -250,13 +259,22 @@ namespace Airerage.Runtime.UI.Shapes
                 TitleLogoShape.WireUpTo(Mathf.Max(0.5f, head - lead), _wire);
                 _wire[0] = tail;
             }
-            _b.Bevel(_wire, _wire.Count, TitleLogoShape.WireWidth + 7f, Navy);
-            _b.Bevel(_wire, _wire.Count, TitleLogoShape.WireWidth, White);
-            // 先の菱形。
+            // 柱ごとに切り分けて、その柱の文字と同じ色で描く。先は菱形。
             Vector2 tip = _wire[_wire.Count - 1];
-            _b.Diamond(tip, 23f, Navy);
-            _b.Diamond(tip, 18f, Accent);
-            _b.Restore();
+            for (int i = 0; i < Columns; i++)
+            {
+                if (ToLogo(-_width * 0.5f) > Edge(i + 1) || tip.x + 60f < Edge(i))
+                {
+                    continue;
+                }
+                _b.Save();
+                ClipColumn(i);
+                _b.Scale(_big, -_big);
+                _b.Move(-TitleLogoShape.Bounds.center);
+                _b.Bevel(_wire, _wire.Count, TitleLogoShape.WireWidth, InkOf(i));
+                _b.Diamond(tip, 22f, InkOf(i));
+                _b.Restore();
+            }
             // 文字は、ワイヤーの手前。
             for (int i = 0; i < TitleLogoShape.LetterCount; i++)
             {
@@ -271,14 +289,14 @@ namespace Airerage.Runtime.UI.Shapes
 
         // ---- 刺さった後 ----
 
-        // 刺さった瞬間の 2 コマ: 白い画面に紺のロゴ。
+        // 刺さった瞬間の 2 コマ: 白い画面に水色のロゴ → 水色の画面に白いロゴ。
         private void Negative(float since, Placement logo)
         {
-            _b.Rect(0f, 0f, _width + 40f, Half * 2f + 40f, since < Invert * 0.5f ? White : Orange);
-            Settle(since, logo, Navy, since < Invert * 0.5f ? Orange : White);
+            _b.Rect(0f, 0f, _width + 40f, Half * 2f + 40f, since < Invert * 0.5f ? White : Cyan);
+            Settle(since, logo, since < Invert * 0.5f ? Cyan : White, since < Invert * 0.5f ? Sky : White);
         }
 
-        // 柱が、アンカーの側から順に、上下へ割れて開く。
+        // 柱が、アンカーの側から順に、上下へ割れて開く。白いロゴが読めるように、刺さった後の柱は全部水色（白は割れ目の縁だけ）。
         private void Open(float since)
         {
             for (int i = 0; i < Columns; i++)
@@ -289,8 +307,9 @@ namespace Airerage.Runtime.UI.Shapes
                     continue;
                 }
                 float far = (Half + 90f) * UiEase.Sweep(p);
-                Column(i, far, 0f, Half + 60f, Colors[i]);
-                Column(i, -far, -Half - 60f, 0f, Colors[i]);
+                Color color = IsWhite(i) ? Sea : Tone(i);
+                Column(i, far, 0f, Half + 60f, color);
+                Column(i, -far, -Half - 60f, 0f, color);
                 if (p > 0f)
                 {
                     // 割れ目の縁の光。
@@ -312,7 +331,7 @@ namespace Airerage.Runtime.UI.Shapes
                 ActParts.Star(_b, at, 330f * star, 5, White, 13);
             }
             float shard = UiEase.Span(since, 0.02f, 0.5f);
-            ActParts.Shards(_b, at, 31, 16, 180f, 150f, scale * 40f, 620f, 40f, shard, White, Accent, Orange);
+            ActParts.Shards(_b, at, 31, 16, 180f, 150f, scale * 40f, 620f, 40f, shard, White, Accent, Cyan);
         }
 
         // 大きいロゴが縮んで、いつもの場所へ。

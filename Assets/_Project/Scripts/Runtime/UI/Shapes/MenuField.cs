@@ -47,7 +47,7 @@ namespace Airerage.Runtime.UI.Shapes
             float mid = area.center.y;
             float edge = area.xMax;
             b.Save();
-            b.ClipHalf(new Vector2(edge, mid), new Vector2(-1f, Lean));
+            b.ClipHalf(new Vector2(Under(edge, look.Full), mid), new Vector2(-1f, Lean));
             b.Rect(area.center.x + 200f, mid, area.width + 800f, area.height + 4f, Skin.Paper);
             Words(b, area, look);
             b.Restore();
@@ -71,6 +71,10 @@ namespace Airerage.Runtime.UI.Shapes
                 Edge(b, area, look.Accent, look);
             }
         }
+
+        // 紙が終わる所: 上に重ねる帯の真ん中の下。帯と同じ縁で切ると、縁を溶かす幅の分だけ紙が透けて、墨の縁に白い線が出る
+        // （ユーザーの指摘、2026-12-31）。
+        private static float Under(float edge, bool full) => full ? edge - InkWidth * 0.5f : edge - InkWidth - BandWidth * 0.5f;
 
         // 敷く文字（2 行を反対向きに流す）。
         private static void Words(ShapeBrush b, Rect area, Look look)
@@ -108,14 +112,15 @@ namespace Airerage.Runtime.UI.Shapes
             {
                 Color lift = Color.Lerp(accent, Color.white, 0.22f);
                 b.Save();
-                b.ClipHalf(new Vector2(edge, mid), new Vector2(1f, -Lean));
+                b.ClipHalf(new Vector2(edge - InkWidth * 0.5f, mid), new Vector2(1f, -Lean));
                 b.Rect(edge + 500f, mid, 1400f, h, accent);
                 Halftone(b, area, lift);
                 b.Restore();
                 b.Slant(edge - 8f, mid, InkWidth, h, Lean, Skin.Ink);
                 return;
             }
-            b.Slant(edge - InkWidth - BandWidth * 0.5f, mid, BandWidth, h, Lean, accent);
+            // 画面の色の帯は、墨の帯の真ん中の下まで入れる（縁どうしをそろえると、間から後ろが透ける）。
+            b.Slant(edge - InkWidth * 0.75f - BandWidth * 0.5f, mid, BandWidth + InkWidth * 0.5f, h, Lean, accent);
             b.Slant(edge - InkWidth * 0.5f, mid, InkWidth, h, Lean, Skin.Ink);
             Halftone(b, area, accent);
         }

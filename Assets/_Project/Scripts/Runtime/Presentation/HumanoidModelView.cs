@@ -251,7 +251,7 @@ namespace Airerage.Runtime.Presentation
                     || state.Action.Kind == ActionKind.Guard || state.Combat.SkyBoostTicksLeft > 0;
                 _holder.Charge = Mathf.MoveTowards(_holder.Charge, resonating ? 1f : 0f, _animator.Step / 60f * (resonating ? 12f : 3.3f));
             }
-            Show(SpinBetweenTicks(previous, state, alpha, combat), Vector3.Lerp(previous.Velocity.ToUnity(), state.Velocity.ToUnity(), alpha), flash);
+            Show(SpinOf(previous, state, alpha, combat), Vector3.Lerp(previous.Velocity.ToUnity(), state.Velocity.ToUnity(), alpha), flash);
         }
 
         /// <summary>この名前の動きがあるか（キャラクター選択の、決めたときの動きなど）。</summary>
@@ -338,8 +338,14 @@ namespace Airerage.Runtime.Presentation
         }
 
         // 回る技（判定ごとに 1 回転）は、体の箱がティックごとに回る。間の角度をここで足して、なめらかに見せる。
-        private static float SpinBetweenTicks(in CharacterState previous, in CharacterState state, float alpha, CombatTuning combat)
+        // アニメ調の動きは、向きも 1 枚ずつ絵で決めてあるので、箱の回転を打ち消す。
+        private float SpinOf(in CharacterState previous, in CharacterState state, float alpha, CombatTuning combat)
         {
+            if (state.Action.Kind == ActionKind.Attack && _animator.Cell != null)
+            {
+                AttackData drawn = combat.Get(state.Action.Attack);
+                return drawn.SpinPerHit ? -BoostAuraView.SpinAngle(drawn, state.Action.Ticks) * state.Facing : 0f;
+            }
             if (state.Action.Kind != ActionKind.Attack || previous.Action.Kind != ActionKind.Attack || previous.Combat.AttackSerial != state.Combat.AttackSerial
                 || state.Combat.HitstopTicksLeft > 0)
             {
@@ -387,13 +393,9 @@ namespace Airerage.Runtime.Presentation
             {
                 _along[i] = AlongOf(motion.Bones, i);
             }
-            foreach (HumanoidMove move in _moves)
+            if (motion.HasAnime)
             {
-                if (!string.IsNullOrEmpty(move.Anime))
-                {
-                    _smear.Prepare(_palette);
-                    break;
-                }
+                _smear.Prepare(_palette);
             }
             // ストックホルダーと、それに合わせて光る線は、色の決め方（StockHolderView）が別なので、ここでは塗らない。
             var renderers = new List<Renderer>();

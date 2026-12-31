@@ -180,20 +180,33 @@ namespace Airerage.Runtime.Tests
             return bones;
         }
 
-        [Test]
-        public void TheAnimeKick_HoldsEachDrawing_AndCutsToTheNext()
+        private static readonly AttackSlot[] Slots =
         {
-            HumanoidMotion.Clip clip = Load()["gale_anime"];
+            AttackSlot.Ground, AttackSlot.AirNeutral, AttackSlot.AirSide, AttackSlot.AirUp, AttackSlot.AirDown, AttackSlot.Special1, AttackSlot.Special2, AttackSlot.Super,
+        };
+
+        /// <summary>どの技でも、1 枚の絵を止めて見せ、つながずに次の絵へ切り替える。</summary>
+        [Test]
+        public void EveryAnimeMove_HoldsEachDrawing_AndCutsToTheNext([ValueSource(nameof(Slots))] AttackSlot slot)
+        {
             HumanoidAnimator animator = NewAnimator();
             int tick = 0;
-            Hold(animator, Airborne(0f, 0f), 10, ref tick);
+            Hold(animator, slot == AttackSlot.Ground ? Standing() : Airborne(0f, 0f), 10, ref tick);
             var last = new HumanoidPose(animator.Shown.Rotations.Length);
+            var seen = new List<HumanoidMotion.Cell>();
             float hair = 0f, passed = 0f;
-            int drawings = 0;
-            CharacterState before = Attacking(AttackSlot.AirSide, 0);
-            for (int ticks = 1; ticks <= 27; ticks++)
+            int total = Mathf.Min(Config.Combat.Get(slot).TotalTicks, 40);
+            CharacterState At(int ticks)
             {
-                CharacterState now = Attacking(AttackSlot.AirSide, ticks);
+                CharacterState state = Attacking(slot, ticks);
+                state.Grounded = slot == AttackSlot.Ground;
+                state.Velocity = slot == AttackSlot.Ground ? new NVector3(14f, 0f, 0f) : default;
+                return state;
+            }
+            CharacterState before = At(0);
+            for (int ticks = 1; ticks < total; ticks++)
+            {
+                CharacterState now = At(ticks);
                 foreach (float alpha in new[] { 0.25f, 0.5f, 0.75f, 1f })
                 {
                     last.CopyFrom(animator.Shown);
@@ -203,37 +216,80 @@ namespace Airerage.Runtime.Tests
                     {
                         turned = Mathf.Max(turned, Quaternion.Angle(last.Rotations[i], animator.Shown.Rotations[i]));
                     }
-                    HumanoidMotion.Cell cell = clip.CellAt(ticks - 1 + alpha);
-                    Assert.That(animator.Cell, Is.SameAs(cell), $"{ticks - 1 + alpha}");
+                    Assert.That(animator.Cell, Is.Not.Null, $"{ticks - 1 + alpha}: コマ打ちの絵を見せる（{animator.Clip} {animator.OverClip}）");
                     Assert.That(turned > 1f, Is.EqualTo(animator.CellChanged), $"{ticks - 1 + alpha}: 絵が変わったコマだけ、姿勢が変わる（{turned:0.0} 度）");
-                    drawings += animator.CellChanged ? 1 : 0;
+                    if (animator.CellChanged)
+                    {
+                        seen.Add(animator.Cell);
+                    }
                     hair += animator.HairStep;
                     passed += animator.Step;
                 }
                 tick++;
                 before = now;
             }
-            Assert.That(drawings, Is.EqualTo(clip.Cells.Count), "どの絵も 1 回ずつ見せる");
+            Assert.That(seen.Count, Is.GreaterThanOrEqualTo(4), "絵が 4 枚以上");
+            Assert.That(seen.Any(c => c.Sweeps.Length > 0), Is.True, "速く動く絵には、オバケが付く");
+            Assert.That(seen.Any(c => Mathf.Abs(c.Squash.x - c.Squash.y) > 0.05f), Is.True, "つぶした絵・伸ばした絵がある");
+            if (slot != AttackSlot.Ground)
+            {
+                Assert.That(seen.Distinct().Count(), Is.EqualTo(seen.Count), "同じ絵へは戻らない");
+            }
             Assert.That(hair, Is.EqualTo(passed).Within(6f), "髪は、絵が変わったときにまとめて進む");
         }
 
+        /// <summary>アニメ調の動きは、判定のコマが、なめらかな動きと同じティックに来る。</summary>
         [Test]
-        public void TheSmoothMotion_CanStillBeChosen()
+        public void EveryMove_HasBothVersions_AndTheSmoothOneCanBeChosen([ValueSource(nameof(Slots))] AttackSlot slot, [Values(false, true)] bool grounded)
         {
             bool saved = MotionSettings.Anime;
             try
             {
-                MotionSettings.Anime = true;
-                Assert.That(Shown(Attacking(AttackSlot.AirSide, 6)).Clip, Is.EqualTo("gale_anime"));
+                CharacterState state = Attacking(slot, 3);
+                state.Grounded = grounded;
                 MotionSettings.Anime = false;
-                HumanoidAnimator animator = Shown(Attacking(AttackSlot.AirSide, 6));
-                Assert.That(animator.Clip, Is.EqualTo("gale"));
-                Assert.That(animator.Cell, Is.Null);
-                Assert.That(Shown(Attacking(AttackSlot.AirUp, 6)).Clip, Is.EqualTo("rise"), "ほかの技は変わらない");
+                HumanoidAnimator smooth = Shown(state, 1);
+                MotionSettings.Anime = true;
+                HumanoidAnimator anime = Shown(state, 1);
+                string name = smooth.OverClip.Length > 0 ? smooth.OverClip : smooth.Clip;
+                Assert.That(anime.OverClip.Length > 0 ? anime.OverClip : anime.Clip, Is.EqualTo(name + HumanoidMotion.AnimeTail));
+                Assert.That(smooth.Cell, Is.Null);
+                Assert.That(anime.Cell, Is.Not.Null);
             }
             finally
             {
                 MotionSettings.Anime = saved;
+            }
+        }
+
+        /// <summary>つむじ風のアニメ調: 向きは絵が決めるので、体の箱の回転を打ち消す（判定のコマでは、いつも同じ向きで蹴る）。</summary>
+        [Test]
+        public void TheAnimeWhirl_KeepsItsOwnTurn([Values(1, -1)] int facing)
+        {
+            GameObject model = Object.Instantiate(Prefab());
+            var box = new GameObject("Box");
+            try
+            {
+                model.transform.SetParent(box.transform, false);
+                var view = model.GetComponent<HumanoidModelView>();
+                Transform hips = BonesOf(view.Model)["Hips"];
+                AttackData attack = Config.Combat.Get(AttackSlot.AirNeutral);
+                int tick = 0;
+                foreach (int at in new[] { 12, 13, 18, 19 })
+                {
+                    CharacterState state = Attacking(AttackSlot.AirNeutral, at);
+                    state.Facing = facing;
+                    box.transform.rotation = Quaternion.Euler(0f, BoostAuraView.SpinAngle(attack, at) * facing, 0f);
+                    Render(view, state, ++tick);
+                    Quaternion turned = hips.rotation;
+                    box.transform.rotation = Quaternion.identity;
+                    float forward = Vector3.Dot(turned * Vector3.up, Vector3.forward);
+                    Assert.That(Mathf.Abs(forward), Is.LessThan(0.5f), $"{at}: 体は画面の中で傾く（奥や手前へ倒れない。{forward:0.00}）");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(box);
             }
         }
 
@@ -425,7 +481,7 @@ namespace Airerage.Runtime.Tests
             cloak.Velocity = run.Velocity;
             Hold(animator, cloak, 6, ref tick);
             Assert.That(animator.Clip, Is.EqualTo("run"));
-            Assert.That(animator.OverClip, Is.EqualTo("cloak"));
+            Assert.That(animator.OverClip, Is.EqualTo("cloak_anime"));
         }
 
         /// <summary>照準の方向に出すアイテムは、狙っている間は構え、出したら投げる。自分に使うアイテムは掲げる。</summary>
@@ -479,8 +535,9 @@ namespace Airerage.Runtime.Tests
         {
             HumanoidMotion motion = Load();
             HumanoidAnimator animator = Shown(Attacking(AttackSlot.AirDown, Config.Combat.KoChargeTick()), 1);
-            Assert.That(motion["burst"].TryGetMark("hold", out float hold), Is.True);
+            Assert.That(motion[animator.Clip].TryGetMark("hold", out float hold), Is.True);
             Assert.That(animator.Frame, Is.EqualTo(hold).Within(0.01f));
+            Assert.That(animator.Cell.Sweeps, Is.Empty, "ためている間は、丸まった絵のまま");
         }
 
         [Test]
@@ -579,7 +636,7 @@ namespace Airerage.Runtime.Tests
                     }
                 }
             }
-            foreach (string clip in new[] { "run", "air", "gale_anime", "whirl", "dash", "hang", "hit", "guard" })
+            foreach (string clip in new[] { "run", "air", "gale_anime", "whirl_anime", "dash_anime", "hang", "hit", "guard" })
             {
                 Assert.That(seen, Does.Contain(clip), "一度も出ていない動きがある（台本を見直す）");
             }

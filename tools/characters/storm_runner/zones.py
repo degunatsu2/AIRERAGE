@@ -24,7 +24,6 @@ SOURCES = dict(
     Shoes=('BDF20A', '1B2142', 'F0F1F8'),           # 差し色、紺、白
     Hair=('4A3A38', '14D0C0'),                      # 髪、髪留め
     Face=('FFDCC5',), Skin=('FFDCC5',),             # 肌（面の全部）
-    Anklet=('14D8C6',),                             # 足首の帯の線
 )
 WHOLE = ('Compression', 'Face', 'Skin')
 
@@ -57,9 +56,6 @@ def split(part, im):
         far[..., 1] += np.where(lab[..., 1] < -.05, 0, .1)
     w = 1 / (far + 2e-4) ** 3
     w = w / w.sum(-1, keepdims=True)
-    if part == 'Anklet':
-        # 帯は、光る線だけを替える（地の紺はそのまま）
-        w *= np.clip((-lab[..., 1:2] - .035) / .03, 0, 1)
     return w
 
 
