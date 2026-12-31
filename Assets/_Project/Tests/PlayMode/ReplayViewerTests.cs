@@ -133,6 +133,15 @@ namespace Airerage.PlayMode.Tests
             Assert.That(replay.SameBuild, Is.True);
             Assert.That(replay.CharacterCount, Is.EqualTo(4));
             Assert.That(UnityEngine.Object.FindFirstObjectByType<ReplayHud>(), Is.Not.Null, "タイムラインの表示がない");
+            // 試合と同じ技の効果とアイテムの表示がある（2026-12-31 まで、再生のシーンに入っていなかった。docs/15 6.86）。
+            foreach (Type view in new[]
+            {
+                typeof(WorldObjectsView), typeof(ChargeAuraView), typeof(SpaceEffectsView), typeof(PastryEffectsView), typeof(ElectricEffectsView),
+                typeof(ThiefEffectsView), typeof(JuggernautEffectsView), typeof(ItemEffectsView),
+            })
+            {
+                Assert.That(UnityEngine.Object.FindFirstObjectByType(view), Is.Not.Null, $"再生の画面に {view.Name} がない");
+            }
 
             // 先へ飛ぶ（少しずつ）: 600 ティックの状態を覚えて、終わりまで飛ぶと、抜けたときと同じ状態。
             replay.TogglePause();

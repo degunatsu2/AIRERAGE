@@ -554,7 +554,8 @@ flowchart TD
   Enter ／ A で再生、S ／ Y で SAVED に残す、Del ／ X を 3 秒以内に 2 回で消す（タイムアタックの走りは新しい記録で置き換わるので消せない）。
 - 再生（`Runtime/Simulation/ReplayRunner.cs`・シーン `Match_Replay`）: 記録のステージのシーンに重ねる（`GameFlow.StartReplay`）。記録の設定
   （`ReplaySetup`）とシーンのステージからワールドを作り（試合と同じ `MatchWorldFactory`）、記録の入力で進める。試合と同じ表示（コイン・拠点・
-  コンボ・右上の札・頭上の札・告知）に、タイムライン（`Runtime/Presentation/ReplayHud.cs`）を足す。カメラ（`ReplayCamera`）は初めはステージ全体
+  コンボ・右上の札・頭上の札・告知・技の効果とアイテム〈2026-12-31 から。それまでシーンに入っていなかった。`docs/15` 6.86〉）に、
+  タイムライン（`Runtime/Presentation/ReplayHud.cs`）を足す。カメラ（`ReplayCamera`）は初めはステージ全体
   （ネットワーク対戦の記録は自分）、Tab ／ Y で順に、1〜8 でその人、0 でステージ全体。ホイールで追うときの距離。
   - 操作: Space ／ A 止める・再生、← → ／ LB RB 5 秒戻る・進む、Q ／ E と LT ／ RT 前・次の撃破、↑ ↓ と十字キーの上下で速さ（×0.25・×0.5・×1・
     ×2・×4）、, ／ . と十字キーの左右で 1 コマ（押し続けると連続）、Home 見始めへ、I ／ O と L3 ／ R3 切り抜きの始め・終わり、Backspace ／ B
