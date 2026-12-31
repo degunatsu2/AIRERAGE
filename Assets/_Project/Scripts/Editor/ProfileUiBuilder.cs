@@ -52,6 +52,9 @@ namespace Airerage.Editor
             template.SetRecede(true, 0.82f);
             template.SetAccent(MenuAccents.Network, true);
             MenuUiBuilder.AddTextMotion(template, true, "0W / 0", "0戦0勝");
+            // 札の右の小さな説明（持っているか・設定中か、勝ちの数など）は、ショップと同じく、選んでいない行にもいつも出す（ユーザーの要望、2026-12-31）。
+            template.SetSubAlways(true);
+            template.Sub.fontSize = 22;
 
             // 右: 見出しの札と数字の説明の札（リプレイの一覧と同じ位置）。
             HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(panel, "Heading", 0.8f, 0f, 116f, 64, 900f, 46f);

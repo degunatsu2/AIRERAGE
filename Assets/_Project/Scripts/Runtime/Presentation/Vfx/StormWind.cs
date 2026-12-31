@@ -549,7 +549,7 @@ namespace Airerage.Runtime.Presentation.Vfx
         }
 
         /// <summary>
-        /// キャッスルインジエアー: 足の後ろの光の翼（骨組み 1 対と、浮いた羽 2 対。WingPainter）と、足もとから立ちのぼる透ける気流。age・left は秒、velocity は動く速さ（m/s）、
+        /// キャッスルインジエアー: かかとの後ろに浮く光の羽（WingPainter）と、足もとから立ちのぼる透ける気流。age・left は秒、velocity は動く速さ（m/s）、
         /// now は試合の時刻（秒。散る羽根を放した時刻に使う）。
         /// </summary>
         public void Castle(in WindTone tone, Vector3 center, FootPose[] feet, int facing, float age, float left, Vector2 velocity, float now)
@@ -625,7 +625,7 @@ namespace Airerage.Runtime.Presentation.Vfx
                 {
                     float angle = (20f + 14f * i) * Mathf.Deg2Rad;
                     var away = new Vector3(-Mathf.Cos(angle) * facing, Mathf.Sin(angle), 0f);
-                    _feathers.Release(now, _wings.PointOn(i % 2, 0.3f) + away * 0.15f, away * Mathf.Lerp(2.2f, 4.2f, Mathf.Repeat(i * 0.618f, 1f)), 0.28f);
+                    _feathers.Release(now, _wings.PointOn(i % 2, 0.3f) + away * 0.15f, away * Mathf.Lerp(2.2f, 4.2f, Mathf.Repeat(i * 0.618f, 1f)), 0.19f);
                 }
             }
             if (remaining > WingPainter.CloseSeconds && left <= WingPainter.CloseSeconds)

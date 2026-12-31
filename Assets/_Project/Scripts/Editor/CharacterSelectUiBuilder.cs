@@ -286,14 +286,7 @@ namespace Airerage.Editor
             option.Configure(plate, label, null, theme);
             option.SetExternal(true);
             option.SetAccent(theme, true);
-            if (character != null)
-            {
-                // 選んだ札にはキャラクターの色が流れ込む（C2）。縁は中より濃い色にして、境目を見せる（2026-11-16 のユーザーの要望）。
-                option.SetSelectedBorder(Skin.Ink);
-            }
             MenuUiBuilder.ApplyMainMenuEffects(option, RecedeOnWhite);
-            // 選んだ札にはキャラクターの色が流れ込む（D-89 の C2）ので、「›››」は白にする。
-            option.SetWhiteChevrons(true);
             var icon = go.AddComponent<CharacterIcon>();
             icon.Configure(index);
             return icon;

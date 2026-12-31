@@ -32,8 +32,6 @@ namespace Airerage.Runtime.UI
 
         [Tooltip("文字でなく印（絵や記号）か。紙の上でも、元の色に近い明るさで見せる")]
         [SerializeField] private bool _mark;
-        // 札の面と文字の間に流れ込んでいる色（濃さ 0 なら、ない）。画面の切り替えの写しにも引き継ぐために残す。
-        [SerializeField, HideInInspector] private Color _under = Color.clear;
 
         private SlantedPlate _plate;
 
@@ -60,24 +58,8 @@ namespace Airerage.Runtime.UI
             ink._mark = mark;
         }
 
-        /// <summary>
-        /// 札の面の上に別の色 face が流れ込んで、文字がその上に載っている間の、文字の下の色（キャラクター選択の選んだ札。濃さ 0 で札の面に戻す）。
-        /// </summary>
-        public void SetUnder(Color face)
-        {
-            if (face == _under)
-            {
-                return;
-            }
-            _under = face;
-            if (graphic != null)
-            {
-                graphic.SetVerticesDirty();
-            }
-        }
-
         /// <summary>今の文字の下の面の種類（札がなければ暗い面）。</summary>
-        public Face Kind => _under.a > 0.5f ? KindOf(_under) : Plate != null ? KindOf(Plate.color) : Face.Dark;
+        public Face Kind => Plate != null ? KindOf(Plate.color) : Face.Dark;
 
         /// <summary>面の色 face の種類。</summary>
         public static Face KindOf(Color face)

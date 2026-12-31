@@ -131,7 +131,7 @@ namespace Airerage.PlayMode.Tests
             },
             new Take
             {
-                Name = "castle", Start = new NVector3(0f, 0.9f, 0f),
+                Name = "castle", Start = new NVector3(-8f, 0.9f, 0f),
                 Beats = new[] { new Beat(15, before: runner => Change(runner, (ref CharacterState s) => s.Combat.Gauge = CombatTuning.MaxGauge)), new Beat(4, 0f, InputButtons.Super), new Beat(55), new Beat(45, 1f), new Beat(6, 1f, InputButtons.Jump), new Beat(34, 1f), new Beat(6, -1f, InputButtons.Jump),
                     new Beat(44, -1f), new Beat(20), new Beat(70, before: runner => Change(runner, (ref CharacterState s) => s.Combat.SkyBoostTicksLeft = 26)) },
             },
@@ -235,6 +235,23 @@ namespace Airerage.PlayMode.Tests
                     _tick = 0;
                 }
                 return true;
+            }
+        }
+
+        /// <summary>
+        /// 撮る瞬間を、すべての部品の LateUpdate の後にする（コルーチンの yield return null は LateUpdate の前に戻るので、そこで撮ると、
+        /// LateUpdate で描く技のエフェクトだけが 1 コマ前の位置で写る）。
+        /// </summary>
+        [DefaultExecutionOrder(20000)]
+        private sealed class Shutter : MonoBehaviour
+        {
+            public Action Press;
+
+            private void LateUpdate()
+            {
+                Action press = Press;
+                Press = null;
+                press?.Invoke();
             }
         }
 
@@ -375,20 +392,24 @@ namespace Airerage.PlayMode.Tests
                     runner.SetPlayerState(start);
                     var script = new Script(take.Beats);
                     runner.InputOverride = script;
+                    var shutter = new GameObject("Shutter").AddComponent<Shutter>();
                     int total = take.Beats.Sum(b => b.Ticks);
+                    Prepare(script, take, runner);
                     for (int frame = 0; frame < total; frame++)
                     {
-                        if (script.Starting >= 0)
-                        {
-                            take.Beats[script.Starting].Before?.Invoke(runner);
-                        }
                         yield return null;
                         log.Add($"{take.Name} {frame} {Describe(runner)}");
-                        if (frame % every == 0)
+                        string path = frame % every == 0 ? $"{folder}/{frame:0000}.png" : null;
+                        shutter.Press = () =>
                         {
-                            studio.Shoot(camera, runner.PlayerView.transform.position + new Vector3(0f, 0.1f, 0f), take.Height, $"{folder}/{frame:0000}.png");
-                        }
+                            if (path != null)
+                            {
+                                studio.Shoot(camera, runner.PlayerView.transform.position + new Vector3(0f, 0.1f, 0f), take.Height, path);
+                            }
+                            Prepare(script, take, runner);
+                        };
                     }
+                    yield return null;                      // 最後の 1 枚を撮り終えるまで待つ
                 }
             }
             finally
@@ -397,6 +418,15 @@ namespace Airerage.PlayMode.Tests
                 MotionSettings.Anime = anime;
                 QualitySettings.SetQualityLevel(quality, true);
                 File.WriteAllLines($"{Folder}/log.txt", log);
+            }
+        }
+
+        // 次の区切りの前の用意（状態の書き換え）。
+        private static void Prepare(Script script, Take take, SimulationRunner runner)
+        {
+            if (script.Starting >= 0)
+            {
+                take.Beats[script.Starting].Before?.Invoke(runner);
             }
         }
 
@@ -424,6 +454,7 @@ namespace Airerage.PlayMode.Tests
                 {
                     yield return null;
                 }
+                var shutter = new GameObject("Shutter").AddComponent<Shutter>();
                 for (int frame = 0; frame < ticks; frame++)
                 {
                     yield return null;
@@ -431,9 +462,11 @@ namespace Airerage.PlayMode.Tests
                     log.Add($"match {frame} {Describe(runner.GetState(0), view)}");
                     if (frame % every == 0)
                     {
-                        studio.Shoot(Camera.main, view.transform.position + new Vector3(0f, 0.3f, 0f), 6f, $"{folder}/{frame:0000}.png");
+                        string path = $"{folder}/{frame:0000}.png";
+                        shutter.Press = () => studio.Shoot(Camera.main, view.transform.position + new Vector3(0f, 0.3f, 0f), 6f, path);
                     }
                 }
+                yield return null;                          // 最後の 1 枚を撮り終えるまで待つ
             }
             finally
             {

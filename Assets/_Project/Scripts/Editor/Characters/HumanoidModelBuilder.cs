@@ -75,8 +75,8 @@ namespace Airerage.Editor.Characters
         private static readonly Vector3 FingerTip = new Vector3(-0.094f, -0.065f, 0.007f);
         private static readonly Vector3 ThumbRoot = new Vector3(-0.004f, -0.010f, 0.012f);
 
-        // 足首の骨から、かかとの後ろ（足に付ける光の翼の付け根）まで（Unity でのモデルの軸、m）。
-        private static readonly Vector3 Heel = new Vector3(0f, 0.035f, -0.10f);
+        // 足首の骨から、靴のかかとの後ろ（光の羽が浮く線の始まり）まで（Unity でのモデルの軸、m）。
+        private static readonly Vector3 Heel = new Vector3(0f, -0.012f, -0.095f);
 
         // 見えない所に出たと判断されて消えないように、体の真ん中からこれだけは描く範囲とみなす（m。伸ばした手足と、なびく髪まで）。
         private const float DrawnRadius = 1.6f;

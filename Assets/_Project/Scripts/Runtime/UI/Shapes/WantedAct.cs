@@ -8,7 +8,8 @@ namespace Airerage.Runtime.UI.Shapes
     /// 2. 大きな手配書が回りながら飛んできて叩きつけられ（LandAt）、破片が散る。「WANTED」が 1 字ずつ打たれ、所持コインの数が数え上がる。
     /// 3. しまの帯は、サイレンの高い音と低い音（BeatSeconds ごと）に合わせて、向きと明るさが入れ替わる。
     /// 4. 手配書が小さく畳まれて、札のロゴの所へ飛び込む（Seconds）。そこで札に「WANTED!」の判が押される（PlayerBlade.Stamp）。
-    /// 座標は、手配書の置き場所の真ん中が原点・上が正（OnGUI のピクセル）。時刻だけから 1 枚を描く。
+    /// 座標は、手配書の置き場所の真ん中が原点・上が正（OnGUI のピクセル）。時刻だけから 1 枚を描く。中の寸法は大きさ 1 の座標で書き、<see cref="Scale"/> 倍で
+    /// 描く（ユーザーの要望、2026-12-31: 場所を取りすぎるので 2/3 に）。
     /// </summary>
     public static class WantedAct
     {
@@ -22,9 +23,16 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>サイレンの高い音と低い音が入れ替わる間隔（SoundId.WantedSiren と同じ）。</summary>
         public const float BeatSeconds = 0.3f;
 
-        /// <summary>手配書の大きさ。</summary>
-        public const float Width = 292f;
-        public const float Height = 162f;
+        /// <summary>演出全体の大きさ。</summary>
+        public const float Scale = 2f / 3f;
+
+        /// <summary>描いた手配書の大きさ（OnGUI のピクセル）。</summary>
+        public const float Width = CardWidth * Scale;
+        public const float Height = CardHeight * Scale;
+
+        // 手配書の大きさ（大きさ 1 の座標）。
+        private const float CardWidth = 292f;
+        private const float CardHeight = 162f;
 
         /// <summary>手配書の中の、ロゴを置く四角（手配書の座標。真ん中と、1 辺）。</summary>
         public static readonly Vector2 LogoAt = new Vector2(-92f, -21f);
@@ -34,8 +42,15 @@ namespace Airerage.Runtime.UI.Shapes
         private const float Cut = 0.17f;
         private static readonly Color Red = new Color(0.96f, 0.16f, 0.13f);
 
-        /// <summary>時刻 t の手配書の場所・傾き（度。反時計回りが正）・大きさ。to は、札のロゴの真ん中。</summary>
+        /// <summary>時刻 t の手配書の場所・傾き（度。反時計回りが正）・大きさ（手配書の座標の 1 が何ピクセルか）。to は、札のロゴの真ん中。</summary>
         public static void Place(float t, Vector2 to, out Vector2 at, out float degrees, out float scale)
+        {
+            Fly(t, to / Scale, out at, out degrees, out scale);
+            at *= Scale;
+            scale *= Scale;
+        }
+
+        private static void Fly(float t, Vector2 to, out Vector2 at, out float degrees, out float scale)
         {
             float land = UiEase.Span(t, 0.02f, LandAt - 0.02f);
             float fold = UiEase.Span(t, FoldAt, Seconds - FoldAt);
@@ -45,7 +60,7 @@ namespace Airerage.Runtime.UI.Shapes
                 float go = UiEase.InCubic(fold);
                 at = Vector2.Lerp(Vector2.zero, to, go) + new Vector2(0f, 46f * Mathf.Sin(go * Mathf.PI));
                 degrees = Mathf.Lerp(5f, -24f, go);
-                scale = Mathf.Lerp(1f, 0.16f, go) + 0.10f * Mathf.Sin(Mathf.Min(1f, fold * 2.6f) * Mathf.PI) * (1f - go);
+                scale = Mathf.Lerp(1f, 0.16f / Scale, go) + 0.10f * Mathf.Sin(Mathf.Min(1f, fold * 2.6f) * Mathf.PI) * (1f - go);
                 return;
             }
             float hit = Mathf.Max(0f, t - LandAt);
@@ -61,6 +76,9 @@ namespace Airerage.Runtime.UI.Shapes
         /// </summary>
         public static void Paint(ShapeBrush b, float t, Vector2 to, int coins, string name, float flash)
         {
+            b.Save();
+            b.Scale(Scale);
+            to /= Scale;
             float open = UiEase.Expo(UiEase.Span(t, 0f, 0.2f));
             float close = UiEase.InCubic(UiEase.Span(t, FoldAt - 0.02f, 0.2f));
             bool high = Mathf.FloorToInt(t / BeatSeconds) % 2 == 0;
@@ -69,14 +87,14 @@ namespace Airerage.Runtime.UI.Shapes
                 Back(b, t, open, close, high);
             }
             ActParts.Shards(b, Vector2.zero, 17, 16, 0f, 180f, 96f, 150f, 19f, UiEase.Span(t, LandAt, 0.5f), Red, Skin.Ink, Color.white);
-            Place(t, to, out Vector2 at, out float degrees, out float scale);
+            Fly(t, to, out Vector2 at, out float degrees, out float scale);
             if (t > FoldAt + 0.06f)
             {
                 // 札へ飛び込む跡。
                 for (int i = 1; i <= 3; i++)
                 {
-                    Place(t - 0.022f * i, to, out Vector2 was, out _, out float size);
-                    b.Diamond(was, Height * 0.34f * size, ActParts.Fade(Red, 0.55f - 0.14f * i));
+                    Fly(t - 0.022f * i, to, out Vector2 was, out _, out float size);
+                    b.Diamond(was, CardHeight * 0.34f * size, ActParts.Fade(Red, 0.55f - 0.14f * i));
                 }
             }
             b.Save();
@@ -85,10 +103,12 @@ namespace Airerage.Runtime.UI.Shapes
             b.Scale(scale);
             Card(b, t, coins, name, high, flash);
             b.Restore();
+            b.Restore();
         }
 
-        /// <summary>手配書の中の、名前の場所（手配書の座標）。</summary>
-        public static Rect NameBox => new Rect(-36f, 0f, 166f, 18f);
+        /// <summary>手配書の中の、名前の場所と、字の高さの上限（手配書の座標）。</summary>
+        public static Rect NameBox => new Rect(-36f, -2f, 166f, 22f);
+        public const float NameSize = 19f;
 
         // 後ろの赤い刃と、上下の警告のしま。
         private static void Back(ShapeBrush b, float t, float open, float close, bool high)
@@ -124,8 +144,8 @@ namespace Airerage.Runtime.UI.Shapes
 
         private static void Card(ShapeBrush b, float t, int coins, string name, bool high, float flash)
         {
-            const float w = Width;
-            const float h = Height;
+            const float w = CardWidth;
+            const float h = CardHeight;
             b.Save();
             b.Move(-7f, -8f);
             Skin.Blade(b, w, h, Skin.Ink, Cut, 0f);
@@ -163,7 +183,7 @@ namespace Airerage.Runtime.UI.Shapes
             Rect box = NameBox;
             if (name != null)
             {
-                float letter = Mathf.Min(14f, box.width / Mathf.Max(0.1f, ShapeBrush.Width(name, 1f, 0.03f)));
+                float letter = Mathf.Min(NameSize, box.width / Mathf.Max(0.1f, ShapeBrush.Width(name, 1f, 0.03f)));
                 b.Text(name, box.xMin, box.center.y - letter * 0.5f, letter, 0f, Skin.Ink, 0.03f);
             }
             float count = UiEase.OutCubic(UiEase.Span(t, LandAt + 0.05f, 0.42f));

@@ -526,7 +526,7 @@ public static class Scenes
             Ended = t - ended,
             Linger = PraiseAct.Hold(PraiseAct.StageOf(count)),
             Alpha = 1f,
-        }, width);
+        });
     }
 
     // 右の端・左上の角・下の端で、1 秒ごとに。

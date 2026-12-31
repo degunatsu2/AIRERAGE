@@ -15,46 +15,45 @@ namespace Airerage.Runtime.Presentation.Vfx
     }
 
     /// <summary>
-    /// 光の翼（STORM RUNNER の R「キャッスルインジエアー」。docs/28 3.4）: かかとの後ろに、硬い骨組みを 1 本ずつ（1 対）。その外に少し離れて、光の粒でできた
-    /// 羽が上と下に 1 組ずつ浮く（2 対。2026-12-31 のユーザーの要望）。
-    /// 立っているときは後ろの上へ開き、速く動くほど進む向きの逆へなびく。足の向きにも少し付いて回る。羽は骨組みに遅れて付いていく（つながっていない）。
+    /// 光の翼（STORM RUNNER の R「キャッスルインジエアー」。docs/28 3.4）: つま先からかかとへの線を後ろへ延ばした所に、光の粒でできた小さな羽が、
+    /// 上と下に 1 組ずつ浮く。足にはつながっていない（骨組みはない。2026-12-31 のユーザーの要望）。
+    /// 足の向きが変わると、羽も同じ線の上へ少し遅れて付いていく。速く動くほど、進む向きの逆へなびく。
     /// 散る羽根は FeatherTrail（放した場所に残って消える）。
     /// </summary>
     public sealed class WingPainter
     {
         private static readonly int LightId = Shader.PropertyToID("_Light");
         private static readonly int MidId = Shader.PropertyToID("_Mid");
-        private static readonly int DeepId = Shader.PropertyToID("_Deep");
         private static readonly int OpenId = Shader.PropertyToID("_Open");
         private static readonly int BendId = Shader.PropertyToID("_Bend");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private static readonly int GlowId = Shader.PropertyToID("_Glow");
         private static readonly int FlowId = Shader.PropertyToID("_Flow");
 
-        // 暗い面の色（主な色から青へ寄せる）。
-        private static readonly Color TipColor = new Color(0.02f, 0.18f, 0.52f);
-
         /// <summary>開くまで・消え始めてから消えるまで（秒）。</summary>
         public const float OpenSeconds = 0.5f;
         public const float CloseSeconds = 0.4f;
 
         // 大きさ（メッシュの長さ 1 が何 m か。上の羽の先までは、この 1.2 倍）。
-        private const float NearSize = 0.53f;
-        private const float FarSize = 0.45f;
+        private const float NearSize = 0.27f;
+        private const float FarSize = 0.23f;
 
-        // 立っているときの翼の向き（後ろを 0 度、上を 90 度とした、メッシュの +X の向き）。
-        private const float RestAngle = 21f;
+        // かかとから、羽の組の真ん中までの長さ（m）。
+        private const float Gap = 0.11f;
+
+        // 足の向きに足す、後ろの少し上への向き（後ろを 0 度、上を 90 度とした、メッシュの +X の向き）と、その強さ。
+        private const float RestAngle = 34f;
+        private const float RestPull = 0.55f;
 
         /// <summary>羽の組の数（足 1 つにつき。上と下）。</summary>
         public const int Sets = 2;
 
-        // 羽の組の置き方（メッシュの長さで）: 真ん中の羽の付け根の場所（骨組みから離れた所）、向き、大きさ、骨組みに付いていく速さ（小さいほど遅れる）。
-        private static readonly Vector2[] SetAt = { new Vector2(0.375f, 0.225f), new Vector2(0.300f, -0.185f) };
+        // 羽の組の置き方（かかとの延長線の上の点から。メッシュの長さで）: 真ん中の羽の付け根の場所、向き、大きさ、足に付いていく速さ（小さいほど遅れる）。
+        private static readonly Vector2[] SetAt = { new Vector2(0.03f, 0.19f), new Vector2(-0.03f, -0.15f) };
         private static readonly float[] SetDegrees = { 14f, -28f };
         private static readonly float[] SetSize = { 1f, 0.68f };
         private static readonly float[] SetFollow = { 10f, 7.5f };
 
-        private readonly float[] _angles = new float[2];
         private readonly float[] _setAngles = new float[2 * Sets];
         private float _drawnAt = float.NegativeInfinity;
 
@@ -80,28 +79,22 @@ namespace Airerage.Runtime.Presentation.Vfx
                 // 手前（カメラの側）の足は、画面の奥行きで決める（向きで左右の足が入れ替わる）。
                 bool far = feet[side].Heel.z > feet[1 - side].Heel.z;
                 float target = Aim(feet[side].Back, facing, velocity);
-                _angles[side] = restart ? target : Mathf.LerpAngle(_angles[side], target, 1f - Mathf.Exp(-passed * 18f));
                 float size = far ? FarSize : NearSize;
                 float opacity = far ? 0.85f : 1f;
                 var scale = new Vector3(-size * facing, size, size);
-                Vector3 root = feet[side].Heel;
-
-                // 骨組み（足に付いて回る。羽ばたかない）。
-                Set(pool.Block, tone, open, Vector4.zero, new Vector4(cut, opacity, 0.9f * Mathf.Clamp01(1f - age / 0.22f), 0f), age);
-                Quaternion turn = Turn(_angles[side] + (far ? 10f : 0f), facing, far);
-                pool.Draw(kit.WingFrame, kit.Wings, root, turn, scale, far ? -2 : 1);
-
                 for (int k = 0; k < Sets; k++)
                 {
-                    // 羽: 骨組みの向きを少し遅れて追い、上と下で違う拍子に羽ばたき、骨組みから離れたり寄ったりして浮く。
+                    // 足の向きを少し遅れて追い、上と下で違う拍子に羽ばたき、かかとから離れたり寄ったりして浮く。
                     int n = side * Sets + k;
                     _setAngles[n] = restart ? target : Mathf.LerpAngle(_setAngles[n], target, 1f - Mathf.Exp(-passed * SetFollow[k]));
                     float own = phase - side * 0.7f - k * 0.9f;
                     float beat = Mathf.Sin(own + 0.45f * Mathf.Sin(own));
                     float degrees = _setAngles[n] + (far ? 10f : 0f) + beat * Mathf.Lerp(7f, 4f, speed01) * (k == 0 ? 1f : -0.8f);
                     Quaternion set = Turn(degrees, facing, far);
-                    float away = 1f + 0.10f * Mathf.Sin(own * 0.5f + 1.1f) + 0.12f * speed01;
-                    Vector3 at = root + set * Vector3.Scale(SetAt[k] * away, scale);
+                    float line = _setAngles[n] * Mathf.Deg2Rad;
+                    float away = Gap * (1f + 0.14f * Mathf.Sin(own * 0.5f + 1.1f) + 0.25f * speed01);
+                    Vector3 center = feet[side].Heel + new Vector3(-Mathf.Cos(line) * facing, Mathf.Sin(line), 0f) * away;
+                    Vector3 at = center + set * Vector3.Scale(SetAt[k], scale);
                     Set(pool.Block, tone, open, new Vector4(0.10f * Mathf.Sin(own - 0.9f), 0.05f * Mathf.Sin(own - 1.4f), 0.04f + 0.04f * beat, 0f),
                         new Vector4(cut, opacity, 0.9f * Mathf.Clamp01(1f - age / 0.22f), 0f), age + n * 0.37f);
                     pool.Draw(kit.Wing, kit.Wings, at, set * Quaternion.AngleAxis(-SetDegrees[k] * facing, Vector3.forward), scale * SetSize[k], far ? -1 : 2);
@@ -135,18 +128,17 @@ namespace Airerage.Runtime.Presentation.Vfx
         {
             var rest = new Vector2(Mathf.Cos(RestAngle * Mathf.Deg2Rad), Mathf.Sin(RestAngle * Mathf.Deg2Rad));
             var foot = new Vector2(-back.x * facing, back.y);
-            var wind = new Vector2(velocity.x * facing, -velocity.y) / 11f;
-            Vector2 aim = rest + foot * 0.35f + Vector2.ClampMagnitude(wind, 1.8f);
-            // 前（体の側）へは倒れない。足を通り抜けて見えるのを防ぐ。
+            var wind = new Vector2(velocity.x * facing, -velocity.y) / 22f;
+            Vector2 aim = foot + rest * RestPull + Vector2.ClampMagnitude(wind, 0.7f);
+            // 前（すねの側）へは倒れない。つま先を伸ばしたときに、足を通り抜けて見えるのを防ぐ。
             float degrees = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;
-            return Mathf.Clamp(degrees, -80f, 62f);
+            return Mathf.Clamp(degrees, -80f, 68f);
         }
 
         private static void Colour(MaterialPropertyBlock block, in WindTone tone)
         {
             block.SetColor(LightId, tone.Light);
             block.SetColor(MidId, tone.Mid);
-            block.SetColor(DeepId, Color.Lerp(tone.Mid, TipColor, 0.8f));
         }
 
         /// <summary>散る羽根 1 枚の様子を入れる（apart = ほどけ具合。0 羽根のまま → 1 光の粒になって消える）。</summary>
@@ -187,7 +179,7 @@ namespace Airerage.Runtime.Presentation.Vfx
         public Vector3 PositionOf(int index, float now) => At(_feathers[index], now - _feathers[index].Born);
 
         /// <summary>from から 1 枚放す。push は放した勢い（m/s。すぐに弱まる）。</summary>
-        public void Release(float now, Vector3 from, Vector3 push, float size = 0.32f)
+        public void Release(float now, Vector3 from, Vector3 push, float size = 0.21f)
         {
             if (_feathers.Count == Most)
             {

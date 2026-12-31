@@ -8,7 +8,7 @@ PRESET  CharacterPresets のメソッドの名前（例 StormRunner）。箱の�
 TAKE    場面の名前（side・up・neutral・down・dash …）、SLOT は AirSide・AirUp・AirNeutral・AirDown・Ground
 height  その場面の Height（MotionFilmTests の Take。初めは 3.4、down は 5）、zoom は AIRERAGE_FILM_ZOOM の値
 
-要る物: Python の Pillow。撮った絵は記録（log.txt）より 1 コマ遅れて写るので、箱も 1 コマ遅らせて重ねる。
+要る物: Python の Pillow。撮った絵の番号と記録（log.txt）の番号は同じコマ。
 """
 import argparse
 import math
@@ -57,7 +57,7 @@ def main():
         match = re.match(rf'{re.escape(a.take)} (\d+) .* f(-?1) Attack/{a.slot}/(\d+) ', line)
         if not match:
             continue
-        frame, facing, tick = int(match[1]) + 1, int(match[2]), int(match[3])
+        frame, facing, tick = int(match[1]), int(match[2]), int(match[3])
         path = film / a.take / f'{frame:04d}.png'
         live = [hit for hit in hits if tick >= hit['start'] and (hit['forever'] or tick < hit['start'] + hit['active'])]
         if not live or not path.exists():

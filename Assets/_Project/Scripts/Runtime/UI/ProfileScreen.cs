@@ -516,11 +516,12 @@ namespace Airerage.Runtime.UI
                     row.SetLabel(CardItemName(item, Loc.Japanese));
                     if (Equipped(item))
                     {
-                        row.SetSub("EQUIPPED", "設定中");
+                        row.SetSub("EQUIPPED", item.Key.Length == 0 ? "設定中" : "所持・設定中");
                     }
                     else if (owned)
                     {
-                        row.SetSub(item.IsTitle ? "TITLE" : "PATTERN", item.IsTitle ? "称号" : "模様");
+                        // 「称号なし」は持ち物ではないので、何も出さない。
+                        row.SetSub(item.Key.Length == 0 ? string.Empty : "OWNED", item.Key.Length == 0 ? string.Empty : "所持");
                     }
                     else
                     {

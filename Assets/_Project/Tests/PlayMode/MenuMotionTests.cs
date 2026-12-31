@@ -219,13 +219,16 @@ namespace Airerage.PlayMode.Tests
                 var group = menu.CharacterSelect.GetComponent<CanvasGroup>();
                 Assert.That(group == null || group.alpha >= 0.999f, Is.True, "演出が終わってもキャラクター選択が透明のまま");
 
-                // キャラクター選択の演出（D-89）: 演出の部品があり、カーソルの枠が光り、乗せたアイコンのロゴが持ち上がり色が流れ込む。
+                // キャラクター選択の演出（D-89）: 演出の部品があり、カーソルの枠が光り、乗せたアイコンのロゴが持ち上がる。
                 var motion = menu.CharacterSelect.GetComponent<CharacterSelectMotion>();
                 Assert.That(motion, Is.Not.Null, "キャラクター選択の演出がない");
                 int hovered = menu.CharacterSelect.CursorIndex(0);
                 yield return WaitSeconds(0.35f);
                 Assert.That(motion.PopOf(hovered), Is.GreaterThan(0.8f), "乗せたアイコンのロゴが持ち上がらない（C1）");
-                Assert.That(motion.FloodOf(hovered), Is.GreaterThan(0.8f), "乗せたアイコンに色が流れ込まない（C2）");
+                // 選んだ札は、ほかのメニューの札と同じ白黒の反転（色の流れ込み C2 は 2026-12-31 のユーザーの要望でなくした）。
+                SlantedPlate chosen = menu.CharacterSelect.Icon(hovered).GetComponent<SlantedPlate>();
+                Assert.That(PlateInk.KindOf(chosen.color), Is.EqualTo(PlateInk.Face.Dark), "選んだ名前の札が墨の面にならない");
+                Assert.That(chosen.transform.Find("Flood"), Is.Null, "選んだ名前の札に色が流れ込む");
                 Assert.That(menu.CharacterSelect.CursorRect(0).GetComponent<SlantedPlate>().Glow, Is.True, "カーソルの印が光らない（C4 の代わり）");
                 // カーソルは札を囲む枠ではなく、選んでいる名前の札の左に置くプレイヤーの色の印（2026-11-16）。
                 var cursorCorners = new Vector3[4];
@@ -446,32 +449,14 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(iconOption.Chevrons, Is.Not.Null, "名前の札に「›››」がない");
                 Assert.That(iconOption.Sub, Is.Null, "名前の札に説明（W16）がある");
                 Assert.That(characters.Icon((cursorIcon + 1) % characters.IconCount).GetComponent<MenuOption>().IsSelected, Is.False, "カーソルでない札も選んだ見た目");
-                // 選んだ札に流れ込む色（C2）は縁の内側だけで、縁は中より濃い色（境目が見える。2026-11-16）。縁のない札では、札いっぱいに入る。
-                for (int i = 0; i < characters.IconCount; i++)
-                {
-                    CharacterConfigAsset each = characters.CharacterAt(i);
-                    if (each == null)
-                    {
-                        continue;
-                    }
-                    MenuOption eachOption = characters.Icon(i).GetComponent<MenuOption>();
-                    var flood = (RectTransform)characters.Icon(i).Rect.Find("Flood");
-                    Assert.That(flood, Is.Not.Null, $"{each.DisplayName} の札に色の流れ込みがない");
-                    Assert.That(flood.offsetMin.y, Is.EqualTo(eachOption.Plate.BorderWidth).Within(0.01f), $"{each.DisplayName} の流れ込む色が縁まで覆う");
-                    Assert.That(flood.offsetMin.x, Is.GreaterThanOrEqualTo(eachOption.Plate.BorderWidth), $"{each.DisplayName} の流れ込む色が斜めの縁まで覆う");
-                    if (i == cursorIcon)
-                    {
-                        Color.RGBToHSV(eachOption.Plate.BorderColor, out _, out _, out float borderValue);
-                        Assert.That(borderValue, Is.LessThan(0.2f), $"{each.DisplayName} の選んだ札の縁が墨でない（中の色より濃い縁。docs/15 6.84）");
-                    }
-                }
-                // 名前の色は、札の面でなく流れ込んだ色の明るさに合わせる（黄色やライムの上では墨）。
-                CharacterConfigAsset flooded = characters.CharacterAt(cursorIcon);
-                if (flooded != null)
+                // 選んだ札はほかのメニューと同じ白黒の反転で、縁がキャラクターの色（色の流れ込みは 2026-12-31 のユーザーの要望でなくした）。
+                CharacterConfigAsset chosen = characters.CharacterAt(cursorIcon);
+                if (chosen != null)
                 {
                     PlateInk ink = iconOption.LabelText.GetComponent<PlateInk>();
                     Assert.That(ink, Is.Not.Null, "名前の札の文字に、面に合わせる部品がない");
-                    Assert.That(ink.Kind, Is.EqualTo(PlateInk.KindOf(flooded.ThemeColor)), "選んだ札の名前が、流れ込んだ色に合っていない");
+                    Assert.That(ink.Kind, Is.EqualTo(PlateInk.Face.Dark), "選んだ名前の札が墨の面でない");
+                    Assert.That(SameHue(iconOption.Plate.AccentColor, chosen.ThemeColor), Is.True, "選んだ名前の札の縁がキャラクターの色でない");
                 }
                 // 白い背景はメインメニューと同じで、帯はカーソルのキャラクターの位置にある（色は画面のイメージカラー）。
                 Assert.That(characters.BackdropIndex, Is.EqualTo(cursorIcon), "白い背景の帯がカーソルのキャラクターの位置にない");

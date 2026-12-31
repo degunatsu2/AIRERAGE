@@ -50,8 +50,6 @@ namespace Airerage.Runtime.Presentation.Vfx
         public Mesh Strip;
         [Tooltip("光の翼の羽 1 組（3 枚。真ん中の羽の付け根が原点、+X が先。TEXCOORD1 はたたんだ形。WingPainter）")]
         public Mesh Wing;
-        [Tooltip("光の翼の骨組み（付け根が原点、+X が後ろ、+Y が上。羽は付いていない）")]
-        public Mesh WingFrame;
         [Tooltip("舞う羽根 1 枚（長さ 1）")]
         public Mesh Plume;
         [Tooltip("散るかけら")]

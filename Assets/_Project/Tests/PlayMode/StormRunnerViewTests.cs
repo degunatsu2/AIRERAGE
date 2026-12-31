@@ -115,20 +115,23 @@ namespace Airerage.PlayMode.Tests
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Super), default });
             yield return WaitSeconds(0.3f);
             Assert.That(boost.ShowsCastle(0), Is.True, "キャッスルインジエアーの風を出さない");
-            // 骨組みは 1 対 2 本で左右の足の後ろに付き、羽はその外に離れて 2 対 4 組が浮く（ユーザーの要望、2026-12-31）。
+            // 羽は足につながらず、つま先からかかとへの線を後ろへ延ばした所に、足ごとに上と下の 2 組が浮く。骨組みはない（ユーザーの要望、2026-12-31）。
             Transform[] Drawn(Mesh mesh) => Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
                 .Where(part => part.sharedMesh == mesh && part.GetComponent<MeshRenderer>().enabled).Select(part => part.transform).ToArray();
-            Transform[] frames = Drawn(VfxKit.Load().WingFrame);
             Transform[] wings = Drawn(VfxKit.Load().Wing);
-            Assert.That(frames.Length, Is.EqualTo(2), "光の翼の骨組みが 1 対 2 本でない");
-            Assert.That(wings.Length, Is.EqualTo(4), "光の翼の羽が 2 対 4 組でない");
+            Assert.That(wings.Length, Is.EqualTo(4), "光の翼の羽が、足ごとに 2 組でない");
             CharacterView view = feed2.ViewOf(0);
             var feet = new FootPose[2];
             Assert.That(view.TryGetFeet(feet), Is.True, "足の位置が取れない");
             foreach (FootPose foot in feet)
             {
-                Assert.That(frames.Min(frame => Vector3.Distance(frame.position, foot.Heel)), Is.LessThan(0.05f), "骨組みが足の後ろに付いていない");
-                Assert.That(wings.Min(wing => Vector3.Distance(wing.position, foot.Heel)), Is.InRange(0.08f, 0.4f), "羽が骨組みから離れて浮いていない");
+                Vector3 middle = Vector3.zero;
+                foreach (Transform wing in wings.OrderBy(wing => Mathf.Abs(wing.position.z - foot.Heel.z)).Take(2))
+                {
+                    middle += (wing.position - foot.Heel) * 0.5f;
+                }
+                Assert.That(middle.magnitude, Is.InRange(0.06f, 0.2f), "羽がかかとから少し離れて浮いていない");
+                Assert.That(Vector3.Dot(middle.normalized, foot.Back), Is.GreaterThan(0.6f), "羽がかかとの延長線のあたりにない");
                 Assert.That(foot.Heel.y, Is.LessThan(view.transform.position.y - 0.3f), "足の位置が、体の下にない");
             }
             // R の間は、ストックホルダーのコアが光る。

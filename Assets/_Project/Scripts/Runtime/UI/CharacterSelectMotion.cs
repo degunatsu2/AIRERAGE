@@ -7,10 +7,10 @@ using UnityEngine.UI;
 namespace Airerage.Runtime.UI
 {
     /// <summary>
-    /// キャラクター選択の演出（D-89。ユーザーが選んだ C1・C2・C3・C10・C12・C13・C14・C17・C18・C20 と、C4 の代わりの
-    /// カーソルの光。2026-11-07。C5 周りの札の波・C11 名前のデコード・C19 光の掃きは、思っていたものと違ったので消した。2026-11-08）。画面（CharacterSelectScreen）の状態を毎フレーム見て、変わったときに演出を出す（入力や通信の処理には
+    /// キャラクター選択の演出（D-89。ユーザーが選んだ C1・C3・C10・C12・C13・C14・C17・C18・C20 と、C4 の代わりの
+    /// カーソルの光。2026-11-07。C5 周りの札の波・C11 名前のデコード・C19 光の掃きは 2026-11-08 に、C2 札への色の流れ込みは 2026-12-31 に、ユーザーの要望で消した）。画面（CharacterSelectScreen）の状態を毎フレーム見て、変わったときに演出を出す（入力や通信の処理には
     /// 手を入れない。ネットワーク対戦のほかの人の動きにも同じ演出が出る）:
-    /// - 乗せたとき: C1 ロゴが札から少し飛び出す、C2 キャラクターの色（不透明でグラデーションなし。2026-11-08）が斜めに流れ込む、C3 キャラクターごとのロゴの動き
+    /// - 乗せたとき: C1 ロゴが札から少し飛び出す、C3 キャラクターごとのロゴの動き
     ///   （CharacterConfigAsset.LogoMotion）、C10 四隅の枠のロゴと名前がスロットのように入れ替わる、C18 RANDOM のロゴが全員の顔を
     ///   回る（ルーレットは CharacterSelectScreen）。
     /// - 決めたとき: C13 ロゴが弧を描いて自分の枠へ飛び、着くと枠が光る、C12 枠に「READY!」の判が叩きつけられ、枠が揺れて火花が散る、
@@ -27,8 +27,6 @@ namespace Airerage.Runtime.UI
         private const float PopDownSeconds = 0.18f;
         private const float PopRise = 16f;
         private const float PopScale = 0.18f;
-        private const float FloodInSeconds = 0.24f;
-        private const float FloodOutSeconds = 0.16f;
         private const float ReelSeconds = 0.2f;
         private const float ReelTravel = 34f;
         private const float FlySeconds = 0.32f;
@@ -57,10 +55,7 @@ namespace Airerage.Runtime.UI
 
             // 決めたときにロゴが飛び立つ所（ロゴか、顔の絵。顔の絵は動かさない）。
             public RectTransform Art;
-            public SlantedFill Flood;
             public SlantedFill Tint;
-            // 名前と「›››」の、札の色に合わせて直す部品（流れ込んだ色の上では、その色に合わせる）。
-            public PlateInk[] Inks = System.Array.Empty<PlateInk>();
             public Color Theme;
             public LogoMotion Motion;
             public bool Hovered;
@@ -68,8 +63,6 @@ namespace Airerage.Runtime.UI
             public float HoverStart = -10f;
             public float Pop;
             public float PopFrom;
-            public float Flood01;
-            public float FloodFrom;
             public float TintAt = -10f;
             public Color TintColor;
             public RawImage Face;
@@ -150,9 +143,6 @@ namespace Airerage.Runtime.UI
         /// <summary>index のアイコンのロゴの持ち上がり（0〜1。テスト用）。</summary>
         public float PopOf(int index) => index < _icons.Length ? _icons[index].Pop : 0f;
 
-        /// <summary>index のアイコンのキャラクターの色の流れ込み（0〜1。テスト用）。</summary>
-        public float FloodOf(int index) => index < _icons.Length ? _icons[index].Flood01 : 0f;
-
         private void Awake()
         {
             _screen = GetComponent<CharacterSelectScreen>();
@@ -205,24 +195,10 @@ namespace Airerage.Runtime.UI
                 fx.LogoGraphic = fx.Logo.GetComponent<RawImage>();
                 fx.Question = fx.Logo.GetComponentInChildren<Text>(true);
             }
-            MenuOption option = icon.GetComponent<MenuOption>();
-            if (option != null)
-            {
-                fx.Inks = InksOf(option.LabelText, option.Chevrons);
-            }
             SlantedPlate plate = icon.GetComponent<SlantedPlate>();
             float slant = plate != null ? plate.Slant : 0.1f;
-            // 札の中（札の色の上、ロゴと名前の下）に、色の流れ込みと衝撃波の光を重ねる。
+            // 札の中（札の色の上、ロゴと名前の下）に、衝撃波の光を重ねる。
             fx.Tint = AddFill(icon.Rect, "Tint", slant, false);
-            fx.Flood = AddFill(icon.Rect, "Flood", slant, false);
-            if (plate != null)
-            {
-                // 流れ込む色は縁の内側だけ（縁は中より濃い色で残し、境目を見せる。2026-11-16 のユーザーの要望）。斜めの辺も縁と平行。
-                float d = plate.BorderWidth;
-                float side = SlantedPlate.InsetSide(slant, d);
-                fx.Flood.rectTransform.offsetMin = new Vector2(side, d);
-                fx.Flood.rectTransform.offsetMax = new Vector2(-side, -d);
-            }
             if (character == null && fx.Logo != null)
             {
                 // RANDOM: 乗せている間、全員の顔を回す（C18）。
@@ -235,19 +211,6 @@ namespace Airerage.Runtime.UI
                 fx.Face.enabled = false;
             }
             return fx;
-        }
-
-        private static PlateInk[] InksOf(params Graphic[] graphics)
-        {
-            var inks = new System.Collections.Generic.List<PlateInk>();
-            foreach (Graphic graphic in graphics)
-            {
-                if (graphic != null && graphic.TryGetComponent(out PlateInk ink))
-                {
-                    inks.Add(ink);
-                }
-            }
-            return inks.ToArray();
         }
 
         private static SlantedFill AddFill(RectTransform parent, string name, float slant, bool soft)
@@ -389,8 +352,6 @@ namespace Airerage.Runtime.UI
                 icon.Hovered = Hovered(i);
                 icon.Pop = icon.Hovered ? 1f : 0f;
                 icon.PopFrom = icon.Pop;
-                icon.Flood01 = icon.Hovered && _screen.CharacterAt(i) != null ? 1f : 0f;
-                icon.FloodFrom = icon.Flood01;
                 icon.ChangedAt = now - 1f;
                 icon.HoverStart = now;
             }
@@ -570,32 +531,16 @@ namespace Airerage.Runtime.UI
                     icon.Hovered = hovered;
                     icon.ChangedAt = now;
                     icon.PopFrom = icon.Pop;
-                    icon.FloodFrom = icon.Flood01;
                     if (hovered)
                     {
                         icon.HoverStart = now;
                     }
                 }
                 float t = now - icon.ChangedAt;
-                // C1・C2: 乗せると、ロゴが少し行きすぎて持ち上がり、キャラクターの色が流れ込む。
+                // C1: 乗せると、ロゴが少し行きすぎて持ち上がる。
                 icon.Pop = hovered
                     ? Mathf.LerpUnclamped(icon.PopFrom, 1f, UiEase.OutBack(Mathf.Clamp01(t / PopUpSeconds), 1.7f))
                     : Mathf.Lerp(icon.PopFrom, 0f, UiEase.OutCubic(t / PopDownSeconds));
-                // RANDOM の札には色を流し込まない（ユーザーの要望、2026-11-08）。
-                bool floods = hovered && _screen.CharacterAt(i) != null;
-                icon.Flood01 = floods
-                    ? Mathf.Lerp(icon.FloodFrom, 1f, UiEase.OutCubic(t / FloodInSeconds))
-                    : Mathf.Lerp(icon.FloodFrom, 0f, UiEase.OutCubic(t / FloodOutSeconds));
-                // 流れ込む色はグラデーションなしの不透明なキャラクターの色（ユーザーの要望、2026-11-08）。
-                Color solid = icon.Theme;
-                solid.a = 1f;
-                icon.Flood.Set(0f, icon.Flood01, solid, solid);
-                Color under = icon.Flood01 > 0.5f ? solid : Color.clear;
-                foreach (PlateInk ink in icon.Inks)
-                {
-                    ink.SetUnder(under);
-                }
-
                 // C14: 色の輪が通ったときに光る。
                 float tint = now - icon.TintAt;
                 if (tint >= 0f && tint < TintSeconds)
@@ -1056,12 +1001,6 @@ namespace Airerage.Runtime.UI
                     icon.LogoGraphic.color = c;
                 }
                 icon.Pop = 0f;
-                icon.Flood01 = 0f;
-                icon.Flood?.Set(0f, 0f, Color.clear, Color.clear);
-                foreach (PlateInk ink in icon.Inks)
-                {
-                    ink.SetUnder(Color.clear);
-                }
                 icon.Tint?.Set(0f, 0f, Color.clear, Color.clear);
                 icon.TintAt = -10f;
                 if (icon.Face != null)

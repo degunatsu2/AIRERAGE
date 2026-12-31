@@ -220,7 +220,7 @@ namespace Airerage.Runtime.Presentation
             _mesh.SetVertices(Brush.Vertices, 0, Brush.VertexCount);
             _mesh.SetColors(_colors);
             _mesh.SetTriangles(Brush.Indices, 0, Brush.IndexCount, 0, false);
-            _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (_lastRadius + _lastWidth) * 5f);
+            _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (_lastRadius + _lastWidth + 0.5f) * 5f);
             _renderer.enabled = true;
         }
     }

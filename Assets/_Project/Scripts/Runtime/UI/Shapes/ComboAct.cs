@@ -5,7 +5,7 @@ namespace Airerage.Runtime.UI.Shapes
     /// <summary>
     /// コンボの表示（docs/15 6.80）: 画面の左の端から突き出す斜めの刃に、大きな数・COMBO・もらえるコイン・相手ののけぞりの残り。
     /// 当てるたびに、刃が伸びて戻り、数が打ち付けられる（はじめの 2 コマは白黒が反転）。段階（<see cref="PraiseAct"/>）が上がると色が変わり、
-    /// 色の光が刃を走り抜ける。コンボの数が決まると、刃が一度引いてから、段階の褒め言葉を先から打ち出す。最後は刃ごと左へ抜ける。
+    /// 色の光が刃を走り抜ける。コンボの数が決まると、段階の褒め言葉の小さな札が、刃の右下の角に斜めに貼り付く（当たった勢いで刃が揺れる）。最後は刃ごと左へ抜ける。
     /// </summary>
     public sealed class ComboAct
     {
@@ -49,10 +49,10 @@ namespace Airerage.Runtime.UI.Shapes
 
         /// <summary>名前などを重ねる場所（刃の左の端から）と、その横のずれ。</summary>
         public static float Slide(in Look look) =>
-            -(Length + 200f) * (1f - UiEase.Expo(UiEase.Span(look.Born, 0f, 0.2f))) - (Length + 260f + PraiseAct.Length(PraiseAct.StageOf(look.Count))) * Leaving(look);
+            -(Length + 200f) * (1f - UiEase.Expo(UiEase.Span(look.Born, 0f, 0.2f))) - (Length + 340f) * Leaving(look);
 
-        /// <summary>1 つ分を描く。screen は画面の幅（褒め言葉の飾りが横切る長さ）。</summary>
-        public void Paint(ShapeBrush b, in Look look, float screen = 1920f)
+        /// <summary>1 つ分を描く。</summary>
+        public void Paint(ShapeBrush b, in Look look)
         {
             float leave = Leaving(look);
             if (look.Alpha <= 0f || leave >= 1f)
@@ -65,19 +65,17 @@ namespace Airerage.Runtime.UI.Shapes
             float kick = 1f - UiEase.Expo(UiEase.Span(look.Age, 0f, 0.3f));
             bool invert = !look.Quiet && look.Age < 0.034f && look.Ended < 0f;
             float extra = Mathf.Min(look.Count, 14) * 9f;
-            // 数が決まると、刃が引いて（溜め）、褒め言葉を打ち出す勢いで伸びて戻る。
-            float draw = look.Ended < 0f ? 0f : look.Ended < PraiseAct.LaunchAt
-                ? -54f * UiEase.OutCubic(look.Ended / PraiseAct.LaunchAt)
-                : 64f * (1f - UiEase.Expo(UiEase.Span(look.Ended, PraiseAct.LaunchAt, 0.34f)));
-            float right = Length + extra + 70f * kick + draw;
+            // 褒め言葉の札が当たると、刃が少し伸びて、右下が沈んでから戻る。
+            float jolt = look.Quiet ? 0f : PraiseAct.Jolt(look.Ended);
+            float right = Length + extra + 70f * kick + 14f * jolt;
             b.Save();
             b.Alpha = look.Alpha;
             b.Move(look.Left + Slide(look), look.Y);
-            float tip = Length + extra - 6f;
+            b.Rotate(-1.6f * jolt);
+            float tip = Length + extra;
             if (look.Ended >= 0f)
             {
-                _praise.PaintBack(b, stage, look.Ended, tip, 0f, screen, look.Quiet);
-                _praise.Paint(b, stage, look.Ended, tip, 0f, look.Quiet);
+                _praise.PaintBack(b, stage, look.Ended, tip);
             }
             // 後ろの色の刃（大きく動く）→ 黒い刃。
             Blade(b, right + 24f + 60f * kick, Height + 14f, 0f, tier);
@@ -131,6 +129,10 @@ namespace Airerage.Runtime.UI.Shapes
                 Color fill = Color.Lerp(new Color(1f, 0.2f, 0.16f), invert ? ActParts.Ink : tier, UiEase.Clamp01(look.Hitstun * 3f));
                 Bar(b, 34f, full * look.Hitstun, y, 9f, fill);
                 Bar(b, 34f + full * look.Hitstun - 5f, 10f, y, 15f, invert ? ActParts.Ink : Color.white);
+            }
+            if (look.Ended >= 0f)
+            {
+                _praise.Paint(b, stage, look.Ended, tip, look.Quiet);
             }
             b.Restore();
         }

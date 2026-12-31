@@ -97,14 +97,10 @@ namespace Airerage.Runtime.UI
         [SerializeField] private ChevronMarks _chevrons;
         [Tooltip("選んでいる間、札の右にすべり出る小さな説明（W16。なければ出さない）")]
         [SerializeField] private Text _sub;
-        [Tooltip("札の右の小さな説明を、選んでいないときも出す（ショップの値段。2026-12-25）")]
+        [Tooltip("札の右の小さな説明を、選んでいないときも出す（ショップの値段・PROFILE の所持の状態。2026-12-25）")]
         [SerializeField] private bool _subAlways;
         [Tooltip("選んでいる札を画面が決める（キャラクター選択の名前の札と技の札。EventSystem の選択・マウス・クリックでは動かない）")]
         [SerializeField] private bool _external;
-        [Tooltip("「›››」を白にする（選んだ札に項目の色が流れ込む札。キャラクター選択の名前の札。2026-11-14）")]
-        [SerializeField] private bool _whiteChevrons;
-        [Tooltip("選んでいる間の縁の色（濃さ 0 なら項目の色 _accent。選んだ札に項目の色が流れ込む札で、縁を中より濃くする。2026-11-16）")]
-        [SerializeField] private Color _selectedBorder = Color.clear;
         [Tooltip("縁が光る演出（B1 の導火線と、選んでいる間の明滅）を出さない（キャラクター選択の技の札。2026-11-16 のユーザーの要望）")]
         [SerializeField] private bool _noEdgeLight;
         [Tooltip("札を置く場所（面の色の組み合わせ）")]
@@ -219,13 +215,6 @@ namespace Airerage.Runtime.UI
             _external = external;
         }
 
-        /// <summary>選んでいる間の縁の色（シーンのビルダー用。濃さ 0 なら項目の色）。</summary>
-        public void SetSelectedBorder(Color border)
-        {
-            _selectedBorder = border;
-            Refresh();
-        }
-
         /// <summary>縁が光る演出（導火線・明滅）を出すか（シーンのビルダー用）。</summary>
         public void SetEdgeLight(bool on)
         {
@@ -235,13 +224,6 @@ namespace Airerage.Runtime.UI
 
         /// <summary>縁が光る演出を出すか（テスト用）。</summary>
         public bool EdgeLight => !_noEdgeLight;
-
-        /// <summary>「›››」を白にする（シーンのビルダー用。選んだ札に項目の色が流れ込む札で、印が色に埋もれないように）。</summary>
-        public void SetWhiteChevrons(bool white)
-        {
-            _whiteChevrons = white;
-            Refresh();
-        }
 
         /// <summary>
         /// 選んでいるかを画面が決める（External の札）。選んだ瞬間の演出は EventSystem で選んだときと同じ（音は画面が鳴らす）。
@@ -1003,7 +985,7 @@ namespace Airerage.Runtime.UI
             }
             if (_chevrons != null)
             {
-                Color mark = _whiteChevrons ? Color.white : _accent;
+                Color mark = _accent;
                 mark.a = 1f;
                 _chevrons.color = mark;
                 _chevrons.Show(_selected && live);
@@ -1066,7 +1048,7 @@ namespace Airerage.Runtime.UI
                 Color idle = _tone == PlateTone.Dark ? Skin.InkLift : available && _tone != PlateTone.Window ? Color.white : Skin.PaperDim;
                 Color face = !_selected ? idle : paper ? Skin.Ink : accent;
                 _plate.Repaint(face, _selected && isActiveAndEnabled);
-                _plate.BorderColor = _selected && _selectedBorder.a > 0f ? _selectedBorder : Color.clear;
+                _plate.BorderColor = Color.clear;
                 _plate.AccentColor = accent;
                 _plate.BackColor = paper ? accent : _tone == PlateTone.Dark ? Color.white : Skin.Ink;
                 _plate.FuseColor = _accentFuse && paper ? Color.Lerp(accent, Color.white, 0.35f) : Color.white;

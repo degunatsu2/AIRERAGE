@@ -1,6 +1,6 @@
-// 光の翼（docs/28 3.4。STORM RUNNER の R）。硬い骨組みと、そこから離れて浮く「光の粒でできた羽」を描く。
+// 光の翼（docs/28 3.4。STORM RUNNER の R）。かかとの後ろに浮く「光の粒でできた羽」を描く。
 // - POSITION は開いた形、TEXCOORD1 はたたんだ形（散る羽根では、縮んだ形）。_Open で、決まった順に動く。
-// - color.r = 種類: 0 骨組みの硬い面、0.25 縁の外のにじみ、0.5 羽の中（光の粒）、0.75 流れる粒、1 縁の線。g = 開く順、b = 濃さ、a = 羽の付け根 0 → 先 1。
+// - color.r = 種類: 0.25 縁の外のにじみ、0.5 羽の中（光の粒）、0.75 流れる粒、1 縁の線。g = 開く順、b = 濃さ、a = 羽の付け根 0 → 先 1。
 // - 羽の中は、付け根では光の面、先へ行くほど、ひし形の粒にほどける。粒は付け根から先へ流れ続ける（_Flow は試合の時刻から作る。一時停止・巻き戻しに合う）。
 //   遠くから見て粒が画面の点より細かくなったら、粒の濃さの平均に置き換える（ちらつかない）。
 Shader "Airerage/WingOfLight"
@@ -9,7 +9,6 @@ Shader "Airerage/WingOfLight"
     {
         _Light ("Light", Color) = (0.95, 1, 0.98, 1)
         _Mid ("Mid", Color) = (0.1, 0.85, 0.78, 1)
-        _Deep ("Deep", Color) = (0.05, 0.35, 0.75, 1)
         _Open ("Open", Range(0, 1)) = 1
         _Bend ("Bend: amount (rad), tip lag (rad), spread", Vector) = (0, 0, 0, 0)
         _Fade ("Fade: dissolve 0-1, opacity, flash 0-1, shine position", Vector) = (0, 1, 0, -10)
@@ -37,7 +36,6 @@ Shader "Airerage/WingOfLight"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Light;
                 half4 _Mid;
-                half4 _Deep;
                 float4 _Bend;
                 float4 _Fade;
                 float _Open;
@@ -109,13 +107,7 @@ Shader "Airerage/WingOfLight"
                 half3 colour;
                 float alpha;
                 float cover = 1.0;
-                if (kind < 0.125)
-                {
-                    float tone = input.uv.x;
-                    colour = tone < 0.5 ? lerp(_Deep.rgb * 0.95, _Mid.rgb, tone * 2.0) : lerp(_Mid.rgb, _Light.rgb * 1.06, tone * 2.0 - 1.0);
-                    alpha = 0.98;
-                }
-                else if (kind < 0.375)
+                if (kind < 0.375)
                 {
                     // 縁の外のにじみ（加算）。
                     float off = 1.0 - input.uv.y;

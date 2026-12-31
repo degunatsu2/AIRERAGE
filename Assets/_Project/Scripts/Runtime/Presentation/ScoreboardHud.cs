@@ -843,7 +843,7 @@ namespace Airerage.Runtime.Presentation
                     b.Rotate(degrees);
                     b.Scale(size);
                     Rect box = WantedAct.NameBox;
-                    HudCanvas.Text(who, box.xMin, box.center.y - 7f, 14f, 0f, Skin.Ink, box.width, 0.03f);
+                    HudCanvas.Text(who, box.xMin, box.center.y - WantedAct.NameSize * 0.5f, WantedAct.NameSize, 0f, Skin.Ink, box.width, 0.03f);
                     b.Restore();
                 }
                 HudCanvas.End();

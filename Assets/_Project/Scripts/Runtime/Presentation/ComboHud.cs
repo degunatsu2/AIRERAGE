@@ -16,8 +16,8 @@ namespace Airerage.Runtime.Presentation
     /// - 相手ごとに 1 つ。同時に最大 3 つ（画面の左に縦に並べる）。2 ヒット以上つながったら出す。
     /// - 大きな数字でコンボの数と、コンボが終わったときにもらえるダメージ報酬（docs/12 T4-5。コンボのダメージの 30%）を出し、
     ///   その下に、相手ののけぞりが終わるまでの残りをゲージで示す（格闘ゲームでよくある表示）。
-    /// - コンボが切れたら（相手ののけぞりが終わったら）、数に応じた褒め言葉（GOOD〜LEGENDARY。PraiseAct）を、段階に応じた音と一緒に出して消す
-    ///   （ユーザーの要望、2026-12-26。docs/15 6.83）。
+    /// - コンボが切れたら（相手ののけぞりが終わったら）、数に応じた褒め言葉（GOOD〜LEGENDARY。PraiseAct）を、刃の右下に小さく斜めに貼り付け、
+    ///   段階に応じた音と一緒に出して消す（ユーザーの要望、2026-12-26・12-31。docs/15 6.83・6.87）。
     /// 見た目は、画面の左から突き出す斜めの刃（ComboAct。2026-12-25 に作り直した。docs/15 6.80）。当てるたびに、曲の調の音階を 1 つずつ上がる
     /// 小さな音を鳴らす（docs/18 4.22）。相手の名前だけは、日本語も出るので字体で描く。
     /// オフライン（SimulationRunner。相手はダミー）とオンライン（OnlineRunner。相手はほかのプレイヤー）のどちらでも使う
@@ -220,7 +220,7 @@ namespace Airerage.Runtime.Presentation
             b.Scale(HudScale.Act);
             for (int i = 0; i < _entries.Count; i++)
             {
-                _act.Paint(b, LookOf(_entries[i], i), width / HudScale.Act);
+                _act.Paint(b, LookOf(_entries[i], i));
             }
             b.Restore();
         }
@@ -256,8 +256,8 @@ namespace Airerage.Runtime.Presentation
                 Entry entry = _entries[i];
                 ComboAct.Look look = LookOf(entry, i);
                 float middle = -look.Y * unit;
-                // キャラクターと重なったら透かす（HudOcclusion）。褒め言葉の札の分も含める。
-                float length = ComboAct.Length + 60f + (entry.Active ? 0f : PraiseAct.Length(entry.Stage));
+                // キャラクターと重なったら透かす（HudOcclusion）。褒め言葉の札が右へはみ出す分も含める。
+                float length = ComboAct.Length + 60f + (entry.Active ? 0f : PraiseAct.Overhang);
                 entry.Fade = _occlusion.AlphaFor(this, i, new Rect(0f, middle - ComboAct.Height * 0.5f * unit, length * unit, (ComboAct.Height + 34f) * unit));
                 float show = UiEase.Expo(UiEase.Span(look.Born, 0.08f, 0.24f)) * (1f - ComboAct.Leaving(look));
                 HudFade.Begin(entry.Fade);

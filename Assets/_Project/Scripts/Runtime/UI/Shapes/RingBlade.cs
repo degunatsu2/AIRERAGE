@@ -9,7 +9,7 @@ namespace Airerage.Runtime.UI.Shapes
     /// - 先端: 次に減る刃は外へ飛び出し、切り口は白い。外側に、時計の針のように先端を指すくさびが付く。
     /// - 減った刃は、白くなって輪から外れ、回りながら小さくなって消える（音がなくても、減っていく拍子が目で分かる）。
     /// - 残り 25% を切ると（数え下げだけ）、刃が警告の赤とゲージの色に交互に変わり、くさびが脈打つ。
-    /// - 出るときは刃が 12 時から順に外側から滑り込み、終わると残った墨の輪が弾けて、白い破片が外へ散る。
+    /// - 出るときは刃が 12 時から順に外側から滑り込み、終わると輪が弾けて、ゲージの色と墨の破片が散る（拠点での確定と同じ散り方。ユーザーの要望、2026-12-31）。
     /// 座標は m（輪の真ん中が原点、上が正）。時刻だけから 1 枚を描く。
     /// </summary>
     public static class RingBlade
@@ -22,7 +22,7 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>刃が出そろうまで・減った刃が消えるまで・終わりの破片の長さ（秒）。</summary>
         public const float AppearSeconds = 0.2f;
         public const float DropSeconds = 0.3f;
-        public const float BurstSeconds = 0.36f;
+        public const float BurstSeconds = 0.6f;
 
         private const float Step = 360f / Segments;
         private const float GapDegrees = 3.4f;
@@ -109,7 +109,10 @@ namespace Airerage.Runtime.UI.Shapes
             }
         }
 
-        /// <summary>終わりの絵。t は消え始めてからの秒（長さは BurstSeconds）。</summary>
+        /// <summary>
+        /// 終わりの絵。t は消え始めてからの秒（長さは BurstSeconds）。拠点でコインを確定した瞬間（CoinAct）と同じ散り方: 輪が弾けて 2 重の輪が広がり、
+        /// 三角・平行四辺形・ひし形の破片が、輪の縁から上へ開いた扇の形に、勢いよく伸びて出て、止まりながら小さくなる。色はゲージの色と墨の 2 色だけ。
+        /// </summary>
         public static void PaintBurst(ShapeBrush b, float radius, float width, float t, Color color)
         {
             float p = UiEase.Clamp01(t / BurstSeconds);
@@ -117,22 +120,28 @@ namespace Airerage.Runtime.UI.Shapes
             {
                 return;
             }
-            float run = UiEase.Expo(p);
-            float left = 1f - UiEase.InCubic(p);
-            float ring = width * 1.1f * (1f - UiEase.Expo(UiEase.Clamp01(p * 1.6f)));
-            if (ring > 0.01f)
-            {
-                b.Ring(Vector2.zero, radius * (1f + 0.16f * run), ring, Segments, 90f, Color.white);
-            }
             var solid = new Color(color.r, color.g, color.b, 1f);
-            for (int i = 0; i < Segments; i++)
+            if (t < 0.034f)
             {
-                float a = (i + 0.5f) * Step;
-                float far = radius * (1f + (0.22f + 0.3f * ActParts.Noise(5, i)) * run);
-                float half = Step * 0.36f * left;
-                float turn = (ActParts.Noise(6, i) - 0.3f) * 26f * run;
-                Blade(b, far, width * 1.25f * left, a - half + turn * 0.2f, a + half + turn * 0.2f, i % 3 == 0 ? Color.white : i % 3 == 1 ? solid : Skin.Ink, 1f + run);
+                // 弾ける瞬間の、太い輪。
+                b.Ring(Vector2.zero, radius, width * 2.2f, Segments * 2, 0f, Skin.Ink);
+                b.Ring(Vector2.zero, radius, width * 1.5f, Segments * 2, 0f, solid);
             }
+            for (int i = 0; i < 2; i++)
+            {
+                float q = UiEase.Span(t, i * 0.06f, BurstSeconds * 0.85f);
+                float thin = (1f - q) * (1f - q);
+                if (q > 0f && thin > 0.01f)
+                {
+                    b.Ring(Vector2.zero, radius * (1f + (0.62f - 0.2f * i) * UiEase.Expo(q)), width * (i == 0 ? 1.5f : 0.95f) * thin, i == 0 ? Segments * 2 : 6, 30f * q, i == 0 ? solid : Skin.Ink);
+                }
+            }
+            // 破片の部品はピクセルの大きさを前提にしている（小さすぎる物は描かない）ので、1 m を 100 として描く。
+            const float Unit = 100f;
+            b.Save();
+            b.Scale(1f / Unit);
+            ActParts.Shards(b, Vector2.zero, 9, 18, 90f, 150f, radius * Unit, (0.45f + radius) * Unit, Mathf.Clamp(width * 1.7f, 0.14f, 0.32f) * Unit, p, solid, Skin.Ink);
+            b.Restore();
         }
 
         // 輪から外れた刃: 白くなって外へ出て、回りながら小さくなる。

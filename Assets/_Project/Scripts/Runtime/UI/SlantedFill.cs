@@ -7,7 +7,7 @@ namespace Airerage.Runtime.UI
     /// 斜めの札（SlantedPlate）と同じ形の中の一部を塗る板（キャラクター選択の演出。D-89）。札の左の辺に平行な 2 本の線（札の幅の From〜To。
     /// 0 が左の辺、1 が右の辺）の間を、左の色 Left から右の色 Right へのグラデーションで塗る。Soft なら真ん中がいちばん濃く、両端が透明な
     /// 光の帯にする（光の掃き）。Melt なら右へ行くほど透けて、下の札に溶け込む（右の端に境目が出ない。キャラクター選択の顔の後ろ）。
-    /// 色の流れ込み（C2）、衝撃波で一瞬光る（C14）、光の掃き（C19）に使う。
+    /// 衝撃波で一瞬光る（C14）のと、顔の後ろの色に使う。
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class SlantedFill : MaskableGraphic

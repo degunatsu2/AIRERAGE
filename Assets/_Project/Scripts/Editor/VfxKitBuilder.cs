@@ -53,7 +53,7 @@ namespace Airerage.Editor
             kit.Ring = Keep(kit, Ring());
             kit.Strip = Keep(kit, Strip());
             kit.Wing = Keep(kit, WingFeathers());
-            kit.WingFrame = Keep(kit, WingFrame());
+            Drop<Mesh>(kit, "WingFrame");
             kit.Plume = Keep(kit, Plume());
             kit.Shards2D = Keep(kit, ShardBurst());
             kit.CircleLayers = new[] { Keep(kit, OuterCircle()), Keep(kit, HexagonCircle()), Keep(kit, InnerCircle()) };
@@ -77,6 +77,17 @@ namespace Airerage.Editor
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(NoisePath);
+        }
+
+        // 使わなくなった部品を、アセットから外す。
+        private static void Drop<T>(VfxKit kit, string name) where T : UnityEngine.Object
+        {
+            T part = Find<T>(kit, name);
+            if (part != null)
+            {
+                AssetDatabase.RemoveObjectFromAsset(part);
+                UnityEngine.Object.DestroyImmediate(part, true);
+            }
         }
 
         // 前に作った同じ名前の部品があれば、中身だけを入れ替える（参照が切れない）。
@@ -286,19 +297,19 @@ namespace Airerage.Editor
             return sheet.Build("Strip");
         }
 
-        // ---------------------------------------------------------------- 光の翼（硬い骨組みと、そこから離れて浮く光の羽。docs/28 3.4）
+        // ---------------------------------------------------------------- 光の翼（かかとの後ろに浮く光の羽。docs/28 3.4）
 
         private static Vector2 Toward(float degrees) => new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
 
         /// <summary>
         /// 面と線だけで、幾何学の形を組み立てる道具。1 つの形は「開いた形」と「たたんだ形（散った形）」の 2 つの置き方を持ち、シェーダーがその間を動かす。
-        /// color.r = 種類（WingOfLight.shader と同じ番号: 0 硬い面、0.25 縁の外のにじみ、0.5 光の羽の中、0.75 流れる光の粒、1 縁の線）、g = 開く順（0 先 → 1 後）、
-        /// b = 濃さ、a = 羽の付け根 0 → 先 1。uv は、硬い面では x = 明るさ、羽の中では付け根からの長さと横の位置（メッシュの長さ）、線とにじみでは y = 横切る向き、
+        /// color.r = 種類（WingOfLight.shader と同じ番号: 0.25 縁の外のにじみ、0.5 光の羽の中、0.75 流れる光の粒、1 縁の線）、g = 開く順（0 先 → 1 後）、
+        /// b = 濃さ、a = 羽の付け根 0 → 先 1。uv は、羽の中では付け根からの長さと横の位置（メッシュの長さ）、線とにじみでは y = 横切る向き、
         /// 光の粒では x = 流れ始める時刻のずれ・y = 速さ（法線が、流れる向きと長さ）。
         /// </summary>
         private sealed class Facets
         {
-            public const float Solid = 0f, Halo = 0.25f, Light = 0.5f, Photon = 0.75f, Edge = 1f;
+            public const float Halo = 0.25f, Light = 0.5f, Photon = 0.75f, Edge = 1f;
 
             private readonly Sheet _sheet = new Sheet();
 
@@ -333,27 +344,6 @@ namespace Airerage.Editor
                 Vector2 open = Open.Of(p), folded = Folded.Of(p);
                 _sheet.Others.Add(new Vector3(folded.x, folded.y, depth));
                 return _sheet.Add(new Vector3(open.x, open.y, depth), Vector3.back, uv, new Color(kind, Order, Strength, along));
-            }
-
-            /// <summary>硬い面の三角（tone = 明るさ。0 濃い色 → 0.5 主な色 → 1 白）。</summary>
-            public void Triangle(Vector2 a, Vector2 b, Vector2 c, float tone)
-            {
-                var uv = new Vector2(tone, 0.5f);
-                int first = Point(a, uv, Solid, Depth);
-                Point(b, uv, Solid, Depth);
-                Point(c, uv, Solid, Depth);
-                _sheet.Triangles.AddRange(new[] { first, first + 1, first + 2 });
-            }
-
-            /// <summary>ひし形の結晶（4 つの面）。+X が長い側。</summary>
-            public void Rhomb(Vector2 center, float length, float half)
-            {
-                Vector2[] corners = { new Vector2(length, 0f), new Vector2(0f, half), new Vector2(-length, 0f), new Vector2(0f, -half) };
-                float[] tones = { 1f, 0.8f, 0.5f, 0.66f };
-                for (int i = 0; i < 4; i++)
-                {
-                    Triangle(center, center + corners[i], center + corners[(i + 1) % 4], tones[i]);
-                }
             }
 
             /// <summary>
@@ -425,36 +415,6 @@ namespace Airerage.Editor
             return new[] { At(0f, -0.16f), At(0.20f, -0.5f), At(0.80f, -0.26f), At(1f, 0.34f), At(0.24f, 0.5f), At(0.05f, 0.30f) };
         }
 
-        // 骨組み（足 1 つに 1 本。付け根が原点、+X が後ろ、+Y が上）: 「く」の字に折れた硬い刃と、下へ短く伸びる刃。付け根に光るひし形。羽は付けない（羽は WingFeathers を離して浮かせる）。
-        private static Mesh WingFrame()
-        {
-            var facets = new Facets { Depth = 0f };
-            void Blade(Vector2 from, Vector2 to, float wideFrom, float wideTo, float order)
-            {
-                // 稜線で 2 つの面に分ける: 上は白、下は濃い色。
-                Vector2 along = (to - from).normalized;
-                var up = new Vector2(-along.y, along.x);
-                facets.Open = new Facets.Pose(Vector2.zero);
-                facets.Folded = new Facets.Pose(Vector2.zero, -24f, 0.25f);
-                facets.Order = order;
-                Vector2 a = from + up * wideFrom * 0.62f, b = to + up * wideTo * 0.62f, c = to - up * wideTo * 0.38f, d = from - up * wideFrom * 0.38f;
-                facets.Triangle(a, b, from, 1f);
-                facets.Triangle(b, to, from, 1f);
-                facets.Triangle(from, to, d, 0.30f);
-                facets.Triangle(to, c, d, 0.18f);
-            }
-            var elbow = new Vector2(0.155f, 0.265f);
-            Blade(new Vector2(0.035f, 0.055f), elbow, 0.052f, 0.066f, 0f);
-            Blade(elbow + new Vector2(0.012f, 0.010f), new Vector2(0.50f, 0.425f), 0.066f, 0.004f, 0.35f);
-            Blade(new Vector2(0.055f, -0.012f), new Vector2(0.285f, -0.105f), 0.050f, 0.003f, 0.2f);
-            facets.Open = new Facets.Pose(Vector2.zero, 45f);
-            facets.Folded = new Facets.Pose(Vector2.zero, 225f, 0.3f);
-            facets.Order = 0f;
-            facets.Depth = -0.02f;
-            facets.Rhomb(Vector2.zero, 0.058f, 0.058f);
-            return facets.Build("WingFrame");
-        }
-
         // 光の羽 1 組（3 枚。真ん中の羽の付け根が原点、+X が先）。上の組と下の組は、同じ形を大きさと向きを変えて置く（WingPainter）。
         private static Mesh WingFeathers()
         {
@@ -466,8 +426,8 @@ namespace Airerage.Editor
             for (int i = 0; i < 3; i++)
             {
                 facets.Open = new Facets.Pose(roots[i], degrees[i]);
-                // たたんだ形は、骨組みの付け根の側の 1 点。そこから、光が放たれるように伸びる。
-                facets.Folded = new Facets.Pose(new Vector2(-0.22f, -0.10f), degrees[i], 0.08f);
+                // たたんだ形は、かかとの側の 1 点。そこから、光が放たれるように伸びる。
+                facets.Folded = new Facets.Pose(new Vector2(-0.34f, 0f), degrees[i], 0.08f);
                 facets.Order = 0.45f + 0.25f * i;
                 facets.Strength = 1f;
                 facets.Depth = 0.03f * i;
