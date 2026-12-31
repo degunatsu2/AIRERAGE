@@ -30,8 +30,6 @@ namespace Airerage.Runtime.Presentation
         // 混み合ったときに、名前の札を消す・戻すのにかける秒数。
         private const float LabelFade = 0.12f;
 
-        [Tooltip("ゲージを描く材質（頂点の色で塗る。Sprites-Default）")]
-        [SerializeField] private Material _material;
         [Tooltip("文字の位置を画面に写すカメラ（文字がなければ不要）")]
         [SerializeField] private Camera _camera;
         [Tooltip("ゲージの名前（空なら出さない）")]
@@ -134,13 +132,7 @@ namespace Airerage.Runtime.Presentation
 
         private void Awake()
         {
-            if (_material == null)
-            {
-                Debug.LogError($"{name}: ゲージの材質が設定されていません", this);
-                enabled = false;
-                return;
-            }
-            _gauge = new SlantedRingGauge(this, name + "Mesh", _material, _sortingOrder);
+            _gauge = new SlantedRingGauge(this, name + "Mesh", _sortingOrder);
             Hide();
         }
 

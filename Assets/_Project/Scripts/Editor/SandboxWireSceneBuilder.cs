@@ -1287,12 +1287,10 @@ namespace Airerage.Editor
         internal static RingGaugeView CreateRingGauge(string name, Transform parent, string label, float radius, Color? color = null,
             bool sceneCamera = true)
         {
-            var material = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
             var view = root.AddComponent<RingGaugeView>();
             view.Configure(label, radius, color);
-            SetReference(view, "_material", material);
             if (sceneCamera)
             {
                 SetReference(view, "_camera", Object.FindFirstObjectByType<Camera>());

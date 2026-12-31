@@ -43,7 +43,7 @@ namespace Airerage.Runtime.Presentation
         private Color _lastColor = Color.white;
 
         /// <summary>ゲージを描くメッシュを、owner と同じシーンに作る（親は持たない。点は世界の座標）。</summary>
-        public SlantedRingGauge(Component owner, string name, Material material, int sortingOrder)
+        public SlantedRingGauge(Component owner, string name, int sortingOrder)
         {
             _object = new GameObject(name);
             if (owner != null && owner.gameObject.scene.IsValid())
@@ -54,7 +54,7 @@ namespace Airerage.Runtime.Presentation
             _mesh.MarkDynamic();
             _object.AddComponent<MeshFilter>().sharedMesh = _mesh;
             _renderer = _object.AddComponent<MeshRenderer>();
-            _renderer.sharedMaterial = material;
+            _renderer.sharedMaterial = Vfx.VfxKit.Load().Gauge;
             _renderer.sortingOrder = sortingOrder;
             _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _renderer.receiveShadows = false;

@@ -26,6 +26,8 @@ namespace Airerage.Runtime.Presentation.Vfx
         public Material Smear;
         [Tooltip("試合中の表示の図形（HudCanvas）")]
         public Material Hud;
+        [Tooltip("円形ゲージ（SlantedRingGauge）。足場などに隠れた所も、薄く重ねて見せる")]
+        public Material Gauge;
 
         [Header("風のメッシュ")]
         [Tooltip("太い三日月（半径 1。u = 弧に沿って 0 → 1、v = 内 → 外）")]

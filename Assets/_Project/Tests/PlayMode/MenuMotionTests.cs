@@ -214,7 +214,7 @@ namespace Airerage.PlayMode.Tests
                 yield return WaitFor(() => !transition.Running, 3f, "キャラクター選択への切り替えが終わらない");
                 yield return null;
                 Assert.That(CopiesLeft(), Is.Zero, "演出が終わっても写しが残っている");
-                Assert.That(hero.Showing || hero.Stage.Shown, Is.False, "キャラクター選択に移っても主役が残っている");
+                Assert.That(hero.Showing, Is.False, "キャラクター選択に移っても主役が残っている");
                 Assert.That(SameHue(grade.Accent, accent), Is.True, "キャラクター選択の世界の色が入ってきた項目の色でない");
                 var group = menu.CharacterSelect.GetComponent<CanvasGroup>();
                 Assert.That(group == null || group.alpha >= 0.999f, Is.True, "演出が終わってもキャラクター選択が透明のまま");

@@ -421,7 +421,7 @@ namespace Airerage.Runtime.Presentation
                 dissolve = Mathf.Max(dissolve, off ? 0.7f : 0f);
                 if (!_expiryGauges.TryGetValue(item.Id, out SlantedRingGauge gauge))
                 {
-                    gauge = new SlantedRingGauge(this, $"ItemExpiry{item.Id}", _lineTemplate.sharedMaterial, 20);
+                    gauge = new SlantedRingGauge(this, $"ItemExpiry{item.Id}", 20);
                     _expiryGauges[item.Id] = gauge;
                 }
                 gauge.Draw(shown.Root.transform.position, DropSize * 0.85f, 0.08f, Mathf.Clamp01(remaining / (float)ExpiryWarningTicks), accent, Z - 0.05f);

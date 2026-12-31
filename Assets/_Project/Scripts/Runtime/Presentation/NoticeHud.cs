@@ -996,7 +996,7 @@ namespace Airerage.Runtime.Presentation
             if (!plain)
             {
                 Rect box = NoticeCall.TitleBox(chip.Width, lean, seconds != null);
-                Color ink = peel > 0.5f ? Color.white : chip.Rainbow ? Skin.Ink : Skin.On(chip.Color);
+                Color ink = peel > 0.5f ? Color.white : chip.Rainbow || NoticeCall.Inverted(age, AccessibilitySettings.Current.Flash01) ? Skin.Ink : Skin.On(chip.Color);
                 HudCanvas.Text(chip.Title, box.xMin, NoticeBlade.Middle - TitleSize * 0.5f, TitleSize, 0f, ink, box.width, 0.04f);
             }
         }

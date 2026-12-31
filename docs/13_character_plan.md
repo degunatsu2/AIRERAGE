@@ -106,7 +106,7 @@
 
 | 枠 | 変えたこと |
 |---|---|
-| 地上技 ALL IN | 長押しでためて、離すと出す（`AttackData.HoldMaxTicks`、`ChargeLevels`）。ためている間はその場から動かない（向きは変えられる。`HoldRooted`）。ためた長さで威力の上乗せ: 0 秒 白 +0% → 0.4 秒 緑 +20% → 0.8 秒 青 +50% → 1.3 秒 紫 +100% → 2 秒 金 +200% → 3 秒 虹 +500%。キャラクターにその色のオーラ（`ChargeAuraView`。段階が上がると光って音）。当たると段階の色の大きな光（段階が高いほど大きく、重い音）。虹で当てたら ROULETTE SMASH と同じ JACKPOT の演出。吹き飛びは変えない |
+| 地上技 ALL IN | 長押しでためて、離すと出す（`AttackData.HoldMaxTicks`、`ChargeLevels`）。ためている間はその場から動かない（向きは変えられる。`HoldRooted`）。ためた長さで威力の上乗せ: 0 秒 白 +0% → 0.4 秒 緑 +20% → 0.8 秒 青 +50% → 1.3 秒 紫 +100% → 2 秒 金 +200% → 3 秒 虹 +500%。キャラクターにその色のオーラ（`ChargeAuraView`。段階が上がると光って音）。当たると段階の色の大きな光（段階が高いほど大きく、重い音）。虹で当てたら ROULETTE SMASH と同じ JACKPOT の演出。吹き飛びは変えない（オーラの見た目は 2026-12-31 に切り絵で描き直した。[15](15_flow_plan.md) 6.86） |
 | 空中・上 COIN TOSS | 撃ったときの手持ちのコイン（拠点に入れていない分）3 枚ごとに威力 +1%（300 枚で +100% が最大。`ProjectileTuning.HeldCoinsPerBonusPercent`） |
 | 空中・下 ROULETTE SMASH | チャージ（CHARGE!）の代わりに、頭上で高速に回るルーレット（`RouletteView`。×0.5〜×2）。攻撃が出た瞬間に止まり、その目がそのまま吹き飛びと威力の倍率になる（速さの倍率は使わない。D-38 の例外。Claude の解釈）。止まる音、×2 は JACKPOT! |
 | Q LIGHT | ミラーボールを大きく（直径 0.9m → 1.5m、光の筋も 1.6 倍）。クールタイム 20 秒 → 15 秒 |
@@ -587,6 +587,7 @@
   - 使う所: `RingGaugeView`（ワイヤーキャンセル・接続の残り・ガード・地上技の SPIN・リスポーン・赤いコインの次・研究所の RELOAD）、
     `BoostAuraView`（STORM RUNNER の CLOAK と CASTLE の残り時間）、`WorldObjectsView`（金庫のチャージ。満ちていく向きで、減らない）。
     前の線の輪（`LineRenderer` の 3 本）と、それ用の材質の設定は消した。
+  - **2026-12-31**: 区切り・先端・出るときと消えるときを、切り絵で描き直した（使う所と読み方は同じ。[15](15_flow_plan.md) 6.86）。
 - **字体**（D-77 決定。案 1）: 英字・数字は **Orbitron**、日本語は **M PLUS 1**。どちらも SIL Open Font License 1.1 で、字体のファイルと
   ライセンスの文（`Orbitron-OFL.txt`・`MPLUS1-OFL.txt`）を `Assets/_Project/Resources/Fonts/` に同梱した（Git LFS）。
   - 太さ: Orbitron は Medium（ふつう）・Bold（太字）・Black（タイトルのロゴ）、M PLUS 1 は Regular と ExtraBold。太字は Unity に太らせず、

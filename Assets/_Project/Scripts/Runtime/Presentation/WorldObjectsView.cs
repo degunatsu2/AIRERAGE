@@ -373,7 +373,7 @@ namespace Airerage.Runtime.Presentation
                 if (shown.Ring != null)
                 {
                     // 次のチャージまでの円形のゲージ（ほかの円形ゲージと同じ見た目。D-76）。線は材質を借りるだけで描かない。
-                    shown.ChargeGauge = new SlantedRingGauge(this, $"SafeCharge#{item.Id}", shown.Ring.sharedMaterial, shown.Ring.sortingOrder);
+                    shown.ChargeGauge = new SlantedRingGauge(this, $"SafeCharge#{item.Id}", shown.Ring.sortingOrder);
                     shown.Ring.enabled = false;
                 }
             }

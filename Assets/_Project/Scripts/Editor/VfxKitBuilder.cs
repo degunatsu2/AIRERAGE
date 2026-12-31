@@ -40,6 +40,8 @@ namespace Airerage.Editor
             kit.Behind = Keep(kit, "Behind", "Airerage/ActBehind");
             kit.Smear = Keep(kit, "Smear", "Airerage/AnimeSmear");
             kit.Hud = Keep(kit, "Hud", "Airerage/HudShape");
+            kit.Gauge = Keep(kit, "Gauge", SandboxWireSceneBuilder.AimShaderName);
+            kit.Gauge.SetFloat("_OccludedAlpha", 0.55f);
 
             kit.Crescent = Keep(kit, Crescent("Crescent", 215f, 0.52f, 0.22f));
             kit.Blade = Keep(kit, Crescent("Blade", 128f, 0.40f, 0.12f));
