@@ -25,7 +25,7 @@ namespace Airerage.Editor.Characters
         [MenuItem("Airerage/Characters/Bake Face Icons")]
         public static void BakeAll()
         {
-            Bake("StormRunner", StormRunnerModelBuilder.MatchPrefabPath, 70f, new Vector2(0.012f, 0.088f), 0.30f);
+            Bake("StormRunner", StormRunnerModelBuilder.MatchPrefabPath, 70f, new Vector2(0.012f, 0.100f), 0.345f);
         }
 
         /// <summary>顔の絵（なければ null）。</summary>

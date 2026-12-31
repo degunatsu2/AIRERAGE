@@ -430,7 +430,9 @@ namespace Airerage.PlayMode.Tests
                 float titleLeft = corners[0].x;
                 float pixel = characters.GetComponentInParent<Canvas>().transform.lossyScale.x;
                 characters.Icon(characters.IconCount - 1).Rect.GetWorldCorners(corners);
-                Assert.That(corners[0].x - titleLeft, Is.EqualTo(pixel).Within(2f * pixel), "名前の札の左の縁が見出しの 1 文字目の線にない");
+                // 札の縁は斜めなので、縦の真ん中で比べる。見出しの字は、文字の枠の左から 6 の所に始まる。
+                float edge = corners[0].x + (corners[1].y - corners[0].y) * Airerage.Runtime.UI.Shapes.Skin.Lean * 0.5f;
+                Assert.That(edge - titleLeft, Is.EqualTo(6f * pixel).Within(2f * pixel), "名前の札の左の縁が見出しの 1 文字目の線にない");
                 // 名前の札はメインメニューの札と同じ演出（画面が選ぶ MenuOption）。カーソルの札だけを選んだ見た目にする。
                 int cursorIcon = characters.CursorIndex(0);
                 MenuOption iconOption = characters.Icon(cursorIcon).GetComponent<MenuOption>();
@@ -439,7 +441,7 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(iconOption.Chevrons, Is.Not.Null, "名前の札に「›››」がない");
                 Assert.That(iconOption.Sub, Is.Null, "名前の札に説明（W16）がある");
                 Assert.That(characters.Icon((cursorIcon + 1) % characters.IconCount).GetComponent<MenuOption>().IsSelected, Is.False, "カーソルでない札も選んだ見た目");
-                // 選んだ札に流れ込む色（C2）は縁の内側だけで、縁は中より濃い色（境目が見える。2026-11-16）。
+                // 選んだ札に流れ込む色（C2）は縁の内側だけで、縁は中より濃い色（境目が見える。2026-11-16）。縁のない札では、札いっぱいに入る。
                 for (int i = 0; i < characters.IconCount; i++)
                 {
                     CharacterConfigAsset each = characters.CharacterAt(i);
@@ -451,7 +453,7 @@ namespace Airerage.PlayMode.Tests
                     var flood = (RectTransform)characters.Icon(i).Rect.Find("Flood");
                     Assert.That(flood, Is.Not.Null, $"{each.DisplayName} の札に色の流れ込みがない");
                     Assert.That(flood.offsetMin.y, Is.EqualTo(eachOption.Plate.BorderWidth).Within(0.01f), $"{each.DisplayName} の流れ込む色が縁まで覆う");
-                    Assert.That(flood.offsetMin.x, Is.GreaterThan(eachOption.Plate.BorderWidth), $"{each.DisplayName} の流れ込む色が斜めの縁まで覆う");
+                    Assert.That(flood.offsetMin.x, Is.GreaterThanOrEqualTo(eachOption.Plate.BorderWidth), $"{each.DisplayName} の流れ込む色が斜めの縁まで覆う");
                     if (i == cursorIcon)
                     {
                         Color.RGBToHSV(eachOption.Plate.BorderColor, out _, out _, out float borderValue);

@@ -45,9 +45,9 @@ namespace Airerage.PlayMode.Tests
             flow.StartLocal(flow.Stages.Stages[0], one, timed: false, single: true, timeAttack: true);
             LocalMatchRunner runner = null;
             yield return WaitFor(() => Ready(flow, out runner));
-            yield return WaitFor(() => runner.CurrentTick > runner.World.Rules.CountdownTicks + 60);
+            yield return WaitDark(Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>(), () => runner.CurrentTick > runner.World.Rules.CountdownTicks + 60);
             Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
-            OnGuiCapture.SaveAll($"{Folder}/Hud_TimeAttack_1.png", camera);
+            Shoot($"{Folder}/Hud_TimeAttack_1.png", camera);
             SimWorld world = runner.World;
             for (int i = 0; i < 6 && i < world.CoinSpawns.Count; i++)
             {
@@ -58,7 +58,7 @@ namespace Airerage.PlayMode.Tests
                 yield return Wait(0.2f);
             }
             yield return Wait(0.6f);
-            OnGuiCapture.SaveAll($"{Folder}/Hud_TimeAttack_2.png", camera);
+            Shoot($"{Folder}/Hud_TimeAttack_2.png", camera);
 
             // 試合: 1P の連鎖が 12 のときと、そのまま拠点に着いたとき。
             var four = new List<LocalPlayerSetup> { new LocalPlayerSetup(new InputDevice[] { keyboard }, "KEYBOARD", 0) };
@@ -70,7 +70,7 @@ namespace Airerage.PlayMode.Tests
             yield return Wait(0.5f);
             yield return WaitFor(() => Ready(flow, out runner) && runner.CharacterCount == 4);
             LogAssert.ignoreFailingMessages = true;
-            yield return WaitFor(() => runner.CurrentTick > runner.World.Rules.CountdownTicks + 60);
+            yield return WaitDark(Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>(), () => runner.CurrentTick > runner.World.Rules.CountdownTicks + 60);
             camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
             world = runner.World;
             CharacterState holder = world.GetState(0);
@@ -79,14 +79,14 @@ namespace Airerage.PlayMode.Tests
             holder.CoinChainTick = world.Tick;
             world.SetState(0, holder);
             yield return Wait(0.5f);
-            OnGuiCapture.SaveAll($"{Folder}/Hud_Chain_1.png", camera);
+            Shoot($"{Folder}/Hud_Chain_1.png", camera);
             holder = world.GetState(0);
             holder.Position = At(world.BankSpots[BankRules.SpotAt(world.Rules, world.BankSpots.Count, world.Tick)].Position);
             holder.Velocity = default;
             holder.CoinChainTick = world.Tick;
             world.SetState(0, holder);
             yield return Wait(0.4f);
-            OnGuiCapture.SaveAll($"{Folder}/Hud_Chain_2.png", camera);
+            Shoot($"{Folder}/Hud_Chain_2.png", camera);
         }
 
         /// <summary>結果の画面（下の REMATCH などの項目と一緒に。2026-12-22 の指摘: 項目を暗くしない）。</summary>
@@ -115,10 +115,10 @@ namespace Airerage.PlayMode.Tests
             yield return WaitFor(() => results.IsOpen);
             yield return Wait(2f);
             Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
-            OnGuiCapture.SaveAll($"{Folder}/Hud_Results.png", camera, canvases: true);
+            Shoot($"{Folder}/Hud_Results.png", camera, canvases: true);
             UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results.Turn(1);
             yield return Wait(1.5f);
-            OnGuiCapture.SaveAll($"{Folder}/Hud_Results_Stats.png", camera, canvases: true);
+            Shoot($"{Folder}/Hud_Results_Stats.png", camera, canvases: true);
         }
 
         /// <summary>チーム対戦（6 人・3 チーム）の、始まりの帯・試合中の表示・結果の 2 ページ。</summary>
@@ -147,18 +147,26 @@ namespace Airerage.PlayMode.Tests
             {
                 yield return WaitFor(() => runner.CurrentTick >= tick);
                 LogAssert.ignoreFailingMessages = true;
-                OnGuiCapture.SaveAll($"{Folder}/Hud_Intro_{tick:000}.png", camera, canvases: true);
+                Shoot($"{Folder}/Hud_Intro_{tick:000}.png", camera, canvases: true);
             }
             yield return WaitDark(camera, () => runner.CurrentTick > runner.MatchRules.CountdownTicks + 600);
-            OnGuiCapture.SaveAll($"{Folder}/Hud_Team_Match.png", camera, canvases: true);
+            Shoot($"{Folder}/Hud_Team_Match.png", camera, canvases: true);
             runner.MatchRules.DurationTicks = runner.CurrentTick - runner.MatchRules.CountdownTicks + 5;
             var results = UnityEngine.Object.FindFirstObjectByType<Airerage.Runtime.UI.ResultsMenu>();
-            yield return WaitFor(() => results.IsOpen);
+            // 決着の場面とハイライトは、描くのが遅い撮影では長くかかるので飛ばす。
+            yield return WaitFor(() =>
+            {
+                if (runner.InstantReplay != null && runner.InstantReplay.CanSkip)
+                {
+                    runner.InstantReplay.Skip();
+                }
+                return results.IsOpen;
+            });
             yield return Wait(2f);
-            OnGuiCapture.SaveAll($"{Folder}/Hud_Team_Results.png", camera, canvases: true);
+            Shoot($"{Folder}/Hud_Team_Results.png", camera, canvases: true);
             UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results.Turn(1);
             yield return Wait(1.5f);
-            OnGuiCapture.SaveAll($"{Folder}/Hud_Team_Stats.png", camera, canvases: true);
+            Shoot($"{Folder}/Hud_Team_Stats.png", camera, canvases: true);
         }
 
         /// <summary>ミニマップ（docs/23 6.31）: いくつかのステージで、人を追うカメラ（タイムアタック）の画面と、地図の部分の拡大を撮る。</summary>
@@ -192,7 +200,7 @@ namespace Airerage.PlayMode.Tests
                 runner.World.Objects.Add(new Airerage.Core.Objects.WorldObject { Kind = Airerage.Core.Objects.WorldObjectKind.DroppedItem, Owner = -1,
                     Position = new System.Numerics.Vector2(-14f, 12f), Variant = 4 });
                 yield return Wait(0.2f);
-                OnGuiCapture.SaveAll($"{Folder}/Map_{index:00}_{stage.SceneName}.png", camera);
+                Shoot($"{Folder}/Map_{index:00}_{stage.SceneName}.png", camera);
             }
         }
 
@@ -271,6 +279,72 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(120f), "待っても進まない");
                 yield return null;
             }
+        }
+
+        /// <summary>試合中の表示の重さ（docs/15 6.84）: 8 人の試合で、OnGUI の部品ごとの 1 フレームの時間と、メモリの確保の回数をログに書く。</summary>
+        [UnityTest, Timeout(CaptureTimeout)]
+        public IEnumerator MeasureHudCost()
+        {
+            const int Frames = 240;
+            LogAssert.ignoreFailingMessages = true;
+            OnGuiCapture.SetScreen(1920, 1080);
+            SceneManager.LoadScene("App");
+            yield return null;
+            var flow = UnityEngine.Object.FindFirstObjectByType<GameFlow>();
+            yield return WaitFor(() => flow.Current == GameFlow.FlowScreen.Menu && !flow.IsLoading);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var eight = new List<LocalPlayerSetup> { new LocalPlayerSetup(new InputDevice[] { keyboard }, "KEYBOARD", 2) };
+            for (int i = 1; i < 8; i++)
+            {
+                eight.Add(LocalPlayerSetup.Cpu(i, CpuLevel.Hard));
+            }
+            flow.StartLocal(flow.Stages.Stages[0], eight, timed: true, single: true);
+            LocalMatchRunner runner = null;
+            yield return WaitFor(() => Ready(flow, out runner));
+            Camera camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
+            yield return WaitDark(camera, () => runner.CurrentTick > runner.MatchRules.CountdownTicks + 120);
+            LogAssert.ignoreFailingMessages = true;
+            // 3D は小さく描く（カメラは要る。頭上の札などの置き場所を決めるため）。
+            RenderTexture small = RenderTexture.GetTemporary(64, 36, 16);
+            camera.targetTexture = small;
+            var costs = new Dictionary<string, (double Milliseconds, int Allocations)>();
+            double worst = 0;
+            for (int frame = 0; frame < Frames; frame++)
+            {
+                double before = Total(costs);
+                camera.ResetAspect();
+                camera.aspect = 16f / 9f;
+                OnGuiCapture.Measure(costs);
+                worst = Math.Max(worst, Total(costs) - before);
+                yield return null;
+            }
+            camera.targetTexture = null;
+            RenderTexture.ReleaseTemporary(small);
+            var text = new System.Text.StringBuilder($"[HudCost] 8 人・{Frames} フレーム。1 フレームの合計 {Total(costs) / Frames:0.000} ms、最大 {worst:0.000} ms");
+            var names = new List<string>(costs.Keys);
+            names.Sort((a, b) => costs[b].Milliseconds.CompareTo(costs[a].Milliseconds));
+            foreach (string name in names)
+            {
+                text.Append($"\n[HudCost] {name}: {costs[name].Milliseconds / Frames:0.000} ms、確保 {(float)costs[name].Allocations / Frames:0.0} 回");
+            }
+            Debug.Log(text.ToString());
+        }
+
+        private static double Total(Dictionary<string, (double Milliseconds, int Allocations)> costs)
+        {
+            double total = 0;
+            foreach ((double Milliseconds, int Allocations) cost in costs.Values)
+            {
+                total += cost.Milliseconds;
+            }
+            return total;
+        }
+
+        // 描き先を差し替えるとエンジンが無害な警告を出す（OnGuiCapture）。場面を読み込むと無視の設定が戻るので、撮るたびに入れる。
+        private static void Shoot(string path, Camera camera, bool canvases = false)
+        {
+            LogAssert.ignoreFailingMessages = true;
+            OnGuiCapture.SaveAll(path, camera, canvases);
         }
 
         // 長く待つ間は 3D を描かない（クラウドは CPU で描くので、1 試合分を描くと数分かかる）。

@@ -183,6 +183,11 @@ namespace Airerage.PlayMode.Tests
                 var painted = new HashSet<string>();
                 foreach (SkinnedMeshRenderer renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>())
                 {
+                    // 小物の光る線は、輪郭線のない別のシェーダー（色はストックホルダーのコアが決める。下で調べる）。
+                    if (renderer.name == "SR_GearLight")
+                    {
+                        continue;
+                    }
                     for (int i = 0; i < renderer.sharedMaterials.Length; i++)
                     {
                         renderer.GetPropertyBlock(block, i);

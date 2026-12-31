@@ -364,13 +364,13 @@ namespace Airerage.PlayMode.Tests
             // ステージの説明は出さない（2026-11-26 の要望: 右はステージの名前だけ）。
             Assert.That(stages.ShownDescription, Is.Empty, "ステージの説明が出ている");
             Assert.That(stages.DescriptionPlate, Is.Null, "ステージの説明の札が残っている");
-            // 札の左の縁は見出しの 1 文字目の線（画面の左から 91。2026-11-08）。チェックの箱も画面の中。
+            // 札の左の縁（斜めなので、縦の真ん中）は見出しの 1 文字目の線（画面の左から 122。docs/15 6.84）。チェックの箱も画面の中。
             var firstPlate = (RectTransform)stages.Option(0).transform;
             Vector3[] corners = new Vector3[4];
             firstPlate.GetWorldCorners(corners);
             var panelRect = (RectTransform)stages.transform;
             Vector2 local = panelRect.InverseTransformPoint(corners[0]);
-            Assert.That(local.x - panelRect.rect.xMin, Is.EqualTo(91f).Within(4f), "ステージの札の左の縁が見出しの 1 文字目にそろっていない");
+            Assert.That(local.x - panelRect.rect.xMin + firstPlate.rect.height * Airerage.Runtime.UI.Shapes.Skin.Lean * 0.5f, Is.EqualTo(122f).Within(2f), "ステージの札の左の縁が見出しの 1 文字目にそろっていない");
             stages.Option(0).OnCancel(null);
             yield return null;
 

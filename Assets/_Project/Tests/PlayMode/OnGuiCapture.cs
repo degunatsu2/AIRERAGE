@@ -164,6 +164,62 @@ namespace Airerage.PlayMode.Tests
         /// すると、画面に重ねる uGUI の画面（結果の項目など）も重ねる。</summary>
         public static void SaveAll(string path, Camera camera, bool canvases = false)
         {
+            Canvas[] overlays = null;
+            if (canvases)
+            {
+                overlays = Array.FindAll(UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None),
+                    canvas => canvas.isActiveAndEnabled && canvas.isRootCanvas && canvas.renderMode == RenderMode.ScreenSpaceOverlay);
+            }
+            Save(path, camera, Color.black, overlays, Showing().ToArray());
+        }
+
+        /// <summary>
+        /// 今出ている OnGUI の部品を 1 回ずつ描き、部品ごとの時間（ミリ秒）とメモリの確保の回数を costs に足す（重さを調べるとき。画面の描画と同じ
+        /// 1 フレームに 1 回呼ぶ）。描いた絵は捨てる。
+        /// </summary>
+        public static void Measure(IDictionary<string, (double Milliseconds, int Allocations)> costs)
+        {
+            int width = Screen.width;
+            int height = Screen.height;
+            RenderTexture target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0f, width, height, 0f);
+            GL.Viewport(new Rect(0f, 0f, width, height));
+            UnityEngine.Profiling.Recorder memory = UnityEngine.Profiling.Recorder.Get("GC.Alloc");
+            memory.FilterToCurrentThread();
+            var clock = new System.Diagnostics.Stopwatch();
+            try
+            {
+                foreach (MonoBehaviour behaviour in Showing())
+                {
+                    var repaint = (Action)Delegate.CreateDelegate(typeof(Action), behaviour, behaviour.GetType().GetMethod("OnGUI", Any));
+                    Paint(() =>
+                    {
+                        memory.enabled = false;
+                        memory.enabled = true;
+                        clock.Restart();
+                        repaint();
+                        clock.Stop();
+                        memory.enabled = false;
+                    });
+                    string name = behaviour.GetType().Name;
+                    costs.TryGetValue(name, out (double Milliseconds, int Allocations) cost);
+                    costs[name] = (cost.Milliseconds + clock.Elapsed.TotalMilliseconds, cost.Allocations + memory.sampleBlockCount);
+                }
+            }
+            finally
+            {
+                GL.PopMatrix();
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
+        // シーンの中で有効な、OnGUI を持つゲームの部品。
+        private static List<MonoBehaviour> Showing()
+        {
             var huds = new List<MonoBehaviour>();
             foreach (MonoBehaviour behaviour in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
             {
@@ -173,13 +229,7 @@ namespace Airerage.PlayMode.Tests
                     huds.Add(behaviour);
                 }
             }
-            Canvas[] overlays = null;
-            if (canvases)
-            {
-                overlays = Array.FindAll(UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None),
-                    canvas => canvas.isActiveAndEnabled && canvas.isRootCanvas && canvas.renderMode == RenderMode.ScreenSpaceOverlay);
-            }
-            Save(path, camera, Color.black, overlays, huds.ToArray());
+            return huds;
         }
 
         private static void Paint(MonoBehaviour behaviour, int width, int height)
@@ -189,6 +239,11 @@ namespace Airerage.PlayMode.Tests
             {
                 throw new InvalidOperationException($"{behaviour.GetType().Name} に OnGUI がない");
             }
+            Paint(() => onGui.Invoke(behaviour, null));
+        }
+
+        private static void Paint(Action onGui)
+        {
             Type utility = typeof(GUIUtility);
             Type stateType = typeof(GUI).Assembly.GetType("UnityEngine.ObjectGUIState", true);
             object state = Activator.CreateInstance(stateType, true);
@@ -204,7 +259,7 @@ namespace Airerage.PlayMode.Tests
                 push.Invoke(null, new object[] { new Rect(-10000f, -10000f, 40000f, 40000f), Vector2.zero, Vector2.zero, true });
                 try
                 {
-                    onGui.Invoke(behaviour, null);
+                    onGui();
                 }
                 finally
                 {

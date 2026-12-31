@@ -215,14 +215,14 @@ namespace Airerage.Runtime.Simulation
         {
             if (_setup == null || index < 0 || index >= _setup.PlayerCount)
             {
-                return $"P{index + 1}";
+                return SlotLabels.Player(index);
             }
             if (_setup.Mode == ReplaySetup.Modes.Online)
             {
                 string name = _setup.NameOf(index);
-                return string.IsNullOrEmpty(name) ? $"P{index + 1}" : name;
+                return string.IsNullOrEmpty(name) ? SlotLabels.Player(index) : name;
             }
-            return _setup.IsCpu(index) ? $"CPU{index + 1}" : $"P{index + 1}";
+            return _setup.IsCpu(index) ? SlotLabels.Cpu(index) : SlotLabels.Player(index);
         }
 
         // チーム対戦ならチームの色（T9-6）。

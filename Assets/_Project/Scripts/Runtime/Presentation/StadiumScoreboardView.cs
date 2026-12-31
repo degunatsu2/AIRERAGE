@@ -264,7 +264,7 @@ namespace Airerage.Runtime.Presentation
                 }
             }
             string name = builder.ToString().Trim();
-            return meaningful && name.Length > 0 ? name : $"P{index + 1}";
+            return meaningful && name.Length > 0 ? name : SlotLabels.Player(index);
         }
 
         /// <summary>試合がないときの大会の記録の表（前の得点板の表と同じ）。</summary>

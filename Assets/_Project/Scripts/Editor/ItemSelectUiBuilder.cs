@@ -22,8 +22,8 @@ namespace Airerage.Editor
         private const float IconSize = 50f;
         // 紙の面の右の端（画面の幅に対する割合）。
         private const float PanelRight = 0.6f;
-        private static readonly Vector2 ScrollPosition = new Vector2(36f, -190f);
-        private static readonly Vector2 ScrollSize = new Vector2(920f, 690f);
+        private static readonly Vector2 ScrollPosition = new Vector2(56f, -190f);
+        private static readonly Vector2 ScrollSize = new Vector2(900f, 690f);
 
         public static ItemSelectScreen Create(Transform canvas, InputActionAsset inputActions)
         {

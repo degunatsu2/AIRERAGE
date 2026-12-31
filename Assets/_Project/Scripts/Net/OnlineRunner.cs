@@ -1387,7 +1387,7 @@ namespace Airerage.Net
         {
             IReadOnlyList<string> names = _session != null ? _session.PlayerNames : null;
             string name = names != null && index >= 0 && index < names.Count ? names[index] : string.Empty;
-            return string.IsNullOrEmpty(name) ? $"P{index + 1}" : name;
+            return string.IsNullOrEmpty(name) ? SlotLabels.Player(index) : name;
         }
 
         /// <summary>自分のプレイヤーネーム（テスト用にも公開。セッションにも渡す）。</summary>

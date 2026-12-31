@@ -1026,9 +1026,9 @@ namespace Airerage.Editor
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "STAGE SELECT", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Random);
             // 札はスクロールの中身に入れる（並びは実行中に StageSelectScreen.Layout が決める。カーソルの札が見える所まで動く。2026-11-06）。
-            // 札の左の縁を見出しの 1 文字目の線にそろえるため、スクロールの左端は 44（チェックの箱が切れないように。2026-11-08）。
-            var scrollPosition = new Vector2(44f, -190f);
-            var scrollSize = new Vector2(920f, 690f);
+            // 札の左の縁を見出しの 1 文字目の線にそろえるため、スクロールの左端は 64（チェックの箱が切れないように。2026-11-08）。
+            var scrollPosition = new Vector2(64f, -190f);
+            var scrollSize = new Vector2(900f, 690f);
             RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, scrollPosition, scrollSize, out UnityEngine.UI.ScrollRect scroll, -1f, StagePanel);
             scroll.name = "StageScroll";
             scroll.gameObject.AddComponent<ScrollToSelection>();

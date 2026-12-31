@@ -177,7 +177,7 @@ namespace Airerage.Editor
             RectTransform rect = title.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 0.5f);
-            rect.anchoredPosition = new Vector2(TitleLeft, -TitleMiddle);
+            rect.anchoredPosition = new Vector2(TitleLeft - TitleBearing, -TitleMiddle);
             rect.sizeDelta = new Vector2(1200f, 90f);
 
             RectTransform slabRect = CreateFull(screen, "HeadingSlab");
@@ -195,7 +195,10 @@ namespace Airerage.Editor
         }
 
         // 見出しの文字の左の端から、アンカーの菱形の真ん中までの距離。
-        private const float TitleAnchorGap = 46f;
+        private const float TitleAnchorGap = 46f - TitleBearing;
+
+        // 1 文字目の字の左にある余白（斜めの字の、縦の真ん中で測った値）。引くと、字そのものが TitleLeft の線に乗る。
+        private const float TitleBearing = 6f;
 
         /// <summary>見出しの文字 title の面（StyleTitle が作ったもの）。</summary>
         public static HeadingSlab SlabOf(Text title) =>

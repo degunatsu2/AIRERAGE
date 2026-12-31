@@ -36,10 +36,10 @@ namespace Airerage.Runtime.UI
 
         // 札の並び（スクロールの中身の中の位置。左上から）。
         private const int Columns = 2;
-        // 札の左の縁を見出しの 1 文字目の線にそろえる（ステージ選択と同じ画面の左から 91。左のキーの箱（幅 46）が切れないように、スクロールの
-        // 左端は 36。2026-11-08）。
+        // 札の左の縁を見出しの 1 文字目の線にそろえる（ステージ選択と同じ、画面の左から 122。左のキーの箱（幅 46）が切れないように、スクロールの
+        // 左端は 56。2026-11-08）。
         public const float PlateLeft = 55f;
-        private const float ColumnStep = 430f;
+        private const float ColumnStep = 422f;
         private const float RowStep = 76f;
         private const float HeaderHeight = 48f;
         private const float SectionGap = 14f;

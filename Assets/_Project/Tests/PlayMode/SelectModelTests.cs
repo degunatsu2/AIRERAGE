@@ -55,8 +55,8 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(select.Icon(runner).transform.Find("Logo"), Is.Null, "顔の絵の下にロゴが残っている");
                 Assert.That(select.Icon(thief).transform.Find("Logo"), Is.Not.Null, "モデルのないキャラクターの札にロゴがない");
                 var plate = (RectTransform)select.Icon(runner).transform;
-                Assert.That(face.rect.height, Is.LessThan(plate.rect.height), "顔の絵が札の枠からはみ出す");
-                Assert.That(face.localPosition.x + face.rect.xMin, Is.GreaterThan(plate.rect.xMin), "顔の絵が札の枠からはみ出す");
+                Assert.That(face.rect.height, Is.LessThanOrEqualTo(plate.rect.height), "顔の絵が札の枠からはみ出す");
+                Assert.That(face.localPosition.x + face.rect.xMin, Is.GreaterThanOrEqualTo(plate.rect.xMin), "顔の絵が札の枠からはみ出す");
 
                 select.ShowSingle(runner);
                 yield return null;

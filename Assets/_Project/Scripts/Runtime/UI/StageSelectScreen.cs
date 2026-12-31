@@ -54,10 +54,10 @@ namespace Airerage.Runtime.UI
         // 札の並び（スクロールの中身の中の位置。左上から）。アイテムを選ぶ画面と同じ。
         private const int Columns = 2;
         // 札の左のチェックの箱（幅 34、札から 8 離す）が入るだけの余白。札の左の縁が、見出し「STAGE SELECT」の 1 文字目の線にそろう
-        // （画面の左から 91。スクロールの左端は 44。ユーザーの要望、2026-11-08）。
+        // （画面の左から 122。札の縁の、縦の真ん中。スクロールの左端は 64。ユーザーの要望、2026-11-08）。
         public const float PlateLeft = 47f;
 
-        private const float ColumnStep = 430f;
+        private const float ColumnStep = 416f;
         private const float RowStep = 76f;
         private const float SectionGap = 14f;
 

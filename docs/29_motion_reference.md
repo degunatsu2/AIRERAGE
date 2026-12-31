@@ -67,7 +67,7 @@ python3 -I tools/video/listen.py sync clip.mp4 out.png --list
 コマを撮るのは `Update` の後・`LateUpdate` の前なので、`LateUpdate` で決める物（帯の下の札を隠すなど）は、動画では 1 コマ遅れて見える（本物では遅れない）。
 
 台本の命令は `FilmUi.cs` の初めの説明にある。よく使う物: `match`（CPU だけの試合）・`play`（自分＋CPU）・`timeattack`・`tutorial`・`state`（位置・所持・ゲージなどを決める）・
-`coin`・`tobank`・`toast`・`social`（ピン・エモート）・`until 部品 項目 値`（その状態になるまで待つ）・`rec 名前` 〜 `stop`（撮る）。1 つの台本で何場面撮っても、
+`coin`・`tobank`・`toast`・`social`（ピン・エモート）・`anime`（空中横のコマ打ちの切り替え。`docs/26` 8.8）・`until 部品 項目 値`（その状態になるまで待つ）・`rec 名前` 〜 `stop`（撮る）。1 つの台本で何場面撮っても、
 `mix` でそれぞれに音が付く。
 
 ```bash
@@ -84,7 +84,8 @@ python3 -I tools/video/film_ui/film_ui.py mix 写しのフォルダ 出力 場�
 python3 -I tools/video/shape_lab/shape_lab.py 場面 出力.mp4 [--from 秒 --to 秒] [--size 960x540] [--audio 曲.ogg --audio-from 秒] [--extra 効果音.wav@秒@大きさ]
 ```
 
-場面の一覧は `Scenes.cs`。.NET 8 と ffmpeg が要る。
+場面の一覧は `Scenes.cs`、題字・メニュー・試合中の札をひとまとめに並べた画面は `Mocks.cs`。ゲームの図形のコードを足して、ここにない Unity の機能を呼ぶとコンパイルの
+エラーが出るので、`UnityStub.cs` に同じ名前の最小限の代わりを足す。.NET 8 と ffmpeg が要る。
 
 ## 2. 動画の渡し方
 

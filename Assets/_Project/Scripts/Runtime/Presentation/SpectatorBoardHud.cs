@@ -319,7 +319,7 @@ namespace Airerage.Runtime.Presentation
                 Color = _feed.ColorOf(index),
                 BankColor = BankColor,
                 Grey = state.Combat.IsWaitingToRespawn ? 1f : 0f,
-                Number = $"P{index + 1}",
+                Number = SlotLabels.Player(index),
                 BankLabel = missions ? "POINT" : "BANK",
                 Bank = PlayerStatusPlate.FormatCount(ScoreboardHud.StandingScore(_states, index, _feed.Rules), true),
                 Coins = PlayerStatusPlate.FormatCount(state.Coins.Held, true),

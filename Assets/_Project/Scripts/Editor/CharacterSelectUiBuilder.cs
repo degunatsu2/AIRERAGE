@@ -44,10 +44,10 @@ namespace Airerage.Editor
         // 3D モデルの絵（右の表示の左下を基準に、体の真ん中の横の位置と、絵の大きさ。宙返りがはみ出さない幅）。
         private const float ModelCenterX = 268f;
         private static readonly Vector2 ModelSize = new Vector2(1140f, 1080f);
-        // ロゴの菱形（対角線の半分）。菱形の右の角を縦の線に置く。ロゴは菱形の真ん中。
-        private const float DiamondHalf = 150f;
-        private static readonly Vector2 ArtCenter = new Vector2(RightAxis - DiamondHalf - 6f, 694f);
-        private const float LogoSize = 226f;
+        // ロゴの菱形（対角線の半分）。菱形の右の角を縦の線に置き、ハッシュタグの札（下の端 848）と技の札（上の端 549）の間に、同じすき間で収める。ロゴは菱形の真ん中。
+        private const float DiamondHalf = 142f;
+        private static readonly Vector2 ArtCenter = new Vector2(RightAxis - DiamondHalf, 698f);
+        private const float LogoSize = 214f;
         // 技の札（縦の線に右寄せ。上から Q・E・R）。
         private const float SkillWidth = 520f;
         private const float SkillHeight = 58f;

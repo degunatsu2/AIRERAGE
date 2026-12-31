@@ -241,7 +241,7 @@ namespace Airerage.Runtime.Simulation
         public int PaletteOf(int index) => index >= 0 && index < _palettes.Length ? _palettes[index] : 0;
         CharacterView ISimulationFeed.ViewOf(int index) => index >= 0 && index < _characterViews.Length ? _characterViews[index] : null;
 
-        public string LabelOf(int index) => IsCpu(index) ? $"CPU{index + 1}" : $"P{index + 1}";
+        public string LabelOf(int index) => IsCpu(index) ? SlotLabels.Cpu(index) : SlotLabels.Player(index);
 
         /// <summary>キャラクター index を CPU が操作しているか（ICpuRoster）。</summary>
         public bool IsCpu(int index) => index >= 0 && index < _players.Count && _players[index].IsCpu;
