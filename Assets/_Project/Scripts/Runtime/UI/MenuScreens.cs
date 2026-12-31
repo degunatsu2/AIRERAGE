@@ -83,6 +83,7 @@ namespace Airerage.Runtime.UI
         [SerializeField] private MenuHero _hero;
         [Tooltip("後ろのステージを、画面の色 1 色で写す処理（docs/15 6.84。なくてもよい）")]
         [SerializeField] private MenuGrade _grade;
+        private bool _heroStood;
 
         private GameFlow _flow;
         private IDisposable _anyButton;
@@ -565,18 +566,23 @@ namespace Airerage.Runtime.UI
         /// </summary>
         public void RefreshWorld()
         {
-            // タイトルからの切り替えで画面が覆われるまでは、タイトルの見え方のまま（主役と次の色を先に見せない）。
+            // 切り替えの幕が画面を覆うまでは、前の画面の見え方のまま（次の画面の主役と色を先に見せない。立っていた主役も、覆われるまで立たせておく）。
             bool covering = _transition != null && _transition.Covering;
             if (_hero != null)
             {
-                _hero.Veiled = covering;
+                _hero.Veiled = covering && !_heroStood;
+            }
+            if (covering)
+            {
+                return;
             }
             bool hero = ShowingMain || ShowingCpuLevel || Showing(_singleMenu) || Showing(_networkMenu) || (Online != null && Online.ShowingConnect);
             if (!hero && _hero != null)
             {
                 _hero.Hide();
             }
-            if (_grade != null && !covering)
+            _heroStood = _hero != null && _hero.Showing;
+            if (_grade != null)
             {
                 bool natural = ShowingTitle || ShowingStageSelect;
                 _grade.Set(WorldAccent(), natural ? 0f : 1f);

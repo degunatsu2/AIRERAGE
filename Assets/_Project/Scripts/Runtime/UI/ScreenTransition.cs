@@ -153,10 +153,11 @@ namespace Airerage.Runtime.UI
         public bool Running => _running;
 
         /// <summary>
-        /// 画面は入れ替わったが、前の画面がまだ見えているか（タイトルからの切り替えの、菱形が画面を覆うまで）。この間は、後ろのステージの色と主役を
-        /// 次の画面の物に変えない（MenuScreens。先に見えてしまう）。
+        /// 画面は入れ替わったが、前の画面がまだ見えているか（タイトルとキャラクター選択の切り替えで、菱形か札が画面を覆うまで）。この間は、後ろのステージの
+        /// 色と主役を次の画面の物に変えない（MenuScreens。先に見えてしまう）。
         /// </summary>
-        public bool Covering => _running && LastKind == TransitionKind.SkyDive && _time < DiveCut.Covered;
+        public bool Covering => _running && ((LastKind == TransitionKind.SkyDive && _time < DiveCut.Covered)
+            || (LastKind == TransitionKind.SlantCascade && _time < CascadeCut.Covered));
 
         /// <summary>画面を入れ替える処理の途中か（その中から Run が呼ばれたら、演出を重ねずにそのまま入れ替える）。</summary>
         public bool InSwap => _inSwap;

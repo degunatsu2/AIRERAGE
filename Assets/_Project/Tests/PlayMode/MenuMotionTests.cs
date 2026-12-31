@@ -245,6 +245,7 @@ namespace Airerage.PlayMode.Tests
                 // 戻る: メインメニューへも同じ切り替え（「MAIN MENU」、水色、逆向き。2026-11-07）。
                 yield return Tap(keyboard, Key.Escape);
                 Assert.That(menu.ShowingMain, Is.True, "キャラクター選択から戻れない");
+                Assert.That(!transition.Covering || entering.Veiled, Is.True, "戻るときに、画面が覆われる前から主役が見えている");
                 Assert.That(transition.LastKind, Is.EqualTo(TransitionKind.SlantCascade), "メインメニューへ戻るときに斜めの札でない");
                 Assert.That(transition.LastDirection, Is.EqualTo(-1), "戻るときに向きが逆にならない");
                 Assert.That(sounds.History, Does.Contain(SoundId.UiCascadeBack), "戻るときの切り替えの音が鳴らない");
