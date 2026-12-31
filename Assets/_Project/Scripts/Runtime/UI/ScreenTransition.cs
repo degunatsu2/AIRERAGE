@@ -152,6 +152,12 @@ namespace Airerage.Runtime.UI
         /// <summary>演出の途中か。</summary>
         public bool Running => _running;
 
+        /// <summary>
+        /// 画面は入れ替わったが、前の画面がまだ見えているか（タイトルからの切り替えの、菱形が画面を覆うまで）。この間は、後ろのステージの色と主役を
+        /// 次の画面の物に変えない（MenuScreens。先に見えてしまう）。
+        /// </summary>
+        public bool Covering => _running && LastKind == TransitionKind.SkyDive && _time < DiveCut.Covered;
+
         /// <summary>画面を入れ替える処理の途中か（その中から Run が呼ばれたら、演出を重ねずにそのまま入れ替える）。</summary>
         public bool InSwap => _inSwap;
 
@@ -495,6 +501,7 @@ namespace Airerage.Runtime.UI
                         g.Group.alpha = 0f;
                         AddCue(DiveCut.Covered, () => g.Group.alpha = 1f);
                         MainMenuPanel panel = g.Root.GetComponentInChildren<MainMenuPanel>();
+                        HeadingSlab slab = g.Root.GetComponentInChildren<HeadingSlab>();
                         if (panel != null && _dive != null)
                         {
                             // 白い紙は、白い背景の手前・項目の札の奥に入れる。
@@ -510,7 +517,7 @@ namespace Airerage.Runtime.UI
                                 int index = 0;
                                 foreach (Part part in g.Parts)
                                 {
-                                    if (part.Backdrop && part.Rect != null)
+                                    if (part.Backdrop && part.Rect != null && (slab == null || part.Rect != slab.rectTransform))
                                     {
                                         index = Mathf.Max(index, part.Rect.GetSiblingIndex() + 1);
                                     }
@@ -522,9 +529,17 @@ namespace Airerage.Runtime.UI
                         int j = 0;
                         foreach (Part part in g.Parts)
                         {
-                            if (!part.Backdrop)
+                            if (part.Backdrop)
                             {
-                                Enter(part, DiveCut.Covered + 0.03f + j++ * 0.022f, 0.42f, OutsideOf(part, halfWidth, half));
+                                continue;
+                            }
+                            float start = DiveCut.Covered + 0.03f + j++ * 0.022f;
+                            Vector2 from = OutsideOf(part, halfWidth, half);
+                            Enter(part, start, 0.42f, from);
+                            if (slab != null && slab.Title != null && part.Rect == slab.Title.rectTransform)
+                            {
+                                // 見出しの面は、見出しの文字と一緒に入る（白い字だけが白い紙の上に出ない）。
+                                Enter(g.Parts.Find(p => p.Rect == slab.rectTransform), start, 0.42f, from);
                             }
                         }
                         break;

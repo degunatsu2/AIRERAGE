@@ -30,6 +30,12 @@ namespace Airerage.Runtime.Presentation
         /// <summary>画面の点（ピクセル）で並べる表示の倍率。</summary>
         public static float Factor => Option * Fit;
 
+        /// <summary>
+        /// 高さ 1080 を単位にする座標（演出）で描く表示の倍率。画面の点で並べる表示（Factor）と、いつも同じ大きさになる
+        /// （小さい窓では Fit に下限があるので、Option だけを掛けると、ほかの表示より小さくなって重なる）。
+        /// </summary>
+        public static float Act => Factor * 1080f / Screen.height;
+
         /// <summary>画面の点 pivot（OnGUI の座標）を軸に、今の倍率で大きくする。戻り値は前の GUI.matrix。</summary>
         public static Matrix4x4 Begin(Vector2 pivot)
         {

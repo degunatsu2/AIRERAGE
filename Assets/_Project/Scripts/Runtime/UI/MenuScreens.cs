@@ -565,12 +565,18 @@ namespace Airerage.Runtime.UI
         /// </summary>
         public void RefreshWorld()
         {
+            // タイトルからの切り替えで画面が覆われるまでは、タイトルの見え方のまま（主役と次の色を先に見せない）。
+            bool covering = _transition != null && _transition.Covering;
+            if (_hero != null)
+            {
+                _hero.Veiled = covering;
+            }
             bool hero = ShowingMain || ShowingCpuLevel || Showing(_singleMenu) || Showing(_networkMenu) || (Online != null && Online.ShowingConnect);
             if (!hero && _hero != null)
             {
                 _hero.Hide();
             }
-            if (_grade != null)
+            if (_grade != null && !covering)
             {
                 bool natural = ShowingTitle || ShowingStageSelect;
                 _grade.Set(WorldAccent(), natural ? 0f : 1f);

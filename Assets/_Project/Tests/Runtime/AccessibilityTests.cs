@@ -48,6 +48,7 @@ namespace Airerage.Runtime.Tests
             var settings = new AccessibilitySettings { ColorVision = ColorVisionMode.BlueYellow, Shake = 3, Flash = 0, HudSize = 3, Prompts = PromptDevice.Gamepad };
             settings.Save();
             Assert.That(AccessibilitySettings.Current.HudScale, Is.EqualTo(1.5f).Within(1e-5f));
+            Assert.That(HudScale.Act * Screen.height / 1080f, Is.EqualTo(HudScale.Factor).Within(1e-4f), "演出で描く表示とほかの表示の大きさが合わない");
             Assert.That(AccessibilitySettings.Current, Is.Not.SameAs(settings), "保存した後に書き換えると描く処理の値まで変わる");
             settings.Shake = 9;
             Assert.That(AccessibilitySettings.Current.Shake, Is.EqualTo(3));

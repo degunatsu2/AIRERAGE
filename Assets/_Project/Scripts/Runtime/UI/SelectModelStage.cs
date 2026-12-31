@@ -244,6 +244,12 @@ namespace Airerage.Runtime.UI
             }
         }
 
+        /// <summary>今のモデルの登場の動き（横からの滑り込み）を、はじめから見せる。</summary>
+        public void Enter()
+        {
+            _entered = 0f;
+        }
+
         /// <summary>右へ滑り出て消える（メインメニュー）。</summary>
         public void Dismiss()
         {

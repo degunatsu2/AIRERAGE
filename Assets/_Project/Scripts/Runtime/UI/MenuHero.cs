@@ -21,6 +21,8 @@ namespace Airerage.Runtime.UI
 
         private CharacterConfigAsset _character;
         private int _palette;
+        private CanvasGroup _group;
+        private bool _veiled;
 
         /// <summary>出しているか。</summary>
         public bool Showing { get; private set; }
@@ -54,6 +56,34 @@ namespace Airerage.Runtime.UI
             _word.Panel = panel;
             _word.Show(word, accent);
             _stage.Pose(_character, _palette, pose);
+        }
+
+        /// <summary>
+        /// 見せない間（前の画面がまだ見えている間。ScreenTransition.Covering）。姿は用意しておき、false に戻ったときに登場の動きをはじめから見せる。
+        /// </summary>
+        public bool Veiled
+        {
+            get => _veiled;
+            set
+            {
+                if (_veiled == value)
+                {
+                    return;
+                }
+                _veiled = value;
+                if (_group == null && !TryGetComponent(out _group))
+                {
+                    _group = gameObject.AddComponent<CanvasGroup>();
+                    _group.interactable = false;
+                    _group.blocksRaycasts = false;
+                }
+                _group.alpha = value ? 0f : 1f;
+                if (!value && Showing)
+                {
+                    _word.Replay();
+                    _stage.Enter();
+                }
+            }
         }
 
         /// <summary>しまう（名前は板が消し、モデルは右へ滑り出る）。</summary>

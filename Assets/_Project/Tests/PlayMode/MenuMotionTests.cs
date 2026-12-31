@@ -57,6 +57,8 @@ namespace Airerage.PlayMode.Tests
                 menu.ContinueFromTitle();
                 Assert.That(menu.ShowingMain, Is.True, "タイトルの決定ですぐにメインメニューへ入れ替わらない");
                 yield return null;
+                var entering = Object.FindFirstObjectByType<MenuHero>();
+                Assert.That(entering.Showing && entering.Veiled, Is.True, "画面が覆われる前に、メインメニューの主役が見えている");
                 yield return null;
                 yield return null;
                 Assert.That(transition.Running, Is.True, "演出が動いていない");
@@ -69,6 +71,10 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(transition.Running, Is.True, "前提: まだ切り替えの途中");
                 GameObject ghostMain = GameObject.Find("Main (Transition)");
                 Assert.That(ghostMain, Is.Not.Null, "メインメニューの写しがない");
+                Assert.That(entering.Veiled, Is.False, "画面が覆われた後も、主役が出ない");
+                HeadingSlab ghostSlab = ghostMain.GetComponentInChildren<HeadingSlab>();
+                Assert.That(ghostSlab.transform.GetSiblingIndex(), Is.GreaterThan(GameObject.Find("Dive").transform.GetSiblingIndex()),
+                    "見出しの面が白い紙の下に隠れて、白い字だけが出ている");
                 var ghostSingle = (RectTransform)ghostMain.transform.Find("SINGLE");
                 var ghostLocal = (RectTransform)ghostMain.transform.Find("LOCAL");
                 Assert.That(ghostSingle.anchoredPosition.x - ghostLocal.anchoredPosition.x, Is.GreaterThan(15f),

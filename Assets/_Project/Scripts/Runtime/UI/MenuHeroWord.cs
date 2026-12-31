@@ -60,6 +60,14 @@ namespace Airerage.Runtime.UI
             SetVerticesDirty();
         }
 
+        /// <summary>今の名前を、もう一度はじめから出す（前の名前は残さない）。</summary>
+        public void Replay()
+        {
+            _before = string.Empty;
+            _at = Time.unscaledTime;
+            SetVerticesDirty();
+        }
+
         /// <summary>前の名前を残さず、何も出さない（画面を隠すとき）。</summary>
         public void Clear()
         {

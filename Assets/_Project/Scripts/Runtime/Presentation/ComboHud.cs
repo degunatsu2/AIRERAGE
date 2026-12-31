@@ -217,10 +217,10 @@ namespace Airerage.Runtime.Presentation
         {
             b.Save();
             b.Move(-width * 0.5f, ShapeGraphic.Height * 0.5f);
-            b.Scale(HudScale.Option);
+            b.Scale(HudScale.Act);
             for (int i = 0; i < _entries.Count; i++)
             {
-                _act.Paint(b, LookOf(_entries[i], i), width / HudScale.Option);
+                _act.Paint(b, LookOf(_entries[i], i), width / HudScale.Act);
             }
             b.Restore();
         }
@@ -250,7 +250,7 @@ namespace Airerage.Runtime.Presentation
             {
                 return;
             }
-            float unit = Screen.height / ShapeGraphic.Height * HudScale.Option;
+            float unit = Screen.height / ShapeGraphic.Height * HudScale.Act;
             for (int i = 0; i < _entries.Count; i++)
             {
                 Entry entry = _entries[i];
