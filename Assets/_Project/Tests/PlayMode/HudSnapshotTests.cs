@@ -25,7 +25,10 @@ namespace Airerage.PlayMode.Tests
     {
         private const string Folder = "Logs/Snapshots";
 
-        [UnityTest]
+        // 画面を CPU で描くので、撮り終わるまでに時間がかかる（ミリ秒）。
+        private const int CaptureTimeout = 600000;
+
+        [UnityTest, Timeout(CaptureTimeout)]
         public IEnumerator CaptureTimeAttackAndTheCoinChain()
         {
             // 描き先を差し替えるとエンジンが無害な警告を出す（OnGuiCapture）。
@@ -66,6 +69,7 @@ namespace Airerage.PlayMode.Tests
             flow.StartLocal(flow.Stages.Stages[0], four, timed: true, single: true);
             yield return Wait(0.5f);
             yield return WaitFor(() => Ready(flow, out runner) && runner.CharacterCount == 4);
+            LogAssert.ignoreFailingMessages = true;
             yield return WaitFor(() => runner.CurrentTick > runner.World.Rules.CountdownTicks + 60);
             camera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
             world = runner.World;
@@ -86,7 +90,7 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>結果の画面（下の REMATCH などの項目と一緒に。2026-12-22 の指摘: 項目を暗くしない）。</summary>
-        [UnityTest]
+        [UnityTest, Timeout(CaptureTimeout)]
         public IEnumerator CaptureResultsWithTheMenu()
         {
             LogAssert.ignoreFailingMessages = true;
@@ -118,7 +122,7 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>チーム対戦（6 人・3 チーム）の、始まりの帯・試合中の表示・結果の 2 ページ。</summary>
-        [UnityTest]
+        [UnityTest, Timeout(CaptureTimeout)]
         public IEnumerator CaptureTeamMatch()
         {
             LogAssert.ignoreFailingMessages = true;
@@ -145,7 +149,7 @@ namespace Airerage.PlayMode.Tests
                 LogAssert.ignoreFailingMessages = true;
                 OnGuiCapture.SaveAll($"{Folder}/Hud_Intro_{tick:000}.png", camera, canvases: true);
             }
-            yield return WaitFor(() => runner.CurrentTick > runner.MatchRules.CountdownTicks + 600);
+            yield return WaitDark(camera, () => runner.CurrentTick > runner.MatchRules.CountdownTicks + 600);
             OnGuiCapture.SaveAll($"{Folder}/Hud_Team_Match.png", camera, canvases: true);
             runner.MatchRules.DurationTicks = runner.CurrentTick - runner.MatchRules.CountdownTicks + 5;
             var results = UnityEngine.Object.FindFirstObjectByType<Airerage.Runtime.UI.ResultsMenu>();
@@ -158,7 +162,7 @@ namespace Airerage.PlayMode.Tests
         }
 
         /// <summary>ミニマップ（docs/23 6.31）: いくつかのステージで、人を追うカメラ（タイムアタック）の画面と、地図の部分の拡大を撮る。</summary>
-        [UnityTest]
+        [UnityTest, Timeout(CaptureTimeout)]
         public IEnumerator CaptureMinimaps()
         {
             LogAssert.ignoreFailingMessages = true;
@@ -267,6 +271,15 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(120f), "待っても進まない");
                 yield return null;
             }
+        }
+
+        // 長く待つ間は 3D を描かない（クラウドは CPU で描くので、1 試合分を描くと数分かかる）。
+        private static IEnumerator WaitDark(Camera camera, Func<bool> condition)
+        {
+            camera.enabled = false;
+            yield return WaitFor(condition);
+            camera.enabled = true;
+            yield return Wait(0.2f);
         }
 
         private static IEnumerator Wait(float seconds)

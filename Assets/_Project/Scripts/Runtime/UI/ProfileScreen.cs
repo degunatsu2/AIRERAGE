@@ -759,8 +759,8 @@ namespace Airerage.Runtime.UI
             text.Append('\n').Append(Loc.T($"WIRES {totals.Wires}   GUARDS {totals.Guards}   PLAY TIME {PlayTime(totals.PlayTicks)}",
                 $"ワイヤー {totals.Wires}   ガード {totals.Guards}   プレイ時間 {PlayTime(totals.PlayTicks)}"));
             text.Append('\n').Append(Loc.T(
-                $"BEST  COMBO {totals.BestCombo}   SPEED {Speed(totals.TopSpeedCm)}   KO {totals.MostKnockouts}   DAMAGE {totals.MostDamage}   BANK {totals.MostBanked}",
-                $"自己最高  コンボ {totals.BestCombo}   速度 {Speed(totals.TopSpeedCm)}   撃破 {totals.MostKnockouts}   ダメージ {totals.MostDamage}   確定 {totals.MostBanked}"));
+                $"BEST  COMBO {totals.BestCombo}   KO {totals.MostKnockouts}   SPEED {Speed(totals.TopSpeedCm)}\nBEST  DAMAGE {totals.MostDamage}   BANK {totals.MostBanked}",
+                $"自己最高  コンボ {totals.BestCombo}   撃破 {totals.MostKnockouts}   速度 {Speed(totals.TopSpeedCm)}\n自己最高  ダメージ {totals.MostDamage}   確定コイン {totals.MostBanked}"));
         }
 
         // 称号を得た回数（多い順。0 回は出さない）。
@@ -1040,7 +1040,8 @@ namespace Airerage.Runtime.UI
                 }
                 if (i < _barFills.Length && _barFills[i] != null)
                 {
-                    _barFills[i].gameObject.SetActive(shown);
+                    // 使わない行は、下地の棒ごと隠す。
+                    _barFills[i].transform.parent.gameObject.SetActive(shown);
                     if (shown)
                     {
                         _barFills[i].color = colors[i];

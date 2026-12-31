@@ -507,6 +507,51 @@ namespace Airerage.Editor
         }
 
         /// <summary>
+        /// 札の右の小さな説明を、選んだときの名前（「›››」の分だけ右へ寄る）の右の空きに収める（文字を小さくする。いちばん小さくしても入らない言語では出さない。
+        /// 2026-12-26: NETWORK の名前に説明が重なっていた）。名前が決まっている項目に使う。
+        /// </summary>
+        public static void FitSubBesideName(MenuOption option)
+        {
+            Text sub = option.Sub;
+            LocalizedText texts = sub != null ? sub.GetComponent<LocalizedText>() : null;
+            if (texts == null)
+            {
+                return;
+            }
+            var plate = (RectTransform)option.transform;
+            float height = plate.sizeDelta.y;
+            RectTransform name = option.LabelText.rectTransform;
+            float nameEnd = name.anchoredPosition.x + MenuOption.ChevronShiftFor(height) + option.LabelText.preferredWidth;
+            float room = plate.sizeDelta.x + sub.rectTransform.anchoredPosition.x - nameEnd - SubGap;
+            int english = SizeInRoom(sub, GameFonts.LatinBold, texts.English, room);
+            int japanese = SizeInRoom(sub, GameFonts.JapaneseBold, texts.Japanese, room);
+            texts.Set(english > 0 ? texts.English : string.Empty, japanese > 0 ? texts.Japanese : string.Empty);
+            sub.fontSize = Mathf.Min(english > 0 ? english : SubSize, japanese > 0 ? japanese : SubSize);
+        }
+
+        // 小さな説明のいつもの大きさ・いちばん小さい大きさと、名前との間。
+        private const int SubSize = 18;
+        private const int SmallestSub = 14;
+        private const float SubGap = 14f;
+
+        // 文 text が room の幅に収まる文字の大きさ（収まらなければ 0）。
+        private static int SizeInRoom(Text text, Font font, string value, float room)
+        {
+            TextGenerationSettings settings = text.GetGenerationSettings(Vector2.zero);
+            settings.font = font;
+            settings.scaleFactor = 1f;
+            for (int size = SubSize; size >= SmallestSub; size--)
+            {
+                settings.fontSize = size;
+                if (text.cachedTextGeneratorForLayout.GetPreferredWidth(value, settings) <= room)
+                {
+                    return size;
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>
         /// メインメニューのボタンの演出のうち、札の右の小さな説明（W16）と項目ごとの絵（B12）を除いたものを付ける（2026-11-12 のユーザーの
         /// 要望: ほかの画面のボタンにも）。名前の前の「›››」（W17）、同じ並びのほかの札を選んでいる間は暗く下げる（B13。recedeAlpha は下げた
         /// 濃さ）、導火線の光を札の色に（B1）。どれもすでに付いていれば付け直さない。B2・B3・B5・B9・B10・W1・W2 は MenuOption がどの札にも付ける。

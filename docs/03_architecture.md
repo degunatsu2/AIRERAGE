@@ -62,6 +62,7 @@ Airerage.PlayMode.Tests（Runtime を参照。PlayMode テスト。シーンを�
 ```
 
 - Core は Runtime・Net・UnityEngine を**絶対に参照しない**。asmdef の設定で強制する。
+- Runtime は URP（`Unity.RenderPipelines.Core.Runtime`・`Universal.Runtime`）も参照する（2026-12-26。メインメニューの世界を 1 色にする色の調整 `MenuGrade` のため）。Core と Net は参照しない。
 - 逆方向の参照が必要になったら、Core 側にインターフェースを置き、Runtime 側で実装する（例: `ICollisionQuery`、`ILog`）。
 
 ---

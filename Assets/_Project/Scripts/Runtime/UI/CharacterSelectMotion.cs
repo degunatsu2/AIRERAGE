@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Airerage.Runtime.Data;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -39,7 +40,10 @@ namespace Airerage.Runtime.UI
         private const float ShockSeconds = 0.56f;
         private const float ShockRadius = 1100f;
         private const float TintSeconds = 0.3f;
-        private const float BandSeconds = 1.4f;
+        private const float BandSeconds = 1.3f;
+
+        // 「ALL READY」の帯の高さ（画面の真ん中から上へ）。
+        private const float BandY = -210f;
         private const float CursorFusePeriod = 1.6f;
         private const float RandomFaceSeconds = 0.09f;
 
@@ -127,14 +131,13 @@ namespace Airerage.Runtime.UI
         private SlotFx[] _slots = new SlotFx[0];
         private readonly List<Flyer> _flyers = new List<Flyer>();
         private readonly List<GameObject> _temps = new List<GameObject>();
-        private RectTransform _band;
-        private float _bandAt = -10f;
+        private AlertBand _band;
         private bool _allReady;
         private bool _synced;
         private readonly Vector3[] _corners = new Vector3[4];
 
         /// <summary>「ALL READY」の帯が横切っている途中か（テスト用）。</summary>
-        public bool BandShowing => Time.unscaledTime - _bandAt < BandSeconds;
+        public bool BandShowing => _band != null && _band.Showing;
 
         /// <summary>slot の人の枠に「READY!」の判を出しているか（テスト用）。</summary>
         public bool StampShown(int slot) => slot < _slots.Length && _slots[slot].Stamp != null && _slots[slot].Stamp.gameObject.activeSelf;
@@ -169,7 +172,7 @@ namespace Airerage.Runtime.UI
             {
                 _slots[p] = BuildSlot(p);
             }
-            _band = BuildBand();
+            _band = AlertBand.Create(_fx, "AllReadyBand");
         }
 
         private void OnEnable()
@@ -273,7 +276,7 @@ namespace Airerage.Runtime.UI
             return fx;
         }
 
-        // 「READY!」の判（C12）: 枠の右寄りに、プレイヤーの色の縁の斜めの札と文字。
+        // 「READY!」の判（C12）: 枠の右寄りに、プレイヤーの色で塗った斜めの札と文字。墨の裏の札を左下へずらして敷く。
         private void BuildStamp(SlotFx fx, int slot)
         {
             RectTransform corner = _screen.CornerRect(slot);
@@ -286,7 +289,10 @@ namespace Airerage.Runtime.UI
             fx.StampHome = new Vector2(-122f, -8f);
             rect.anchoredPosition = fx.StampHome;
             var plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.18f, 4f, new Color(0.03f, 0.05f, 0.09f, 0.85f), _screen.PlayerColor(slot));
+            plate.Configure(Skin.Lean, 0f, _screen.PlayerColor(slot), Color.clear);
+            plate.ConfigureBack(0f, new Vector2(-7f, -8f));
+            plate.BackColor = Skin.Ink;
+            plate.SetBackNow(1f);
             plate.raycastTarget = false;
             var textGo = new GameObject("Text", typeof(RectTransform));
             textGo.transform.SetParent(rect, false);
@@ -297,12 +303,9 @@ namespace Airerage.Runtime.UI
             text.fontStyle = FontStyle.BoldAndItalic;
             GameFonts.Use(text);
             text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
+            text.color = Skin.On(_screen.PlayerColor(slot));
             text.raycastTarget = false;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var outline = textGo.AddComponent<Outline>();
-            outline.effectColor = new Color(0f, 0f, 0f, 0.7f);
-            outline.effectDistance = new Vector2(2f, -2f);
             var burstGo = new GameObject("Burst", typeof(RectTransform));
             burstGo.transform.SetParent(rect, false);
             Stretch((RectTransform)burstGo.transform);
@@ -312,34 +315,6 @@ namespace Airerage.Runtime.UI
             fx.StampGroup.blocksRaycasts = false;
             fx.Stamp = rect;
             go.SetActive(false);
-        }
-
-        // 「ALL READY」の帯（C17）: 画面の下寄りを横切る、白い斜めの帯。
-        private RectTransform BuildBand()
-        {
-            var go = new GameObject("AllReadyBand", typeof(RectTransform));
-            go.transform.SetParent(_fx, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
-            rect.sizeDelta = new Vector2(2300f, 92f);
-            rect.anchoredPosition = new Vector2(4000f, 150f);
-            var plate = go.AddComponent<SlantedPlate>();
-            plate.Configure(0.4f, 4f, new Color(0.95f, 0.98f, 1f, 0.96f), MenuAccents.Default);
-            plate.raycastTarget = false;
-            var textGo = new GameObject("Text", typeof(RectTransform));
-            textGo.transform.SetParent(rect, false);
-            Stretch((RectTransform)textGo.transform);
-            var text = textGo.AddComponent<Text>();
-            text.text = "ALL READY";
-            text.fontSize = 54;
-            text.fontStyle = FontStyle.BoldAndItalic;
-            GameFonts.Use(text);
-            text.alignment = TextAnchor.MiddleCenter;
-            text.color = new Color(0.04f, 0.09f, 0.15f);
-            text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            go.SetActive(false);
-            return rect;
         }
 
         // ---- 毎フレーム -------------------------------------------------------------------------------------------------
@@ -358,7 +333,6 @@ namespace Airerage.Runtime.UI
             AnimateIcons(now);
             AnimateSlots(now);
             AnimateFlyers(now);
-            AnimateBand(now);
             AnimateCursors(now);
         }
 
@@ -373,9 +347,6 @@ namespace Airerage.Runtime.UI
                     _icons[i].Theme = _screen.Accent;
                 }
             }
-            SlantedPlate bandPlate = _band.GetComponent<SlantedPlate>();
-            bandPlate.BorderColor = _screen.Accent;
-            bandPlate.AccentColor = _screen.Accent;
             for (int p = 0; p < _slots.Length; p++)
             {
                 SlotFx fx = _slots[p];
@@ -526,7 +497,8 @@ namespace Airerage.Runtime.UI
             fx.Stamp.gameObject.SetActive(true);
             fx.Stamp.localScale = Vector3.one * 2.3f;
             fx.StampGroup.alpha = 0f;
-            fx.Stamp.GetComponent<SlantedPlate>().BorderColor = _screen.PlayerColor(slot);
+            fx.Stamp.GetComponent<SlantedPlate>().color = _screen.PlayerColor(slot);
+            fx.Stamp.GetComponentInChildren<Text>().color = Skin.On(_screen.PlayerColor(slot));
         }
 
         // 取り消したとき（C20）: 判がはがれ、ロゴが枠から札へ戻る。
@@ -552,9 +524,8 @@ namespace Airerage.Runtime.UI
             if (ready && !_allReady)
             {
                 // C17: 全員そろったら帯が横切り、全員の枠が光る。
-                _bandAt = now;
-                _band.gameObject.SetActive(true);
-                _band.SetAsLastSibling();
+                _band.transform.SetAsLastSibling();
+                _band.Play("ALL READY", _screen.Accent, BandY, BandSeconds);
                 for (int p = 0; p < _slots.Length; p++)
                 {
                     if (_screen.CornerShown(p) && _screen.IsJoined(p))
@@ -917,25 +888,6 @@ namespace Airerage.Runtime.UI
             }
         }
 
-        private void AnimateBand(float now)
-        {
-            if (!_band.gameObject.activeSelf)
-            {
-                return;
-            }
-            float u = (now - _bandAt) / BandSeconds;
-            if (u >= 1f)
-            {
-                _band.gameObject.SetActive(false);
-                return;
-            }
-            float width = ((RectTransform)transform).rect.width;
-            float x = u < 0.3f ? Mathf.Lerp(width + 1200f, 0f, UiEase.OutCubic(u / 0.3f))
-                : u < 0.75f ? Mathf.Lerp(0f, -70f, (u - 0.3f) / 0.45f)
-                : Mathf.Lerp(-70f, -(width + 2400f), UiEase.InCubic((u - 0.75f) / 0.25f));
-            _band.anchoredPosition = new Vector2(x, 150f);
-        }
-
         // C4 の代わり: カーソルの枠に、メインメニューの札と同じ導火線の光が一定の周期で回り、縁がゆっくり明滅する。
         private void AnimateCursors(float now)
         {
@@ -1134,9 +1086,8 @@ namespace Airerage.Runtime.UI
             _temps.Clear();
             if (_band != null)
             {
-                _band.gameObject.SetActive(false);
+                _band.Stop();
             }
-            _bandAt = -10f;
         }
     }
 }

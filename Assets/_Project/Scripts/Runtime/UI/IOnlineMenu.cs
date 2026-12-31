@@ -17,5 +17,8 @@ namespace Airerage.Runtime.UI
         /// docs/23 T10-24）。
         /// </summary>
         string ReturnKey { get; set; }
+
+        /// <summary>つなぐ前の画面（ホスト・参加）を出しているか（この間は、メニューの主役を立たせておく。docs/15 6.84）。</summary>
+        bool ShowingConnect { get; }
     }
 }

@@ -17,16 +17,24 @@ namespace Airerage.Editor
     internal static class SelectModelStageBuilder
     {
         private const string MaterialPath = "Assets/_Project/Materials/UiPremultiplied.mat";
+        private const string SilhouettePath = "Assets/_Project/Materials/UiSilhouette.mat";
 
         // 絵の高さに写す長さ（m）と、足もとの高さ（絵の下から）。試合の大きさの人（1.8 m）が、画面の高さの 8 割になる。
         private const float ViewHeight = 2.22f;
         private const float FootLine = 0.1f;
 
         /// <summary>
-        /// 舞台を作る（絵を出す RawImage は CharacterSelectUiBuilder と FlowSceneBuilder が作って渡す）。offset は、2 つ目の舞台を離して置くためのずれ、viewHeight は
-        /// 絵の高さに写す長さ（m）、footLine は足もとの高さ（絵の下から。割合）。
+        /// キャラクター選択の舞台を作る（絵を出す RawImage は CharacterSelectUiBuilder が作って渡す）。
         /// </summary>
-        public static SelectModelStage Create(RawImage picture, string name = "SelectModelStage", Vector3 offset = default, float viewHeight = ViewHeight, float footLine = FootLine)
+        public static SelectModelStage Create(RawImage picture) => Create(picture, null, "SelectModelStage", Vector3.zero, 90f, true);
+
+        /// <summary>
+        /// メインメニューの主役の舞台を作る（docs/15 6.84。キャラクター選択の舞台から離して置く）。shadow は、後ろへずらして敷く切り絵の影。右から滑り込む（薄くはしない）。
+        /// </summary>
+        public static SelectModelStage CreateHero(RawImage picture, RawImage shadow) =>
+            Create(picture, shadow, "MenuHeroStage", new Vector3(60f, 0f, 0f), 420f, false);
+
+        private static SelectModelStage Create(RawImage picture, RawImage shadow, string name, Vector3 offset, float enterTravel, bool fadesIn)
         {
             var root = new GameObject(name);
             root.transform.position = SelectModelStage.Origin + offset;
@@ -35,9 +43,13 @@ namespace Airerage.Editor
             Camera camera = CreateCamera(rig.transform);
             Light key = CreateLight(rig.transform);
             var stage = root.AddComponent<SelectModelStage>();
-            stage.Configure(Models(), rig, camera, key, picture, viewHeight, footLine);
+            stage.Configure(Models(), rig, camera, key, picture, ViewHeight, FootLine, shadow, enterTravel, fadesIn);
             rig.SetActive(false);
-            picture.material = LoadOrCreateMaterial();
+            picture.material = LoadOrCreateMaterial(MaterialPath, 0f);
+            if (shadow != null)
+            {
+                shadow.material = LoadOrCreateMaterial(SilhouettePath, 1f);
+            }
             return stage;
         }
 
@@ -96,13 +108,14 @@ namespace Airerage.Editor
             return light;
         }
 
-        private static Material LoadOrCreateMaterial()
+        private static Material LoadOrCreateMaterial(string path, float flat)
         {
-            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
                 material = new Material(Shader.Find("Airerage/UiPremultiplied"));
-                AssetDatabase.CreateAsset(material, MaterialPath);
+                material.SetFloat("_Flat", flat);
+                AssetDatabase.CreateAsset(material, path);
             }
             return material;
         }

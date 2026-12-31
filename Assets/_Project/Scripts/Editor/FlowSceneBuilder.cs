@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Airerage.Editor.Stages;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Data;
@@ -641,6 +642,10 @@ namespace Airerage.Editor
             Canvas canvas = MenuUiBuilder.CreateCanvas("Menu", 0);
             var white = Color.white;
 
+            // メインメニューの主役（右の大きな名前とキャラクター。docs/15 6.84）: どのページの物でもなく、いちばん奥に置く。
+            CharacterRoster roster = SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig());
+            MenuHero hero = CreateHero(canvas.transform, roster);
+
             // タイトル: 後ろの舞台（起動したときの演出・ロゴの後ろの帯・「PRESS ANY BUTTON」。docs/15 6.80）と、タイトルロゴ（D-96）。
             RectTransform title = MenuUiBuilder.CreateFull(canvas.transform, "Title");
             TitleStage titleStage = MenuUiBuilder.CreateFull(title, "Stage").gameObject.AddComponent<TitleStage>();
@@ -678,8 +683,8 @@ namespace Airerage.Editor
                 MenuIcon.Shape.Person, MenuIcon.Shape.Pads, MenuIcon.Shape.Globe, MenuIcon.Shape.Target, MenuIcon.Shape.Gear, MenuIcon.Shape.Door,
             };
             // 札の右にすべり出る小さな説明（W16。D-90。2026-11-08）。
-            string[] subsJapanese = { "CPUと対戦", "1台で最大4人", "オンライン・LAN", "練習", "設定", "終了" };
-            string[] subsEnglish = { "VS CPU", "UP TO 4 ON 1 PC", "JOIN CODE / LAN", "PRACTICE", "SETTINGS", "EXIT GAME" };
+            string[] subsJapanese = { "CPUと対戦", "1台で最大4人", "通信対戦", "練習", "設定", "終了" };
+            string[] subsEnglish = { "VS CPU", "UP TO 4 ON 1 PC", "ONLINE", "PRACTICE", "SETTINGS", "EXIT GAME" };
             for (int i = 0; i < labels.Length; i++)
             {
                 items[i] = MenuUiBuilder.CreateMenuItem(main, labels[i].Replace(" ", string.Empty), labels[i], anchor,
@@ -689,9 +694,10 @@ namespace Airerage.Editor
                 items[i].SetRecede(true, 0.82f);
                 items[i].SetAccent(accents[i], true);
                 MenuUiBuilder.AddTextMotion(items[i], true, subsEnglish[i], subsJapanese[i]);
+                MenuUiBuilder.FitSubBesideName(items[i]);
             }
             MenuUiBuilder.CreateHint(main, "↑↓: select     Enter / A: OK     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
-            CreateMainBackdrop(main, items, panel, MenuUiBuilder.SlabOf(logo));
+            CreateMainBackdrop(main, items, panel, MenuUiBuilder.SlabOf(logo), hero);
             main.gameObject.SetActive(false);
 
             // 技の説明（F1）の技の見本（docs/23 T10-13）: 画面の外の部屋で、試合と同じ表示を絵に写す。的は STANDARD。
@@ -701,15 +707,17 @@ namespace Airerage.Editor
             OptionsScreen options = OptionsUiBuilder.Create(canvas.transform, LoadInputActions());
             ItemSelectScreen itemSelect = ItemSelectUiBuilder.Create(canvas.transform, LoadInputActions());
 
-            CpuLevelScreen cpuLevel = CreateCpuLevel(canvas.transform);
+            CpuLevelScreen cpuLevel = CreateCpuLevel(canvas.transform, hero);
             // SINGLE・NETWORK の下のページ（docs/23 T10-2。項目が 2 つ以上になったら、メインメニューから出す）。
-            SubMenuScreen singleMenu = CreateSubMenu(canvas.transform, "SingleMenu", "SINGLE", MenuAccents.Single, SingleEntries);
-            SubMenuScreen networkMenu = CreateSubMenu(canvas.transform, "NetworkMenu", "NETWORK", MenuAccents.Network, NetworkEntries);
+            SubMenuScreen singleMenu = CreateSubMenu(canvas.transform, "SingleMenu", "SINGLE", MenuAccents.Single, SingleEntries, hero);
+            SubMenuScreen networkMenu = CreateSubMenu(canvas.transform, "NetworkMenu", "NETWORK", MenuAccents.Network, NetworkEntries, hero);
             // リプレイの一覧（docs/23 T10-10。SINGLE の下の REPLAYS から）。
             ReplayListScreen replays = ReplayUiBuilder.Create(canvas.transform,
                 SandboxWireSceneBuilder.LoadOrCreateCharacterRoster(SandboxWireSceneBuilder.LoadOrCreateCharacterConfig()));
 
             var screens = canvas.gameObject.AddComponent<MenuScreens>();
+            SandboxWireSceneBuilder.SetReference(screens, "_hero", hero);
+            SandboxWireSceneBuilder.SetReference(screens, "_grade", CreateMenuGrade());
             SandboxWireSceneBuilder.SetReference(screens, "_cpuLevel", cpuLevel);
             SandboxWireSceneBuilder.SetReference(screens, "_singleMenu", singleMenu);
             SandboxWireSceneBuilder.SetReference(screens, "_networkMenu", networkMenu);
@@ -719,7 +727,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(screens, "_optionsScreen", options);
             SandboxWireSceneBuilder.SetReference(screens, "_itemSelect", itemSelect);
             Airerage.Net.OnlineMenu online = OnlineMenuUiBuilder.Create(canvas.transform, screens, characterSelect, stageSelect, LoadOrCreateStages(),
-                itemSelect);
+                itemSelect, hero);
             SandboxWireSceneBuilder.SetReference(screens, "_online", online);
             // リプレイの共有（docs/23 T10-12。NETWORK の下の REPLAY SHARE）。
             Airerage.Net.ReplayShareScreen share = ReplayShareUiBuilder.Create(canvas.transform);
@@ -786,9 +794,11 @@ namespace Airerage.Editor
             public string SubJapanese;
             public string English;
             public string Japanese;
+            public MenuPose Pose;
 
-            public SubMenuEntry(string key, string label, MenuIcon.Shape icon, string subEnglish, string subJapanese, string english, string japanese)
+            public SubMenuEntry(string key, string label, MenuIcon.Shape icon, MenuPose pose, string subEnglish, string subJapanese, string english, string japanese)
             {
+                Pose = pose;
                 Key = key;
                 Label = label;
                 Icon = icon;
@@ -799,48 +809,63 @@ namespace Airerage.Editor
             }
         }
 
+        // メインメニューの主役の姿（docs/15 6.84）: 動きの名前・体の向き（度）・写す高さ（m）・足もとの高さ（絵の下から。割合）・右へ寄せる長さ（m）・速さ・始めるコマ。
+        private static readonly MenuPose PoseRun = new MenuPose("run", 38f, 1.9f, 0.05f, 0f, 0.42f);
+        private static readonly MenuPose PoseSprint = new MenuPose("run", 24f, 2.0f, 0.07f, 0.05f, 0.8f);
+        private static readonly MenuPose PosePeace = new MenuPose("decided", 82f, 1.62f, -0.12f);
+        private static readonly MenuPose PoseWire = new MenuPose("menu_wire", 34f, 1.85f, 0.03f);
+        private static readonly MenuPose PoseFight = new MenuPose("menu_fight", 46f, 1.78f, 0.0f);
+        private static readonly MenuPose PoseWatch = new MenuPose("menu_watch", 62f, 1.4f, -0.27f);
+        private static readonly MenuPose PoseBye = new MenuPose("menu_bye", -34f, 1.62f, -0.12f, 0.24f);
+        private static readonly MenuPose PosePoint = new MenuPose("menu_point", 82f, 1.6f, -0.12f, 0.12f);
+        private static readonly MenuPose PoseWin = new MenuPose("menu_win", 66f, 1.85f, 0.0f);
+        private static readonly MenuPose PoseProud = new MenuPose("menu_proud", 74f, 1.55f, -0.16f);
+
+        /// <summary>ネットワーク対戦の接続の画面（HOST ONLINE・JOIN WITH CODE・HOST (LAN)・JOIN (LAN)・BACK）の姿。</summary>
+        internal static readonly MenuPose[] ConnectPoses = { PosePoint, PosePeace, PoseProud, PoseWin, PoseBye };
+
         private static readonly SubMenuEntry[] SingleEntries =
         {
-            new SubMenuEntry(SubMenuScreen.Tutorial, "TUTORIAL", MenuIcon.Shape.Flag, "BASICS", "基本操作",
+            new SubMenuEntry(SubMenuScreen.Tutorial, "TUTORIAL", MenuIcon.Shape.Flag, PosePoint, "BASICS", "基本操作",
                 "Learn the basic controls and rules. About 3 minutes.",
                 "基本操作とルールを学ぶ。所要時間は約3分。"),
-            new SubMenuEntry(SubMenuScreen.VsCpu, "VS CPU", MenuIcon.Shape.Robot, "VS 3 CPUs", "CPU3体と対戦",
+            new SubMenuEntry(SubMenuScreen.VsCpu, "VS CPU", MenuIcon.Shape.Robot, PoseFight, "VS 3 CPUs", "CPU3体と対戦",
                 "Fight 3 CPUs. Four levels.", "CPU3体と対戦する。強さは4段階。"),
-            new SubMenuEntry(SubMenuScreen.TimeAttack, "TIME ATTACK", MenuIcon.Shape.Stopwatch, "COLLECT ALL COINS", "コイン回収",
+            new SubMenuEntry(SubMenuScreen.TimeAttack, "TIME ATTACK", MenuIcon.Shape.Stopwatch, PoseSprint, "COLLECT ALL COINS", "コイン回収",
                 "Collect every coin on the stage as fast as possible.",
                 "ステージ上のコインをすべて集めるまでの時間を競う。"),
-            new SubMenuEntry(SubMenuScreen.Replays, "REPLAYS", MenuIcon.Shape.Film, "WATCH / CLIP", "再生・編集",
+            new SubMenuEntry(SubMenuScreen.Replays, "REPLAYS", MenuIcon.Shape.Film, PoseProud, "WATCH / CLIP", "再生・編集",
                 "Watch recent matches and best runs, and save clips.",
                 "最近の試合とタイムアタックの自己ベストを再生する。クリップの保存もできる。"),
         };
 
         private static readonly SubMenuEntry[] NetworkEntries =
         {
-            new SubMenuEntry(SubMenuScreen.QuickMatch, "QUICK MATCH", MenuIcon.Shape.Bolt, "AUTO MATCH", "自動マッチング",
+            new SubMenuEntry(SubMenuScreen.QuickMatch, "QUICK MATCH", MenuIcon.Shape.Bolt, PoseFight, "AUTO MATCH", "自動マッチング",
                 "Join a public room automatically, or open one if none is available.",
                 "公開ルームに自動で参加する。空きがなければ新しく作成する。"),
-            new SubMenuEntry(SubMenuScreen.RoomList, "ROOM LIST", MenuIcon.Shape.List, "PUBLIC ROOMS", "公開ルーム",
+            new SubMenuEntry(SubMenuScreen.RoomList, "ROOM LIST", MenuIcon.Shape.List, PosePoint, "PUBLIC ROOMS", "公開ルーム",
                 "Browse and join public rooms, or open your own.",
                 "公開ルームを一覧から選んで参加する。ルームの作成もできる。"),
-            new SubMenuEntry(SubMenuScreen.OnlineMatch, "ONLINE MATCH", MenuIcon.Shape.Signal, "JOIN CODE / LAN", "参加コード・LAN",
+            new SubMenuEntry(SubMenuScreen.OnlineMatch, "ONLINE MATCH", MenuIcon.Shape.Signal, PosePeace, "JOIN CODE / LAN", "参加コード・LAN",
                 "Play with friends using a join code or LAN. Up to 8 players.", "参加コードかLANでフレンドと対戦する。最大8人。"),
-            new SubMenuEntry(SubMenuScreen.Ranking, "RANKING", MenuIcon.Shape.Podium, "TIMES / RANKED", "記録・ランク",
+            new SubMenuEntry(SubMenuScreen.Ranking, "RANKING", MenuIcon.Shape.Podium, PoseWin, "TIMES / RANKED", "記録・ランク",
                 "Time Attack records and ranked standings.",
                 "タイムアタックの記録と、ランク戦の順位を見る。"),
-            new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, "SEND / RECEIVE", "送信・受信",
+            new SubMenuEntry(SubMenuScreen.ReplayShare, "REPLAY SHARE", MenuIcon.Shape.Share, PoseWatch, "SEND / RECEIVE", "送信・受信",
                 "Send and receive replays with a share code.",
                 "共有コードを使って、フレンドとリプレイを送受信する。"),
-            new SubMenuEntry(SubMenuScreen.Profile, "PROFILE", MenuIcon.Shape.Person, "CAREER STATS", "戦績",
+            new SubMenuEntry(SubMenuScreen.Profile, "PROFILE", MenuIcon.Shape.Person, PoseProud, "CAREER STATS", "戦績",
                 "View your stats, achievements and player card.",
                 "戦績と実績の確認、プレイヤーカードの設定。"),
-            new SubMenuEntry(SubMenuScreen.Shop, "MISSIONS & SHOP", MenuIcon.Shape.Bag, "DAILY / SHOP", "デイリー・交換",
+            new SubMenuEntry(SubMenuScreen.Shop, "MISSIONS & SHOP", MenuIcon.Shape.Bag, PosePeace, "DAILY / SHOP", "デイリー・交換",
                 "Earn points from daily missions and spend them on card designs, titles, colors and music.",
                 "デイリーミッションのポイントを、カードの背景・称号・カラー・曲と交換する。"),
         };
 
         // メインメニューの下のページ（docs/23 T10-2）: メインメニューと同じ白い背景・左上の見出し・斜めの札（››› と札の右の小さな説明・左の絵・
-        // 選んでいない札は暗く下げる）と、右の見出しの札と説明の札（MainMenuBackdrop）。札の色はすべて親の項目の色。
-        private static SubMenuScreen CreateSubMenu(Transform canvas, string name, string title, Color accent, SubMenuEntry[] entries)
+        // 選んでいない札は暗く下げる）と、右の主役（大きな名前とキャラクター）と説明の札（MainMenuBackdrop）。札の色はすべて親の項目の色。
+        private static SubMenuScreen CreateSubMenu(Transform canvas, string name, string title, Color accent, SubMenuEntry[] entries, MenuHero hero)
         {
             RectTransform page = MenuUiBuilder.CreateFull(canvas, name);
             MainMenuPanel panel = MenuUiBuilder.CreateWhitePanel(page, "Side", Vector2.zero, new Vector2(0.42f, 1f), title, accent);
@@ -858,19 +883,65 @@ namespace Airerage.Editor
                 options[i].SetRecede(true, 0.82f);
                 options[i].SetAccent(accent, true);
                 MenuUiBuilder.AddTextMotion(options[i], true, entries[i].SubEnglish, entries[i].SubJapanese);
+                MenuUiBuilder.FitSubBesideName(options[i]);
             }
             MenuUiBuilder.CreateHint(page, "↑↓: select     Enter / A: OK     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
             CreateMenuBackdrop(page, options, panel, MenuUiBuilder.SlabOf(heading), Array.ConvertAll(entries, e => e.English),
-                Array.ConvertAll(entries, e => e.Japanese));
+                Array.ConvertAll(entries, e => e.Japanese), hero, Array.ConvertAll(entries, e => e.Pose));
             var screen = page.gameObject.AddComponent<SubMenuScreen>();
             screen.Configure(keys, options);
             page.gameObject.SetActive(false);
             return screen;
         }
 
-        // メインメニューの背景の連動（D-88 の B7。ユーザーの選択、2026-11-07）: 右側に、選んでいる項目の名前の見出しの札（白地に黒の
-        // 文字、縁と裏の札は項目の色。2026-11-08）と説明。左の暗い面の後ろ（ロゴと項目より奥）に置く。
-        private static void CreateMainBackdrop(RectTransform main, MenuOption[] items, MainMenuPanel panel, HeadingSlab logo)
+        // メインメニューの主役（docs/15 6.84）: 右いっぱいの大きな名前の前に、キャラクターの 3D モデル。モデルの形を墨で塗った影を、左下へずらして敷く（切り絵）。
+        private static MenuHero CreateHero(Transform canvas, CharacterRoster roster)
+        {
+            RectTransform root = MenuUiBuilder.CreateFull(canvas, "Hero");
+            var word = MenuUiBuilder.CreateFull(root, "Word").gameObject.AddComponent<MenuHeroWord>();
+            word.raycastTarget = false;
+            word.Configure(0.42f);
+            UnityEngine.UI.RawImage shadow = CreateHeroPicture(root, "Silhouette", new Vector2(-16f, -12f), Skin.Ink);
+            UnityEngine.UI.RawImage picture = CreateHeroPicture(root, "Model", Vector2.zero, Color.white);
+            SelectModelStage stage = SelectModelStageBuilder.CreateHero(picture, shadow);
+            CharacterConfigAsset standIn = roster.Characters.First(c => c.Costume == CharacterCostume.StormRunner);
+            var hero = root.gameObject.AddComponent<MenuHero>();
+            hero.Configure(word, stage, roster, standIn);
+            return hero;
+        }
+
+        // モデルを写した絵（画面の高さいっぱい。真ん中は画面の右から 3 割）。
+        private static UnityEngine.UI.RawImage CreateHeroPicture(Transform parent, string name, Vector2 offset, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = new Vector2(1f, 0f);
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(1240f, 0f);
+            rect.anchoredPosition = new Vector2(-575f, 0f) + offset;
+            var image = go.AddComponent<UnityEngine.UI.RawImage>();
+            image.color = color;
+            image.raycastTarget = false;
+            image.enabled = false;
+            return image;
+        }
+
+        // 後ろのステージを画面の色 1 色で写す処理（MenuGrade）。ステージの仕上げの画面処理（D-97 の V13）より後に重ねる。
+        private static MenuGrade CreateMenuGrade()
+        {
+            var go = new GameObject("MenuGrade");
+            var volume = go.AddComponent<UnityEngine.Rendering.Volume>();
+            volume.isGlobal = true;
+            volume.priority = 100f;
+            volume.weight = 0f;
+            return go.AddComponent<MenuGrade>();
+        }
+
+        // メインメニューの背景の連動（D-88 の B7。ユーザーの選択、2026-11-07）: 右側に、選んでいる項目の大きな名前とキャラクター（MenuHero。2026-12-26 からは
+        // 見出しの札の代わり）と説明の札。左の面の後ろ（ロゴと項目より奥）に置く。
+        private static void CreateMainBackdrop(RectTransform main, MenuOption[] items, MainMenuPanel panel, HeadingSlab logo, MenuHero hero)
         {
             string[] english =
             {
@@ -890,35 +961,39 @@ namespace Airerage.Editor
                 "サウンド、画面、操作、ルールの設定。",
                 "ゲームを終了する。",
             };
-            CreateMenuBackdrop(main, items, panel, logo, english, japanese);
+            CreateMenuBackdrop(main, items, panel, logo, english, japanese, hero, new[] { PoseRun, PosePeace, PoseWire, PoseFight, PoseWatch, PoseBye });
         }
 
-        // メインメニューと下のページの右側（選んでいる項目の名前の見出しの札と説明の札。MainMenuBackdrop）。
-        private static void CreateMenuBackdrop(RectTransform page, MenuOption[] items, MainMenuPanel panel, HeadingSlab logo, string[] english,
-            string[] japanese)
+        // メインメニューと下のページの右側（選んでいる項目の大きな名前・キャラクターの姿と、右下の説明の札。MainMenuBackdrop）。
+        internal static void CreateMenuBackdrop(RectTransform page, MenuOption[] items, MainMenuPanel panel, HeadingSlab logo, string[] english,
+            string[] japanese, MenuHero hero, MenuPose[] poses)
         {
             RectTransform root = MenuUiBuilder.CreateFull(page, "Backdrop");
             root.SetSiblingIndex(1);
-            HeadingPlate heading = MenuUiBuilder.CreateHeadingPlate(root, "Heading", 0.66f, 0f, 170f, 112, 1040f, 60f);
-            // 説明は見出しの下の説明の札（白地に黒の文字。縁と裏の札は項目の色。ステージ選択と同じ。2026-11-08）。
-            DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(root, "DescriptionPlate", new Vector2(1f, 0.5f),
-                new Vector2(-100f, 40f), 900f, 28);
+            // 説明は右下の説明の札（白地に黒の文字。裏の札は項目の色。2026-11-08。主役の足もとに重ねる。2026-12-26）。
+            DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(root, "DescriptionPlate", new Vector2(1f, 0f),
+                new Vector2(-84f, 196f), 900f, 28);
             var backdrop = page.gameObject.AddComponent<MainMenuBackdrop>();
-            backdrop.Configure(items, english, japanese, heading, description, panel, logo, page.GetComponentInChildren<HintBar>(true));
+            backdrop.Configure(items, english, japanese, null, description, panel, logo, page.GetComponentInChildren<HintBar>(true), hero, poses);
         }
 
-        // シングルモードの CPU の強さ（docs/16 T7-2）: 左に EASY・NORMAL・HARD・HELL の札（CpuLevel の順）、右に説明。
-        private static CpuLevelScreen CreateCpuLevel(Transform canvas)
+        // シングルモードの CPU の強さ（docs/16 T7-2）: 左に EASY・NORMAL・HARD・HELL の札（CpuLevel の順）、右に主役（強いほど近くに写す）と説明。
+        private static CpuLevelScreen CreateCpuLevel(Transform canvas, MenuHero hero)
         {
             RectTransform panel = MenuUiBuilder.CreateFull(canvas, "CpuLevel");
             // 左はメインメニューと同じ白い背景（帯は SINGLE の色）、見出しは黒（2026-11-08）。
-            MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.42f, 1f), "CPU LEVEL", MenuAccents.Single);
-            MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "CPU LEVEL", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Single);
+            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(panel, "Side", Vector2.zero, new Vector2(0.42f, 1f), "CPU LEVEL", MenuAccents.Single);
+            UnityEngine.UI.Text title = MenuUiBuilder.CreateText(panel, "Title", "CPU LEVEL", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
+                new Vector2(0f, 1f), new Vector2(90f, -60f), new Vector2(1200f, 90f), MenuUiBuilder.Ink, false);
+            MenuUiBuilder.StyleTitle(title, MenuAccents.Single);
             string[] labels = System.Array.ConvertAll(System.Enum.GetNames(typeof(Airerage.Core.Ai.CpuLevel)), n => n.ToUpperInvariant());
-            var options = new Object[labels.Length];
+            var options = new MenuOption[labels.Length];
+            var poses = new MenuPose[labels.Length];
             for (int i = 0; i < labels.Length; i++)
             {
+                poses[i] = PoseFight;
+                poses[i].View = Mathf.Lerp(1.95f, 1.2f, i / (labels.Length - 1f));
+                poses[i].Foot = Mathf.Lerp(0.06f, -0.4f, i / (labels.Length - 1f));
                 MenuOption option = MenuUiBuilder.CreateMenuItem(panel, $"Level{labels[i]}", labels[i], new Vector2(0f, 1f),
                     new Vector2(110f, -230f - i * 88f), new Vector2(560f, 72f));
                 // 選んでいない項目は暗く下げる（D-88 の B13。白い背景の上なので濃いめに）。名前の前の「›››」（W17）。
@@ -927,13 +1002,11 @@ namespace Airerage.Editor
                 MenuUiBuilder.AddTextMotion(option, true);
                 options[i] = option;
             }
-            // 説明はメインメニューと同じ説明の札（白地に黒の文字。縁と裏の札は SINGLE の色。2026-11-08）。
-            DescriptionPlate description = MenuUiBuilder.CreateDescriptionPlate(panel, "DescriptionPlate", new Vector2(1f, 0.6f), new Vector2(-80f, 40f),
-                900f, 28, false);
-            description.Text.text = "Fight 3 CPUs. Their characters are random.";
-            MenuUiBuilder.Localize(description.Text, "CPU3体と対戦する。CPUのキャラクターはランダム。");
-            description.SetAccent(MenuAccents.Single);
             MenuUiBuilder.CreateHint(panel, "↑↓: select     Enter / A: OK     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定　　Esc ／ B: 戻る");
+            // 説明はどの強さでも同じ。
+            CreateMenuBackdrop(panel, options, side, MenuUiBuilder.SlabOf(title),
+                Array.ConvertAll(labels, l => "Fight 3 CPUs. Their characters are random."),
+                Array.ConvertAll(labels, l => "CPU3体と対戦する。CPUのキャラクターはランダム。"), hero, poses);
             var screen = panel.gameObject.AddComponent<CpuLevelScreen>();
             SandboxWireSceneBuilder.SetReferenceArray(screen, "_options", options);
             panel.gameObject.SetActive(false);

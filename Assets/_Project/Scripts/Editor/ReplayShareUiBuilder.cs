@@ -47,6 +47,7 @@ namespace Airerage.Editor
                 options[i].SetRecede(true, 0.82f);
                 options[i].SetAccent(MenuAccents.Network, true);
                 MenuUiBuilder.AddTextMotion(options[i], true, subsEnglish[i], subsJapanese[i]);
+                MenuUiBuilder.FitSubBesideName(options[i]);
             }
 
             // 右の列: 共有コード（大きく）・送っているリプレイ・進み具合の棒・今の様子。16:10 の画面でも右の帯（上ほど右へ寄る）にかからない

@@ -14,6 +14,7 @@ namespace Airerage.Runtime.UI
     /// 写し、名前・ロゴ・技の札の後ろに重ねる。人型のモデルは、カーソルを合わせている間は準備運動（rest・rest2・rest3 … のうちあるもの。間に少し立つ）、
     /// 決めたら decide、終わったら decided をくり返す。動きの名前だけの約束なので、キャラクターごとのコードは要らない。人型でないモデル（戦車）は、
     /// 立っている状態を見せる。色は選んでいる色違い。画面（CharacterSelectScreen）が Show・Decide を呼ぶ。
+    /// メインメニューの主役（MenuHero。docs/15 6.84）は、Pose で決めた姿をくり返して見せ、切り絵の影（_shadow）を後ろに敷く。
     /// </summary>
     public sealed class SelectModelStage : MonoBehaviour
     {
@@ -52,6 +53,13 @@ namespace Airerage.Runtime.UI
         private const float EnterSeconds = 0.26f;
         private const float EnterTravel = 90f;
 
+        // メインメニューで、右へ滑り出て消える（秒・px）。
+        private const float LeaveSeconds = 0.16f;
+        private const float LeaveTravel = 760f;
+
+        // メインメニューで、写す範囲を次の姿へ移す速さ（1 秒あたりの割合）。
+        private const float FrameRate = 13f;
+
         // 決めたときのカメラの寄り引き（1 = いつもの大きさ）。回るときは少し引き、ピースでは少し寄る。
         private const float FlipZoom = 0.84f;
         private const float PoseZoom = 1.03f;
@@ -71,6 +79,11 @@ namespace Airerage.Runtime.UI
         [Tooltip("絵の高さに写す長さ（m）と、足もとの高さ（絵の下から。割合）")]
         [SerializeField] private float _viewHeight = 2.2f;
         [SerializeField] private float _footLine = 0.075f;
+        [Tooltip("モデルの形を 1 色で塗って、後ろへずらして敷く影（切り絵。メインメニューだけ。なくてもよい）")]
+        [SerializeField] private RawImage _shadow;
+        [Tooltip("現れるときに右から滑り込む長さ（px）と、濃さも一緒に変えるか")]
+        [SerializeField] private float _enterTravel = EnterTravel;
+        [SerializeField] private bool _fadesIn = true;
 
         private CharacterModelView[] _made = Array.Empty<CharacterModelView>();
         private RenderTexture _texture;
@@ -93,11 +106,16 @@ namespace Airerage.Runtime.UI
         private float _entered;
         private Vector2 _home;
         private bool _homeKnown;
-        // メインメニューの姿勢（Pose）: 決めた動き（空なら準備運動）と、今の向き・向かう向き。
+        // メインメニューの姿（Pose）: 決めた動き（空なら準備運動）と、今の向き・写す範囲（向かう先は _pose の値）。
         private bool _posed;
-        private string _pose = string.Empty;
+        private MenuPose _pose;
+        private string _poseClip = string.Empty;
         private float _turn;
-        private float _turnTo;
+        private float _view;
+        private float _foot;
+        private float _side;
+        private float _leaving = -1f;
+        private Vector2 _shadowOffset;
         private Light _sunBefore;
         private bool _fogBefore;
         private SphericalHarmonicsL2 _ambientBefore;
@@ -122,8 +140,12 @@ namespace Airerage.Runtime.UI
         public RenderTexture Texture => _texture;
 
         /// <summary>シーンのビルダー用: 部品をつなぐ。</summary>
-        public void Configure(Entry[] models, GameObject rig, Camera camera, Light key, RawImage picture, float viewHeight, float footLine)
+        public void Configure(Entry[] models, GameObject rig, Camera camera, Light key, RawImage picture, float viewHeight, float footLine,
+            RawImage shadow = null, float enterTravel = EnterTravel, bool fadesIn = true)
         {
+            _shadow = shadow;
+            _enterTravel = enterTravel;
+            _fadesIn = fadesIn;
             _models = models;
             _rig = rig;
             _camera = camera;
@@ -135,6 +157,13 @@ namespace Airerage.Runtime.UI
 
         /// <summary>そのキャラクターの 3D モデルがあるか。</summary>
         public bool HasModel(CharacterConfigAsset character) => IndexOf(character) >= 0;
+
+        /// <summary>そのキャラクターに、決めた姿（Pose）を取れる人型の 3D モデルがあるか。</summary>
+        public bool HasPoses(CharacterConfigAsset character)
+        {
+            int index = IndexOf(character);
+            return index >= 0 && _models[index].Prefab is HumanoidModelView;
+        }
 
         /// <summary>決めたときの動きの長さ（秒。動きのないキャラクターは 0）。</summary>
         public float DecideSeconds(CharacterConfigAsset character)
@@ -156,6 +185,7 @@ namespace Airerage.Runtime.UI
             }
             bool changed = index != _index || _posed;
             _posed = false;
+            _leaving = -1f;
             _character = character;
             if (changed)
             {
@@ -171,10 +201,9 @@ namespace Airerage.Runtime.UI
         }
 
         /// <summary>
-        /// 決めた動き clip をくり返して見せる（メインメニュー。clip が空か、その動きのないキャラクターなら準備運動）。turn は体の正面をカメラの側へ向ける
-        /// 角度（度）。前の姿勢からは、つないで移る。
+        /// 決めた姿 pose をくり返して見せる（メインメニュー。動きの名前が空か、その動きのないキャラクターなら準備運動）。前の姿からは、つないで移る。
         /// </summary>
-        public void Pose(CharacterConfigAsset character, int palette, string clip, float turn)
+        public void Pose(CharacterConfigAsset character, int palette, in MenuPose pose)
         {
             int index = IndexOf(character);
             if (index < 0)
@@ -182,26 +211,32 @@ namespace Airerage.Runtime.UI
                 Hide();
                 return;
             }
-            bool changed = index != _index || !_posed;
+            bool changed = index != _index || !_posed || _leaving >= 0f;
             _character = character;
             _posed = true;
             Decided = false;
-            _turnTo = turn;
+            _pose = pose;
+            _leaving = -1f;
             if (changed)
             {
                 Select(index);
                 _entered = 0f;
-                _turn = turn;
+                _turn = pose.Turn;
+                _view = pose.View;
+                _foot = pose.Foot;
+                _side = pose.Side;
             }
             _made[index].Paint(palette);
-            if (!changed && clip == _pose)
+            string clip = Current is HumanoidModelView human && !string.IsNullOrEmpty(pose.Clip) && human.HasClip(pose.Clip) ? pose.Clip : string.Empty;
+            if (!changed && clip == _poseClip)
             {
                 return;
             }
-            _pose = Current is HumanoidModelView human && !string.IsNullOrEmpty(clip) && human.HasClip(clip) ? clip : string.Empty;
-            if (_pose.Length > 0)
+            _poseClip = clip;
+            if (clip.Length > 0)
             {
-                Play(_pose, changed ? 0f : PoseEase);
+                Play(clip, changed ? 0f : PoseEase);
+                _frame = pose.Start;
             }
             else
             {
@@ -209,20 +244,13 @@ namespace Airerage.Runtime.UI
             }
         }
 
-        /// <summary>絵を出す先を替える（同じ舞台を、いくつかの画面で使う）。</summary>
-        public void SetPicture(RawImage picture)
+        /// <summary>右へ滑り出て消える（メインメニュー）。</summary>
+        public void Dismiss()
         {
-            if (picture == _picture)
+            if (_index >= 0 && _leaving < 0f)
             {
-                return;
+                _leaving = 0f;
             }
-            if (_picture != null)
-            {
-                _picture.enabled = false;
-            }
-            _picture = picture;
-            _homeKnown = false;
-            _entered = 0f;
         }
 
         /// <summary>何も出さない。</summary>
@@ -234,6 +262,7 @@ namespace Airerage.Runtime.UI
             }
             _index = -1;
             _posed = false;
+            _leaving = -1f;
             Decided = false;
             _clip = string.Empty;
             _windFrame = -1f;
@@ -241,6 +270,10 @@ namespace Airerage.Runtime.UI
             if (_picture != null)
             {
                 _picture.enabled = false;
+            }
+            if (_shadow != null)
+            {
+                _shadow.enabled = false;
             }
             if (_rig != null)
             {
@@ -369,6 +402,15 @@ namespace Airerage.Runtime.UI
             {
                 return;
             }
+            if (_leaving >= 0f)
+            {
+                _leaving += Mathf.Min(seconds, 0.05f);
+                if (_leaving >= LeaveSeconds)
+                {
+                    Hide();
+                    return;
+                }
+            }
             // 重いフレームの後でも、動きが飛ばないようにする。
             float frames = Mathf.Min(seconds, 0.1f) * 60f;
             if (Current is HumanoidModelView human)
@@ -391,15 +433,17 @@ namespace Airerage.Runtime.UI
         {
             bool starts = _starts;
             _starts = false;
-            _frame += starts ? 0f : frames;
             float length = human.LengthOf(_clip);
-            _turn = Mathf.LerpAngle(_turn, _turnTo, 1f - Mathf.Exp(-TurnRate * frames / 60f));
-            if (_posed && _pose.Length > 0)
+            _turn = Mathf.LerpAngle(_turn, _pose.Turn, 1f - Mathf.Exp(-TurnRate * frames / 60f));
+            if (_posed && _poseClip.Length > 0)
             {
-                _frame = Mathf.Repeat(_frame, length);
-                human.Present(_clip, _frame, _turn, frames, starts, _ease, Color.clear);
+                // ゆっくり見せる動き（走りなど）では、髪と小物の揺れも同じ速さで進める。
+                float step = frames * (_pose.Speed > 0f ? _pose.Speed : 1f);
+                _frame = Mathf.Repeat(_frame + (starts ? 0f : step), length);
+                human.Present(_clip, _frame, _turn, step, starts, _ease, Color.clear);
                 return;
             }
+            _frame += starts ? 0f : frames;
             if (_clip == DecideClip && _frame >= length)
             {
                 Play(human.HasClip(DecidedClip) ? DecidedClip : IdleClip, DecidedEase);
@@ -448,6 +492,15 @@ namespace Airerage.Runtime.UI
         // カメラ: 足もとの線を動かさずに寄り引きする。
         private void StepCamera(float seconds)
         {
+            if (_posed)
+            {
+                float k = 1f - Mathf.Exp(-FrameRate * seconds);
+                _view = Mathf.Lerp(_view, _pose.View, k);
+                _foot = Mathf.Lerp(_foot, _pose.Foot, k);
+                _side = Mathf.Lerp(_side, _pose.Side, k);
+                ApplyCamera();
+                return;
+            }
             float target = 1f;
             float rate = 9f;
             if (Decided && _clip == DecideClip)
@@ -476,9 +529,10 @@ namespace Airerage.Runtime.UI
             {
                 return;
             }
-            float height = _viewHeight / _zoom;
+            float height = _posed && _view > 0.1f ? _view : _viewHeight / _zoom;
+            float foot = _posed ? _foot : _footLine;
             float distance = height * 0.5f / Mathf.Tan(_camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            _camera.transform.localPosition = new Vector3(0f, height * (0.5f - _footLine), -distance);
+            _camera.transform.localPosition = new Vector3(_posed ? -_side : 0f, height * (0.5f - foot), -distance);
             _camera.transform.localRotation = Quaternion.identity;
         }
 
@@ -493,12 +547,21 @@ namespace Airerage.Runtime.UI
             {
                 _home = _picture.rectTransform.anchoredPosition;
                 _homeKnown = true;
+                _shadowOffset = _shadow != null ? _shadow.rectTransform.anchoredPosition - _home : Vector2.zero;
             }
             float t = Mathf.Clamp01(_entered / EnterSeconds);
             float eased = 1f - (1f - t) * (1f - t) * (1f - t);
-            _picture.rectTransform.anchoredPosition = _home + new Vector2((1f - eased) * EnterTravel, 0f);
-            _picture.color = new Color(1f, 1f, 1f, eased);
+            float leave = Mathf.Clamp01(_leaving / LeaveSeconds);
+            var at = new Vector2((1f - eased) * _enterTravel + leave * leave * LeaveTravel, 0f);
+            _picture.rectTransform.anchoredPosition = _home + at;
+            _picture.color = new Color(1f, 1f, 1f, _fadesIn ? eased : 1f);
             _picture.enabled = _texture != null;
+            if (_shadow != null)
+            {
+                _shadow.texture = _texture;
+                _shadow.rectTransform.anchoredPosition = _home + at + _shadowOffset;
+                _shadow.enabled = _picture.enabled;
+            }
         }
 
         // 絵の大きさは、画面に出る大きさと同じピクセル数にする（窓の大きさが変わったら作り直す）。

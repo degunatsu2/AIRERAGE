@@ -154,19 +154,19 @@ namespace Airerage.PlayMode.Tests
                 Color accent = menu.Training.Accent;
                 Assert.That(accent, Is.Not.EqualTo(menu.Single.Accent), "項目ごとに色が違わない");
                 Assert.That(menu.Training.Plate.AccentColor, Is.EqualTo(accent), "裏の札が項目の色でない");
-                Assert.That(menu.Training.Plate.BorderColor, Is.EqualTo(accent), "選んだ札の縁が項目の色でない");
                 Assert.That(menu.Training.Plate.FuseColor, Is.Not.EqualTo(Color.white), "縁を回る光が項目の色でない");
-                // 右の見出しは白地に黒の文字の札、縁と裏の札は項目の色（2026-11-08）。
-                HeadingPlate heading = backdrop.Heading;
-                Assert.That(heading, Is.Not.Null, "右の見出しの札がない");
-                Color outline = heading.Plate.BorderColor;
-                Assert.That(new Vector3(outline.r, outline.g, outline.b), Is.EqualTo(new Vector3(accent.r, accent.g, accent.b)), "見出しの札の縁が項目の色でない");
-                Assert.That(heading.Plate.AccentColor, Is.EqualTo(heading.Plate.BorderColor), "見出しの裏の札が項目の色でない");
-                Assert.That(heading.Plate.Back, Is.GreaterThan(0.9f), "見出しの裏の札が出ない");
-                Color face = heading.Plate.color;
-                Assert.That(face.r + face.g + face.b, Is.GreaterThan(2.7f), "見出しの札が白地でない");
-                Color word = heading.TextColor;
-                Assert.That(word.r + word.g + word.b, Is.InRange(0.3f, 0.75f), "見出しの文字が墨色でない（D-92 の T1）");
+                // 右の主役（docs/15 6.84）: 大きな名前の前に、項目の姿を取るキャラクターが立つ。後ろの世界は、項目の色の 1 色。
+                MenuHero hero = backdrop.Hero;
+                Assert.That(hero != null && hero.Showing, Is.True, "メインメニューの主役が出ない");
+                Assert.That(hero.Word, Is.EqualTo("TRAINING"), "大きな名前が選んだ項目の名前でない");
+                Assert.That(hero.Stage.Shown, Is.True, "主役のモデルが立っていない");
+                Assert.That(hero.Stage.HasPoses(hero.Character), Is.True, "姿を取れないキャラクターが立っている");
+                Assert.That(hero.Stage.Clip, Is.EqualTo("menu_fight"), "選んだ項目の姿になっていない");
+                Assert.That(hero.transform.GetSiblingIndex(), Is.Zero, "主役がいちばん奥にない");
+                MenuGrade grade = Object.FindFirstObjectByType<MenuGrade>();
+                Assert.That(grade, Is.Not.Null, "後ろの世界を 1 色で写す処理がない");
+                Assert.That(grade.Weight, Is.EqualTo(1f), "メインメニューで後ろの世界が 1 色にならない");
+                Assert.That(SameHue(grade.Accent, accent), Is.True, "後ろの世界の色が項目の色でない");
                 // 左の絵は項目の色（2026-11-07）。
                 Color ink = menu.Training.GetComponentInChildren<MenuIcon>().Ink;
                 Assert.That(Mathf.Abs(ink.g - accent.g) < 0.2f && Mathf.Abs(ink.b - accent.b) < 0.2f, Is.True, "左の絵が項目の色でない");
@@ -210,6 +210,8 @@ namespace Airerage.PlayMode.Tests
                 yield return WaitFor(() => !transition.Running, 3f, "キャラクター選択への切り替えが終わらない");
                 yield return null;
                 Assert.That(CopiesLeft(), Is.Zero, "演出が終わっても写しが残っている");
+                Assert.That(hero.Showing || hero.Stage.Shown, Is.False, "キャラクター選択に移っても主役が残っている");
+                Assert.That(SameHue(grade.Accent, accent), Is.True, "キャラクター選択の世界の色が入ってきた項目の色でない");
                 var group = menu.CharacterSelect.GetComponent<CanvasGroup>();
                 Assert.That(group == null || group.alpha >= 0.999f, Is.True, "演出が終わってもキャラクター選択が透明のまま");
 
@@ -453,8 +455,7 @@ namespace Airerage.PlayMode.Tests
                     if (i == cursorIcon)
                     {
                         Color.RGBToHSV(eachOption.Plate.BorderColor, out _, out _, out float borderValue);
-                        Color.RGBToHSV(each.ThemeColor, out _, out _, out float themeValue);
-                        Assert.That(borderValue, Is.LessThan(themeValue - 0.1f), $"{each.DisplayName} の選んだ札の縁が中の色より濃くない");
+                        Assert.That(borderValue, Is.LessThan(0.2f), $"{each.DisplayName} の選んだ札の縁が墨でない（中の色より濃い縁。docs/15 6.84）");
                     }
                 }
                 // 白い背景はメインメニューと同じで、帯はカーソルのキャラクターの位置にある（色は画面のイメージカラー）。
@@ -524,7 +525,7 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(heading.Word, Is.EqualTo(stages.Highlighted.DisplayName));
                 Assert.That(SameHue(heading.Plate.BorderColor, stageColor), Is.True, "見出しの札の縁がステージの色でない");
                 Color word = heading.TextColor;
-                Assert.That(word.r + word.g + word.b, Is.InRange(0.3f, 0.75f), "見出しの文字が墨色でない（D-92 の T1）");
+                Assert.That(word.r + word.g + word.b, Is.GreaterThan(2.7f), "見出しの文字が、墨の札の上の白でない（docs/15 6.84）");
                 for (int i = 0; i < stages.Count; i++)
                 {
                     Color own = flow.Stages.Get(i).Color;

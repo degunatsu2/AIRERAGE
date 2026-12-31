@@ -79,6 +79,11 @@ namespace Airerage.Runtime.UI
         [Tooltip("公開の部屋の一覧と QUICK MATCH の画面（IRoomListMenu。docs/23 T10-24。NETWORK の下の QUICK MATCH・ROOM LIST。なくてもよい）")]
         [SerializeField] private MonoBehaviour _roomList;
 
+        [Tooltip("メインメニューの主役（右の大きな名前とキャラクター。docs/15 6.84。なくてもよい）")]
+        [SerializeField] private MenuHero _hero;
+        [Tooltip("後ろのステージを、画面の色 1 色で写す処理（docs/15 6.84。なくてもよい）")]
+        [SerializeField] private MenuGrade _grade;
+
         private GameFlow _flow;
         private IDisposable _anyButton;
         // リプレイの一覧を、リプレイの共有の画面から開いたか（戻る先。docs/23 T10-12）。
@@ -547,6 +552,54 @@ namespace Airerage.Runtime.UI
                 _selectAtFrame = -1;
                 SelectFirst();
             }
+        }
+
+        private void LateUpdate()
+        {
+            RefreshWorld();
+        }
+
+        /// <summary>
+        /// 今の画面に合わせて、後ろのステージの色（タイトルとステージ選択は本当の色、ほかは画面の色 1 色）と、主役を出すかを決める（docs/15 6.84。
+        /// 撮影の道具も呼ぶ）。
+        /// </summary>
+        public void RefreshWorld()
+        {
+            bool hero = ShowingMain || ShowingCpuLevel || Showing(_singleMenu) || Showing(_networkMenu) || (Online != null && Online.ShowingConnect);
+            if (!hero && _hero != null)
+            {
+                _hero.Hide();
+            }
+            if (_grade != null)
+            {
+                bool natural = ShowingTitle || ShowingStageSelect;
+                _grade.Set(WorldAccent(), natural ? 0f : 1f);
+            }
+        }
+
+        private static bool Showing(Component page) => page != null && page.gameObject.activeSelf;
+
+        // 今の画面の色。
+        private Color WorldAccent()
+        {
+            if (ShowingMain)
+            {
+                MainMenuBackdrop backdrop = _main.GetComponent<MainMenuBackdrop>();
+                return backdrop != null ? backdrop.Accent : MenuAccents.Default;
+            }
+            if (ShowingCharacterSelect)
+            {
+                return _characterSelect.Accent;
+            }
+            if (ShowingCpuLevel || Showing(_singleMenu) || (Showing(_replays) && !_replaysFromShare))
+            {
+                return MenuAccents.Single;
+            }
+            if (Showing(_optionsScreen) || Showing(_soundTest) || (Showing(_itemSelect) && _itemsFromOptions))
+            {
+                return MenuAccents.Options;
+            }
+            return MenuAccents.Network;
         }
 
         /// <summary>タイトルを出す（どれかのキー・ボタンでメインメニューへ）。ロゴの演出を始めからする。</summary>

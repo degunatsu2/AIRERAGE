@@ -525,4 +525,79 @@ SHOW = [
     ], loop=True, turn=90, ground=True, life=1, step=4, lag=dict(arm=5, head=4, hand=4), face=[(0, 'bright')]),
 ]
 
-CLIPS = GROUND + AIR + WIRE + ATTACK + SKILL + HURT + SHOW
+# ---- メインメニューの右で、選んでいる項目ごとに見せる姿（docs/15 6.84）。どれもくり返す。走り（run）・ピース（decided）・準備運動（rest3）は、上の動きを使う
+# こぶしを上げた構え。軽く弾む
+FIGHT = dict(hip=(-.02, -.082, 0), tilt=(6, 0, 0), spine=(8, -20, 0), look=(2, -26, 0), L=foot(.17, 0, 0, .02, 2, 8), R=foot(-.19, 0, 16, .03, 20, 10),
+             LA=reach(.32, 1.17, .10, 18, twist=36), RA=reach(.21, 1.10, .10, 22, twist=36), LH='fist', RH='fist')
+# ワイヤーで斜め上へ飛ぶ。奥の腕でワイヤーをつかみ、手前の腕は後ろへ流す
+SOAR = dict(tilt=(46, -6, 0), spine=(-4, -30, 0), look=(-8, -44, 4), hip=(0, .0, 0), L=leg(62, 88, 26), R=leg(-14, 38, 40), LA=aim(38, .43, .0), RA=arm(-58, 26, 40), LH='grip', RH='open')
+# 左の手首の時計を見て、右の人さし指で触る
+WATCH = dict(hip=(-.012, -.022, -.024), tilt=(2, 0, 3), spine=(6, -4, -4), look=(20, 4, -4), L=foot(.05, 0, 0, .02, 10, 5), R=foot(-.03, 0, 0, .0, 14, 6),
+             LA=reach(.255, 1.060, -.050, 62, twist=-24, wrist=-4), RA=reach(.285, 1.115, .060, 100, twist=34, wrist=40), LH='relax', RH='point')
+# 振り返って、手前の手を振る
+BYE = dict(hip=(0, -.018, .020), tilt=(1, -10, -3), spine=(-2, -34, 3), look=(-2, -96, -6), L=foot(.02, 0, 0, .0, 4, 5), R=foot(-.06, 0, 6, .02, 16, 7),
+           RA=reach(.150, 1.400, .230, 30, twist=-40), RH='open', LA=arm(2, 22, 12, 12), LH='relax')
+# 手前の手で、画面の左（項目の並び）を指す。もう片方は腰
+POINT = dict(hip=(-.008, -.022, -.036), tilt=(1, 4, 5), spine=(1, 4, -9), head=(2, -4, 10), L=foot(.05, 0, 0, .04, 20, 8), R=foot(-.02, 0, 0, -.01, 10, 5),
+             RA=reach(.10, 1.225, .490, 12, twist=0, wrist=-4), RH='point', LA=reach(-.05, .950, .165, 88, twist=40, wrist=52), LH='relax')
+# こぶしを突き上げる
+WIN = dict(hip=(0, -.014, .030), tilt=(-2, 0, -4), spine=(-8, -4, 8), look=(-10, -14, -8), L=foot(.03, 0, 0, .0, 6, 5), R=foot(-.05, 0, 14, .05, 20, 9),
+           RA=reach(.04, 1.690, .140, 20, twist=20), RH='fist', LA=reach(.10, 1.02, .150, 40, twist=40), LH='fist')
+# 両手を腰に当てて、胸を張る
+PROUD = dict(hip=(0, -.018, .018), tilt=(-1, 0, -2), spine=(-5, 0, 4), head=(-2, -2, -5), L=foot(.02, 0, 0, .04, 16, 6), R=foot(.0, 0, 0, .05, 18, 7),
+             LA=reach(-.05, .955, .170, 88, twist=40, wrist=52), RA=reach(-.05, .955, .170, 88, twist=40, wrist=52), LH='relax', RH='relax')
+
+
+def WAVE(n, times, base):
+    """手前の手を times 回振る（ひじから先を左右へ）。間は少し休む。"""
+    o = []
+    span = n * .66 / times
+    for i in range(times * 2 + 1):
+        side = 1 if i % 2 == 0 else -1
+        o.append(K(i * span * .5, **but(base, RA=reach(.150 + .044 * side, 1.400 - .010 * side, .230, 30, twist=-40, dev=10 * side))))
+    return o
+
+
+MENU = [
+    Clip('menu_fight', 56, [
+        K(0, **FIGHT), K(12, hip=(-.012, -.050, .004), LA=reach(.33, 1.20, .10, 18, twist=36), RA=reach(.22, 1.135, .10, 22, twist=36), R=foot(-.19, 0, 24, .03, 20, 10)),
+        K(28, hip=(-.024, -.088, -.004), LA=reach(.31, 1.16, .10, 18, twist=36), RA=reach(.22, 1.10, .10, 22, twist=36), R=foot(-.19, 0, 15, .03, 20, 10)),
+        K(40, hip=(-.014, -.054, .0), LA=reach(.325, 1.195, .10, 18, twist=36), RA=reach(.21, 1.13, .10, 22, twist=36), R=foot(-.19, 0, 23, .03, 20, 10)),
+    ], loop=True, turn=46, ground=True, step=2, lag=dict(head=2, hand=2), face=[(0, 'focus')]),
+
+    Clip('menu_wire', 240, [
+        K(0, **SOAR),
+        K(60, tilt=(43, -5, 2), spine=(-6, -31, -2), L=leg(68, 96, 24), R=leg(-8, 46, 38), RA=arm(-52, 30, 46)),
+        K(130, tilt=(49, -7, -1), spine=(-2, -29, 1), L=leg(56, 80, 28), R=leg(-20, 30, 42), RA=arm(-62, 22, 36)),
+        K(190, tilt=(47, -6, 1), L=leg(60, 84, 26), R=leg(-16, 36, 40), RA=arm(-60, 24, 38)),
+    ], loop=True, turn=34, step=4, lag=dict(head=4, hand=4), face=[(0, 'bright')]),
+
+    Clip('menu_watch', 240, [
+        K(0, **WATCH),
+        K(40, RA=reach(.284, 1.104, .054, 100, twist=34, wrist=46)), K(52, RA=reach(.286, 1.118, .062, 100, twist=34, wrist=38)),
+        K(120, hip=(-.010, -.021, -.018), spine=(5, -4, -3), look=(18, 4, -3), RA=reach(.286, 1.120, .062, 100, twist=34, wrist=40)),
+        K(160, RA=reach(.284, 1.106, .054, 100, twist=34, wrist=46)), K(172, RA=reach(.286, 1.120, .062, 100, twist=34, wrist=38)),
+    ], loop=True, turn=62, ground=True, life=.8, step=4, lag=dict(head=4), face=[(0, 'smile')]),
+
+    Clip('menu_bye', 240, [
+        *WAVE(240, 3, BYE),
+        K(200, **but(BYE, hip=(0, -.020, .014), spine=(-1, -33, 2), look=(0, -94, -4))),
+    ], loop=True, turn=-34, ground=True, life=.8, step=3, lag=dict(head=4), face=[(0, 'bright')]),
+
+    Clip('menu_point', 240, [
+        K(0, **POINT),
+        K(120, hip=(-.006, -.022, -.028), tilt=(0, 4, 4), spine=(0, 4, -7), head=(2, -4, 8), RA=reach(.10, 1.237, .492, 12, twist=0, wrist=-4)),
+    ], loop=True, turn=82, ground=True, life=1, step=4, lag=dict(arm=5, head=4, hand=4), face=[(0, 'bright')]),
+
+    Clip('menu_win', 240, [
+        K(0, **WIN),
+        K(120, hip=(0, -.018, .022), tilt=(-1, 0, -3), spine=(-6, -4, 6), look=(-8, -14, -6), RA=reach(.045, 1.680, .140, 20, twist=20)),
+    ], loop=True, turn=66, ground=True, life=1, step=4, lag=dict(arm=5, head=4, hand=4), face=[(0, 'happy')]),
+
+    Clip('menu_proud', 240, [
+        K(0, **PROUD),
+        K(120, hip=(0, -.019, .008), tilt=(0, 0, -1), spine=(-3, 0, 2), head=(-1, -2, -2)),
+    ], loop=True, turn=74, ground=True, life=1, step=4, lag=dict(arm=5, head=4, hand=4), face=[(0, 'smile')]),
+]
+
+CLIPS = GROUND + AIR + WIRE + ATTACK + SKILL + HURT + SHOW + MENU

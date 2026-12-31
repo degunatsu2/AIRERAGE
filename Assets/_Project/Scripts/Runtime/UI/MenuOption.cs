@@ -527,7 +527,7 @@ namespace Airerage.Runtime.UI
         {
             if (_rect == null)
             {
-                _rect = (RectTransform)transform;
+                Prime();
             }
             _home = position;
             Place();

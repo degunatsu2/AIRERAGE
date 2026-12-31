@@ -89,6 +89,12 @@ namespace Airerage.Editor
             if (backdrop != null)
             {
                 backdrop.Show(index);
+                // 主役（docs/15 6.84）は、姿と写す範囲が落ち着いた所を写す。
+                SelectModelStage stage = backdrop.Hero != null ? backdrop.Hero.Stage : null;
+                for (int i = 0; stage != null && i < 70; i++)
+                {
+                    stage.Advance(1f / 60f);
+                }
             }
         }
 
@@ -1189,18 +1195,24 @@ namespace Airerage.Editor
                 string[] part = pose.Split(':');
                 float turn = float.Parse(part[2], System.Globalization.CultureInfo.InvariantCulture);
                 stage.Hide();
-                stage.Pose(select.CharacterAt(index), 0, part[0], turn);
+                stage.Pose(select.CharacterAt(index), 0, new MenuPose(part[0], turn, 2.4f, 0.1f));
                 for (int i = 0; i <= int.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture); i++)
                 {
                     stage.Advance(1f / 60f);
                 }
-                foreach (SkinnedMeshRenderer skin in stage.Current.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                {
-                    skin.forceMatrixRecalculationPerRender = true;
-                }
-                stage.RenderNow();
+                RenderStage(stage);
                 SaveTexture(stage.Texture, $"{OutputFolder}/HeroPose_{part[0]}_{part[1]}_{part[2]}.png");
             }
+        }
+
+        // 舞台のモデルを今すぐ写す。続けて写すときは、体の網の骨を写すたびに計算し直さないと、前の姿勢の体に今の小物が付く（実行中のカメラでは起きない）。
+        private static void RenderStage(SelectModelStage stage)
+        {
+            foreach (SkinnedMeshRenderer skin in stage.Current.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                skin.forceMatrixRecalculationPerRender = true;
+            }
+            stage.RenderNow();
         }
 
         // 描き先の絵を、灰色の地に重ねて PNG に保存する。
@@ -1427,7 +1439,12 @@ namespace Airerage.Editor
             connect.Find("Name/Field").GetComponent<UnityEngine.UI.InputField>().text = "DEGU";
             connect.Find("Address/Field").GetComponent<UnityEngine.UI.InputField>().text = "192.168.0.12";
             connect.Find("Port/Field").GetComponent<UnityEngine.UI.InputField>().text = "7777";
+            ShowItem(connect, connect.GetComponent<MainMenuBackdrop>().Items, 0);
             CaptureAll(screens, "OnlineConnect");
+            // 知らせ（つなげなかったとき）は、説明の札に出る。
+            connect.GetComponent<MainMenuBackdrop>().SetNotice("ZZ99XY に参加できませんでした: join code not found", new Color(1f, 0.55f, 0.12f));
+            ShowItem(connect, connect.GetComponent<MainMenuBackdrop>().Items, 1);
+            CaptureAll(screens, "OnlineConnect_Notice");
 
             Transform waiting = screens.transform.Find("OnlineWaiting");
             ShowOnly(screens, waiting);
@@ -1595,12 +1612,12 @@ namespace Airerage.Editor
             return screens;
         }
 
-        // 画面 shown だけを出す。
+        // 画面 shown だけを出す（主役はどの画面の物でもない。MenuScreens.RefreshWorld がしまう）。
         private static void ShowOnly(MenuScreens screens, Transform shown)
         {
             foreach (Transform child in screens.transform)
             {
-                child.gameObject.SetActive(child == shown);
+                child.gameObject.SetActive(child == shown || child.GetComponent<MenuHero>() != null);
             }
         }
 
@@ -1609,14 +1626,33 @@ namespace Airerage.Editor
         {
             Camera camera = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).First(c => c.GetComponentInParent<SelectModelStage>() == null);
             var texture = new RenderTexture(size.x, size.y, 24);
+            var world = new RenderTexture(size.x, size.y, 24);
             RenderMode mode = canvas.renderMode;
             var scaler = canvas.GetComponent<CanvasScaler>();
+            // 実行中の UI は、カメラの画面処理（色・ブルーム）の後に重ねて描かれる。同じになるように、後ろの世界を先に写し、その絵の上に、離れた所の別のカメラで UI を描く。
+            var over = new GameObject("SnapshotUiCamera").AddComponent<Camera>();
+            var behind = new GameObject("SnapshotWorld", typeof(RectTransform)).AddComponent<RawImage>();
             try
             {
-                camera.targetTexture = texture;
+                if (canvas.GetComponent<MenuScreens>() is MenuScreens menu)
+                {
+                    menu.RefreshWorld();
+                }
+                camera.targetTexture = world;
+                over.transform.position = new Vector3(0f, -4000f, 0f);
+                over.clearFlags = CameraClearFlags.SolidColor;
+                over.backgroundColor = Color.black;
+                over.farClipPlane = 5f;
+                over.targetTexture = texture;
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                canvas.worldCamera = camera;
-                canvas.planeDistance = camera.nearClipPlane + 0.5f;
+                canvas.worldCamera = over;
+                canvas.planeDistance = over.nearClipPlane + 0.5f;
+                behind.transform.SetParent(canvas.transform, false);
+                behind.transform.SetAsFirstSibling();
+                behind.rectTransform.anchorMin = Vector2.zero;
+                behind.rectTransform.anchorMax = Vector2.one;
+                behind.rectTransform.offsetMin = behind.rectTransform.offsetMax = Vector2.zero;
+                behind.texture = world;
                 if (scaler != null)
                 {
                     scaler.enabled = false;
@@ -1656,10 +1692,13 @@ namespace Airerage.Editor
                 {
                     if (stage.Shown)
                     {
-                        stage.RenderNow();
+                        // 絵の大きさをこの画面に合わせてから写す。
+                        stage.Advance(0f);
+                        RenderStage(stage);
                     }
                 }
                 camera.Render();
+                over.Render();
                 RenderTexture.active = texture;
                 var image = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);
                 image.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
@@ -1676,6 +1715,9 @@ namespace Airerage.Editor
                 {
                     scaler.enabled = true;
                 }
+                Object.DestroyImmediate(behind.gameObject);
+                Object.DestroyImmediate(over.gameObject);
+                Object.DestroyImmediate(world);
                 Object.DestroyImmediate(texture);
             }
         }

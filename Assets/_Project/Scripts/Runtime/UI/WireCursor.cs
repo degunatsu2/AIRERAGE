@@ -1,6 +1,7 @@
 using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace Airerage.Runtime.UI
 {
@@ -142,7 +143,9 @@ namespace Airerage.Runtime.UI
             {
                 return null;
             }
-            return selected.transform as RectTransform;
+            // 入力欄は、左の見出し（NAME など）ごと 1 行として指す。
+            Transform row = selected.GetComponent<InputField>() != null ? selected.transform.parent : selected.transform;
+            return row as RectTransform;
         }
 
         /// <summary>写した形のまま動かないようにする（画面の切り替えの写し）。</summary>

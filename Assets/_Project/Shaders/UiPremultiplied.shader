@@ -1,11 +1,13 @@
 // 別のカメラが透明な背景に描いた絵（RenderTexture）を、UI の上に重ねる。絵の色には、もう不透明度が掛かっている（光を足すだけの所は不透明度 0 で
 // 色だけがある）ので、UI の標準のシェーダーのように色へ不透明度を掛け直さない。掛け直すと、ふちが黒くにじみ、光のエフェクトが消える。
+// _Flat を 1 にすると、絵の形だけを部品の色 1 色で塗る（後ろへずらして敷く切り絵の影。docs/15 6.84）。
 Shader "Airerage/UiPremultiplied"
 {
     Properties
     {
         [PerRendererData] _MainTex ("Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1, 1, 1, 1)
+        _Flat ("Flat", Range(0, 1)) = 0
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
         _StencilOp ("Stencil Operation", Float) = 0
@@ -45,6 +47,7 @@ Shader "Airerage/UiPremultiplied"
 
             sampler2D _MainTex;
             fixed4 _Color;
+            half _Flat;
 
             struct Attributes
             {
@@ -76,7 +79,7 @@ Shader "Airerage/UiPremultiplied"
             fixed4 Frag(Varyings input) : SV_Target
             {
                 fixed4 color = tex2D(_MainTex, input.uv);
-                color.rgb *= input.color.rgb;
+                color.rgb = lerp(color.rgb, color.aaa, _Flat) * input.color.rgb;
                 return color * input.color.a;
             }
             ENDCG

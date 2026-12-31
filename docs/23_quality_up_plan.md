@@ -232,7 +232,7 @@ flowchart TD
   - **操作の説明の機器**: Android と ChromeOS のゲームコントローラーの指針（最後に触った機器に合わせて、設定を開かずにすぐ説明を切り替える）、
     マルチプラットフォームの UI の記事（入力の種類ごとに説明を出し分ける）。スティックを倒しただけでは切り替えない（ちらつかないように、ボタンを押したとき）。
 - **`AccessibilitySettings`**（`Runtime/Settings`）: COLOR VISION（OFF ／ RED-GREEN ／ BLUE-YELLOW）、SCREEN SHAKE と FLASH（0〜100% を 10% ずつ）、
-  HUD SIZE（100・115・130・150%）、BUTTON PROMPTS（AUTO ／ KEYBOARD ／ GAMEPAD）。PlayerPrefs に保存（`Options.ColorVision` など）。描く処理は
+  HUD SIZE（100・115・130・150%。2026-12-26 から、画面の高さに合わせた大きさ〈1080p が基準〉の上に掛かる。[15](15_flow_plan.md) 6.84）、BUTTON PROMPTS（AUTO ／ KEYBOARD ／ GAMEPAD）。PlayerPrefs に保存（`Options.ColorVision` など）。描く処理は
   毎フレーム読むので `Current` に読んだ値を持つ。**どれも見た目だけ**（シミュレーション・入力・試合の結果に関わらない。ネットワーク対戦でも人ごとに
   違ってよい）。初めの値は今までと同じ見え方。
 - **オプションの ACCESSIBILITY のページ**（`OptionsScreen.PageKind.Access`。PAGE の左右の 4 ページ目。GENERAL の左）: 5 つの項目と RESET ACCESSIBILITY、
@@ -1008,6 +1008,8 @@ flowchart TD
     ティックをまるごと保存し（`SimulationRunner.SaveWorld`。ロールバックの `WorldSnapshot` と同じ）、呼び出すとその瞬間に戻る
     （`LoadWorld`。ティックも戻るので、仕掛けの周期も保存したときのまま）。F3 でキャラクターを切り替えた後は、保存したときの
     キャラクターと違うので呼び出せない（知らせを出す）。
+  - **空中横の動きの切り替え**（7 ／ SELECT + Y。2026-12-26）: STORM RUNNER の空中横を、アニメ調（コマ打ち）と、なめらかな動きで見比べる
+    （[26](26_storm_runner_model.md) 8.8。見た目だけで、判定と後隙は同じ。PC ごとに覚え、試合にも効く）。
   - **ダミーの行動の録画と再生**（3 ／ SELECT + ← で録画の開始と終わり、4 ／ SELECT + → で再生と停止）: 録画の間は、自分にいちばん
     近いダミーをこの PC の入力で動かし（`SimulationRunner.ControlledDummy`。照準もそのダミーから測る）、自分は何も押さない。カメラは
     そのダミーを追う。最長 10 秒【仮】。再生すると、そのダミーが録画した入力をくり返す（`IDummyInputSource`）。くり返しの始めに、
@@ -1747,7 +1749,7 @@ flowchart TD
   `eligible`）。同点の首位は全員が対象。勝った人に見せる場面がなければ、ハイライトは出さずに結果へ進む。
 - **結果の画面（U-3）**: 2 ページに分けた（`ResultsView`。`MatchHud` から切り出した）。TAB ／ Q・E ／ LB・RB か、上の見出しのクリックで切り替え。
   - 1 ページ目 RANKING: 左に 1 位を大きく（ロゴ・名前・BANK）、右に 2 位以降を小さく。チーム対戦は、左に勝ったチーム、右にほかのチーム。
-    称号はアイコン（`AwardIcons`。MVP は王冠、KO KING は爆発など 11 種類のメダル）にして札の右上に付ける。
+    称号はアイコン（`AwardIcons`。MVP は王冠、KO KING は爆発など 11 種類のメダル。2026-12-26 から、平らな六角形の印）にして札の右上に付ける。
   - 2 ページ目 STATS: 行がデータ、列がプレイヤー（`ResultsTable`）。確定コイン・得たコイン ／ 撃破・被撃破・アシスト ／ ダメージ・被ダメージ・
     最大コンボ ／ 最高速度・ワイヤー・ガードの 11 行。いちばんよい数字はオレンジ色の太字（少ないほどよいのは被撃破と被ダメージ。全員が同じ・全員 0 なら
     強調しない）。いちばん下に称号のアイコンと名前。

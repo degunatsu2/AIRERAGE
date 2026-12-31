@@ -87,7 +87,7 @@ namespace Airerage.Runtime.UI
                 _fittedWidth = rect.sizeDelta.x;
                 // 札が高いほど斜めの辺が内側へ入り、文の幅が狭くなって行が増える。低い高さから始めて、収まるまで広げる。
                 float height = _minHeight;
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 8; i++)
                 {
                     float lean = height * Plate.Slant * 0.5f;
                     _text.rectTransform.offsetMin = new Vector2(lean + SideLeft, _padding);

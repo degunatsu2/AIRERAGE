@@ -59,7 +59,8 @@ namespace Airerage.Net
         [SerializeField] private MenuOption _host;
         [SerializeField] private MenuOption _join;
         [SerializeField] private MenuOption _back;
-        [SerializeField] private Text _connectMessage;
+        [Tooltip("接続の画面の右側（主役と説明の札。知らせもここに出す）")]
+        [SerializeField] private MainMenuBackdrop _connectBackdrop;
         [Header("待機所")]
         [SerializeField] private GameObject _waitingPanel;
         [SerializeField] private Text _waitingInfo;
@@ -115,6 +116,9 @@ namespace Airerage.Net
 
         /// <summary>白い背景の上の知らせ（問題があるとき）の色（濃い橙。2026-11-08）。</summary>
         public static readonly Color ProblemOnWhite = new Color(0.78f, 0.33f, 0.02f);
+
+        // 知らせの札の後ろの面の色。
+        private static readonly Color Problem = new Color(1f, 0.55f, 0.12f);
 
         // 白い背景の上の説明の文の色（D-92 の T1。灰色に寄せた墨色。MenuUiBuilder.InkSoft と同じ。2026-11-09）。
         private static readonly Color Ink = new Color(0.373f, 0.392f, 0.502f);
@@ -213,7 +217,10 @@ namespace Airerage.Net
         public InputField CodeField => _code;
 
         /// <summary>今の接続の画面の文（テスト用）。</summary>
-        public string ConnectMessage => _connectMessage != null ? _connectMessage.text : string.Empty;
+        public string ConnectMessage => _connectBackdrop != null ? _connectBackdrop.Notice : string.Empty;
+
+        /// <summary>つなぐ前の画面を出しているか。</summary>
+        public bool ShowingConnect => _connectPanel != null && _connectPanel.activeSelf;
 
         /// <summary>待機所の上の文（参加コードなど。テスト用）。</summary>
         public string WaitingInfo => _waitingInfo != null ? _waitingInfo.text : string.Empty;
@@ -251,7 +258,7 @@ namespace Airerage.Net
 
         private void Awake()
         {
-            if (_menu == null || _characterSelect == null || _stageSelect == null || _stages == null || _connectPanel == null
+            if (_menu == null || _characterSelect == null || _stageSelect == null || _stages == null || _connectPanel == null || _connectBackdrop == null
                 || _name == null || _code == null || _address == null || _port == null || _hostOnline == null || _joinOnline == null
                 || _host == null || _join == null || _back == null
                 || _waitingPanel == null || _ready == null || _timeLimit == null || _rules == null || _copyCode == null || _leave == null
@@ -762,12 +769,15 @@ namespace Airerage.Net
             }
         }
 
+        // 接続の画面の知らせ（空なら、選んでいる項目の説明に戻す）。
+        private void ShowConnectNotice(string text) => _connectBackdrop.SetNotice(text, Problem);
+
         // 接続を始められるか（App のシーンから始めていて、参加コードのサービスに問い合わせていない）。
         private bool CanConnect()
         {
             if (Connection == null)
             {
-                _connectMessage.text = Loc.T("Start from the App scene to play online.", "ネットワーク対戦は App シーンから開始してください");
+                ShowConnectNotice(Loc.T("Start from the App scene to play online.", "ネットワーク対戦は App シーンから開始してください"));
                 return false;
             }
             return !Connection.Busy;
@@ -783,7 +793,7 @@ namespace Airerage.Net
             SavePreferences();
             if (!Connection.Host(port, _name.text, PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0)))
             {
-                _connectMessage.text = Connection.Message;
+                ShowConnectNotice(Connection.Message);
             }
         }
 
@@ -797,7 +807,7 @@ namespace Airerage.Net
             SavePreferences();
             if (!Connection.Join(_address.text.Trim(), port, _name.text, PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0)))
             {
-                _connectMessage.text = Connection.Message;
+                ShowConnectNotice(Connection.Message);
             }
         }
 
@@ -824,7 +834,7 @@ namespace Airerage.Net
             }
             if (!ushort.TryParse(_port.text.Trim(), out port))
             {
-                _connectMessage.text = Loc.T("PORT MUST BE 0-65535", "ポートは0〜65535の範囲で入力してください");
+                ShowConnectNotice(Loc.T("PORT MUST BE 0-65535", "ポートは0〜65535の範囲で入力してください"));
                 return false;
             }
             return true;
@@ -926,7 +936,7 @@ namespace Airerage.Net
             {
                 case Panel.Connect:
                     bool busy = Connection != null && Connection.Busy;
-                    _connectMessage.text = busy ? Connection.Message : session != null ? session.Status : _lastStatus;
+                    ShowConnectNotice(busy ? Connection.Message : session != null ? session.Status : _lastStatus);
                     foreach (MenuOption option in new[] { _hostOnline, _joinOnline, _host, _join })
                     {
                         if (option.Button.interactable == busy)

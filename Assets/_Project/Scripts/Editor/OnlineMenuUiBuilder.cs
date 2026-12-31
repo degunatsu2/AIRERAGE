@@ -17,35 +17,35 @@ namespace Airerage.Editor
     internal static class OnlineMenuUiBuilder
     {
         public static OnlineMenu Create(Transform canvas, MenuScreens screens, CharacterSelectScreen characterSelect,
-            StageSelectScreen stageSelect, StageCatalog stages, ItemSelectScreen itemSelect)
+            StageSelectScreen stageSelect, StageCatalog stages, ItemSelectScreen itemSelect, MenuHero hero)
         {
             var top = new Vector2(0f, 1f);
 
             // 接続の画面。
             RectTransform connect = MenuUiBuilder.CreateFull(canvas, "OnlineConnect");
-            // 全面の白い背景（帯は NETWORK の色で右の端に。ボタンの外の文字は黒。2026-11-08）。
-            AccentTint.Mark(MenuUiBuilder.CreateWhitePanel(connect, "Side", Vector2.zero, Vector2.one, "NETWORK", MenuAccents.Network));
-            MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(connect, "Title", "NETWORK VS", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
-                top, new Vector2(90f, -60f), new Vector2(900f, 90f), MenuUiBuilder.Ink, false), MenuAccents.Network);
-            // 左の列: 名前と、参加コード（インターネット越し。Relay）と BACK。右の列: IP アドレスとポート（同じ LAN）。
-            var fieldSize = new Vector2(700f, 60f);
+            // 左の白い面に縦 1 列（上: 名前、参加コード〈インターネット越し。Relay〉、同じ LAN〈アドレスとポート〉、BACK）、右はメインメニューと同じ主役と
+            // 説明の札（docs/15 6.84。接続の様子とエラーも、この札に出す）。
+            MainMenuPanel side = MenuUiBuilder.CreateWhitePanel(connect, "Side", Vector2.zero, new Vector2(0.5f, 1f), "NETWORK", MenuAccents.Network);
+            Text connectTitle = MenuUiBuilder.CreateText(connect, "Title", "NETWORK VS", 64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
+                top, new Vector2(90f, -60f), new Vector2(900f, 90f), MenuUiBuilder.Ink, false);
+            MenuUiBuilder.StyleTitle(connectTitle, MenuAccents.Network);
+            var fieldSize = new Vector2(620f, 60f);
             var small = new Vector2(560f, 66f);
-            InputField name = MenuUiBuilder.CreateInputField(connect, "Name", "NAME", top, new Vector2(110f, -190f), fieldSize);
-            MenuUiBuilder.MarkHeader(MenuUiBuilder.CreateText(connect, "OnlineTitle", "ONLINE (JOIN CODE)", 30, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
-                top, new Vector2(110f, -280f), new Vector2(700f, 44f), AccentTint.OnWhite(MenuAccents.Network), false), MenuAccents.Network);
-            InputField code = MenuUiBuilder.CreateInputField(connect, "Code", "JOIN CODE", top, new Vector2(110f, -330f), fieldSize);
+            InputField name = MenuUiBuilder.CreateInputField(connect, "Name", "NAME", top, new Vector2(110f, -176f), fieldSize);
+            ConnectHeader(connect, "OnlineTitle", "ONLINE (JOIN CODE)", -254f);
+            MenuOption hostOnline = MenuUiBuilder.CreateMenuItem(connect, "HostOnline", "HOST ONLINE", top, new Vector2(110f, -300f), small);
+            InputField code = MenuUiBuilder.CreateInputField(connect, "Code", "JOIN CODE", top, new Vector2(110f, -376f), fieldSize);
             code.characterLimit = JoinCodes.MaxLength;
             code.contentType = InputField.ContentType.Alphanumeric;
-            MenuOption hostOnline = MenuUiBuilder.CreateMenuItem(connect, "HostOnline", "HOST ONLINE", top, new Vector2(110f, -410f), small);
-            MenuOption joinOnline = MenuUiBuilder.CreateMenuItem(connect, "JoinOnline", "JOIN WITH CODE", top, new Vector2(110f, -488f), small);
-            MenuOption back = MenuUiBuilder.CreateMenuItem(connect, "Back", "BACK", top, new Vector2(110f, -586f), small);
-            MenuUiBuilder.MarkHeader(MenuUiBuilder.CreateText(connect, "LanTitle", "SAME NETWORK (LAN)", 30, FontStyle.BoldAndItalic, TextAnchor.UpperLeft,
-                top, new Vector2(960f, -280f), new Vector2(700f, 44f), AccentTint.OnWhite(MenuAccents.Network), false), MenuAccents.Network);
-            InputField address = MenuUiBuilder.CreateInputField(connect, "Address", "ADDRESS", top, new Vector2(960f, -330f), fieldSize);
-            InputField port = MenuUiBuilder.CreateInputField(connect, "Port", "PORT", top, new Vector2(960f, -400f), fieldSize);
-            MenuOption host = MenuUiBuilder.CreateMenuItem(connect, "Host", "HOST (LAN)", top, new Vector2(960f, -480f), small);
-            MenuOption join = MenuUiBuilder.CreateMenuItem(connect, "Join", "JOIN (LAN)", top, new Vector2(960f, -558f), small);
-            foreach (MenuOption option in new[] { hostOnline, joinOnline, back, host, join })
+            MenuOption joinOnline = MenuUiBuilder.CreateMenuItem(connect, "JoinOnline", "JOIN WITH CODE", top, new Vector2(110f, -446f), small);
+            ConnectHeader(connect, "LanTitle", "SAME NETWORK (LAN)", -534f);
+            InputField address = MenuUiBuilder.CreateInputField(connect, "Address", "ADDRESS", top, new Vector2(110f, -580f), fieldSize);
+            InputField port = MenuUiBuilder.CreateInputField(connect, "Port", "PORT", top, new Vector2(110f, -650f), fieldSize);
+            MenuOption host = MenuUiBuilder.CreateMenuItem(connect, "Host", "HOST (LAN)", top, new Vector2(110f, -720f), small);
+            MenuOption join = MenuUiBuilder.CreateMenuItem(connect, "Join", "JOIN (LAN)", top, new Vector2(110f, -796f), small);
+            MenuOption back = MenuUiBuilder.CreateMenuItem(connect, "Back", "BACK", top, new Vector2(110f, -888f), small);
+            MenuOption[] options = { hostOnline, joinOnline, host, join, back };
+            foreach (MenuOption option in options)
             {
                 // 選んでいない項目は暗く下げる（D-88 の B13。白い背景の上なので濃いめ）。名前の前の「›››」（W17）。縁と裏の札は NETWORK の色
                 // （2026-11-08）。
@@ -53,11 +53,25 @@ namespace Airerage.Editor
                 option.SetAccent(MenuAccents.Network, true);
                 MenuUiBuilder.AddTextMotion(option, true);
             }
-            // 知らせは白い背景の上で読める濃い橙（2026-11-08）。
-            Text connectMessage = MenuUiBuilder.CreateText(connect, "Message", string.Empty, 26, FontStyle.Bold, TextAnchor.UpperLeft,
-                top, new Vector2(110f, -690f), new Vector2(1500f, 120f), OnlineMenu.ProblemOnWhite, false);
-            connectMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
-            MenuUiBuilder.CreateHint(connect, "HOST ONLINE: create a room and get a join code   JOIN WITH CODE: enter the host's code   LAN: enter the host's ADDRESS and PORT", "HOST ONLINE: ルームを作成し、参加コードを発行　　JOIN WITH CODE: ホストの参加コードを入力　　LAN: ホストのアドレスとポートを入力");
+            MenuUiBuilder.CreateHint(connect, "↑↓: select     Enter / A: OK, edit     Esc / B: back", "↑↓:選択　　Enter ／ A: 決定・入力　　Esc ／ B: 戻る");
+            FlowSceneBuilder.CreateMenuBackdrop(connect, options, side, MenuUiBuilder.SlabOf(connectTitle),
+                new[]
+                {
+                    "Create a room and get a join code.",
+                    "Enter the host's join code to join.",
+                    "Create a room on your local network.",
+                    "Enter the host's address and port to join.",
+                    "Return to the NETWORK menu.",
+                },
+                new[]
+                {
+                    "ルームを作成し、参加コードを発行する。",
+                    "ホストの参加コードを入力して参加する。",
+                    "同じネットワーク内にルームを作成する。",
+                    "ホストのアドレスとポートを入力して参加する。",
+                    "NETWORKメニューに戻る。",
+                },
+                hero, FlowSceneBuilder.ConnectPoses);
             connect.gameObject.SetActive(false);
 
             // 待機所。
@@ -189,7 +203,7 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.SetReference(menu, "_host", host);
             SandboxWireSceneBuilder.SetReference(menu, "_join", join);
             SandboxWireSceneBuilder.SetReference(menu, "_back", back);
-            SandboxWireSceneBuilder.SetReference(menu, "_connectMessage", connectMessage);
+            SandboxWireSceneBuilder.SetReference(menu, "_connectBackdrop", connect.GetComponent<MainMenuBackdrop>());
             SandboxWireSceneBuilder.SetReference(menu, "_waitingPanel", waiting.gameObject);
             SandboxWireSceneBuilder.SetReference(menu, "_waitingInfo", info);
             SandboxWireSceneBuilder.SetReferenceArray(menu, "_slotPlates", plates);
@@ -231,6 +245,13 @@ namespace Airerage.Editor
         }
 
         // 縦にスクロールする場所（左上 position、大きさ size。中身の RectTransform を返す。右に細いスクロールバー。はみ出さなければ隠す）。
+        // 接続の画面の小見出し。
+        private static void ConnectHeader(Transform parent, string name, string text, float y)
+        {
+            MenuUiBuilder.MarkHeader(MenuUiBuilder.CreateText(parent, name, text, 30, FontStyle.BoldAndItalic, TextAnchor.UpperLeft, new Vector2(0f, 1f),
+                new Vector2(110f, y), new Vector2(700f, 44f), AccentTint.OnWhite(MenuAccents.Network), false), MenuAccents.Network);
+        }
+
         // 札の名前の前に置く印（RawImage。クリックを通す）。
         private static RawImage CreateMark(Transform parent, string name)
         {
