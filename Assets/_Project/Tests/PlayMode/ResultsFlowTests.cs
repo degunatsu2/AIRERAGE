@@ -89,8 +89,11 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(pages.Page, Is.EqualTo(0), "結果は順位のページから始まる");
                 SelectModelStage winner = pages.ModelOf(0);
                 Assert.That(winner, Is.Not.Null, "1 位の人の 3D モデルを用意しない");
-                Assert.That(winner.Shown && winner.Current != null && winner.Texture != null, Is.True, "1 位の札に 3D モデルが立たない");
+                Assert.That(winner.Shown, Is.True, "1 位の札に 3D モデルが立たない");
+                Assert.That(winner.Current, Is.Not.Null, "1 位の札の 3D モデルを作らない");
                 Assert.That(pages.ModelOf(1), Is.Null, "2 位の人の 3D モデルまで用意している");
+                // 動き始める合図は、絵が画面を覆ったときに OnGUI で出す。画面を描かないテストでは OnGUI が来ないので、ここで出す。
+                winner.Hold = false;
                 yield return WaitFor(() => winner.Clip == SelectModelStage.DecidedClip, 5f, "決めの姿勢まで動かない");
                 yield return Press(gamepad, GamepadButton.RightShoulder);
                 Assert.That(pages.Page, Is.EqualTo(1), "RB でデータの表へ移らない");

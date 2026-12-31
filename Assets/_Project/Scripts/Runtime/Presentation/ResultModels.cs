@@ -18,6 +18,9 @@ namespace Airerage.Runtime.Presentation
         private static readonly Vector3 Origin = SelectModelStage.Origin + new Vector3(300f, 0f, 0f);
         private const float Gap = 40f;
 
+        // 決めの動きのない物の、枠の高さの割合。
+        private const float StillView = 0.75f;
+
         private readonly List<SelectModelStage> _stages = new List<SelectModelStage>();
         private readonly List<int> _players = new List<int>();
         private int _used;
@@ -58,7 +61,12 @@ namespace Airerage.Runtime.Presentation
             SelectModelStage stage = _stages[_used++];
             CharacterView view = feed.ViewOf(player);
             stage.Hold = true;
-            stage.SetFraming(acting, stage.HasPoses(character) ? settled : acting);
+            if (!stage.HasPoses(character))
+            {
+                // 決めの動きのない物（戦車）は、とび上がる分の空きがいらないので、初めから寄る。
+                acting = settled = new SelectModelStage.Framing(acting.View * StillView, acting.Foot + 0.03f);
+            }
+            stage.SetFraming(acting, settled);
             stage.Show(character, view != null && view.Costume != null ? view.Costume.Palette : 0, true);
             _players.Add(player);
         }

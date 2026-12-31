@@ -436,8 +436,7 @@ ATTACK = [
           size={'UpperLeg.R': (1.06, 1.0), 'LowerLeg.R': (1.18, .98), 'Foot.R': (1.28, 1.28)}, squash=(.97, 1.04), sweep=[sweep('R', 180, 'rush', .2, 1.25, seed=25)]),
         K(19, hip=(.09, -.07, 0), tilt=(-34, -6, 5), spine=(-9, -22, 0), look=(30, -8, 0), L=leg(94, 152, 44), R=leg(8, 1, 48, -3, 0), LA=arm(168, 12, 32), RA=arm(-120, 12, 42),
           size={'UpperLeg.R': (1.06, 1.0), 'LowerLeg.R': (1.16, .98), 'Foot.R': (1.26, 1.26)}, squash=(.97, 1.04), sweep=[sweep('R', 180, 'rush', .3, 1.2, seed=26)]),
-        K(22, hip=(.0, .03, 0), tilt=(24, -10, 0), spine=(26, -18, 0), look=(18, -10, 0), L=leg(108, 138, 26), R=leg(92, 140, 30), LA=arm(70, 96, 8, 24), RA=arm(40, 100, 14, 20), LH='fist', RH='fist', squash=(1.04, .96),
-          sweep=[sweep('R', 0, 'ghost', .3, seed=27)]),
+        K(22, hip=(.0, .03, 0), tilt=(24, -10, 0), spine=(26, -18, 0), look=(18, -10, 0), L=leg(108, 138, 26), R=leg(92, 140, 30), LA=arm(70, 96, 8, 24), RA=arm(40, 100, 14, 20), LH='fist', RH='fist', squash=(1.04, .96)),
         K(25, hip=(.0, .02, 0), tilt=(12, -4, 0), spine=(16, -14, 0), look=(12, -10, 0), L=leg(92, 118, 24), R=leg(58, 112, 30), LA=arm(60, 60, 40), RA=arm(20, 60, 48), LH='claw', RH='claw'),
         K(29, hip=(.0, .0, 0), tilt=(2, 0, 0), spine=(4, -14, 0), look=(8, -10, 0), L=leg(66, 96, 22), R=leg(20, 78, 34), LA=arm(76, 32, 58), RA=arm(120, 28, 54)),
         K(33, look=(4, -10, 0), **AIR_FALL),
@@ -487,7 +486,7 @@ ATTACK = [
           size={'UpperLeg.R': (1.18, .96), 'LowerLeg.R': (1.34, .94), 'Foot.R': (1.50, 1.50)}, squash=(1.09, .94), sweep=[sweep('R', 184, 'sheet', reach=1.03, flat=.24, seed=33)]),
         K(18, hip=(.05, .05, 0), tilt=(-50, -716, 10), spine=(-4, -34, 0), head=(22, 22, 0), R=leg(78, 3, 46, 0, 0), L=leg(48, 142, 42), RA=arm(-126, 16, 40), LA=arm(94, 18, 62),
           size={'LowerLeg.R': (1.10, 1.0), 'Foot.R': (1.18, 1.18)}, sweep=[sweep('R', 196, 'lines', .5, flat=.24, seed=33)]),
-        K(20, hip=(.0, .02, 0), tilt=(10, -742, 0), spine=(16, -10, 0), head=(6, 10, 0), R=leg(84, 128, 26), L=leg(60, 120, 30), RA=arm(30, 70, 34), LA=arm(40, 70, 34), LH='claw', RH='claw', sweep=[sweep('R', 0, 'ghost', .35, seed=34)]),
+        K(20, hip=(.0, .02, 0), tilt=(10, -742, 0), spine=(16, -10, 0), head=(6, 10, 0), R=leg(84, 128, 26), L=leg(60, 120, 30), RA=arm(30, 70, 34), LA=arm(40, 70, 34), LH='claw', RH='claw'),
         K(23, head=(0, -4, 0), **but(AIR_FALL, tilt=(6, -720, 0))),
     ], turn=20, cells=True, marks=dict(a=4, b=20, c=26), face=[(0, 'focus'), (4, 'shout'), (12, 'grit'), (16, 'shout'), (20, 'plain')]),
 ]
