@@ -639,7 +639,7 @@ namespace Airerage.Editor
                 SetReference(hold, "_source", source);
                 SetReference(hold, "_camera", Object.FindFirstObjectByType<Camera>());
             }
-            CreateChargeAura(source, audio);
+            CreateChargeAura(source, Object.FindFirstObjectByType<Camera>(), audio);
 
             var space = new GameObject("SpaceEffects").AddComponent<SpaceEffectsView>();
             LineRenderer spaceLine = CreateIndicatorLine(space.transform, "SpaceLineTemplate", AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat"), 0.08f);
@@ -857,19 +857,12 @@ namespace Airerage.Editor
             return root;
         }
 
-        /// <summary>ためる技のオーラ（ChargeAuraView。見本の線と光は隠しておく）。</summary>
-        internal static void CreateChargeAura(MonoBehaviour source, GameAudio audio)
+        /// <summary>ためる技の炎と、集まる破片（ChargeAuraView）。</summary>
+        internal static void CreateChargeAura(MonoBehaviour source, Camera camera, GameAudio audio)
         {
             var view = new GameObject("ChargeAura").AddComponent<ChargeAuraView>();
-            var lineMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
-            LineRenderer line = CreateIndicatorLine(view.transform, "AuraLineTemplate", lineMaterial, 0.1f);
-            line.loop = true;
-            BurstEffectView burst = CreateBurst("AuraBurstTemplate", view.transform);
-            line.gameObject.SetActive(false);
-            burst.gameObject.SetActive(false);
             SetReference(view, "_source", source);
-            SetReference(view, "_lineTemplate", line);
-            SetReference(view, "_burstTemplate", burst);
+            SetReference(view, "_camera", camera);
             if (audio != null)
             {
                 SetReference(view, "_audio", audio);

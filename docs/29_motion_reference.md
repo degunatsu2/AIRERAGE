@@ -245,6 +245,26 @@ STORM RUNNER の空中横を作り直すために調べた（作り方と結果�
 - **広げる技**（自分の周りに出す）: いちばん小さい絵から、いちばん大きい絵へ 1 コマで移り、大きい絵で止める。
 - 弧を描かない動き（突き・落下・踏み切り）の跡は、弧の帯ではなくまっすぐな筋にする。筋は手足の幅の中から出す。
 
+**2 回目（動画を 1 コマずつ数えた）**（2026-12-31。「ほかの技がカクカクして見える」という指摘で）: Dustloop の GGST の短い動画（[ジャム](https://www.dustloop.com/w/GGST/Jam_Kuradoberi)・[ジョヴァーナ](https://www.dustloop.com/w/GGST/Giovanna)・[スレイヤー](https://www.dustloop.com/w/GGST/Slayer)・[シン](https://www.dustloop.com/w/GGST/Sin_Kiske)。1 秒 60 コマ）で、隣のコマとの差から絵の替わる所を数えた。
+前の「2F・3F・3F・1F…」は静止画からの見積もりで、**間の絵を数え落としていた**。
+
+| 所 | 絵の替わり方 |
+|---|---|
+| 構え・待ち | 2〜4F ごとに少しずつ。止まらない |
+| ため（振る前） | 2〜3F ごとに、少しずつ沈む・引く。決めの形に近づきながら動き続ける |
+| 振る | 1〜3F で一気に。手足は大きく飛び、オバケが間をつなぐ |
+| 当たり | 1 枚を長く止める。その間も、髪・服・エフェクトは動く |
+| 戻り | 4F ごとに 1 枚。1 枚で残りの道のりの 1/4 ほど |
+
+- つまり「絵が少ない」のではなく、**「飛ばす所」と「刻む所」の差が大きい**。全体を同じように間引くと、カクカクだけが残る。
+- 開発者の話: [Epic の記事](https://www.unrealengine.com/developer-interviews/how-guilty-gear--strive--hits-an-ultra-combo-with-groundbreaking-visuals-and-gameplay)、[Kotaku の解説](https://kotaku.com/breaking-down-the-animation-of-guilty-gear-and-dragonba-1836849279)、[同じ作り方を試した 80.lv の記事](https://80.lv/articles/animating-guilty-gear-inspired-fighting-game-combo-in-maya/)。
+
+### 4.9 ためる・満ちる・知らせる絵（2026-12-31）
+
+- **ためる絵の定石**: まわりの抽象的な形が本人へ**集まる**、輪が外から内へ**縮む**。最大になった瞬間に色か形が変わり、放つ直前に一度小さくしぼむ・空ける（[80.lv のゼルダ風 VFX](https://80.lv/articles/making-zelda-like-vfx-with-unity)・[同 戦闘編](https://80.lv/articles/creating-stylized-combat-vfx-in-the-zelda-style)、[Riot 風の突きの制作記](https://realtimevfx.com/t/vfx-spike-attack-riot-style-using-popcorn-fx/802)）。
+- 細かい粒と強い光を重ねると、遠い画面では霧になる。大きい形を 3 つ（炎・輪・破片）だけ、縁をはっきり描く。
+- **知らせの目立たせ方**: 音量ではなく、面積の差を時間の差に変える。大きく出て、決まった大きさまで一気に縮んで、いつもの場所に収まる。
+
 ## 5. 作ったもの（2026-12-25〜26）
 
 4.5 の決まりで、ゲームの動きを作り直した。演出ごとの中身・長さ・時刻は [15](15_flow_plan.md) 6.80、音は [18](18_audio_plan.md) 4.22。

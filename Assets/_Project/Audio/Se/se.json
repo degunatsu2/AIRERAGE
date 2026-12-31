@@ -288,13 +288,6 @@
    "tuned": true
   },
   {
-   "id": "BankNotice",
-   "clips": [
-    "BankNotice"
-   ],
-   "tuned": true
-  },
-  {
    "id": "JackpotAlarm",
    "clips": [
     "JackpotAlarm"
@@ -319,13 +312,6 @@
    "id": "HotAreaNotice",
    "clips": [
     "HotAreaNotice"
-   ],
-   "tuned": true
-  },
-  {
-   "id": "WantedSiren",
-   "clips": [
-    "WantedSiren"
    ],
    "tuned": true
   },

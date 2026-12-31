@@ -161,13 +161,11 @@ namespace Airerage.PlayMode.Tests
                 Assert.That(accent, Is.Not.EqualTo(menu.Single.Accent), "項目ごとに色が違わない");
                 Assert.That(menu.Training.Plate.AccentColor, Is.EqualTo(accent), "裏の札が項目の色でない");
                 Assert.That(menu.Training.Plate.FuseColor, Is.Not.EqualTo(Color.white), "縁を回る光が項目の色でない");
-                // 右の主役（docs/15 6.84）: 大きな名前の前に、項目の姿を取るキャラクターが立つ。後ろの世界は、項目の色の 1 色。
+                // 右の主役（docs/15 6.84・6.86）: 選んだ項目の大きな名前。後ろの世界は、項目の色の 1 色。
                 MenuHero hero = backdrop.Hero;
                 Assert.That(hero != null && hero.Showing, Is.True, "メインメニューの主役が出ない");
                 Assert.That(hero.Word, Is.EqualTo("TRAINING"), "大きな名前が選んだ項目の名前でない");
-                Assert.That(hero.Stage.Shown, Is.True, "主役のモデルが立っていない");
-                Assert.That(hero.Stage.HasPoses(hero.Character), Is.True, "姿を取れないキャラクターが立っている");
-                Assert.That(hero.Stage.Clip, Is.EqualTo("menu_fight"), "選んだ項目の姿になっていない");
+                Assert.That(hero.Stage == null, Is.True, "メインメニューにキャラクターの 3D モデルを出している（2026-12-31 に外した）");
                 Assert.That(hero.transform.GetSiblingIndex(), Is.Zero, "主役がいちばん奥にない");
                 MenuGrade grade = Object.FindFirstObjectByType<MenuGrade>();
                 Assert.That(grade, Is.Not.Null, "後ろの世界を 1 色で写す処理がない");

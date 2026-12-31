@@ -46,8 +46,162 @@ public static class Mocks
                 return (b, w, t) => Toasts(b, w, t);
             case "board":
                 return (b, w, t) => Board(b, w, t, index);
+            case "call":
+                return (b, w, t) => Call(b, w, t);
+            case "wanted":
+                return (b, w, t) => Wanted(b, w, t);
+            case "gauge":
+                return (b, w, t) => Gauges(b, w, t);
+            case "charge":
+                return (b, w, t) => Charge(b, w, t);
             default:
                 return null;
+        }
+    }
+
+    // 大事な告知の「呼び出し」（docs/15 6.86）。画面の上の真ん中のタイマーの右に、3 枚が続けて出る。
+    private static void Call(ShapeBrush b, float width, float t)
+    {
+        Stage(b, width);
+        var rows = new (float at, string title, int seconds, Color color, bool rainbow)[]
+        {
+            (0.2f, "BANK MOVES", 10, new Color(0.31f, 0.84f, 1f), false), (2.0f, "HOT AREA", 10, new Color(1f, 0.55f, 0.15f), false), (3.8f, "JACKPOT", 10, Color.white, true),
+        };
+        const float lean = 0.3f;
+        const float w = 260f;
+        float y = 540f - 4f;
+        for (int i = rows.Length - 1; i >= 0; i--)
+        {
+            float age = t - rows[i].at;
+            if (age <= 0f)
+            {
+                continue;
+            }
+            float grow = NoticeCall.Grow(age);
+            float high = NoticeBlade.Height * grow;
+            float left = 120f;
+            float shown = UiEase.Expo(UiEase.Clamp01(age / 0.3f));
+            b.Save();
+            b.Move(left + w * grow * 0.5f, y - high * 0.5f);
+            b.Scale(grow);
+            b.ClipHalf(new Vector2(-w * 0.5f, 0f), new Vector2(1f, 0f));
+            NoticeCall.Whip(b, w, lean, age, rows[i].rainbow ? Skin.Gold : rows[i].color);
+            b.Save();
+            b.Move(-w * (1f - shown), 0f);
+            NoticeBlade.Paint(b, w, lean, true, rows[i].color, rows[i].rainbow, t, 0f);
+            b.Text(rows[i].title, NoticeBlade.LeftAt(w, lean) + 14f, NoticeBlade.Middle - 6f, 12f, 0f, Color.white, 0.04f);
+            Vector2 at = NoticeBlade.SecondsAt(w, lean);
+            string seconds = (rows[i].seconds - (int)age).ToString();
+            b.Text(seconds, at.x, at.y - 8.5f, 17f, 0.5f, Skin.Ink);
+            NoticeCall.Cover(b, w, lean, age, rows[i].title, seconds, rows[i].color, rows[i].rainbow, t, 1f);
+            b.Restore();
+            b.Restore();
+            y -= (high + 4f) * UiEase.Clamp01(age / 0.15f);
+        }
+        b.Slant(0f, 540f - 40f, 230f, 80f, 0f, Skin.Ink);
+        b.Text("1:32", 0f, 540f - 64f, 38f, 0.5f, Color.white);
+    }
+
+    // 円形ゲージ（docs/15 6.86）。左の大きいのは絵の確認、右は試合の大きさ（1m = 55）。
+    private static readonly float[][] GaugeLit = new float[6][];
+    private static readonly float[][] GaugeGone = new float[6][];
+
+    private static void Gauges(ShapeBrush b, float width, float t)
+    {
+        Stage(b, width);
+        var rows = new (float x, float y, float metre, float radius, float w, float seconds, bool up, Color color)[]
+        {
+            (-520f, 60f, 230f, 1.3f, 0.18f, 3f, false, new Color(0.65f, 0.3f, 1f)), (60f, 60f, 230f, 0.85f, 0.14f, 2f, true, Skin.Gold),
+            (420f, 300f, 55f, 1.3f, 0.18f, 3f, false, new Color(0.65f, 0.3f, 1f)), (420f, 300f, 55f, 1.8f, 0.16f, 2.4f, false, new Color(0.3f, 0.85f, 1f)),
+            (700f, 300f, 55f, 2.45f, 0.18f, 3f, false, new Color(0.45f, 1f, 0.6f)), (560f, -60f, 55f, 0.5f, 0.08f, 2f, false, new Color(1f, 0.6f, 0.2f)),
+        };
+        for (int k = 0; k < rows.Length; k++)
+        {
+            var r = rows[k];
+            GaugeLit[k] ??= new float[RingBlade.Segments];
+            GaugeGone[k] ??= new float[RingBlade.Segments];
+            float part = UiEase.Clamp01(t / r.seconds);
+            float value = r.up ? part : 1f - part;
+            for (int i = 0; i < RingBlade.Segments; i++)
+            {
+                float edge = i / (float)RingBlade.Segments * r.seconds;
+                GaugeLit[k][i] = r.up && t >= edge ? t - edge : 1000f;
+                float gone = r.seconds - edge;
+                GaugeGone[k][i] = !r.up && t >= gone ? t - gone : -1f;
+            }
+            b.Save();
+            b.Move(r.x, r.y);
+            b.Scale(r.metre);
+            b.Rect(0f, 0f, 0.7f, 1.8f, new Color(0.9f, 0.75f, 0.6f));
+            if (part < 1f)
+            {
+                RingBlade.Paint(b, new RingBlade.Look { Radius = r.radius, Width = r.w, Fraction = value, Color = r.color, Countdown = !r.up, Age = t, Flash = 1f, SinceLit = r.up ? GaugeLit[k] : null, SinceGone = r.up ? null : GaugeGone[k] });
+            }
+            else
+            {
+                RingBlade.PaintBurst(b, r.radius, r.w, t - r.seconds, r.color);
+            }
+            b.Restore();
+        }
+    }
+
+    // ためる技（docs/15 6.86）。左は大きく、右は試合の大きさ。0.45 秒ごとに段階が上がり、最後に当たる。
+    private static readonly Color[] ChargeColors = { Color.white, new Color(0.3f, 1f, 0.35f), new Color(0.25f, 0.55f, 1f), new Color(0.72f, 0.3f, 1f), new Color(1f, 0.8f, 0.15f) };
+
+    private static void Charge(ShapeBrush b, float width, float t)
+    {
+        Stage(b, width);
+        const float step = 0.45f;
+        const int levels = 6;
+        var act = new ChargeAct(k => ChargeColors[Math.Min(k, ChargeColors.Length - 1)]);
+        int level = Math.Min(levels - 1, (int)(t / step));
+        float hold = step * (levels + 0.6f);
+        for (int k = 0; k < 2; k++)
+        {
+            b.Save();
+            b.Move(k == 0 ? -420f : 520f, 0f);
+            b.Scale(k == 0 ? 170f : 55f);
+            var look = new ChargeAct.Look
+            {
+                Level = level, Levels = levels, Color = ChargeColors[Math.Min(level, 4)], Rainbow = level == levels - 1, Charging = t < hold, Facing = 1, Reach = 1.5f,
+                Age = t, SinceRise = level > 0 ? t - level * step : 1000f, Seed = 3,
+            };
+            if (t < hold + 0.35f)
+            {
+                act.Paint(b, look);
+            }
+            act.PaintHit(b, new Vector2(1.6f, 0f), level, levels, t - hold - 0.1f, 1, look.Color, look.Rainbow, 3);
+            b.Rect(0f, 0f, 0.62f, 1.8f, new Color(0.9f, 0.75f, 0.6f));
+            b.Restore();
+        }
+    }
+
+    // WANTED の手配書（docs/15 6.86）。右上の札の左へ出て、札に収まる。
+    private static void Wanted(ShapeBrush b, float width, float t)
+    {
+        Stage(b, width);
+        float right = width * 0.5f - 16f - PlayerBlade.Width * 0.5f;
+        float y = 540f - 120f;
+        b.Save();
+        b.Move(right, y);
+        PlayerBlade.PaintPlate(b, new PlayerBlade.Face { Rank = 1, Scored = true, Color = Players[2], Bank = "120", Coins = "112", Kills = "3", Falls = "1" });
+        float s = t - 0.2f;
+        float stamp = UiEase.Clamp01((s - WantedAct.Seconds) / 0.6f);
+        if (stamp > 0f)
+        {
+            PlayerBlade.Poster(b, false, UiEase.Clamp01(stamp / 0.35f), UiEase.Clamp01((stamp - 0.35f) / 0.65f), 0f);
+            PlayerBlade.Stamp(b, UiEase.Clamp01(stamp / 0.35f), UiEase.Clamp01((stamp - 0.35f) / 0.65f), 1f - UiEase.Clamp01((s - WantedAct.Seconds - 1f) / 0.5f), 1f);
+        }
+        b.Restore();
+        if (s > 0f && s < WantedAct.Seconds)
+        {
+            b.Save();
+            var home = new Vector2(right - PlayerBlade.Width * 0.5f - 40f - WantedAct.Width * 0.5f, y - 30f);
+            b.Move(home);
+            Rect logo = PlayerBlade.Of(false).Logo;
+            var to = new Vector2(right + PlayerBlade.X(logo.center.x), y + PlayerBlade.Y(logo.center.y)) - home;
+            WantedAct.Paint(b, s, to, 112, "PLAYER 3", 1f);
+            b.Restore();
         }
     }
 

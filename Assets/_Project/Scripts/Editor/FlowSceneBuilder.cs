@@ -474,6 +474,8 @@ namespace Airerage.Editor
             SandboxWireSceneBuilder.CreateCoinViews(runner, guides);
             SandboxWireSceneBuilder.CreateBankView(runner, audio, guides);
             CreateSurfaceImpacts(runner, camera, audio);
+            // 置かれた物・投射物・ためる炎・技の効果・アイテムは、試合と同じように映す（2026-12-31 まで抜けていた）。
+            SandboxWireSceneBuilder.CreateSkillEffects(runner, audio, holdDeposit: false, items: true);
             SandboxWireSceneBuilder.CreatePlayerGuides(runner, guides);
             SandboxWireSceneBuilder.CreateScoreboard(runner, audio);
             SandboxWireSceneBuilder.CreateAtmosphere(runner, audio);
@@ -894,6 +896,12 @@ namespace Airerage.Editor
             return screen;
         }
 
+        /// <summary>
+        /// メインメニューの大きな名前の前に、キャラクターの 3D モデルを立たせるか。今はしない: 3D モデルが STORM RUNNER だけの間は、1 人だけが目立ちすぎる
+        /// （ユーザーの指示、2026-12-31。docs/15 6.86）。戻すときは true にして、Menu のシーンを組み立て直す。
+        /// </summary>
+        public static readonly bool ShowsHeroModel = false;
+
         // メインメニューの主役（docs/15 6.84）: 右いっぱいの大きな名前の前に、キャラクターの 3D モデル。モデルの形を墨で塗った影を、左下へずらして敷く（切り絵）。
         private static MenuHero CreateHero(Transform canvas, CharacterRoster roster)
         {
@@ -901,9 +909,13 @@ namespace Airerage.Editor
             var word = MenuUiBuilder.CreateFull(root, "Word").gameObject.AddComponent<MenuHeroWord>();
             word.raycastTarget = false;
             word.Configure(0.42f);
-            UnityEngine.UI.RawImage shadow = CreateHeroPicture(root, "Silhouette", new Vector2(-16f, -12f), Skin.Ink);
-            UnityEngine.UI.RawImage picture = CreateHeroPicture(root, "Model", Vector2.zero, Color.white);
-            SelectModelStage stage = SelectModelStageBuilder.CreateHero(picture, shadow);
+            SelectModelStage stage = null;
+            if (ShowsHeroModel)
+            {
+                UnityEngine.UI.RawImage shadow = CreateHeroPicture(root, "Silhouette", new Vector2(-16f, -12f), Skin.Ink);
+                UnityEngine.UI.RawImage picture = CreateHeroPicture(root, "Model", Vector2.zero, Color.white);
+                stage = SelectModelStageBuilder.CreateHero(picture, shadow);
+            }
             CharacterConfigAsset standIn = roster.Characters.First(c => c.Costume == CharacterCostume.StormRunner);
             var hero = root.gameObject.AddComponent<MenuHero>();
             hero.Configure(word, stage, roster, standIn);

@@ -70,6 +70,10 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private float _emphasisSeconds = 1f;
         [Tooltip("赤い強調と「WANTED!」のスタンプが薄くなって消える秒数")]
         [SerializeField] private float _emphasisFadeSeconds = 0.5f;
+        [Tooltip("WANTED になった瞬間の手配書（WantedAct）と、右上の札の間の空き（ピクセル）")]
+        [SerializeField] private float _wantedGap = 40f;
+        [Tooltip("手配書の上の端の、いちばん高い所（ピクセル。タイマーの右の告知の札より下）")]
+        [SerializeField] private float _wantedTop = 138f;
         [Tooltip("BANK が増えたときに数え上げる秒数")]
         [SerializeField] private float _countSeconds = 0.6f;
         [Tooltip("BANK が増えたときの「+増えた数」が浮かんで消える秒数")]
@@ -599,7 +603,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     _wantedAt[i] = Time.time;
                     WantedStamps++;
-                    // 警戒させる低めのサイレン（2026-11-02 の要望）。
+                    // 警戒させる低めのサイレン（2026-11-02 の要望）。手配書（WantedAct）のしまの帯が、高い音と低い音に合わせて入れ替わる。
                     if (_audio != null)
                     {
                         _audio.Play(SoundId.WantedSiren);
@@ -685,7 +689,9 @@ namespace Airerage.Runtime.Presentation
                 if (_wanted[index])
                 {
                     look.Wanted = true;
-                    float since = Time.time - _wantedAt[index];
+                    // 手配書（WantedAct）が札に収まってから、判を押す。
+                    float since = Time.time - _wantedAt[index] - WantedAct.Seconds;
+                    look.WantedCalling = since < 0f;
                     look.WantedStamp = float.IsInfinity(since) ? 1f : Mathf.Clamp01(since / Mathf.Max(0.01f, _stampSeconds));
                     // 押した瞬間に札が少し揺れる。
                     float impact = look.WantedStamp >= PlayerStatusPlate.StampLand ? Mathf.Clamp01(1f - (look.WantedStamp - PlayerStatusPlate.StampLand) / 0.35f) : 0f;
@@ -698,7 +704,7 @@ namespace Airerage.Runtime.Presentation
                     float t = float.IsInfinity(since) ? 1f : since / Mathf.Max(0.01f, _dissolveSeconds);
                     look.WantedDissolve = t < 1f ? Mathf.Max(0.001f, t) : 0f;
                     // 赤い強調とスタンプがまだ残っていれば、印が消えるのと同じ間に薄くなって消える（フェードアウト）。
-                    float left = EmphasisAfter(_unwantedAt[index] - _wantedAt[index]);
+                    float left = EmphasisAfter(_unwantedAt[index] - _wantedAt[index] - WantedAct.Seconds);
                     look.WantedEmphasis = t < 1f ? Mathf.Min(left, 1f - Mathf.Max(0.001f, t)) : 0f;
                 }
             }
@@ -795,7 +801,66 @@ namespace Airerage.Runtime.Presentation
                     pattern: Airerage.Runtime.Profile.PlayerCards.PatternOf(_feed, index), slot: index);
                 HudFade.End();
             }
+            DrawWantedCalls(x, bag);
             GUI.matrix = matrix;
+        }
+
+        // WANTED になった人の手配書（WantedAct）: その人の札の左へ叩きつけられ、札のロゴの所へ飛び込む。告知の札（NoticeHud）が並ぶ所より下に出し、
+        // 続けて 2 人がなったら、後の人の分を左へずらす。
+        private void DrawWantedCalls(float x, bool bag)
+        {
+            int shown = 0;
+            foreach (int index in _order)
+            {
+                float t = _wanted.Length > index && _wanted[index] ? Time.time - _wantedAt[index] : float.PositiveInfinity;
+                if (t < 0f || t >= WantedAct.Seconds)
+                {
+                    continue;
+                }
+                float scale = _plate.Width / PlayerBlade.Width;
+                var plate = new Vector2(x + _plate.Width * 0.5f, _rowY[index] + _plate.Height * 0.5f);
+                var home = new Vector2(x - _wantedGap - WantedAct.Width * (0.5f + 1.35f * shown), Mathf.Max(plate.y + 30f, _wantedTop + WantedAct.Height * 0.5f));
+                Rect logo = PlayerBlade.Of(bag).Logo;
+                var to = new Vector2(plate.x + PlayerBlade.X(logo.center.x) * scale - home.x, home.y - plate.y + PlayerBlade.Y(logo.center.y) * scale);
+                shown++;
+                Rect area = HudScale.ToScreen(new Rect(home.x - WantedAct.Width * 0.5f, home.y - WantedAct.Height * 0.5f, WantedAct.Width, WantedAct.Height));
+                EdgeGuideLayer.KeepClear(this, 200 + index, area);
+                if (!HudCanvas.Painting)
+                {
+                    continue;
+                }
+                HudFade.Begin(_occlusion.AlphaFor(this, 200 + index, area));
+                string who = _feed.LabelOf(index);
+                bool plain = HudCanvas.IsPlain(who);
+                float flash = AccessibilitySettings.Current.Flash01;
+                WantedAct.Place(t, to, out Vector2 at, out float degrees, out float size);
+                ShapeBrush b = HudCanvas.Begin(home);
+                WantedAct.Paint(b, t, to, _feed.GetState(index).Coins.Held, plain ? who : null, flash);
+                if (!plain && t > WantedAct.LandAt && t < WantedAct.FoldAt)
+                {
+                    b.Save();
+                    b.Move(at);
+                    b.Rotate(degrees);
+                    b.Scale(size);
+                    Rect box = WantedAct.NameBox;
+                    HudCanvas.Text(who, box.xMin, box.center.y - 7f, 14f, 0f, Skin.Ink, box.width, 0.03f);
+                    b.Restore();
+                }
+                HudCanvas.End();
+                Texture2D picture = LogoOf(_feed, index);
+                if (picture != null)
+                {
+                    Matrix4x4 before = GUI.matrix;
+                    Color tint = GUI.color;
+                    GUI.matrix = before * Matrix4x4.TRS(new Vector3(home.x + at.x, home.y - at.y, 0f), Quaternion.Euler(0f, 0f, -degrees), new Vector3(size, size, 1f));
+                    GUI.color = new Color(1f, 1f, 1f, HudFade.Alpha);
+                    const float half = WantedAct.LogoSize * 0.5f;
+                    GUI.DrawTexture(new Rect(WantedAct.LogoAt.x - half, -WantedAct.LogoAt.y - half, half * 2f, half * 2f), picture, ScaleMode.ScaleToFit);
+                    GUI.color = tint;
+                    GUI.matrix = before;
+                }
+                HudFade.End();
+            }
         }
     }
 }

@@ -570,7 +570,7 @@ namespace Airerage.Runtime.UI
             Skin.Blade(b, w, h, face, cut, _slant);
             if (lifted && _word.Length > 0)
             {
-                Lay(b, w, h, face, now);
+                Lay(b, w, h, cut, face, now);
             }
             if (!lifted && _spine > 0f)
             {
@@ -585,7 +585,7 @@ namespace Airerage.Runtime.UI
                 var on = new Color(1f, 1f, 1f, 0.17f * _sheen.y);
                 Color off = ActParts.Fade(on, 0f);
                 b.Save();
-                Skin.ClipBlade(b, w, h, _slant);
+                Skin.ClipBlade(b, w, h, _slant, cut);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     b.Quad(new Vector2(x - lean, -h * 0.5f), new Vector2(x - lean + side * half, -h * 0.5f), new Vector2(x + lean + side * half, h * 0.5f), new Vector2(x + lean, h * 0.5f),
@@ -595,8 +595,8 @@ namespace Airerage.Runtime.UI
             }
         }
 
-        // 面の中に、大きな文字を敷いてゆっくり流す（面と同じ色みで、少しだけ明るく・暗く）。
-        private void Lay(ShapeBrush b, float w, float h, Color face, float now)
+        // 面の中に、大きな文字を敷いてゆっくり流す（面と同じ色みで、少しだけ明るく・暗く）。右下の落とした角の外へは、はみ出させない。
+        private void Lay(ShapeBrush b, float w, float h, float cut, Color face, float now)
         {
             float size = h * WordSize;
             float run = ShapeBrush.Width(_word, size, 0.03f) + size * 0.6f;
@@ -608,7 +608,7 @@ namespace Airerage.Runtime.UI
             Color tone = kind == PlateInk.Face.Dark ? Skin.InkLift : kind == PlateInk.Face.Paper ? Skin.PaperDim : Color.Lerp(face, Color.white, 0.24f);
             float start = -w * 0.5f + h * 0.9f - Mathf.Repeat(Mathf.Max(0f, now) * WordSpeed, run);
             b.Save();
-            Skin.ClipBlade(b, w, h, _slant);
+            Skin.ClipBlade(b, w, h, _slant, cut);
             b.Lean(0.2f);
             for (float x = start; x < w * 0.5f + h; x += run)
             {

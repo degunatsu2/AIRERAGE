@@ -76,6 +76,9 @@ namespace Airerage.Runtime.Presentation
             /// <summary>WANTED の手配書の印を出すか。</summary>
             public bool Wanted;
 
+            /// <summary>WANTED になったばかりで、手配書（WantedAct）がまだ札に収まっていない（印と判はまだ押さず、ロゴのまま）。</summary>
+            public bool WantedCalling;
+
             /// <summary>印を押す動きの進み（0〜1。1 で押し終わり）。</summary>
             public float WantedStamp;
 
@@ -116,7 +119,7 @@ namespace Airerage.Runtime.Presentation
         public static readonly Color OvertakeColor = new Color(0.36f, 1f, 0.55f);
         public static readonly Color OvertakenColor = new Color(1f, 0.28f, 0.22f);
 
-        /// <summary>WANTED の判が当たる時刻（押す動き Look.WantedStamp の割合。0.6 秒のうちの 0.1 秒。音 WantedSiren の「ダンッ」と同じ）。</summary>
+        /// <summary>WANTED の判が当たる時刻（押す動き Look.WantedStamp の割合。0.6 秒のうちの 0.1 秒。手配書が飛び込んだ瞬間）。</summary>
         public const float StampLand = 1f / 6f;
 
         /// <summary>札の模様を重ねる濃さ（模様の色の透明度）と、模様の 1 単位の大きさ（倍率 1 の座標）。</summary>
@@ -231,9 +234,9 @@ namespace Airerage.Runtime.Presentation
             }
             HudCanvas.End();
 
-            bool wantedMark = look.Wanted || look.WantedDissolve > 0f;
+            bool wantedMark = (look.Wanted && !look.WantedCalling) || look.WantedDissolve > 0f;
             // WANTED の間はロゴの代わりに手配書の印（消えていく間は、ロゴが戻ってくる）。
-            float logoAlpha = look.Wanted ? 0f : look.WantedDissolve > 0f ? Mathf.Clamp01(look.WantedDissolve * 1.5f - 0.3f) : 1f;
+            float logoAlpha = look.Wanted && !look.WantedCalling ? 0f : look.WantedDissolve > 0f ? Mathf.Clamp01(look.WantedDissolve * 1.5f - 0.3f) : 1f;
             if (logo != null && logoAlpha > 0f)
             {
                 Color logoColor = Color.Lerp(Color.white, Gray, look.Gray);
@@ -304,7 +307,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     PlayerBlade.Poster(b, showBag, fall, landed, look.WantedDissolve);
                 }
-                if (strength > 0f)
+                if (strength > 0f && !look.WantedCalling)
                 {
                     PlayerBlade.Stamp(b, fall, landed, strength, AccessibilitySettings.Current.Flash01);
                 }

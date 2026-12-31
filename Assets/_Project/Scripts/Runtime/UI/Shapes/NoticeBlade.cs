@@ -69,7 +69,7 @@ namespace Airerage.Runtime.UI.Shapes
         }
 
         // 1 色か、流れる虹色の面。
-        private static void Band(ShapeBrush b, float w, float h, float lean, Color color, bool rainbow, float time)
+        internal static void Band(ShapeBrush b, float w, float h, float lean, Color color, bool rainbow, float time)
         {
             if (!rainbow)
             {

@@ -1,29 +1,29 @@
+using System;
 using System.Collections.Generic;
 using Airerage.Core.Combat;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
 
 namespace Airerage.Runtime.Presentation
 {
     /// <summary>
-    /// ためる技（AttackData.ChargeLevels。RISK TAKER のオールイン）のオーラ（ユーザーの要望、2026-10-16）。
-    /// - ためている間と、離して出した技の間、キャラクターの周りに揺らめくオーラを出す。色は段階で変わる:
-    ///   白 → 緑 → 青 → 紫 → 金 → 虹（威力 2・3・5・10・20・50。吹き飛びは +0〜+500%。CharacterPresets.RiskTaker）。段階が高いほど太く大きい。
-    /// - 段階が上がった瞬間に光って音が鳴る（最後の段階は特別な音）。
-    /// - ためている間は、技が出る側（向いている方向）の前に、段階の色の矢印「>>」を出す（ユーザーの要望、2026-10-16）。
-    /// - ためた技が当たった瞬間（ActionState.Connected）に、段階の色の大きな光を出す（段階が高いほど大きく、重い音）。
+    /// ためる技（AttackData.ChargeLevels。RISK TAKER のオールイン）の、力をためる見た目（ユーザーの要望、2026-10-16。絵は docs/15 6.86 で作り直した。
+    /// 形・色・動きは <see cref="ChargeAct"/>。キャラクターのすぐ後ろの層に描く）。
+    /// - ためている間と、離して出した技の間、キャラクターの周りに炎を出す。色は段階で変わる:
+    ///   白 → 緑 → 青 → 紫 → 金 → 虹（威力 2・3・5・10・20・50。吹き飛びは +0〜+500%。CharacterPresets.RiskTaker）。段階が高いほど大きい。
+    /// - ためている間は、まわりの破片と輪が本人へ集まり、足元に段階の目盛り、技が出る側（向いている方向）に矢印「>>」を出す。
+    /// - 段階が上がった瞬間に、炎が開いて音が鳴る（最後の段階は特別な音）。
+    /// - ためた技が当たった瞬間（ActionState.Connected）に、段階の色の大きな星を出す（段階が高いほど大きく、重い音）。
     ///   最後の段階（虹）で当てたときの JACKPOT の演出は、当たった側の CharacterView と CombatSoundEvents が出す。
-    /// - 撃破技の溜め（S-8。ActionState.KoCharge。docs/23 6.6）も同じオーラで見せる: ためた長さの 1/4 ごとに白 → 緑 → 青 → 紫、最後まで
-    ///   ためたら虹（威力 +40% で FATAL になりやすい）。段階が上がるたびに光って音が鳴る。当たったときは、いつもの命中・FATAL の演出に任せる。
+    /// - 撃破技の溜め（S-8。ActionState.KoCharge。docs/23 6.6）も同じ絵で見せる: ためた長さの 1/4 ごとに白 → 緑 → 青 → 紫、最後まで
+    ///   ためたら虹（威力 +40% で FATAL になりやすい）。段階が上がるたびに音が鳴る。当たったときは、いつもの命中・FATAL の演出に任せる。
     /// 見た目の動きは表示の時間で決める。状態を読むだけで、書き換えない。
     /// </summary>
     public sealed class ChargeAuraView : MonoBehaviour
     {
-        private const int Points = 40;
-        private const float Z = -0.75f;
-
         /// <summary>段階の色（白、緑、青、紫、金。最後の段階は虹色）。段階が多いキャラクターは、金の後も金にする。</summary>
         public static readonly Color[] LevelColors =
         {
@@ -36,10 +36,8 @@ namespace Airerage.Runtime.Presentation
 
         [Tooltip("状態を読む相手（SimulationRunner か OnlineRunner。ISimulationFeed）")]
         [SerializeField] private MonoBehaviour _source;
-        [Tooltip("オーラの線の見本（隠しておく。キャラクターごとに 2 本ずつ複製する）")]
-        [SerializeField] private LineRenderer _lineTemplate;
-        [Tooltip("段階が上がった・当たった瞬間の光の見本（隠しておく。キャラクターごとに複製する）")]
-        [SerializeField] private BurstEffectView _burstTemplate;
+        [Tooltip("描く画面のカメラ")]
+        [SerializeField] private Camera _camera;
         [Tooltip("段階が上がった・当たった瞬間の音（なくてもよい）")]
         [SerializeField] private GameAudio _audio;
 
@@ -48,25 +46,29 @@ namespace Airerage.Runtime.Presentation
 
         private readonly List<Aura> _auras = new List<Aura>();
         private ISimulationFeed _feed;
-        private Gradient _gradient;
-        private GradientColorKey[] _colorKeys;
-        private GradientAlphaKey[] _alphaKeys;
-        private readonly Gradient _solid = new Gradient();
-        private readonly GradientColorKey[] _solidColors = new GradientColorKey[2];
-        private readonly GradientAlphaKey[] _solidAlphas = new GradientAlphaKey[2];
+        private readonly ChargeAct _act = new ChargeAct(LevelColor);
+        private ActBackdrop _behind;
+        private Action<ShapeBrush, float> _painter;
 
         private sealed class Aura
         {
-            public LineRenderer Outer;
-            public LineRenderer Inner;
-            public LineRenderer[] Arrows;
             public int ArrowFacing;
-            public BurstEffectView Burst;
             public int Level = -1;
             public bool Rainbow;
             public int Serial = -1;
             public bool HitShown;
             public int HitBursts;
+
+            // ため始めた時刻、最後に段階が上がった時刻、今描く絵。
+            public float Since;
+            public float RoseAt;
+            public ChargeAct.Look Look;
+
+            // 当たった瞬間の絵（HitAt から ChargeAct.HitSeconds の間）。
+            public float HitAt = float.NegativeInfinity;
+            public Vector2 HitWhere;
+            public int HitFacing;
+            public ChargeAct.Look HitLook;
         }
 
         /// <summary>キャラクター index に出しているオーラの段階（出していなければ -1。テスト用）。</summary>
@@ -81,11 +83,14 @@ namespace Airerage.Runtime.Presentation
             return index >= 0 && index < _auras.Count && _auras[index].Level >= 0 && _auras[index].Rainbow;
         }
 
-        /// <summary>キャラクター index のオーラの線の、真ん中の色（テスト用。虹色の後に白へ戻るか）。</summary>
+        /// <summary>キャラクター index の炎の色（テスト用。虹色の後に白へ戻るか）。</summary>
         public Color AuraColorOf(int index)
         {
-            return index >= 0 && index < _auras.Count ? _auras[index].Outer.colorGradient.Evaluate(0.5f) : Color.clear;
+            return index >= 0 && index < _auras.Count ? _auras[index].Look.Color : Color.clear;
         }
+
+        /// <summary>今のフレームに描いた頂点の数（テスト用）。</summary>
+        public int VertexCount => _behind != null ? _behind.VertexCount : 0;
 
         /// <summary>キャラクター index の向きの矢印を出していれば、その向き（1 か -1。出していなければ 0。テスト用）。</summary>
         public int ArrowFacingOf(int index)
@@ -145,17 +150,14 @@ namespace Airerage.Runtime.Presentation
         private void Awake()
         {
             _feed = _source as ISimulationFeed;
-            if (_feed == null || _lineTemplate == null || _burstTemplate == null)
+            if (_feed == null || _camera == null)
             {
-                Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）か、オーラの線・光の見本が設定されていません", this);
+                Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）か、カメラが設定されていません", this);
                 enabled = false;
                 return;
             }
-            _lineTemplate.gameObject.SetActive(false);
-            _burstTemplate.gameObject.SetActive(false);
-            _gradient = new Gradient();
-            _colorKeys = new GradientColorKey[7];
-            _alphaKeys = new[] { new GradientAlphaKey(0.7f, 0f), new GradientAlphaKey(0.7f, 1f) };
+            _behind = ActBackdrop.Create(this, "ChargeBehind");
+            _painter = Paint;
         }
 
         private void LateUpdate()
@@ -163,58 +165,87 @@ namespace Airerage.Runtime.Presentation
             int count = _feed.CharacterCount;
             while (_auras.Count < count)
             {
-                _auras.Add(CreateAura(_auras.Count));
+                _auras.Add(new Aura());
             }
+            bool any = false;
             for (int i = 0; i < _auras.Count; i++)
             {
                 Aura aura = _auras[i];
-                if (i >= count)
+                if (i < count)
+                {
+                    Watch(aura, i);
+                }
+                else
                 {
                     Hide(aura);
-                    continue;
                 }
-                CharacterState state = _feed.GetState(i);
-                CombatTuning combat = _feed.GetConfig(i).Combat;
-                int level = ChargeLevelOf(state, combat, out AttackData attack);
-                bool ko = false;
-                if (level < 0)
-                {
-                    level = KoChargeLevelOf(state, combat);
-                    attack = combat.Get(combat.KoAttack);
-                    ko = level >= 0;
-                }
-                if (level < 0)
-                {
-                    Hide(aura);
-                    continue;
-                }
-                bool top = ko ? level == KoTopLevel : attack.IsTopChargeLevel(level);
-                bool charging = state.Combat.Holding || state.Action.KoCharging;
-                var center = new Vector3(state.Position.X, state.Position.Y, 0f);
-                Color color = LevelColor(level);
-                if (charging && aura.Level >= 0 && level > aura.Level)
-                {
-                    // 段階が上がった。
-                    aura.Burst.Configure(color, top, 0.3f, 0.3f, 1.8f + 0.25f * level, 8, 1.2f + 0.2f * level, 0.1f, string.Empty, 0, 0f);
-                    aura.Burst.Play(center);
-                    if (_audio != null)
-                    {
-                        _audio.Play(top ? SoundId.ChargeMax : SoundId.ChargeUp, 0.8f);
-                    }
-                }
-                aura.Level = level;
-                aura.Rainbow = top;
-                if (!ko)
-                {
-                    UpdateHit(aura, state, center, color, level, top);
-                }
-                Draw(aura, center, color, level, top);
-                DrawArrows(aura, state, attack, center, color, top, charging);
+                any |= aura.Level >= 0 || Time.time - aura.HitAt < ChargeAct.HitSeconds;
+            }
+            if (any)
+            {
+                _behind.DrawWorld(_camera, _painter);
             }
         }
 
-        // ためて出した技が当たった瞬間に、段階の色の大きな光を出す（攻撃 1 回に 1 回）。
-        private void UpdateHit(Aura aura, in CharacterState state, Vector3 center, Color color, int level, bool top)
+        private void Watch(Aura aura, int index)
+        {
+            CharacterState state = _feed.GetState(index);
+            CombatTuning combat = _feed.GetConfig(index).Combat;
+            int level = ChargeLevelOf(state, combat, out AttackData attack);
+            bool ko = false;
+            if (level < 0)
+            {
+                level = KoChargeLevelOf(state, combat);
+                attack = combat.Get(combat.KoAttack);
+                ko = level >= 0;
+            }
+            if (level < 0)
+            {
+                Hide(aura);
+                return;
+            }
+            float now = Time.time;
+            bool top = ko ? level == KoTopLevel : attack.IsTopChargeLevel(level);
+            bool charging = state.Combat.Holding || state.Action.KoCharging;
+            if (aura.Level < 0)
+            {
+                aura.Since = now;
+                aura.RoseAt = float.NegativeInfinity;
+            }
+            else if (charging && level > aura.Level)
+            {
+                // 段階が上がった。
+                aura.RoseAt = now;
+                if (_audio != null)
+                {
+                    _audio.Play(top ? SoundId.ChargeMax : SoundId.ChargeUp, 0.8f);
+                }
+            }
+            aura.Level = level;
+            aura.Rainbow = top;
+            aura.ArrowFacing = charging ? state.Facing : 0;
+            aura.Look = new ChargeAct.Look
+            {
+                Center = new Vector2(state.Position.X, state.Position.Y),
+                Level = level,
+                Levels = ko ? KoTopLevel + 1 : attack.ChargeLevels.Length,
+                Color = LevelColor(level),
+                Rainbow = top,
+                Charging = charging,
+                Facing = state.Facing,
+                Reach = attack.Hits.Length > 0 ? attack.Hits[0].OffsetX : 1.5f,
+                Age = now - aura.Since,
+                SinceRise = now - aura.RoseAt,
+                Seed = 3 + index * 17,
+            };
+            if (!ko)
+            {
+                WatchHit(aura, state, level);
+            }
+        }
+
+        // ためて出した技が当たった瞬間に、段階の色の大きな星を出す（攻撃 1 回に 1 回）。
+        private void WatchHit(Aura aura, in CharacterState state, int level)
         {
             if (state.Action.Kind != ActionKind.Attack)
             {
@@ -232,111 +263,30 @@ namespace Airerage.Runtime.Presentation
             }
             aura.HitShown = true;
             aura.HitBursts++;
-            Vector3 front = center + new Vector3(1.6f * state.Facing, 0f, 0f);
-            aura.Burst.Configure(color, top, 0.45f + 0.05f * level, 0.4f, 2.5f + 0.7f * level, 10 + 2 * level, 2f + 0.4f * level,
-                0.16f + 0.03f * level, string.Empty, 0, 0.05f * level);
-            aura.Burst.Play(front);
+            aura.HitAt = Time.time;
+            aura.HitWhere = aura.Look.Center + new Vector2(1.6f * state.Facing, 0f);
+            aura.HitFacing = state.Facing;
+            aura.HitLook = aura.Look;
             if (_audio != null)
             {
                 _audio.Play(level >= 3 ? SoundId.Fatal : SoundId.HeavyHit, 0.8f);
             }
         }
 
-        private void Draw(Aura aura, Vector3 center, Color color, int level, bool top)
+        private void Paint(ShapeBrush b, float width)
         {
-            float time = Time.time;
-            float rx = 0.85f + 0.12f * level;
-            float ry = 1.25f + 0.15f * level;
-            float amp = 0.12f + 0.05f * level;
-            DrawFlame(aura.Outer, center, rx, ry, amp, time, 0f);
-            DrawFlame(aura.Inner, center, rx * 0.72f, ry * 0.75f, amp * 0.7f, time * 1.3f, 5.7f);
-            aura.Outer.widthMultiplier = 0.1f + 0.03f * level;
-            aura.Inner.widthMultiplier = 0.06f + 0.015f * level;
-            if (top)
+            foreach (Aura aura in _auras)
             {
-                SetRainbow(aura.Outer, time, 0.75f);
-                SetRainbow(aura.Inner, time + 0.5f, 0.9f);
-            }
-            else
-            {
-                SetColor(aura.Outer, color, 0.6f);
-                SetColor(aura.Inner, Color.Lerp(color, Color.white, 0.5f), 0.85f);
-            }
-            aura.Outer.enabled = true;
-            aura.Inner.enabled = true;
-        }
-
-        // ためている間、技が出る側（判定の位置）に、前へ流れる矢印を 2 つ出す。
-        private void DrawArrows(Aura aura, in CharacterState state, AttackData attack, Vector3 center, Color color, bool top, bool show)
-        {
-            aura.ArrowFacing = show ? state.Facing : 0;
-            float offset = attack.Hits.Length > 0 ? attack.Hits[0].OffsetX : 1.5f;
-            float slide = Mathf.Repeat(Time.time * 2.5f, 1f) * 0.35f;
-            for (int a = 0; a < aura.Arrows.Length; a++)
-            {
-                LineRenderer line = aura.Arrows[a];
-                line.enabled = show;
-                if (!show)
+                if (aura.Level >= 0)
                 {
-                    continue;
-                }
-                float x = (offset - 0.3f + a * 0.55f + slide) * state.Facing;
-                const float half = 0.55f;
-                const float depth = 0.4f;
-                line.positionCount = 3;
-                line.SetPosition(0, center + new Vector3(x - depth * state.Facing, half, Z));
-                line.SetPosition(1, center + new Vector3(x, 0f, Z));
-                line.SetPosition(2, center + new Vector3(x - depth * state.Facing, -half, Z));
-                float alpha = a == 0 ? 0.95f : 0.6f;
-                if (top)
-                {
-                    SetRainbow(line, Time.time + a * 0.3f, alpha);
-                }
-                else
-                {
-                    SetColor(line, Color.Lerp(color, Color.white, 0.2f), alpha);
+                    _act.Paint(b, aura.Look);
                 }
             }
-        }
-
-        // 揺らめく輪（炎のように、上の側ほど大きく揺れて伸びる）。
-        private static void DrawFlame(LineRenderer line, Vector3 center, float rx, float ry, float amp, float time, float salt)
-        {
-            line.positionCount = Points;
-            for (int k = 0; k < Points; k++)
+            foreach (Aura aura in _auras)
             {
-                float angle = Mathf.PI * 2f * k / Points;
-                float up = 0.5f + 0.5f * Mathf.Cos(angle);
-                float noise = Mathf.PerlinNoise(angle * 1.7f + time * 3f + salt, time * 2.2f + salt);
-                float r = 1f + amp * (noise - 0.3f) * (0.6f + up);
-                float lift = amp * up * up * (0.6f + 0.4f * Mathf.Sin(time * 11f + angle * 5f + salt));
-                line.SetPosition(k, center + new Vector3(Mathf.Sin(angle) * rx * r, Mathf.Cos(angle) * ry * r + lift, Z));
+                ChargeAct.Look look = aura.HitLook;
+                _act.PaintHit(b, aura.HitWhere, look.Level, look.Levels, Time.time - aura.HitAt, aura.HitFacing, look.Color, look.Rainbow, look.Seed);
             }
-        }
-
-        // 単色にする（キーを 2 つに戻す。startColor だけを変えると、虹色のときの途中のキーが残ってしまう。2 回目のためで白に
-        // 戻らなかった不具合。ユーザーの指摘、2026-10-16）。
-        private void SetColor(LineRenderer line, Color color, float alpha)
-        {
-            _solidColors[0] = new GradientColorKey(color, 0f);
-            _solidColors[1] = new GradientColorKey(color, 1f);
-            _solidAlphas[0] = new GradientAlphaKey(alpha, 0f);
-            _solidAlphas[1] = new GradientAlphaKey(alpha, 1f);
-            _solid.SetKeys(_solidColors, _solidAlphas);
-            line.colorGradient = _solid;
-        }
-
-        private void SetRainbow(LineRenderer line, float time, float alpha)
-        {
-            for (int k = 0; k < _colorKeys.Length; k++)
-            {
-                float t = k / (float)(_colorKeys.Length - 1);
-                _colorKeys[k] = new GradientColorKey(Color.HSVToRGB(Mathf.Repeat(t + time * 0.8f, 1f), 0.7f, 1f), t);
-            }
-            _alphaKeys[0].alpha = alpha;
-            _alphaKeys[1].alpha = alpha;
-            _gradient.SetKeys(_colorKeys, _alphaKeys);
-            line.colorGradient = _gradient;
         }
 
         private static void Hide(Aura aura)
@@ -345,45 +295,6 @@ namespace Airerage.Runtime.Presentation
             aura.Rainbow = false;
             aura.Serial = -1;
             aura.ArrowFacing = 0;
-            if (aura.Outer.enabled)
-            {
-                aura.Outer.enabled = false;
-                aura.Inner.enabled = false;
-            }
-            foreach (LineRenderer arrow in aura.Arrows)
-            {
-                arrow.enabled = false;
-            }
-        }
-
-        private Aura CreateAura(int index)
-        {
-            var aura = new Aura
-            {
-                Outer = Instantiate(_lineTemplate, transform),
-                Inner = Instantiate(_lineTemplate, transform),
-                Arrows = new[] { Instantiate(_lineTemplate, transform), Instantiate(_lineTemplate, transform) },
-                Burst = Instantiate(_burstTemplate, transform),
-            };
-            aura.Outer.name = $"Aura{index}Outer";
-            aura.Inner.name = $"Aura{index}Inner";
-            aura.Arrows[0].name = $"Aura{index}Arrow0";
-            aura.Arrows[1].name = $"Aura{index}Arrow1";
-            aura.Burst.name = $"Aura{index}Burst";
-            foreach (LineRenderer line in new[] { aura.Outer, aura.Inner, aura.Arrows[0], aura.Arrows[1] })
-            {
-                line.gameObject.SetActive(true);
-                line.useWorldSpace = true;
-                line.loop = true;
-                line.enabled = false;
-            }
-            foreach (LineRenderer arrow in aura.Arrows)
-            {
-                arrow.loop = false;
-                arrow.widthMultiplier = 0.14f;
-            }
-            aura.Burst.gameObject.SetActive(true);
-            return aura;
         }
     }
 }

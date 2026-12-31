@@ -9,11 +9,13 @@ namespace Airerage.Runtime.UI
     /// メインメニューの主役（docs/15 6.84）: 右いっぱいの大きな名前（MenuHeroWord）の前に、最後に選んだキャラクターの 3D モデルが立ち、選んでいる項目ごとに姿を変える
     /// （SelectModelStage の Pose）。人型の 3D モデルがまだないキャラクターなら、代わりのキャラクター（STORM RUNNER）。
     /// どのページの物でもなく、メニューのいちばん奥に置く。SINGLE・NETWORK の下のページへ移っても、そのまま立っていて、名前と姿だけが変わる。
+    /// 舞台（_stage）がなければ、名前だけを出す。2026-12-31 からはこの形（1 人のキャラクターが目立ちすぎるため。ユーザーの指示。戻すときは FlowSceneBuilder.ShowsHeroModel）。
     /// 出すのは MainMenuBackdrop（項目を選んだとき）、しまうのは MenuScreens（この主役を使わない画面へ移ったとき）。
     /// </summary>
     public sealed class MenuHero : MonoBehaviour
     {
         [SerializeField] private MenuHeroWord _word;
+        [Tooltip("キャラクターの 3D モデルの舞台（なければ、名前だけを出す）")]
         [SerializeField] private SelectModelStage _stage;
         [SerializeField] private CharacterRoster _roster;
         [Tooltip("人型の 3D モデルがないキャラクターの代わりに出すキャラクター")]
@@ -30,10 +32,10 @@ namespace Airerage.Runtime.UI
         /// <summary>今の名前（テスト用）。</summary>
         public string Word => _word != null ? _word.Word : string.Empty;
 
-        /// <summary>モデルの舞台（テストと撮影用）。</summary>
+        /// <summary>モデルの舞台（なければ null。テストと撮影用）。</summary>
         public SelectModelStage Stage => _stage;
 
-        /// <summary>今立っているキャラクター（テスト用）。</summary>
+        /// <summary>今立っているキャラクター（舞台がなければ null。テスト用）。</summary>
         public CharacterConfigAsset Character => _character;
 
         /// <summary>設定する（シーンのビルダー用）。</summary>
@@ -55,7 +57,10 @@ namespace Airerage.Runtime.UI
             }
             _word.Panel = panel;
             _word.Show(word, accent);
-            _stage.Pose(_character, _palette, pose);
+            if (_stage != null)
+            {
+                _stage.Pose(_character, _palette, pose);
+            }
         }
 
         /// <summary>
@@ -81,7 +86,10 @@ namespace Airerage.Runtime.UI
                 if (!value && Showing)
                 {
                     _word.Replay();
-                    _stage.Enter();
+                    if (_stage != null)
+                    {
+                        _stage.Enter();
+                    }
                 }
             }
         }
@@ -97,11 +105,21 @@ namespace Airerage.Runtime.UI
             if (Application.isPlaying)
             {
                 _word.Show(string.Empty, Color.clear);
-                _stage.Dismiss();
             }
             else
             {
                 _word.Clear();
+            }
+            if (_stage == null)
+            {
+                return;
+            }
+            if (Application.isPlaying)
+            {
+                _stage.Dismiss();
+            }
+            else
+            {
                 _stage.Hide();
             }
         }
@@ -109,6 +127,10 @@ namespace Airerage.Runtime.UI
         // 最後に選んだキャラクターと、その色違い。
         private void Choose()
         {
+            if (_stage == null)
+            {
+                return;
+            }
             CharacterConfigAsset last = _roster != null ? _roster.Get(PlayerPrefs.GetInt(CharacterRoster.SelectedPreferenceKey, 0)) : null;
             _character = _stage.HasPoses(last) ? last : _standIn;
             _palette = CharacterPalettes.HasColors(_character) ? ProfileStore.Default.Load().ColorOf(_character.name) : 0;

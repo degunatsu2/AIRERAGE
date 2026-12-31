@@ -403,29 +403,6 @@ def _horn(name: str, seconds: float, gain: float = 9.0, low: float = 300, high: 
     return p.normal(f.envelope(tone, [(0, -36), (0.007, 0), (min(0.07, seconds * 0.5), -4), (seconds * 0.8, -6), (seconds, -50)]))
 
 
-def bank_notice() -> np.ndarray:
-    """拠点が移る予告: 低い当たりと鐘で始まり、上がる 3 音の呼び出しを 2 回（2 回目は高く、最後の音を長く伸ばす）。
-    管と鐘と結晶を重ね、試合の音と曲の上に抜ける（2026-12-26 の要望: もっと目立つ音に）。"""
-    m = Mix(2.6)
-    m.add(p.body(0.9), 0.004, -1)
-    m.add(p.clamp(0.9, 0.012), 0.004, -4)
-    m.add(decay(cut(take(VCSL + "Clash Cymbals 1/cymbal_crash1_ff3.wav", 2), 2500), 0.8), 0.006, -13)
-    calls = ((0.02, (("C5", 0.1), ("E5", 0.1), ("G5", 0.24)), -5.5), (0.60, (("E5", 0.1), ("G5", 0.1), ("C6", 0.85)), -3.5))
-    for turn, (start, notes, loud) in enumerate(calls):
-        if turn:
-            m.add(p.body(0.7), start, -3)
-            m.add(p.slap(0.5), start, -9)
-        for i, (n, seconds) in enumerate(notes):
-            at = start + i * 0.115
-            up = n[0] + str(int(n[1]) + 1)
-            m.add(_horn(n, seconds), at, loud, by_peak=False)
-            m.add(p.chime(n, 1.2), at, loud - 2, -0.25 + i * 0.25)
-            m.add(p.glock(up, 0.8), at, loud - 5, 0.25 - i * 0.25)
-            m.add(p.crystal(up, 0.5), at, loud - 8, by_peak=False)
-    m.add(p.shine(0.9), 0.84, -18, by_peak=False)
-    return room(m.out(), 1.1, -14)
-
-
 def jackpot_alarm() -> np.ndarray:
     """100 枚のコインの予告: 金属を打って始まる、2 音が 3 回行き来する警報。"""
     m = Mix(2.0)
@@ -485,37 +462,6 @@ def hot_area() -> np.ndarray:
         m.add(p.harp(n, 0.25 if i < 3 else 0.6), 0.003 + i * 0.075, -9, -0.3 + i * 0.2)
     m.add(p.spark(("G6", "C7", "E7", "G7"), 0.04, 0.4, 1.5), 0.26, -14, by_peak=False)
     return room(m.out(), 0.8, -16)
-
-
-def wanted() -> np.ndarray:
-    """WANTED: 落ちてくる判の風（0.1 秒）→ 手配書に押す「ダンッ」と張りつめた和音 → よく通る高いサイレンが 3 回うねる。
-    サイレンは、遠くまで届く本物と同じ 0.6〜1.5 kHz を上下し、強い倍音で曲の上に抜ける（2026-12-26 の要望: もっと目立つ音に）。"""
-    m = Mix(2.8)
-    hit = 0.1
-    m.add(p.gust(0.11, curve((0, 900), (1, 6200)), curve((0, 0.15), (0.95, 1), (1, 0)), 0.0, 0.0, 661), 0.0, -6, by_peak=False)
-    m.add(p.slap(0.2), hit, 0)
-    m.add(p.body(0.9), hit, 0)
-    m.add(p.clamp(1.0), hit, -5)
-    m.add(decay(cut(take(VCSL + "Brake Drum/BrakeDrum2_Hammer3_v3_rr1_Mid.wav", -3), 300, 9000), 0.35), hit, -5)
-    for n, place in (("C5", -0.3), ("G5", 0.3), ("D#5", 0.0)):
-        m.add(_horn(n, 0.34), hit + 0.004, -8, place, by_peak=False)
-    seconds = 2.05
-    t = f.times(seconds)
-    turn = 0.62
-    # 速く上がって、ゆっくり下がる（警察の車のサイレンと同じ形）。
-    x = (t % turn) / turn
-    shape = np.where(x < 0.42, np.sin(np.pi * 0.5 * x / 0.42), np.cos(np.pi * 0.5 * (x - 0.42) / 0.58))
-    hz = 620 * 2 ** (1.2 * shape)
-    phase = 2 * np.pi * np.cumsum(hz) / f.SR
-    voices = [sum(a * np.sin(k * phase * r) for k, a in ((1, 1), (2, 0.8), (3, 0.62), (4, 0.42), (5, 0.33), (6, 0.24), (7, 0.18))) for r in (0.997, 1.003)]
-    siren = p.normal(f.bell(cut(f.drive(p.normal(np.stack(voices, axis=1)), 8), 400, 7000), 2600, 4.0, 0.8))
-    siren = f.envelope(siren, [(0, -40), (0.05, -2), (0.2, 0), (1.45, -1), (seconds, -45)])
-    m.add(siren, hit + 0.05, -5, by_peak=False)
-    # 2 つ目のサイレン（少し遅れて、低く。街に響く感じ）。
-    m.add(f.glide(siren, -5, -5, 1.0)[: int(1.8 * f.SR)], hit + 0.16, -14, 0.5, by_peak=False)
-    for i in range(3):
-        m.add(p.thump(140, 55, 0.2, 0.04), hit + 0.05 + i * turn, -5)
-    return room(m.out(), 1.0, -15)
 
 
 def overtime() -> np.ndarray:
@@ -836,12 +782,10 @@ SOUNDS = {
     "MissionClear": (mission_clear, -9.5, True, 0.2),
     "MissionFail": (mission_fail, -9.0, True, 0.1),
     "Bank": (bank, -6.5, True, 0.0),
-    "BankNotice": (bank_notice, -5.0, True, 0.0),
     "JackpotAlarm": (jackpot_alarm, -8.0, True, 0.0),
     "JackpotGet": (jackpot_get, -6.0, True, 0.41),
     "HotFruit": (fruit, -9.0, True, 0.05),
     "HotAreaNotice": (hot_area, -9.0, True, 0.0),
-    "WantedSiren": (wanted, -5.0, True, 0.1),
     "Overtime": (overtime, -5.5, True, 0.23),
     "Finish": (finish, -5.5, True, 0.0),
     "LeadChange": (lead_change, -9.0, True, 0.16),

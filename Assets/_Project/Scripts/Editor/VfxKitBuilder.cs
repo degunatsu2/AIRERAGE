@@ -50,7 +50,8 @@ namespace Airerage.Editor
             kit.Bow = Keep(kit, Bow());
             kit.Ring = Keep(kit, Ring());
             kit.Strip = Keep(kit, Strip());
-            kit.Wing = Keep(kit, Wing());
+            kit.Wing = Keep(kit, WingFeathers());
+            kit.WingFrame = Keep(kit, WingFrame());
             kit.Plume = Keep(kit, Plume());
             kit.Shards2D = Keep(kit, ShardBurst());
             kit.CircleLayers = new[] { Keep(kit, OuterCircle()), Keep(kit, HexagonCircle()), Keep(kit, InnerCircle()) };
@@ -283,45 +284,19 @@ namespace Airerage.Editor
             return sheet.Build("Strip");
         }
 
-        // ---------------------------------------------------------------- 光の翼（docs/28 3.3）
-
-        // ---------------------------------------------------------------- 光の翼（幾何学の翼。docs/28 3.4）
-
-        // 翼の腕（折れ線）。開いた形と、たたんだ形。付け根が原点、+X が先、+Y が前の縁の側。
-        private static readonly Vector2[] OpenArm = { new Vector2(0f, 0f), new Vector2(0.13f, 0.235f), new Vector2(0.36f, 0.375f), new Vector2(0.52f, 0.41f) };
-        private static readonly Vector2[] FoldedArm = { new Vector2(0f, 0f), new Vector2(0.03f, 0.09f), new Vector2(0.09f, 0.13f), new Vector2(0.15f, 0.12f) };
-
-        // 腕の上の点（t = 0 付け根 → 1 先。長さで測る）。
-        private static Vector2 OnArm(Vector2[] arm, float t)
-        {
-            float total = 0f;
-            for (int i = 1; i < arm.Length; i++)
-            {
-                total += Vector2.Distance(arm[i - 1], arm[i]);
-            }
-            float rest = Mathf.Clamp01(t) * total;
-            for (int i = 1; i < arm.Length; i++)
-            {
-                float length = Vector2.Distance(arm[i - 1], arm[i]);
-                if (rest <= length || i == arm.Length - 1)
-                {
-                    return Vector2.LerpUnclamped(arm[i - 1], arm[i], rest / length);
-                }
-                rest -= length;
-            }
-            return arm[arm.Length - 1];
-        }
+        // ---------------------------------------------------------------- 光の翼（硬い骨組みと、そこから離れて浮く光の羽。docs/28 3.4）
 
         private static Vector2 Toward(float degrees) => new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
 
         /// <summary>
         /// 面と線だけで、幾何学の形を組み立てる道具。1 つの形は「開いた形」と「たたんだ形（散った形）」の 2 つの置き方を持ち、シェーダーがその間を動かす。
-        /// color.r = 種類（0 面、1 線）、g = 開く順（0 先 → 1 後）、b = 濃さ、a = 1。uv.x = 面の明るさ（線は 1 = 白い線、0 = 主な色の線）、uv.y = 線を横切る向き。
+        /// color.r = 種類（WingOfLight.shader と同じ番号: 0 硬い面、0.25 縁の外のにじみ、0.5 光の羽の中、0.75 流れる光の粒、1 縁の線）、g = 開く順（0 先 → 1 後）、
+        /// b = 濃さ、a = 羽の付け根 0 → 先 1。uv は、硬い面では x = 明るさ、羽の中では付け根からの長さと横の位置（メッシュの長さ）、線とにじみでは y = 横切る向き、
+        /// 光の粒では x = 流れ始める時刻のずれ・y = 速さ（法線が、流れる向きと長さ）。
         /// </summary>
         private sealed class Facets
         {
-            // 線の太さの倍率（試合の画面の大きさで、線が細くなりすぎないように）。
-            private const float LineWidth = 1.2f;
+            public const float Solid = 0f, Halo = 0.25f, Light = 0.5f, Photon = 0.75f, Edge = 1f;
 
             private readonly Sheet _sheet = new Sheet();
 
@@ -339,274 +314,185 @@ namespace Airerage.Editor
                     Scale = scale;
                 }
 
-                public Vector2 Of(Vector2 p)
+                public Vector2 Turned(Vector2 p)
                 {
                     Vector2 x = Toward(Degrees);
-                    return At + (x * p.x + new Vector2(-x.y, x.x) * p.y) * Scale;
+                    return (x * p.x + new Vector2(-x.y, x.x) * p.y) * Scale;
                 }
+
+                public Vector2 Of(Vector2 p) => At + Turned(p);
             }
 
             public Pose Open, Folded;
             public float Order, Strength = 1f, Depth;
 
-            private int Point(Vector2 p, Vector2 uv, float kind, float depth)
+            private int Point(Vector2 p, Vector2 uv, float kind, float depth, float along = 1f)
             {
                 Vector2 open = Open.Of(p), folded = Folded.Of(p);
                 _sheet.Others.Add(new Vector3(folded.x, folded.y, depth));
-                return _sheet.Add(new Vector3(open.x, open.y, depth), Vector3.back, uv, new Color(kind, Order, Strength, 1f));
+                return _sheet.Add(new Vector3(open.x, open.y, depth), Vector3.back, uv, new Color(kind, Order, Strength, along));
             }
 
+            /// <summary>硬い面の三角（tone = 明るさ。0 濃い色 → 0.5 主な色 → 1 白）。</summary>
             public void Triangle(Vector2 a, Vector2 b, Vector2 c, float tone)
             {
                 var uv = new Vector2(tone, 0.5f);
-                int first = Point(a, uv, 0f, Depth);
-                Point(b, uv, 0f, Depth);
-                Point(c, uv, 0f, Depth);
+                int first = Point(a, uv, Solid, Depth);
+                Point(b, uv, Solid, Depth);
+                Point(c, uv, Solid, Depth);
                 _sheet.Triangles.AddRange(new[] { first, first + 1, first + 2 });
-            }
-
-            /// <summary>線（half は太さの半分。white なら白い線）。面より少し手前に置く。</summary>
-            public void Line(Vector2 a, Vector2 b, float half, float strength, bool white = true)
-            {
-                half *= LineWidth;
-                Vector2 along = (b - a).normalized;
-                Vector2 side = new Vector2(-along.y, along.x) * half;
-                float kept = Strength;
-                Strength *= strength;
-                int first = _sheet.Points.Count;
-                float tone = white ? 1f : 0f;
-                foreach (Vector2 end in new[] { a - along * half * 0.5f, b + along * half * 0.5f })
-                {
-                    Point(end + side, new Vector2(tone, 0f), 1f, Depth - 0.004f);
-                    Point(end - side, new Vector2(tone, 1f), 1f, Depth - 0.004f);
-                }
-                _sheet.Triangles.AddRange(new[] { first, first + 1, first + 2, first + 2, first + 1, first + 3 });
-                Strength = kept;
-            }
-
-            public void Outline(IReadOnlyList<Vector2> points, float half, float strength, bool white = true)
-            {
-                for (int i = 0; i < points.Count; i++)
-                {
-                    Line(points[i], points[(i + 1) % points.Count], half, strength, white);
-                }
             }
 
             /// <summary>ひし形の結晶（4 つの面）。+X が長い側。</summary>
             public void Rhomb(Vector2 center, float length, float half)
             {
-                Vector2[] corners = { new Vector2(length, 0f), new Vector2(0f, half), new Vector2(-0.7f * length, 0f), new Vector2(0f, -half) };
-                float[] tones = { 1f, 0.6f, 0.2f, 0.75f };
+                Vector2[] corners = { new Vector2(length, 0f), new Vector2(0f, half), new Vector2(-length, 0f), new Vector2(0f, -half) };
+                float[] tones = { 1f, 0.8f, 0.5f, 0.66f };
                 for (int i = 0; i < 4; i++)
                 {
                     Triangle(center, center + corners[i], center + corners[(i + 1) % 4], tones[i]);
                 }
             }
 
-            /// <summary>六角形の結晶（6 つの面）。</summary>
-            public void Hexagon(float radius)
+            /// <summary>
+            /// 光の羽 1 枚（points は反時計回りの凸な形。+X が先、付け根が x = 0、先が x = length）: 光の粒でできた面と、縁の線、縁の外のにじみ。
+            /// line は縁の線の太さの半分、halo はにじみの幅。
+            /// </summary>
+            public void Feather(IReadOnlyList<Vector2> points, float length, float line, float halo)
             {
-                float[] tones = { 1f, 0.7f, 0.35f, 0.1f, 0.3f, 0.8f };
-                for (int i = 0; i < 6; i++)
+                int first = _sheet.Points.Count;
+                foreach (Vector2 p in points)
                 {
-                    Triangle(Vector2.zero, Toward(60f * i + 30f) * radius, Toward(60f * i + 90f) * radius, tones[i]);
+                    Point(p, p, Light, Depth, Mathf.Clamp01(p.x / length));
                 }
+                for (int i = 1; i < points.Count - 1; i++)
+                {
+                    _sheet.Triangles.AddRange(new[] { first, first + i, first + i + 1 });
+                }
+                Around(points, line, line + halo, Halo, Depth - 0.002f, length);
+                Around(points, -line, line, Edge, Depth - 0.004f, length);
+            }
+
+            // 形のふちに沿う帯（inner から outer まで。外が正）。uv.y = 0 内側 → 1 外側。角は、隣の辺の帯と同じ点を使う（切れ目が出ない）。
+            private void Around(IReadOnlyList<Vector2> points, float inner, float outer, float kind, float depth, float length)
+            {
+                int first = _sheet.Points.Count;
+                int n = points.Count;
+                for (int i = 0; i <= n; i++)
+                {
+                    Vector2 p = points[i % n];
+                    Vector2 a = (p - points[(i + n - 1) % n]).normalized, b = (points[(i + 1) % n] - p).normalized;
+                    var na = new Vector2(a.y, -a.x);
+                    var nb = new Vector2(b.y, -b.x);
+                    Vector2 miter = (na + nb).normalized;
+                    miter /= Mathf.Max(0.45f, Vector2.Dot(miter, nb));
+                    float along = Mathf.Clamp01(p.x / length);
+                    Point(p + miter * inner, new Vector2(1f, 0f), kind, depth, along);
+                    Point(p + miter * outer, new Vector2(1f, 1f), kind, depth, along);
+                    if (i > 0)
+                    {
+                        int k = first + i * 2;
+                        _sheet.Triangles.AddRange(new[] { k - 2, k - 1, k, k, k - 1, k + 1 });
+                    }
+                }
+            }
+
+            /// <summary>流れる光の粒（ひし形）: at から away だけ流れて消えるのをくり返す。phase は始まりのずれ（0〜1）、speed は 1 秒に何回流れるか。</summary>
+            public void Speck(Vector2 at, Vector2 away, float size, float phase, float speed)
+            {
+                Vector2 center = Open.Of(at), travel = Open.Turned(away);
+                Vector2[] corners = { new Vector2(size, 0f), new Vector2(0f, size * 0.62f), new Vector2(-size, 0f), new Vector2(0f, -size * 0.62f) };
+                int first = _sheet.Points.Count;
+                foreach (Vector2 corner in corners)
+                {
+                    Vector2 p = center + Open.Turned(corner);
+                    // もう 1 つの形は、粒の真ん中（シェーダーが、ここへ縮めて消す）。
+                    _sheet.Others.Add(new Vector3(center.x, center.y, Depth - 0.006f));
+                    _sheet.Add(new Vector3(p.x, p.y, Depth - 0.006f), new Vector3(travel.x, travel.y, 0f), new Vector2(phase, speed), new Color(Photon, Order, Strength, 1f));
+                }
+                _sheet.Triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
             }
 
             public Mesh Build(string name) => _sheet.Build(name);
         }
 
-        // 翼の刃 1 枚（+X が先）: 平たい板。前の縁に明るい帯、根元に暗い三角、先はどれも同じ角度で斜めに切り落とす。真ん中に、先と平行な切れ目を 1 本。
-        // edged = false は、奥で隙間を埋める、切れ目のない薄い板。
-        private static void AddBlade(Facets facets, float length, float half, bool edged)
+        // 羽 1 枚の形（付け根が原点、+X が先、長さ 1・幅 1 のときの割合）: 付け根は細く、3 割の所がいちばん広い。先と付け根は、どちらも同じ角度で斜めに切り落とす。
+        private static Vector2[] FeatherShape(float length, float width)
         {
-            Vector2 At(float u, float v) => new Vector2(u * length, v * half);
-            Vector2 root = At(0f, 0f), shoulder = At(0.20f, 1f), tip = At(1f, 1f), lower = At(0.80f, -0.80f), hip = At(0.30f, -0.95f);
-            if (!edged)
-            {
-                facets.Triangle(root, shoulder, tip, 0.40f);
-                facets.Triangle(root, tip, lower, 0.20f);
-                facets.Triangle(root, lower, hip, 0.10f);
-                return;
-            }
-            Vector2 bandIn = At(0.24f, 0.42f), bandOut = At(0.94f, 0.42f);
-            Vector2 cutIn = At(0.56f, 0.42f), cutInLow = At(0.43f, -0.87f), cutOut = At(0.60f, 0.42f), cutOutLow = At(0.47f, -0.86f);
-            facets.Triangle(root, shoulder, bandIn, 1f);
-            facets.Triangle(shoulder, tip, bandOut, 0.95f);
-            facets.Triangle(shoulder, bandOut, bandIn, 0.88f);
-            facets.Triangle(root, bandIn, hip, 0.10f);
-            facets.Triangle(bandIn, cutIn, cutInLow, 0.52f);
-            facets.Triangle(bandIn, cutInLow, hip, 0.36f);
-            facets.Triangle(cutOut, bandOut, lower, 0.60f);
-            facets.Triangle(cutOut, lower, cutOutLow, 0.28f);
-            facets.Line(root, shoulder, 0.0032f, 0.9f);
-            facets.Line(shoulder, tip, 0.0040f, 1f);
-            facets.Line(tip, lower, 0.0032f, 0.9f);
-            facets.Line(lower, cutOutLow, 0.0020f, 0.8f, false);
-            facets.Line(cutInLow, hip, 0.0020f, 0.8f, false);
+            Vector2 At(float u, float v) => new Vector2(u * length, v * width);
+            return new[] { At(0f, -0.16f), At(0.20f, -0.5f), At(0.80f, -0.26f), At(1f, 0.34f), At(0.24f, 0.5f), At(0.05f, 0.30f) };
         }
 
-        /// <summary>翼の刃の数（光の翼 1 枚。WingPainter が、刃の先から羽根を放すのにも使う形）。</summary>
-        private const int Blades = 7;
+        // 骨組み（足 1 つに 1 本。付け根が原点、+X が後ろ、+Y が上）: 「く」の字に折れた硬い刃と、下へ短く伸びる刃。付け根に光るひし形。羽は付けない（羽は WingFeathers を離して浮かせる）。
+        private static Mesh WingFrame()
+        {
+            var facets = new Facets { Depth = 0f };
+            void Blade(Vector2 from, Vector2 to, float wideFrom, float wideTo, float order)
+            {
+                // 稜線で 2 つの面に分ける: 上は白、下は濃い色。
+                Vector2 along = (to - from).normalized;
+                var up = new Vector2(-along.y, along.x);
+                facets.Open = new Facets.Pose(Vector2.zero);
+                facets.Folded = new Facets.Pose(Vector2.zero, -24f, 0.25f);
+                facets.Order = order;
+                Vector2 a = from + up * wideFrom * 0.62f, b = to + up * wideTo * 0.62f, c = to - up * wideTo * 0.38f, d = from - up * wideFrom * 0.38f;
+                facets.Triangle(a, b, from, 1f);
+                facets.Triangle(b, to, from, 1f);
+                facets.Triangle(from, to, d, 0.30f);
+                facets.Triangle(to, c, d, 0.18f);
+            }
+            var elbow = new Vector2(0.155f, 0.265f);
+            Blade(new Vector2(0.035f, 0.055f), elbow, 0.052f, 0.066f, 0f);
+            Blade(elbow + new Vector2(0.012f, 0.010f), new Vector2(0.50f, 0.425f), 0.066f, 0.004f, 0.35f);
+            Blade(new Vector2(0.055f, -0.012f), new Vector2(0.285f, -0.105f), 0.050f, 0.003f, 0.2f);
+            facets.Open = new Facets.Pose(Vector2.zero, 45f);
+            facets.Folded = new Facets.Pose(Vector2.zero, 225f, 0.3f);
+            facets.Order = 0f;
+            facets.Depth = -0.02f;
+            facets.Rhomb(Vector2.zero, 0.058f, 0.058f);
+            return facets.Build("WingFrame");
+        }
 
-        private static readonly float[] BladeLengths = { 0.80f, 0.76f, 0.69f, 0.60f, 0.50f, 0.40f, 0.30f };
-
-        // 光の翼 1 枚（付け根が原点、+X が先、+Y が前の縁の側）: 折れ線の腕に沿って、斜めに切り落とした刃を 15 度ずつ開き、腕のきわを三角の升目で埋める。
-        // 付け根に回る六角形、刃の先に浮くひし形、刃をつなぐ折れ線。たたんだ形は、刃が付け根へ滑り込んで 1 本にそろう。
-        private static Mesh Wing()
+        // 光の羽 1 組（3 枚。真ん中の羽の付け根が原点、+X が先）。上の組と下の組は、同じ形を大きさと向きを変えて置く（WingPainter）。
+        private static Mesh WingFeathers()
         {
             var facets = new Facets();
-            float Angle(float k) => 30f - 108f * k;
-            float ArmAt(float k) => 1f - 0.86f * k;
-            // 奥の細い刃（刃と刃の間を、薄い色で埋める）。
-            for (int i = Blades - 1; i > 0; i--)
+            Vector2[] roots = { new Vector2(0.105f, 0.125f), Vector2.zero, new Vector2(-0.075f, -0.125f) };
+            float[] degrees = { 15f, 0f, -16f };
+            float[] lengths = { 0.74f, 0.60f, 0.42f };
+            float[] widths = { 0.135f, 0.125f, 0.110f };
+            for (int i = 0; i < 3; i++)
             {
-                float k = (i - 0.5f) / (Blades - 1f);
-                facets.Open = new Facets.Pose(OnArm(OpenArm, 1f - 0.8f * k), Angle(k) + 1f);
-                facets.Folded = new Facets.Pose(OnArm(FoldedArm, 1f - 0.8f * k), 24f, 0.3f);
-                facets.Order = 1f - k;
-                facets.Strength = 0.42f;
-                facets.Depth = 0.10f + 0.006f * i;
-                AddBlade(facets, 0.74f - 0.40f * k, 0.030f, false);
-            }
-            for (int i = Blades - 1; i >= 0; i--)
-            {
-                float k = i / (Blades - 1f);
-                facets.Open = new Facets.Pose(OnArm(OpenArm, ArmAt(k)), Angle(k));
-                facets.Folded = new Facets.Pose(OnArm(FoldedArm, ArmAt(k)), 30f, 0.34f);
-                facets.Order = 1f - k;
-                facets.Strength = 0.92f;
-                facets.Depth = 0.05f + 0.006f * i;
-                AddBlade(facets, BladeLengths[i], 0.056f - 0.006f * k, true);
-            }
-            // 雨覆い: 腕に沿う三角の升目。外向きの三角（明るい）と、その間の逆向きの三角（暗い）を交互に。
-            const int tiles = 6;
-            facets.Depth = 0.02f;
-            for (int i = 0; i < tiles; i++)
-            {
-                float Along(int step) => 1f - 0.92f * step / tiles;
-                float Turn(int step) => 14f - 96f * step / tiles;
-                Vector2 Peak(int step, float high) => (OnArm(OpenArm, Along(step)) + OnArm(OpenArm, Along(step + 1))) * 0.5f
-                    + Toward((Turn(step) + Turn(step + 1)) * 0.5f) * high;
-                facets.Order = 0.15f + 0.6f * (1f - i / (float)tiles);
-                facets.Open = new Facets.Pose(Vector2.zero);
-                facets.Folded = new Facets.Pose(Vector2.zero, 0f, 0.3f);
-                float high = 0.155f - 0.012f * i;
-                AddTile(facets, OnArm(OpenArm, Along(i)), OnArm(OpenArm, Along(i + 1)), Peak(i, high), 0.84f, i % 2 == 0 ? 0.90f : 0.52f, 0.9f, true);
-                if (i < tiles - 1)
-                {
-                    AddTile(facets, OnArm(OpenArm, Along(i + 1)), Peak(i, high), Peak(i + 1, high - 0.012f), 0.74f, 0.2f, 0.75f, false);
-                }
-            }
-            // 腕の板（折れ線の 1 本ずつに、細い六角の板）と、その外の細い線。
-            facets.Depth = -0.01f;
-            for (int i = 1; i < OpenArm.Length; i++)
-            {
-                float half = new[] { 0.030f, 0.026f, 0.020f }[i - 1];
-                float length = Vector2.Distance(OpenArm[i - 1], OpenArm[i]);
-                Vector2 toward = OpenArm[i] - OpenArm[i - 1], kept = FoldedArm[i] - FoldedArm[i - 1];
-                facets.Open = new Facets.Pose(OpenArm[i - 1], Mathf.Atan2(toward.y, toward.x) * Mathf.Rad2Deg);
-                facets.Folded = new Facets.Pose(FoldedArm[i - 1], Mathf.Atan2(kept.y, kept.x) * Mathf.Rad2Deg, kept.magnitude / length);
-                facets.Order = 0.2f * i;
+                facets.Open = new Facets.Pose(roots[i], degrees[i]);
+                // たたんだ形は、骨組みの付け根の側の 1 点。そこから、光が放たれるように伸びる。
+                facets.Folded = new Facets.Pose(new Vector2(-0.22f, -0.10f), degrees[i], 0.08f);
+                facets.Order = 0.45f + 0.25f * i;
                 facets.Strength = 1f;
-                var plate = new[]
+                facets.Depth = 0.03f * i;
+                facets.Feather(FeatherShape(lengths[i], widths[i]), lengths[i], 0.0110f, 0.060f);
+                // 羽の先から離れて流れていく粒。
+                int specks = 5 - i;
+                for (int k = 0; k < specks; k++)
                 {
-                    new Vector2(0.018f, 0f), new Vector2(0.05f, half), new Vector2(length - 0.05f, half), new Vector2(length - 0.018f, 0f),
-                    new Vector2(length - 0.05f, -half * 0.5f), new Vector2(0.05f, -half * 0.5f),
-                };
-                facets.Triangle(plate[0], plate[1], plate[2], 1f);
-                facets.Triangle(plate[0], plate[2], plate[3], 0.8f);
-                facets.Triangle(plate[0], plate[3], plate[4], 0.35f);
-                facets.Triangle(plate[0], plate[4], plate[5], 0.25f);
-                facets.Outline(plate, 0.0024f, 0.9f);
-                facets.Line(new Vector2(0.03f, half + 0.03f), new Vector2(length + (i == OpenArm.Length - 1 ? 0.08f : -0.02f), half + 0.03f), 0.0020f, 0.6f);
-            }
-            // 刃の先に浮くひし形（先へ行くほど小さい）と、刃をつなぐ折れ線。
-            var joints = new Vector2[Blades];
-            for (int i = 0; i < Blades; i++)
-            {
-                float k = i / (Blades - 1f);
-                joints[i] = OnArm(OpenArm, ArmAt(k)) + Toward(Angle(k)) * BladeLengths[i] * 0.62f;
-                if (i < 4)
-                {
-                    facets.Open = new Facets.Pose(OnArm(OpenArm, ArmAt(k)) + Toward(Angle(k)) * (BladeLengths[i] + 0.085f - 0.008f * i), Angle(k));
-                    facets.Folded = new Facets.Pose(OnArm(FoldedArm, ArmAt(k)), 30f, 0.1f);
-                    facets.Order = 1f;
-                    facets.Depth = 0.03f;
-                    float size = new[] { 0.040f, 0.030f, 0.023f, 0.018f }[i];
-                    facets.Rhomb(Vector2.zero, size, size * 0.5f);
+                    float spread = Mathf.Repeat(k * 0.618f + i * 0.31f, 1f);
+                    facets.Speck(new Vector2(lengths[i] * Mathf.Lerp(0.55f, 0.98f, spread), widths[i] * Mathf.Lerp(-0.45f, 0.5f, Mathf.Repeat(k * 0.382f + 0.2f, 1f))),
+                        new Vector2(0.30f, 0.02f * (k % 3 - 1)), Mathf.Lerp(0.016f, 0.030f, Mathf.Repeat(k * 0.7549f, 1f)), Mathf.Repeat(k * 0.618f + i * 0.4f, 1f), Mathf.Lerp(0.75f, 1.15f, spread));
                 }
             }
-            facets.Open = new Facets.Pose(Vector2.zero);
-            facets.Folded = new Facets.Pose(Vector2.zero, 0f, 0.2f);
-            facets.Order = 0.8f;
-            for (int i = 1; i < Blades; i++)
-            {
-                facets.Line(joints[i - 1], joints[i], 0.0018f, 0.45f);
-            }
-            // 付け根の六角形と、向きを 30 度ずらした 2 重の枠。
-            facets.Folded = new Facets.Pose(Vector2.zero, 90f, 0.4f);
-            facets.Order = 0f;
-            facets.Depth = -0.03f;
-            facets.Hexagon(0.062f);
-            facets.Outline(Enumerable.Range(0, 6).Select(i => Toward(60f * i) * 0.084f).ToArray(), 0.0026f, 0.9f);
-            facets.Outline(Enumerable.Range(0, 6).Select(i => Toward(60f * i + 30f) * 0.108f).ToArray(), 0.0017f, 0.45f);
             return facets.Build("Wing");
         }
 
-        // 三角の升目 1 つ（中心へ縮めて、升目の間に細い隙間を空ける）。
-        private static void AddTile(Facets facets, Vector2 a, Vector2 b, Vector2 c, float shrink, float tone, float strength, bool white)
-        {
-            Vector2 middle = (a + b + c) / 3f;
-            var corners = new[] { a, b, c }.Select(corner => middle + (corner - middle) * shrink).ToArray();
-            facets.Strength = strength;
-            facets.Triangle(corners[0], corners[1], corners[2], tone);
-            facets.Outline(corners, 0.0020f, white ? 0.8f : 0.6f, white);
-        }
-
-        // 散る羽根 1 枚（長さ 1、中心が原点、+X が先）: 1 本の軸に、斜めの平行四辺形を左右に 3 対（矢羽根の形）、先と根元にひし形。
-        // もう 1 つの形は、かけらが 1 つずつ外へ離れて小さくなった形（消えるときに、羽根がほどける）。
+        // 散る羽根 1 枚（長さ 1、中心が原点、+X が先）: 翼の羽と同じ、光の板。もう 1 つの形では、小さく縮む（消えるときは、光の粒にほどける）。
         private static Mesh Plume()
         {
-            var facets = new Facets();
-            const int pairs = 3;
-            float[] wide = { 0.135f, 0.165f, 0.130f };
-            void Place(Vector2 center, Vector2 away, float spin)
-            {
-                facets.Open = new Facets.Pose(center);
-                facets.Folded = new Facets.Pose(center + away, spin, 0.25f);
-            }
-            for (int i = 0; i < pairs; i++)
-            {
-                float from = -0.34f + 0.235f * i;
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    // 前の縁の側は細く明るく、後ろの縁の側は広く暗い（本物の羽根と同じで、左右で幅が違う）。
-                    float width = wide[i] * (side > 0 ? 0.72f : 1f) * side;
-                    const float slant = 0.17f, length = 0.195f;
-                    Vector2 a = new Vector2(from, 0.014f * side), b = new Vector2(from + slant, width);
-                    Vector2 c = new Vector2(from + slant + length * 0.92f, width * 0.90f), d = new Vector2(from + length, 0.014f * side);
-                    Vector2 center = (a + b + c + d) * 0.25f;
-                    facets.Order = i / (pairs - 1f);
-                    Place(center, new Vector2(0.10f * (i - 1f), 0.24f * side), 45f * side);
-                    a -= center;
-                    b -= center;
-                    c -= center;
-                    d -= center;
-                    facets.Triangle(a, b, d, side > 0 ? 0.98f : 0.34f);
-                    facets.Triangle(b, c, d, side > 0 ? 0.84f : 0.14f);
-                    facets.Line(b, c, 0.005f, 1f, side > 0);
-                    facets.Line(a, b, 0.004f, 0.8f, side > 0);
-                }
-            }
+            const float length = 0.86f;
+            var facets = new Facets { Open = new Facets.Pose(new Vector2(-0.5f * length, 0f)), Folded = new Facets.Pose(new Vector2(-0.3f * length, 0f), 0f, 0.6f) };
+            facets.Feather(FeatherShape(length, 0.25f), length, 0.021f, 0.085f);
             facets.Order = 1f;
-            Place(new Vector2(0.46f, 0f), new Vector2(0.16f, 0f), 0f);
-            facets.Rhomb(Vector2.zero, 0.095f, 0.045f);
-            facets.Order = 0f;
-            Place(Vector2.zero, Vector2.zero, 0f);
-            facets.Line(new Vector2(-0.50f, 0f), new Vector2(0.36f, 0f), 0.006f, 1f);
-            Place(new Vector2(-0.54f, 0f), new Vector2(-0.12f, 0f), 0f);
-            facets.Rhomb(Vector2.zero, 0.035f, 0.020f);
+            for (int k = 0; k < 4; k++)
+            {
+                facets.Speck(new Vector2(length * (0.3f + 0.2f * k), 0.06f * (k % 2 == 0 ? 1f : -1f)), new Vector2(0.16f, 0.22f * (k % 2 == 0 ? 1f : -1f)), 0.034f, k * 0.27f, 0.9f);
+            }
             return facets.Build("Plume");
         }
 

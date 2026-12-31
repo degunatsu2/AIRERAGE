@@ -678,8 +678,10 @@ namespace Airerage.PlayMode.Tests
                 yield return null;
                 Assert.That(board.WantedStamps, Is.EqualTo(2), "もう一度 WANTED になったのに印を押していない");
                 Assert.That(board.LookOf(0).WantedEmphasis, Is.EqualTo(1f), "出し始めに赤い強調がない");
-                yield return new WaitForSeconds(0.35f);
+                Assert.That(board.LookOf(0).WantedCalling, Is.True, "手配書が飛んでくる前に、札に判を押している");
+                yield return new WaitForSeconds(WantedAct.Seconds + 0.35f);
                 Assert.That(board.IsWanted(0), Is.True);
+                Assert.That(board.LookOf(0).WantedCalling, Is.False, "手配書が札に収まらない");
                 Assert.That(board.LookOf(0).Wanted, Is.True, "手配書の印まで消えた");
                 Assert.That(board.LookOf(0).WantedEmphasis, Is.Zero, "赤い強調とスタンプが残り続けている");
             }

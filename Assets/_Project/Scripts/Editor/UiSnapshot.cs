@@ -1212,7 +1212,10 @@ namespace Airerage.Editor
             Shot("NoModel");
         }
 
-        /// <summary>メインメニューの主役のポーズの候補（動きの名前・コマ・向き）を、舞台のカメラで写す（HeroPose_*.png）。</summary>
+        /// <summary>
+        /// 動きの 1 コマを、舞台のカメラで写す（HeroPose_*.png）。AIRERAGE_HERO_POSES に「名前:コマ:向き」をコンマで並べる。
+        /// 拡大するときは「:写す高さ（m）:足もとの高さ（割合）:右へ寄せる長さ（m）」を続ける。
+        /// </summary>
         public static void CaptureHeroPoses()
         {
             Directory.CreateDirectory(OutputFolder);
@@ -1229,15 +1232,15 @@ namespace Airerage.Editor
             foreach (string pose in (Environment.GetEnvironmentVariable("AIRERAGE_HERO_POSES") ?? "run:6:40,run:20:40,guard:12:50,aim:8:40,hang:8:40,cast:24:50,item:10:50,decided:60:90,idle:0:60,idle:0:-50,rest3:200:50,rest2:260:50").Split(','))
             {
                 string[] part = pose.Split(':');
-                float turn = float.Parse(part[2], System.Globalization.CultureInfo.InvariantCulture);
+                float Part(int at, float otherwise) => part.Length > at ? float.Parse(part[at], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
                 stage.Hide();
-                stage.Pose(select.CharacterAt(index), 0, new MenuPose(part[0], turn, 2.4f, 0.1f));
+                stage.Pose(select.CharacterAt(index), 0, new MenuPose(part[0], Part(2, 0f), Part(3, 2.4f), Part(4, 0.1f), Part(5, 0f)));
                 for (int i = 0; i <= int.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture); i++)
                 {
                     stage.Advance(1f / 60f);
                 }
                 RenderStage(stage);
-                SaveTexture(stage.Texture, $"{OutputFolder}/HeroPose_{part[0]}_{part[1]}_{part[2]}.png");
+                SaveTexture(stage.Texture, $"{OutputFolder}/HeroPose_{part[0]}_{part[1]}_{part[2]}{(part.Length > 3 ? "_" + part[3] : string.Empty)}.png");
             }
         }
 

@@ -216,6 +216,17 @@ namespace Airerage.PlayMode.Tests
                         InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
                         yield return Frame();
                         break;
+                    case "press":
+                        // press 秒: マウスの右ボタン（攻撃）を、その間押し続ける（ためる技）。
+                        Mark(line);
+                        InputSystem.QueueStateEvent(_mouse, new MouseState { position = new Vector2(Screen.width * 0.7f, Screen.height * 0.5f) }.WithButton(MouseButton.Right));
+                        for (int i = Mathf.RoundToInt(float.Parse(a[1], CultureInfo.InvariantCulture) * 60f); i > 0; i--)
+                        {
+                            yield return Frame();
+                        }
+                        InputSystem.QueueStateEvent(_mouse, new MouseState { position = new Vector2(Screen.width * 0.7f, Screen.height * 0.5f) });
+                        yield return Frame();
+                        break;
                     case "click":
                     {
                         // click [キー]: マウスの右ボタン（攻撃）を押す（キーを付けると、押したまま攻撃する。S なら下の攻撃）。

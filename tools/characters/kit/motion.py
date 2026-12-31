@@ -99,7 +99,7 @@ def sweep(limb, degrees, kind='sheet', gone=0.0, reach=1.0, seed=0, flat=1.0):
 
 def K(frame, **parts):
     """キーポーズ。書かなかった部分は、前後のキーの間をそのまま通る。"""
-    known = BODY + ('L', 'R', 'LA', 'RA', 'LH', 'RH', 'size', 'squash', 'sweep')
+    known = BODY + ('L', 'R', 'LA', 'RA', 'LH', 'RH', 'size', 'squash', 'sweep', 'go', 'on', 'mid')
     for k in parts:
         if k not in known:
             raise TypeError(f'キーポーズに {k} はない')
@@ -119,7 +119,7 @@ def mirrored(key, shift=0):
             q[k] = {b[:-1] + {'L': 'R', 'R': 'L'}[b[-1]] if b[-2:] in ('.L', '.R') else b: e for b, e in v.items()}
         elif k == 'sweep':
             q[k] = [dict(w, limb=w['limb'].translate(str.maketrans('LR', 'RL'))) for w in v]
-        elif k == 'squash':
+        elif k in ('squash', 'go', 'on', 'mid'):
             q[k] = v
         else:
             q[{'L': 'R', 'R': 'L', 'LA': 'RA', 'RA': 'LA', 'LH': 'RH', 'RH': 'LH'}[k]] = v
@@ -137,16 +137,21 @@ class Clip:
     長い動きは 3〜4。間は Unity がつなぐ）。
     cells: キーポーズ 1 つを絵 1 枚として、次のキーまで止めて見せる（コマ打ち）。step・life・lag には使えない。
         ground も付けたら、つぶし・伸ばしは床を中心にする（足が浮いたり、めり込んだりしない）。
+    on: コマ打ちの動きで、間の絵 1 枚を何コマ見せるか（0 = 間の絵を作らない）。キーごとに変えられる:
+        on: このキーから次のキーまでの、間の絵 1 枚の長さ。
+        go: 間の絵が、次のキーへどこまで近づくか（1 = 一定の割合で次へ。0.1 = ほとんど止まったまま、わずかに沈んで待つ。振る前のため・当てた後の止め）。
+        mid: 間の絵を自分で決める {このキーから何コマ後: 次のキーへの割合}。
+        長さ n のコマに置いたキーは、見せない（その前の間の絵の行き先だけになる）。
     ground: 足が地面にある動き（床へのめり込みを調べる）。wall: 背中の側の壁に触れる動き。体の中心から壁の面までの長さ（m。手足が壁に付いているかを調べる）。
     """
 
-    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note='', life=0.0, step=1, cells=False):
+    def __init__(s, name, n, keys, loop=False, half=False, turn=22, marks=None, speed=0.0, param=None, face=None, lag=None, curve=None, ground=False, wall=0.0, note='', life=0.0, step=1, cells=False, on=0.0):
         s.name, s.n, s.loop, s.turn, s.marks, s.speed, s.param, s.face, s.ground, s.wall, s.note = name, n, loop, turn, dict(marks or {}), speed, param, list(face or []), ground, wall, note
         s.life, s.step, s.cells = life, step, cells
         if cells and (life or step != 1 or lag):
             raise ValueError(f'{name}: コマ打ちの動きには、life・step・lag を使えない')
-        if not cells and any(k in p for _, p in keys for k in ('size', 'squash', 'sweep')):
-            raise ValueError(f'{name}: size・squash・sweep は、コマ打ちの動き（cells=True）だけ')
+        if not cells and (on or any(k in p for _, p in keys for k in CELL)):
+            raise ValueError(f'{name}: {"・".join(CELL)} は、コマ打ちの動き（cells=True）だけ')
         if step > 1 and n % step:
             raise ValueError(f'{name}: 長さ {n} が step {step} で割り切れない')
         s.lag = dict(arm=0.0, head=0.0, hand=0.0)
@@ -155,14 +160,56 @@ class Clip:
         if half:
             keys = keys + [mirrored(k, n / 2) for k in keys]
         s.keys = sorted(keys, key=lambda k: k[0])
+        s.drawings = list(s._drawings(on)) if cells else []
+
+    def _drawings(s, on):
+        """コマ打ちの絵を順に: (見せ始めるコマ, 姿勢を読むコマ, 絵に付ける物)。キーポーズの間に、間の絵（中割り）を入れる。
+
+        絵を止めるだけだと、戻りや切り返しで手足が 1 枚に 30〜50 cm 飛んで、カクカクに見える。キーポーズと、振る瞬間の飛びは残して、そのほかを埋める。"""
+        after = [k[0] for k in s.keys[1:]] + [s.n]
+        for i, ((f, p), end) in enumerate(zip(s.keys, after)):
+            if f >= s.n:
+                continue
+            own = {k: p[k] for k in ('size', 'squash', 'sweep') if k in p}
+            yield f, f, own
+            last = i + 1 == len(s.keys)
+            long, each, go = end - f, p.get('on', on), p.get('go', 1.0)
+            if 'mid' in p:
+                mid = sorted(p['mid'].items())
+            elif not each or (last and not s.loop):
+                continue
+            else:
+                n = max(1, int(round(long / each)))
+                mid = [(long * k / n, k / n if go == 1 else go * (1 - (1 - k / (n - 1)) ** 2)) for k in range(1, n)]
+            then = s.keys[0 if last else i + 1][1]
+            for at, w in mid:
+                if not 0 < at < long or not 0 <= w <= 1:
+                    raise ValueError(f'{s.name}: コマ {f} の間の絵 {at}: {w}')
+                yield f + at, f + w * long, _between(own, then, at / long, w)
 
     @property
     def frames(s):
         return s.n if s.loop else s.n + 1
 
     def cell(s, t):
-        """コマ打ちの動きで、コマ t に見せる絵（キーポーズ）。"""
-        return s.keys[max([i for i, k in enumerate(s.keys) if k[0] <= t + 1e-6], default=0)]
+        """コマ打ちの動きで、コマ t に見せる絵。"""
+        return s.drawings[max([i for i, k in enumerate(s.drawings) if k[0] <= t + 1e-6], default=0)]
+
+
+CELL = ('size', 'squash', 'sweep', 'go', 'on', 'mid')
+
+
+def _between(a, b, x, w):
+    """間の絵に付ける物。手足の伸びは時間 x で、体のつぶしは姿勢の割合 w で次の絵へ移り、オバケは消えていく。"""
+    mix2 = lambda p, q, t: tuple(u + (v - u) * t for u, v in zip(p, q))
+    o, size, last = {}, a.get('size', {}), b.get('size', {})
+    if size or last:
+        o['size'] = {n: mix2(size.get(n, (1, 1)), last.get(n, (1, 1)), x) for n in {**size, **last}} if size else {}
+    if 'squash' in a or 'squash' in b:
+        o['squash'] = mix2(a.get('squash', (1, 1)), b.get('squash', (1, 1)), w)
+    left = [dict(q, gone=q['gone'] + (1 - q['gone']) * min(1.0, x * 1.5)) for q in a.get('sweep', [])]
+    o['sweep'] = [q for q in left if q['gone'] < .92]
+    return o
 
 
 # ---------------------------------------------------------------- 回転の計算
@@ -406,8 +453,19 @@ class Body:
 
 
 # ピース: 人さし指と中指は伸ばして開き、薬指と小指はたたんで、親指で押さえる。
-V_SIGN = [(-2, 3, 2), (-2, 4, 2), (70, 88, 46), (72, 88, 46)]
-V_THUMB = (34, 34, 30)
+# ピース（docs/27 12.12）: 伸ばす 2 本は、付け根も先の節も手の甲の側へ少し反らす（0 度では、丸まって見える）。薬指と小指は深く折り、親指を手のひらの前で薬指の上へ渡して押さえる
+V_SIGN = [(-9, -3, -3), (-7, -2, -3), (78, 96, 56), (80, 96, 56)]
+V_THUMB = (34, 42, 38)
+V_OPEN = (13, -28)                    # 人さし指・中指を開く角度（fingers の spread）
+V_CROSS = (-12, -10)                  # 親指を小指の側へ寄せる角度（甲の軸のまわり・指先の軸のまわり）
+
+
+def _v_sign(rig, sd):
+    x = 1 if sd == '.L' else -1
+    m = np.array((x, 1, 1))
+    f = lambda spread, *names: _fingers(rig.fingers(sd, V_SIGN, V_THUMB, spread), *names)
+    cross = [(f'ThumbProximal{sd}', -rig.HM.N * m, V_CROSS[0] * x), (f'ThumbProximal{sd}', rig.HM.T * m, V_CROSS[1] * x)]
+    return f(V_OPEN[0], 'Index') + f(V_OPEN[1], 'Middle') + f(3, 'Ring', 'Little') + cross + f(3, 'Thumb')
 
 
 def _fingers(pose, *names):
@@ -425,7 +483,7 @@ def hands(rig):
         'grip': lambda sd: f(sd, [(56, 74, 44), (58, 76, 44), (60, 76, 44), (62, 76, 44)], (26, 34, 32)),
         'claw': lambda sd: f(sd, [(8, 34, 26)] * 4, (0, 12, 16), 8),                                                # 風をつかむ・壁に付く手
         'point': lambda sd: f(sd, [(0, 2, 2), (66, 84, 52), (68, 84, 52), (68, 82, 52)], (24, 36, 38)),
-        'v': lambda sd: _fingers(f(sd, V_SIGN, V_THUMB, 13), 'Index') + _fingers(f(sd, V_SIGN, V_THUMB, -30), 'Middle') + _fingers(f(sd, V_SIGN, V_THUMB, 3), 'Ring', 'Little', 'Thumb'),   # ピース
+        'v': lambda sd: _v_sign(rig, sd),                                                                            # ピース
         'blade': lambda sd: f(sd, [(2, 4, 3), (3, 5, 4), (4, 6, 4), (5, 6, 4)], (10, 16, 10), -3),                  # 指をそろえて伸ばした手
     }
 
@@ -576,7 +634,7 @@ class Player:
     def pose(s, t):
         """コマ t の (骨 → 親に対する回転, 腰のずれ)。"""
         b, c = s.b, s.c
-        t = c.cell(t)[0] if c.cells else t
+        t, held = c.cell(t)[1:] if c.cells else (t, {})
         v = s._values(s._wrap(t), c.lag['head'])
         R, G, _ = s._spine(v)
         if s.relative:
@@ -618,7 +676,7 @@ class Player:
                 R[f'{n}.{sd}'] = m if sd == 'L' else FLIP @ m @ FLIP
         h = v['hip']
         up = h[1]
-        squash = c.cell(t)[1].get('squash') if c.cells and c.ground else None
+        squash = held.get('squash') if c.ground else None
         if squash:                                                               # 体の真ん中を中心につぶすので、床が動かないように腰をずらしておく
             up += MIDDLE - MIDDLE / squash[1]
         return R, np.array([h[2], -h[0], up])
@@ -645,7 +703,8 @@ class Player:
         """コマ t の、骨ごとの行列（元の位置 → 動いた位置）。補助の骨も入る。"""
         R, off = s.pose(t)
         R.update(s.b.rig.follow(R))
-        size = s.c.cell(t)[1].get('size', {}) if s.c.cells else {}
+        held = s.c.cell(t)[2] if s.c.cells else {}
+        size = held.get('size', {})
         M = {}
         for n, (pr, h, _, _) in s.b.B.items():
             a = np.eye(4)
@@ -653,7 +712,7 @@ class Player:
             h = np.asarray(h, float)
             a[:3, 3] = h - a[:3, :3] @ h + (off if pr is None else 0)
             M[n] = (M[pr] if pr else np.eye(4)) @ a
-        squash = s.c.cell(t)[1].get('squash') if s.c.cells else None
+        squash = held.get('squash')
         if squash:                                                               # 画面の中で、体の真ん中を中心につぶす（Unity の _pose.localScale）
             import film
             V = film.view(np.eye(3), s.c.turn).T
@@ -691,7 +750,7 @@ def strip(kit, body, clips, out, turn=None, every=None, wide=False, span=None):
         step = every or max(1, int(np.ceil(n / 14)))
         at = sorted(set(range(0, n, step)) | {int(round(m)) for m in c.marks.values() if m < n} | ({n - 1} if not c.loop else set()))
         if c.cells:                                                              # コマ打ち: 絵を 1 枚ずつ。数字は「始まりのコマ×見せる長さ」
-            at = [k[0] for k in c.keys]
+            at = [k[0] for k in c.drawings]
             held = dict(zip(at, np.diff(at + [c.n])))
         if span:
             at = [t for t in range(span[0], min(span[1], n - 1) + 1, every or 1)]
@@ -702,7 +761,7 @@ def strip(kit, body, clips, out, turn=None, every=None, wide=False, span=None):
             cv2.line(im, (0, y), (size[0], y), (110, 120, 118), 1)
             x = int(size[0] / 2 - mid[0] * ppm)
             cv2.line(im, (x, y - 4), (x, y + 6), (60, 60, 200), 1)
-            film.text(im, (f'{t} x{held[t]}' if c.cells and t in held else f'{t}') + ''.join(f' {k}' for k, m in c.marks.items() if int(round(m)) == t), (6, 16))
+            film.text(im, (f'{t:g} x{held[t]:g}' if c.cells and t in held else f'{t}') + ''.join(f' {k}' for k, m in c.marks.items() if int(round(m)) == t), (6, 16))
             ims.append(im)
         im = film.rows(ims, 7 if not wide else 5)
         cv2.imwrite(os.path.join(d, c.name + '.png'), im)
@@ -712,7 +771,7 @@ def strip(kit, body, clips, out, turn=None, every=None, wide=False, span=None):
 def _smears(kit, body, clip, size, ppm, mid, up=2):
     """コマ打ちの動きのオバケの絵（絵の始まりのコマ → 画像）。ゲームの中の描く処理（SmearShape）を、shape_lab で動かして描く。"""
     import subprocess
-    if not any(p.get('sweep') for _, p in clip.keys):
+    if not any(p.get('sweep') for _, _, p in clip.drawings):
         return {}
     lab = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'video', 'shape_lab')
     work = os.path.join(kit.work, 'shape_lab')
@@ -723,7 +782,7 @@ def _smears(kit, body, clip, size, ppm, mid, up=2):
                             f'-p:BaseIntermediateOutputPath={os.path.join(work, "obj")}/'], capture_output=True, text=True)
     if built.returncode:
         raise SystemExit('\n'.join(sorted({q for q in built.stdout.split('\n') if 'error' in q})[:20]))
-    n, W, H = len(clip.keys), size[0] * up, size[1] * up
+    n, W, H = len(clip.drawings), size[0] * up, size[1] * up
     fonts = os.path.join(lab, '..', '..', '..', 'Assets', '_Project', 'Resources')
     subprocess.run(['dotnet', os.path.join(work, 'bin', 'shape_lab.dll'), 'smear', '0', str(n / 60), '60', str(W), str(H), fonts, raw],
                    check=True, capture_output=True, env={**os.environ, 'SHAPE_LAB_SMEAR': path})
@@ -731,7 +790,7 @@ def _smears(kit, body, clip, size, ppm, mid, up=2):
     ground = np.array([148, 115, 92])                                            # shape_lab の何も描いていない所の色（BGR）
     import film
     im[(np.abs(im.astype(int) - ground).max(-1) <= 1)] = film.BACK
-    return {k[0]: q for k, q in zip(clip.keys, im)}
+    return {k[0]: q for k, q in zip(clip.drawings, im)}
 
 
 # ---------------------------------------------------------------- 確認
@@ -873,7 +932,7 @@ def export(kit, body, module, path):
     for c in clips:
         p = Player(body, c)
         n = c.frames
-        P = [p.pose(t) for t in ([k[0] for k in c.keys] if c.cells else range(0, n, c.step))]
+        P = [p.pose(t) for t in ([k[0] for k in c.drawings] if c.cells else range(0, n, c.step))]
         o += s(c.name) + struct.pack('<HBBffff', len(P), c.step, 1 if c.loop else 0, c.turn, c.speed, *(c.param or (0, 0)))
         o += struct.pack('<H', c.n if c.cells else 0) + (_cells(c, names, s) if c.cells else b'')
         o += struct.pack('<B', len(c.marks))
@@ -906,7 +965,7 @@ def export(kit, body, module, path):
 def _cells(c, names, text):
     """コマ打ちの動きの、絵ごとの始まりのコマ・体のつぶし・骨の大きさ・オバケ。"""
     o = bytearray()
-    for f, p in c.keys:
+    for f, _, p in c.drawings:
         size, sweeps = p.get('size', {}), p.get('sweep', [])
         o += struct.pack('<fffBB', f, *p.get('squash', (1, 1)), len(size), len(sweeps))
         for b, (along, thick) in size.items():
@@ -928,7 +987,7 @@ def joints(body, clip, out, view=(0, .78, 2.667)):
         ends[sd + 'A'] = [(f'UpperArm.{sd}', body.head[f'UpperArm.{sd}']), (f'LowerArm.{sd}', body.head[f'LowerArm.{sd}']), (f'Hand.{sd}', body.head[f'Hand.{sd}']),
                           (f'Hand.{sd}', body.head[f'MiddleDistal.{sd}']), (f'Hand.{sd}', body.head[f'ThumbProximal.{sd}'])]
     cells = []
-    for (f, parts), after in zip(clip.keys, [k[0] for k in clip.keys[1:]] + [clip.n]):
+    for (f, _, parts), after in zip(clip.drawings, [k[0] for k in clip.drawings[1:]] + [clip.n]):
         M = p.matrices(f)
         at = {k: [[round(float(x), 4) for x in film.view((M[b] @ np.r_[q, 1])[None, :3], clip.turn)[0]] for b, q in v] for k, v in ends.items()}
         cells.append(dict(at=f, hold=after - f, limbs=at, sweep=parts.get('sweep', [])))

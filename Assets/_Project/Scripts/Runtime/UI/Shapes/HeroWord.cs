@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Airerage.Runtime.UI.Shapes
 {
     /// <summary>
-    /// メインメニューの右の、選んでいる項目の大きな名前（docs/15 6.84）: 名前を 2 段に割り、段ごとに、白い紙の面の斜めの縁から画面の右の端までの幅へそろえて組む（右の端は
-    /// 少しはみ出す）。前にキャラクターが立つ。
+    /// メインメニューの右の、選んでいる項目の大きな名前（docs/15 6.84）: 名前を 2 段に割り、段ごとに、白い紙の面の斜めの縁から画面の右の端の手前までの幅へそろえて組む
+    /// （全部の字が画面に収まる。2026-12-31 までは、前に立つキャラクターに合わせて右へはみ出させていた）。
     ///
     /// 名前が変わるときは、段ごとに 1 枚の斜めの板が右から左へ走り抜ける。板の前の縁が前の名前を消し、後ろの縁が次の名前を出す（0.3 秒ほど）。
     /// </summary>
@@ -16,11 +16,11 @@ namespace Airerage.Runtime.UI.Shapes
         /// <summary>名前が出そろうまでの秒数。</summary>
         public const float Seconds = 0.5f;
 
-        // 紙の面の右の縁から文字までの余白、画面の右の外へはみ出す長さ、段の間、いちばん高い段の高さ、文字のかたまりの真ん中の高さ（px。高さ 1080 の画面で）。
+        // 紙の面の右の縁から文字までの余白、文字から画面の右の端までの余白、段の間、いちばん高い段の高さ、文字のかたまりの真ん中の高さ（px。高さ 1080 の画面で）。
         private const float Margin = 104f;
-        private const float Bleed = 26f;
+        private const float RightMargin = 60f;
         private const float Gap = 30f;
-        private const float TallestRow = 386f;
+        private const float TallestRow = 356f;
         private const float MiddleY = 44f;
         private const float Tracking = -0.02f;
 
@@ -100,7 +100,7 @@ namespace Airerage.Runtime.UI.Shapes
         // 段の高さ: それぞれの幅を、紙の縁から右の端までにそろえる。縁は斜めなので、段の場所と交互に決める。
         private static void Layout(string[] rows, float width, float panel, float[] heights, float[] tops)
         {
-            float right = width * 0.5f + Bleed;
+            float right = width * 0.5f - RightMargin;
             for (int i = 0; i < rows.Length; i++)
             {
                 heights[i] = 0f;
@@ -126,7 +126,7 @@ namespace Airerage.Runtime.UI.Shapes
 
         private static void Row(ShapeBrush b, string text, float width, float top, float height, float shift, float spread, Color face, Color drop)
         {
-            float right = width * 0.5f + Bleed + shift;
+            float right = width * 0.5f - RightMargin + shift;
             b.Save();
             b.Move(right, top - height);
             b.Lean(Lean);

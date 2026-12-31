@@ -6,6 +6,7 @@ using Airerage.Core.Match;
 using Airerage.Core.Simulation;
 using Airerage.Runtime.Audio;
 using Airerage.Runtime.Simulation;
+using Airerage.Runtime.Settings;
 using Airerage.Runtime.UI;
 using Airerage.Runtime.UI.Shapes;
 using UnityEngine;
@@ -28,6 +29,8 @@ namespace Airerage.Runtime.Presentation
     ///     重ならないように、出してすぐ（_leadMergeSeconds 秒以内）にまた替わったら、出ている札の見出しを変えるだけにする。同点に並んだだけ・
     ///     初めての首位・ミッションサバイバル（ポイントは MissionHud が見せる）では出さない。
     ///   秒を数える告知（拠点の移動・100 枚のコイン・ホットエリアの予告）は、その時が来るまで出す。ほかの告知は NoticeSeconds 秒で引っ込む。
+    ///   大事な告知（拠点の移動・100 枚のコイン・ホットエリア・森の動物・首位の交代）は、大きな色の札で飛び出してから、いつもの大きさに縮む
+    ///   （「呼び出し」。NoticeCall。ユーザーの要望、2026-12-31: 音ではなく見た目で目立たせる）。キルログと、抜けた人の札は静かに出る。
     ///   画面が狭くて右の表と重なるときは札を小さくし、それでも入らなければタイマーの下に出す。
     /// - 画面を横切る帯（BannerStrip）: 100 枚のコインの予告の始まり「JACKPOT INCOMING」（虹色）。COIN RUSH の帯はなくした（2026-11-02）。
     /// 拠点・100 枚のコイン・ホットエリアの時刻は、ティック数とルールだけから決まる（BankRules、FieldCoinRules、HotAreaRules）。巻き戻しでもずれない。
@@ -109,6 +112,7 @@ namespace Airerage.Runtime.Presentation
         private readonly List<Rect> _rects = new List<Rect>();
         private readonly List<float> _widths = new List<float>();
         private readonly List<float> _presences = new List<float>();
+        private readonly List<float> _grows = new List<float>();
         private ISimulationFeed _feed;
         private GameAudio _audio;
         private MatchRules _rules;
@@ -182,6 +186,10 @@ namespace Airerage.Runtime.Presentation
 
             // 見出しが長ければ札を広げる（首位の交代の札。名前の長さが決まらないので）。
             public bool FitTitle;
+
+            // 大きな色の札で飛び出す告知か（NoticeCall）と、今の横の場所（並びが変わったときに、飛ばずに滑るように）。
+            public bool Call;
+            public float X = float.NaN;
 
             public bool Active => LeftAt < 0f;
         }
@@ -661,6 +669,7 @@ namespace Airerage.Runtime.Presentation
             {
                 _leadChip = AddTimed("lead", title, _leadColor);
                 _leadChip.FitTitle = true;
+                _leadChip.Call = true;
             }
             _leadChip.Rainbow = comeback;
             _leadChipAt = time;
@@ -731,7 +740,7 @@ namespace Airerage.Runtime.Presentation
             }
             if (chip == null)
             {
-                chip = new Chip { Key = key, AppearedAt = Time.time, Serial = ++_chipSerial };
+                chip = new Chip { Key = key, AppearedAt = Time.time, Serial = ++_chipSerial, Call = true };
                 _chips.Add(chip);
             }
             chip.Title = title;
@@ -750,10 +759,11 @@ namespace Airerage.Runtime.Presentation
         /// 札の置き場所（画面の座標。左上の角）を求める。widths は札の幅、presences は札の出ている割合（0〜1。出る途中・引っ込む途中は
         /// その割合だけ場所を取る）で、どちらも上から（新しい順）。rects に札の場所（大きさは scale を掛けた値）を入れ、札の大きさの倍率を返す。
         /// beside は、タイマーの右に入ったか（入らなければ、タイマーの下の fallbackTop から中央に積む）。
+        /// grows は、札ごとの大きさの倍率（飛び出している間の大事な告知。なければ全部 1）。右の表に重ならない所までで止める。
         /// タイマーの右では、札の左の斜めの縁をタイマーの右の縁に沿わせる。タイマーより下の札は、流れのバーにかからない所に置く。
         /// </summary>
         public static float Place(IReadOnlyList<float> widths, IReadOnlyList<float> presences, float screenWidth, float fallbackTop,
-            List<Rect> rects, out bool beside)
+            List<Rect> rects, out bool beside, IReadOnlyList<float> grows = null)
         {
             rects.Clear();
             float centerX = screenWidth * 0.5f;
@@ -783,13 +793,19 @@ namespace Airerage.Runtime.Presentation
             float y = beside ? ChipTop : fallbackTop;
             for (int i = 0; i < widths.Count; i++)
             {
-                float width = widths[i] * scale;
-                float height = ChipHeight * scale;
+                float grow = scale;
+                if (grows != null && grows[i] > 1f)
+                {
+                    float from = beside ? TimerPlate.RightEdgeAt(centerX, y) + ChipGap : 8f;
+                    grow = Mathf.Max(scale, Mathf.Min(scale * grows[i], ((beside ? right : screenWidth - 8f) - from) / widths[i]));
+                }
+                float width = widths[i] * grow;
+                float height = ChipHeight * grow;
                 float x;
                 if (beside)
                 {
                     // 札の左上の角が、タイマーの右の縁から ChipGap だけ右になる。
-                    x = TimerPlate.RightEdgeAt(centerX, y) + ChipGap - ChipSlant * scale;
+                    x = TimerPlate.RightEdgeAt(centerX, y) + ChipGap - ChipSlant * grow;
                     if (y + height > TimerPlate.Height + 2f)
                     {
                         x = Mathf.Max(x, centerX + TimerPlate.TimelineWidth * 0.5f + ChipGap);
@@ -800,7 +816,7 @@ namespace Airerage.Runtime.Presentation
                     x = (screenWidth - width) * 0.5f;
                 }
                 rects.Add(new Rect(x, y, width, height));
-                y += (ChipHeight + ChipGap) * scale * Mathf.Clamp01(presences[i]);
+                y += (ChipHeight * grow + ChipGap * scale) * Mathf.Clamp01(presences[i]);
             }
             return scale;
         }
@@ -824,6 +840,7 @@ namespace Airerage.Runtime.Presentation
             float now = Time.time;
             _widths.Clear();
             _presences.Clear();
+            _grows.Clear();
             for (int i = _chips.Count - 1; i >= 0; i--)
             {
                 Chip chip = _chips[i];
@@ -833,6 +850,7 @@ namespace Airerage.Runtime.Presentation
                 }
                 _widths.Add(chip.Width);
                 _presences.Add(Space(chip, now));
+                _grows.Add(chip.Call && chip.Active ? NoticeCall.Grow(now - chip.AppearedAt - SpaceSeconds) : 1f);
             }
             float top = _fallbackTop;
             if (_rules != null && MatchFlow.PhaseAt(_rules, _feed.Match, _feed.CurrentTick) == MatchPhase.Overtime)
@@ -844,7 +862,7 @@ namespace Airerage.Runtime.Presentation
             // （右の表も同じ倍率なので、右の表の分の空きもそのまま合う。HudScale。docs/23 6.4）。
             Matrix4x4 matrix = HudScale.Begin(new Vector2(Screen.width * 0.5f, 0f));
             HudScale.VisibleSpan(Screen.width, HudScale.Factor, out float left, out float span);
-            float scale = Place(_widths, _presences, span, top, _rects, out bool beside);
+            Place(_widths, _presences, span, top, _rects, out bool beside, _grows);
             ChipsBesideTheTimer = beside;
             Matrix4x4 scaled = GUI.matrix;
             for (int k = 0; k < _rects.Count; k++)
@@ -852,6 +870,12 @@ namespace Airerage.Runtime.Presentation
                 Chip chip = _chips[_chips.Count - 1 - k];
                 Rect rect = _rects[k];
                 rect.x += left;
+                if (HudCanvas.Painting)
+                {
+                    // 上の札が大きく出て、タイマーの高さより下へ押し出された札は、流れのバーの右まで滑って移る。
+                    chip.X = float.IsNaN(chip.X) ? rect.x : Mathf.Lerp(chip.X, rect.x, 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime));
+                }
+                rect.x = float.IsNaN(chip.X) ? rect.x : chip.X;
                 Rect onScreen = HudScale.ToScreen(scaled, rect);
                 if (!HudFade.ShowsLabelAt(onScreen.center))
                 {
@@ -867,6 +891,7 @@ namespace Airerage.Runtime.Presentation
                 {
                     continue;
                 }
+                float scale = rect.height / ChipHeight;
                 GUI.matrix = scaled * Matrix4x4.TRS(new Vector3(rect.x, rect.y, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
                 // キャラクターと重なったら透かす（HudOcclusion。札ごとに、出した順の番号で覚える）。
                 HudFade.Begin(_occlusion.AlphaFor(this, chip.Serial, onScreen));
@@ -911,11 +936,12 @@ namespace Airerage.Runtime.Presentation
             }
             const float lean = TimerPlate.EdgeSlope;
             float age = Time.time - chip.AppearedAt - SpaceSeconds;
-            float peel = chip.Active ? UiEase.Glide(UiEase.Span(age, SlideSeconds * 0.45f, CoverSeconds)) : 1f;
+            bool call = chip.Call && chip.Active && age < NoticeCall.Seconds;
+            float peel = !chip.Active ? 1f : chip.Call ? NoticeCall.Peel(age) : UiEase.Glide(UiEase.Span(age, SlideSeconds * 0.45f, CoverSeconds));
             // 秒が替わるたびに、数字が大きく出て戻り、秒の面が光る。
             float pop = chip.Active && chip.Seconds >= 0 ? Mathf.Exp(-9f * Mathf.Max(0f, Time.time - chip.SecondsAt)) : 0f;
             pop = pop < 0.02f ? 0f : pop;
-            bool moving = extend < 1f || peel < 1f || pop > 0f || chip.Rainbow || (chip.Kill && age < 1f);
+            bool moving = call || extend < 1f || peel < 1f || pop > 0f || chip.Rainbow || (chip.Kill && age < 1f);
             var center = new Vector2(chip.Width * 0.5f, ChipHeight * 0.5f);
             HudKey key = new HudKey().Add(chip.Title).Add(chip.Color).Add(chip.Seconds).Add(moving ? Time.frameCount : -1);
             if (HudCanvas.Begin(chip.Sheet, key, center, out ShapeBrush b))
@@ -925,6 +951,10 @@ namespace Airerage.Runtime.Presentation
                 {
                     b.ClipHalf(new Vector2(-chip.Width * 0.5f + ChipSlant * 0.5f, 0f), new Vector2(1f, -lean));
                 }
+                if (call)
+                {
+                    NoticeCall.Whip(b, chip.Width, lean, age, chip.Rainbow ? Skin.Gold : chip.Color);
+                }
                 b.Move(offset, 0f);
                 NoticeBlade.Paint(b, chip.Width, lean, chip.Seconds >= 0, chip.Color, chip.Rainbow, Time.time, pop);
                 if (peel > 0f)
@@ -933,12 +963,19 @@ namespace Airerage.Runtime.Presentation
                     {
                         PaintKill(b, chip, age, peel);
                     }
-                    else
+                    else if (!call || HudCanvas.IsPlain(chip.Title))
                     {
                         PaintTitle(b, chip, pop, peel);
                     }
                 }
-                NoticeBlade.Cover(b, chip.Width, lean, peel, chip.Color, chip.Rainbow, Time.time);
+                if (call)
+                {
+                    PaintCall(b, chip, age, peel);
+                }
+                else
+                {
+                    NoticeBlade.Cover(b, chip.Width, lean, peel, chip.Color, chip.Rainbow, Time.time);
+                }
             }
             if (extend < 1f)
             {
@@ -946,6 +983,22 @@ namespace Airerage.Runtime.Presentation
                 HudCanvas.ClipLabels(new Rect(-chip.Width * 0.5f + ChipSlant * 0.5f, -ChipHeight, chip.Width * 2f, ChipHeight * 2f));
             }
             HudCanvas.End();
+        }
+
+        // 飛び出している間の、色の面と大きな文字（NoticeCall）。日本語の名前が入る見出しは、筆の字で書けないので、字体で上に重ねる（色の面が半分
+        // 剥がれたところで、いつもの白い字に替える）。
+        private static void PaintCall(ShapeBrush b, Chip chip, float age, float peel)
+        {
+            const float lean = TimerPlate.EdgeSlope;
+            bool plain = HudCanvas.IsPlain(chip.Title);
+            string seconds = chip.Seconds >= 0 ? HudCanvas.Number(chip.Seconds) : null;
+            NoticeCall.Cover(b, chip.Width, lean, age, plain ? chip.Title : null, seconds, chip.Color, chip.Rainbow, Time.time, AccessibilitySettings.Current.Flash01);
+            if (!plain)
+            {
+                Rect box = NoticeCall.TitleBox(chip.Width, lean, seconds != null);
+                Color ink = peel > 0.5f ? Color.white : chip.Rainbow ? Skin.Ink : Skin.On(chip.Color);
+                HudCanvas.Text(chip.Title, box.xMin, NoticeBlade.Middle - TitleSize * 0.5f, TitleSize, 0f, ink, box.width, 0.04f);
+            }
         }
 
         private static void PaintTitle(ShapeBrush b, Chip chip, float pop, float peel)

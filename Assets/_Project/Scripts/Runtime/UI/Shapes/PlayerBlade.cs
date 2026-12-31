@@ -147,7 +147,7 @@ namespace Airerage.Runtime.UI.Shapes
             Color color = Tone(f.Color, f.Grey);
             HudSkin.EdgePlate(b, BladeWidth, Height, Skin.Ink, color, new Vector2(-Edge, -Edge), Cut);
             b.Save();
-            Skin.ClipBlade(b, BladeWidth, Height);
+            Skin.ClipBlade(b, BladeWidth, Height, Lean, Cut);
             b.Slant(0f, Y(DividerY * 0.5f), Width, DividerY, Lean, Skin.InkLift);
             float left = -BladeWidth * 0.5f;
             Color metal = Tone(HudGlyphs.Metal(f.Scored ? f.Rank : 4), f.Grey);
@@ -256,7 +256,7 @@ namespace Airerage.Runtime.UI.Shapes
                 return;
             }
             b.Save();
-            Skin.ClipBlade(b, BladeWidth, Height);
+            Skin.ClipBlade(b, BladeWidth, Height, Lean, Cut);
             var from = new Vector2(28f, 4f);
             for (int i = 0; i < 9; i++)
             {
@@ -281,7 +281,7 @@ namespace Airerage.Runtime.UI.Shapes
             Layout layout = Plain;
             float y = Y(layout.BottomRow.center.y) - 0.5f;
             b.Save();
-            Skin.ClipBlade(b, BladeWidth, Height);
+            Skin.ClipBlade(b, BladeWidth, Height, Lean, Cut);
             float left = -BladeWidth * 0.5f + RankWidth + StripWidth;
             b.Slant((left + BladeWidth * 0.5f) * 0.5f, y, BladeWidth * 0.5f - left, Height - DividerY, Lean, ActParts.Fade(back, alpha));
             b.Restore();
@@ -421,7 +421,7 @@ namespace Airerage.Runtime.UI.Shapes
             float step = (BladeWidth + 40f) / bands;
             float slide = Mathf.Repeat(time * 90f, step);
             b.Save();
-            Skin.ClipBlade(b, BladeWidth, Height);
+            Skin.ClipBlade(b, BladeWidth, Height, Lean, Cut);
             for (int i = -1; i < bands + 1; i++)
             {
                 float x = -BladeWidth * 0.5f - 20f + step * (i + 0.5f) + slide;
