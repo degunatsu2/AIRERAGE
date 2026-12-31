@@ -59,6 +59,8 @@ namespace Airerage.Runtime.UI
             public RectTransform Art;
             public SlantedFill Flood;
             public SlantedFill Tint;
+            // 名前と「›››」の、札の色に合わせて直す部品（流れ込んだ色の上では、その色に合わせる）。
+            public PlateInk[] Inks = System.Array.Empty<PlateInk>();
             public Color Theme;
             public LogoMotion Motion;
             public bool Hovered;
@@ -203,6 +205,11 @@ namespace Airerage.Runtime.UI
                 fx.LogoGraphic = fx.Logo.GetComponent<RawImage>();
                 fx.Question = fx.Logo.GetComponentInChildren<Text>(true);
             }
+            MenuOption option = icon.GetComponent<MenuOption>();
+            if (option != null)
+            {
+                fx.Inks = InksOf(option.LabelText, option.Chevrons);
+            }
             SlantedPlate plate = icon.GetComponent<SlantedPlate>();
             float slant = plate != null ? plate.Slant : 0.1f;
             // 札の中（札の色の上、ロゴと名前の下）に、色の流れ込みと衝撃波の光を重ねる。
@@ -228,6 +235,19 @@ namespace Airerage.Runtime.UI
                 fx.Face.enabled = false;
             }
             return fx;
+        }
+
+        private static PlateInk[] InksOf(params Graphic[] graphics)
+        {
+            var inks = new System.Collections.Generic.List<PlateInk>();
+            foreach (Graphic graphic in graphics)
+            {
+                if (graphic != null && graphic.TryGetComponent(out PlateInk ink))
+                {
+                    inks.Add(ink);
+                }
+            }
+            return inks.ToArray();
         }
 
         private static SlantedFill AddFill(RectTransform parent, string name, float slant, bool soft)
@@ -570,6 +590,11 @@ namespace Airerage.Runtime.UI
                 Color solid = icon.Theme;
                 solid.a = 1f;
                 icon.Flood.Set(0f, icon.Flood01, solid, solid);
+                Color under = icon.Flood01 > 0.5f ? solid : Color.clear;
+                foreach (PlateInk ink in icon.Inks)
+                {
+                    ink.SetUnder(under);
+                }
 
                 // C14: 色の輪が通ったときに光る。
                 float tint = now - icon.TintAt;
@@ -1033,6 +1058,10 @@ namespace Airerage.Runtime.UI
                 icon.Pop = 0f;
                 icon.Flood01 = 0f;
                 icon.Flood?.Set(0f, 0f, Color.clear, Color.clear);
+                foreach (PlateInk ink in icon.Inks)
+                {
+                    ink.SetUnder(Color.clear);
+                }
                 icon.Tint?.Set(0f, 0f, Color.clear, Color.clear);
                 icon.TintAt = -10f;
                 if (icon.Face != null)

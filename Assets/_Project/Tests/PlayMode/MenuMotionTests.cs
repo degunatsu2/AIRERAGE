@@ -460,6 +460,14 @@ namespace Airerage.PlayMode.Tests
                         Assert.That(borderValue, Is.LessThan(0.2f), $"{each.DisplayName} の選んだ札の縁が墨でない（中の色より濃い縁。docs/15 6.84）");
                     }
                 }
+                // 名前の色は、札の面でなく流れ込んだ色の明るさに合わせる（黄色やライムの上では墨）。
+                CharacterConfigAsset flooded = characters.CharacterAt(cursorIcon);
+                if (flooded != null)
+                {
+                    PlateInk ink = iconOption.LabelText.GetComponent<PlateInk>();
+                    Assert.That(ink, Is.Not.Null, "名前の札の文字に、面に合わせる部品がない");
+                    Assert.That(ink.Kind, Is.EqualTo(PlateInk.KindOf(flooded.ThemeColor)), "選んだ札の名前が、流れ込んだ色に合っていない");
+                }
                 // 白い背景はメインメニューと同じで、帯はカーソルのキャラクターの位置にある（色は画面のイメージカラー）。
                 Assert.That(characters.BackdropIndex, Is.EqualTo(cursorIcon), "白い背景の帯がカーソルのキャラクターの位置にない");
                 Assert.That(SameHue(backdrop.BandColor, training), Is.True, "白い背景の帯が画面のイメージカラーでない");

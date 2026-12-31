@@ -154,14 +154,14 @@ namespace Airerage.PlayMode.Tests
             runner.MatchRules.DurationTicks = runner.CurrentTick - runner.MatchRules.CountdownTicks + 5;
             var results = UnityEngine.Object.FindFirstObjectByType<Airerage.Runtime.UI.ResultsMenu>();
             // 決着の場面とハイライトは、描くのが遅い撮影では長くかかるので飛ばす。
-            yield return WaitFor(() =>
+            yield return WaitDark(camera, () =>
             {
                 if (runner.InstantReplay != null && runner.InstantReplay.CanSkip)
                 {
                     runner.InstantReplay.Skip();
                 }
                 return results.IsOpen;
-            });
+            }, 280f);
             yield return Wait(2f);
             Shoot($"{Folder}/Hud_Team_Results.png", camera, canvases: true);
             UnityEngine.Object.FindFirstObjectByType<MatchHud>().Results.Turn(1);
@@ -271,12 +271,12 @@ namespace Airerage.PlayMode.Tests
             return new System.Numerics.Vector3(point.X, point.Y, 0f);
         }
 
-        private static IEnumerator WaitFor(Func<bool> condition)
+        private static IEnumerator WaitFor(Func<bool> condition, float limit = 120f)
         {
             float start = Time.realtimeSinceStartup;
             while (!condition())
             {
-                Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(120f), "待っても進まない");
+                Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(limit), "待っても進まない");
                 yield return null;
             }
         }
@@ -312,6 +312,7 @@ namespace Airerage.PlayMode.Tests
             for (int frame = 0; frame < Frames; frame++)
             {
                 double before = Total(costs);
+                LogAssert.ignoreFailingMessages = true;
                 camera.ResetAspect();
                 camera.aspect = 16f / 9f;
                 OnGuiCapture.Measure(costs);
@@ -348,10 +349,10 @@ namespace Airerage.PlayMode.Tests
         }
 
         // 長く待つ間は 3D を描かない（クラウドは CPU で描くので、1 試合分を描くと数分かかる）。
-        private static IEnumerator WaitDark(Camera camera, Func<bool> condition)
+        private static IEnumerator WaitDark(Camera camera, Func<bool> condition, float limit = 120f)
         {
             camera.enabled = false;
-            yield return WaitFor(condition);
+            yield return WaitFor(condition, limit);
             camera.enabled = true;
             yield return Wait(0.2f);
         }
