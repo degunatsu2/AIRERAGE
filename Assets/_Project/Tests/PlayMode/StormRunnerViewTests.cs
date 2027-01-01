@@ -133,7 +133,8 @@ namespace Airerage.PlayMode.Tests
                 for (int k = 0; k < fan.Length; k++)
                 {
                     Assert.That((fan[k].position - foot.Heel).magnitude, Is.InRange(0.03f, 0.1f), "羽がかかとから少し離れて浮いていない");
-                    Assert.That(Vector3.Dot(fan[k].right, foot.Back), Is.GreaterThan(0.3f), "羽がかかとの後ろへ伸びていない");
+                    Assert.That(Vector3.Dot(fan[k].right, (foot.Back + foot.Side).normalized), Is.GreaterThan(0.5f), "羽がかかとの後ろから外側へ伸びていない");
+                    Assert.That(Vector3.Dot(fan[k].right, foot.Side), Is.GreaterThan(0.3f), "羽が体の外側へ開いていない（正面から足の後ろに隠れる）");
                     Assert.That(Vector3.Dot(fan[k].right, foot.Out), Is.GreaterThan(0.2f), "羽が足の外側へ傾いていない");
                     if (k > 0)
                     {

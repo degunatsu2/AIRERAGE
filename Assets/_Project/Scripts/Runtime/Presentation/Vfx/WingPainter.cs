@@ -19,11 +19,14 @@ namespace Airerage.Runtime.Presentation.Vfx
         /// <summary>足の外側への向き（左足なら本人の左。世界の座標、長さ 1。Back と直角）。</summary>
         public Vector3 Out;
 
+        /// <summary>体の外側への向き（もう片方の脚から離れる向き。世界の座標、長さ 1）。つま先を開いた足では、Out と違う向きになる。</summary>
+        public Vector3 Side;
+
         /// <summary>heel と、つま先からかかと・足首からすねへの向きから作る。away は、もう片方の足からこの足の側への向き（外側を決める）。</summary>
         public static FootPose Of(Vector3 heel, Vector3 back, Vector3 shin, Vector3 away)
         {
             Vector3 side = Vector3.Cross(back, shin).normalized;
-            return new FootPose { Heel = heel, Back = back.normalized, Shin = shin.normalized, Out = Vector3.Dot(side, away) < 0f ? -side : side };
+            return new FootPose { Heel = heel, Back = back.normalized, Shin = shin.normalized, Out = Vector3.Dot(side, away) < 0f ? -side : side, Side = away.normalized };
         }
     }
 
@@ -63,8 +66,10 @@ namespace Airerage.Runtime.Presentation.Vfx
         private static readonly float[] Delay = { 0f, 0.05f, 0.10f };
 
         // 羽の並ぶ面を、足の真後ろから外側へ傾ける角度と、付け根を足の真ん中から外側へずらす長さ（m）。
-        private const float OutDegrees = 32f;
-        private const float OutShift = 0.018f;
+        private const float OutDegrees = 44f;
+        private const float OutShift = 0.028f;
+        // 体の横の向きとの間の、最も大きい角度。つま先を開いて立つと、かかとが内側へ向き、羽が足の後ろに隠れるので、外側へ回して足首の横に出す。
+        private const float SideRoom = 50f;
 
         // 真後ろへ戻ろうとする強さ（足の向きを 1 として）と、すねとの間に空ける角度（つま先を伸ばしても、上の羽がふくらはぎに入らない）。
         private const float RestPull = 0.35f;
@@ -134,6 +139,12 @@ namespace Airerage.Runtime.Presentation.Vfx
             // すねの側を上にする（aim と直角）。
             Vector3 up = Vector3.ProjectOnPlane(shin, aim).normalized;
             Vector3 along = Quaternion.AngleAxis(Vector3.Dot(Vector3.Cross(up, aim), foot.Out) > 0f ? OutDegrees : -OutDegrees, up) * aim;
+            Vector3 side = Vector3.ProjectOnPlane(foot.Side, up);
+            float hidden = side.sqrMagnitude > 0.1f ? Vector3.Angle(along, side) - SideRoom : 0f;
+            if (hidden > 0f)
+            {
+                along = Vector3.RotateTowards(along, side.normalized, hidden * Mathf.Deg2Rad, 0f).normalized;
+            }
             return Quaternion.LookRotation(Vector3.Cross(along, up), up);
         }
 

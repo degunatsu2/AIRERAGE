@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using Airerage.Core.Match;
+using Airerage.Runtime.Data;
 using Airerage.Runtime.Flow;
 using Airerage.Runtime.Presentation;
 using Airerage.Runtime.Simulation;
@@ -47,11 +48,13 @@ namespace Airerage.PlayMode.Tests
                 CharacterSelectScreen join = menu.CharacterSelect;
                 yield return Tap(keyboard, Key.Enter);
                 yield return Press(gamepad, GamepadButton.South);
-                // P1 は、3D モデルのある STORM RUNNER にする（結果の画面で、本人が立つのを確かめる。docs/15 6.85）。
-                for (int i = 0; i < join.Count && CharacterModelSet.Load().IndexOf(join.CharacterAt(join.CharacterOf(0)).Costume) < 0; i++)
+                // P1 は、決めの動きのある 3D モデルを持つ STORM RUNNER にする（結果の画面で、本人が立つのを確かめる。docs/15 6.85）。
+                // 前に選んだキャラクターから始まるので、モデルはあっても決めの動きのない JUGGERNAUT のときも動かす。
+                for (int i = 0; i < join.Count && !HasDecidedPose(join.CharacterAt(join.CharacterOf(0))); i++)
                 {
                     yield return Tap(keyboard, Key.DownArrow);
                 }
+                Assert.That(HasDecidedPose(join.CharacterAt(join.CharacterOf(0))), Is.True, "決めの動きのあるキャラクターを選べない");
                 yield return Tap(keyboard, Key.Enter);
                 yield return Press(gamepad, GamepadButton.DpadDown);
                 int p1 = join.CharacterOf(0);
@@ -168,6 +171,14 @@ namespace Airerage.PlayMode.Tests
                 InputSystem.settings.editorInputBehaviorInPlayMode = savedBehavior;
                 InputSystem.settings.backgroundBehavior = savedBackground;
             }
+        }
+
+        // 決めた姿の動きを持つ、人型の 3D モデルのキャラクターか。
+        private static bool HasDecidedPose(CharacterConfigAsset character)
+        {
+            CharacterModelSet models = CharacterModelSet.Load();
+            int index = models.IndexOf(character.Costume);
+            return index >= 0 && models.Entries[index].Prefab is HumanoidModelView human && human.HasClip(SelectModelStage.DecidedClip);
         }
 
         private static IEnumerator Tap(Keyboard keyboard, Key key)
