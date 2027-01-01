@@ -31,7 +31,7 @@ namespace Airerage.PlayMode.Tests
     /// 人型の 3D モデルの動きを、本物のシミュレーションを台本の入力で動かして 1 ティックずつ撮る（docs/27 12 章。見た目の確認用で、名前で
     /// 選んだときだけ動く）。1 フレームを 1/60 秒に決めて進めるので、描くのが遅い PC で撮っても動きの速さは変わらない。
     /// 環境変数: AIRERAGE_FILM_TAKES = 撮る場面（カンマ区切り。なければ全部）、AIRERAGE_FILM_SIZE = 幅x高さ（なければ 640x480）、
-    /// AIRERAGE_FILM_ZOOM = 寄り具合（なければ 1）、AIRERAGE_FILM_EVERY = 何ティックごとに撮るか（なければ 1）、AIRERAGE_FILM_FULL = 1 なら試合と同じ画質（影・画面の効果）で描く、
+    /// AIRERAGE_FILM_ZOOM = 寄り具合（なければ 1）、AIRERAGE_FILM_TURN = カメラを縦の軸の周りに回す角度（なければ 0。右を向いた人の正面は -90）、AIRERAGE_FILM_RISE = 見る高さをずらす長さ（m。足もとは -0.7）、AIRERAGE_FILM_EVERY = 何ティックごとに撮るか（なければ 1）、AIRERAGE_FILM_FULL = 1 なら試合と同じ画質（影・画面の効果）で描く、
     /// AIRERAGE_FILM_AA = 縁をなめらかにする倍数（なければ 4。1 にすると、GPU のない PC では数倍速い。2 は、GPU のないクラウドでは真っ黒に写る）、
     /// AIRERAGE_FILM_CLEAN = 1 なら検証用の枠と線を写さない、AIRERAGE_FILM_SMOOTH = 1 ならアニメ調の動き（docs/26 8.8）を使わない。
     /// 絵は Logs/Film/場面/0000.png（番号はティック）。xvfb-run と -force-glcore で動かす。
@@ -261,6 +261,8 @@ namespace Airerage.PlayMode.Tests
             private readonly RenderTexture _texture;
             private readonly Texture2D _image;
             private readonly float _zoom = float.Parse(Setting("ZOOM", "1"), CultureInfo.InvariantCulture);
+            private readonly float _rise = float.Parse(Setting("RISE", "0"), CultureInfo.InvariantCulture);
+            private readonly float _turn = float.Parse(Setting("TURN", "0"), CultureInfo.InvariantCulture);
 
             public Studio(string size)
             {
@@ -279,7 +281,8 @@ namespace Airerage.PlayMode.Tests
                     skin.forceMatrixRecalculationPerRender = true;
                 }
                 float distance = height / _zoom * 0.5f / Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
-                camera.transform.SetPositionAndRotation(center + Vector3.back * distance, Quaternion.identity);
+                Quaternion turn = Quaternion.Euler(0f, _turn, 0f);
+                camera.transform.SetPositionAndRotation(center + Vector3.up * _rise + turn * Vector3.back * distance, turn);
                 RenderTexture previous = camera.targetTexture;
                 camera.targetTexture = _texture;
                 camera.Render();

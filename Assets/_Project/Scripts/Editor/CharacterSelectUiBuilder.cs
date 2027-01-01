@@ -88,7 +88,7 @@ namespace Airerage.Editor
             MenuUiBuilder.StyleTitle(MenuUiBuilder.CreateText(panel, "Title", "CHARACTER SELECT", 50, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), Vector2.zero, new Vector2(720f, 70f), MenuUiBuilder.Ink, false), MenuUiBuilder.Accent);
             // どの札を選んでいるかは、札の左の人ごとの印で示す（ワイヤーのカーソルは張らない。同じ所に重なる）。
-            Object.DestroyImmediate(panel.GetComponentInChildren<WireCursor>(true).gameObject);
+            MenuUiBuilder.DropWireCursor(panel);
             // 設定の行（ローカル対戦の時間の制限・モード・CPU の数）は、白い背景の幅に収まるように、長いときは縮める。
             Text timeLimit = AccentTint.MarkOnWhite(MenuUiBuilder.CreateText(panel, "TimeLimit", string.Empty, 24, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(MenuUiBuilder.TitleLeft, -146f), new Vector2(PanelWidth - PlateLeft - 40f, 34f), MenuUiBuilder.Accent, false));

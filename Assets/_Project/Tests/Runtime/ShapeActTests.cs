@@ -176,10 +176,15 @@ namespace Airerage.Runtime.Tests
             foreach (int count in new[] { 2, 4, 7, 12, 105 })
             {
                 float linger = PraiseAct.Hold(PraiseAct.StageOf(count));
-                yield return Case($"Combo {count}", 0f, 0.8f + linger, (b, t) => combo.Paint(b, new ComboAct.Look
+                yield return Case($"Combo {count}", 0f, 0.8f + linger, (b, t) =>
                 {
-                    Left = -Width * 0.5f, Y = 340f, Count = count, Coins = count * 7f, Hitstun = Mathf.Clamp01(1f - t), Age = t, Born = t, Ended = t - 0.8f, Linger = linger, Alpha = 1f,
-                }));
+                    var look = new ComboAct.Look
+                    {
+                        Left = -Width * 0.5f, Y = 340f, Count = count, Coins = count * 7f, Hitstun = Mathf.Clamp01(1f - t), Age = t, Born = t, Ended = t - 0.8f, Linger = linger, Alpha = 1f,
+                    };
+                    combo.Paint(b, look);
+                    combo.PaintPraise(b, look);
+                });
             }
             var result = new ResultAct();
             var rows = new[] { new Rect(1130f, 230f, 640f, 144f), new Rect(1130f, 418f, 640f, 144f), new Rect(1130f, 606f, 640f, 144f) };

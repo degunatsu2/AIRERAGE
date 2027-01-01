@@ -514,7 +514,7 @@ public static class Scenes
 
     private static void PaintCombo(ComboAct act, ShapeBrush brush, float width, int count, float t, float at, float ended, float y)
     {
-        act.Paint(brush, new ComboAct.Look
+        var look = new ComboAct.Look
         {
             Left = -width * 0.5f,
             Y = y,
@@ -526,7 +526,9 @@ public static class Scenes
             Ended = t - ended,
             Linger = PraiseAct.Hold(PraiseAct.StageOf(count)),
             Alpha = 1f,
-        });
+        };
+        act.Paint(brush, look);
+        act.PaintPraise(brush, look);
     }
 
     // 右の端・左上の角・下の端で、1 秒ごとに。

@@ -159,20 +159,6 @@ namespace Airerage.Runtime.Audio
             source.PlayScheduled(at);
         }
 
-        /// <summary>まだ鳴り始めていない予約を取り消す（演出を飛ばしたとき）。</summary>
-        public void CancelScheduled()
-        {
-            double now = AudioSettings.dspTime;
-            for (int i = 0; i < _sources.Length; i++)
-            {
-                if (_sources[i].clip != null && _until[i] - Length(_sources[i].clip, _sources[i].pitch) > now)
-                {
-                    _sources[i].Stop();
-                    _until[i] = now;
-                }
-            }
-        }
-
         private static double Length(AudioClip clip, float pitch) => clip.length / Math.Max(0.05f, Mathf.Abs(pitch));
 
         // 空いている音源（なければ、いちばん先に鳴り終わるもの）。

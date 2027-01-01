@@ -223,8 +223,10 @@ namespace Airerage.Runtime.Presentation
             }
             for (int i = 0; i < 2; i++)
             {
-                feet[i].Heel = _feet[i].TransformPoint(_heels[i]);
-                feet[i].Back = _feet[i].TransformDirection(_heelwards[i]).normalized;
+                // 足の骨の親はすねの骨、その親はももの骨。外側は、もう片方のももの付け根から離れる向き（脚が交わっても入れ替わらない）。
+                Transform knee = _feet[i].parent;
+                feet[i] = FootPose.Of(_feet[i].TransformPoint(_heels[i]), _feet[i].TransformDirection(_heelwards[i]), knee.position - _feet[i].position,
+                    knee.parent.position - _feet[1 - i].parent.parent.position);
             }
             return true;
         }

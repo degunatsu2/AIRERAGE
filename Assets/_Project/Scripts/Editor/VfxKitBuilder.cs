@@ -52,7 +52,7 @@ namespace Airerage.Editor
             kit.Bow = Keep(kit, Bow());
             kit.Ring = Keep(kit, Ring());
             kit.Strip = Keep(kit, Strip());
-            kit.Wing = Keep(kit, WingFeathers());
+            kit.Wing = Keep(kit, WingFeather());
             Drop<Mesh>(kit, "WingFrame");
             kit.Plume = Keep(kit, Plume());
             kit.Shards2D = Keep(kit, ShardBurst());
@@ -415,31 +415,19 @@ namespace Airerage.Editor
             return new[] { At(0f, -0.16f), At(0.20f, -0.5f), At(0.80f, -0.26f), At(1f, 0.34f), At(0.24f, 0.5f), At(0.05f, 0.30f) };
         }
 
-        // 光の羽 1 組（3 枚。真ん中の羽の付け根が原点、+X が先）。上の組と下の組は、同じ形を大きさと向きを変えて置く（WingPainter）。
-        private static Mesh WingFeathers()
+        // 光の羽 1 枚（付け根が原点、+X が先）。足 1 つに 3 枚を、大きさと向きを変えて置く（WingPainter）。
+        private static Mesh WingFeather()
         {
-            var facets = new Facets();
-            Vector2[] roots = { new Vector2(0.105f, 0.125f), Vector2.zero, new Vector2(-0.075f, -0.125f) };
-            float[] degrees = { 15f, 0f, -16f };
-            float[] lengths = { 0.74f, 0.60f, 0.42f };
-            float[] widths = { 0.135f, 0.125f, 0.110f };
-            for (int i = 0; i < 3; i++)
+            const float length = WingPainter.MeshLength, width = 0.135f;
+            // たたんだ形は、かかとの側の 1 点。そこから、光が放たれるように伸びる。
+            var facets = new Facets { Open = new Facets.Pose(Vector2.zero), Folded = new Facets.Pose(new Vector2(-0.34f, 0f), 0f, 0.08f), Order = 0.5f };
+            facets.Feather(FeatherShape(length, width), length, 0.0110f, 0.060f);
+            // 羽の先から離れて流れていく粒。
+            for (int k = 0; k < 5; k++)
             {
-                facets.Open = new Facets.Pose(roots[i], degrees[i]);
-                // たたんだ形は、かかとの側の 1 点。そこから、光が放たれるように伸びる。
-                facets.Folded = new Facets.Pose(new Vector2(-0.34f, 0f), degrees[i], 0.08f);
-                facets.Order = 0.45f + 0.25f * i;
-                facets.Strength = 1f;
-                facets.Depth = 0.03f * i;
-                facets.Feather(FeatherShape(lengths[i], widths[i]), lengths[i], 0.0110f, 0.060f);
-                // 羽の先から離れて流れていく粒。
-                int specks = 5 - i;
-                for (int k = 0; k < specks; k++)
-                {
-                    float spread = Mathf.Repeat(k * 0.618f + i * 0.31f, 1f);
-                    facets.Speck(new Vector2(lengths[i] * Mathf.Lerp(0.55f, 0.98f, spread), widths[i] * Mathf.Lerp(-0.45f, 0.5f, Mathf.Repeat(k * 0.382f + 0.2f, 1f))),
-                        new Vector2(0.30f, 0.02f * (k % 3 - 1)), Mathf.Lerp(0.016f, 0.030f, Mathf.Repeat(k * 0.7549f, 1f)), Mathf.Repeat(k * 0.618f + i * 0.4f, 1f), Mathf.Lerp(0.75f, 1.15f, spread));
-                }
+                float spread = Mathf.Repeat(k * 0.618f, 1f);
+                facets.Speck(new Vector2(length * Mathf.Lerp(0.55f, 0.98f, spread), width * Mathf.Lerp(-0.45f, 0.5f, Mathf.Repeat(k * 0.382f + 0.2f, 1f))),
+                    new Vector2(0.30f, 0.02f * (k % 3 - 1)), Mathf.Lerp(0.016f, 0.030f, Mathf.Repeat(k * 0.7549f, 1f)), Mathf.Repeat(k * 0.618f, 1f), Mathf.Lerp(0.75f, 1.15f, spread));
             }
             return facets.Build("Wing");
         }

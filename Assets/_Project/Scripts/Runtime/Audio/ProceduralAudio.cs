@@ -347,10 +347,10 @@ namespace Airerage.Runtime.Audio
         /// <summary>扉が開く（錠が外れ、重い扉が左右へ滑って止まる）。</summary>
         UiGateOpen,
 
-        /// <summary>タイトルの演出（TitleOpening）: 色の柱が次々に差し込み、ワイヤーが走り抜ける（0.63 秒でアンカーに届く）。</summary>
+        /// <summary>タイトルの演出（TitleOpening）: 色の柱が次々に差し込み、ワイヤーが走り抜ける（0.63 秒でアンカーに届く）。今は鳴らさない（2027-01-01）。</summary>
         TitleRush,
 
-        /// <summary>タイトルの演出: ワイヤーがアンカーに刺さり、空が開く。</summary>
+        /// <summary>タイトルの演出: ワイヤーがアンカーに刺さり、空が開く。今は鳴らさない（2027-01-01）。</summary>
         TitleConnect,
 
         /// <summary>始まりの合図「ON YOUR MARKS」。</summary>

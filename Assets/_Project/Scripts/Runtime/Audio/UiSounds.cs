@@ -78,20 +78,6 @@ namespace Airerage.Runtime.Audio
             Remember(id);
         }
 
-        /// <summary>
-        /// 効果音を、音の処理の時計（AudioSettings.dspTime）の時刻 dspTime ちょうどに鳴らす（曲の拍に重ねる音。タイトルの演出）。少し前もって
-        /// 呼ぶ。飛ばしたら <see cref="CancelScheduled"/>。
-        /// </summary>
-        public void PlayAt(SoundId id, double dspTime, float volume = 1f, float semitones = 0f)
-        {
-            AudioClip clip = _picker.Next(id, out float pitch);
-            _voices.PlayAt(clip, _volume * _scale * volume, pitch * Mathf.Pow(2f, semitones / 12f), dspTime);
-            Remember(id);
-        }
-
-        /// <summary>まだ鳴り始めていない予約（PlayAt）を取り消す。</summary>
-        public void CancelScheduled() => _voices.CancelScheduled();
-
         private void Remember(SoundId id)
         {
             _history.Add(id);

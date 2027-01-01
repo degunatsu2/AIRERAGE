@@ -77,15 +77,6 @@ namespace Airerage.Runtime
             Add("sound", at, id, volume, pitch, _now);
         }
 
-        /// <summary>まだ鳴っていない予約を取り消した。</summary>
-        public static void SoundCancel(int voices)
-        {
-            if (On)
-            {
-                Add("cancel", _now, voices);
-            }
-        }
-
         public static void Music(int host, int source, string clip, double at, double end, int from, float speed)
         {
             if (On)

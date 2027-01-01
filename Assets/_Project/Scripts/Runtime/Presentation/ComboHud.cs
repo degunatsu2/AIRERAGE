@@ -243,7 +243,7 @@ namespace Airerage.Runtime.Presentation
             return null;
         }
 
-        // 相手の名前（刃の下に付く小さな札）と、キャラクターと重なったかの確かめ。
+        // 相手の名前（刃の下に付く小さな札）と、その手前に重なる褒め言葉の札（2027-01-01 のユーザーの要望）。キャラクターと重なったかも確かめる。
         private void OnGUI()
         {
             if (_entries.Count == 0)
@@ -263,6 +263,27 @@ namespace Airerage.Runtime.Presentation
                 HudFade.Begin(entry.Fade);
                 SlantLabel.Draw(new Vector2(22f * unit, middle + (ComboAct.Height * 0.5f + 22f) * unit), 0f, 30f * unit, _everyone ? entry.Label : "vs " + entry.Label,
                     ComboAct.Tier(entry.Count), show);
+                HudFade.End();
+            }
+            if (!HudCanvas.Painting)
+            {
+                return;
+            }
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                if (_entries[i].Active)
+                {
+                    continue;
+                }
+                ComboAct.Look look = LookOf(_entries[i], i);
+                look.Alpha = 1f;
+                HudFade.Begin(_entries[i].Fade);
+                ShapeBrush brush = HudCanvas.Begin(Vector2.zero);
+                brush.Save();
+                brush.Scale(unit);
+                _act.PaintPraise(brush, look);
+                brush.Restore();
+                HudCanvas.End();
                 HudFade.End();
             }
         }

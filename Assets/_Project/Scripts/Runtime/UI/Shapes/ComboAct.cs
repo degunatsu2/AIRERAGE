@@ -51,11 +51,39 @@ namespace Airerage.Runtime.UI.Shapes
         public static float Slide(in Look look) =>
             -(Length + 200f) * (1f - UiEase.Expo(UiEase.Span(look.Born, 0f, 0.2f))) - (Length + 340f) * Leaving(look);
 
-        /// <summary>1 つ分を描く。</summary>
+        // 褒め言葉の札が当たったときの、刃の揺れ。
+        private static float Jolt(in Look look) => look.Quiet ? 0f : PraiseAct.Jolt(look.Ended);
+
+        // 刃の長さ（数が増えるほど長い）。
+        private static float TipOf(in Look look) => Length + Mathf.Min(look.Count, 14) * 9f;
+
+        private static bool Hidden(in Look look) => look.Alpha <= 0f || Leaving(look) >= 1f;
+
+        // 刃と一緒に動く座標へ移る。
+        private static void Enter(ShapeBrush b, in Look look)
+        {
+            b.Save();
+            b.Alpha = look.Alpha;
+            b.Move(look.Left + Slide(look), look.Y);
+            b.Rotate(-1.6f * Jolt(look));
+        }
+
+        /// <summary>褒め言葉の札を描く。名前の札（刃の下に付く）の上に重なるので、刃（<see cref="Paint"/>）と分けて、名前の札より後に描く。</summary>
+        public void PaintPraise(ShapeBrush b, in Look look)
+        {
+            if (look.Ended < 0f || Hidden(look))
+            {
+                return;
+            }
+            Enter(b, look);
+            _praise.Paint(b, PraiseAct.StageOf(look.Count), look.Ended, TipOf(look), look.Quiet);
+            b.Restore();
+        }
+
+        /// <summary>1 つ分の刃を描く（褒め言葉の札は <see cref="PaintPraise"/>）。</summary>
         public void Paint(ShapeBrush b, in Look look)
         {
-            float leave = Leaving(look);
-            if (look.Alpha <= 0f || leave >= 1f)
+            if (Hidden(look))
             {
                 return;
             }
@@ -64,15 +92,10 @@ namespace Airerage.Runtime.UI.Shapes
             bool stepped = stage > 0 && look.Count == PraiseAct.CountOf(stage) && look.Age < 0.4f;
             float kick = 1f - UiEase.Expo(UiEase.Span(look.Age, 0f, 0.3f));
             bool invert = !look.Quiet && look.Age < 0.034f && look.Ended < 0f;
-            float extra = Mathf.Min(look.Count, 14) * 9f;
             // 褒め言葉の札が当たると、刃が少し伸びて、右下が沈んでから戻る。
-            float jolt = look.Quiet ? 0f : PraiseAct.Jolt(look.Ended);
-            float right = Length + extra + 70f * kick + 14f * jolt;
-            b.Save();
-            b.Alpha = look.Alpha;
-            b.Move(look.Left + Slide(look), look.Y);
-            b.Rotate(-1.6f * jolt);
-            float tip = Length + extra;
+            float tip = TipOf(look);
+            float right = tip + 70f * kick + 14f * Jolt(look);
+            Enter(b, look);
             if (look.Ended >= 0f)
             {
                 _praise.PaintBack(b, stage, look.Ended, tip);
@@ -122,17 +145,13 @@ namespace Airerage.Runtime.UI.Shapes
             b.Restore();
             // のけぞりの残り（刃の下の辺に沿う、斜めの線）。
             float y = -Height * 0.5f + 15f;
-            float full = Length + extra - 96f;
+            float full = tip - 96f;
             Bar(b, 34f, full, y, 9f, invert ? ActParts.Fade(ActParts.Ink, 0.25f) : new Color(1f, 1f, 1f, 0.16f));
             if (look.Hitstun > 0f)
             {
                 Color fill = Color.Lerp(new Color(1f, 0.2f, 0.16f), invert ? ActParts.Ink : tier, UiEase.Clamp01(look.Hitstun * 3f));
                 Bar(b, 34f, full * look.Hitstun, y, 9f, fill);
                 Bar(b, 34f + full * look.Hitstun - 5f, 10f, y, 15f, invert ? ActParts.Ink : Color.white);
-            }
-            if (look.Ended >= 0f)
-            {
-                _praise.Paint(b, stage, look.Ended, tip, look.Quiet);
             }
             b.Restore();
         }

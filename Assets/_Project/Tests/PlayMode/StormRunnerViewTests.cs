@@ -115,23 +115,33 @@ namespace Airerage.PlayMode.Tests
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Super), default });
             yield return WaitSeconds(0.3f);
             Assert.That(boost.ShowsCastle(0), Is.True, "キャッスルインジエアーの風を出さない");
-            // 羽は足につながらず、つま先からかかとへの線を後ろへ延ばした所に、足ごとに上と下の 2 組が浮く。骨組みはない（ユーザーの要望、2026-12-31）。
-            Transform[] Drawn(Mesh mesh) => Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
-                .Where(part => part.sharedMesh == mesh && part.GetComponent<MeshRenderer>().enabled).Select(part => part.transform).ToArray();
-            Transform[] wings = Drawn(VfxKit.Load().Wing);
-            Assert.That(wings.Length, Is.EqualTo(4), "光の翼の羽が、足ごとに 2 組でない");
+            // 足ごとに 3 枚の羽が、かかとから少し離れた所に 1 枚ずつ浮き、かかとの後ろへ放射状に、足の外側へ傾いて開く（2027-01-01 のユーザーの図）。
+            Transform[] wings = Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
+                .Where(part => part.sharedMesh == VfxKit.Load().Wing && part.GetComponent<MeshRenderer>().enabled).Select(part => part.transform).ToArray();
+            Assert.That(wings.Length, Is.EqualTo(2 * WingPainter.Feathers), "光の翼の羽が、足ごとに 3 枚でない");
             CharacterView view = feed2.ViewOf(0);
             var feet = new FootPose[2];
             Assert.That(view.TryGetFeet(feet), Is.True, "足の位置が取れない");
+            Assert.That(Vector3.Dot(feet[0].Out, feet[1].Out), Is.LessThan(-0.5f), "左右の足の外側が、反対の向きでない");
             foreach (FootPose foot in feet)
             {
-                Vector3 middle = Vector3.zero;
-                foreach (Transform wing in wings.OrderBy(wing => Mathf.Abs(wing.position.z - foot.Heel.z)).Take(2))
+                FootPose other = foot.Heel == feet[0].Heel ? feet[1] : feet[0];
+                Transform[] own = wings.Where(wing => Vector3.Dot(wing.right, foot.Out) > Vector3.Dot(wing.right, other.Out)).ToArray();
+                Assert.That(own.Length, Is.EqualTo(WingPainter.Feathers), "羽が、それぞれの足の外側へ 3 枚ずつ開いていない");
+                Vector3 up = Vector3.ProjectOnPlane(foot.Shin, foot.Back).normalized;
+                Transform[] fan = own.OrderByDescending(wing => Vector3.Dot(wing.right, up)).ToArray();
+                for (int k = 0; k < fan.Length; k++)
                 {
-                    middle += (wing.position - foot.Heel) * 0.5f;
+                    Assert.That((fan[k].position - foot.Heel).magnitude, Is.InRange(0.03f, 0.1f), "羽がかかとから少し離れて浮いていない");
+                    Assert.That(Vector3.Dot(fan[k].right, foot.Back), Is.GreaterThan(0.3f), "羽がかかとの後ろへ伸びていない");
+                    Assert.That(Vector3.Dot(fan[k].right, foot.Out), Is.GreaterThan(0.2f), "羽が足の外側へ傾いていない");
+                    if (k > 0)
+                    {
+                        Assert.That(Vector3.Angle(fan[k].right, fan[k - 1].right), Is.InRange(8f, 45f), "羽が放射状に開いていない");
+                        Assert.That(fan[k].localScale.x, Is.LessThan(fan[k - 1].localScale.x), "下の羽ほど短くない");
+                        Assert.That(Vector3.Dot(fan[k].position - fan[k - 1].position, up), Is.LessThan(-0.015f), "羽の付け根が上から順に並んでいない");
+                    }
                 }
-                Assert.That(middle.magnitude, Is.InRange(0.06f, 0.2f), "羽がかかとから少し離れて浮いていない");
-                Assert.That(Vector3.Dot(middle.normalized, foot.Back), Is.GreaterThan(0.6f), "羽がかかとの延長線のあたりにない");
                 Assert.That(foot.Heel.y, Is.LessThan(view.transform.position.y - 0.3f), "足の位置が、体の下にない");
             }
             // R の間は、ストックホルダーのコアが光る。

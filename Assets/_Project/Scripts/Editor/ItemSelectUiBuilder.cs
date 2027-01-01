@@ -37,7 +37,7 @@ namespace Airerage.Editor
                 new Vector2(0f, 1f), new Vector2(MenuUiBuilder.TitleLeft, -148f), new Vector2(900f, 38f), MenuUiBuilder.Accent, false));
             note.font = GameFonts.JapaneseBold;
             // 札の左にキーとチェックの箱が並ぶ画面なので、カーソルのワイヤーは張らない（箱に重なる）。
-            Object.DestroyImmediate(panel.GetComponentInChildren<WireCursor>(true).gameObject);
+            MenuUiBuilder.DropWireCursor(panel);
 
             RectTransform content = OnlineMenuUiBuilder.CreateScrollArea(panel, ScrollPosition, ScrollSize, out ScrollRect scroll, -1f, PanelRight);
             scroll.name = "ItemScroll";

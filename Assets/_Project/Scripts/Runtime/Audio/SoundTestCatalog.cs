@@ -56,7 +56,7 @@ namespace Airerage.Runtime.Audio
         public const int LoopsBeforeNext = 2;
 
         /// <summary>今は鳴らさない音（番号だけ残している。サウンドテストに出さない）。</summary>
-        public static readonly SoundId[] Retired = { SoundId.IntroWhoosh, SoundId.IntroSlash };
+        public static readonly SoundId[] Retired = { SoundId.IntroWhoosh, SoundId.IntroSlash, SoundId.TitleRush, SoundId.TitleConnect };
 
         /// <summary>効果音の一覧（分類の順。分類の中は鳴る場面の近い順）。</summary>
         public static readonly SoundEntry[] Sounds =
@@ -182,8 +182,6 @@ namespace Airerage.Runtime.Audio
             new SoundEntry(SoundId.UiGateOpen, SoundGroup.Menu, "試合へ: 扉が開く"),
             new SoundEntry(SoundId.UiPause, SoundGroup.Menu, "一時停止"),
             new SoundEntry(SoundId.UiRefused, SoundGroup.Menu, "決定できない"),
-            new SoundEntry(SoundId.TitleRush, SoundGroup.Menu, "タイトル: 文字がそろい、ワイヤーが走る"),
-            new SoundEntry(SoundId.TitleConnect, SoundGroup.Menu, "タイトル: アンカーにつながる"),
             new SoundEntry(SoundId.ChatBlip, SoundGroup.Menu, "定型文"),
             new SoundEntry(SoundId.EmotePop, SoundGroup.Menu, "エモート"),
             new SoundEntry(SoundId.AchievementUnlock, SoundGroup.Menu, "実績・報酬"),

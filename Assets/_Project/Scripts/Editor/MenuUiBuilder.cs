@@ -160,7 +160,7 @@ namespace Airerage.Editor
 
         /// <summary>
         /// 画面の左上の見出し（docs/15 6.84）: 文字を白にして、画面の角からはみ出す墨の面（HeadingSlab）に載せる。面の後ろは画面の色で、AccentTint で
-        /// 塗る（初めは accent）。面のアンカーの菱形から、選んでいる項目へワイヤーのカーソル（WireCursor）を張る。場所はどの画面も同じ。
+        /// 塗る（初めは accent）。場所はどの画面も同じ。
         /// 見出しは画面の根もとの子として作っておくこと。同じ文字を返す。
         /// </summary>
         public static Text StyleTitle(Text title, Color accent)
@@ -187,11 +187,30 @@ namespace Airerage.Editor
             slab.Configure(title, accent, TitleAnchorGap);
             AccentTint.Mark(slab);
 
-            // ワイヤーは見出しの面と札の奥（左の面のすぐ手前）。
-            RectTransform wireRect = CreateFull(screen, "WireCursor");
-            wireRect.SetSiblingIndex(slabRect.GetSiblingIndex());
-            wireRect.gameObject.AddComponent<WireCursor>().Configure(slab, (RectTransform)screen);
+            if (ShowsWireCursor)
+            {
+                // ワイヤーは見出しの面と札の奥（左の面のすぐ手前）。
+                RectTransform wireRect = CreateFull(screen, "WireCursor");
+                wireRect.SetSiblingIndex(slabRect.GetSiblingIndex());
+                wireRect.gameObject.AddComponent<WireCursor>().Configure(slab, (RectTransform)screen);
+            }
             return title;
+        }
+
+        /// <summary>
+        /// 見出しのアンカーから選んでいる項目へ、ワイヤーのカーソル（WireCursor）を張るか。横の位置がずれる項目で線が曲がって見え、札の左に物がある
+        /// 画面では重なるので、今は張らない（ユーザーの要望、2027-01-01。「一旦消そう」なので部品は残す。docs/15 6.88）。
+        /// </summary>
+        private static readonly bool ShowsWireCursor = false;
+
+        /// <summary>この画面ではワイヤーのカーソルを張らない（札の左に物が並ぶ画面）。</summary>
+        public static void DropWireCursor(Transform screen)
+        {
+            WireCursor wire = screen.GetComponentInChildren<WireCursor>(true);
+            if (wire != null)
+            {
+                Object.DestroyImmediate(wire.gameObject);
+            }
         }
 
         // 見出しの文字の左の端から、アンカーの菱形の真ん中までの距離。

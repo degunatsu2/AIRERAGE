@@ -166,8 +166,11 @@ namespace Airerage.Runtime.Presentation
                 {
                     // 足のない仮の見た目は、体の箱の下の後ろに付ける。
                     var heel = new Vector3(center.x - state.Facing * 0.16f, center.y - 0.66f, center.z);
-                    _feet[0] = new FootPose { Heel = heel + new Vector3(0f, 0f, 0.12f), Back = Vector3.left * state.Facing };
-                    _feet[1] = new FootPose { Heel = heel - new Vector3(0f, 0f, 0.12f), Back = Vector3.left * state.Facing };
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Vector3 away = i == 0 ? Vector3.forward : Vector3.back;
+                        _feet[i] = FootPose.Of(heel + away * 0.12f, Vector3.left * state.Facing, Vector3.up, away);
+                    }
                 }
                 wind.Castle(tone.Toward(CastleColor, 0.15f), center, _feet, state.Facing, Seconds(config.Skills.SkyBoost.DurationTicks - state.Combat.SkyBoostTicksLeft),
                     Seconds(state.Combat.SkyBoostTicksLeft), new Vector2(state.Velocity.X, state.Velocity.Y), now);

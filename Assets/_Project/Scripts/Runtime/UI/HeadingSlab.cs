@@ -6,7 +6,7 @@ namespace Airerage.Runtime.UI
 {
     /// <summary>
     /// 画面の左上の見出しの面（docs/15 6.84）: 画面の左上の角からはみ出す墨の面に、画面の色の面を後ろにずらして重ね、見出しの文字を大きく敷く。
-    /// 見出しの文字（白）はこの上に置く uGUI の Text。左のアンカーの菱形から、選んでいる項目へワイヤーが伸びる（WireCursor）。
+    /// 見出しの文字（白）はこの上に置く uGUI の Text。左にアンカーの菱形。
     /// 画面の色が変わるとき（メインメニューの項目など）は、後ろの面の色が左から塗り替わる。
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]

@@ -136,12 +136,8 @@ namespace Airerage.PlayMode.Tests
                 Color logoAccent = backdrop.Logo.Accent;
                 Assert.That(new Vector3(logoAccent.r, logoAccent.g, logoAccent.b),
                     Is.EqualTo(new Vector3(menu.Training.Accent.r, menu.Training.Accent.g, menu.Training.Accent.b)), "見出しの後ろの面が選んだ項目の色に移らない");
-                // カーソルのワイヤー: 見出しのアンカーから、選んだ項目の左へ張る。
-                WireCursor wire = backdrop.GetComponentInChildren<WireCursor>();
-                Assert.That(wire != null && wire.Shown, Is.True, "カーソルのワイヤーが出ない");
-                Assert.That(wire.Aimed, Is.EqualTo((RectTransform)menu.Training.transform), "ワイヤーが選んだ項目を指していない");
-                float trainingY = wire.rectTransform.InverseTransformPoint(menu.Training.transform.TransformPoint(((RectTransform)menu.Training.transform).rect.center)).y;
-                Assert.That(wire.Hook.y, Is.EqualTo(trainingY).Within(2f), "ワイヤーの先が選んだ項目の高さにない");
+                // 見出しから選んだ項目へ張るワイヤーは出さない（ユーザーの要望、2027-01-01）。
+                Assert.That(menu.GetComponentsInChildren<WireCursor>(true), Is.Empty, "カーソルのワイヤーが残っている");
                 // 札の面: 選んだ札は墨・選んでいない札は白で、文字の色は面に合わせて反対になる。
                 Assert.That(PlateInk.KindOf(menu.Training.Plate.color), Is.EqualTo(PlateInk.Face.Dark), "選んだ札が墨でない");
                 Assert.That(PlateInk.KindOf(menu.Single.Plate.color), Is.EqualTo(PlateInk.Face.Paper), "選んでいない札が白でない");

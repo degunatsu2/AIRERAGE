@@ -37,8 +37,6 @@ SWAPS = ((re.compile(r'(?:UnityEngine\.)?\bTime\.unscaledTime\b'), CLOCK + '.Now
 HOOKS = (
     ('Runtime/Audio/SoundBank.cs', 'source.PlayOneShot(clip, volume);', '{1} {0}.Sound(clip.name, clip, volume, pitch, {0}.Now);'),
     ('Runtime/Audio/SoundBank.cs', 'source.PlayScheduled(at);', '{1} {0}.Sound(clip.name, clip, volume, pitch, at);'),
-    ('Runtime/Audio/SoundBank.cs', 'double now = AudioSettings.dspTime;\n            for (int i = 0; i < _sources.Length; i++)\n            {\n                if (_sources[i].clip != null',
-     '{0}.SoundCancel(_sources.Length); {1}'),
     ('Runtime/Audio/MusicClock.cs', 'double heard = playhead - _latency * speed;', 'double heard = playhead;'),
     ('Runtime/Audio/MusicClock.cs', 'public double Latency => _latency;', 'public double Latency => _latency * 0.0;'),
     ('Runtime/Audio/LoopingMusic.cs', 'source.SetScheduledEndTime(part.End);', '{1} {0}.Music(GetHashCode(), index, clip.name, part.Start, part.End, from, _speed);'),
@@ -177,11 +175,7 @@ def mix(clone, folder, take, out):
         if e > s:
             total[s:e] += samples[s - a:e - a] * (gain if np.isscalar(gain) else gain[s:e])
 
-    cancelled = [float(row[1]) for row in rows if row[0] == 'cancel']
     for row in rows:
-        # 予約した音のうち、鳴る前に取り消されたものは混ぜない。
-        if row[0] == 'sound' and any(float(row[5]) <= at < float(row[1]) for at in cancelled):
-            continue
         if row[0] == 'sound':
             raw = open(os.path.join(folder, 'sounds', row[2] + '.f32'), 'rb').read()
             clip, own = np.frombuffer(raw[4:], np.float32), int(np.frombuffer(raw[:4], np.int32)[0])
