@@ -909,6 +909,7 @@
 - 道具は `tools/characters/juggernaut_arms`、プレハブは `Editor/Characters/JuggernautArmsBuilder`、表示は `CarrierHelicopterView`・`LimpetMineView`・`JuggernautColors`（`JuggernautEffectsView` から使う）。
 - ロールバックへの影響: 表示だけ（**D**）。Core は説明の文だけ直した。**版の指紋は変わる**（一緒に遊ぶ人は新しいビルドにする）。
 - 自動テスト: `JuggernautArmsTests`（材質・大きさが当たりに合う・地雷の足・ローターが逆回り・吊り帯の長さ・帯の先が車体に載る）、`JuggernautViewTests`（試合の中で地雷が張り付く・ヘリコプターが来て吊る）。
+- 前の見た目に使っていた材質 9 個（`Materials/` の `JuggernautShell`・`JuggernautFlak`・`JuggernautMine` と `MineBand`・`MineLamp`、`JuggernautJet` と `JetCable`・`JetDark`・`JetGlass`）は消した（ユーザーの承認、2027-01-01）。
 
 ## 4. 確認したいこと
 

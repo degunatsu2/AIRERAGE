@@ -1896,6 +1896,7 @@ Unity のダッシュボードから消してもよい）。
 
 - ロールバックへの影響: 表示だけ（**D**）。**版の指紋は変わる**（`Editor/Stages` が指紋に入るため）。
 - 自動テスト: `ForestAnimalModelTests`（材質・骨・実物の大きさ・ひづめが地面に着く・骨の回る向き・動きの曲線・毛の層）。見た目は `UiSnapshot.CaptureAnimals`。
+- 前の見た目に使っていた材質 16 個（`Materials/Stages/Forest/` の `Deer*` 5 個・`Otter*` 4 個・`HeronBill`・`HeronBlack`・`HeronGrey`・`HeronLeg`・`HeronPale`・`AcornCap`・`WalnutShell`）は消した（ユーザーの承認、2027-01-01）。アクセサリの `HeronCharm`・`HeronCord` は今も使うので残した。
 
 ## 7. 操作での確認（ユーザー。CPU とシングルモード）
 
