@@ -564,6 +564,15 @@ cd tools/audio && /opt/airerage-audio/bin/python render_se.py --install
 「タイトルロゴ演出の SE はなくてもいいかな」。`TitleRush`（柱とワイヤー）と `TitleConnect`（アンカーに刺さる音）を鳴らさない。曲だけが最初から鳴る。
 サウンドテストの一覧からも外した（`SoundTestCatalog.Retired`）。押してメインメニューへ移るときの決定音（`UiTitleStart`）は残した。
 
+2 つの音のファイルとコードは、ユーザーの承認で消した（2027-01-01）。`SoundId` の番号は、後ろの音がずれないように、消した 2 つの分を空けてある
+（`CallMarks = 103`）。
+
+### 4.27 ヘリコプターの音（JUGGERNAUT の R。2027-01-01）
+
+ジェット機の音（`Jet`）を、ヘリコプターの音（`Helicopter`。2.1 秒）に替えた。前後 2 つのローターが交互に空気を打つ低い「ドッ」と風切りの「バッ」を 46〜54 ms
+おきに並べ、真ん中でいちばん大きく、遠ざかると拍がわずかに遅くなる。その下にタービンの細い唸りと、吹き下ろす風。作り方は `tools/audio/sounds/match.py`、
+ファイルは `Assets/_Project/Audio/Se/Helicopter.wav`。
+
 ## 5. 確認したいこと（ユーザー）
 
 1. ~~ATHLETIC のデモ 2~~（BGM は Suno で作ることになった。D-74）

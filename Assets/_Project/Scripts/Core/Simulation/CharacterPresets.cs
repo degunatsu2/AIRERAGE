@@ -1004,7 +1004,7 @@ namespace Airerage.Core.Simulation
         /// - Q FLAK: 地上で構えて、構えている間に Q で重力のある砲弾を照準の方向へ撃つ（爆発。威力 15・強い吹き飛び）。3 回まで、1 回分は
         ///   3 秒で戻る（2026-11-03 に 4 秒から）。上下で弾道を弱・中・強・弩に（初めは強。試合の間覚えておく）。
         /// - E MINE TRAP: 照準の方向へ地雷を撃ち（重力で山なりに飛ぶ）、地形かキャラクターに張り付く。もう一度 E で爆発（威力 30）。クールタイム 10 秒（爆発の後から）。
-        /// - R MAYDAY: ジェット機で飛び去り、ステージ全体から空いた場所を選んで運ばれる（その間は無敵。10 秒で元の場所へ）。ゲージ 100%。
+        /// - R MAYDAY: ヘリコプターで飛び去り、ステージ全体から空いた場所を選んで運ばれる（その間は無敵。10 秒で元の場所へ）。ゲージ 100%。
         /// 技の規則は JuggernautRules、技の値は SkillTuning.Juggernaut。
         /// </summary>
         public static CharacterConfig Juggernaut()
@@ -1185,7 +1185,7 @@ namespace Airerage.Core.Simulation
                 Hits = new AttackHit[0],
                 Motions = new[]
                 {
-                    // ジェット機が来るまで、その場で待つ。
+                    // ヘリコプターが来るまで、その場で待つ。
                     new AttackMotion { StartTick = 0, Ticks = 21, VelocityX = 0f, VelocityY = 0f },
                 },
             };

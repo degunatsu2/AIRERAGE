@@ -18,7 +18,7 @@ namespace Airerage.PlayMode.Tests
     /// <summary>
     /// JUGGERNAUT の表示（ユーザーの案、2026-10-29。docs/14 1.7）: 一覧で選べる、戦車の衣装とロゴ、大きい体、地上技で体ごと回る（押し続けて
     /// いる間は限界までの円形ゲージ）、空中横の砲弾、Q の構え（弾道の段階・予測線・全体を見せるカメラ）と砲弾と爆発（閃光と炎はすぐ消え、
-    /// 煙は残る）、E の地雷ともう一度 E の爆発、R のジェット機と場所のカーソルと N/A。
+    /// 煙は残る）、E の地雷ともう一度 E の爆発、R のヘリコプターと場所のカーソルと N/A。
     /// Sandbox_Wire で CycleCharacter を呼ぶ。
     /// </summary>
     public sealed class JuggernautViewTests
@@ -128,25 +128,36 @@ namespace Airerage.PlayMode.Tests
             runner.InputOverride = new Script(new List<SimInput> { down, default });
             yield return WaitSeconds(0.5f);
             Assert.That(effects.MineCount, Is.GreaterThan(0), "地雷を出さない");
+            // 足もとの地面に張り付いて、足が開いている。
+            LimpetMineView mine = Object.FindFirstObjectByType<LimpetMineView>();
+            Assert.That(mine, Is.Not.Null, "地雷の 3D モデルがない");
+            Assert.That(mine.IsOpen, Is.True, "張り付いても、磁石の足が開かない");
             int spawned = explosions.SpawnedCount;
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Special2), default });
             yield return WaitUntil(() => explosions.SpawnedCount > spawned, 0.5f);
             Assert.That(explosions.SpawnedCount, Is.GreaterThan(spawned), "もう一度 E で地雷の爆発を出さない");
 
-            // R（MAYDAY）: ジェット機が来て吊って上がり、場所を選ぶ間は体を隠してカーソルを出す。地面の中を選ぶと N/A。
+            // R（MAYDAY）: ヘリコプターが来て吊って上がり、場所を選ぶ間は体を隠してカーソルを出す。地面の中を選ぶと N/A。
             CharacterState state = runner.PlayerState;
             state.Combat.Gauge = config.Combat.SuperGaugeCost;
             runner.SetPlayerState(state);
             yield return WaitUntil(() => feed.GetState(0).Action.IsFree, 2f);
             runner.InputOverride = new Script(new List<SimInput> { new SimInput(0, 0, InputButtons.Super), default });
-            bool jet = false;
+            CarrierHelicopterView carrier = null;
+            float longest = 0f;
             start = Time.time;
             while (Time.time - start < 2f && feed.GetState(0).Combat.MaydayPhase != JuggernautRules.MaydaySelect)
             {
-                jet |= effects.ShowsJet(0);
+                CarrierHelicopterView now = effects.CarrierOf(0);
+                if (now != null)
+                {
+                    carrier = now;
+                    longest = Mathf.Max(longest, now.LongestStrap);
+                }
                 yield return null;
             }
-            Assert.That(jet, Is.True, "メーデーでジェット機を出さない");
+            Assert.That(carrier, Is.Not.Null, "メーデーでヘリコプターを出さない");
+            Assert.That(longest, Is.LessThan(1.25f), "吊り帯が伸びすぎている（両端が離れて見える）");
             Assert.That(feed.GetState(0).Combat.MaydayPhase, Is.EqualTo(JuggernautRules.MaydaySelect), "前提: 場所を選べる");
             // 入力が場所を選び始めるのは次のフレームの Update、表示はその LateUpdate（コルーチンは LateUpdate の前に戻る）。
             yield return null;

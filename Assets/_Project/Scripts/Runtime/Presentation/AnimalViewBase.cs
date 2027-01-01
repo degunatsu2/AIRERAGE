@@ -64,6 +64,16 @@ namespace Airerage.Runtime.Presentation
             return true;
         }
 
+        /// <summary>撮影用: このティックの姿にする（PreviewAtEvent の後）。</summary>
+        public void PreviewAt(int tick)
+        {
+            ForcedTick = Mathf.Max(0, tick);
+            Render();
+        }
+
+        /// <summary>表示の根元（撮影のカメラが追う）。表示していないときは、起きていない。なければ null。</summary>
+        public virtual Transform Body => null;
+
         /// <summary>撮影で見せるティック（試合の種 0。見つからなければ負）。森の動物は出番の中の PreviewAge のティック。</summary>
         protected virtual int PreviewTick(StageTrap trap)
         {

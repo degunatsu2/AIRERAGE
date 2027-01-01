@@ -353,6 +353,28 @@ VIEWS=0,30,45,60,90 node $K/reference.js 出力の頭 n:Linko 2:Name        # �
 
 2.2 の決まりを守る。いっしょに出る `_list.png` で、違うモデルを開いていないかを確かめる。1 体 90 秒ほど。
 
+### 4.6 写真と輪郭を比べる（OpenCV。2027-01-01）
+
+**OpenCV はモデル作りに役立つか**（ユーザーの質問、2027-01-01）: 役に立つ。ただし OpenCV は形を作らない。**作った形を写して、資料とどこが・どちらへ・何 %
+ずれているかを測る目**になる。AI が絵を見て「似ている」と言うだけでは見落とす差が、数字と重ねた絵で出るので、「作る → 写す → 比べる → 直す」の回り道が
+減る。同じ考え方の研究（輪郭の重なりを合格の条件にする・Blender で写して直すことをくり返す）も出ている（15 章）。
+
+```bash
+K=tools/characters/kit; PY=~/.cache/airerage-model/venv/bin/python
+$PY $K/refcheck.py cut 写真.jpg 資料.png 120,80,1500,900 --flat            # 物だけを切り抜く（--flat は空や白い紙の背景）
+$PY $K/refcheck.py compare 資料.png 作った物.png 重ね.png --wide 15.5       # 輪郭をそろえて重ねる。重なりの割合と、ずれの大きい所の一覧
+$PY $K/refcheck.py profile 資料.png 作った物.png --n 20                    # 長さに沿って切った所ごとの、上の端・下の端・太さの差
+$PY $K/refcheck.py color 資料.png 6                                        # 色の割合
+```
+
+ほかに `square`（斜めの写真を正面に直す）・`ratio`（写真の中の長さの比）・`camera`（写真を撮ったカメラを求める）・`edges`（窓や継ぎ目を重ねる）。
+
+- **使いどころ**: 乗り物・道具・動物の横の輪郭、立ち絵と正面の輪郭、比率の表を作るとき、色を拾うとき。
+- **向かない所**: 姿勢や画角の違う写真とは、ぴったりは重ならない（重なりが 0.8 前後でも、差が姿勢の違いだけなら合格）。顔のかわいさ・布の質感・手ざわりは測れない。**最後は、写した絵を目で見て決める。**
+- **順番**: 絵を塗る前の、形だけの下見（影絵）で比べる。塗った後に形を直すと、やり直しが大きい。
+- **実例**: JUGGERNAUT のヘリコプター（[13](13_character_plan.md) 3.42）。「前の柱が後ろすぎる・機首がとがりすぎ」が一覧に出て、2 か所を直した。
+- 写真は scratchpad だけに置く（リポジトリに入れない）。使うのは測った数字だけ。輪郭をなぞって形にしない（2.4）。
+
 ## 5. 手順
 
 1 段ずつ、**合格の条件**を満たしてから次へ進む。前の段が崩れたまま進むと、後ろの段を全部やり直すことになる（STORM RUNNER では、顔の面を直すたびに、目・まつげ・口・前髪・骨を合わせ直した）。
@@ -1321,6 +1343,10 @@ bash tools/characters/kit/model.sh storm_runner gear look 出力 front back  # �
 | [VRM Add-on for Blender](https://github.com/saturday06/VRM-Addon-for-Blender)（saturday06） | VRM の書き出し |
 | VRM の公式の見本（[vrm-specification](https://github.com/vrm-c/vrm-specification)、VRM Public License 1.0）・[madjin/vrm-samples](https://github.com/madjin/vrm-samples)（CC0 と改変・再配布を許すモデル） | 中を開いて、寸法・骨・重み・揺れの値を測った。形と絵は使っていない |
 | [HYV Model Viewer](https://phoshco.github.io/model-viewer/)・[模之屋](https://www.aplaybox.com) | 画面で見て、比率を測った（2.2）。モデルのデータは取っていない |
+
+写して比べて直すやり方（4.6）の手がかりにした研究: [arXiv 2611.34671](https://arxiv.org/pdf/2611.34671)・[2607.05573](https://arxiv.org/pdf/2607.05573)（輪郭の重なりを
+合格の条件・採点にする）・[2601.11109](https://arxiv.org/pdf/2601.11109)・[2610.10479](https://arxiv.org/pdf/2610.10479)（Blender で写して比べて直すことをくり返す）・
+[2601.05016](https://arxiv.org/html/2601.05016v1)（計画・作る・批評に役を分ける）。
 
 手がかりにした記事: [曲げてもつぶれない指の網（80.lv）](https://80.lv/articles/finger-topology-for-perfect-bending-motion)・
 [アニメ調の顔の陰影（Autodesk AREA JAPAN）](https://area.autodesk.jp/column/tutorial/maya-celllook-character/05-setting-normals/)・

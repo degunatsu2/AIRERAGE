@@ -173,6 +173,32 @@ def boost() -> np.ndarray:
     return room(m.out(), 0.4, -20)
 
 
+def helicopter() -> np.ndarray:
+    """ヘリコプター（JUGGERNAUT の R）: 前後 2 つのローターの羽が、交互に空気を打つ「バタバタバタ」。
+
+    重いヘリの音は、羽が前の羽の渦を切るときの低い「ドッ」（60〜150 Hz）と、その上の乾いた「バッ」（0.4〜2 kHz）の並び。2 つのローターの拍は
+    少しずれて重なるので、強い拍と弱い拍が交互に来る。近づいて真上で大きくなり、遠ざかると拍が少し遅く、高い所から消える。
+    """
+    length = 2.0
+    near = curve((0, 0.16), (0.3, 1), (0.52, 0.92), (1, 0.05))
+    m = Mix(length + 0.3)
+    at, beat = 0.02, 0
+    while at < length:
+        u = at / length
+        level = 20 * np.log10(max(0.02, float(near(u))))
+        front = beat % 2 == 0
+        m.add(p.thump(150 if front else 176, 62, 0.09, 0.022), at, level - (6 if front else 10))
+        slap = cut(take(FRAME_MUTED.format(1 + beat % 2), (-7, -4, -6, -5)[beat % 4]), 150, 900 + 2600 * float(near(u)))
+        m.add(decay(slap, 0.075), at + 0.002, level - (0 if front else 4))
+        m.add(f.air(0.07, curve((0, 1900), (1, 520)), curve((0, 0.3), (0.12, 1), (1, 0)), 1.5, 300 + beat), at, level - (3 if front else 7))
+        at += (0.058 if front else 0.05) * (1 + 0.10 * u)
+        beat += 1
+    # 吹き下ろす風と、タービンの細い唸り。
+    m.add(p.gust(length, curve((0, 420), (0.4, 900), (1, 380)), curve((0, 0.1), (0.35, 1), (0.6, 0.8), (1, 0)), -0.5, 0.5, 331, 1.6), 0.0, -13, by_peak=False)
+    m.add(f.envelope(f.sweep(1260, 1130, length, 1.0, (1, 0.3, 0.12)), [(0, -40), (0.6, -6), (1.1, -6), (2.0, -50)]), 0.0, -27, by_peak=False)
+    return room(f.drive(m.out(), 3), 0.5, -20)
+
+
 # ---- 技 --------------------------------------------------------------------------------------------------------------------
 
 def charge() -> np.ndarray:
@@ -680,42 +706,6 @@ def achievement() -> np.ndarray:
     return room(m.out(), 0.9, -14)
 
 
-# ---- タイトル（TitleOpening。約 1 秒の絵に合わせた 2 つの音。曲の前奏が鳴っているので、低い所は空けておく） ------------------
-
-def title_rush() -> np.ndarray:
-    """色の柱が 9 本、左から右へ 0.03 秒おきに差し込んで止まり（0.08〜0.32 秒）、ワイヤーが加速しながら走り抜ける（0.45〜0.63 秒）。"""
-    m = Mix(0.9)
-    m.add(p.gust(0.36, curve((0, 700), (0.7, 4200), (1, 2600)), curve((0, 0.15), (0.7, 1), (1, 0)), -0.8, 0.8, 401, 1.4, -10), 0.0, -7, by_peak=False)
-    for i in range(9):
-        at = 0.075 + 0.03 * i
-        place = -0.8 + 0.2 * i
-        # 上から来る柱は高く、下から来る柱は低い。後ろほど少し強い。
-        up = i % 2 == 0
-        m.add(p.clamp(0.35 if up else 0.7, 0.004), at, -7 + i * 0.4, place)
-        m.add(p.slap(0.85 if up else 0.5), at + 0.004, -8 + i * 0.4, place)
-        m.add(p.tick("G5" if up else "D5", 2.0 * (i // 2)), at, -15, place, by_peak=False)
-    # ワイヤー: 上がっていく線のうなりと、切り裂く細い風。0.63 で切れる。
-    m.add(f.swell(p.reel(0.185, 420, 2600, 70, 330, 402), 1.5, 0.006), 0.445, -4, by_peak=False)
-    m.add(f.swell(f.air(0.185, curve((0, 1400), (1, 8200)), curve((0, 0.2), (1, 1)), 0.9, 403), 1.7, 0.006), 0.445, -5, by_peak=False)
-    return room(cut(m.out(), 150), 0.35, -20)
-
-
-def title_connect() -> np.ndarray:
-    """アンカーに刺さる: 重い金具の「ガキンッ」と、開けた結晶の和音、柱が割れて空が開く風。"""
-    m = Mix(3.0)
-    m.add(p.clamp(1.0, 0.004), 0.003, -1)
-    m.add(decay(cut(take(VCSL + "Anvil/Anvil_Hit1_v3_rr1_Mid.wav", -5), 400), 0.9), 0.005, -7)
-    m.add(p.body(0.9), 0.005, -2)
-    for i, (n, place) in enumerate((("C4", 0), ("G4", -0.3), ("D5", 0.3), ("E5", -0.2), ("G5", 0.2), ("C6", -0.1), ("E6", 0.1), ("G6", 0))):
-        if i < 6:
-            m.add(p.chime(n, 1.6), 0.006 + i * 0.012, -9 - i * 0.4, place)
-        m.add(p.crystal(n, 1.3), 0.006 + i * 0.012, -11 - i * 0.4, place, by_peak=False)
-    m.add(p.gust(0.9, curve((0, 600), (0.4, 4800), (1, 1500)), curve((0, 0.3), (0.3, 1), (1, 0)), -0.5, 0.5, 431), 0.01, -13, by_peak=False)
-    m.add(p.spark(("C7", "D7", "E7", "G7", "A7"), 0.05, 0.5, 1.2), 0.1, -15, by_peak=False)
-    m.add(p.shine(1.2), 0.03, -17, by_peak=False)
-    return room(m.out(), 1.6, -12)
-
-
 # ---- 試合へのゲート（ScreenCurtain） ----------------------------------------------------------------------------------------
 
 def gate_close() -> np.ndarray:
@@ -764,6 +754,7 @@ SOUNDS = {
     "WireCancel": (wire_cancel, -8.5, True, 0.08),
     "JumpPad": (jump_pad, -9.0, True, 0.0),
     "Boost": (boost, -9.0, True, 0.065),
+    "Helicopter": (helicopter, -9.5, False, 0.0),
     "Charge": (charge, -9.0, False, 0.3),
     "SpecialMove": (special, -8.5, True, 0.0),
     "SuperStart": (super_start, -6.0, True, 0.0),
@@ -809,8 +800,6 @@ SOUNDS = {
     "EmotePop": (emote, -10.0, True, 0.0),
     "ChatBlip": (chat, -13.0, True, 0.0),
     "AchievementUnlock": (achievement, -10.0, True, 0.0),
-    "TitleRush": (title_rush, -11.0, False, 0.0),
-    "TitleConnect": (title_connect, -7.0, True, 0.0),
     "UiGateClose": (gate_close, -7.5, True, 0.322),
     "UiGateOpen": (gate_open, -10.0, True, 0.0),
 }

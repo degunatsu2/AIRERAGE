@@ -50,7 +50,7 @@ namespace Airerage.Core.Wire
         /// <summary>ワープポータルで移った（ロープがつながらなくなる。SPACE TRAVELER）。</summary>
         Warped,
 
-        /// <summary>メーデーでジェット機に吊られた（JUGGERNAUT の R）。</summary>
+        /// <summary>メーデーでヘリコプターに吊られた（JUGGERNAUT の R）。</summary>
         Lifted,
 
         /// <summary>激流（下水道の放流）の中でこらえきれずに外れた（StageZones.HoldAgainstTorrent。2026-12-01 の要望）。</summary>

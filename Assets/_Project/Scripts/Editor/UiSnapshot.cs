@@ -814,6 +814,165 @@ namespace Airerage.Editor
         }
 
         /// <summary>
+        /// 秋の森の動物の 3D モデル（docs/16 6.33）を、作ったときの姿勢と動きの途中の姿勢で撮る（プレハブも作り直す）。環境変数 AIRERAGE_SNAPSHOT_SET が
+        /// stage なら、作ってある秋の森のシーンの中で、出番の始まりから終わりまでを並べて撮る。
+        /// </summary>
+        public static void CaptureAnimals()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            if (Environment.GetEnvironmentVariable("AIRERAGE_SNAPSHOT_SET") != "stage")
+            {
+                Characters.AnimalModelBuilder.Build();
+            }
+            OpenStage("Stage_Forest");
+            if (Environment.GetEnvironmentVariable("AIRERAGE_SNAPSHOT_SET") == "stage")
+            {
+                WithCamera(CaptureAnimalsOnStage);
+                return;
+            }
+            WithCamera(camera =>
+            {
+                camera.fieldOfView = 20f;
+                var center = new Vector3(0f, 24f, 0f);
+                foreach ((string name, Vector3 at, float scale, float distance) in new[]
+                {
+                    ("Deer", new Vector3(-0.1f, 0.85f, 0f), 1.85f, 10.5f), ("Otter", new Vector3(-0.15f, 0.14f, 0f), 1.75f, 6.4f),
+                    ("Heron", new Vector3(0.05f, 0f, 0f), 2.25f, 12f), ("Nut", Vector3.zero, 8.6f, 1.8f),
+                })
+                {
+                    GameObject go = Characters.AnimalModelBuilder.Place(name, null, center, scale);
+                    Vector3 look = center + at * scale;
+                    foreach ((string view, Vector3 from) in new[]
+                    {
+                        ("Side", new Vector3(0f, 0.12f, -1f)), ("Front", new Vector3(0.75f, 0.16f, -0.66f)), ("Back", new Vector3(-0.72f, 0.3f, -0.7f)),
+                    })
+                    {
+                        camera.transform.position = look + from.normalized * distance;
+                        camera.transform.LookAt(look);
+                        RenderCamera(camera, new Vector2Int(1100, 760), $"{OutputFolder}/Animal_{name}_{view}.png");
+                    }
+                    Object.DestroyImmediate(go);
+                }
+            });
+        }
+
+        // 出番の間を、同じ間隔で並べて撮る（カメラは動物を追う）。
+        private static void CaptureAnimalsOnStage(Camera camera)
+        {
+            camera.fieldOfView = 24f;
+            foreach (AnimalViewBase view in Object.FindObjectsByType<AnimalViewBase>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                view.gameObject.SetActive(true);
+                if (!view.PreviewAtEvent())
+                {
+                    Debug.LogError($"出番が見つからない: {view.name}");
+                    continue;
+                }
+                foreach (SkinnedMeshRenderer skin in view.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    // エディタでは 1 フレームに何枚も撮るので、撮るたびに骨の位置から形を計算し直す。
+                    skin.forceMatrixRecalculationPerRender = true;
+                }
+                int start = view.ForcedTick - 400;
+                for (int i = 0, shot = 0; i < 2400 && shot < 60; i += 6)
+                {
+                    view.PreviewAt(start + i);
+                    Transform body = view.Body;
+                    if (body == null || !body.gameObject.activeInHierarchy)
+                    {
+                        continue;
+                    }
+                    camera.transform.position = new Vector3(body.position.x, body.position.y + 0.6f, Mathf.Min(body.position.z, 2f) - (view is OtterView ? 9f : 15f));
+                    camera.transform.LookAt(body.position);
+                    RenderCamera(camera, new Vector2Int(720, 480), $"{OutputFolder}/AnimalStage_{view.name}_{shot++:00}.png");
+                }
+            }
+        }
+
+        /// <summary>
+        /// JUGGERNAUT が技で使う物（docs/13 3.42）のプレハブを作り直して、ステージに置いて撮る: 砲弾 2 つ、地雷（飛んでいる形と、地面・壁に張り付いた形）、
+        /// 戦車を吊ったヘリコプター（止まっている・加速・減速・左向き・ほかの色・試合の大きさ）。Logs/Snapshots/Arms_*.png。
+        /// </summary>
+        public static void CaptureArms()
+        {
+            Directory.CreateDirectory(OutputFolder);
+            Characters.JuggernautArmsBuilder.Build();
+            OpenStage("Stage_Athletic");
+            var root = new GameObject("Arms");
+            GameObject Put(string path, Vector3 at, int palette, Color owner)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), root.transform);
+                go.transform.position = at;
+                var block = new MaterialPropertyBlock();
+                JuggernautColors.Fill(block, palette, owner);
+                foreach (MeshRenderer part in go.GetComponentsInChildren<MeshRenderer>())
+                {
+                    part.SetPropertyBlock(block);
+                }
+                return go;
+            }
+            var cyan = new Color(0.25f, 0.75f, 1f);
+            var orange = new Color(1f, 0.55f, 0.15f);
+            var center = new Vector3(0f, 30f, 0f);
+            Put(Characters.JuggernautArmsBuilder.ShellPath, center + new Vector3(-0.9f, 0.55f, 0f), 0, cyan).transform.rotation = Quaternion.Euler(40f, 0f, 0f);
+            Put(Characters.JuggernautArmsBuilder.FlakPath, center + new Vector3(0.9f, 0.55f, 0f), 0, orange).transform.rotation = Quaternion.Euler(0f, 0f, 24f) * Quaternion.Euler(70f, 0f, 0f);
+            Put(Characters.JuggernautArmsBuilder.MinePath, Vector3.zero, 0, cyan).GetComponent<LimpetMineView>().Render(center + new Vector3(-1.1f, -0.5f, 0f), new Vector3(0.3f, 1f, -0.22f), false);
+            LimpetMineView ground = Put(Characters.JuggernautArmsBuilder.MinePath, Vector3.zero, 0, cyan).GetComponent<LimpetMineView>();
+            LimpetMineView wall = Put(Characters.JuggernautArmsBuilder.MinePath, Vector3.zero, 2, orange).GetComponent<LimpetMineView>();
+            ground.PreviewSet(center + new Vector3(0f, -0.5f, 0f), new Vector3(0f, 1f, -0.22f));
+            wall.PreviewSet(center + new Vector3(1.1f, -0.5f, 0f), new Vector3(-1f, 0f, -0.22f));
+            WithCamera(camera =>
+            {
+                void Shot(string name, Vector3 from, Vector3 at, float fov, int width, int height)
+                {
+                    camera.fieldOfView = fov;
+                    camera.transform.position = from;
+                    camera.transform.LookAt(at);
+                    RenderCamera(camera, new Vector2Int(width, height), $"{OutputFolder}/Arms_{name}.png");
+                }
+                Shot("Shells", center + new Vector3(0f, 0.4f, -8f), center, 21f, 1600, 1000);
+                Shot("Small", center + new Vector3(0f, 1.5f, -30f), center, 20f, 960, 540);
+                Object.DestroyImmediate(root);
+
+                root = new GameObject("Carrier");
+                var tank = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Characters.JuggernautModelBuilder.PrefabPath), root.transform);
+                tank.transform.position = center;
+                Transform pose = tank.transform.Find("Pose");
+                var tankView = tank.GetComponent<JuggernautModelView>();
+                var carrier = Put(Characters.JuggernautArmsBuilder.HelicopterPath, Vector3.zero, 0, cyan).GetComponent<CarrierHelicopterView>();
+                Vector3 top = center + new Vector3(0f, 1.2f, 0f);
+                void Fly(float speed, float push, int facing, bool loaded, int palette, Color owner)
+                {
+                    tankView.SetOwnerColor(owner);
+                    tankView.Paint(palette);
+                    tank.SetActive(loaded);
+                    pose.localRotation = Quaternion.Euler(0f, facing > 0 ? 13f : 167f, 0f);
+                    carrier.Paint(palette, owner);
+                    carrier.Load = pose;
+                    carrier.Restart();
+                    const float dt = 1f / 60f;
+                    for (int i = 30; i >= 0; i--)
+                    {
+                        float t = i * dt;
+                        carrier.Render(top - new Vector3(speed * t - 0.5f * push * t * t, 0f, 0f), facing, loaded, i == 30 ? 0f : dt);
+                    }
+                }
+                Vector3 mid = center + new Vector3(0f, 2f, 0f);
+                Fly(0f, 0f, 1, true, 0, cyan);
+                Shot("HeliHover", mid + new Vector3(0f, 1f, -18f), mid, 26f, 1600, 1200);
+                Shot("HeliAbove", mid + new Vector3(5f, 5f, -13f), mid, 32f, 1600, 1200);
+                Shot("HeliGame", center + new Vector3(0f, 1.5f, -30f), center, 40f, 1920, 1080);
+                Fly(20f, 50f, 1, true, 0, cyan);
+                Shot("HeliSpeedUp", mid + new Vector3(0f, 1f, -18f), mid, 26f, 1200, 900);
+                Fly(14f, -60f, -1, true, 3, orange);
+                Shot("HeliBrakeLeft", mid + new Vector3(0f, 1f, -18f), mid, 26f, 1200, 900);
+                Fly(16f, 0f, 1, false, 0, new Color(1f, 0.3f, 0.35f));
+                Shot("HeliEmpty", mid + new Vector3(0f, 1f, -18f), mid, 26f, 1200, 900);
+            });
+            Object.DestroyImmediate(root);
+        }
+
+        /// <summary>
         /// JUGGERNAUT の戦車のモデル（docs/13 3.37）を作り直して、明るい・暗いステージに置いて撮る: 横・斜め前・斜め後ろ・ハッチを開けた上から・
         /// 履帯を 1 枚分ずつ進めた足回り・砲を上げて砲塔を回した姿・ほかの色とプレイヤーの色。Logs/Snapshots/Tank_*.png。
         /// </summary>

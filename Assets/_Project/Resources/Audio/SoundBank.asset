@@ -111,6 +111,10 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: 4f33d70dc898a818d827d5e196a0ac5a, type: 3}
     Tuned: 1
+  - Id: 72
+    Clips:
+    - {fileID: 8300000, guid: ac3a899420d06ac99be05866e07e2cf7, type: 3}
+    Tuned: 0
   - Id: 6
     Clips:
     - {fileID: 8300000, guid: 6fd5b7acc980fd06ba567ef62ec4d1b9, type: 3}
@@ -275,14 +279,6 @@ MonoBehaviour:
   - Id: 95
     Clips:
     - {fileID: 8300000, guid: 0e4453d0fc33714e68c3217d494471e4, type: 3}
-    Tuned: 1
-  - Id: 101
-    Clips:
-    - {fileID: 8300000, guid: b7dc41cc7dc71eed6b183c68cefddfd1, type: 3}
-    Tuned: 0
-  - Id: 102
-    Clips:
-    - {fileID: 8300000, guid: 43d520a98a153aa1e9c02e2e4331448a, type: 3}
     Tuned: 1
   - Id: 99
     Clips:

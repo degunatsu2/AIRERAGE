@@ -19,7 +19,7 @@ if [ ! -f "$BLENDER_USER_SCRIPTS/addons/io_scene_vrm/__init__.py" ]; then       
   rm "$T/vrm.zip"
 fi
 if [ ! -x "$AIRERAGE_MODEL_PYTHON" ]; then
-  python3 -m venv "$T/venv"; "$T/venv/bin/pip" install -q numpy scipy pillow opencv-python-headless
+  python3 -m venv "$T/venv"; "$T/venv/bin/pip" install -q numpy scipy pillow opencv-python-headless scikit-image
 fi
 command -v xvfb-run > /dev/null || { [ "$(id -u)" = 0 ] && apt-get install -y -q xvfb > /dev/null; }
 "$AIRERAGE_BLENDER" -b --version | head -1

@@ -367,7 +367,7 @@ namespace Airerage.Core.Combat
         public bool IsUntouchable => RespawnTicksLeft > 0 || InvincibleTicksLeft > 0 || HasLeft || Eliminated || DrownTicks > 0 || CaptureTicks > 0
             || MaydayPhase != 0;
 
-        /// <summary>メーデーでジェット機に吊られている（その場にいない。コインも拠点も触れず、撃破されない）か。</summary>
+        /// <summary>メーデーでヘリコプターに吊られている（その場にいない。コインも拠点も触れず、撃破されない）か。</summary>
         public bool IsAway => MaydayPhase != 0;
 
         /// <summary>溺れているか（水。動けず、沈んで撃破される）。</summary>

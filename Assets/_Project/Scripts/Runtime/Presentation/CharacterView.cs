@@ -248,7 +248,7 @@ namespace Airerage.Runtime.Presentation
         /// <summary>透明（THIEF の E）なので、体と周りのゲージを見えなくしているか。</summary>
         public bool HiddenForInvisible { get; private set; }
 
-        /// <summary>メーデー（JUGGERNAUT の R）でジェット機に吊られて画面の外にいるので、見えなくしているか。</summary>
+        /// <summary>メーデー（JUGGERNAUT の R）でヘリコプターに吊られて画面の外にいるので、見えなくしているか。</summary>
         public bool HiddenForAway { get; private set; }
 
         /// <summary>分身（THIEF の E）を出しているか。</summary>

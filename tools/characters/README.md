@@ -1,6 +1,6 @@
 # キャラクターの 3D モデル（tools/characters）
 
-キャラクターの形・絵・FBX を、Blender（4.0。背面実行）と Python のスクリプトだけで作る道具（`docs/13` 3.37）。画像生成や配布モデルは使っていない。
+キャラクターの形・絵・FBX を、Blender（4.0。背面実行）と Python のスクリプトだけで作る道具（`docs/13` 3.37）。画像生成や配布モデルは使っていない。動物は [`../animals`](../animals/README.md)。
 
 | ファイル | 役割 |
 |---|---|
@@ -11,8 +11,9 @@
 | `juggernaut/bake.py` → `paint.py` | 焼く → 塗る（Base・Paint・Mask・Normal の 4 枚、2048 四方） |
 | `juggernaut/render.py`・`look.py` | 形だけの下見・絵を貼った下見 |
 | `juggernaut/export.py` | FBX を書く（履帯と車輪の動きは UV1〜3 に入れる） |
+| `juggernaut_arms/` | JUGGERNAUT の砲弾・地雷・ヘリコプター。使い方は [`juggernaut_arms/README.md`](juggernaut_arms/README.md) |
 | `storm_runner/` | STORM RUNNER（人型・アニメ調。Blender 4.5 LTS）。使い方は [`storm_runner/README.md`](storm_runner/README.md) |
-| `kit/` | **人型を作るときの道具**（道具を入れる `setup.sh`、写す・撮る・測る・書き出すをまとめた `model.sh`、資料を測れる形にする `frames.py`）。命令の一覧は [`docs/27`](../../docs/27_character_modeling_guide.md) 4 章 |
+| `kit/` | **人型を作るときの道具**（道具を入れる `setup.sh`、写す・撮る・測る・書き出すをまとめた `model.sh`、資料を測れる形にする `frames.py`、**写真と輪郭を比べる `refcheck.py`**〈OpenCV。乗り物や動物にも使う〉）。命令の一覧は [`docs/27`](../../docs/27_character_modeling_guide.md) 4 章 |
 
 **人型を新しく作るときは、先に [`docs/27`](../../docs/27_character_modeling_guide.md) を読む。**
 

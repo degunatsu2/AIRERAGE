@@ -10,12 +10,14 @@ namespace Airerage.Editor.Characters
     ///   遠くで粗い形に替わる段（Mesh LOD）を作る。
     /// - 人のモデル（HumanModels。docs/26）は、骨を Humanoid として、表情（ブレンドシェイプ）も取り込む。表情で法線は変えない（塗り分けの影が動かないように）。
     /// - 人の小物（GearModels）は、骨の重みだけを取り込む（人の骨へつなぎ直すので、アバターは作らない）。
-    /// - 絵: 名前の終わりで見分ける（_Base・Color は色、_Normal は法線、ほかは数値の絵）。どれも縮小の段を作る。
+    /// - 動物（Models/Animals。docs/16 6.33）は、骨の重みだけを取り込む。毛の層の網なので、粗い形と接線は作らない。
+    /// - 絵: 名前の終わりで見分ける（_Base・Color・_Feather は色、_Normal は法線、ほかは数値の絵）。どれも縮小の段を作る。
     /// </summary>
     public sealed class CharacterModelImport : AssetPostprocessor
     {
         public const string ModelFolder = "Assets/_Project/Models/Characters/";
         public const string EquipmentFolder = "Assets/_Project/Models/Equipment/";
+        public const string AnimalFolder = "Assets/_Project/Models/Animals/";
 
         // 骨と表情のある、人のモデル（ファイルの名前）と、同じ骨に付ける小物（ビルダーが人の骨へつなぎ直す）。
         private static readonly string[] HumanModels = { "StormRunner" };
@@ -27,7 +29,9 @@ namespace Airerage.Editor.Characters
 
         private bool IsEquipment => assetPath.StartsWith(EquipmentFolder);
 
-        private bool IsTarget => assetPath.StartsWith(ModelFolder) || IsEquipment;
+        private bool IsAnimal => assetPath.StartsWith(AnimalFolder);
+
+        private bool IsTarget => assetPath.StartsWith(ModelFolder) || IsEquipment || IsAnimal;
 
         private void OnPreprocessModel()
         {
@@ -38,8 +42,8 @@ namespace Airerage.Editor.Characters
             var importer = (ModelImporter)assetImporter;
             importer.materialImportMode = IsEquipment || IsHuman ? ModelImporterMaterialImportMode.ImportViaMaterialDescription : ModelImporterMaterialImportMode.None;
             importer.importAnimation = false;
-            importer.animationType = IsHuman ? ModelImporterAnimationType.Human : IsGear ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
-            if (IsGear)
+            importer.animationType = IsHuman ? ModelImporterAnimationType.Human : IsGear || IsAnimal ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+            if (IsGear || IsAnimal)
             {
                 importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             }
@@ -49,7 +53,7 @@ namespace Airerage.Editor.Characters
             importer.importBlendShapeNormals = ModelImporterNormals.None;
             importer.importVisibility = false;
             importer.importNormals = ModelImporterNormals.Import;
-            importer.importTangents = ModelImporterTangents.CalculateMikk;
+            importer.importTangents = IsAnimal ? ModelImporterTangents.None : ModelImporterTangents.CalculateMikk;
             importer.meshCompression = ModelImporterMeshCompression.Off;
             importer.weldVertices = true;
             importer.isReadable = false;
@@ -58,7 +62,8 @@ namespace Airerage.Editor.Characters
             importer.preserveHierarchy = true;
             importer.globalScale = 1f;
             importer.useFileScale = true;
-            importer.generateMeshLods = true;
+            // 毛の層は、同じ網を何枚も重ねた形。遠くで粗い形に替えると層がずれるので作らない。
+            importer.generateMeshLods = !IsAnimal;
         }
 
         private void OnPreprocessTexture()
@@ -71,11 +76,11 @@ namespace Airerage.Editor.Characters
             string name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             bool normal = name.EndsWith("_Normal");
             importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            importer.sRGBTexture = name.EndsWith("_Base") || name.EndsWith("Color");
+            importer.sRGBTexture = name.EndsWith("_Base") || name.EndsWith("Color") || name.EndsWith("_Feather");
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = false;
             importer.mipmapEnabled = true;
-            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.wrapMode = name.EndsWith("Strand") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Trilinear;
             importer.anisoLevel = 4;
             importer.maxTextureSize = 2048;

@@ -540,7 +540,7 @@ namespace Airerage.Core.Tests.Docs
                         $"{Num(mine.MineExplosionRadius)}m の爆発。クールタイムは爆発の後から";
                 case SkillEffect.Mayday:
                     JuggernautTuning mayday = s.Juggernaut;
-                    return $"ジェット機で飛び去り、ステージ全体から空いた場所を選んで運ばれる（その間は無敵。{Seconds(mayday.MaydaySelectTicks)}選ばなければ元の場所へ）";
+                    return $"ヘリコプターで飛び去り、ステージ全体から空いた場所を選んで運ばれる（その間は無敵。{Seconds(mayday.MaydaySelectTicks)}選ばなければ元の場所へ）";
                 case SkillEffect.BankHeist:
                     ThiefTuning heist = s.Thief;
                     return $"拠点の中心から {Num(heist.HeistRange)}m 以内で、その場で詠唱。もう一度 R で止めると、1 秒 {heist.HeistCoinsPerSecond} 枚 ＋ 5 秒ごとに " +

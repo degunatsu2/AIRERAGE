@@ -18,7 +18,7 @@ namespace Airerage.Runtime.Presentation
     /// - フラックの構え: 体の斜め後ろの上に、弾道の段階（弱・中・強・弩）。操作している人には、今の照準で撃ったときの弾道の予測線と、
     ///   落ちる所の爆発の範囲（JuggernautRules.PredictFlak。撃つときと同じ計算）。予測線は、照準の方向に出す技の矢印（SkillAimView）と
     ///   同じ見た目（水色の半透明の帯・芯・矢じり。ユーザーの要望、2026-10-29）で、着弾点まで曲がって伸びる。
-    /// - メーデー: ジェット機（R を出すと降りてきて、吊って上がり、選んだ場所へ運んで去る）。操作している人が場所を選ぶ間は、大きな
+    /// - メーデー: 重輸送ヘリコプター（R を出すと降りてきて、吊って上がり、選んだ場所へ運んで去る）。操作している人が場所を選ぶ間は、大きな
     ///   カーソル（置ける所は緑、地形と重なる所は赤）と、残りの時間の輪。選べない所を選んだら、赤い N/A とエラーの音。運ばれる間は、降りる
     ///   場所に輪。
     /// - カメラ: 操作している人が構えている間と、場所を選んでいる間は、ステージ全体を見せる（CameraZoom.SetOverview。ローカル対戦の
@@ -30,14 +30,17 @@ namespace Airerage.Runtime.Presentation
         private const float Z = -0.3f;
         // 地雷はキャラクターの体より手前に出す（足もとや人に張り付いた地雷が、戦車や体の中に隠れないように。戦車の手前の履帯は約 -0.76）。
         private const float MineZ = -1f;
+        private const float MineLean = 0.22f;
         private const int PredictTicks = 240;
         private const int RingSegments = 40;
         private const float CursorRadius = 2.4f;
         private const float CursorWidth = 0.35f;
         private const float NoticeSeconds = 0.9f;
-        private const float JetAbove = 0.25f;
-        private const float JetArriveHeight = 22f;
-        private const float JetLeaveSeconds = 1.2f;
+        // ヘリコプターの吊り具の原点は、戦車のハッチの上。
+        private const float CarrierAbove = 0.25f;
+        private const float CarrierArriveHeight = 22f;
+        private const float CarrierLeaveSeconds = 1.3f;
+        private const float ShellSpinDegreesPerSecond = 900f;
         private const float OverviewMargin = 2f;
 
         // この距離（m。ふだんのカメラの距離）より引いたら、文字・線・カーソルをその割合で大きくする（全体を見せている間も読めるように）。
@@ -63,16 +66,16 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private CameraZoom _zoom;
         [Tooltip("線の見本（隠しておく）")]
         [SerializeField] private LineRenderer _lineTemplate;
-        [Tooltip("空中横の砲弾の見本（隠しておく）")]
+        [Tooltip("空中横の砲弾の見本（長さの向きが +X。隠しておく）")]
         [SerializeField] private GameObject _shellTemplate;
-        [Tooltip("フラックの砲弾の見本（隠しておく）")]
+        [Tooltip("フラックの砲弾の見本（長さの向きが +X。隠しておく）")]
         [SerializeField] private GameObject _flakTemplate;
         [Tooltip("爆発の見た目（閃光・炎・煙を重ねる）")]
         [SerializeField] private LayeredExplosionView _explosions;
-        [Tooltip("地雷の見本（子に \"Lamp\" の灯。隠しておく）")]
-        [SerializeField] private GameObject _mineTemplate;
-        [Tooltip("ジェット機の見本（隠しておく）")]
-        [SerializeField] private GameObject _jetTemplate;
+        [Tooltip("地雷の見本（隠しておく）")]
+        [SerializeField] private LimpetMineView _mineTemplate;
+        [Tooltip("重輸送ヘリコプターの見本（隠しておく）")]
+        [SerializeField] private CarrierHelicopterView _carrierTemplate;
         [Tooltip("文字の見本（TextMesh。隠しておく）")]
         [SerializeField] private TextMesh _textTemplate;
         [Tooltip("音（なくてもよい）")]
@@ -88,13 +91,14 @@ namespace Airerage.Runtime.Presentation
         private ILocalAimSource _local;
         private bool _primed;
         private float _scale = 1f;
+        private MaterialPropertyBlock _block;
 
         private sealed class Shown
         {
             public WorldObjectKind Kind;
             public byte Variant;
             public GameObject Visual;
-            public Renderer Lamp;
+            public LimpetMineView Mine;
             // 爆発の印が消えるティック（それより前に消えたら、予測が外れた爆発なので、爆発の見た目も消す）。
             public int ExpireTick;
         }
@@ -113,7 +117,9 @@ namespace Airerage.Runtime.Presentation
             public LineRenderer CursorTime;
             public LineRenderer Drop;
             public TextMesh Notice;
-            public GameObject Jet;
+            public CarrierHelicopterView Carrier;
+            public Color CarrierColor;
+            public int CarrierPalette = -1;
             public float NoticeUntil;
             public int Rejects = -1;
             public byte Phase;
@@ -149,8 +155,9 @@ namespace Airerage.Runtime.Presentation
         /// <summary>キャラクター index のメーデーの場所のカーソルを出しているか（テスト用）。</summary>
         public bool ShowsCursor(int index) => index >= 0 && index < _characters.Count && _characters[index].Cursor.enabled;
 
-        /// <summary>キャラクター index のジェット機を出しているか（テスト用）。</summary>
-        public bool ShowsJet(int index) => index >= 0 && index < _characters.Count && _characters[index].Jet.activeSelf;
+        /// <summary>キャラクター index を吊って運ぶヘリコプター（出していなければ null。テスト用）。</summary>
+        public CarrierHelicopterView CarrierOf(int index)
+            => index >= 0 && index < _characters.Count && _characters[index].Carrier.gameObject.activeSelf ? _characters[index].Carrier : null;
 
         /// <summary>N/A を出した回数（テスト用）。</summary>
         public int Denials { get; private set; }
@@ -159,8 +166,8 @@ namespace Airerage.Runtime.Presentation
         {
             _feed = _source as ISimulationFeed;
             _local = _source as ILocalAimSource;
-            GameObject[] templates = { _shellTemplate, _flakTemplate, _mineTemplate, _jetTemplate };
-            if (_feed == null || _lineTemplate == null || _textTemplate == null || _explosions == null || System.Array.IndexOf(templates, null) >= 0)
+            if (_feed == null || _lineTemplate == null || _textTemplate == null || _explosions == null || _shellTemplate == null || _flakTemplate == null
+                || _mineTemplate == null || _carrierTemplate == null)
             {
                 Debug.LogError($"{name}: 状態を読む相手（ISimulationFeed）か、見本が設定されていません", this);
                 enabled = false;
@@ -168,10 +175,11 @@ namespace Airerage.Runtime.Presentation
             }
             _lineTemplate.gameObject.SetActive(false);
             _textTemplate.gameObject.SetActive(false);
-            foreach (GameObject template in templates)
-            {
-                template.SetActive(false);
-            }
+            _shellTemplate.SetActive(false);
+            _flakTemplate.SetActive(false);
+            _mineTemplate.gameObject.SetActive(false);
+            _carrierTemplate.gameObject.SetActive(false);
+            _block = new MaterialPropertyBlock();
         }
 
         private void OnDestroy()
@@ -279,19 +287,25 @@ namespace Airerage.Runtime.Presentation
                 // 爆発は LayeredExplosionView が描く（ここでは印の消えるティックだけ覚える）。
                 return new Shown { Kind = item.Kind, Variant = item.Variant, ExpireTick = item.ExpireTick };
             }
-            GameObject template = item.Kind == WorldObjectKind.Mine ? _mineTemplate
+            GameObject template = item.Kind == WorldObjectKind.Mine ? _mineTemplate.gameObject
                 : item.Variant == JuggernautRules.FlakShell ? _flakTemplate
                 : _shellTemplate;
             GameObject visual = Instantiate(template, transform);
             visual.name = $"{item.Kind}#{item.Id}";
             visual.SetActive(true);
-            Transform lamp = visual.transform.Find("Lamp");
+            // だれの砲弾・地雷か分かるように、帯を持ち主の色で塗る。
+            _block.Clear();
+            JuggernautColors.Fill(_block, PaletteOf(item.Owner), _feed.ColorOf(item.Owner));
+            foreach (MeshRenderer part in visual.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                part.SetPropertyBlock(_block);
+            }
             return new Shown
             {
                 Kind = item.Kind,
                 Variant = item.Variant,
                 Visual = visual,
-                Lamp = lamp != null ? lamp.GetComponent<Renderer>() : null,
+                Mine = visual.GetComponent<LimpetMineView>(),
             };
         }
 
@@ -301,20 +315,37 @@ namespace Airerage.Runtime.Presentation
             visual.position = new Vector3(item.Position.X, item.Position.Y, Z);
             if (item.Kind == WorldObjectKind.Mine)
             {
-                visual.position = new Vector3(item.Position.X, item.Position.Y, MineZ);
-                // 張り付いた面に沿って向く（地形に張り付いた地雷の Velocity は面の法線）。
-                var normal = item.Variant == JuggernautRules.MineOnTerrain ? new Vector3(item.Velocity.X, item.Velocity.Y, 0f) : Vector3.up;
-                visual.rotation = normal.sqrMagnitude > 0.01f ? Quaternion.FromToRotation(Vector3.up, normal) : Quaternion.identity;
-                if (shown.Lamp != null)
+                var at = new Vector3(item.Position.X, item.Position.Y, MineZ);
+                switch (item.Variant)
                 {
-                    shown.Lamp.enabled = item.Variant == JuggernautRules.MineFlying || Mathf.Repeat(Time.time * 3f, 1f) < 0.5f;
+                    case JuggernautRules.MineOnTerrain:
+                        // 張り付いた面に沿って立つ（地形に張り付いた地雷の Velocity は面の法線、Position は面の上の点）。上の面が少し見えるように、手前へ傾ける。
+                        Vector3 normal = new Vector3(item.Velocity.X, item.Velocity.Y, 0f).normalized;
+                        shown.Mine.Render(at + normal * LimpetMineView.Stand, normal + Vector3.back * MineLean, true);
+                        break;
+                    case JuggernautRules.MineOnCharacter:
+                        // 人の体の、当たった側に張り付く（End は人の中心からの位置）。
+                        shown.Mine.Render(at, new Vector3(item.End.X, item.End.Y, -0.7f), true);
+                        break;
+                    default:
+                        shown.Mine.Render(at, new Vector3(-item.Velocity.X * 0.03f, 1f, -MineLean), false);
+                        break;
                 }
                 return;
             }
             if (item.Velocity.LengthSquared() > 0.01f)
             {
-                visual.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(item.Velocity.Y, item.Velocity.X) * Mathf.Rad2Deg);
+                // 飛ぶ向きへ先を向けて、砲身の溝で付いた回転のまま飛ぶ。
+                visual.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(item.Velocity.Y, item.Velocity.X) * Mathf.Rad2Deg)
+                    * Quaternion.Euler(Time.time * ShellSpinDegreesPerSecond % 360f, 0f, 0f);
             }
+        }
+
+        // 持ち主の戦車の色違いの番号（Q をまねた THIEF などの砲弾は、いつもの色）。
+        private int PaletteOf(int owner)
+        {
+            CharacterView view = _feed.ViewOf(owner);
+            return view != null && view.Costume != null && view.Costume.Model is JuggernautModelView ? view.Costume.Palette : 0;
         }
 
         private void PlaySpawn(in WorldObject item, bool blast)
@@ -516,7 +547,7 @@ namespace Airerage.Runtime.Presentation
             c.LandingRing.enabled = shown && landing;
         }
 
-        // メーデー: ジェット機、操作している人の場所のカーソルと N/A、運ばれる間の降りる場所の輪。
+        // メーデー: ヘリコプター、操作している人の場所のカーソルと N/A、運ばれる間の降りる場所の輪。
         private void RenderMayday(Character c, int index, in CharacterState state, CharacterConfig config, bool controlled)
         {
             JuggernautTuning tuning = config.Skills.Juggernaut;
@@ -525,7 +556,7 @@ namespace Airerage.Runtime.Presentation
                 && config.Combat.Super.Effect == SkillEffect.Mayday;
             if (calling && state.Combat.AttackSerial != c.Serial && _primed)
             {
-                Play(SoundId.Jet, 0.8f);
+                Play(SoundId.Helicopter, 0.8f);
             }
             if (calling)
             {
@@ -533,49 +564,64 @@ namespace Airerage.Runtime.Presentation
             }
             if (phase == JuggernautRules.MaydayCarry && c.Phase != JuggernautRules.MaydayCarry && _primed)
             {
-                Play(SoundId.Jet, 0.8f);
+                Play(SoundId.Helicopter, 0.8f);
             }
 
             var body = new Vector3(state.Position.X, state.Position.Y + CharacterView.AwayOffset(state, tuning), Z);
-            float top = config.Movement.HalfHeight + JetAbove;
+            float top = config.Movement.HalfHeight + CarrierAbove;
             int facing = state.Facing >= 0 ? 1 : -1;
-            bool jet = true;
-            Vector3 jetAt;
+            bool carried = true;
+            bool loaded = false;
+            Vector3 carrierAt;
             if (calling)
             {
                 // 降りてくる（向いている側の後ろの上から）。
                 float t = Mathf.Clamp01(state.Action.Ticks / Mathf.Max(1f, config.Combat.Super.EffectTick));
                 float rest = (1f - t) * (1f - t);
-                jetAt = body + new Vector3(-facing * 14f * rest, top + JetArriveHeight * rest, 0f);
+                carrierAt = body + new Vector3(-facing * 14f * rest, top + CarrierArriveHeight * rest, 0f);
             }
             else if (phase == JuggernautRules.MaydayLift || phase == JuggernautRules.MaydayCarry)
             {
-                jetAt = body + new Vector3(0f, top, 0f);
+                carrierAt = body + new Vector3(0f, top, 0f);
+                loaded = true;
             }
             else if (c.Phase == JuggernautRules.MaydayCarry && phase == 0)
             {
                 // 降ろして去る。
                 c.LeaveAt = Time.time;
                 c.LeaveFrom = body + new Vector3(0f, top, 0f);
-                jetAt = c.LeaveFrom;
+                carrierAt = c.LeaveFrom;
             }
-            else if (c.LeaveAt >= 0f && Time.time - c.LeaveAt < JetLeaveSeconds)
+            else if (c.LeaveAt >= 0f && Time.time - c.LeaveAt < CarrierLeaveSeconds)
             {
-                float t = (Time.time - c.LeaveAt) / JetLeaveSeconds;
-                jetAt = c.LeaveFrom + new Vector3(facing * 16f * t * t, JetArriveHeight * t * t, 0f);
+                float t = (Time.time - c.LeaveAt) / CarrierLeaveSeconds;
+                carrierAt = c.LeaveFrom + new Vector3(facing * 16f * t * t, CarrierArriveHeight * t * t, 0f);
             }
             else
             {
-                jet = false;
-                jetAt = Vector3.zero;
+                carried = false;
+                carrierAt = Vector3.zero;
                 c.LeaveAt = -1f;
             }
             c.Phase = phase;
-            c.Jet.SetActive(jet);
-            if (jet)
+            if (carried != c.Carrier.gameObject.activeSelf)
             {
-                c.Jet.transform.position = jetAt;
-                c.Jet.transform.localScale = new Vector3(facing, 1f, 1f);
+                c.Carrier.gameObject.SetActive(carried);
+                c.Carrier.Restart();
+            }
+            if (carried)
+            {
+                Color owner = _feed.ColorOf(index);
+                int palette = PaletteOf(index);
+                if (owner != c.CarrierColor || palette != c.CarrierPalette)
+                {
+                    c.CarrierColor = owner;
+                    c.CarrierPalette = palette;
+                    c.Carrier.Paint(palette, owner);
+                }
+                CharacterView view = loaded ? _feed.ViewOf(index) : null;
+                c.Carrier.Load = view != null && view.Costume != null && view.Costume.Model is JuggernautModelView tank ? tank.Hull : null;
+                c.Carrier.Render(carrierAt, facing, loaded);
             }
 
             // 運ばれる間の、降りる場所の輪。
@@ -674,11 +720,11 @@ namespace Airerage.Runtime.Presentation
                 CursorCross = CreateLine($"MaydayCrossP{index + 1}", CursorWidth * 0.6f, FreeColor),
                 CursorTime = CreateLine($"MaydayTimeP{index + 1}", CursorWidth * 0.4f, Color.white),
                 Drop = CreateLine($"MaydayDropP{index + 1}", 0.12f, new Color(1f, 1f, 1f, 0.7f)),
-                Jet = Instantiate(_jetTemplate, transform),
+                Carrier = Instantiate(_carrierTemplate, transform),
             };
             c.Notice.text = "N/A";
             c.Notice.color = BlockedColor;
-            c.Jet.name = $"MaydayJetP{index + 1}";
+            c.Carrier.name = $"MaydayHelicopterP{index + 1}";
             HideAll(c);
             return c;
         }
@@ -692,7 +738,7 @@ namespace Airerage.Runtime.Presentation
             c.CursorCross.enabled = false;
             c.CursorTime.enabled = false;
             c.Drop.enabled = false;
-            c.Jet.SetActive(false);
+            c.Carrier.gameObject.SetActive(false);
         }
 
         private TextMesh CreateText(string name, float height)

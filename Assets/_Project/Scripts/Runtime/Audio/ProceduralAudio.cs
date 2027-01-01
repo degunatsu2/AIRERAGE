@@ -223,8 +223,8 @@ namespace Airerage.Runtime.Audio
         /// <summary>地雷を撃った・張り付いた（JUGGERNAUT の E。金属の「カチッ」）。</summary>
         MineSet,
 
-        /// <summary>ジェット機が来て飛び去る（JUGGERNAUT の R。高い唸りと風の「ゴォー」）。</summary>
-        Jet,
+        /// <summary>ヘリコプターが来て飛び去る（JUGGERNAUT の R。前後 2 つのローターが交互に空気を打つ「バタバタ」とタービンの唸り）。</summary>
+        Helicopter,
 
         /// <summary>選べない場所を選んだ（JUGGERNAUT の R の N/A。低い 2 回の「ブブッ」）。</summary>
         Denied,
@@ -347,14 +347,8 @@ namespace Airerage.Runtime.Audio
         /// <summary>扉が開く（錠が外れ、重い扉が左右へ滑って止まる）。</summary>
         UiGateOpen,
 
-        /// <summary>タイトルの演出（TitleOpening）: 色の柱が次々に差し込み、ワイヤーが走り抜ける（0.63 秒でアンカーに届く）。今は鳴らさない（2027-01-01）。</summary>
-        TitleRush,
-
-        /// <summary>タイトルの演出: ワイヤーがアンカーに刺さり、空が開く。今は鳴らさない（2027-01-01）。</summary>
-        TitleConnect,
-
         /// <summary>始まりの合図「ON YOUR MARKS」。</summary>
-        CallMarks,
+        CallMarks = 103,    // 前の 2 つ（題字の音）は 2027-01-01 に消した。後ろの番号は変えない。
 
         /// <summary>始まりの合図「GET READY」。</summary>
         CallReady,
@@ -1055,13 +1049,27 @@ namespace Airerage.Runtime.Audio
                     AddTone(b, r, 0.05f, 0.04f, 1800f, 1700f, Wave.Square, 0.2f, 0.0005f, 0.015f);
                     AddNoise(b, r, rng, 0f, 0.05f, 0.25f, 0.0005f, 0.02f, 5000f, 7000f, 2500f);
                     break;
-                case SoundId.Jet:
-                    // ゴォー（上がって下がる高い唸りと、広い帯域の風）。
-                    b = new float[Samples(1.4f, r)];
-                    AddTone(b, r, 0f, 1.3f, 420f, 680f, Wave.Saw, 0.12f, 0.3f, 0.6f);
-                    AddTone(b, r, 0f, 1.3f, 840f, 1360f, Wave.Sine, 0.06f, 0.3f, 0.6f);
-                    AddNoise(b, r, rng, 0f, 1.35f, 0.5f, 0.35f, 0.7f, 1500f, 3500f, 800f);
+                case SoundId.Helicopter:
+                {
+                    // バタバタバタ…（羽が空気を打つ低い「ドッ」と、羽の風切りの「バッ」。前のローターの拍の間に、後ろのローターの弱い拍。
+                    // 近づいて、真上で大きくなり、遠ざかると拍が遅くなる）。その下に、タービンの細い唸りと吹き下ろす風。
+                    const float length = 2.1f;
+                    b = new float[Samples(length, r)];
+                    float at = 0f;
+                    for (int beat = 0; at < length - 0.12f; beat++)
+                    {
+                        float near = Mathf.Sin(Mathf.Clamp01(at / length) * Mathf.PI);
+                        float level = (0.25f + 0.75f * near) * (beat % 2 == 0 ? 1f : 0.62f);
+                        AddTone(b, r, at, 0.1f, beat % 2 == 0 ? 118f : 138f, 44f, Wave.Sine, 0.62f * level, 0.004f, 0.038f);
+                        AddNoise(b, r, rng, at, 0.075f, 0.5f * level, 0.003f, 0.022f, 1500f, 420f, 130f);
+                        AddNoise(b, r, rng, at + 0.004f, 0.03f, 0.16f * level, 0.001f, 0.009f, 4200f, 2200f, 1400f);
+                        at += Mathf.Lerp(0.046f, 0.054f, at / length);
+                    }
+                    AddTone(b, r, 0f, length, 1180f, 1060f, Wave.Sine, 0.028f, 0.7f, 0.7f);
+                    AddTone(b, r, 0f, length, 590f, 530f, Wave.Triangle, 0.03f, 0.7f, 0.7f);
+                    AddNoise(b, r, rng, 0f, length, 0.13f, 0.8f, 0.6f, 900f, 600f, 200f);
                     break;
+                }
                 case SoundId.Denied:
                     // ブブッ（低い矩形波を 2 回）。
                     b = new float[Samples(0.4f, r)];
@@ -1316,11 +1324,8 @@ namespace Airerage.Runtime.Audio
                     return Synthesize(SoundId.HeavyHit);
                 case SoundId.UiGateOpen:
                     return Synthesize(SoundId.UiWhoosh);
-                case SoundId.TitleRush:
                 case SoundId.ResultRow:
                     return Synthesize(SoundId.Swing);
-                case SoundId.TitleConnect:
-                    return Synthesize(SoundId.Parry);
                 case SoundId.CallMarks:
                 case SoundId.CallReady:
                     return Synthesize(SoundId.CountdownTick);

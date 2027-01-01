@@ -190,6 +190,7 @@ namespace Airerage.Editor
         public static void BuildCharacterScenes()
         {
             Characters.JuggernautModelBuilder.Build();
+            Characters.JuggernautArmsBuilder.Build();
             Characters.StormRunnerModelBuilder.Build();
             SandboxWireSceneBuilder.Build();
             SandboxCombatSceneBuilder.Build();

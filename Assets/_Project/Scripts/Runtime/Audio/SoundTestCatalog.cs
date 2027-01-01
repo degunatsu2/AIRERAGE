@@ -56,7 +56,7 @@ namespace Airerage.Runtime.Audio
         public const int LoopsBeforeNext = 2;
 
         /// <summary>今は鳴らさない音（番号だけ残している。サウンドテストに出さない）。</summary>
-        public static readonly SoundId[] Retired = { SoundId.IntroWhoosh, SoundId.IntroSlash, SoundId.TitleRush, SoundId.TitleConnect };
+        public static readonly SoundId[] Retired = { SoundId.IntroWhoosh, SoundId.IntroSlash };
 
         /// <summary>効果音の一覧（分類の順。分類の中は鳴る場面の近い順）。</summary>
         public static readonly SoundEntry[] Sounds =
@@ -143,7 +143,7 @@ namespace Airerage.Runtime.Audio
             new SoundEntry(SoundId.Heist, SoundGroup.Characters, "THIEF: バンクハイスト"),
             new SoundEntry(SoundId.Cannon, SoundGroup.Characters, "JUGGERNAUT: 砲弾"),
             new SoundEntry(SoundId.MineSet, SoundGroup.Characters, "JUGGERNAUT: 地雷"),
-            new SoundEntry(SoundId.Jet, SoundGroup.Characters, "JUGGERNAUT: メーデー"),
+            new SoundEntry(SoundId.Helicopter, SoundGroup.Characters, "JUGGERNAUT: メーデー"),
             new SoundEntry(SoundId.Denied, SoundGroup.Characters, "JUGGERNAUT: 選べない場所"),
 
             new SoundEntry(SoundId.HazardWarning, SoundGroup.Stages, "危険の予告"),

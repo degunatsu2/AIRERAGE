@@ -20,7 +20,7 @@ namespace Airerage.Runtime.Presentation
     public sealed class JuggernautModelView : CharacterModelView
     {
         // 前をカメラの方へ少し向けておく角度（度。真横だと平らに見えるため）。
-        private const float FrontYaw = 13f;
+        internal const float FrontYaw = 13f;
         private const float HullTurnSeconds = 0.2f;
         private const float TurretTurnSeconds = 0.12f;
         private const float HalfGauge = 0.48f;
@@ -34,11 +34,6 @@ namespace Airerage.Runtime.Presentation
         private const float DiveGunPitch = -22f;
         private const float GunMinPitch = -22f;
 
-        private static readonly int PaintId = Shader.PropertyToID("_PaintColor");
-        private static readonly int Paint2Id = Shader.PropertyToID("_PaintColor2");
-        private static readonly int MarkId = Shader.PropertyToID("_MarkColor");
-        private static readonly int IdentId = Shader.PropertyToID("_IdentColor");
-        private static readonly int RimId = Shader.PropertyToID("_RimColor");
         private static readonly int FlashId = Shader.PropertyToID("_Flash");
         private static readonly int FlashColorId = Shader.PropertyToID("_FlashColor");
         private static readonly int RollId = Shader.PropertyToID("_Roll");
@@ -65,9 +60,9 @@ namespace Airerage.Runtime.Presentation
         [SerializeField] private ParticleSystem _muzzleSmoke;
         [SerializeField] private ParticleSystem _dust;
         [SerializeField] private ParticleSystem _exhaust;
-        [SerializeField] private Color _paint = new Color(0.37f, 0.47f, 0.23f);
-        [SerializeField] private Color _paint2 = new Color(0.22f, 0.29f, 0.155f);
-        [SerializeField] private Color _mark = new Color(0.94f, 0.88f, 0.7f);
+        [SerializeField] private Color _paint = JuggernautColors.Paint;
+        [SerializeField] private Color _paint2 = JuggernautColors.Paint2;
+        [SerializeField] private Color _mark = JuggernautColors.Mark;
 
         private struct Spring
         {
@@ -489,6 +484,9 @@ namespace Airerage.Runtime.Presentation
             }
         }
 
+        /// <summary>車体ごとの向きと傾きを持つ物（吊り帯の先を合わせる。CarrierHelicopterView）。</summary>
+        public Transform Hull => _pose;
+
         private void Pose(in CharacterState state, float facing, bool stopped)
         {
             Vector3 shake = Vector3.zero;
@@ -566,11 +564,7 @@ namespace Airerage.Runtime.Presentation
 
         private void FillColors(MaterialPropertyBlock block)
         {
-            block.SetColor(PaintId, CharacterPalettes.Apply(_paint, _palette));
-            block.SetColor(Paint2Id, CharacterPalettes.Apply(_paint2, _palette));
-            block.SetColor(MarkId, CharacterPalettes.Apply(_mark, _palette));
-            block.SetColor(IdentId, _owner);
-            block.SetColor(RimId, Color.Lerp(Color.white, _owner, 0.75f));
+            JuggernautColors.Fill(block, _paint, _paint2, _mark, _palette, _owner);
             block.SetFloat(FlashId, _flash.a);
             block.SetColor(FlashColorId, new Color(_flash.r, _flash.g, _flash.b));
         }

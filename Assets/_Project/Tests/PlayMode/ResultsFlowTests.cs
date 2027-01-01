@@ -50,7 +50,8 @@ namespace Airerage.PlayMode.Tests
                 yield return Press(gamepad, GamepadButton.South);
                 // P1 は、決めの動きのある 3D モデルを持つ STORM RUNNER にする（結果の画面で、本人が立つのを確かめる。docs/15 6.85）。
                 // 前に選んだキャラクターから始まるので、モデルはあっても決めの動きのない JUGGERNAUT のときも動かす。
-                for (int i = 0; i < join.Count && !HasDecidedPose(join.CharacterAt(join.CharacterOf(0))); i++)
+                // 途中で RANDOM の札（キャラクターがない）も通る。
+                for (int i = 0; i <= join.Count && !HasDecidedPose(join.CharacterAt(join.CharacterOf(0))); i++)
                 {
                     yield return Tap(keyboard, Key.DownArrow);
                 }
@@ -176,6 +177,10 @@ namespace Airerage.PlayMode.Tests
         // 決めた姿の動きを持つ、人型の 3D モデルのキャラクターか。
         private static bool HasDecidedPose(CharacterConfigAsset character)
         {
+            if (character == null)
+            {
+                return false;
+            }
             CharacterModelSet models = CharacterModelSet.Load();
             int index = models.IndexOf(character.Costume);
             return index >= 0 && models.Entries[index].Prefab is HumanoidModelView human && human.HasClip(SelectModelStage.DecidedClip);

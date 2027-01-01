@@ -106,7 +106,7 @@ namespace Airerage.Core.Skills
         Mine,
 
         /// <summary>
-        /// ジェット機に吊られて飛び去り、選んだ空いた場所へ運ばれる（JUGGERNAUT の R。メーデー。その間は無敵。JuggernautRules）。
+        /// ヘリコプターに吊られて飛び去り、選んだ空いた場所へ運ばれる（JUGGERNAUT の R。メーデー。その間は無敵。JuggernautRules）。
         /// </summary>
         Mayday,
     }

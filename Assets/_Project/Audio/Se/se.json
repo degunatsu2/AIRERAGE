@@ -168,6 +168,13 @@
    "tuned": true
   },
   {
+   "id": "Helicopter",
+   "clips": [
+    "Helicopter"
+   ],
+   "tuned": false
+  },
+  {
    "id": "Charge",
    "clips": [
     "Charge"
@@ -449,20 +456,6 @@
    "id": "AchievementUnlock",
    "clips": [
     "AchievementUnlock"
-   ],
-   "tuned": true
-  },
-  {
-   "id": "TitleRush",
-   "clips": [
-    "TitleRush"
-   ],
-   "tuned": false
-  },
-  {
-   "id": "TitleConnect",
-   "clips": [
-    "TitleConnect"
    ],
    "tuned": true
   },

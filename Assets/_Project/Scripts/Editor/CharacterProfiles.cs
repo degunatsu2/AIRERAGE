@@ -116,8 +116,8 @@ namespace Airerage.Editor
                             .English("FLAK", "Brace on the ground, then press again to fire a shell. Up/down sets the power in 4 levels. Up to three shots. Any action except Q ends the stance."),
                         new SkillText("マイントラップ", "照準の方向へ地雷を撃つ。地形や相手に付着し、もう一度押すと爆発する。", "爆発後")
                             .English("MINE TRAP", "Lob a mine toward your aim. It sticks to terrain and characters. Press again to detonate it.", "after it detonates"),
-                        new SkillText("メーデー", "ジェット機で離脱し、ステージ内の選んだ場所へ移動する。移動中は攻撃を受けない。")
-                            .English("MAYDAY", "A jet carries you to any open spot you choose on the stage. You cannot be hit on the way."));
+                        new SkillText("メーデー", "ヘリコプターで離脱し、ステージ内の選んだ場所へ移動する。移動中は攻撃を受けない。")
+                            .English("MAYDAY", "A helicopter carries you to any open spot you choose on the stage. You cannot be hit on the way."));
                     character.SetCostume(CharacterCostume.Juggernaut);
                     // キャラクター選択の色とロゴの動き（D-89 の C2・C3・C14）。
                     character.SetSelectLook(CharacterLogoPainter.JuggernautColor, LogoMotion.Recoil);

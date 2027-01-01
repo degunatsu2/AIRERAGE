@@ -747,7 +747,7 @@ namespace Airerage.Editor
         }
 
         /// <summary>
-        /// JUGGERNAUT の技の表示（JuggernautEffectsView。docs/14 1.7）: 砲弾・爆発・地雷、フラックの弾道の段階と予測線、メーデーのジェット機と
+        /// JUGGERNAUT の技の表示（JuggernautEffectsView。docs/14 1.7）: 砲弾・爆発・地雷、フラックの弾道の段階と予測線、メーデーのヘリコプターと
         /// 場所のカーソル・N/A。全体を見せるのは、シーンの追従カメラのズーム（あれば。ローカル対戦は SharedCamera）。見本は隠しておく。
         /// </summary>
         internal static void CreateJuggernautEffects(MonoBehaviour source, GameAudio audio)
@@ -755,18 +755,22 @@ namespace Airerage.Editor
             var view = new GameObject("JuggernautEffects").AddComponent<JuggernautEffectsView>();
             var lineMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
             LineRenderer line = CreateIndicatorLine(view.transform, "JuggernautLineTemplate", lineMaterial, 0.1f);
-            GameObject Template(PrimitiveType type, string templateName, Material material, Vector3 scale)
+            // 砲弾・地雷・ヘリコプターは 3D モデルのプレハブ（JuggernautArmsBuilder。docs/13 3.42）。
+            GameObject Template(string path, string templateName)
             {
-                GameObject go = CreateVisual(type, templateName, material, scale);
-                go.transform.SetParent(view.transform, false);
-                go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null)
+                {
+                    throw new System.InvalidOperationException($"{path} がない（JuggernautArmsBuilder.Build で作る）");
+                }
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, view.transform);
+                go.name = templateName;
                 return go;
             }
-            var tuning = new Airerage.Core.Skills.JuggernautTuning();
-            GameObject shell = Template(PrimitiveType.Sphere, "CannonShellTemplate", LoadOrCreateMaterial("JuggernautShell", new Color(0.2f, 0.2f, 0.22f)),
-                Vector3.one * tuning.CannonRadius * 2f);
-            GameObject flak = Template(PrimitiveType.Sphere, "FlakShellTemplate", LoadOrCreateMaterial("JuggernautFlak", new Color(0.36f, 0.45f, 0.2f)),
-                Vector3.one * tuning.FlakRadius * 2.4f);
+            GameObject shell = Template(Characters.JuggernautArmsBuilder.ShellPath, "CannonShellTemplate");
+            GameObject flak = Template(Characters.JuggernautArmsBuilder.FlakPath, "FlakShellTemplate");
+            GameObject mine = Template(Characters.JuggernautArmsBuilder.MinePath, "MineTemplate");
+            GameObject helicopter = Template(Characters.JuggernautArmsBuilder.HelicopterPath, "HelicopterTemplate");
             // 爆発（閃光・炎・煙を重ねる。板の絵は起動時に描く。ユーザーの要望、2026-10-29）。
             var explosions = new GameObject("Explosions").AddComponent<LayeredExplosionView>();
             explosions.transform.SetParent(view.transform, false);
@@ -779,24 +783,6 @@ namespace Airerage.Editor
             explosionLine.gameObject.SetActive(false);
             SetReference(explosions, "_spriteTemplate", explosionSprite);
             SetReference(explosions, "_lineTemplate", explosionLine);
-            // 地雷（横から見ても見えるように、低い丸屋根と帯と、てっぺんの赤い灯。張り付いた面の外へ向ける）。
-            var mine = new GameObject("MineTemplate");
-            mine.transform.SetParent(view.transform, false);
-            float mineSize = tuning.MineRadius * 2f;
-            void MinePart(PrimitiveType type, string partName, Material material, Vector3 position, Vector3 scale)
-            {
-                GameObject go = CreateVisual(type, partName, material, scale);
-                go.transform.SetParent(mine.transform, false);
-                go.transform.localPosition = position;
-                go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            MinePart(PrimitiveType.Sphere, "Body", LoadOrCreateMaterial("JuggernautMine", new Color(0.16f, 0.17f, 0.15f)), Vector3.zero,
-                new Vector3(mineSize * 1.1f, mineSize * 0.7f, mineSize * 1.1f));
-            MinePart(PrimitiveType.Cylinder, "Band", LoadOrCreateMaterial("JuggernautMineBand", new Color(0.42f, 0.5f, 0.24f)), new Vector3(0f, 0.02f, 0f),
-                new Vector3(mineSize * 1.2f, 0.03f, mineSize * 1.2f));
-            MinePart(PrimitiveType.Sphere, "Lamp", LoadOrCreateMaterial("JuggernautMineLamp", new Color(1f, 0.15f, 0.1f), unlit: true),
-                new Vector3(0f, mineSize * 0.35f, 0f), Vector3.one * mineSize * 0.4f);
-            GameObject jet = CreateJet(view.transform);
             var text = new GameObject("JuggernautTextTemplate").AddComponent<TextMesh>();
             text.transform.SetParent(view.transform, false);
             text.anchor = TextAnchor.MiddleCenter;
@@ -806,7 +792,7 @@ namespace Airerage.Editor
             Font font = GameFonts.JapaneseBold;
             text.font = font;
             text.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-            foreach (GameObject template in new[] { line.gameObject, shell, flak, mine, jet, text.gameObject })
+            foreach (GameObject template in new[] { line.gameObject, shell, flak, mine, helicopter, text.gameObject })
             {
                 template.SetActive(false);
             }
@@ -821,40 +807,13 @@ namespace Airerage.Editor
             SetReference(view, "_shellTemplate", shell);
             SetReference(view, "_flakTemplate", flak);
             SetReference(view, "_explosions", explosions);
-            SetReference(view, "_mineTemplate", mine);
-            SetReference(view, "_jetTemplate", jet);
+            SetReference(view, "_mineTemplate", mine.GetComponent<LimpetMineView>());
+            SetReference(view, "_carrierTemplate", helicopter.GetComponent<CarrierHelicopterView>());
             SetReference(view, "_textTemplate", text);
             if (audio != null)
             {
                 SetReference(view, "_audio", audio);
             }
-        }
-
-        // メーデーのジェット機（右向き。胴体・主翼・尾翼・操縦席と、下に吊るケーブル）。
-        private static GameObject CreateJet(Transform parent)
-        {
-            var root = new GameObject("JetTemplate");
-            root.transform.SetParent(parent, false);
-            Material hull = LoadOrCreateMaterial("JuggernautJet", new Color(0.42f, 0.46f, 0.5f));
-            Material dark = LoadOrCreateMaterial("JuggernautJetDark", new Color(0.22f, 0.25f, 0.28f));
-            Material glass = LoadOrCreateMaterial("JuggernautJetGlass", new Color(0.45f, 0.8f, 1f), unlit: true);
-            Material cable = LoadOrCreateMaterial("JuggernautJetCable", new Color(0.1f, 0.1f, 0.1f));
-            void Part(PrimitiveType type, string partName, Material material, Vector3 position, Vector3 scale)
-            {
-                GameObject go = CreateVisual(type, partName, material, scale);
-                go.transform.SetParent(root.transform, false);
-                go.transform.localPosition = position;
-                go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            Part(PrimitiveType.Cube, "Fuselage", hull, new Vector3(0f, 1.1f, 0f), new Vector3(4.2f, 0.7f, 0.8f));
-            Part(PrimitiveType.Cube, "Nose", dark, new Vector3(2.35f, 1.05f, 0f), new Vector3(0.6f, 0.45f, 0.6f));
-            Part(PrimitiveType.Cube, "Cockpit", glass, new Vector3(1.4f, 1.5f, 0f), new Vector3(0.9f, 0.3f, 0.5f));
-            Part(PrimitiveType.Cube, "Wing", dark, new Vector3(-0.2f, 1.05f, 0f), new Vector3(1.4f, 0.12f, 3.6f));
-            Part(PrimitiveType.Cube, "Tail", dark, new Vector3(-1.9f, 1.75f, 0f), new Vector3(0.7f, 0.9f, 0.12f));
-            Part(PrimitiveType.Cube, "TailWing", dark, new Vector3(-1.9f, 1.25f, 0f), new Vector3(0.6f, 0.1f, 1.6f));
-            Part(PrimitiveType.Cube, "CableLeft", cable, new Vector3(-0.5f, 0.35f, 0f), new Vector3(0.05f, 1.2f, 0.05f));
-            Part(PrimitiveType.Cube, "CableRight", cable, new Vector3(0.5f, 0.35f, 0f), new Vector3(0.05f, 1.2f, 0.05f));
-            return root;
         }
 
         /// <summary>ためる技の炎と、集まる破片（ChargeAuraView）。</summary>
