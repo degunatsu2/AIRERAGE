@@ -856,12 +856,17 @@ namespace Airerage.Editor
             });
         }
 
-        // 出番の間を、同じ間隔で並べて撮る（カメラは動物を追う）。
+        // 出番の間を、同じ間隔で並べて撮る（カメラは動物を追う）。環境変数 AIRERAGE_SNAPSHOT_ANIMAL=Otter なら、その動物だけ。
         private static void CaptureAnimalsOnStage(Camera camera)
         {
             camera.fieldOfView = 24f;
+            string only = System.Environment.GetEnvironmentVariable("AIRERAGE_SNAPSHOT_ANIMAL");
             foreach (AnimalViewBase view in Object.FindObjectsByType<AnimalViewBase>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
+                if (!string.IsNullOrEmpty(only) && !view.GetType().Name.StartsWith(only))
+                {
+                    continue;
+                }
                 view.gameObject.SetActive(true);
                 if (!view.PreviewAtEvent())
                 {

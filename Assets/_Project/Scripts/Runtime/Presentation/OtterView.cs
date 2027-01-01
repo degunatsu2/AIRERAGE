@@ -39,6 +39,8 @@ namespace Airerage.Runtime.Presentation
         // 腰から体の真ん中まで（跳ぶとき、体の真ん中が弧の上を通る）と、石の上に座ったときの腰の高さ（石の上の面から）。
         private const float HipToCenter = 0.2f * Scale;
         private const float SitHeight = 0.092f * Scale;
+        // 座ったときの、しっぽの付け根の角度（しっぽは作ったとき後ろへ 15 度下がっているので、体の起きた分と合わせて戻すと、石に埋まらずに後ろへ伸びる）。
+        private const float SitTail = -(SitPitch + 18f);
         private const float SeatAboveRock = 0.6f;
 
         private static readonly string[] Spine = { "Spine", "SpineTop", "Chest" };
@@ -183,7 +185,7 @@ namespace Airerage.Runtime.Presentation
                 _rig.Turn("Neck", -18f, 0f, shake * 20f * Mathf.Sin(w - 0.5f));
                 _rig.Turn("Chest", 9f, 0f, shake * 12f * Mathf.Sin(w - 1.1f));
                 _rig.Turn("SpineTop", 10f, 0f, shake * 9f * Mathf.Sin(w - 1.7f));
-                _rig.Turn("Tail1", -78f, shake * 16f * Mathf.Sin(w - 2.6f));
+                _rig.Turn("Tail1", SitTail, shake * 16f * Mathf.Sin(w - 2.6f));
             }
             if (shake > 0.9f && _shookIn != n && _drops != null)
             {
@@ -297,7 +299,7 @@ namespace Airerage.Runtime.Presentation
             _rig.Turn("Chest", 9f * s);
             _rig.Turn("Neck", -18f * s - breath);
             _rig.Turn("Head", -50f * s + 3f * Mathf.Sin(time * 1.7f), 8f * Mathf.Sin(time * 0.9f));
-            _rig.Turn(Tail[0], -78f * s);
+            _rig.Turn(Tail[0], SitTail * s);
             _rig.Turn(Tail[1], 0f, 6f * s * Mathf.Sin(time * 2.3f));
             _rig.Turn(Tail[2], -3f * s, 8f * s * Mathf.Sin(time * 2.3f - 0.6f));
             _rig.Turn(Tail[3], -5f * s, 10f * s * Mathf.Sin(time * 2.3f - 1.2f));
