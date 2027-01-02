@@ -187,11 +187,12 @@ def face(k, a):
     p.add_argument('--face', default='neutral')
     p.add_argument('--el', default='0')
     p.add_argument('--at', default=k.c['face_at'], help='見る点 x,y,z と、1 m あたりの画素')
+    p.add_argument('--dist', default='', help='カメラの距離（m）。手本の画面（reference_face.js）と同じ見え方で比べるときに、目からあごの長さの 16 倍ほどを入れる')
     p.add_argument('--bald', action='store_true')
     a = p.parse_args(a)
     ang = a.angles or ['0', '30', '45', '60', '75', '90']
     shots = ['spot' + (str(i) if i else '') for i in range(len(ang))]
-    k.build(a.out, ['--only', ('head,' if a.bald else 'head,hair,') + k.c.get('neck', 'jacket'), '--faces', a.face, '--shots', *shots], ';'.join(f'{q},{a.el},{a.at}' for q in ang))
+    k.build(a.out, ['--only', ('head,' if a.bald else 'head,hair,') + k.c.get('neck', 'jacket'), '--faces', a.face, '--shots', *shots], ';'.join(f'{q},{a.el},{a.at}' + (f',{a.dist}' if a.dist else '') for q in ang))
     f = [os.path.join(k.work, a.out, f'face_{a.face}_{s}.png') for s in shots]
     n = (len(f) + 1) // 2 if len(f) > 4 else len(f)
     sheet(os.path.join(k.work, a.out + '.png'), [f[i:i + n] for i in range(0, len(f), n)], 620, {q: f'{d}°' for q, d in zip(f, ang)})

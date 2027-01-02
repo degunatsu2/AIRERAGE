@@ -187,16 +187,16 @@ def main():
         bpy_save(a.save)
 
 
-# 気になる所を拡大して見る（'spot'・'spot1'・…）: 横の角度, 上の角度, 見る点 x, y, z, 1 m あたりの画素。「;」で区切って並べる
+# 気になる所を拡大して見る（'spot'・'spot1'・…）: 横の角度, 上の角度, 見る点 x, y, z, 1 m あたりの画素[, カメラの距離 m]。「;」で区切って並べる
 SPOTS = [[float(q) for q in s.split(',')] for s in os.environ.get('SR_SPOT', '30,0,.062,-.100,1.205,20000').split(';')]
 
 
-def around(S, az, el, target, px_per_m, res):
+def around(S, az, el, target, px_per_m, res, dist=CAM_DIST):
     """target のまわりを横へ az 度、上へ el 度まわった所から見る（el が負なら下から）。"""
     a, e = np.radians(az), np.radians(el)
     t = np.array(target, float)
-    p = t + CAM_DIST * np.array([np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)])
-    return S.camera(f'around_{az}_{el}', tuple(p), tuple(t), res, px_per_m, CAM_DIST), res
+    p = t + dist * np.array([np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)])
+    return S.camera(f'around_{az}_{el}', tuple(p), tuple(t), res, px_per_m, dist), res
 
 
 def hand_camera(S, v, size=760, ppm=4300):
@@ -270,7 +270,7 @@ SHOTS = {
     'neckline': lambda S: around(S, 0, 8, (0, -.05, 1.27), 6000, (900, 700)),
     'neckline40': lambda S: around(S, 40, 8, (0, -.05, 1.27), 6000, (900, 700)),
     'collar30': lambda S: around(S, 30, 0, (.045, -.05, 1.25), 7000, (900, 900)),
-    **{f'spot{i or ""}': lambda S, q=q: around(S, *q[:2], q[2:5], q[5], (900, 900)) for i, q in enumerate(SPOTS)},
+    **{f'spot{i or ""}': lambda S, q=q: around(S, *q[:2], q[2:5], q[5], (900, 900), *q[6:7]) for i, q in enumerate(SPOTS)},
     'collar-30': lambda S: around(S, -30, 0, (-.045, -.05, 1.25), 7000, (900, 900)),
     'mouth': lambda S: around(S, 0, 0, (0, -.09, 1.367), 24000, (900, 700)),
     'hem': lambda S: around(S, 20, 4, (.028, -.09, .738), 11000, (900, 700)),

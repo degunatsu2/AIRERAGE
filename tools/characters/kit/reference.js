@@ -23,10 +23,13 @@ const SHELF = t => t === 'w' ? [173, 155] : t === 'n' ? [221, 155] : [230 + 178 
       const shot = async s => { await p.setViewportSize({ width: W, height: H }); await p.waitForTimeout(wait); await p.screenshot({ path: `${n}_${s}.png` }); };
       const turn = async deg => {                                                                           // 左ボタンで引くと回る。小さい画面で回すと速い
         await p.setViewportSize({ width: 300, height: 300 }); await p.waitForTimeout(700);
-        const dx = -deg / 144 * 300, x = 150 - dx / 2;
-        await p.mouse.move(x, 150); await p.mouse.down();
-        for (let q = 1; q <= 10; q++) { await p.mouse.move(x + dx * q / 10, 150); await p.waitForTimeout(40); }
-        await p.mouse.up(); await p.waitForTimeout(2500);
+        for (let left = -deg / .28648; Math.abs(left) > .5;) {                                                // 1 画素 = 0.005 ラジアン（ビューワーのカメラの式。1 周で元に戻ることを確かめた）
+          const dx = Math.max(-260, Math.min(260, left)), x = 150 - dx / 2;
+          await p.mouse.move(x, 150); await p.mouse.down();
+          for (let q = 1; q <= 10; q++) { await p.mouse.move(x + dx * q / 10, 150); await p.waitForTimeout(40); }
+          await p.mouse.up(); await p.waitForTimeout(1800);
+          left -= dx;
+        }
       };
       let now = 0;
       for (const v of views) {

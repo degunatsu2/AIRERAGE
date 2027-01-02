@@ -1,6 +1,6 @@
 """服の中の物（ショーツ・T シャツなど）が、上の布の外へ出ていないかを、姿勢ごとに測る。
 
-bash tools/characters/kit/model.sh storm_runner poke [姿勢…]      調べる組は kit.json の cover（外の布・中の物・高さ z・横 x・前後 y の範囲）
+bash tools/characters/kit/model.sh storm_runner poke [姿勢…]      調べる組は kit.json の cover（外の布・中の物・高さ z・横 x・前後 y の範囲。x0 は、真ん中からこの距離より外だけを調べる）
 
 姿勢は、確認の姿勢 rig.POSES の全部と、腰・ひねり・横曲げ・肩を少しずつ動かした姿勢。0 mm を超えたら、布の外へ出ている。
 """
@@ -37,7 +37,7 @@ class Cover:
         s.inner = {}
         for k in c['inner']:
             q = np.asarray(P[k].v, float)
-            s.inner[k] = np.nonzero((q[:, 2] > lo) & (q[:, 2] < hi) & (np.abs(q[:, 0]) < c.get('x', 9)) & (q[:, 1] > near) & (q[:, 1] < far))[0]
+            s.inner[k] = np.nonzero((q[:, 2] > lo) & (q[:, 2] < hi) & (np.abs(q[:, 0]) < c.get('x', 9)) & (np.abs(q[:, 0]) >= c.get('x0', 0)) & (q[:, 1] > near) & (q[:, 1] < far))[0]
         core = np.vstack([np.asarray(P[k].v, float)[i] for k, i in s.inner.items()])
         d, i = cKDTree(core).query(mid)
         out = (n * (mid - core[i])).sum(1) > .3 * np.maximum(d, 1e-6)             # 中の物から外を向いた面だけ（裏地や折り返しの内側を除く）
@@ -85,7 +85,7 @@ def covers(P, rig, folder):
     with open(os.path.join(folder, 'kit.json')) as f:
         cover = json.load(f)['cover']
     H = getattr(__import__('balance'), 'HEIGHT', 1)
-    return [Cover(P, dict(c, z=[q * H for q in c['z']], x=c.get('x', 9) * H, y=[q * H for q in c.get('y', (-9, 9))]), rig) for c in cover]
+    return [Cover(P, dict(c, z=[q * H for q in c['z']], x=c.get('x', 9) * H, x0=c.get('x0', 0) * H, y=[q * H for q in c.get('y', (-9, 9))]), rig) for c in cover]
 
 
 def main():
