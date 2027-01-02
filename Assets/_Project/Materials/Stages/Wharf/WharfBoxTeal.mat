@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: WharfBoxTeal
+  m_Shader: {fileID: 4800000, guid: 7d938f1404954c64b7747a8d95d47574, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _RockNormal:
+        m_Texture: {fileID: 2800000, guid: 03ba2a6e611b70af099ff6b2f1fba6c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RockTex:
+        m_Texture: {fileID: 2800000, guid: cf26bdddd47d30208aeaac48349f860e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TopNormal:
+        m_Texture: {fileID: 2800000, guid: 03ba2a6e611b70af099ff6b2f1fba6c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TopTex:
+        m_Texture: {fileID: 2800000, guid: cf26bdddd47d30208aeaac48349f860e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Ambient: 1
+    - _Cracks: 0
+    - _DirectLight: 1
+    - _Gloss: 0.3
+    - _GlowFade: 1
+    - _GlowHeight: -1000
+    - _NoiseScale: 0.4
+    - _NormalStrength: 0.22
+    - _PhotoColor: 0
+    - _PointLights: 0
+    - _RockTexGain: 14.41
+    - _Strata: 0
+    - _TexScale: 0.6
+    - _TexStrength: 0.22
+    - _TopAmount: 1
+    - _TopHeight: -1000
+    - _TopSlope: 0.6
+    - _TopTexGain: 14.41
+    - _WetHeight: -10000
+    m_Colors:
+    - _DepthShade: {r: 0, g: 1, b: 0, a: 0}
+    - _GlowColor: {r: 0, g: 0, b: 0, a: 1}
+    - _RockColor: {r: 0.1, g: 0.45, b: 0.5, a: 1}
+    - _RockDark: {r: 0.072000004, g: 0.324, b: 0.36, a: 0.72}
+    - _TopColor: {r: 0.172, g: 0.494, b: 0.54, a: 1}
+    - _WetTint: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

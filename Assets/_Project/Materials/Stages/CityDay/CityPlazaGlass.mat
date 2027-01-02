@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CityPlazaGlass
+  m_Shader: {fileID: 4800000, guid: d7d4001f7aa74a6486b006e1236edca7, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Blinds: 0.1
+    - _CeilingGlow: 0.1
+    - _Night: 0
+    - _Pillow: 0.05
+    - _Reflectance: 0.6
+    - _SunGloss: 3
+    - _WindowBoost: 1.6
+    - _Wobble: 0.06
+    m_Colors:
+    - _BlindColor: {r: 0.6, g: 0.6, b: 0.58, a: 1}
+    - _Cell: {r: 1.5, g: 4, b: 0.28, a: 0}
+    - _CityColor: {r: 0.54, g: 0.58, b: 0.64, a: 1}
+    - _GroundColor: {r: 0.38, g: 0.4, b: 0.44, a: 1}
+    - _HorizonColor: {r: 0.78, g: 0.82, b: 0.88, a: 1}
+    - _InteriorColor: {r: 0.07, g: 0.08, b: 0.09, a: 1}
+    - _SpandrelColor: {r: 0.11, g: 0.12, b: 0.14, a: 1}
+    - _ZenithColor: {r: 0.38, g: 0.52, b: 0.74, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

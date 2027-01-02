@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcd3f1e2d69246b790cca6d6996d61ad, type: 3}
+  m_Name: Aquarium
+  m_EditorClassIdentifier: Airerage.Runtime::Airerage.Runtime.Flow.StageDefinition
+  _displayName: AQUARIUM
+  _nameJa: "\u591C\u306E\u6C34\u65CF\u9928"
+  _sceneName: Stage_Aquarium
+  _description: An underwater tunnel, a jellyfish tank and an outdoor area with penguins
+    and a sea lion.
+  _descriptionJa: "\u4E2D\u592E\u306E\u6C34\u4E2D\u30C8\u30F3\u30CD\u30EB\u3001\u30AF\u30E9\u30B2\u306E\u6C34\u69FD\u3001\u30DA\u30F3\u30AE\u30F3\u3068\u30A2\u30B7\u30AB\u306E\u3044\u308B\u5C4B\u5916\u30A8\u30EA\u30A2\u3002"
+  _color: {r: 0.3, g: 0.75, b: 1, a: 1}
+  _music: {fileID: 0}

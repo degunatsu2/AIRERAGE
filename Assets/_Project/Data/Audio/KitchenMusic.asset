@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b8b27fe4768428782a419ab9cb39ddd, type: 3}
+  m_Name: KitchenMusic
+  m_EditorClassIdentifier: Airerage.Runtime::Airerage.Runtime.Audio.MusicCue
+  _clip: {fileID: 8300000, guid: 8a9a0c562902410483605447307d105c, type: 3}
+  _loopStart: 83349
+  _loopEnd: 2037318
+  _volume: 1
+  _bpm: 130.0248
+  _bars:
+  - 0.355
+  - 2.201
+  - 4.051
+  - 5.901
+  - 7.748
+  - 9.594
+  - 11.44
+  - 13.286
+  - 15.132
+  - 16.977
+  - 18.822
+  - 20.667
+  - 22.513
+  - 24.36
+  - 26.206
+  - 28.052
+  - 29.898
+  - 31.745
+  - 33.592
+  - 35.439
+  - 37.286
+  - 39.133
+  - 40.979
+  - 42.825
+  - 44.669
+  _seShift: 0

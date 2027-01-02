@@ -1,0 +1,26 @@
+# SKYLINE NIGHT（ビル街 夜）
+mirror 0
+line 谷を越える振り子
+run -5,1 L@x-8 ( JL@apex W(-13.5,7)L@y6 L@x-20 ) | 2.7 3@-14.5,3.5
+line ジャンプ台から中段へ
+run -23,5 L@x-26 ( N:30 R@apex R@land ) | 2.7 3@-29,14 R@-24,12
+line 上昇気流の谷
+run -28,5 L@x-29.6 ( L@x-31.5 N@apex L@land ) | 2.7
+line 高いビルの上の振り子
+run -43.5,17.9 ( JR@apex W(-38,26)R@apex ) | 2.7 3@-35,21
+line 高いビルから外へ
+run -43.5,17.9 ( JL@apex L@x-49 JR@land ) | 2.7 R@-50,20
+line 加速リングの橋
+run -36,16 ( JR@apex R@land ) | 2.7 3@-27,17
+line 大きなアーチ
+run -27,22.4 R@x-25.5 ( JR:8 W(-16,24)R@y20 ) | 2.7 3@-21,26 R@-16.6,29.2 3@-11,25
+mirror off
+line 中央の跳ね板
+run -14,13.4 ( JR@apex JR@apex R@x-0.5 N@apex R@x20 ) | 2.7 R@-2.6,17.6
+line てっぺんの渡り
+run -6,28.5 ( JR@apex W(0,33)R@x0 R@land ) | 2.7 3@-3,31 3@3,29.6
+line 屋上から真上へ
+run 0,28.5 N:2 ( W(0,33)U@y32 N@apex ) | 2.6 R@0,36
+mirror 0
+line 隠れ家
+run -6,1 L@x-9.7 ( R@land R@x-2 ) | 2.6 R@-6,-9 3@-3,-9

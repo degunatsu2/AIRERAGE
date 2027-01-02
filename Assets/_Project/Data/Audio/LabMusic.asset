@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b8b27fe4768428782a419ab9cb39ddd, type: 3}
+  m_Name: LabMusic
+  m_EditorClassIdentifier: Airerage.Runtime::Airerage.Runtime.Audio.MusicCue
+  _clip: {fileID: 8300000, guid: 900e6a9480ad6551a8a1c498c9439258, type: 3}
+  _loopStart: 376614
+  _loopEnd: 2981906
+  _volume: 1
+  _bpm: 130.0116
+  _bars:
+  - 0.124
+  - 1.97
+  - 3.817
+  - 5.664
+  - 7.51
+  - 9.356
+  - 11.202
+  - 13.048
+  - 14.894
+  - 16.74
+  - 18.586
+  - 20.432
+  - 22.278
+  - 24.124
+  - 25.97
+  - 27.816
+  - 29.662
+  - 31.508
+  - 33.354
+  - 35.2
+  - 37.045
+  - 38.89
+  - 40.736
+  - 42.582
+  - 44.428
+  - 46.274
+  - 48.12
+  - 49.967
+  - 51.813
+  - 53.659
+  - 55.505
+  - 57.351
+  - 59.197
+  - 61.043
+  - 62.889
+  - 64.734
+  - 66.58
+  _seShift: 2

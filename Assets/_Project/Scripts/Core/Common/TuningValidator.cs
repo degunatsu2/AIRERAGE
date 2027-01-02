@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Degunatsu.Core.Common
+namespace Airerage.Core.Common
 {
     /// <summary>
     /// 調整値の検査結果をまとめ、不正な値があればまとめて例外にする。
@@ -73,6 +73,12 @@ namespace Degunatsu.Core.Common
             {
                 _errors.Add($"{field} が設定されていません");
             }
+        }
+
+        /// <summary>個々の項目では表せない条件（項目の組み合わせなど）の誤りを加える。</summary>
+        public void Fail(string message)
+        {
+            _errors.Add(message);
         }
 
         public void Merge(TuningValidator other)

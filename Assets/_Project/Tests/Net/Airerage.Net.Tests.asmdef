@@ -1,0 +1,28 @@
+{
+    "name": "Airerage.Net.Tests",
+    "rootNamespace": "Airerage.Net.Tests",
+    "references": [
+        "Airerage.Core",
+        "Airerage.Core.Tests",
+        "Airerage.Net",
+        "Airerage.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Unity.Networking.Transport"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

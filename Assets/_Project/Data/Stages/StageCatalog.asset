@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba70218b6a0542d0aa6f4cf3a59edc12, type: 3}
+  m_Name: StageCatalog
+  m_EditorClassIdentifier: Airerage.Runtime::Airerage.Runtime.Flow.StageCatalog
+  _stages:
+  - {fileID: 11400000, guid: 8c0251ecde741c92fbb17bade71e9ab8, type: 2}
+  - {fileID: 11400000, guid: f87f46d11fde49410addd79d02c4b4bf, type: 2}
+  - {fileID: 11400000, guid: fb8a820ecf8e8bed68e416a4af59aa1e, type: 2}
+  - {fileID: 11400000, guid: 4ad8e1279a86fbc5690242f6bd21f440, type: 2}
+  - {fileID: 11400000, guid: 72e208fd11ee2bb62a869b93aefba6d4, type: 2}
+  - {fileID: 11400000, guid: 260395f8fcc90acfba5d0d4c3830a70d, type: 2}
+  - {fileID: 11400000, guid: 024fcc0ac6612921f83e566a60b3a6b1, type: 2}
+  - {fileID: 11400000, guid: 9f39be187248ac0fc86f2099599717f5, type: 2}
+  - {fileID: 11400000, guid: 9aef6bc0552282bc2b8c927d00b1de00, type: 2}
+  - {fileID: 11400000, guid: af8bb08f340465a8a8811328e68d006a, type: 2}
+  - {fileID: 11400000, guid: 235afcbb1100236daba719c51598e829, type: 2}
+  - {fileID: 11400000, guid: 8467f3c99796c714aba311f0425fd0c4, type: 2}
+  - {fileID: 11400000, guid: 13a74007b4edc5e9197206423911bc7e, type: 2}
+  - {fileID: 11400000, guid: 27db412815d97c5b88aadfdf73de87e9, type: 2}
+  - {fileID: 11400000, guid: 3497a37d1730556b0bf6ee0ff2d17a78, type: 2}

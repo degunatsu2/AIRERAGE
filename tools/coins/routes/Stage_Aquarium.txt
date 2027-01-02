@@ -1,0 +1,33 @@
+# AQUARIUM（水族館）
+mirror 0
+line 大水槽の上の振り子
+run -17,21.5 R@x-16 ( JR@apex W(-12,29)R@y26 R@apex ) | 2.7 3@-12,24.3 R@-3.4,29
+mirror off
+line 水中トンネル
+run -22,0.9 ( R@x-12.5 JR@apex W(0,6.8)R@y5.5 to(13,0.9) R@x20 ) | 2.7 3@-8,3.4 3@7.5,8
+line クラゲの水槽
+row -42.8,-2.2 -42,-5 -39,-7.2 -33,-7.2 -30,-5 -29.2,-2.2 | 2.8 R@-36,-7.2
+line 跳ね板から棚へ
+run -23.2,0.9 L@x-24 ( L@y9 JL@apex to(-32,10.4) ) | 2.7 3@-29.5,11
+line 棚から大水槽の上へ
+run -38,10.4 R@x-36 ( JR@apex W(-30,17)R@apex ) | 2.7 R@-25.5,18
+line 棚から高い棚へ
+run -32,10.4 L@x-34 ( JL@apex W(-37.2,21.2)U@y20 JR:7 JL@land ) | 2.7
+line 高い棚から外へ
+run -42,22.4 L@x-44 ( JL@apex W(-46,32)L@apex ) | 2.7 3@-49,25 R@-53.8,33
+line 高い棚から大水槽の上へ
+run -40,22.4 R@x-38 ( JR@apex W(-26,28)R@apex ) | 2.7 3@-26,21
+line てっぺんのアンカー
+run 0,21.5 ( JN@apex JN@apex W(0,37)U@y36 N@apex ) | 2.8 R@0,37
+line 大水槽から右の岩棚へ
+run 17,21.5 R@x18.5 ( JR@apex to(31,13.4) ) | 2.7
+line 岩棚の振り子
+run 33,13.4 R@x35.5 ( JR@apex W(42,20)R@apex ) | 2.7 3@42,15.5 R@46,22
+line 氷の上を滑る
+run 23,0.9 ( R@x44 JR@land ) | 2.7 3@36,0.9 R@46.6,3.4
+line 氷から岩棚へ
+run 21,0.9 R@x22 ( JR:8 JN@apex W(27,12.3)U@y11.3 JR@land ) | 2.7
+line 入口の外
+run -45.5,0.9 L@x-47 ( JL@x-53 JR@land ) | 2.7 R@-53,4
+line 岩棚から大水槽の上へ
+run 31,13.4 L@x28 ( JL@apex W(26,26)L@apex ) | 2.7 3@22.5,15.7 R@18.4,19.1

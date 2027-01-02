@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcd3f1e2d69246b790cca6d6996d61ad, type: 3}
+  m_Name: CityNight
+  m_EditorClassIdentifier: Airerage.Runtime::Airerage.Runtime.Flow.StageDefinition
+  _displayName: SKYLINE NIGHT
+  _nameJa: "\u591C\u306E\u30D3\u30EB\u8857"
+  _sceneName: Stage_CityNight
+  _description: The rooftops at night. Neon signs bounce you, and vents between the
+    towers blow upward.
+  _descriptionJa: "\u591C\u306E\u5C4B\u4E0A\u3002\u89E6\u308C\u308B\u3068\u5F3E\u304B\u308C\u308B\u30CD\u30AA\u30F3\u770B\u677F\u3068\u3001\u4E0A\u3078\u5439\u304D\u4E0A\u3052\u308B\u901A\u98A8\u53E3\u304C\u3042\u308B\u3002"
+  _color: {r: 0.85, g: 0.3, b: 1, a: 1}
+  _music: {fileID: 11400000, guid: 2fc6474b9201e383bbd0194c2bd31f6b, type: 2}

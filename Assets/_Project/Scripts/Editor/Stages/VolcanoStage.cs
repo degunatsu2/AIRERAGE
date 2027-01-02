@@ -1,0 +1,248 @@
+using System.Collections.Generic;
+using Airerage.Core.Simulation;
+using Airerage.Runtime.Presentation;
+using UnityEngine;
+using TerrainBox = Airerage.Editor.SandboxWireSceneBuilder.TerrainBox;
+
+namespace Airerage.Editor.Stages
+{
+    /// <summary>
+    /// 火山の火口（CRATER）。左右の火口の縁（段になった岩）と、溶岩の湖の真ん中の岩の柱、浮かぶ岩。溶岩に落ちると撃破。
+    /// 固有のギミック（ユーザーの要望、2026-10-19 に変え、2026-10-20 に間隔と太さを変えた）: 溶岩流（Hazard。溶岩の湖のランダムな場所から、
+    /// 黒曜石の段の高さまで噴き出す。威力 30（その枚数のコインを落とす）で、高く吹き飛ばす。噴く前に当たる柱の全体に警告と警告音）、壁の間欠泉（周期のある Launcher。縁の上の段と
+    /// 下の段の内側の壁から、火口の内側へ斜めに一斉に噴き出し、強い風よりも強く吹き飛ばす）、噴気孔（いつも噴く湯気の柱。とても強い風の
+    /// Gust。2026-11-20）、転がる噴石（Hazard。奥の火口の壁の向こうから飛び出し、斜面を転がって跳ね、遊ぶ面を横切る。2026-11-20）。
+    /// </summary>
+    internal static class VolcanoStage
+    {
+        // 溶岩の噴泉の頂きの丸み（m。柱の幅 6m の半分の半円。見た目の冠と判定を合わせる。2026-11-20 の方針）。
+        private const float LavaCrown = 3f;
+
+        public static StageLayout Create()
+        {
+            var theme = new StageTheme
+            {
+                Terrain = new Color(0.36f, 0.3f, 0.28f),
+                Attachable = new Color(0.17f, 0.16f, 0.22f),
+                Anchor = new Color(1f, 0.82f, 0.3f),
+                SkyTint = new Color(1f, 0.42f, 0.25f),
+                Ground = new Color(0.25f, 0.06f, 0.03f),
+                Exposure = 0.85f,
+                AtmosphereThickness = 1.3f,
+                SunSize = 0.06f,
+                Light = new Color(1f, 0.62f, 0.4f),
+                LightIntensity = 1.1f,
+                LightEuler = new Vector3(30f, -50f, 0f),
+                AmbientSky = new Color(0.55f, 0.3f, 0.25f),
+                AmbientEquator = new Color(0.45f, 0.22f, 0.15f),
+                AmbientGround = new Color(0.6f, 0.2f, 0.05f),
+                FogColor = new Color(0.45f, 0.18f, 0.12f),
+                FogStart = 45f,
+                FogEnd = 150f,
+            };
+            theme.ZoneColors[StageZoneKind.Hazard] = new Color(1f, 0.42f, 0.06f);
+            theme.ZoneColors[StageZoneKind.Launcher] = new Color(1f, 0.3f, 0.1f);
+            theme.ZoneColors[StageZoneKind.Bumper] = new Color(0.9f, 0.25f, 0.08f);
+            theme.ZoneColors[StageZoneKind.Updraft] = new Color(1f, 0.7f, 0.45f);
+
+            return new StageLayout
+            {
+                Id = "Volcano",
+                Music = "Volcano",
+                DisplayName = "CRATER",
+                Description = "An active crater with lava eruptions, steam geysers and rolling volcanic bombs.",
+                DescriptionJa = "活火山の火口。溶岩の噴出、壁の間欠泉、転がり落ちる噴石がある。",
+                Color = new Color(1f, 0.45f, 0.15f),
+                Terrain = new[]
+                {
+                    // 火口の縁（外へ行くほど高い段）。
+                    new TerrainBox("RimWestLow", -48f, -30f, -34f, 2f, attachable: true),
+                    new TerrainBox("RimWestMid", -48f, 2f, -41f, 8f, attachable: true),
+                    new TerrainBox("RimWestTop", -48f, 8f, -45f, 16f, attachable: true),
+                    new TerrainBox("RimEastLow", 34f, -30f, 48f, 2f, attachable: true),
+                    new TerrainBox("RimEastMid", 41f, 2f, 48f, 8f, attachable: true),
+                    new TerrainBox("RimEastTop", 45f, 8f, 48f, 16f, attachable: true),
+                    // 溶岩の湖の真ん中の岩の柱（いちばん広い足場）。
+                    new TerrainBox("CenterSpire", -6f, -30f, 6f, 0f, attachable: true),
+                    // 浮かぶ岩（接続できない灰の岩と、接続できる黒曜石）。
+                    new TerrainBox("FloatRockWest", -24f, 4f, -19f, 5f),
+                    new TerrainBox("FloatRockEast", 19f, 4f, 24f, 5f),
+                    new TerrainBox("ObsidianWest", -10.5f, 13f, -6.5f, 13.8f, attachable: true),
+                    new TerrainBox("ObsidianEast", 6.5f, 13f, 10.5f, 13.8f, attachable: true),
+                    new TerrainBox("SummitWest", -9f, 22f, -5f, 22.6f, attachable: true),
+                    new TerrainBox("SummitEast", 5f, 22f, 9f, 22.6f, attachable: true),
+                },
+                Anchors = new[]
+                {
+                    new Vector2(0f, 30f), new Vector2(-15f, 26f), new Vector2(15f, 26f), new Vector2(-30f, 20f), new Vector2(30f, 20f),
+                    new Vector2(-36f, 12f), new Vector2(36f, 12f), new Vector2(-13f, 7f), new Vector2(13f, 7f),
+                },
+                // 左右は縁の外へ広めに（ユーザーの要望、2026-10-19）。
+                BoundsMin = new Vector2(-60f, -22f),
+                BoundsMax = new Vector2(60f, 46f),
+                Theme = theme,
+                Zones = new[]
+                {
+                    // 柱のジャンプ台と、真上の加速リング。
+                    ZoneSpec.OnFloor("SpirePad", StageZoneKind.JumpPad, -1f, 1f, 0f, Vector2.up, 28f, 0.4f),
+                    new ZoneSpec("SpireRing", StageZoneKind.BoostRing, new Vector2(0f, 16f), new Vector2(3f, 3.5f), Vector2.up, 20f),
+                    // 浮かぶ岩と縁の中段のジャンプ台。
+                    ZoneSpec.OnFloor("FloatPadWest", StageZoneKind.JumpPad, -22.5f, -20.5f, 5f, Vector2.up, 24f, 0.4f),
+                    ZoneSpec.OnFloor("FloatPadEast", StageZoneKind.JumpPad, 20.5f, 22.5f, 5f, Vector2.up, 24f, 0.4f),
+                    ZoneSpec.OnFloor("RimPadWest", StageZoneKind.JumpPad, -44f, -42f, 8f, Vector2.up, 24f, 0.4f),
+                    ZoneSpec.OnFloor("RimPadEast", StageZoneKind.JumpPad, 42f, 44f, 8f, Vector2.up, 24f, 0.4f),
+                    // 縁から火口の真ん中へ向かう加速リング。
+                    new ZoneSpec("RimRingWest", StageZoneKind.BoostRing, new Vector2(-28f, 13f), new Vector2(2.4f, 3f), new Vector2(1f, 0.15f), 18f),
+                    new ZoneSpec("RimRingEast", StageZoneKind.BoostRing, new Vector2(28f, 13f), new Vector2(2.4f, 3f), new Vector2(-1f, 0.15f), 18f),
+                    // 溶岩流: 溶岩の湖（柱の左右）のランダムな場所から、幅 6m の柱が黒曜石の段（y = 13）まで 3 秒噴き出す（25 秒ごと。
+                    // 左右が半分ずれる。ユーザーの要望、2026-10-20: 頻度を 1/5、太さを 1.5 倍、長さを 3 倍、もう一段上まで）。噴く 2 秒前から
+                    // 当たる柱の全体に警告。当たると威力 30 の枚数のコインを落とし、上へ 40 m/s で吹き飛ぶ（2026-10-21: 威力を 60 から 30 に、
+                    // 吹き飛ぶ高さを約 3 倍に。速さ 23 → 40 m/s）。
+                    new ZoneSpec("LavaFlowWest", StageZoneKind.Hazard, new Vector2(-20f, -3.5f), new Vector2(28f, 33f), Vector2.up, 30f, 40f)
+                        .Every(25f, 3f, 0f, 0f, 2f).Column(6f).Styled(StageZoneView.ZoneLook.Lava).Capped(LavaCrown),
+                    new ZoneSpec("LavaFlowEast", StageZoneKind.Hazard, new Vector2(20f, -3.5f), new Vector2(28f, 33f), Vector2.up, 30f, 40f)
+                        .Every(25f, 3f, 12.5f, 0f, 2f).Column(6f).Styled(StageZoneView.ZoneLook.Lava).Capped(LavaCrown),
+                    // 壁の間欠泉: 縁の上の段（x = ±45）の上のほうと、下の段（x = ±34）の下のほうの内側の壁から、火口の内側へ斜めに噴く
+                    // （4 つが一斉に、20 秒ごとに 3.6 秒。ユーザーの要望、2026-10-20。2 秒前から口に警告）。触れると速度をまるごと噴く向きにする
+                    // （強い風より強い）。
+                    new ZoneSpec("GeyserHighWest", StageZoneKind.Launcher, new Vector2(-42.5f, 14f), new Vector2(5f, 5f), new Vector2(1f, 0.35f), 34f)
+                        .Every(20f, 3.6f, 0f, 0f, 2f).Styled(StageZoneView.ZoneLook.Steam),
+                    new ZoneSpec("GeyserHighEast", StageZoneKind.Launcher, new Vector2(42.5f, 14f), new Vector2(5f, 5f), new Vector2(-1f, 0.35f), 34f)
+                        .Every(20f, 3.6f, 0f, 0f, 2f).Styled(StageZoneView.ZoneLook.Steam),
+                    new ZoneSpec("GeyserLowWest", StageZoneKind.Launcher, new Vector2(-31.5f, -6.5f), new Vector2(5f, 5f), new Vector2(1f, 0.8f), 32f)
+                        .Every(20f, 3.6f, 0f, 0f, 2f).Styled(StageZoneView.ZoneLook.Steam),
+                    new ZoneSpec("GeyserLowEast", StageZoneKind.Launcher, new Vector2(31.5f, -6.5f), new Vector2(5f, 5f), new Vector2(-1f, 0.8f), 32f)
+                        .Every(20f, 3.6f, 0f, 0f, 2f).Styled(StageZoneView.ZoneLook.Steam),
+                    // 噴気孔: 縁の低い段の穴から、いつも湯気が勢いよく噴き上がる。湯気の柱（穴から 11m）の中は、間欠泉と同じくらい
+                    // とても強い風（火口の内側へ少し傾けて上へ、30 m/s まで。2026-11-20 の要望: ジャンプ台の効果は見た目と合わない）。
+                    new ZoneSpec("VentWest", StageZoneKind.Gust, new Vector2(-36f, 7.5f), new Vector2(3.2f, 11f), new Vector2(0.3f, 1f), 240f, 30f)
+                        .Styled(StageZoneView.ZoneLook.Steam),
+                    new ZoneSpec("VentEast", StageZoneKind.Gust, new Vector2(36f, 7.5f), new Vector2(3.2f, 11f), new Vector2(-0.3f, 1f), 240f, 30f)
+                        .Styled(StageZoneView.ZoneLook.Steam),
+                    // 転がる噴石（2026-11-20 の要望: 浮かんでいるのは不自然 → 奥の山から転がってくる）: 15〜25 秒ごとのばらつきのある
+                    // 周期で、奥の火口の壁の尾根の上に警告が出て（6 秒前）、尾根の向こうから噴石が飛び出し、斜面を跳ねて転がり、大きく跳ねて
+                    // 遊ぶ面を横切る（RollingBombView）。横切る所（柱の横の位置はランダム。高さ 6〜10m・幅 3.6m、0.25 秒）だけ当たり、
+                    // 威力 20 の枚数のコインを落として上へ吹き飛ぶ。
+                    new ZoneSpec("RollingBomb", StageZoneKind.Hazard, new Vector2(0f, 8f), new Vector2(60f, 4f), Vector2.up, 20f, 22f)
+                        .Every(15f, 0.25f, 0f, 10f, 6f).Column(3.6f).Capped(1.8f).Behind(CraterHeight).Styled(StageZoneView.ZoneLook.MagmaRock),
+                },
+                Coins = StageCoins.Volcano,
+                Jackpots = new[]
+                {
+                    new Vector2(0f, 42f), new Vector2(-46f, 36f), new Vector2(46f, 36f), new Vector2(-14f, -9f), new Vector2(14f, -9f),
+                    new Vector2(-28f, -9f), new Vector2(28f, -9f),
+                },
+                Banks = new[]
+                {
+                    new Vector2(0f, 7f), new Vector2(-28f, 6f), new Vector2(28f, 6f), new Vector2(-36f, 16f), new Vector2(36f, 16f),
+                    new Vector2(-8f, 18f), new Vector2(8f, 18f),
+                },
+                Spawns = new[] { new Vector3(-3.5f, 1f, 0f), new Vector3(3.5f, 1f, 0f), new Vector3(-38.5f, 3f, 0f), new Vector3(38.5f, 3f, 0f),
+                    // 5〜8 人目（チーム対戦。docs/19 T9-4。散らして置く D-84）。
+                    new Vector3(-46.75f, 17f, 0f), new Vector3(46.75f, 17f, 0f), new Vector3(-7f, 23.6f, 0f), new Vector3(7f, 23.6f, 0f) },
+                Decorate = Decorate,
+                // 背景とオブジェクトのクオリティアップ（D-97）。
+                Look = StageLook.FromTheme("Volcano", theme, StageMood.Lava),
+            };
+        }
+
+        // 溶岩の湖、火口の壁、遠くの山、火の粉。
+        // 火口の壁の高さ（x, z → y。網と、裾に置く物の高さに使う）。
+        private static float CraterHeight(float x, float z)
+        {
+            float crest = 26f + Mathf.Abs(x) * 0.32f + (TerrainSculpt.Ridged(x * 0.035f, z * 0.035f, 11, 5) - 0.4f) * 24f;
+            float rise = TerrainSculpt.Smooth(17f, 38f, z) * (1f - 0.45f * TerrainSculpt.Smooth(46f, 72f, z));
+            float rough = (TerrainSculpt.Fbm(x * 0.18f, z * 0.18f, 5, 4) - 0.5f) * 5f;
+            return -21.5f + (crest + rough) * rise;
+        }
+
+        private static void Decorate(StageDecor decor)
+        {
+            Material lava = decor.Unlit("Lava", new Color(1f, 0.38f, 0.05f));
+            Material lavaHot = decor.Unlit("LavaHot", new Color(1f, 0.75f, 0.2f));
+            Material ember = decor.Unlit("Ember", new Color(1f, 0.55f, 0.15f));
+
+            decor.Box("LavaLake", new Vector3(0f, -20f, 5f), new Vector3(140f, 2f, 40f), lava);
+            // 溶岩流が噴く湖の、明るい溶岩の帯。
+            decor.Box("BubblingLavaWest", new Vector3(-20f, -18.9f, 0f), new Vector3(28f, 0.3f, 4f), lavaHot);
+            decor.Box("BubblingLavaEast", new Vector3(20f, -18.9f, 0f), new Vector3(28f, 0.3f, 4f), lavaHot);
+
+            // 火口の壁（ステージの奥を囲む、ぎざぎざの岩の尾根。雑音で起伏をつけた高さの網。2026-11-18 の要望: 地面のモデリング）。
+            // 溶岩の湖から立ち上がり、外ほど高い。根元は溶岩で赤く光り、割れ目の筋も光る。上の平らな所は灰。
+            Material craterRock = TerrainSculpt.RockMaterial(decor, "CraterRock", m =>
+            {
+                m.SetColor("_RockColor", new Color(0.3f, 0.23f, 0.21f));
+                m.SetColor("_RockDark", new Color(0.1f, 0.075f, 0.07f));
+                m.SetColor("_TopColor", new Color(0.42f, 0.38f, 0.36f));
+                m.SetFloat("_TopSlope", 0.72f);
+                m.SetFloat("_TopHeight", 8f);
+                m.SetFloat("_TopAmount", 0.7f);
+                m.SetFloat("_Strata", 0.45f);
+                m.SetFloat("_NoiseScale", 0.16f);
+                m.SetColor("_GlowColor", new Color(3.2f, 0.9f, 0.12f));
+                m.SetFloat("_GlowHeight", -19f);
+                m.SetFloat("_GlowFade", 3.5f);
+                m.SetFloat("_Cracks", 0.6f);
+                m.SetFloat("_Ambient", 0.9f);
+                TerrainSculpt.ApplyPhotos(m, TerrainSculpt.Photos.Rock, TerrainSculpt.Photos.Rock, 0.16f, 0.6f, 0.6f);
+            });
+            TerrainSculpt.Place(decor, "Volcano", "CraterRidge", new TerrainSculpt.Field(-130f, 130f, 16f, 72f, 1f, CraterHeight), craterRock);
+            // 火口の壁の裾の焦げた枯れ木（Quaternius の Stylized Nature MegaKit。CC0。2026-11-19 にユーザーが追加）と、溶岩の湖の岩
+            // （前は Kenney の Nature Kit。2026-12-08 から柱と同じ玄武岩の岩塊 VolcanoDecor.LakeBoulders）。
+            Color charred = new Color(0.32f, 0.24f, 0.22f);
+            for (int i = 0; i < 9; i++)
+            {
+                float x = -108f + i * 27f + decor.Range(-5f, 5f);
+                if (Mathf.Abs(x) < 50f)
+                {
+                    continue;
+                }
+                ThirdPartyProps.PlaceMtl(decor, "Quaternius/Nature", $"DeadTree_{1 + i % 5}", new Vector3(x, CraterHeight(x, 27f) - 0.5f, 27f),
+                    decor.Range(0f, 360f), decor.Range(0.9f, 1.3f), charred, decor.Folder);
+            }
+            // 乱数は前の岩と同じ並びで引く（後で置く火の粉などの並びを変えない）。前の岩の種類を選んでいた乱数も引いて捨てる。
+            var lakeRocks = new List<Vector4>();
+            foreach (float x in new[] { -66f, -58f, -52f, 52f, 59f, 67f, -24f, 26f })
+            {
+                decor.Random.Next(5);
+                float z = decor.Range(14f, 22f);
+                float yaw = decor.Range(0f, 360f);
+                lakeRocks.Add(new Vector4(x, z, yaw, decor.Range(5f, 9f)));
+            }
+            // 足場の模型（柱状節理の玄武岩の縁と柱、黒曜石の板、軽石、溶岩の湖のかさぶた。2026-12-08 の要望。VolcanoDecor）。前の縁と柱の
+            // 奥行きの箱と、岩の割れ目の平らな光の板は、柱の模型に置き換えた。
+            VolcanoDecor.Dress(decor, lakeRocks);
+
+            // 遠くの火山（火口のくぼみのある円錐が裾でつながる高さの網。霧で空の地平線の色に溶ける）。
+            Material farRock = TerrainSculpt.RockMaterial(decor, "FarVolcanoRock", m =>
+            {
+                m.SetColor("_RockColor", new Color(0.32f, 0.25f, 0.23f));
+                m.SetColor("_RockDark", new Color(0.13f, 0.1f, 0.09f));
+                m.SetColor("_TopColor", new Color(0.5f, 0.45f, 0.42f));
+                m.SetFloat("_TopSlope", 0.8f);
+                m.SetFloat("_TopHeight", 40f);
+                m.SetFloat("_TopAmount", 0.5f);
+                m.SetFloat("_Strata", 0.3f);
+                m.SetFloat("_NoiseScale", 0.05f);
+                m.SetColor("_GlowColor", Color.black);
+                m.SetFloat("_Cracks", 0f);
+                m.SetFloat("_Ambient", 0.9f);
+                TerrainSculpt.ApplyPhotos(m, TerrainSculpt.Photos.Rock, TerrainSculpt.Photos.Rock, 0.05f, 0.45f, 0.4f);
+            });
+            TerrainSculpt.Place(decor, "Volcano", "FarVolcanoes", new TerrainSculpt.Field(-340f, 340f, 90f, 270f, 4f, (x, z) =>
+            {
+                float cones = TerrainSculpt.Volcano(x, z, -210f, 175f, 105f, 125f, 13f) + TerrainSculpt.Volcano(x, z, -55f, 205f, 150f, 150f, 17f)
+                    + TerrainSculpt.Volcano(x, z, 95f, 165f, 85f, 105f, 11f) + TerrainSculpt.Volcano(x, z, 235f, 195f, 125f, 135f, 14f);
+                float gullies = (TerrainSculpt.Ridged(x * 0.03f, z * 0.03f, 41, 4) - 0.45f) * 14f * TerrainSculpt.Smooth(0f, 30f, cones);
+                float hills = TerrainSculpt.Fbm(x * 0.012f, z * 0.012f, 47, 3) * 18f;
+                return -26f + cones + gullies + hills;
+            }), farRock);
+            // 火の粉。
+            for (int i = 0; i < 40; i++)
+            {
+                float s = decor.Range(0.12f, 0.3f);
+                decor.Sphere("Ember", new Vector3(decor.Range(-45f, 45f), decor.Range(-15f, 40f), decor.Range(4f, 20f)), new Vector3(s, s, s), ember);
+            }
+        }
+    }
+}

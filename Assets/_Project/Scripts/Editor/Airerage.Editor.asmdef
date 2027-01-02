@@ -1,0 +1,27 @@
+{
+    "name": "Airerage.Editor",
+    "rootNamespace": "Airerage.Editor",
+    "references": [
+        "Airerage.Core",
+        "Airerage.Runtime",
+        "Airerage.Net",
+        "Unity.Cinemachine",
+        "Unity.InputSystem",
+        "UnityEngine.UI",
+        "Unity.Services.Core",
+        "Unity.Networking.Transport",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

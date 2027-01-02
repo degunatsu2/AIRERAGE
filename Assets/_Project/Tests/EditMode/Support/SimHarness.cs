@@ -1,17 +1,18 @@
 using System;
 using System.Numerics;
-using Degunatsu.Core.Input;
-using Degunatsu.Core.Simulation;
+using Airerage.Core.Input;
+using Airerage.Core.Physics;
+using Airerage.Core.Simulation;
 using NUnit.Framework;
 
-namespace Degunatsu.Core.Tests.Support
+namespace Airerage.Core.Tests.Support
 {
     /// <summary>
     /// キャラクター1人のシミュレーションを動かすテスト補助。
     /// </summary>
     public sealed class SimHarness
     {
-        public SimHarness(BoxWorld world, CharacterConfig config = null, Vector3? spawn = null, int facing = 1)
+        public SimHarness(BoxTerrain world, CharacterConfig config = null, Vector3? spawn = null, int facing = 1)
         {
             World = world;
             Config = config ?? new CharacterConfig();
@@ -19,7 +20,7 @@ namespace Degunatsu.Core.Tests.Support
             Sim.AddCharacter(Config, spawn ?? new Vector3(0f, 0.91f, 0f), facing);
         }
 
-        public BoxWorld World { get; }
+        public BoxTerrain World { get; }
         public CharacterConfig Config { get; }
         public SimWorld Sim { get; }
 

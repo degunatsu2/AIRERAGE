@@ -64,3 +64,14 @@ crashlytics-build.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Unity のテストの実行中にできる一時的なシーン
+/Assets/InitTestScene*.unity
+/Assets/InitTestScene*.unity.meta
+
+# Blender のスクリプト（tools/items など）が作る Python のキャッシュ
+__pycache__/
+
+# ビルドの前に作るシミュレーションの版の指紋（docs/23 T10-1。BuildFingerprintWriter）
+/Assets/_Project/Resources/Generated/
+/Assets/_Project/Resources/Generated.meta

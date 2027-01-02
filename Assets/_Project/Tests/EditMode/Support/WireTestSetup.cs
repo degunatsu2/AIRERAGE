@@ -1,9 +1,9 @@
 using System.Numerics;
-using Degunatsu.Core.Input;
-using Degunatsu.Core.Simulation;
-using Degunatsu.Core.Wire;
+using Airerage.Core.Input;
+using Airerage.Core.Simulation;
+using Airerage.Core.Wire;
 
-namespace Degunatsu.Core.Tests.Support
+namespace Airerage.Core.Tests.Support
 {
     /// <summary>
     /// 接続済みの状態から始めるテストの補助。
@@ -19,7 +19,7 @@ namespace Degunatsu.Core.Tests.Support
             return config;
         }
 
-        /// <summary>position で anchor に接続し、ワイヤーボタンを押し続けている状態にする。</summary>
+        /// <summary>position で anchor に接続し（接続したティックの直後）、ワイヤーボタンを押し続けている状態にする。</summary>
         public static void AttachAt(SimHarness harness, Vector3 position, Vector3 anchor, Vector3 velocity = default)
         {
             var state = harness.State;
@@ -32,6 +32,7 @@ namespace Degunatsu.Core.Tests.Support
                 Phase = WirePhase.Attached,
                 Anchor = anchor,
                 RopeLength = Vector3.Distance(position, anchor),
+                AttachSpeed = velocity.Length(),
             };
             harness.State = state;
         }
