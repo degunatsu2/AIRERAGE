@@ -591,7 +591,7 @@ def eye_parts(side):
     iris = disc(IRIS_C, IRIS_R, 48, 7, side=side, gaze=1.0)
     # 光は絵の左上に大きく 1 つ、右下に小さく 1 つ（両目で同じ側）。角膜のすぐ下に浮かべ、視線には半分だけ付いていく
     c = IRIS_C
-    r1, r2 = (3.9, 4.6), (2.0, 2.3)
+    r1, r2 = (3.2, 4.0), (1.7, 2.0)
     hi = disc((c[0] - 5.0 * side, c[1] - 3.6), r1, 28, 3, cornea_plane, -.0005, 'light', side=side, gaze=.45, squash=tilt(20 * side, r1))
     hi2 = disc((c[0] + 5.4 * side, c[1] + 8.0), r2, 20, 2, cornea_plane, -.0005, 'light2', side=side, gaze=.45, squash=tilt(20 * side, r2))
     return [iris, hi, hi2, cornea(side)]

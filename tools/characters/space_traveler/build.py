@@ -124,7 +124,7 @@ def kept(name, fn):
     P = fn()
     os.makedirs(d, exist_ok=True)
     for f in os.listdir(d):                                                       # 前の版の控えは残さない
-        if f.startswith(stem):
+        if f.startswith(stem) and f.endswith('.pkl'):                             # 同時に動いている別の回の書きかけ（.番号）には触らない
             os.remove(os.path.join(d, f))
     with open(path + f'.{os.getpid()}', 'wb') as q:
         pickle.dump(P, q)

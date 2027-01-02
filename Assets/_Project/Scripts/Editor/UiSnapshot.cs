@@ -1191,8 +1191,8 @@ namespace Airerage.Editor
             }
         }
 
-        // STORM RUNNER の確認用の姿勢（人の筋肉の値。HumanTrait.MuscleName の名前と −1〜1。ももは − が前）。
-        private static readonly (string Name, (string Muscle, float Value)[] Values)[] StormRunnerPoses =
+        // 人型のモデルの確認用の姿勢（人の筋肉の値。HumanTrait.MuscleName の名前と −1〜1。ももは − が前）。
+        private static readonly (string Name, (string Muscle, float Value)[] Values)[] HumanoidPoses =
         {
             ("Run", new[]
             {
@@ -1214,11 +1214,22 @@ namespace Airerage.Editor
             ("Look", new[] { ("Left Eye In-Out", 0.9f), ("Right Eye In-Out", -0.9f) }),
         };
 
-        /// <summary>STORM RUNNER のモデル（docs/26）のプレハブを作り直し、昼と夜のステージの光の中で撮る（4 方向・顔・人の筋肉の値で付けた姿勢・試合の距離）。</summary>
+        /// <summary>STORM RUNNER のモデル（docs/26）のプレハブを作り直して撮る。</summary>
         public static void CaptureStormRunner()
         {
+            CaptureHumanoid(Characters.StormRunnerModelBuilder.Build(), 0.84f, 1.42f);
+        }
+
+        /// <summary>SPACE TRAVELER のモデル（docs/30）のプレハブを作り直して撮る。</summary>
+        public static void CaptureSpaceTraveler()
+        {
+            CaptureHumanoid(Characters.SpaceTravelerModelBuilder.Build(), 0.89f, 1.52f);
+        }
+
+        /// <summary>人型のモデルを、昼と夜のステージの光の中で撮る（4 方向・顔・人の筋肉の値で付けた姿勢・試合の距離）。middle と face は、体の真ん中と顔の高さ（m）。</summary>
+        private static void CaptureHumanoid(GameObject prefab, float middle, float face)
+        {
             Directory.CreateDirectory(OutputFolder);
-            GameObject prefab = Characters.StormRunnerModelBuilder.Build();
             foreach (string scene in new[] { "Stage_Athletic", "Stage_CityNight" })
             {
                 OpenStage(scene);
@@ -1253,18 +1264,18 @@ namespace Airerage.Editor
                         Vector3 center = feet + Vector3.up * height;
                         camera.transform.position = center + from.normalized * distance;
                         camera.transform.LookAt(center);
-                        RenderCamera(camera, size, $"{OutputFolder}/StormRunner_{time}_{name}.png");
+                        RenderCamera(camera, size, $"{OutputFolder}/{prefab.name}_{time}_{name}.png");
                     }
                     var tall = new Vector2Int(800, 1200);
                     var quarter = new Vector3(-0.7f, 0.05f, -1f);
                     GameObject model = Place();
-                    Shot("Front", Vector3.back, 0.84f, 4f, tall);
-                    Shot("Quarter", quarter, 0.84f, 4f, tall);
-                    Shot("Side", Vector3.right, 0.84f, 4f, tall);
-                    Shot("Back", Vector3.forward, 0.84f, 4f, tall);
-                    Shot("Face", Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
-                    Shot("FaceQuarter", quarter, 1.42f, 1.1f, new Vector2Int(900, 900));
-                    Shot("FaceSide", Vector3.right, 1.42f, 1.1f, new Vector2Int(900, 900));
+                    Shot("Front", Vector3.back, middle, 4f, tall);
+                    Shot("Quarter", quarter, middle, 4f, tall);
+                    Shot("Side", Vector3.right, middle, 4f, tall);
+                    Shot("Back", Vector3.forward, middle, 4f, tall);
+                    Shot("Face", Vector3.back, face, 1.1f, new Vector2Int(900, 900));
+                    Shot("FaceQuarter", quarter, face, 1.1f, new Vector2Int(900, 900));
+                    Shot("FaceSide", Vector3.right, face, 1.1f, new Vector2Int(900, 900));
                     foreach ((string name, string[] shapes) in new[]
                     {
                         ("Joy", new[] { "EyeJoy_L", "EyeJoy_R", "Mouth_Joy" }), ("Angry", new[] { "EyeAngry", "BrowAngry", "Mouth_Angry" }),
@@ -1274,13 +1285,13 @@ namespace Airerage.Editor
                         Object.DestroyImmediate(model);
                         model = Place();
                         Express(model, shapes);
-                        Shot(name, Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
+                        Shot(name, Vector3.back, face, 1.1f, new Vector2Int(900, 900));
                     }
                     camera.fieldOfView = 50f;
-                    Shot("Match", Vector3.back, 0.84f, 22f, new Vector2Int(1600, 900));
+                    Shot("Match", Vector3.back, middle, 22f, new Vector2Int(1600, 900));
                     camera.fieldOfView = 26f;
                     Object.DestroyImmediate(model);
-                    foreach ((string name, (string Muscle, float Value)[] values) in StormRunnerPoses)
+                    foreach ((string name, (string Muscle, float Value)[] values) in HumanoidPoses)
                     {
                         model = Place();
                         // 体の位置は世界の座標で読み、本人からの相対で書くので、原点で姿勢を作ってから置く。
@@ -1310,13 +1321,13 @@ namespace Airerage.Editor
                         model.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, 180f, 0f));
                         if (name == "Look")
                         {
-                            Shot(name, Vector3.back, 1.42f, 1.1f, new Vector2Int(900, 900));
+                            Shot(name, Vector3.back, face, 1.1f, new Vector2Int(900, 900));
                         }
                         else
                         {
-                            Shot(name, quarter, name == "ArmsUp" ? 1f : 0.84f, 4f, tall);
+                            Shot(name, quarter, name == "ArmsUp" ? 1f : middle, 4f, tall);
                         }
-                        Shot(name + "Side", Vector3.right, 0.84f, 4f, tall);
+                        Shot(name + "Side", Vector3.right, middle, 4f, tall);
                         Object.DestroyImmediate(model);
                     }
                 });

@@ -15,6 +15,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'textures'
 # 根元の黒に近い紺 → 毛先のあざやかな紫（0〜1）
 FADE = [(0, '2A2E3B'), (.10, '2D2F42'), (.28, '3E2F62'), (.50, '5B3499'), (.74, '7B45CE'), (1, 'A05CF0')]
 CROWN, DEEP, BLUE, EDGE = '3C4352', '161822', '434C7C', '4B5C8C'
+INNER, INNER_D = '3F497E', '252B50'                                       # 首の両わきにのぞく、内側の青い髪（明るい所、暗い縦の帯）
 BAND, CORE = '7562D6', 'A997FB'                                            # つやの帯（弧の先の青みの紫、真ん中の明るい紫）
 
 
@@ -57,7 +58,7 @@ def elevation(p):
 
 def ring_at(th):
     """つやの帯の高さの角度。正面がいちばん低く、横と後ろへ上がる（立ち絵と動画の帯の高さ）。"""
-    return np.interp(np.abs(th), [0, 15, 30, 50, 75, 100, 125, 150, 180], [11.0, 12.5, 18.0, 27.0, 36.0, 44.0, 40.0, 35.5, 34.5])
+    return np.interp(np.abs(th), [0, 15, 30, 50, 75, 100, 125, 150, 180], [11.0, 12.5, 18.0, 27.0, 36.0, 44.0, 38.0, 30.5, 29.0])
 
 
 # 前から横へのつやの弧（頭の軸のまわりの角度と、とがった先の長さ。立ち絵の前髪は大きな弧 2 つと細い弧 1 つ、横の房は後ろへ上がる長いくさび）
@@ -70,9 +71,17 @@ def patch(th):
     return np.interp(th, [-180, -166, -150, -134, -108, -96, -80, -50, 50, 80, 96, 108, 136, 152, 168, 180], [1, 1, .72, 0, 0, .40, .85, 1, 1, .85, .40, 0, 0, .75, 1, 1]).astype(np.float32)
 
 
+# 背中の下の、2 本目のつや: 5 つのかたまり（頭の軸のまわりの角度、0〜360。180 が背中の真ん中）の境目と、とがった先の長さ（cm。0 は、かたまりの間のすき間）
+LOW = (141, 155, 157, 170, 173, 189, 190.5, 202, 204.5, 217), (3.8, 0, 4.6, 0, 4.8, 0, 4.4, 0, 3.6)
+
+
 def low(x):
-    """背中の下の、2 本目のつやの太さの割合（x = 頭の軸のまわりの角度、0〜360。180 が背中の真ん中）。"""
-    return np.interp(x, [96, 108, 124, 136, 148, 162, 184, 198, 214, 226, 240, 254], [0, .7, .8, 0, 0, 1, .9, 0, 0, .8, .7, 0]).astype(np.float32)
+    """2 本目のつやの太さの割合。かたまりの両はしは、急に細くなる。"""
+    w = np.zeros(np.shape(x), np.float32)
+    for a, b, d in zip(LOW[0][:-1], LOW[0][1:], LOW[1]):
+        if d:
+            w = np.maximum(w, st(a, a + 1.6, x) * (1 - st(b - 1.6, b, x)))
+    return w
 
 
 class Sheet:
@@ -106,6 +115,7 @@ class Sheet:
             jl = jr = np.zeros(self.s.shape, np.float32)
         self.fl, self.fr = 1 - jl, 1 - jr                                      # 左右のふちが、となりから離れている度合い
         self.e = .55 * self.w / max((u1 - u0) * c.w, 1)                        # 絵の 1 点の半分（横、mm）
+        self.E = self.e * c.SS * 1.25                                          # できあがりの絵の 1 点の半分。線をこれより細くすると、ななめの所で点々に切れる
         self.L = float(sh['length']) * 1000
         self.wide = float(np.max(sh['W'] if 'S' in sh else sh['w'])) * 1000
         self.a = np.zeros(self.s.shape + (3,), np.float32)
@@ -123,7 +133,8 @@ class Sheet:
         """両はしが消える線（太さ mm。面の幅が狭い所では細く）。位置と長さは親の面の中。"""
         h = width / 2 * st(ta, tm, self.T) * (1 - st(tm, tb, self.T)) * np.clip(self.W / self.wide, .25, 1)
         d = np.abs(self.S - s0 - lean * (self.T - tm)) * self.W
-        return (1 - st(np.maximum(h - self.e, 0), h + self.e, d)) * st(.02, .12, h)
+        f = np.maximum(h, self.E)
+        return (1 - st(f - .7 * self.E, f + .7 * self.E, d)) * np.clip(h / f * 1.15, 0, 1) * st(.02, .12, h)
 
     def put(self):
         i0, i1, j0, j1 = self.box
@@ -152,7 +163,7 @@ def tones(q, k, seed, pitch=24.0, al=1.0):
     return q
 
 
-def leaf(q, k, s0, w, ta, tm, tb, bend=0.0, al=.85, rim=1):
+def leaf(q, k, s0, w, ta, tm, tb, bend=0.0, al=.85, rim=1, col=None):
     """葉の形の、平らな影。付け根は線のように細く、下へ太って、先でまた閉じる。ふちは硬い。rim = うすい明るい線を添える側（0 で無し）。"""
     if not q.hit(s0, .12):
         return q
@@ -161,7 +172,7 @@ def leaf(q, k, s0, w, ta, tm, tb, bend=0.0, al=.85, rim=1):
     x = (q.S - s0 - bend * u * u) * q.W
     e = np.maximum(q.e, .22)
     on = st(.03, .2, h) * (u > 0) * (u < 1)
-    q.mix((1 - st(h - e, h + e, np.abs(x))) * on, tone(k, '171924', '432587'), al)
+    q.mix((1 - st(h - e, h + e, np.abs(x))) * on, col or tone(k, '171924', '432587'), al)
     if rim:
         q.mix((1 - st(.18, .18 + 2 * e, np.abs(x * rim - h - .55))) * st(.8, 2.2, h) * on, tone(k, '4C5570', 'B88AFF'), .45 * al)
     return q
@@ -228,14 +239,18 @@ def band(q, x, d, seed, x0, x1, cell, deep, cusp, thin, al=1.0, hi=1.0, win=None
     return q
 
 
+BLADE_DIM = (.10, .00, .15, .04, .12, .20, .02, .14, .04, .14)                       # 背中の大きな面の刃を、何割暗くするか
+
+
 def main():
     c = Canvas(2048, '2B2C40')
+    flat = np.zeros((c.w, c.w, 1), np.float32)                                 # 明るい色と影の色を同じにする所（首の横の内側の髪。影の境目が、ぎざぎざに見えないように）
     # ---- 前髪: 先だけ紫 ----
     for m in HR.bangs():
         q = Sheet(c, m)
         el, th = elevation(q.p)
         sweep, lock = m.parent == 0, m.parent == 1
-        k = np.zeros(q.t.shape, np.float32) if lock or m.parent == 3 else st(.60, .97, q.T) * (.50 + .50 * st(.10, .50, q.S))
+        k = np.zeros(q.t.shape, np.float32) if lock or m.parent >= 3 else st(.60, .97, q.T) * (.50 + .50 * st(.10, .50, q.S))
         fade(q, k)
         q.mix(st(38, 66, el), CROWN, .75)
         if sweep:
@@ -274,8 +289,10 @@ def main():
     for i in range(18):                                                        # 分け目から放射に流れる房の境目
         q.mix(q.thread((i + rng.uniform(.2, .8)) / 18, rng.uniform(.6, 1.2), -.2, rng.uniform(.05, .5), 1.3), '0D0E16', .5)
     _, th = elevation(q.p)
-    q.mix(st(1.475, 1.425, q.p[..., 2]) * st(70, 100, np.abs(th)), DEEP, .92)                      # 耳の後ろから首すじは、後ろ髪の陰（筋を見せない）
+    nape = st(1.475, 1.425, q.p[..., 2]) * st(70, 100, np.abs(th))
+    q.mix(nape, INNER_D, .97)                   # 耳の後ろから首すじは、内側の髪と同じ青（首の両わきに見える。筋を見せない）
     q.put()
+    flat[q.box[0]:q.box[1], q.box[2]:q.box[3], 0] = nape
     # ---- 長い後ろ髪 ----
     for m in HR.backs():
         q = Sheet(c, m)
@@ -285,12 +302,14 @@ def main():
         if m.dark == 2:                                                        # 首の後ろの、青みの暗い内側の層
             k = st(1.12, .92, z) * .80
             fade(q, k)
-            q.mix(1 - k, BLUE, .86)
+            q.mix(1 - k, INNER, .94)                                           # 立ち絵: あごのすぐ横から、青い面と暗い縦の帯が交互に並ぶ
+            q.mix(st(1.360, 1.398, z), INNER_D, .95)                            # 土台の下のふちで、色が急に変わって見えないように
             r = np.random.default_rng(71)
             for i in range(9):                                                 # 幅の広い、暗い縞
-                leaf(q, k, (i + r.uniform(.3, .7)) / 9, r.uniform(9, 17), HR.long(1.47), HR.long(r.uniform(1.20, 1.32)), HR.long(r.uniform(.94, 1.04)), r.uniform(-.03, .03), .8, 0)
+                leaf(q, k * .0, (i + r.uniform(.3, .7)) / 9, r.uniform(9, 17), HR.long(1.52), HR.long(r.uniform(1.30, 1.38)), HR.long(r.uniform(.96, 1.06)), r.uniform(-.03, .03), .8, 0, INNER_D)
             lines(q, k, 71, 34, HR.long(1.42), HR.long(.95), .8)
             rims(q, k, .10, glow=.3).put()
+            flat[q.box[0]:q.box[1], q.box[2]:q.box[3], 0] = st(1.08, 1.20, z)
             continue
         k = st(1.135, .905, z) * (.90 if m.dark else .98)                          # 立ち絵: 高さ 1.07 m から紫、0.95 m であざやか
         fade(q, k)
@@ -298,9 +317,10 @@ def main():
             k = st(1.15, .915, z)
             fade(q, k)
             tones(q, k, 200 + m.parent, 14)
-            lines(q, k, 300 + m.parent, 16, 0, 1)
+            lines(q, k, 300 + m.parent, 5, 0, 1)
             leaf(q, k, .68, 8.0, .10, .55, .97, .05, rim=-1)
             rims(q, k, .2, side=1).put()
+            flat[q.box[0]:q.box[1], q.box[2]:q.box[3], 0] = .60 * k                   # 正面からは裏側だけが見えるので、影でも紫をあざやかに残す（立ち絵）
             continue
         q.mix(st(38, 66, el) * (q.T < HR.ROOT * 1.05), CROWN, .75)
         q.mix(st(.30, 1.0, np.cos(np.radians(th * 1.0 - 205)) ** 2) * st(1.42, 1.20, z) * (1 - k), '363C55', .45)      # 背中の面の、広くなだらかな明るさ
@@ -311,10 +331,10 @@ def main():
             d = np.where(q.T < HR.ROOT * 1.05, el - ring_at(th), -99)
             side = np.abs(x - 180) > 60
             band(q, (x + 180) % 360 - 180, np.where(side, d, -99), 77, 0, 1, 1, 0, 5.5, 8.5, .94, .70, win=patch(th), nodes=FRONT)                                  # 横の房から続く、後ろへ上がるくさび
-            band(q, x, np.where(side, -99, d + .6 * parts(q, 6, 16, x - 180)), 78, 48, 312, 24.0, 12.0, 7.5, 9.5, .86, .55, win=patch(th))                       # 後ろの真ん中のかたまり
-            band(q, x, (z - 1.135 + .016 * np.cos(np.radians(x - 180) * 2)) * 100 + 1.3 * parts(q, 7, 15, x - 180), 79, 84, 276, 18.0, 4.4, 3.4, 3.6, .62, .30, win=low(x))     # 背中の下の 2 本目。ひと続きにせず、3 つのかたまりに分ける
+            band(q, x, np.where(side, -99, d + .6 * parts(q, 6, 16, x - 180)), 78, 48, 312, 24.0, 15.0, 8.0, 13.0, .90, .55, win=patch(th))                       # 後ろの真ん中のかたまり
+            band(q, x, (z - 1.135 + .016 * np.cos(np.radians(x - 180) * 2)) * 100, 79, 0, 1, 1, 0, 2.6, 3.0, .74, .30, win=low(x), nodes=LOW)     # 背中の下の 2 本目。ひと続きにせず、5 つのかたまりに分ける
         if m.parent == 0:                                                      # 背中の大きな面: 切れ込みへつながる線と、上から下りる葉の形の影
-            cut = [HR.cut_at(j) for j in range(1, 11)]
+            cut = [HR.cut_at(j) for j in range(1, len(HR._WAVE) + 1)]
             r = np.random.default_rng(29)
             for s0, g in cut:                                                  # 切れ込みの上へ、長さの違う線が 1 本ずつ続く
                 ta = max(g - r.uniform(.20, .46), .24)
@@ -324,19 +344,26 @@ def main():
             r = np.random.default_rng(17)
             for j, (s0, g) in enumerate(cut):
                 leaf(q, k, s0 + .006 * (-1) ** j, r.uniform(8, 15), g - r.uniform(.26, .40), g - .02, g + r.uniform(.05, .12), r.uniform(-.012, .012), .72, -1 if s0 < .5 else 1)
+            c_, h_ = 180 + 3.5 * st(1.24, 1.41, z), 12.5 * np.clip((z - 1.235) / .175, 0, 1)               # 背中の真ん中の、上から下りて細くとがる濃い面（動画の背中のコマ）
+            q.mix((1 - st(h_ - .5, h_ + .5, np.abs(x - c_))) * st(1.235, 1.25, z) * st(1.50, 1.34, z), '14151E', .60)
             for s0, w, z0, z1, z2 in ((.515, 15, 1.44, 1.24, 1.08), (.30, 11, 1.40, 1.16, .98), (.71, 12, 1.42, 1.20, 1.00)):       # 動画の背中のコマの、上から下りる濃い影
                 leaf(q, k, s0, w, HR.long(z0), HR.long(z1), HR.long(z2), .010, 1.0, 1)
         else:
-            lines(q, k, 90 + m.dark + (m.parent if m.parent > 1 else 0), 30 if m.parent < 2 else 16, .02, HR.long(.90))
+            lines(q, k, 90 + m.dark + (m.parent if m.parent > 1 else 0), 18 if m.parent < 2 else 6, .02, HR.long(.90))
         if m.dark:
             q.mix(st(.98, 1.24, z), DEEP, .72)
             q.a *= .86
+        elif m.parent == 0:                                                    # 刃ごとに、切れ込みから先の明るさを変える（同じ明るさが並ぶと、毛先が 1 枚の布に見える）
+            q.a *= 1 - (.07 + BLADE_DIM[m.order % len(BLADE_DIM)] * st(1.00, .86, z))[..., None] * st(1.10, .95, z)[..., None]
         rims(q, k, .22, side=-1, glow=.55 if m.dark else 1.0, root=.34 if m.parent == 0 else 0).put()
+        flat[q.box[0]:q.box[1], q.box[2]:q.box[3], 0] = .35 * k
     c.save(OUT + '/T_ST_Hair_BaseColor.png')
     im = c.image()
     # 影の色: つやの帯は弱く残し、全体を青みのある暗い色へ
     vivid = np.clip((im.max(2, keepdims=True) - im.min(2, keepdims=True) - .25) / .35, 0, 1)
     sh = im * (np.array([.76, .77, .84], np.float32) * (1 - vivid) + np.array([.70, .62, .82], np.float32) * vivid) + np.array([.003, .003, .010], np.float32)
+    flat = flat.reshape(c.n, c.SS, c.n, c.SS, 1).mean((1, 3))
+    sh = sh * (1 - flat) + im * flat
     c.a = np.repeat(np.repeat(sh, c.SS, 0), c.SS, 1).astype(np.float32)
     c.save(OUT + '/T_ST_Hair_ShadeColor.png')
 

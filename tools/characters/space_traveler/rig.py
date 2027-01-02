@@ -42,10 +42,11 @@ def _along(pts, f):
     return np.stack([np.interp(f, s, c[:, k]) for k in range(3)], 1)
 
 
-def _mid(e, skip):
-    """房の左右のふち（free で書いた 3 つ組の点。左右で同じ数）の真ん中の線。頭に沿っている初めの skip 個は除く。"""
+def _mid(e):
+    """房の左右のふち（free で書いた 3 つ組の点）の真ん中の線。頭から離れた所だけ: 毛先からそろえて、両方のふちに free の点がある所まで。"""
     L, R = ([np.asarray(q, float) for q in e[k] if len(q) == 3][1:] for k in 'LR')                        # 1 つ目は頭のてっぺんの付け根
-    return [(a + b) / 2 for a, b in zip(L, R, strict=True)][skip:]
+    n = min(len(L), len(R))
+    return [(a + b) / 2 for a, b in zip(L[-n:], R[-n:])]
 
 
 BACK_Z = (1.395, 1.300, 1.195, 1.090, .985, .885, .785)              # 後ろの長い髪の節（立ち絵の枠の高さ）。最後が毛先
@@ -55,10 +56,10 @@ _bang = HR.lay(S=np.full((3, 1), .5), t=BANG_T, **HR._SWEEP)[:, 0]
 # 鎖の名前 → (親の骨, 節の点（頭の枠。コートは立ち絵の枠）)
 HAIR = {'HairBang': ('Head', _bang)}
 for _s, _e in (('.L', HR._LEFT), ('.R', HR._RIGHT)):
-    HAIR['HairSide' + _s] = ('Head', _along(_mid(_e, 3), [0, .26, .51, .76, 1.0]))
+    HAIR['HairSide' + _s] = ('Head', _along(_mid(_e), [0, .26, .51, .76, 1.0]))
 for _s, _t in BACK_TH.items():
     HAIR['HairBack' + _s] = ('Head', np.array([HR.drape(_t, z, .92) for z in BACK_Z]))
-for _s, _i in (('.L', 0), ('.R', 3)):
+for _s, _i in (('.L', 0), ('.R', HR.FLOW_L)):
     HAIR['HairFlow' + _s] = ('Head', _along(HR.FLOW[_i][0], [0, .15, .33, .52, .74, 1.0]))
 
 COLS = ('CoatFront', 'CoatSide', 'CoatRear', 'CoatBack')             # すその 4 列（前のふち → 背中の割れ目）
@@ -354,7 +355,7 @@ def back_hair(p, flow):
     for sd, a in (('.L', l), ('.R', r), ('', 1 - l - r)):
         for i in range(len(BACK_Z) - 1):
             o.add(link('HairBack' + sd, i + 1), w[i + 1] * a)
-    for sd, on in (('.L', (flow >= 1) & (flow <= 3)), ('.R', (flow >= 4) & (flow <= 6))):
+    for sd, on in (('.L', (flow >= 1) & (flow <= HR.FLOW_L)), ('.R', flow > HR.FLOW_L)):
         o.mix(strand(p, 'HairFlow' + sd, .030), on * 1.0)
     return o
 
@@ -671,6 +672,7 @@ POSES = {
            + [('UpperLeg.L', X, -68), ('LowerLeg.L', X, 82), ('Foot.L', X, -8), ('UpperLeg.R', X, 28), ('LowerLeg.R', X, 42), ('Foot.R', X, 34), ('Toes.R', X, -22)]
            + [('UpperArm.L', X, 46), ('LowerArm.L', tuple(_elbow('.L')), 88), ('UpperArm.R', X, -34), ('LowerArm.R', tuple(_elbow('.R')), 92)] + fist('.L', 55) + fist('.R', 55),
 }
+POSES['stand'] = raise_arms(15, share=.08) + [('LowerArm' + sd, Y, s_ * -5) for sd, s_ in (('.L', 1), ('.R', -1))]       # 立ち絵と同じ、腕を下ろした立ち姿
 WIND = {'run': (0, .85, .10)}                                         # 走っている間に、髪とすそが受ける風（重さに対する強さ）
 POSES['arms_front'] = [('Shoulder.L', Z, -8), ('UpperArm.L', X, 62), ('UpperArm.R', X, -34)]
 POSES['arms_up'] = raise_arms(150) + [('LowerArm.L', Y, 8), ('LowerArm.R', Y, -8)]

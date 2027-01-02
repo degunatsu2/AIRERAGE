@@ -35,7 +35,7 @@ def cameras(col):
         for c in o.users_collection:
             c.objects.unlink(o)
         col.objects.link(o)
-    o = S.camera('CAM_Face', (0, -CAM_DIST, 1.42), (0, 0, 1.42), (1200, 1200), 4300, CAM_DIST)
+    o = S.camera('CAM_Face', (0, -CAM_DIST, 1.46), (0, 0, 1.46), (1200, 1200), 4300, CAM_DIST)
     o.users_collection[0].objects.unlink(o)
     col.objects.link(o)
     bpy.context.scene.camera = bpy.data.objects['CAM_Quarter']
@@ -43,7 +43,7 @@ def cameras(col):
 
 def reference(col, folder):
     """参考の絵を、立ち絵のカメラから見て身体と重なる大きさで後ろに置く。"""
-    for f, size, at in (('illustration.png', IMG_H / PX_PER_M, ((IMG_W / 2 - IMG_CX) / PX_PER_M, .60, CAM_Z - (IMG_H / 2 - IMG_CY) / PX_PER_M)), ('face.png', .40, (.85, .60, 1.42))):
+    for f, size, at in (('illustration.png', IMG_H / PX_PER_M, ((IMG_W / 2 - IMG_CX) / PX_PER_M, .60, CAM_Z - (IMG_H / 2 - IMG_CY) / PX_PER_M)), ('face.png', .40, (.85, .60, 1.46))):
         im = bpy.data.images.load(os.path.join(folder, f))
         im.pack()
         o = bpy.data.objects.new('REF_' + f.split('.')[0], None)
@@ -113,7 +113,7 @@ def thumbnail(folder):
         if 'Mouth_Smile' in k.key_blocks:
             k.key_blocks['Mouth_Smile'].value = 1
     p = os.path.join(folder, 'T_ST_Thumbnail.png')
-    cam = S.camera('CAM_Thumb', (0, -CAM_DIST, 1.41), (0, 0, 1.41), (512, 512), 1750, CAM_DIST)
+    cam = S.camera('CAM_Thumb', (0, -CAM_DIST, 1.455), (0, 0, 1.455), (512, 512), 1600, CAM_DIST)
     S.render(p, cam, (512, 512), 16)
     bpy.data.objects.remove(cam)
     for k in ks:

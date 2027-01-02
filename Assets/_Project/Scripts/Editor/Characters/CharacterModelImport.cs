@@ -20,7 +20,7 @@ namespace Airerage.Editor.Characters
         public const string AnimalFolder = "Assets/_Project/Models/Animals/";
 
         // 骨と表情のある、人のモデル（ファイルの名前）と、同じ骨に付ける小物（ビルダーが人の骨へつなぎ直す）。
-        private static readonly string[] HumanModels = { "StormRunner" };
+        private static readonly string[] HumanModels = { "StormRunner", "SpaceTraveler" };
         private static readonly string[] GearModels = { "StormRunnerGear" };
 
         private bool IsHuman => System.Array.IndexOf(HumanModels, System.IO.Path.GetFileNameWithoutExtension(assetPath)) >= 0;
